@@ -326,6 +326,14 @@ export class FormIIResolver implements IDocumentResolver {
           DateOfUse: primaryParcel.DateOfUse,
           OwnShareArea: combinedApprovedArea,
 
+          // Explicit Combined Totals for TOTAL LAND row
+          CombinedTotalArea: combinedTotalArea,
+          CombinedApprovedArea: combinedApprovedArea,
+          CombinedAreaOffered: combinedApprovedArea,
+          CombinedDirectPurchaseArea: combinedDirectPurchaseArea,
+          CombinedCBAArea: combinedCBAArea,
+          CombinedTotalPossessionArea: combinedApprovedArea,
+
           // Questions 3 to 13 Exact DOCX Template Placeholders
           PurposeOfPossession: purposeOfPossession,
           OwnershipBeforeUse: ownershipBeforeUse,
