@@ -14,6 +14,10 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
       const plots = await db.plot_schedule.findMany({
         include: { mouza: true },
       })
+      const proposals = await db.acq_proposal.findMany({
+        include: { project: true },
+      })
+      const proposalMap = new Map(proposals.map((pr: any) => [String(pr.proposal_id), pr]))
       const plotMap = new Map(plots.map((p) => [String(p.schedule_id), p]))
 
       const now = Date.now()
@@ -31,9 +35,14 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           const rawNo = cp.plot_no || plotInfo?.plot_no || plotInfo?.plot_number || cp.plot_schedule_id
           const cleanPlotNo = getDisplayPlotNo(rawNo, plotInfo?.state_lgd, plotInfo?.mouza_lgd || plotInfo?.mouza?.mouza_lgd, plotInfo?.plot_ty)
           const shareVal = Number(cp.own_share_acres ?? cp.share_acres ?? 0)
+          const proposalObj: any = proposalMap.get(String(plotInfo?.proposal_id))
+          const projObj = proposalObj?.project
           return {
             id: cp.id,
             plot_schedule_id: cp.plot_schedule_id,
+            project_id: projObj?.id || proposalObj?.proj_cd || plotInfo?.proposal_id || (c as any).project_id || null,
+            proposal_id: plotInfo?.proposal_id || null,
+            project_name: projObj?.name || (projObj as any)?.proj_name || null,
             plot_no: rawNo,
             display_plot_no: cleanPlotNo,
             khatian_no: cp.khatian_no || '-',
@@ -41,6 +50,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             total_ror_area: Number(cp.total_ror_area ?? 0),
             mouza: plotInfo?.mouza?.mouza_en || (plotInfo?.jl_no ? `JL-${plotInfo.jl_no} Mouza` : "MADHAIPUR"),
             land_type: plotInfo?.plot_ty === '1' || plotInfo?.plot_ty === 'LR' ? 'Agricultural' : (plotInfo?.plot_ty || "Agricultural"),
+            opted_monetary_in_lieu_of_employment: Boolean(cp.opted_monetary_in_lieu_of_employment),
             title_approval_status: cp.title_approval_status || 'PENDING',
             legal_searching_doc_id: cp.legal_searching_doc_id || null,
             scrutiny_remarks: cp.scrutiny_remarks || null,
@@ -84,8 +94,17 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           : null
         const daysRemaining = twEnds ? Math.ceil((twEnds - now) / 86400000) : null
 
+        const primaryProposalObj: any = proposalMap.get(String((p as any)?.proposal_id || mappedPlots[0]?.proposal_id))
+        const primaryProjObj = primaryProposalObj?.project
+        const primaryProjectId = primaryProjObj?.id || primaryProposalObj?.proj_cd || (p as any)?.proposal_id || (c as any).project_id || mappedPlots[0]?.project_id || null
+        const primaryProposalId = (p as any)?.proposal_id || mappedPlots[0]?.proposal_id || (c as any).proposal_id || null
+        const primaryProjectName = primaryProjObj?.name || (primaryProjObj as any)?.proj_name || mappedPlots[0]?.project_name || "Kenda Coal Mine Acquisition Project"
+
         return {
           id: c.id,
+          project_id: primaryProjectId,
+          proposal_id: primaryProposalId,
+          project_name: primaryProjectName,
           claim_code: c.claim_code,
           claimant_name: c.claimant_name,
           father_husband_name: c.father_husband_name,

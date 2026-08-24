@@ -16,11 +16,14 @@ export class FormIIResolver implements IDocumentResolver {
     context?: Record<string, any>
   ): Promise<DocumentResolverResult> {
     try {
-      const claim = await db.form_i_claim.findFirst({
+      // Support single OR comma-separated batch claim IDs
+      const rawIds = String(applicationId).split(',').map((s) => s.trim()).filter(Boolean)
+      
+      const claims = await db.form_i_claim.findMany({
         where: {
           OR: [
-            { id: applicationId },
-            { claim_code: applicationId },
+            { id: { in: rawIds } },
+            { claim_code: { in: rawIds } },
           ],
         },
         include: {
@@ -28,23 +31,24 @@ export class FormIIResolver implements IDocumentResolver {
         },
       })
 
-      const c = (claim || {}) as any
-      const ownerName = c.claimant_name || 'N/A'
-      const fatherName = c.father_husband_name || 'N/A'
-      const presentAddr = c.present_address || 'N/A'
-      const permAddr = c.permanent_address || 'N/A'
+      const primaryClaim = (claims[0] || {}) as any
+      const allOwnersStr = claims.map((c: any) => c.claimant_name).filter(Boolean).join(', ')
+      const ownerName = claims.length > 1 ? allOwnersStr : (primaryClaim.claimant_name || 'N/A')
+      const fatherName = primaryClaim.father_husband_name || 'N/A'
+      const presentAddr = primaryClaim.present_address || 'N/A'
+      const permAddr = primaryClaim.permanent_address || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      const epicNo = c.epic_no || 'N/A'
+      const epicNo = primaryClaim.epic_no || 'N/A'
       
-      const rawAadhaar = c.citizen_id_hash || ''
+      const rawAadhaar = primaryClaim.citizen_id_hash || ''
       const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
         ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
-      const bankName = c.bank_name || 'N/A'
-      const bankBranch = c.bank_branch || 'N/A'
-      const bankAcc = c.bank_account_number || 'N/A'
-      const ifsc = c.bank_ifsc || 'N/A'
+      const bankName = primaryClaim.bank_name || 'N/A'
+      const bankBranch = primaryClaim.bank_branch || 'N/A'
+      const bankAcc = primaryClaim.bank_account_number || 'N/A'
+      const ifsc = primaryClaim.bank_ifsc || 'N/A'
 
       // Context contains dynamic form input values for Questions 3 to 13 saved via DocumentWorkspace
       const ctx = (context && context.form_data) ? context.form_data : (context || {})
@@ -85,13 +89,29 @@ export class FormIIResolver implements IDocumentResolver {
       let resolvedMineName = ctx.NameOfColliery || 'N/A'
       let resolvedAreaName = ctx.AreaName || 'N/A'
 
-      const allClaimPlots = claim?.form_i_claim_plot || []
-      // Prefer strictly title_approval_status === 'APPROVED' plots, fallback to all claim plots if none approved yet
-      const approvedClaimPlots = allClaimPlots.filter((p: any) => p.title_approval_status === 'APPROVED')
-      const plotsList = approvedClaimPlots.length > 0 ? approvedClaimPlots : allClaimPlots
+      // Collect all plot items across all selected claims
+      const allPlotsWithClaimant: any[] = []
+      for (const claimObj of claims) {
+        const claimPlots = (claimObj as any).form_i_claim_plot || []
+        const approvedPlots = claimPlots.filter((p: any) => p.title_approval_status === 'APPROVED')
+        const targetPlots = approvedPlots.length > 0 ? approvedPlots : claimPlots
+        for (const p of targetPlots) {
+          allPlotsWithClaimant.push({
+            ...p,
+            claimant_name: (claimObj as any).claimant_name,
+            father_husband_name: (claimObj as any).father_husband_name,
+            present_address: (claimObj as any).present_address,
+          })
+        }
+      }
 
       const resolvedParcels = await Promise.all(
-        plotsList.map(async (p: any, idx: number) => {
+        allPlotsWithClaimant.map(async (p: any, idx: number) => {
+          const rowOwnerName = p.claimant_name || ownerName
+          const rowFatherName = p.father_husband_name || fatherName
+          const rowPresentAddr = p.present_address || presentAddr
+          const rowFullAddr = rowPresentAddr === permAddr ? rowPresentAddr : `Present: ${rowPresentAddr} | Permanent: ${permAddr}`
+
           const plotSchedId = p.plot_schedule_id || p.plot_no
           const plot = plotSchedId
             ? await db.plot_schedule.findFirst({
@@ -181,11 +201,11 @@ export class FormIIResolver implements IDocumentResolver {
           return {
             SlNo: idx + 1,
             sl_no: idx + 1,
-            ClaimantName: ownerName,
-            LandOwnerName: ownerName,
-            LandLoserName: ownerName,
-            FatherOrHusbandName: fatherName,
-            FullAddress: fullAddr,
+            ClaimantName: rowOwnerName,
+            LandOwnerName: rowOwnerName,
+            LandLoserName: rowOwnerName,
+            FatherOrHusbandName: rowFatherName,
+            FullAddress: rowFullAddr,
             Mouza: mouzaName,
             MouzaName: mouzaName,
             mouza_name: mouzaName,
@@ -282,8 +302,8 @@ export class FormIIResolver implements IDocumentResolver {
 
       return {
         fields: {
-          ClaimCode: c.claim_code || applicationId,
-          Form2ReportNo: `FORM-II/${c.claim_code || applicationId}/${new Date().getFullYear()}`,
+          ClaimCode: primaryClaim.claim_code || applicationId,
+          Form2ReportNo: `FORM-II/${primaryClaim.claim_code || applicationId}/${new Date().getFullYear()}`,
 
           // Statutory Question 1 & Question 2 Auto-Resolved Data
           NameOfUnit: resolvedUnitName,

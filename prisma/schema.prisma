@@ -794,9 +794,10 @@ model form_i_claim {
   title_deed_doc_id           String?
   statutory_declarations      Json?
   ecl_approval_status         String?                     @default("PENDING") @db.VarChar(50)
-  ecl_approved_at             DateTime?
+  ecl_approved_at             DateTime?                   @db.Timestamp(6)
   ecl_approved_by             String?                     @db.VarChar(64)
   form_i_claim_plot           form_i_claim_plot[]
+  form_ii_claim               form_ii_claim[]
   nominee_pool_contribution   nominee_pool_contribution[]
 
   @@schema("public")
@@ -1893,15 +1894,29 @@ model form_i_claim_plot {
   ownership_date           DateTime?    @db.Timestamp(6)
   transferor_name          String?      @db.VarChar
   acquisition_mode_offered String?      @default("CBA_ACT") @db.VarChar
-  title_approval_status    String?      @default("PENDING") @db.VarChar
-  legal_searching_doc_id   String?      @db.VarChar
-  scrutiny_remarks         String?
   entry_ts                 DateTime?    @default(now()) @db.Timestamp(6)
   updt_ts                  DateTime?    @default(now()) @db.Timestamp(6)
+  title_approval_status    String?      @default("PENDING") @db.VarChar(50)
+  legal_searching_doc_id   String?      @db.VarChar(255)
+  scrutiny_remarks         String?
   form_i_claim             form_i_claim @relation(fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([form_i_claim_id], map: "idx_form_i_claim_plot_claim_id")
   @@index([plot_schedule_id], map: "idx_form_i_claim_plot_schedule_id")
+  @@schema("public")
+}
+
+model form_ii_claim {
+  id              String       @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar
+  form_i_claim_id String       @db.VarChar
+  claim_code      String       @db.VarChar
+  inquiry_status  String?      @default("REGISTERED") @db.VarChar
+  entry_ts        DateTime?    @default(now()) @db.Timestamp(6)
+  updt_ts         DateTime?    @default(now()) @db.Timestamp(6)
+  entry_by        String?      @default("system") @db.VarChar
+  form_i_claim    form_i_claim @relation(fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([form_i_claim_id], map: "idx_form_ii_claim_form_i_id")
   @@schema("public")
 }
 
