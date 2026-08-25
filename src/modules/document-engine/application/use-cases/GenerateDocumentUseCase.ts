@@ -30,27 +30,23 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
 
       // 1. Resolve fields
       const resolver = this.resolverRegistry.getResolver(template.template_code)
-      const resolvedData = await resolver.resolve(instance.application_id!, { form_data: instance.form_data || {} })
+      const resolvedData = await resolver.resolve(instance.application_id!, { 
+        form_data: instance.form_data || {},
+        context_id: instance.context_id
+      })
       
-      // 2. Inject Signatures into resolvedData.fields
-      const signatures = Array.isArray(instance.signature_data_json) ? instance.signature_data_json : []
-      let pendingQueue = Array.isArray(instance.resolver_signatures_json) ? instance.resolver_signatures_json : []
-      
-      if (pendingQueue.length === 0) {
-        const dbSigRules = await db.document_template_signature.findMany({
-          where: { template_code: template.template_code },
-          orderBy: { display_order: 'asc' }
-        })
-        pendingQueue = dbSigRules.map((s: any) => ({
-          sig_permission: s.sig_permission,
-          role: s.sig_permission,
-          placeholders: s.placeholders
-        }))
-      }
-      
+      const sigRules = await this.templateRepository.findSignatureRules(template.template_code)
+      let pendingQueue = Array.isArray(instance.resolver_signatures_json) && instance.resolver_signatures_json.length > 0
+        ? instance.resolver_signatures_json
+        : sigRules
+
       for (const sig of signatures as { role?: string; sig_permission?: string; signatureText: string; signedAt?: string; userName?: string }[]) {
-        const sigPerm = sig.sig_permission || sig.role
-        const rule = pendingQueue.find((q: any) => (q.sig_permission || q.role) === sigPerm || q.role === sig.role || q.sig_permission === sig.sig_permission) as any
+        const sigPerm = (sig.sig_permission || sig.role || '').toLowerCase()
+        const rule = (pendingQueue as any[]).find((r: any) => {
+          const rPerm = (r.sig_permission || r.role || '').toLowerCase()
+          return rPerm === sigPerm || rPerm.endsWith(sigPerm) || sigPerm.endsWith(rPerm)
+        }) as any
+
         const dateStr = sig.signedAt ? new Date(sig.signedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')
         const signeeName = sig.signatureText || sig.userName || 'Authorized Signee'
         const sigStamp = `[ ✓ DIGITALLY SIGNED & VERIFIED ]\nSignee: ${signeeName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`

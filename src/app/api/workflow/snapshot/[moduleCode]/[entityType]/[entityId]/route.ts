@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { workflowSnapshotQueryService } from '@/core/workflow/services/WorkflowSnapshotQueryService';
 
 export async function GET(
@@ -13,6 +14,10 @@ export async function GET(
     const userRole = req.headers.get('x-user-role') || (authUser?.roles?.[0] as string) || 'unit_office';
     const userId = authUser?.id;
     const userName = authUser?.name;
+    const userEmail = authUser?.email ?? undefined;
+
+    const userAreaName = authUser?.scope?.area_name || authUser?.scope?.area_cd || undefined;
+    const userCollieryName = authUser?.scope?.mine_name || authUser?.scope?.mine_cd || undefined;
 
     const snapshot = await workflowSnapshotQueryService.getSnapshot(
       moduleCode,
@@ -20,7 +25,20 @@ export async function GET(
       entityId,
       {
         userId,
+        userName,
+        userEmail,
         role: userRole,
+        user: authUser
+          ? {
+              id: authUser.id,
+              name: authUser.name,
+              designation: authUser.designation || undefined,
+              mobile: authUser.mobile || undefined,
+              email: authUser.email || undefined,
+              area_name: userAreaName,
+              colliery_name: userCollieryName,
+            }
+          : undefined,
       }
     );
 

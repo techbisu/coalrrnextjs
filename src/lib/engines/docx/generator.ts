@@ -104,7 +104,6 @@ export class DocxGeneratorEngine {
     if (!fs.existsSync(templatePath)) {
       throw new Error(`Template file not found at ${templatePath}`);
     }
-
     const content = fs.readFileSync(templatePath, "binary");
     const zip = new PizZip(content);
 

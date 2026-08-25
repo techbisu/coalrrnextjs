@@ -5,7 +5,6 @@ import { IUseCase, Result, Fail, Ok } from '@/core'
 import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/repositories/PrismaAcqProposalRepository'
 import { NotFoundException } from '@/core/errors'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
-import { db } from '@/lib/db'
 
 export interface GetProposalDetailsRequest {
   proposalId: string
@@ -38,6 +37,7 @@ export interface GetProposalDetailsResponse {
   rate_tenancy_no_emp?: string
   rate_govt_land?: string
   rate_forest_land?: string
+  plots_locked: boolean
   items: Array<{
     id: string
     plot_id: string
@@ -65,14 +65,18 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       return Fail('Proposal')
     }
 
-    let adjacentCollieryName = data.pr_scheme_ref_no || ''
-    if (adjacentCollieryName) {
-      const areaMatch = await db.area.findFirst({
-        where: { OR: [{ area_cd: adjacentCollieryName }, { area_en: adjacentCollieryName }] }
-      })
-      if (areaMatch) {
-        adjacentCollieryName = areaMatch.area_en
-      }
+    const adjacentCollieries: string[] = Array.isArray(data.cross_colliery_cds) 
+      ? data.cross_colliery_cds 
+      : [];
+    let adjacentCollieryName = adjacentCollieries.join(', ');
+    
+    // Attempt to resolve names (simplified for now)
+    if (adjacentCollieries.length > 0) {
+      const names = await Promise.all(adjacentCollieries.map(async cd => {
+        const areaName = await this.proposalRepository.findAreaNameByCode(cd);
+        return areaName || cd;
+      }));
+      adjacentCollieryName = names.join(', ');
     }
 
     let totalArea = 0;
@@ -200,6 +204,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       rate_tenancy_no_emp: data.rate_tenancy_land_no_emp?.toString() || '0',
       rate_govt_land: data.rate_govt_land?.toString() || '0',
       rate_forest_land: data.rate_forest_land?.toString() || '0',
+      plots_locked: (data as any).plots_locked ?? false,
       items: items,
       entry_ts: new Date(data.proposal_dt).toISOString(),
     }

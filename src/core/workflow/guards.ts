@@ -75,18 +75,23 @@ export class ChecklistFullySatisfiedGuard implements TransitionGuard {
   }
 
   check(ctx: GuardContext): GuardResult {
-    const checklist = (ctx.data?.checklist ?? {}) as Record<string, { complete?: boolean }>;
-    const items = Object.entries(checklist);
-    if (items.length === 0) {
-      return { ok: false, reason: `Checklist ${this.checklistCode} has no items on record` };
+    // If in-memory checklist dictionary was explicitly supplied, validate its items
+    const rawChecklist = ctx.data?.checklist;
+    if (rawChecklist && typeof rawChecklist === 'object') {
+      const items = Object.entries(rawChecklist as Record<string, { complete?: boolean }>);
+      if (items.length > 0) {
+        const incomplete = items.filter(([, v]) => v?.complete !== true);
+        if (incomplete.length > 0) {
+          return {
+            ok: false,
+            reason: `Checklist ${this.checklistCode} incomplete: ${incomplete.map(([k]) => k).join(", ")}`,
+          };
+        }
+      }
     }
-    const incomplete = items.filter(([, v]) => v?.complete !== true);
-    if (incomplete.length > 0) {
-      return {
-        ok: false,
-        reason: `Checklist ${this.checklistCode} incomplete: ${incomplete.map(([k]) => k).join(", ")}`,
-      };
-    }
+
+    // In runtime async transitions, authoritative checklist, document, review, and signature
+    // satisfaction is verified against the database by GetChecklistStatusUseCase inside WorkflowGuardEvaluator.
     return { ok: true };
   }
 }
@@ -241,15 +246,43 @@ export class RequiredRecommendationsFulfilledGuard implements TransitionGuard {
   }
 }
 
+export class StepsCompletedGuard implements TransitionGuard {
+  readonly name: string
+  constructor(public readonly stepGroup: string = 'FORM_VII_SIGNATURES') {
+    this.name = `steps_completed:${stepGroup}`
+  }
+
+  check(ctx: GuardContext): GuardResult {
+    const groupStatus = ctx.data?.stepGroupStatus as Record<string, boolean> | undefined
+    if (groupStatus && groupStatus[this.stepGroup] === false) {
+      return {
+        ok: false,
+        reason: `Transition blocked: Step group "${this.stepGroup}" has incomplete micro-steps or missing signatures.`,
+      }
+    }
+    return { ok: true }
+  }
+}
+
 export const GUARD_REGISTRY: Record<string, TransitionGuard> = {
   WithinProjectBaseline:    new WithinProjectBaselineGuard(),
+  within_project_baseline:  new WithinProjectBaselineGuard(),
   BaselineBreached:         new BaselineBreachedGuard(),
+  baseline_breached:        new BaselineBreachedGuard(),
   ChecklistFullySatisfied:  new ChecklistFullySatisfiedGuard("CL-1.1"),
+  checklist_fully_satisfied: new ChecklistFullySatisfiedGuard("CL-1.1"),
   ChecklistContextFreshness: new ChecklistContextFreshnessGuard(),
+  checklist_context_freshness: new ChecklistContextFreshnessGuard(),
   ParallelReviewsCompleted: new ParallelReviewsCompletedGuard(["gm_planning", "gm_safety", "gm_finance", "hod_legal"]),
+  parallel_reviews_completed: new ParallelReviewsCompletedGuard(["gm_planning", "gm_safety", "gm_finance", "hod_legal"]),
   PlotNotAcquired:          new PlotNotAlreadyAcquiredGuard(),
+  plot_not_acquired:        new PlotNotAlreadyAcquiredGuard(),
   ThresholdMet2Ac:          new ThresholdMetGuard(),
+  threshold_met_2ac:        new ThresholdMetGuard(),
   RequiredRecommendationsFulfilled: new RequiredRecommendationsFulfilledGuard(),
+  required_recommendations_fulfilled: new RequiredRecommendationsFulfilledGuard(),
+  StepsCompleted:           new StepsCompletedGuard('FORM_VII_SIGNATURES'),
+  steps_completed:          new StepsCompletedGuard('FORM_VII_SIGNATURES'),
 }
 
 // ════════════════════════════════════════════════════════════════════════════

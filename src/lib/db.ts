@@ -9,16 +9,20 @@ if (!(BigInt.prototype as any).toJSON) {
   };
 }
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: ReturnType<typeof createExtendedClient> | undefined
-}
-
 function createExtendedClient() {
   return new PrismaClient({
     log: process.env.DEBUG_PRISMA === '1' ? ['query'] : ['error'],
   }).$extends(withAuditExtension);
 }
 
+type ExtendedPrismaClient = ReturnType<typeof createExtendedClient>
+
+const globalForPrisma = globalThis as unknown as {
+  prisma: ExtendedPrismaClient | undefined
+}
+
 export const db = globalForPrisma.prisma ?? createExtendedClient();
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db;
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = db;
+}

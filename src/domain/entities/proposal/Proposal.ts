@@ -25,7 +25,7 @@ export interface ProposalProps {
   proposedByRole: string
   areaOffice: string
   collieryCode: string
-  adjacentColliery: string
+  adjacentCollieries: string[]
   totalArea: Area
   notificationDate: Date | null
   checklist: Checklist
@@ -41,6 +41,7 @@ export interface ProposalProps {
   hasTribalLand?: boolean
   hasDisputedLand?: boolean
   hasFormalNegotiation?: boolean
+  requiresBoardApproval?: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -54,7 +55,7 @@ export interface CreateProposalProps {
   proposedByRole: string
   areaOffice?: string
   collieryCode: string
-  adjacentColliery?: string
+  adjacentCollieries?: string[]
   notificationDate?: Date
   proposalNo?: string
   proposalType?: string
@@ -68,13 +69,14 @@ export interface CreateProposalProps {
   hasTribalLand?: boolean
   hasDisputedLand?: boolean
   hasFormalNegotiation?: boolean
+  requiresBoardApproval?: boolean
 }
 
 export interface UpdateProposalProps {
   proposalTitle?: string
   description?: string
   areaOffice?: string
-  adjacentColliery?: string
+  adjacentCollieries?: string[]
   notificationDate?: Date
 }
 
@@ -128,7 +130,7 @@ export class Proposal extends AggregateRoot<string> {
   private _proposedByRole: string
   private _areaOffice: string
   private _collieryCode: string
-  private _adjacentColliery: string
+  private _adjacentCollieries: string[]
   private _totalArea: Area
   private _notificationDate: Date | null
   private _checklist: Checklist
@@ -144,6 +146,7 @@ export class Proposal extends AggregateRoot<string> {
   private _hasTribalLand: boolean
   private _hasDisputedLand: boolean
   private _hasFormalNegotiation: boolean
+  private _requiresBoardApproval: boolean
   private _createdAt: Date
   private _updatedAt: Date
 
@@ -159,7 +162,7 @@ export class Proposal extends AggregateRoot<string> {
     this._proposedByRole = props.proposedByRole
     this._areaOffice = props.areaOffice
     this._collieryCode = props.collieryCode
-    this._adjacentColliery = props.adjacentColliery
+    this._adjacentCollieries = props.adjacentCollieries
     this._totalArea = props.totalArea
     this._notificationDate = props.notificationDate
     this._checklist = props.checklist
@@ -175,6 +178,7 @@ export class Proposal extends AggregateRoot<string> {
     this._hasTribalLand = props.hasTribalLand ?? false
     this._hasDisputedLand = props.hasDisputedLand ?? false
     this._hasFormalNegotiation = props.hasFormalNegotiation ?? false
+    this._requiresBoardApproval = props.requiresBoardApproval ?? true
     this._createdAt = props.createdAt
     this._updatedAt = props.updatedAt
   }
@@ -226,7 +230,7 @@ export class Proposal extends AggregateRoot<string> {
       proposedByRole: props.proposedByRole,
       areaOffice: props.areaOffice?.trim() ?? '',
       collieryCode: props.collieryCode.trim(),
-      adjacentColliery: props.adjacentColliery?.trim() ?? '',
+      adjacentCollieries: props.adjacentCollieries || [],
       totalArea: Area.zero('ACRES'),
       notificationDate: props.notificationDate ?? null,
       checklist: Checklist.createForMode(acq_mode_id),
@@ -242,6 +246,7 @@ export class Proposal extends AggregateRoot<string> {
       hasTribalLand: props.hasTribalLand ?? false,
       hasDisputedLand: props.hasDisputedLand ?? false,
       hasFormalNegotiation: props.hasFormalNegotiation ?? false,
+      requiresBoardApproval: props.requiresBoardApproval ?? true,
       createdAt: now,
       updatedAt: now,
     })
@@ -269,7 +274,7 @@ export class Proposal extends AggregateRoot<string> {
     proposedByRole: string
     areaOffice: string
     collieryCode: string
-    adjacentColliery: string
+    adjacentCollieries: string[]
     totalAreaAcres: string
     notificationDate: Date | null
     modeSpecificChecklist: string
@@ -284,6 +289,7 @@ export class Proposal extends AggregateRoot<string> {
     hasTribalLand?: boolean
     hasDisputedLand?: boolean
     hasFormalNegotiation?: boolean
+    requiresBoardApproval?: boolean
     plotIds: string[]
     createdAt: Date
     updatedAt: Date
@@ -300,7 +306,7 @@ export class Proposal extends AggregateRoot<string> {
       proposedByRole: data.proposedByRole,
       areaOffice: data.areaOffice,
       collieryCode: data.collieryCode,
-      adjacentColliery: data.adjacentColliery,
+      adjacentCollieries: data.adjacentCollieries,
       totalArea: Area.fromAcres(data.totalAreaAcres),
       notificationDate: data.notificationDate,
       checklist: Checklist.fromJSON(data.modeSpecificChecklist),
@@ -315,6 +321,7 @@ export class Proposal extends AggregateRoot<string> {
       hasTribalLand: data.hasTribalLand,
       hasDisputedLand: data.hasDisputedLand,
       hasFormalNegotiation: data.hasFormalNegotiation,
+      requiresBoardApproval: data.requiresBoardApproval,
       plotIds: data.plotIds,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
@@ -347,8 +354,8 @@ export class Proposal extends AggregateRoot<string> {
       this._areaOffice = props.areaOffice.trim()
     }
 
-    if (props.adjacentColliery !== undefined) {
-      this._adjacentColliery = props.adjacentColliery.trim()
+    if (props.adjacentCollieries !== undefined) {
+      this._adjacentCollieries = props.adjacentCollieries
     }
 
     if (props.notificationDate !== undefined) {
@@ -375,6 +382,17 @@ export class Proposal extends AggregateRoot<string> {
       actorId: actorId ?? 'system',
       comments: comments ?? '',
     }))
+
+    // Detect return to Unit (Gap 2.3)
+    if (newState.value === 'UnitSubmitted' && previousState.value === 'CrossCollieryVerification') {
+      this.addDomainEvent(createDomainEvent('PROPOSAL_RETURNED', this.id, {
+        scheduleCode: this._scheduleCode.value,
+        previousState: previousState.value,
+        newState: newState.value,
+        actorId: actorId ?? 'system',
+        reason: comments ?? 'Returned for plot correction',
+      }))
+    }
 
     return { isSuccess: true, isFailure: false, value: undefined, error: null }
   }
@@ -597,8 +615,8 @@ export class Proposal extends AggregateRoot<string> {
     return this._collieryCode
   }
 
-  get adjacentColliery(): string {
-    return this._adjacentColliery
+  get adjacentCollieries(): string[] {
+    return this._adjacentCollieries
   }
 
   get totalArea(): Area {
@@ -633,6 +651,10 @@ export class Proposal extends AggregateRoot<string> {
     return this._hasFormalNegotiation
   }
 
+  get requiresBoardApproval(): boolean {
+    return this._requiresBoardApproval
+  }
+
   get createdAt(): Date {
     return this._createdAt
   }
@@ -654,7 +676,7 @@ export class Proposal extends AggregateRoot<string> {
     proposedByRole: string
     areaOffice: string
     collieryCode: string
-    adjacentColliery: string
+    adjacentCollieries: string[]
     totalAreaAcres: string
     notificationDate: Date | null
     modeSpecificChecklist: string
@@ -669,6 +691,7 @@ export class Proposal extends AggregateRoot<string> {
     hasTribalLand?: boolean
     hasDisputedLand?: boolean
     hasFormalNegotiation?: boolean
+    requiresBoardApproval?: boolean
     createdAt: Date
     updatedAt: Date
   } {
@@ -684,7 +707,7 @@ export class Proposal extends AggregateRoot<string> {
       proposedByRole: this._proposedByRole,
       areaOffice: this._areaOffice,
       collieryCode: this._collieryCode,
-      adjacentColliery: this._adjacentColliery,
+      adjacentCollieries: this._adjacentCollieries,
       notificationDate: this._notificationDate,
       modeSpecificChecklist: this._checklist.toJSON(),
       proposalType: this._proposalType,
@@ -698,6 +721,7 @@ export class Proposal extends AggregateRoot<string> {
       hasTribalLand: this._hasTribalLand,
       hasDisputedLand: this._hasDisputedLand,
       hasFormalNegotiation: this._hasFormalNegotiation,
+      requiresBoardApproval: this._requiresBoardApproval,
       totalAreaAcres: this._totalArea.value.toString(),
       createdAt: this._createdAt,
       updatedAt: this._updatedAt,

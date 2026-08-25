@@ -97,16 +97,20 @@ function DocxPreviewContent({ downloadUrl, setLoading }: { downloadUrl: string; 
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
-
     fetch(`${downloadUrl}?preview=true&format=pdf&t=${Date.now()}`, { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load document preview`);
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          throw new Error(text || `Preview unavailable (HTTP ${res.status}). Please click "Generate Document" to create it.`);
+        }
         const contentType = res.headers.get('Content-Type') || '';
         if (contentType.includes('application/pdf')) {
           setUseIframe(true);
           setLoading(false);
           return null;
+        }
+        if (contentType.includes('application/json') || contentType.includes('text/html')) {
+          throw new Error('Document file buffer is invalid or missing. Please click "Generate Document" to regenerate.');
         }
         return res.arrayBuffer();
       })
