@@ -125,7 +125,7 @@ export class DocxGeneratorEngine {
         makeCell(1432, 4, 'TOTAL LAND') +
         makeCell(350, null, '{CombinedTotalArea}') +
         makeCell(456, null, '{CombinedApprovedArea}') +
-        makeCell(1249, 3, '{CombinedAreaOffered}') +
+        makeCell(1249, 3, '') +
         makeCell(574, null, '{CombinedDirectPurchaseArea}') +
         makeCell(347, null, '{CombinedCBAArea}') +
         makeCell(593, null, '{CombinedTotalPossessionArea}') +

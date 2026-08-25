@@ -132,6 +132,7 @@ export class FormIIResolver implements IDocumentResolver {
                       acqu_mode: true,
                     },
                   },
+                  plot_schedule_land_type: true,
                 },
               })
             : null
@@ -198,6 +199,15 @@ export class FormIIResolver implements IDocumentResolver {
             ? `${((Number(p.own_share_acres) / Number(p.total_ror_area)) * 100).toFixed(2)}%`
             : '100%'
 
+          // Purpose of Possession / Land Use Purpose from acquisition.plot_schedule_land_type
+          const landTypes = pl?.plot_schedule_land_type || []
+          const plotPurposes = landTypes
+            .map((lt: any) => lt.use_purpose)
+            .filter((up: any) => up && String(up).trim().length > 0)
+          const plotPurpose = plotPurposes.length > 0 
+            ? [...new Set(plotPurposes)].join(', ') 
+            : (p.purpose_of_possession || p.use_purpose || ctx.PurposeOfPossession || ctx.Q3_PurposeOfPossession || 'Mining / Coal Extraction')
+
           return {
             SlNo: idx + 1,
             sl_no: idx + 1,
@@ -225,6 +235,11 @@ export class FormIIResolver implements IDocumentResolver {
             CBAArea: cbaArea,
             TotalPossessionArea: ownShareArea,
             SharePercentage: sharePct,
+            PurposeOfPossession: plotPurpose,
+            purpose_of_possession: plotPurpose,
+            UsePurpose: plotPurpose,
+            use_purpose: plotPurpose,
+            Purpose: plotPurpose,
             LegalInstrument: p.link_deed_no ? `Deed ${p.link_deed_no}` : 'N/A',
             LinkDeedNo: p.link_deed_no || 'N/A',
             OwnershipDate: p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A',
@@ -299,6 +314,7 @@ export class FormIIResolver implements IDocumentResolver {
       const combinedApprovedArea = sumApprovedArea > 0 ? sumApprovedArea.toFixed(4) : primaryParcel.ApprovedArea
       const combinedDirectPurchaseArea = sumDirectPurchase > 0 ? sumDirectPurchase.toFixed(4) : (resolvedParcels.some(p => p.DirectPurchaseArea === 'N/A') && sumDirectPurchase === 0 ? 'N/A' : '0.0000')
       const combinedCBAArea = sumCBA > 0 ? sumCBA.toFixed(4) : (resolvedParcels.some(p => p.CBAArea === 'N/A') && sumCBA === 0 ? 'N/A' : '0.0000')
+      const allPurposes = [...new Set(resolvedParcels.map(p => p.PurposeOfPossession).filter(p => p && p !== 'N/A'))].join(', ') || purposeOfPossession || 'Mining / Coal Extraction'
 
       return {
         fields: {
@@ -355,7 +371,8 @@ export class FormIIResolver implements IDocumentResolver {
           CombinedTotalPossessionArea: combinedApprovedArea,
 
           // Questions 3 to 13 Exact DOCX Template Placeholders
-          PurposeOfPossession: purposeOfPossession,
+          PurposeOfPossession: allPurposes,
+          Purpose: allPurposes,
           OwnershipBeforeUse: ownershipBeforeUse,
           WithinApprovedWorkingArea: withinApprovedWorkingArea,
           CompetentApprovalStatus: competentApprovalStatus,
@@ -368,7 +385,7 @@ export class FormIIResolver implements IDocumentResolver {
           RevenuePlanAttachment: revenuePlanAttachment,
 
           // Legacy / Alias Keys
-          Q3_PurposeOfPossession: purposeOfPossession,
+          Q3_PurposeOfPossession: allPurposes,
           Q4_OwnershipPriorToCompanyUse: ownershipBeforeUse,
           Q5_LiesInApprovedProjectArea: withinApprovedWorkingArea,
           Q6_IncludedInApprovedSchedule: competentApprovalStatus,

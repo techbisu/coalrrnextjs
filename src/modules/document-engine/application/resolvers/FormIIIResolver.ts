@@ -149,6 +149,7 @@ export class FormIIIResolver implements IDocumentResolver {
                       acqu_mode: true,
                     },
                   },
+                  plot_schedule_land_type: true,
                 },
               })
             : null
@@ -191,6 +192,15 @@ export class FormIIIResolver implements IDocumentResolver {
           const totalPossessionArea = approvedAreaStr
           const ownershipDate = p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A'
 
+          // Purpose of Possession / Land Use Purpose from acquisition.plot_schedule_land_type
+          const landTypes = pl?.plot_schedule_land_type || []
+          const plotPurposes = landTypes
+            .map((lt: any) => lt.use_purpose)
+            .filter((up: any) => up && String(up).trim().length > 0)
+          const plotPurpose = plotPurposes.length > 0 
+            ? [...new Set(plotPurposes)].join(', ') 
+            : (p.purpose_of_possession || p.use_purpose || ctx.PurposeOfPossession || form2Fields.PurposeOfPossession || form2FormData.PurposeOfPossession || 'Mining / Coal Extraction')
+
           const claimSl = (p.claim_idx || 0) + 1
           const loserName = ctx[`LandLoser_${claimSl}_Name`] || rowOwnerName
           const loserCategory = ctx[`LandLoser_${claimSl}_Category`] || employmentCategory
@@ -223,6 +233,11 @@ export class FormIIIResolver implements IDocumentResolver {
             CBAArea: cbaArea,
             PossessionTotalArea: totalPossessionArea,
             TotalPossessionArea: totalPossessionArea,
+            PurposeOfPossession: plotPurpose,
+            purpose_of_possession: plotPurpose,
+            UsePurpose: plotPurpose,
+            use_purpose: plotPurpose,
+            Purpose: plotPurpose,
             EmploymentCategory: loserCategory,
             NomineeName: loserNominee,
             NomineeRelation: loserRelation,
@@ -262,6 +277,11 @@ export class FormIIIResolver implements IDocumentResolver {
           CBAArea: !isPrimaryDirectPurchase ? fallbackBaseAcres : 'N/A',
           PossessionTotalArea: fallbackBaseAcres,
           TotalPossessionArea: fallbackBaseAcres,
+          PurposeOfPossession: 'Mining / Coal Extraction',
+          purpose_of_possession: 'Mining / Coal Extraction',
+          UsePurpose: 'Mining / Coal Extraction',
+          use_purpose: 'Mining / Coal Extraction',
+          Purpose: 'Mining / Coal Extraction',
           EmploymentCategory: employmentCategory,
           NomineeName: nomineeName,
           NomineeRelation: nomineeRelation,
@@ -272,6 +292,7 @@ export class FormIIIResolver implements IDocumentResolver {
       const allMouzas = Array.from(new Set(resolvedParcels.map((p) => p.Mouza))).join(', ')
       const allPlotNos = Array.from(new Set(resolvedParcels.map((p) => p.PlotNo))).join(', ')
       const allKhatians = Array.from(new Set(resolvedParcels.map((p) => p.KhatianNo))).join(', ')
+      const allPurposes = Array.from(new Set(resolvedParcels.map((p) => p.PurposeOfPossession).filter(Boolean))).join(', ') || purposeOfPossession || 'Mining / Coal Extraction'
 
       const sumTotalArea = resolvedParcels.reduce((acc, p) => {
         const v = parseFloat(p.TotalArea)
@@ -369,7 +390,9 @@ export class FormIIIResolver implements IDocumentResolver {
           TotalLand: combinedTotalPossessionArea,
 
           // Form 2 Inherited Verification Statuses
-          PurposeOfPossession: purposeOfPossession,
+          PurposeOfPossession: allPurposes,
+          Purpose: allPurposes,
+          LandUse: allPurposes,
           WithinApprovedWorkingArea: withinApprovedWorkingArea,
           CompetentApprovalStatus: competentApprovalStatus,
           RevenuePlanAttachment: revenuePlanAttachment,
