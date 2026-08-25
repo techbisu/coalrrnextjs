@@ -122,13 +122,20 @@ export async function POST(req: NextRequest) {
           // Drain and publish Domain Events (CRITICAL FIX FOR STATE REACTIVITY)
           const domainEvents = proposal.clearDomainEvents();
           for (const event of domainEvents) {
+            const eventPayload = typeof (event as any).toPayload === 'function' 
+              ? (event as any).toPayload() 
+              : (event as any).payload || (event as any).data || {};
+            const proposalIdStr = typeof (proposal.id as any)?.value === 'string' 
+              ? (proposal.id as any).value 
+              : String(proposal.id);
+
             await EventBus.publish({
               event_name: event.event_type,
               module: 'land-acquisition',
               user_id: String(authUser.id),
               data: {
-                ...event.toPayload(),
-                proposal_id: proposal.id.value
+                ...eventPayload,
+                proposal_id: proposalIdStr
               }
             });
           }

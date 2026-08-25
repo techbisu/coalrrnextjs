@@ -32,9 +32,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       const resolver = this.resolverRegistry.getResolver(template.template_code)
       const resolvedData = await resolver.resolve(instance.application_id!, { 
         form_data: instance.form_data || {},
-        context_id: instance.context_id
+        context_id: (instance as any).context_id
       })
       
+      const signatures = Array.isArray(instance.signature_data_json) ? instance.signature_data_json : []
       const sigRules = await this.templateRepository.findSignatureRules(template.template_code)
       let pendingQueue = Array.isArray(instance.resolver_signatures_json) && instance.resolver_signatures_json.length > 0
         ? instance.resolver_signatures_json

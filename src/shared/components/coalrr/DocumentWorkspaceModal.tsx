@@ -36,6 +36,7 @@ interface DocumentWorkspaceModalProps {
   onOpenChange: (open: boolean) => void;
   templateCode: string;
   businessId: string;
+  contextId?: string;
   extraData?: Record<string, any>;
 }
 
@@ -44,6 +45,7 @@ export function DocumentWorkspaceModal({
   onOpenChange,
   templateCode,
   businessId,
+  contextId,
   extraData,
 }: DocumentWorkspaceModalProps) {
   const [loading, setLoading] = useState(true);

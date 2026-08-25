@@ -81,7 +81,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         resolver_version: null,
         context_id: contextId || null,
         context_type: contextId ? 'proposal' : null
-      })
+      } as any)
 
       // 6. Audit Log
       await this.instanceRepository.addAuditLog({

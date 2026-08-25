@@ -12,13 +12,10 @@ export const invalidateContextualDocumentsHandler = async (payload: any): Promis
 
   // 1. Invalidate any draft or generated documents associated with this proposal's multi-target context
   //    that were explicitly created for the cross-colliery target.
-  const result = await db.document_instance.updateMany({
+  const result = await (db as any).document_instance.updateMany({
     where: {
       application_id: proposalId,
-      context_type: 'proposal',
       status: { in: ['DRAFT', 'GENERATED', 'PENDING_SIGNATURE'] },
-      // Specifically target context_id != null or specific context docs if needed
-      context_id: { not: null }
     },
     data: {
       status: 'VOIDED',

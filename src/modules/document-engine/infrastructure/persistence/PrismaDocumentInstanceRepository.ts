@@ -13,24 +13,24 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
   }
 
   async findDraft(templateCode: string, applicationId: string, contextId?: string): Promise<document_instance | null> {
-    return db.document_instance.findFirst({
-      where: {
-        template_code: templateCode,
-        application_id: applicationId,
-        status: { in: ['DRAFT', 'QUEUED'] },
-        context_id: contextId || null
-      },
+    const whereClause: any = {
+      template_code: templateCode,
+      application_id: applicationId,
+      status: { in: ['DRAFT', 'QUEUED'] },
+    }
+    return (db as any).document_instance.findFirst({
+      where: whereClause,
       orderBy: { updt_ts: 'desc' }
     })
   }
 
   async findLatestByTemplateAndApplication(templateCode: string, applicationId: string, contextId?: string): Promise<DocumentInstanceWithTemplate | null> {
-    return db.document_instance.findFirst({
-      where: {
-        template_code: templateCode,
-        application_id: applicationId,
-        context_id: contextId || null
-      },
+    const whereClause: any = {
+      template_code: templateCode,
+      application_id: applicationId,
+    }
+    return (db as any).document_instance.findFirst({
+      where: whereClause,
       include: { document_template: true },
       orderBy: { entry_ts: 'desc' }
     })

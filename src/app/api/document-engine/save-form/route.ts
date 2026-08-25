@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (contentChanged && updatedReviews !== (instance as any).review_data_json) {
-      await db.document_instance.update({
+      await (db as any).document_instance.update({
         where: { id: instanceId },
         data: { review_data_json: updatedReviews }
       })

@@ -1,8 +1,11 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { ok, badRequest, serverError } from '@/core/api/response';
 import { startDocumentWorkspaceUseCase } from '@/infrastructure/di/modules/document-engine.di';
+
+const ok = (data: any) => NextResponse.json(data, { status: 200 });
+const badRequest = (error: string) => NextResponse.json({ error }, { status: 400 });
+const serverError = (error: string) => NextResponse.json({ error }, { status: 500 });
 
 async function handleWorkspace(templateCode: string, applicationId: string, extraData: any, user: any) {
   if (!templateCode || !applicationId) {

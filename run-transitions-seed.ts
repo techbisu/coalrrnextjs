@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client'
-import { seedWorkflowTransitions } from './prisma/seed/workflow_transitions.seed.ts'
+import { seedWorkflowTransitions } from './prisma/seed/workflow_transitions.seed'
 
 const prisma = new PrismaClient()
 
