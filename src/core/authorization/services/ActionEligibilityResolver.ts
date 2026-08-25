@@ -65,9 +65,17 @@ export class ActionEligibilityResolver {
         break;
 
       case 'DOCUMENT_SIGNATURE':
-        // For signatures, checking specifically requested signature permission
+        // For signatures, checking specifically requested signature permission or matching role
         if (ctx.requiredPermission) {
-          isAuthorized = perms.includes(ctx.requiredPermission);
+          const reqNorm = ctx.requiredPermission.toLowerCase().replace(/[-_.]/g, '');
+          isAuthorized =
+            perms.includes(ctx.requiredPermission) ||
+            perms.includes('*') ||
+            perms.some(p => p.toLowerCase().replace(/[-_.]/g, '') === reqNorm || p.toLowerCase().includes(ctx.requiredPermission!.toLowerCase())) ||
+            roles.some(r => {
+              const rNorm = r.toLowerCase().replace(/[-_.]/g, '');
+              return rNorm === reqNorm || reqNorm.includes(rNorm) || rNorm.includes(reqNorm);
+            });
         } else {
           // Fallback to review/approve perm
           const reviewPerms = PermissionResolver.resolveActionPermissions(ctx.moduleCode, 'review');

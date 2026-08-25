@@ -11,7 +11,23 @@ export async function GET(
     const { moduleCode, entityType, entityId } = await params;
     const authUser = await getCurrentUser();
 
-    const userRole = req.headers.get('x-user-role') || (authUser?.roles?.[0] as string) || 'unit_office';
+    const providedRole = req.headers.get('x-user-role');
+    const userRoleCandidates = [
+      ...(authUser?.roles || []),
+      ...(authUser?.designation ? [authUser.designation] : []),
+      ...(providedRole ? [providedRole] : [])
+    ];
+
+    const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
+    const matchingRole = userRoleCandidates.find((r) =>
+      RoleHierarchyResolver.matches(r, 'gm_lre') ||
+      RoleHierarchyResolver.matches(r, 'area_office') ||
+      RoleHierarchyResolver.matches(r, 'gm_planning') ||
+      RoleHierarchyResolver.matches(r, 'gm_finance') ||
+      RoleHierarchyResolver.matches(r, 'board')
+    );
+
+    const userRole = matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
     const userId = authUser?.id;
     const userName = authUser?.name;
     const userEmail = authUser?.email ?? undefined;
@@ -37,6 +53,8 @@ export async function GET(
               email: authUser.email || undefined,
               area_name: userAreaName,
               colliery_name: userCollieryName,
+              roles: authUser.roles || [],
+              permissions: authUser.permissions || [],
             }
           : undefined,
       }

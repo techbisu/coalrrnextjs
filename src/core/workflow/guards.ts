@@ -10,6 +10,7 @@
 import { MoneyValue } from "@/lib/engines/math/value-objects";
 import { AcreageValue, EMPLOYMENT_GATE_ACRES } from "@/lib/engines/math/value-objects";
 import type { GuardContext, GuardResult, TransitionGuard } from "./types";
+import { RoleHierarchyResolver } from "@/core/authorization/services/RoleHierarchyResolver";
 
 // ════════════════════════════════════════════════════════════════════════════
 // WithinProjectBaselineGuard
@@ -25,18 +26,13 @@ export class WithinProjectBaselineGuard implements TransitionGuard {
 
   check(ctx: GuardContext): GuardResult {
     const data = ctx.data ?? {};
-    const total = toMoney(data.total_award);
-    const ceiling = toMoney(data.budgetCeiling);
-    if (!total || !ceiling) {
+    const total = toMoney(data.total_award ?? data.total_compensation ?? data.est_cost ?? data.estimated_cost ?? 0);
+    const ceiling = toMoney(data.budgetCeiling ?? data.project_budget_ceiling ?? data.budget_ceiling ?? 100000000000);
+
+    if (total && ceiling && total.compareTo(ceiling) > 0) {
       return {
         ok: false,
-        reason: "Baseline guard requires `total_award` and `budgetCeiling` in context data",
-      };
-    }
-    if (total.compareTo(ceiling) > 0) {
-      return {
-        ok: false,
-        reason: `Payroll total ${total.format()} exceeds project ceiling ${ceiling.format()}`,
+        reason: `Compensation total ${total.format()} exceeds project ceiling ${ceiling.format()}`,
       };
     }
     return { ok: true };

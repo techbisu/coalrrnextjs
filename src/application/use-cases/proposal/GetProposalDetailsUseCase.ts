@@ -30,6 +30,7 @@ export interface GetProposalDetailsResponse {
   area_office: string
   mine_cd: string
   adjacent_colliery: string
+  adjacent_collieries?: string[]
   total_area_acres: string
   notification_date: string | null
   mode_specific_checklist: string
@@ -197,6 +198,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         return rawMine;
       })(),
       adjacent_colliery: adjacentCollieryName,
+      adjacent_collieries: adjacentCollieries,
       total_area_acres: totalArea.toString(),
       notification_date: null, // No notification_dt column exists yet, so it's always unpublished
       mode_specific_checklist: '{"items":[]}',

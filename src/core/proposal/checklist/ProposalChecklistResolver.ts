@@ -48,6 +48,8 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
 
     const acqModeId = proposal ? Number(proposal.acq_mode_id) : Number(factContext.acq_mode_id || 0);
 
+    const isCrossColliery = Array.isArray(proposal?.cross_colliery_cds) ? (proposal as any).cross_colliery_cds.length > 0 : false;
+
     // 4. Base context fallback
     const baseContext = {
       acq_mode: acqModeId,
@@ -66,6 +68,7 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
       has_formal_negotiation: proposal?.has_formal_negotiation ?? (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE),
       has_adjacent_mines: true, // Used interchangeably for reconciliation
       reconciliation_required: true,
+      is_cross_colliery: isCrossColliery,
     };
 
     // 5. Merge hierarchy: baseContext < snapshotData < factContext

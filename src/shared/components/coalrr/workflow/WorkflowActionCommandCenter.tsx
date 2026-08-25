@@ -180,7 +180,7 @@ export function WorkflowActionCommandCenter({
             entityType: entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
             entityId: proposalId,
             transition: transition.name,
-            role: transition.role || 'unit_office',
+            role: transition.role || undefined,
             comments,
             area_cd: areaCd,
             target_mines: targetMines.length > 0 ? targetMines : undefined,
@@ -190,7 +190,7 @@ export function WorkflowActionCommandCenter({
           }
         : {
             transition: transition.name,
-            role: transition.role || 'unit_office',
+            role: transition.role || undefined,
             comments,
             area_cd: areaCd,
             target_mines: targetMines.length > 0 ? targetMines : undefined,

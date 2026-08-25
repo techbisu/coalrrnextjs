@@ -13,6 +13,7 @@ export interface ProposalDTO {
   is_within_pr_limit: boolean;
   cmd_admin_approval_ref?: string;
   requires_board_approval: boolean;
+  cross_colliery_cds?: string[];
   total_land_cost_est?: number;
   total_rehab_cost_est?: number;
   total_employment_cost_est?: number;

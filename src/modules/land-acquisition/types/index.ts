@@ -43,6 +43,7 @@ export interface ScheduleListItem {
   area_office: string
   mine_cd: string
   adjacent_colliery: string
+  adjacent_collieries?: string[]
 }
 
 export interface LandTypeBreakdownItem {
@@ -102,4 +103,5 @@ export interface ScheduleDetail {
   area_office: string
   mine_cd: string
   adjacent_colliery?: string
+  adjacent_collieries?: string[]
 }

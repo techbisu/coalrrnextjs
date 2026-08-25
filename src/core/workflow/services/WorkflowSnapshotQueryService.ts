@@ -73,15 +73,17 @@ export class WorkflowSnapshotQueryService {
 
     const allowedTransitions = await workflowEngineServer.getAvailableTransitionsAsync(guardContext);
 
-    const availableTransitions: WorkflowTransitionOption[] = allowedTransitions.map((t: Transition) => ({
-      transitionId: `tr-${t.from}-${t.to}-${t.name}`,
-      name: t.name,
-      label: t.label || t.name || `Move to ${t.to}`,
-      fromState: t.from,
-      toState: t.to,
-      requiredRole: t.role,
-      isAllowed: true,
-    }));
+    const availableTransitions: WorkflowTransitionOption[] = allowedTransitions
+      .filter((t: any) => t.guards?.canExecute)
+      .map((t: Transition) => ({
+        transitionId: `tr-${t.from}-${t.to}-${t.name}`,
+        name: t.name,
+        label: t.label || t.name || `Move to ${t.to}`,
+        fromState: t.from,
+        toState: t.to,
+        requiredRole: t.role,
+        isAllowed: true,
+      }));
 
     // 3. Parallel Execution of Independent Core Reads (Concurrent Promise.all)
     // Uses repositories from Container — no direct Prisma calls.
@@ -125,62 +127,75 @@ export class WorkflowSnapshotQueryService {
       });
     }
 
-    // B. Compliance Checklist Completeness — delegated to GetChecklistStatusUseCase
-    let checklistItems: any[] = [];
-    let ungeneratedDocRules: any[] = [];
-    if (Container.getChecklistStatusUseCase) {
-      const checklistRes = await Container.getChecklistStatusUseCase.execute({
-        moduleCode,
-        checkableType: entityType,
-        checkableId: entityId,
-      });
-
-      if (checklistRes.isSuccess && checklistRes.value) {
-        checklistItems = checklistRes.value.items || [];
-        const mandatoryItems = checklistItems.filter((i: any) => i.isMandatory);
-
-        // Use the authoritative `isSatisfied` field from the checklist DTO
-        const satisfiedMandatory = mandatoryItems.filter((i: any) => i.isSatisfied === true);
-        const isChecklistComplete = checklistRes.value.isComplete;
-
-        if (mandatoryItems.length > 0) {
-          const unsatisfiedMandatory = mandatoryItems.filter((i: any) => !i.isSatisfied);
-          const hasActionableItemsForUser = unsatisfiedMandatory.some((i: any) => {
-            if (i.type === 'generated_document' || i.type === 'GENERATED_DOCUMENT') {
-              const nextPerm = i.generatedDocInfo?.signatureRequirement?.nextPendingPermission;
-              return nextPerm ? (userPerms.includes(nextPerm) || userPerms.includes('*') || userRoles.some(r => r.toLowerCase().includes('admin'))) : true;
-            }
-            return true;
+        // B. Compliance Checklist Completeness — delegated to GetChecklistStatusUseCase
+        let checklistItems: any[] = [];
+        let ungeneratedDocRules: any[] = [];
+        if (Container.getChecklistStatusUseCase) {
+          const checklistRes = await Container.getChecklistStatusUseCase.execute({
+            moduleCode,
+            checkableType: entityType,
+            checkableId: entityId,
           });
 
-          const checklistClassification = isChecklistComplete
-            ? ('COMPLETED' as const)
-            : hasActionableItemsForUser
-            ? ('ACTIONABLE_BY_ME' as const)
-            : ('WAITING_ON_ASSIGNEE' as const);
+          if (checklistRes.isSuccess && checklistRes.value) {
+            checklistItems = checklistRes.value.items || [];
+            const isDocRule = (i: any) => 
+                i.type === 'generated_document' || 
+                i.type === 'GENERATED_DOCUMENT' || 
+                i.inputSchema?.type === 'generated_document' ||
+                Boolean(i.inputSchema?.template_code || i.inputSchema?.templateCode || i.inputSchema?.document_code);
 
-          pendingActions.push({
-            id: `action-checklist-${entityId}`,
-            type: 'CHECKLIST',
-            code: 'INITIAL_CHECKLIST',
-            label: 'Complete Compliance Checklist',
-            description: isChecklistComplete
-              ? 'All mandatory checklist items completed'
-              : hasActionableItemsForUser
-              ? `${satisfiedMandatory.length}/${mandatoryItems.length} mandatory checklist items completed`
-              : `${satisfiedMandatory.length}/${mandatoryItems.length} completed (Awaiting other signatories)`,
-            status: isChecklistComplete ? 'COMPLETED' : 'PENDING',
-            classification: checklistClassification,
-            isAuthorizedForCurrentUser: hasActionableItemsForUser,
-            metadata: { targetTab: 'checklist' },
-          });
-        }
+              const regularItems = checklistItems.filter((i: any) => !isDocRule(i));
 
-        // C. Un-generated Document Actions (derived from checklist rules — no hardcoded template codes)
+              // Aggregate regular checklist items by stage so they don't clutter the timeline
+              const itemsByStage = new Map<string, any[]>();
+              for (const i of regularItems) {
+                const itemStage = i.stageCode || i.stage_code || i.inputSchema?.stage_code || (dbStates.length > 0 ? dbStates[0].state_code : currentStateCode);
+                if (!itemsByStage.has(itemStage)) itemsByStage.set(itemStage, []);
+                itemsByStage.get(itemStage)!.push(i);
+              }
+
+              for (const [stageCode, stageItems] of Array.from(itemsByStage.entries())) {
+                const pendingItems = stageItems.filter((i: any) => !i.isSatisfied && (i.isMandatory || i.is_required));
+                
+                // Only evaluate items if they target the current stage or are fully satisfied past stages
+                if (stageCode !== currentStateCode && pendingItems.length > 0) {
+                  continue; // Skip pending items targeted to other stages
+                }
+
+                if (pendingItems.length > 0) {
+                  pendingActions.push({
+                    id: `action-checklist-pending-${stageCode}-${entityId}`,
+                    type: 'CHECKLIST',
+                    code: 'CHECKLIST_PENDING',
+                    label: `Complete Stage Checklist (${pendingItems.length} items)`,
+                    description: 'Please complete the required checklist items for this stage in the Checklist tab.',
+                    status: 'PENDING',
+                    classification: 'ACTIONABLE_BY_ME',
+                    isAuthorizedForCurrentUser: true,
+                    metadata: { targetTab: 'checklist', stageCode: stageCode },
+                  });
+                } else if (stageItems.length > 0) {
+                  pendingActions.push({
+                    id: `action-checklist-completed-${stageCode}-${entityId}`,
+                    type: 'CHECKLIST',
+                    code: 'CHECKLIST_COMPLETED',
+                    label: 'Stage Checklist Completed',
+                    description: 'All mandatory checklist requirements for this stage are fulfilled.',
+                    status: 'COMPLETED',
+                    classification: 'COMPLETED',
+                    isAuthorizedForCurrentUser: false,
+                    metadata: { targetTab: 'checklist', stageCode: stageCode },
+                  });
+                }
+              }
+
+            // C. Un-generated Document Actions (derived from checklist rules — no hardcoded template codes)
         ungeneratedDocRules = checklistItems.filter((i: any) =>
           i.type === 'generated_document' ||
           i.type === 'GENERATED_DOCUMENT' ||
-          i.inputSchema?.type === 'generated_document'
+          i.inputSchema?.type === 'generated_document' ||
+          Boolean(i.inputSchema?.template_code || i.inputSchema?.templateCode || i.inputSchema?.document_code)
         );
 
         for (const docRule of ungeneratedDocRules) {
@@ -188,14 +203,46 @@ export class WorkflowSnapshotQueryService {
             docRule.inputSchema?.template_code ||
             docRule.inputSchema?.templateCode ||
             docRule.inputSchema?.document_code ||
-            docRule.chkCode;
+            docRule.chkCode ||
+            docRule.chk_code ||
+            docRule.ruleId ||
+            'DOCUMENT';
+
+          const rawDocLabel =
+            (docRule.label && docRule.label !== 'undefined') ? docRule.label :
+            (docRule.title && docRule.title !== 'undefined') ? docRule.title :
+            docRule.chk_name ||
+            docRule.chkName ||
+            docRule.chkCode ||
+            docRule.chk_code ||
+            tmplCode;
+
+          const docLabel = (rawDocLabel && rawDocLabel !== 'undefined') ? rawDocLabel : (tmplCode !== 'undefined' ? tmplCode : 'Document');
+
+          // If no stage is explicitly targeted, anchor it to the first stage
+          const docStage = docRule.stageCode || docRule.stage_code || docRule.inputSchema?.stage_code || (dbStates.length > 0 ? dbStates[0].state_code : currentStateCode);
 
           // If already completed in a prior stage with no pending actions in current stage, do not add to current stage pending actions
-          if (docRule.generatedDocInfo?.status === 'COMPLETED' || docRule.isSatisfied) {
+          const isDocCurrentStageSatisfied = docRule.generatedDocInfo?.signatureRequirement
+            ? docRule.generatedDocInfo.signatureRequirement.allCurrentStageSatisfied
+            : (docRule.generatedDocInfo?.status === 'COMPLETED' || docRule.isSatisfied);
+
+          if (isDocCurrentStageSatisfied) {
+            pendingActions.push({
+              id: `action-gen-doc-${tmplCode}-${entityId}`,
+              type: 'GENERATED_DOCUMENT',
+              code: `GENERATE_${tmplCode}`,
+              label: `${docLabel} - Generated & Signed`,
+              description: 'Document compiled, verified & signed',
+              status: 'COMPLETED',
+              classification: 'COMPLETED',
+              isAuthorizedForCurrentUser: false,
+              metadata: { templateCode: tmplCode, targetTab: 'checklist', stageCode: docStage },
+            });
             continue;
           }
 
-          if (docRule.generatedDocInfo?.status === 'DRAFT' || docRule.generatedDocInfo?.status === 'INCOMPLETE') {
+          if (docRule.generatedDocInfo?.status === 'DRAFT' || docRule.generatedDocInfo?.status === 'INCOMPLETE' || (docRule.generatedDocInfo?.signatureRequirement && !docRule.generatedDocInfo.signatureRequirement.allCurrentStageSatisfied)) {
             // Document generated but signatures/reviews pending
             const sigReq = docRule.generatedDocInfo?.signatureRequirement;
             const nextPerm = sigReq?.nextPendingPermission;
@@ -229,19 +276,19 @@ export class WorkflowSnapshotQueryService {
                   : isSignedByCurrentUser
                   ? `${sigReq.completed}/${sigReq.total} completed (Signed by you ✓) — Awaiting ${nextRoleName}`
                   : `${sigReq.completed}/${sigReq.total} completed — Awaiting ${nextRoleName}`
-                : `Signature required for ${docRule.title || tmplCode}`;
+                : `Signature required for ${docLabel}`;
 
             pendingActions.push({
               id: `action-gen-doc-${tmplCode}-${entityId}`,
               type: 'GENERATED_DOCUMENT',
               code: `GENERATE_${tmplCode}`,
-              label: `Sign ${docRule.title || tmplCode}`,
+              label: `Sign ${docLabel}`,
               description: desc,
               status: 'PENDING',
               classification: canSign ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE',
               requiredPermission: nextPerm,
               isAuthorizedForCurrentUser: canSign,
-              metadata: { templateCode: tmplCode, targetTab: 'checklist' },
+              metadata: { templateCode: tmplCode, targetTab: 'checklist', stageCode: docStage },
             });
             continue;
           }
@@ -265,13 +312,13 @@ export class WorkflowSnapshotQueryService {
               id: `action-gen-doc-${tmplCode}-${entityId}`,
               type: 'GENERATED_DOCUMENT',
               code: `GENERATE_${tmplCode}`,
-              label: `Generate & Sign ${docRule.title || tmplCode}`,
-              description: docRule.description || `Required document ${tmplCode} must be generated`,
+              label: `Generate & Sign ${docLabel}`,
+              description: docRule.description || `Required document ${docLabel} must be generated`,
               status: 'PENDING',
               classification: canGenerate ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE',
               requiredPermission: (docRule as any).requiredPermission || 'proposal.edit',
               isAuthorizedForCurrentUser: canGenerate,
-              metadata: { templateCode: tmplCode, targetTab: 'checklist' },
+              metadata: { templateCode: tmplCode, targetTab: 'checklist', stageCode: docStage },
             });
           }
         }
@@ -578,7 +625,13 @@ export class WorkflowSnapshotQueryService {
 
         if (latestIncomingLog?.target_recipient_label) {
           nodeAssignedRole = latestIncomingLog.target_recipient_label;
-          nodeAssignedUser = null;
+          nodeAssignedUser = latestIncomingLog.user ? {
+            id: latestIncomingLog.user.id,
+            name: latestIncomingLog.user.name,
+            designation: latestIncomingLog.user.designation || 'System User',
+            mobile: latestIncomingLog.user.mobile,
+            email: latestIncomingLog.user.email,
+          } : null;
         } else if (outgoingLogs.length > 0 && outgoingLogs[0]?.user) {
           nodeAssignedUser = {
             id: outgoingLogs[0].user.id,
@@ -591,9 +644,20 @@ export class WorkflowSnapshotQueryService {
             nodeAssignedRole = outgoingLogs[0].target_recipient_label;
           }
         } else {
-          // Default role mapping for current stage (generic fallback to state label)
-          nodeAssignedRole = stateRow.label || stateRow.state_code;
-          nodeAssignedUser = null;
+          // Default role mapping for current stage
+          if (stepOrder === 1) {
+            nodeAssignedRole = 'Initiator / Unit Office';
+            nodeAssignedUser = initiatingUser;
+          } else {
+            nodeAssignedRole = stateRow.label || stateRow.state_code;
+            nodeAssignedUser = latestIncomingLog?.user ? {
+              id: latestIncomingLog.user.id,
+              name: latestIncomingLog.user.name,
+              designation: latestIncomingLog.user.designation || 'System User',
+              mobile: latestIncomingLog.user.mobile,
+              email: latestIncomingLog.user.email,
+            } : null;
+          }
         }
       } else if (isPast) {
         // For past completed stages:
@@ -611,6 +675,15 @@ export class WorkflowSnapshotQueryService {
           nodeAssignedRole = latestIncomingLog?.target_recipient_label || stateRow.label || stateRow.state_code;
         } else if (latestIncomingLog?.target_recipient_label) {
           nodeAssignedRole = latestIncomingLog.target_recipient_label;
+          if (latestIncomingLog.user) {
+            nodeAssignedUser = {
+              id: latestIncomingLog.user.id,
+              name: latestIncomingLog.user.name,
+              designation: latestIncomingLog.user.designation || 'System User',
+              mobile: latestIncomingLog.user.mobile,
+              email: latestIncomingLog.user.email,
+            };
+          }
         } else if (stepOrder === 1) {
           nodeAssignedUser = initiatingUser;
           nodeAssignedRole = 'Initiator';
@@ -636,7 +709,11 @@ export class WorkflowSnapshotQueryService {
         nodeAssignedUser = null;
       }
 
-      const matchingLogs = [...outgoingLogs].sort((a: any, b: any) => new Date(a.entry_ts).getTime() - new Date(b.entry_ts).getTime());
+      const allLogsMap = new Map<string, any>();
+      for (const log of [...incomingLogs, ...outgoingLogs]) {
+        allLogsMap.set(log.wah_id, log);
+      }
+      const matchingLogs = Array.from(allLogsMap.values()).sort((a: any, b: any) => new Date(a.entry_ts).getTime() - new Date(b.entry_ts).getTime());
 
       const actions: WorkflowActionItem[] = matchingLogs.map((log: any) => ({
         id: log.wah_id,
@@ -680,7 +757,13 @@ export class WorkflowSnapshotQueryService {
       // for the current stage, include all current pending/actionable prerequisites.
       let nodePendingActions: WorkflowPendingAction[] = [];
       if (isCurrent) {
-        nodePendingActions = pendingActions;
+        nodePendingActions = pendingActions.filter((a) => {
+          const itemStage = a.metadata?.stageCode;
+          if (itemStage && itemStage !== currentStateCode) {
+            return false;
+          }
+          return true;
+        });
       } else if (isPast && stepOrder === 1) {
         const pastStack: WorkflowPendingAction[] = [];
 
@@ -701,18 +784,7 @@ export class WorkflowSnapshotQueryService {
           });
         }
 
-        // 2. Compliance checklist for initial drafting
-        pastStack.push({
-          id: `action-checklist-drafting-${entityId}`,
-          type: 'CHECKLIST',
-          code: 'INITIAL_CHECKLIST',
-          label: 'Complete Compliance Checklist',
-          description: 'Drafting checklist items fulfilled',
-          status: 'COMPLETED',
-          classification: 'COMPLETED',
-          isAuthorizedForCurrentUser: false,
-          metadata: { targetTab: 'checklist' },
-        });
+          // Note: Compliance checklist is now dynamically injected via generic aggregation
 
         // 3. Fully completed generated documents (e.g. Form-XVI)
         for (const docRule of checklistItems.filter((i: any) => i.type === 'generated_document' || i.type === 'GENERATED_DOCUMENT' || i.inputSchema?.type === 'generated_document')) {
@@ -765,7 +837,13 @@ export class WorkflowSnapshotQueryService {
 
         nodePendingActions = pastStack;
       } else if (isPast) {
-        nodePendingActions = pendingActions.filter((a) => a.status === 'COMPLETED' || a.classification === 'COMPLETED');
+        nodePendingActions = pendingActions.filter((a) => {
+          const itemStage = a.metadata?.stageCode;
+          if (itemStage && itemStage !== stateRow.state_code) {
+            return false;
+          }
+          return a.status === 'COMPLETED' || a.classification === 'COMPLETED';
+        });
       }
 
       return {

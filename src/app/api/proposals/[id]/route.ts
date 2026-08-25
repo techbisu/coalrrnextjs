@@ -48,6 +48,7 @@ export async function PATCH(
 
     const result = await updateProposalUseCase.execute({
       proposalId,
+      user_id: auth.user!.id,
       ...body
     });
 

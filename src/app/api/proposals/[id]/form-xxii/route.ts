@@ -117,7 +117,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       total_employment_quota: project.totalEmpSanctioned,
     } : null
 
-    if (instance) {
+    if (instance && instance.status === 'APPROVED') {
       return ok({
         exists: true,
         status: instance.status,
@@ -127,10 +127,19 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       })
     }
 
-    // Template exists but no instance yet — still return file/limits if board-approved
+    if (instance) {
+      return ok({
+        exists: true,
+        status: instance.status,
+        instance_id: instance.id,
+        file: null,
+        project_limits: projectLimits,
+      })
+    }
+
     return ok({
       exists: false,
-      file: fileInfo,
+      file: null,
       project_limits: projectLimits,
     })
   } catch (error: any) {

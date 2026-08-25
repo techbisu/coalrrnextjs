@@ -1,0 +1,176 @@
+'use client'
+
+import React, { useState } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/shared/components/ui/dialog'
+import { Button } from '@/shared/components/ui/button'
+import { Label } from '@/shared/components/ui/label'
+import { Loader2, MapPin, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
+import { ScheduleDetail } from '../types'
+import { AreaSelect } from '@/shared/components/coalrr/selects/AreaSelect'
+import { MineSelect } from '@/shared/components/coalrr/selects/MineSelect'
+import { ComboboxOption } from '@/shared/components/ui/combobox'
+
+export function UpdateAdjacentMinesDialog({
+  schedule,
+  children,
+}: {
+  schedule: ScheduleDetail
+  children: React.ReactNode
+}) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [selectedAreaCd, setSelectedAreaCd] = useState<string>('')
+  const [selectedMines, setSelectedMines] = useState<string[]>(
+    schedule.adjacent_colliery ? [...schedule.adjacent_colliery] : []
+  )
+  const [mineLabels, setMineLabels] = useState<Record<string, { label: string; areaCd?: string }>>({})
+
+  const handleMineSelect = (val: string | string[], option?: ComboboxOption | ComboboxOption[]) => {
+    const mineCd = Array.isArray(val) ? val[0] : val
+    if (!mineCd || mineCd === 'ALL') return
+
+    // Store label mapping for chip display
+    if (option) {
+      const opt = Array.isArray(option) ? option[0] : option
+      if (opt && opt.label) {
+        setMineLabels(prev => ({
+          ...prev,
+          [mineCd]: { label: opt.label, areaCd: selectedAreaCd }
+        }))
+      }
+    }
+
+    setSelectedMines(current =>
+      current.includes(mineCd) ? current : [...current, mineCd]
+    )
+  }
+
+  const removeMine = (mineCd: string) => {
+    setSelectedMines(current => current.filter(id => id !== mineCd))
+  }
+
+  const handleSave = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/proposals/${schedule.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ adjacent_collieries: selectedMines }),
+      })
+
+      if (!res.ok) throw new Error('Failed to update adjacent mines')
+      
+      toast.success('Adjacent mines updated successfully')
+      setOpen(false)
+      router.refresh()
+    } catch (error: any) {
+      toast.error(error.message || 'An error occurred')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {children}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+          <DialogTitle>Adjacent Mines / Collieries</DialogTitle>
+          <DialogDescription>
+            Select adjacent Area and Mine/Colliery using searchable dropdowns for cross-colliery plot reconciliation.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="py-4 space-y-4">
+          {/* 1. Reusable & Searchable Area Dropdown */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-foreground">Select Adjacent Area</Label>
+            <AreaSelect
+              ignoreScope
+              value={selectedAreaCd}
+              onChange={(val) => {
+                const aCd = typeof val === 'string' ? val : val[0] || ''
+                setSelectedAreaCd(aCd)
+              }}
+              placeholder="Search & select Area..."
+            />
+          </div>
+
+          {/* 2. Reusable, Searchable & Cascading Mine Dropdown */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-foreground">
+              Select Dependency Mine / Colliery
+            </Label>
+            <MineSelect
+              ignoreScope
+              areaCd={selectedAreaCd}
+              disabled={!selectedAreaCd}
+              placeholder={!selectedAreaCd ? 'Select an Area first...' : 'Search & select Colliery / Mine...'}
+              onChange={handleMineSelect}
+            />
+          </div>
+
+          {/* 3. Selected Mines List */}
+          <div className="space-y-1.5 pt-2">
+            <Label className="text-xs font-medium text-foreground">
+              Selected Adjacent Collieries ({selectedMines.length})
+            </Label>
+            {selectedMines.length === 0 ? (
+              <p className="text-xs text-muted-foreground italic">No adjacent mines selected yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2 max-h-[140px] overflow-y-auto p-1.5 border rounded-md">
+                {selectedMines.map((mineCd) => {
+                  const info = mineLabels[mineCd]
+                  const displayName = info?.label || mineCd
+
+                  return (
+                    <div
+                      key={mineCd}
+                      className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-xs px-2.5 py-1 rounded-md"
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <span>{displayName}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeMine(mineCd)}
+                        className="ml-1 text-emerald-600 hover:text-emerald-900 dark:hover:text-emerald-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 pt-4 border-t">
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={loading} className="bg-emerald-600 hover:bg-emerald-700">
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+

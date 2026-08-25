@@ -55,7 +55,25 @@ export async function POST(req: NextRequest) {
     }
 
     const authUser = auth.user;
-    const actorRole = providedRole || authUser.roles?.[0] || 'unit_office';
+    const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
+
+    // Collect all candidate role strings for the logged-in user
+    const userRoleCandidates = [
+      ...(authUser.roles || []),
+      ...(authUser.designation ? [authUser.designation] : []),
+      ...(providedRole && providedRole !== 'unit_office' ? [providedRole] : [])
+    ];
+
+    // Find any candidate role matching workflow role requirements (e.g. area_office, gm_lre, board, etc.)
+    const matchingRole = userRoleCandidates.find((r) =>
+      RoleHierarchyResolver.matches(r, 'area_office') ||
+      RoleHierarchyResolver.matches(r, 'gm_lre') ||
+      RoleHierarchyResolver.matches(r, 'gm_planning') ||
+      RoleHierarchyResolver.matches(r, 'gm_finance') ||
+      RoleHierarchyResolver.matches(r, 'board')
+    );
+
+    const actorRole = matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
 
     // 2. Resolve current status for entity
     const targetStatus = await workflowTargetResolverRegistry.resolveStatus(
@@ -127,8 +145,8 @@ export async function POST(req: NextRequest) {
               module: 'land-acquisition',
               user_id: String(authUser.id),
               data: {
-                ...event.toPayload(),
-                proposal_id: proposal.id.value
+                ...((event as any).toPayload ? (event as any).toPayload() : (event as any).payload || {}),
+                proposal_id: (proposal.id as any)?.value || String(proposal.id)
               }
             });
           }

@@ -158,7 +158,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             userRole={actorRole}
             onExecuteAction={(action) => {
               const isPlot = action.code === 'ADD_PLOT_SCHEDULE'
-              const isChecklist = action.code === 'INITIAL_CHECKLIST'
+              const isChecklist = action.type === 'CHECKLIST' || action.code.startsWith('CHECKLIST_')
               const targetTab: 'checklist' | 'plots' | 'milestones' = (action.metadata?.targetTab as any) || (isPlot ? 'plots' : 'checklist')
               setActiveTab(targetTab)
             }}
@@ -336,47 +336,49 @@ function PendingActionBanner({
         )}
 
         {/* Intra-Stage Forwarding / Handover Action */}
-        <div className="pt-1 space-y-2">
-          <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Intra-Stage Forwarding
+        {availableTransitions.length > 0 && (
+          <div className="pt-1 space-y-2">
+            <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+              Intra-Stage Forwarding
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full justify-between h-9 px-3.5 text-xs font-semibold border-sky-300 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300"
+              onClick={() => {
+                onSelectTransition?.({
+                  name: 'forward_for_signature',
+                  label: 'Forward for Next Signature',
+                  transitionId: 'handover_for_signature',
+                  fromState: schedule.state || 'UnitSubmitted',
+                  toState: schedule.state || 'UnitSubmitted',
+                  to: schedule.state || 'UnitSubmitted',
+                  routingType: 'HANDOVER',
+                  guards: { canExecute: true, blockingReasons: [] },
+                  destination: {
+                    state: schedule.state || 'UnitSubmitted',
+                    label: 'Next Signatory / Colliery Manager',
+                    targetRole: 'Colliery Manager / Unit Office',
+                  },
+                  recipient: {
+                    required: false,
+                    selectionType: 'USER',
+                    allowedAreaCds: [],
+                    allowedMineCds: [],
+                  },
+                  reason: { required: true },
+                  supportingDocument: { allowed: true, required: false },
+                } as any);
+              }}
+            >
+              <span className="flex items-center gap-1.5">
+                <ArrowRight className="h-3.5 w-3.5 text-sky-600" />
+                Forward for Next Signature
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 text-sky-500" />
+            </Button>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full justify-between h-9 px-3.5 text-xs font-semibold border-sky-300 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300"
-            onClick={() => {
-              onSelectTransition?.({
-                name: 'forward_for_signature',
-                label: 'Forward for Next Signature',
-                transitionId: 'handover_for_signature',
-                fromState: schedule.state || 'UnitSubmitted',
-                toState: schedule.state || 'UnitSubmitted',
-                to: schedule.state || 'UnitSubmitted',
-                routingType: 'HANDOVER',
-                guards: { canExecute: true, blockingReasons: [] },
-                destination: {
-                  state: schedule.state || 'UnitSubmitted',
-                  label: 'Next Signatory / Colliery Manager',
-                  targetRole: 'Colliery Manager / Unit Office',
-                },
-                recipient: {
-                  required: false,
-                  selectionType: 'USER',
-                  allowedAreaCds: [],
-                  allowedMineCds: [],
-                },
-                reason: { required: true },
-                supportingDocument: { allowed: true, required: false },
-              } as any);
-            }}
-          >
-            <span className="flex items-center gap-1.5">
-              <ArrowRight className="h-3.5 w-3.5 text-sky-600" />
-              Forward for Next Signature
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 text-sky-500" />
-          </Button>
-        </div>
+        )}
 
         {/* Transition Action Buttons */}
         <div className="space-y-2 pt-2 border-t border-border/60">
@@ -408,7 +410,7 @@ function PendingActionBanner({
                     )}
                     onClick={() => isAllPendingWorkCompleted && onSelectTransition && onSelectTransition(t)}
                   >
-                    <span>{t.name}</span>
+                    <span>{t.label || t.name}</span>
                     <ChevronRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 );

@@ -58,7 +58,11 @@ export async function POST(req: NextRequest) {
       proposal_title: data.proposal_title,
       description: data.description,
       area_office: data.area_office,
-      adjacent_colliery: data.adjacent_colliery,
+      adjacent_collieries: Array.isArray(data.adjacent_collieries)
+        ? data.adjacent_collieries
+        : data.adjacent_colliery
+        ? [data.adjacent_colliery]
+        : undefined,
       notification_date: data.notification_date ? new Date(data.notification_date) : undefined,
       user_id: user.id.toString(),
       user_name: user.name,

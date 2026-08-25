@@ -10,6 +10,7 @@ export const CreateProposalSchema = z.object({
   area_office: z.string().optional(),
   mine_cd: z.string().optional(),
   adjacent_colliery: z.string().optional(),
+  adjacent_collieries: z.array(z.string()).optional(),
   notification_date: z.string().optional(),
 });
 export type CreateProposalInput = z.infer<typeof CreateProposalSchema>;

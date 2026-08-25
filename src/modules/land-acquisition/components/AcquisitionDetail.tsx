@@ -57,7 +57,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
       <ProposalHeaderBar schedule={schedule} />
 
       {/* Collapsible Board Deviation Status */}
-      {formXXIIStatus?.file && (
+      {(formXXIIStatus?.exists && (formXXIIStatus?.status === 'APPROVED' || formXXIIStatus?.file)) && (
         <CollapsibleSectionCard
           title="Board Deviation Approved (Form-XXII Legal Clearances)"
           subtitle="Revised Land Limit, Budget Ceiling, & Employment Quota"

@@ -101,20 +101,28 @@ function evaluateConditionNode(node: any, context: Record<string, any>): boolean
 /**
  * Helper: Extract target stage code from show_if rule if specified
  */
-function extractTargetStageCode(node: any): string | null {
+function extractTargetStageCode(node: any, currentStateCode: string): string | null {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node.and)) {
     for (const child of node.and) {
-      const res = extractTargetStageCode(child);
+      const res = extractTargetStageCode(child, currentStateCode);
       if (res) return res;
     }
   }
   if (node.field === 'current_stage_cd' || node.field === 'stage_code' || node.field === 'stage' || node.field === 'current_state') {
-    return Array.isArray(node.value) ? String(node.value[0]) : String(node.value);
+    if (Array.isArray(node.value)) {
+      if (node.value.includes(currentStateCode)) return currentStateCode;
+      return String(node.value[0]);
+    }
+    return String(node.value);
   }
   if (node.current_stage_cd || node.stage_code || node.stage || node.current_state) {
     const val = node.current_stage_cd || node.stage_code || node.stage || node.current_state;
-    return Array.isArray(val) ? String(val[0]) : String(val);
+    if (Array.isArray(val)) {
+      if (val.includes(currentStateCode)) return currentStateCode;
+      return String(val[0]);
+    }
+    return String(val);
   }
   return null;
 }
@@ -192,7 +200,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
 
         if (rule.show_if) {
           shouldShow = evaluateConditionNode(rule.show_if, context);
-          ruleTargetStageCode = extractTargetStageCode(rule.show_if);
+          ruleTargetStageCode = extractTargetStageCode(rule.show_if, currentStateCode);
         }
 
         // Hide future stage items completely if workflow states exist
@@ -293,11 +301,11 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             return 'SATISFIED';
           })();
 
-          const itemDTO = {
-            ruleId: (vRule as any).chk_id || vRule.id,
-            chkCode: vRule.chk_code,
-            label: (vRule.label || vRule.chk_name) + suffix,
-            description: vRule.description || '',
+            const itemDTO = {
+              ruleId: (vRule as any).chk_id || vRule.id,
+              chkCode: vRule.chk_code,
+              label: (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix,
+              description: vRule.description || '',
             type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
             inputSchema: vRule.input_schema,
             isMandatory: vRule.is_required || vRule.is_mandatory,

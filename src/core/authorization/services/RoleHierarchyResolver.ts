@@ -31,16 +31,16 @@ export class RoleHierarchyResolver {
     }
 
     // HQ & GM roles
-    if (r === 'gm_lre') {
-      return u.includes('lre') || u.includes('gm');
+    if (r === 'gm_lre' || r === 'lre') {
+      return u.includes('lre') || u.includes('gm_lre') || u.includes('gm-lre') || u.includes('land reform') || u.includes('estate');
     }
-    if (r === 'gm_planning') {
+    if (r === 'gm_planning' || r === 'planning') {
       return u.includes('planning');
     }
-    if (r === 'gm_finance') {
+    if (r === 'gm_finance' || r === 'finance') {
       return u.includes('finance');
     }
-    if (r === 'gm_safety') {
+    if (r === 'gm_safety' || r === 'safety') {
       return u.includes('safety');
     }
     if (r === 'board') {

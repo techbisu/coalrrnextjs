@@ -173,22 +173,70 @@ export class FormVIIResolver implements IDocumentResolver {
     const allPlotNos = plots.map((p) => getPlotNoStr(p)).filter(Boolean).join(', ');
 
     // Adjacent colliery — SOP requires selecting the adjacent colliery sharing the common leasehold boundary.
-    // Pulled from workspace form input or extraData context.
+    // Pulled from workspace form input, extraData context, or proposal's saved cross_colliery_cds.
     const formData = context?.form_data || {};
-    const adjCollieryName: string =
+    let adjCollieryName: string =
       formData.AdjacentCollieryName ||
       formData.adj_colliery_name ||
       formData.adjacentCollieryName ||
       context?.adjacentCollieryName ||
       context?.adj_colliery_name ||
       '';
-    const adjAreaName: string =
+    let adjAreaName: string =
       formData.AdjacentAreaName ||
       formData.adj_area_name ||
       formData.adjacentAreaName ||
       context?.adjacentAreaName ||
       context?.adj_area_name ||
       '';
+
+    // Dynamic resolution from proposal's adjacent collieries (cross_colliery_cds) if available
+    const adjacentCds: string[] = Array.isArray(proposal?.cross_colliery_cds)
+      ? proposal.cross_colliery_cds
+      : typeof proposal?.cross_colliery_cds === 'string'
+      ? JSON.parse(proposal.cross_colliery_cds || '[]')
+      : [];
+
+    if (adjacentCds.length > 0 && this.queryService) {
+      const resolvedMineNames: string[] = [];
+      const resolvedAreaNames: string[] = [];
+
+      for (const cd of adjacentCds) {
+        const mMaster = await this.queryService.getMineMaster(cd);
+        if (mMaster) {
+          const mName = mMaster.mine_en || mMaster.mine_nm || mMaster.mine_cd;
+          if (mName && !resolvedMineNames.includes(mName)) {
+            resolvedMineNames.push(mName);
+          }
+
+          if (mMaster.area_cd) {
+            const aMaster = await this.queryService.getAreaMaster(mMaster.area_cd);
+            const aName = aMaster?.area_en || aMaster?.area_nm || mMaster.area_cd;
+            if (aName && !resolvedAreaNames.includes(aName)) {
+              resolvedAreaNames.push(aName);
+            }
+          }
+        } else {
+          // If code itself is an area code fallback
+          const aMaster = await this.queryService.getAreaMaster(cd);
+          if (aMaster) {
+            const aName = aMaster.area_en || aMaster.area_nm || cd;
+            if (aName && !resolvedAreaNames.includes(aName)) {
+              resolvedAreaNames.push(aName);
+            }
+          } else if (!resolvedMineNames.includes(cd)) {
+            resolvedMineNames.push(cd);
+          }
+        }
+      }
+
+      if (resolvedMineNames.length > 0 && !adjCollieryName) {
+        adjCollieryName = resolvedMineNames.join(', ');
+      }
+      if (resolvedAreaNames.length > 0 && !adjAreaName) {
+        adjAreaName = resolvedAreaNames.join(', ');
+      }
+    }
 
     const displayAdjColliery = adjCollieryName || '[Adjacent Colliery Name]';
     const displayAdjArea = adjAreaName || '[Adjacent Area Name]';

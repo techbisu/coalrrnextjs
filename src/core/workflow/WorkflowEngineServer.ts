@@ -69,7 +69,20 @@ export class WorkflowEngineServer extends WorkflowEngine {
       all = await loadWorkflowTransitions(MODULE_CODES.COMPENSATION_PAYROLL)
     }
 
-    const candidateTransitions = all.filter((t) => t.from === ctx.currentState)
+    // Deduplicate candidate transitions targeting the same (from, to) destination, preferring mode-specific ones (e.g. ending in _dp)
+    const transitionMap = new Map<string, Transition>()
+    for (const t of all.filter((t) => t.from === ctx.currentState)) {
+      const key = `${t.from}->${t.to}`
+      const existing = transitionMap.get(key)
+      if (!existing) {
+        transitionMap.set(key, t)
+      } else {
+        if (t.name.endsWith('_dp') || (!existing.name.endsWith('_dp') && t.name.length > existing.name.length)) {
+          transitionMap.set(key, t)
+        }
+      }
+    }
+    const candidateTransitions = Array.from(transitionMap.values())
     const enhancedTransitions: EnhancedTransition[] = []
 
     for (const t of candidateTransitions) {

@@ -6,6 +6,7 @@ import { Building2, MapPin, Calendar, Layers, PieChart, Tag } from 'lucide-react
 import { Badge } from '@/shared/components/ui/badge'
 import { formatNumber } from '@/lib/utils/formatters'
 import { ScheduleDetail } from '../../types'
+import { UpdateAdjacentMinesDialog } from '../UpdateAdjacentMinesDialog'
 
 function getCategoryColorConfig(type: string) {
   const lower = type.toLowerCase()
@@ -116,8 +117,26 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
         <div className="p-2 rounded-lg bg-muted/20 border border-border/40">
           <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Area Office / Mine</p>
           <p className="font-semibold text-foreground truncate mt-0.5">
-            {schedule.mine_cd ? `${schedule.area_office || '—'} · ${schedule.mine_cd}` : (schedule.area_office || '—')}
+            {schedule.mine_cd ? `${schedule.area_office || '—'} / ${schedule.mine_cd}` : (schedule.area_office || '—')}
           </p>
+        </div>
+
+        <div className="col-span-2 p-2 rounded-lg bg-muted/20 border border-border/40 flex justify-between items-center">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Adjacent Mines (Cross-Colliery)</p>
+            <p className="font-semibold text-foreground truncate mt-0.5">
+              {Array.isArray(schedule.adjacent_collieries) && schedule.adjacent_collieries.length > 0
+                ? schedule.adjacent_collieries.join(', ')
+                : typeof schedule.adjacent_colliery === 'string' && schedule.adjacent_colliery.trim().length > 0
+                ? schedule.adjacent_colliery
+                : 'None Selected'}
+            </p>
+          </div>
+          <UpdateAdjacentMinesDialog schedule={schedule}>
+            <button className="text-[10px] font-semibold uppercase tracking-wider text-sky-600 hover:underline">
+              Edit
+            </button>
+          </UpdateAdjacentMinesDialog>
         </div>
       </div>
 
@@ -214,3 +233,4 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
     </div>
   )
 }
+

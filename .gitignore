@@ -44,6 +44,8 @@ next-env.d.ts
 local-*
 .claude
 .z-ai-config
+.context-bridge
+.v3code
 *.log
 dev.log
 dev.out.log
@@ -58,4 +60,6 @@ scratch/
 *.sql
 !prisma/migrations/**/*.sql
 !db/**/*.sql
+db/dump_*.sql
+db/*.txt
 *.truth
