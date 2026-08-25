@@ -75,7 +75,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           }
         }
 
-        // Direct injection for standard Form-II / Form-I signature tags
+        // Direct injection for standard Form-II / Form-I / Form-III signature tags
         if (sigPerm && sigPerm.includes('land_clerk')) {
           ;(resolvedData.fields as any)['LandClerkSignature'] = sigStamp;
           ;(resolvedData.fields as any)['LandClerkSig'] = sigStamp;

@@ -44,7 +44,7 @@ import JSZip from "jszip";
 
 // Modular Sub-Components
 import type { Claim } from "../claims/ClaimTypes";
-import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, getCleanOnlyPlotNo } from "../claims/ClaimTypes";
+import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getCleanOnlyPlotNo } from "../claims/ClaimTypes";
 import { ClaimStatusBadge } from "../claims/ClaimStatusBadge";
 import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
@@ -73,6 +73,48 @@ export interface Form2BatchRecord {
     signeeName: string | null;
     signedAt: string | null;
   };
+}
+
+export interface Form3BatchRecord {
+  batchId: string;
+  instanceId?: string;
+  proposalRef?: string;
+  boardSanctionNo?: string;
+  employmentCategory?: string;
+  nomineeName?: string;
+  nomineeRelation?: string;
+  compensationAmount?: string;
+  claimIds: string[];
+  claimCodes: string[];
+  claimantNames: string[];
+  mouza: string;
+  totalPlots: number;
+  totalShareAcres: number;
+  createdAt: string;
+  status?: string;
+  signatureInfo?: {
+    signed: boolean;
+    role: string | null;
+    signeeName: string | null;
+    signedAt: string | null;
+  };
+}
+
+export interface Form3RowItem {
+  id: string;
+  slNo: number;
+  batchId: string;
+  proposalRef: string;
+  boardSanctionNo: string;
+  claimCode: string;
+  claimantName: string;
+  fatherName: string;
+  mouza: string;
+  shareAcres: number;
+  employmentCategory: string;
+  nomineeName: string;
+  nomineeRelation: string;
+  createdAt: string;
 }
 
 // Re-export helpers for backward compatibility
@@ -125,6 +167,16 @@ export function FormIWizardView() {
     queryKey: ["form2_batches"],
     queryFn: fetchForm2Batches,
   });
+
+  // Query Form 3 Batch records from PostgreSQL DB for Tab 3 Allotment Registry
+  const { data: dbForm3Batches } = useQuery({
+    queryKey: ["form3_batches"],
+    queryFn: fetchForm3Batches,
+  });
+
+  const form3BatchesList = React.useMemo(() => {
+    return Array.isArray(dbForm3Batches) ? (dbForm3Batches as Form3BatchRecord[]) : [];
+  }, [dbForm3Batches]);
 
   const form2BatchesList = React.useMemo(() => {
     const dbList = Array.isArray(dbForm2Batches) ? dbForm2Batches : [];
@@ -225,7 +277,7 @@ export function FormIWizardView() {
     const batchId = selectedClaimIds.join(",");
     const claimCodes = selectedClaimsList.map((c) => c.claim_code);
     const claimantNames = selectedClaimsList.map((c) => c.claimant_name);
-    const mouzas = Array.from(new Set(selectedClaimsList.map((c) => c.mouza || "MADHAIPUR")));
+    const mouzas = Array.from(new Set(selectedClaimsList.map((c) => c.mouza || "N/A")));
 
     let sumPlots = 0;
     let sumAcres = 0;
@@ -880,7 +932,7 @@ export function FormIWizardView() {
                         sortable: true,
                         render: (r) => (
                           <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                            {r.mouza || "MADHAIPUR"}
+                            {r.mouza || "N/A"}
                           </span>
                         ),
                       },
@@ -944,17 +996,31 @@ export function FormIWizardView() {
                         header: "Action",
                         align: "center",
                         render: (r) => (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setWorkspaceTemplateCode("FORM_II");
-                              setWorkspaceClaimId(r.batchId);
-                              setIsWorkspaceOpen(true);
-                            }}
-                            className="h-7 px-2.5 gap-1.5 text-xs bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-2xs cursor-pointer"
-                          >
-                            <PenTool className="h-3.5 w-3.5" /> Form 2 Workspace
-                          </Button>
+                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setWorkspaceTemplateCode("FORM_II");
+                                setWorkspaceClaimId(r.batchId);
+                                setIsWorkspaceOpen(true);
+                              }}
+                              className="h-7 px-2 gap-1 text-[11px] bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-2xs cursor-pointer"
+                            >
+                              <PenTool className="h-3 w-3" /> Form 2 Workspace
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setWorkspaceTemplateCode("FORM_III");
+                                setWorkspaceClaimId(r.batchId);
+                                setIsWorkspaceOpen(true);
+                              }}
+                              className="h-7 px-2 gap-1 text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
+                            >
+                              <FileCheck className="h-3 w-3" /> Generate Form 3
+                            </Button>
+                          </div>
                         ),
                       },
                     ] as Column<Form2BatchRecord>[]
@@ -974,14 +1040,117 @@ export function FormIWizardView() {
               icon={FileCheck}
               description="Statutory Form-III Employment Proposals & Board Sanction Register"
             >
-              <div className="flex flex-col items-center justify-center py-10 px-4 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-900/20">
-                <div className="p-2.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 mb-2">
-                  <FileCheck className="h-5 w-5" />
-                </div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Form-III Employment Allotment Registry</h3>
-                <p className="text-xs text-muted-foreground max-w-md mt-1">
-                  Form-III allotment registers & proposals are generated following Form-II verification and ECL Board approval.
-                </p>
+              <div className="space-y-3">
+                <DataTable
+                  loading={isLoading}
+                  searchable={true}
+                  searchPlaceholder="Search Form 3 Allotment Registry..."
+                  emptyMessage="No Form 3 allotment proposal generated yet. Open Form 2 tab and click Generate Form 3."
+                  columns={
+                    [
+                      {
+                        key: "claim_codes",
+                        header: "Proposal Ref & Claim Codes",
+                        sortable: true,
+                        render: (r) => (
+                          <div className="space-y-1">
+                            <span className="font-mono text-xs font-bold text-indigo-900 dark:text-indigo-200 block">
+                              {r.proposalRef || `PROP/FORM-III/${r.batchId}`}
+                            </span>
+                            <div className="text-[10px] text-muted-foreground font-mono font-semibold">
+                              Claims: {r.claimCodes.slice(0, 2).join(", ")}
+                              {r.claimCodes.length > 2 && ` (+${r.claimCodes.length - 2} more)`}
+                            </div>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "claimants",
+                        header: "Attached Land Losers",
+                        sortable: true,
+                        render: (r) => (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Users className="h-3.5 w-3.5 text-indigo-600" />
+                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                              {r.claimantNames.slice(0, 3).join(", ")}
+                              {r.claimantNames.length > 3 && ` (+${r.claimantNames.length - 3} more)`}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "mouza",
+                        header: "Mouza / Area",
+                        sortable: true,
+                        render: (r) => (
+                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {r.mouza || "N/A"}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "totalPlots",
+                        header: "Total Plots",
+                        align: "center",
+                        render: (r) => (
+                          <Badge
+                            variant="outline"
+                            className="font-mono font-bold text-[10px] bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 py-0 h-5"
+                          >
+                            {r.totalPlots} plot(s)
+                          </Badge>
+                        ),
+                      },
+                      {
+                        key: "totalShareAcres",
+                        header: "Total Share (ac)",
+                        align: "right",
+                        sortable: true,
+                        render: (r) => (
+                          <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {formatNumber(r.totalShareAcres, 4)}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "status",
+                        header: "Status",
+                        render: (r) => (
+                          <div className="space-y-1">
+                            <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold px-2 py-0.5 gap-1">
+                              <CheckCircle2 className="h-3 w-3 text-white" />
+                              GENERATED
+                            </Badge>
+                            <div className="text-[10px] text-muted-foreground font-medium">
+                              Created: {r.createdAt}
+                            </div>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "actions",
+                        header: "Action",
+                        align: "center",
+                        render: (r) => (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setWorkspaceTemplateCode("FORM_III");
+                              setWorkspaceClaimId(r.batchId);
+                              setIsWorkspaceOpen(true);
+                            }}
+                            className="h-7 px-2.5 gap-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer"
+                          >
+                            <PenTool className="h-3.5 w-3.5" /> Form 3 Workspace
+                          </Button>
+                        ),
+                      },
+                    ] as Column<Form3BatchRecord>[]
+                  }
+                  data={form3BatchesList}
+                  getRowId={(r) => r.instanceId || r.batchId}
+                  pageSize={10}
+                />
               </div>
             </SectionCard>
           </TabsContent>

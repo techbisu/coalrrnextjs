@@ -209,7 +209,7 @@ export function Wizard({
               p.plot_schedule_id || p.plot_id || initialClaim.plot_id || "1"
             ),
             plot_no: p.plot_no || p.display_plot_no || initialClaim.plot_number || "LR 12",
-            mouza_name: p.mouza_name || p.mouza || initialClaim.mouza || "MADHAIPUR",
+            mouza_name: p.mouza_name || p.mouza || initialClaim.mouza || "N/A",
             state_lgd: p.state_lgd || initialClaim.state_lgd || "19",
             mouza_lgd: p.mouza_lgd || initialClaim.mouza_lgd || "2802004",
             khatian_no: p.khatian_no || initialClaim.khatian_no || "",
@@ -226,7 +226,7 @@ export function Wizard({
         {
           plot_id: String(initialClaim.plot_id || "1"),
           plot_no: initialClaim.plot_number || "LR 12",
-          mouza_name: initialClaim.mouza || "MADHAIPUR",
+          mouza_name: initialClaim.mouza || "N/A",
           state_lgd: initialClaim.state_lgd || "19",
           mouza_lgd: initialClaim.mouza_lgd || "2802004",
           khatian_no: initialClaim.khatian_no || "",

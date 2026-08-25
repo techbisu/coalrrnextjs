@@ -234,7 +234,7 @@ export function ClaimReviewCertifyView({
                   <tr key={idx} className="hover:bg-muted/20">
                     <td className="p-2 font-mono text-center">{idx + 1}</td>
                     <td className="p-2 font-medium">
-                      {p.mouza_name || p.mouza || claim.mouza || "MADHAIPUR"}
+                      {p.mouza_name || p.mouza || claim.mouza || "N/A"}
                     </td>
                     <td className="p-2 font-bold font-mono text-slate-900 dark:text-slate-100">
                       {getCleanOnlyPlotNo(

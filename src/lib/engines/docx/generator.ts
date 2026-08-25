@@ -108,6 +108,40 @@ export class DocxGeneratorEngine {
     const content = fs.readFileSync(templatePath, "binary");
     const zip = new PizZip(content);
 
+    // Preprocess document.xml: Ensure Form-III table row has {#LandParcels} and {/LandParcels} loop tags and total row column variables
+    let docXml = zip.file("word/document.xml")?.asText();
+    if (docXml && docXml.includes("{SlNo}") && !docXml.includes("{#LandParcels}")) {
+      docXml = docXml.replace(/<w:t>\{SlNo\}<\/w:t>/g, "<w:t>{#LandParcels}{SlNo}</w:t>");
+      docXml = docXml.replace(/<w:t>\{PossessionTotalArea\}<\/w:t>/g, "<w:t>{PossessionTotalArea}{/LandParcels}</w:t>");
+    }
+
+    if (docXml && docXml.includes("TOTAL LAND") && docXml.includes("{GrandTotalLand}")) {
+      const makeCell = (width: number, gridSpan: number | null, tag: string) => {
+        const span = gridSpan ? `<w:gridSpan w:val="${gridSpan}"/>` : '';
+        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="pct"/>${span}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:szCs w:val="22"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:szCs w:val="22"/></w:rPr><w:t>${tag}</w:t></w:r></w:p></w:tc>`;
+      };
+
+      const cleanTotalRow = `<w:tr w:rsidR="0030065E" w:rsidTr="00CD16B9"><w:trPr><w:trHeight w:val="20"/><w:jc w:val="center"/></w:trPr>` +
+        makeCell(1432, 4, 'TOTAL LAND') +
+        makeCell(350, null, '{CombinedTotalArea}') +
+        makeCell(456, null, '{CombinedApprovedArea}') +
+        makeCell(1249, 3, '{CombinedAreaOffered}') +
+        makeCell(574, null, '{CombinedDirectPurchaseArea}') +
+        makeCell(347, null, '{CombinedCBAArea}') +
+        makeCell(593, null, '{CombinedTotalPossessionArea}') +
+        `</w:tr>`;
+
+      const trMatches = docXml.match(/<w:tr[^>]*>[\s\S]*?<\/w:tr>/g);
+      if (trMatches && trMatches.length >= 4) {
+        const oldRow3 = trMatches[3];
+        docXml = docXml.replace(oldRow3, cleanTotalRow);
+      }
+    }
+
+    if (docXml) {
+      zip.file("word/document.xml", docXml);
+    }
+
     // Configure ImageModule for embedding photos in Word templates with zero top-offset & compact passport size
     const imageOptions = {
       centered: true,

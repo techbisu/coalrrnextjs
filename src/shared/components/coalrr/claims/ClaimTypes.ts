@@ -117,6 +117,13 @@ export async function fetchForm2Batches(): Promise<any[]> {
   return Array.isArray(json.data) ? json.data : [];
 }
 
+export async function fetchForm3Batches(): Promise<any[]> {
+  const r = await fetch("/api/document-engine/form-iii-registry");
+  if (!r.ok) return [];
+  const json = await r.json();
+  return Array.isArray(json.data) ? json.data : [];
+}
+
 export function getCleanOnlyPlotNo(
   plotItem?: any,
   stateLgd?: string | number | null,

@@ -99,6 +99,8 @@ export async function POST(req: NextRequest) {
         { id: 'f2_13', field_key: 'RevenuePlanAttachment', field_type: 'select', label: '13. *A revenue plan showing scheduled plots, year wise program of use mentioning purpose is attached:', options: ['Yes', 'No'], show_if: null, is_required: true, display_order: 13 },
         { id: 'f2_13_doc', field_key: 'RevenuePlanDocId', field_type: 'file', label: '13(a). *Attach Revenue Plan Map / Drawing (Browse File):', options: null, show_if: { RevenuePlanAttachment: { '$eq': 'Yes' } }, is_required: true, display_order: 14 }
       ];
+    } else if (parsedFields.length === 0 && templateCode === 'FORM_III') {
+      parsedFields = [];
     } else {
       // Inject dynamic options for AdjacentCollieryName & AdjacentAreaName if present
       parsedFields = parsedFields.map((f: any) => {
@@ -170,7 +172,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const pendingSignatures = (sigRules || []).map((s: any) => ({
+    const pendingSignatures = templateCode === 'FORM_III' ? [] : (sigRules || []).map((s: any) => ({
       id: s.id,
       sig_permission: s.sig_permission || s.role,
       role: s.sig_permission || s.role,

@@ -48,7 +48,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             khatian_no: cp.khatian_no || '-',
             own_share_acres: shareVal,
             total_ror_area: Number(cp.total_ror_area ?? 0),
-            mouza: plotInfo?.mouza?.mouza_en || (plotInfo?.jl_no ? `JL-${plotInfo.jl_no} Mouza` : "MADHAIPUR"),
+            mouza: plotInfo?.mouza?.mouza_en || (plotInfo?.jl_no ? `JL-${plotInfo.jl_no} Mouza` : "N/A"),
             land_type: plotInfo?.plot_ty === '1' || plotInfo?.plot_ty === 'LR' ? 'Agricultural' : (plotInfo?.plot_ty || "Agricultural"),
             opted_monetary_in_lieu_of_employment: Boolean(cp.opted_monetary_in_lieu_of_employment),
             title_approval_status: cp.title_approval_status || 'PENDING',
@@ -82,7 +82,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
         }
 
         // Resolve mouza name
-        const mouzaName = mappedPlots[0]?.mouza || p?.mouza?.mouza_en || (p?.jl_no ? `JL-${p.jl_no} Mouza` : "MADHAIPUR")
+        const mouzaName = mappedPlots[0]?.mouza || p?.mouza?.mouza_en || (p?.jl_no ? `JL-${p.jl_no} Mouza` : "N/A")
 
         // Resolve khatian nos
         const khatianNoStr = mappedPlots.length > 0

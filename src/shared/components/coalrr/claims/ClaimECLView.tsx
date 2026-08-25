@@ -414,7 +414,7 @@ export function ClaimECLView({
                       </td>
                       <td className="p-2.5 font-mono">{idx + 1}</td>
                       <td className="p-2.5 font-semibold">
-                        {p.mouza || claim.mouza || "MADHAIPUR"}
+                        {p.mouza || claim.mouza || "N/A"}
                       </td>
                       <td className="p-2.5 font-mono font-bold text-emerald-800 dark:text-emerald-300">
                         {getCleanOnlyPlotNo(

@@ -49,7 +49,7 @@ export async function GET() {
 
       const claimCodes = matchedClaims.map((c) => c.claim_code);
       const claimantNames = matchedClaims.map((c) => c.claimant_name);
-      const mouzas = Array.from(new Set(matchedClaims.map((c) => c.mouza || "MADHAIPUR")));
+      const mouzas = Array.from(new Set(matchedClaims.map((c) => c.mouza || "N/A")));
 
       let sumPlots = 0;
       let sumAcres = 0;
