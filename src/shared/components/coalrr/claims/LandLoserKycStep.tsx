@@ -3,8 +3,10 @@ import { Card, CardContent } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Button } from '@/shared/components/ui/button'
 import { Label } from '@/shared/components/ui/label'
+import { cn } from '@/lib/utils'
 import { ShieldCheck, CheckCircle2, UserCheck, AlertCircle, Phone } from 'lucide-react'
 import { toast } from 'sonner'
+import { validateIdentifier, validateOtp } from '@/shared/schemas/land-loser-kyc.schema'
 
 export interface LandLoserKycStepProps {
   authType: 'aadhaar' | 'epic'
@@ -30,16 +32,34 @@ export function LandLoserKycStep({
   const [checking, setChecking] = React.useState(false)
   const [detectedProfile, setDetectedProfile] = React.useState<any>(null)
 
+  // Validation Error States per validation rule
+  const [identifierError, setIdentifierError] = React.useState<string | null>(null)
+  const [otpError, setOtpError] = React.useState<string | null>(null)
+
+  const handleIdentifierChange = (val: string) => {
+    setIdentifier(val)
+    if (identifierError) {
+      const res = validateIdentifier(authType, val)
+      if (res.isValid) {
+        setIdentifierError(null)
+      }
+    }
+  }
+
   const handleSendOtp = async () => {
-    if (!identifier || identifier.trim().length < 6) {
-      toast.error(authType === 'aadhaar' ? 'Please enter a valid 12-digit Aadhaar Number' : 'Please enter a valid EPIC Number')
+    const validation = validateIdentifier(authType, identifier)
+    if (!validation.isValid) {
+      const errorMsg = validation.error || (authType === 'aadhaar' ? 'Aadhaar number must be exactly 12 digits' : 'Please enter a valid Voter Card (EPIC) number')
+      setIdentifierError(errorMsg)
+      toast.error(errorMsg)
       return
     }
 
+    setIdentifierError(null)
     setChecking(true)
     try {
       // Check if Land Loser profile exists in land_loser_master
-      const res = await fetch(`/api/claims/land-loser/lookup?authType=${authType}&identifier=${encodeURIComponent(identifier.trim())}`)
+      const res = await fetch(`/api/claims/land-loser/lookup?authType=${authType}&identifier=${encodeURIComponent(validation.cleanValue)}`)
       const data = await res.json()
 
       if (data.exists && data.profile) {
@@ -59,15 +79,27 @@ export function LandLoserKycStep({
     }
   }
 
-  const handleVerifyOtp = () => {
-    if (otpInput.trim() === '123456' || otpInput.trim().length === 6) {
-      setOtpVerified(true)
-      toast.success('Identity Verified & Demographic Locked', {
-        description: authType === 'aadhaar' ? 'UIDAI Aadhaar Session active' : 'Voter EPIC Identity verified',
-      })
-    } else {
-      toast.error('Invalid OTP. Use demo OTP 123456')
+  const handleOtpInputChange = (val: string) => {
+    setOtpInput(val)
+    if (otpError) {
+      setOtpError(null)
     }
+  }
+
+  const handleVerifyOtp = () => {
+    const validation = validateOtp(otpInput)
+    if (!validation.isValid) {
+      const errorMsg = validation.error || 'Invalid OTP. Use demo OTP 123456'
+      setOtpError(errorMsg)
+      toast.error(errorMsg)
+      return
+    }
+
+    setOtpError(null)
+    setOtpVerified(true)
+    toast.success('Identity Verified & Demographic Locked', {
+      description: authType === 'aadhaar' ? 'UIDAI Aadhaar Session active' : 'Voter EPIC Identity verified',
+    })
   }
 
   return (
@@ -103,6 +135,8 @@ export function LandLoserKycStep({
                 checked={authType === 'aadhaar'}
                 onChange={() => {
                   setAuthType('aadhaar')
+                  setIdentifierError(null)
+                  setOtpError(null)
                   setOtpRequested(false)
                   setOtpVerified(false)
                 }}
@@ -128,6 +162,8 @@ export function LandLoserKycStep({
                 checked={authType === 'epic'}
                 onChange={() => {
                   setAuthType('epic')
+                  setIdentifierError(null)
+                  setOtpError(null)
                   setOtpRequested(false)
                   setOtpVerified(false)
                 }}
@@ -151,15 +187,23 @@ export function LandLoserKycStep({
               type="text"
               placeholder={authType === 'aadhaar' ? 'e.g. 5493 8201 4920' : 'e.g. WB/04/012/384910'}
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => handleIdentifierChange(e.target.value)}
               disabled={otpVerified}
-              className="font-mono"
+              aria-invalid={Boolean(identifierError)}
+              aria-describedby={identifierError ? 'identifier-error' : undefined}
+              className={`font-mono ${identifierError ? 'border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
             />
             {!otpVerified && (
               <Button onClick={handleSendOtp} disabled={checking || !identifier} className="bg-emerald-600 hover:bg-emerald-700">
                 {checking ? 'Checking Master...' : otpRequested ? 'Resend OTP' : 'Send OTP'}
               </Button>
             )}
+          </div>
+          <div className="h-5 mt-1">
+            <p id="identifier-error" className={cn("text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1 leading-none", identifierError ? "visible" : "invisible")} role="alert">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              {identifierError || "Placeholder"}
+            </p>
           </div>
         </div>
 
@@ -194,15 +238,23 @@ export function LandLoserKycStep({
                 maxLength={6}
                 placeholder="123456"
                 value={otpInput}
-                onChange={(e) => setOtpInput(e.target.value)}
-                className="font-mono text-center text-base tracking-widest max-w-[180px]"
+                onChange={(e) => handleOtpInputChange(e.target.value)}
+                aria-invalid={Boolean(otpError)}
+                aria-describedby={otpError ? 'otp-error' : undefined}
+                className={`font-mono text-center text-base tracking-widest max-w-[180px] ${otpError ? 'border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
               />
               <Button onClick={handleVerifyOtp} className="bg-emerald-600 hover:bg-emerald-700">
                 Verify & Lock Identity
               </Button>
             </div>
+            <div className="h-5 mt-1">
+              <p id="otp-error" className={cn("text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1 leading-none", otpError ? "visible" : "invisible")} role="alert">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                {otpError || "Placeholder"}
+              </p>
+            </div>
             <div className="text-xs text-muted-foreground flex items-center gap-1">
-              <AlertCircle className="h-3.5 w-3.5 text-amber-5-00" />
+              <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
               Demo mode: Enter OTP <code className="bg-muted px-1 py-0.5 rounded text-foreground font-mono">123456</code>
             </div>
           </div>
@@ -219,3 +271,4 @@ export function LandLoserKycStep({
     </div>
   )
 }
+

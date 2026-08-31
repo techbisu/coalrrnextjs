@@ -323,18 +323,18 @@ export function Wizard({
     {
       key: "identity",
       title: "Identity & Demographics",
-      description: "Q1 - Q7 Profile & Master Lookup",
+      description: "Q1 - Q11 Profile & Master Lookup",
       icon: ShieldCheck,
     },
     {
       key: "plot",
-      title: "Plot Schedule (Q8)",
+      title: "Plot Schedule",
       description: "Location & Multi-Plot Table",
       icon: MapPin,
     },
     {
       key: "bank",
-      title: "Financial & Bank (Q10)",
+      title: "Financial & Bank",
       description: "RTGS Compensation Payout",
       icon: IndianRupee,
     },
@@ -615,7 +615,16 @@ export function Wizard({
         currentStep={step}
         onStepChange={onStepChange}
         maxVisitedStep={maxVisited}
-        onSubmit={() => submit.mutate()}
+        onSubmit={() => {
+          if (!form.certified_accurate) {
+            toast.error(
+              "Please check the Statutory Certification box to confirm accuracy before submitting."
+            );
+            return;
+          }
+          submit.mutate();
+        }}
+        isSubmitDisabled={step === 4 && !form.certified_accurate}
         submitting={submitting}
         submitLabel={
           initialClaim
@@ -667,29 +676,40 @@ export function Wizard({
                 </div>
 
                 <h4 className="text-sm font-semibold border-b pb-2">
-                  Step 1.2: Land Loser Demographic Details (Questions 1 - 7)
+                  Step 1.2: Land Loser Demographic Details (Questions 1 - 11)
                 </h4>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="1. Name of Land Loser (Full Name)">
+                <div className="grid gap-3 sm:grid-cols-2 items-start">
+                  <Field label="1. Name of Land Loser (Full Name)" required>
                     <Input
                       value={form.claimant_name}
-                      onChange={(e) =>
-                        setForm({ ...form, claimant_name: e.target.value })
-                      }
-                      placeholder="Full Name as per Aadhaar/EPIC"
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[0-9]/g, "");
+                        setForm({ ...form, claimant_name: val });
+                      }}
+                      placeholder="Full Name (Letters only)"
+                      className={cn(!form.claimant_name.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
                     />
+                    <div className="h-4 mt-0.5">
+                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.claimant_name.trim() ? "visible" : "invisible")}>
+                        Name of Land Loser is required (numbers not allowed)
+                      </p>
+                    </div>
                   </Field>
-                  <Field label="2. Name of Father / Husband">
+                  <Field label="2. Name of Father / Husband" required>
                     <Input
                       value={form.father_husband_name}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          father_husband_name: e.target.value,
-                        })
-                      }
-                      placeholder="Father or Husband name"
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[0-9]/g, "");
+                        setForm({ ...form, father_husband_name: val });
+                      }}
+                      placeholder="Father or Husband name (Letters only)"
+                      className={cn(!form.father_husband_name.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
                     />
+                    <div className="h-4 mt-0.5">
+                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.father_husband_name.trim() ? "visible" : "invisible")}>
+                        Father / Husband name is required (numbers not allowed)
+                      </p>
+                    </div>
                   </Field>
 
                   {/* Location Master Dropdowns: State ➔ District ➔ Block ➔ Mouza */}
@@ -768,7 +788,7 @@ export function Wizard({
                     </Field>
                   </div>
 
-                  <Field label="3. Present Address">
+                  <Field label="3. Present Address" required>
                     <textarea
                       rows={2}
                       value={form.present_address}
@@ -783,11 +803,19 @@ export function Wizard({
                         });
                       }}
                       placeholder="Enter full present address"
-                      className="w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                      className={cn(
+                        "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                        !form.present_address.trim() && "border-rose-500/50 focus:border-rose-500"
+                      )}
                     />
+                    <div className="h-4 mt-0.5">
+                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.present_address.trim() ? "visible" : "invisible")}>
+                        Present address is required
+                      </p>
+                    </div>
                   </Field>
 
-                  <Field label="3. Permanent Address">
+                  <Field label="4. Permanent Address" required>
                     <textarea
                       rows={2}
                       value={form.permanent_address}
@@ -796,8 +824,16 @@ export function Wizard({
                         setForm({ ...form, permanent_address: e.target.value })
                       }
                       placeholder="Enter full permanent address"
-                      className="w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                      className={cn(
+                        "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-50",
+                        !form.permanent_address.trim() && "border-rose-500/50 focus:border-rose-500"
+                      )}
                     />
+                    <div className="h-4 mt-0.5">
+                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.permanent_address.trim() ? "visible" : "invisible")}>
+                        Permanent address is required
+                      </p>
+                    </div>
                   </Field>
 
                   {/* Same Address Checkbox */}
@@ -820,41 +856,84 @@ export function Wizard({
                     <span>Permanent address is same as Present address</span>
                   </label>
 
-                  <Field label="4. Voter (EPIC) & Aadhaar Status">
-                    <Input
-                      disabled
-                      value={`${authType.toUpperCase()}: ${identifier}`}
-                      className="bg-muted font-mono text-xs"
-                    />
-                  </Field>
+                  {/* Row 1: Questions 5 to 8 (4 fields) */}
+                  <div className="col-span-2 grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start pt-1">
+                    <Field label="5. Voter (EPIC) & Aadhaar Status">
+                      <Input
+                        disabled
+                        value={`${authType.toUpperCase()}: ${identifier}`}
+                        className="bg-muted font-mono text-xs"
+                      />
+                      <div className="h-4 mt-0.5" />
+                    </Field>
 
-                  <Field label="6. Gender, Nationality & Religion">
-                    <div className="grid grid-cols-3 gap-2">
+                    <Field label="6. Occupation" required>
+                      <Input
+                        value={form.occupation}
+                        onChange={(e) =>
+                          setForm({ ...form, occupation: e.target.value })
+                        }
+                        placeholder="e.g. Agriculture"
+                        className={cn(!form.occupation.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
+                      />
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.occupation.trim() ? "visible" : "invisible")}>
+                          Occupation is required
+                        </p>
+                      </div>
+                    </Field>
+
+                    <Field label="7. Gender" required>
                       <select
                         value={form.gender}
                         onChange={(e) =>
                           setForm({ ...form, gender: e.target.value })
                         }
-                        className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                        className={cn(
+                          "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                          !form.gender && "border-rose-500/50 focus:border-rose-500"
+                        )}
                       >
                         <option value="Male">Male</option>
                         <option value="Female">Female</option>
                         <option value="Transgender">Transgender</option>
                       </select>
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.gender ? "visible" : "invisible")}>
+                          Gender is required
+                        </p>
+                      </div>
+                    </Field>
+
+                    <Field label="8. Nationality" required>
                       <Input
                         value={form.nationality}
                         onChange={(e) =>
                           setForm({ ...form, nationality: e.target.value })
                         }
-                        placeholder="Nationality"
-                        className="text-xs"
+                        placeholder="e.g. Indian"
+                        className={cn(!form.nationality.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
                       />
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.nationality.trim() ? "visible" : "invisible")}>
+                          Nationality is required
+                        </p>
+                      </div>
+                    </Field>
+                  </div>
+
+                  {/* Row 2: Questions 9 to 11 (3 fields) */}
+                  <div className="col-span-2 grid gap-3 grid-cols-1 sm:grid-cols-3 items-start pt-1">
+                    <Field label="9. Religion" required>
                       <select
                         value={form.religion}
                         onChange={(e) =>
                           setForm({ ...form, religion: e.target.value })
                         }
-                        className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                        className={cn(
+                          "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                          !form.religion && "border-rose-500/50 focus:border-rose-500"
+                        )}
                       >
                         <option value="Hindu">Hindu</option>
                         <option value="Muslim">Muslim</option>
@@ -862,32 +941,32 @@ export function Wizard({
                         <option value="Christian">Christian</option>
                         <option value="Other">Other</option>
                       </select>
-                    </div>
-                  </Field>
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.religion ? "visible" : "invisible")}>
+                          Religion is required
+                        </p>
+                      </div>
+                    </Field>
 
-                  <div className="col-span-2 grid gap-3 grid-cols-1 sm:grid-cols-3 pt-1">
-                    <Field label="PIN Code">
+                    <Field label="10. PIN Code" required>
                       <Input
                         value={form.pincode}
-                        onChange={(e) =>
-                          setForm({ ...form, pincode: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "").slice(0, 6);
+                          setForm({ ...form, pincode: val });
+                        }}
                         placeholder="6-digit PIN"
                         maxLength={6}
+                        className={cn((!form.pincode.trim() || form.pincode.length !== 6) && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
                       />
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", (!form.pincode.trim() || form.pincode.length !== 6) ? "visible" : "invisible")}>
+                          6-digit PIN Code is required
+                        </p>
+                      </div>
                     </Field>
 
-                    <Field label="5. Occupation">
-                      <Input
-                        value={form.occupation}
-                        onChange={(e) =>
-                          setForm({ ...form, occupation: e.target.value })
-                        }
-                        placeholder="e.g. Cultivator / Agriculture"
-                      />
-                    </Field>
-
-                    <Field label="7. Caste / Category (Master Fetched)">
+                    <Field label="11. Caste / Category (Master Fetched)" required>
                       <CasteSelect
                         value={form.caste_category}
                         onChange={(val) =>
@@ -899,21 +978,83 @@ export function Wizard({
                           })
                         }
                         placeholder="— Select Caste Category —"
-                        className="w-full text-sm font-medium"
+                        className={cn("w-full text-sm font-medium", !form.caste_category && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
                       />
+                      <div className="h-4 mt-0.5">
+                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.caste_category ? "visible" : "invisible")}>
+                          Caste Category is required
+                        </p>
+                      </div>
                     </Field>
                   </div>
                 </div>
               </div>
             )}
 
-            <Button
-              onClick={() => onStepChange(1)}
-              disabled={!otpVerified || !form.claimant_name}
-              className="bg-emerald-600 hover:bg-emerald-700"
-            >
-              Next: Select Plot Schedule(s) (Q8) →
-            </Button>
+            <div className="flex justify-end pt-2">
+              <Button
+                onClick={() => {
+                  if (!form.claimant_name.trim()) {
+                    toast.error("1. Name of Land Loser is required.");
+                    return;
+                  }
+                  if (!form.father_husband_name.trim()) {
+                    toast.error("2. Father / Husband Name is required.");
+                    return;
+                  }
+                  if (!form.present_address.trim()) {
+                    toast.error("3. Present Address is required.");
+                    return;
+                  }
+                  if (!form.permanent_address.trim()) {
+                    toast.error("4. Permanent Address is required.");
+                    return;
+                  }
+                  if (!form.occupation.trim()) {
+                    toast.error("6. Occupation is required.");
+                    return;
+                  }
+                  if (!form.gender) {
+                    toast.error("7. Gender is required.");
+                    return;
+                  }
+                  if (!form.nationality.trim()) {
+                    toast.error("8. Nationality is required.");
+                    return;
+                  }
+                  if (!form.religion) {
+                    toast.error("9. Religion is required.");
+                    return;
+                  }
+                  if (!form.pincode.trim() || form.pincode.length !== 6) {
+                    toast.error("10. Please enter a valid 6-digit PIN Code.");
+                    return;
+                  }
+                  if (!form.caste_category) {
+                    toast.error("11. Caste / Category is required.");
+                    return;
+                  }
+                  onStepChange(1);
+                }}
+                disabled={
+                  !otpVerified ||
+                  !form.claimant_name.trim() ||
+                  !form.father_husband_name.trim() ||
+                  !form.present_address.trim() ||
+                  !form.permanent_address.trim() ||
+                  !form.occupation.trim() ||
+                  !form.gender ||
+                  !form.nationality.trim() ||
+                  !form.religion ||
+                  !form.pincode.trim() ||
+                  form.pincode.length !== 6 ||
+                  !form.caste_category
+                }
+                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+              >
+                Next: Select Plot Schedule(s) →
+              </Button>
+            </div>
           </div>
         )}
 
@@ -1148,8 +1289,8 @@ export function Wizard({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2">
                     <FileText className="h-4 w-4 text-emerald-600" />
-                    Q8 Selected Plot Schedule Table ({plotEntries.length} plot
-                    line items)
+                    Selected Plot Schedule Table ({plotEntries.length} plot line
+                    items)
                   </h4>
                   <span className="text-xs font-mono text-muted-foreground">
                     Total Share:{" "}
@@ -1173,9 +1314,11 @@ export function Wizard({
                         <th className="p-2.5 min-w-[220px]">
                           Plot No & Mouza (Selected)
                         </th>
-                        <th className="p-2.5 min-w-[140px]">Khatian Number</th>
                         <th className="p-2.5 min-w-[140px]">
-                          Own Share (Acres)
+                          <span>Khatian Number</span> <span className="text-destructive font-bold text-sm">*</span>
+                        </th>
+                        <th className="p-2.5 min-w-[140px]">
+                          <span>Own Share (Acres)</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
                         <th className="p-2.5 min-w-[130px]">Total ROR Area</th>
                         <th className="p-2.5 min-w-[320px]">
@@ -1191,12 +1334,14 @@ export function Wizard({
                           entry.state_lgd,
                           entry.mouza_lgd
                         );
+                        const isKhatianEmpty = !entry.khatian_no?.trim();
+                        const isShareInvalid = !entry.own_share_acres || Number(entry.own_share_acres) <= 0;
                         return (
                           <tr
                             key={idx}
-                            className="hover:bg-muted/30 transition-colors"
+                            className="hover:bg-muted/30 transition-colors align-top"
                           >
-                            <td className="p-2.5 text-center font-mono font-bold text-muted-foreground">
+                            <td className="p-2.5 text-center font-mono font-bold text-muted-foreground pt-3">
                               {idx + 1}
                             </td>
 
@@ -1206,6 +1351,7 @@ export function Wizard({
                                 value={`${cleanNo} · ${entry.mouza_name || "Approved Mouza"}`}
                                 className="h-8 bg-muted font-mono font-medium text-xs text-slate-800 dark:text-slate-200 border-slate-300"
                               />
+                              <div className="h-4 mt-0.5" />
                             </td>
 
                             <td className="p-2.5">
@@ -1219,8 +1365,16 @@ export function Wizard({
                                   )
                                 }
                                 placeholder="e.g. Kh-104/A"
-                                className="h-8 text-xs"
+                                className={cn(
+                                  "h-8 text-xs font-medium",
+                                  isKhatianEmpty && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                )}
                               />
+                              <div className="h-4 mt-0.5">
+                                <p className={cn("text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400", isKhatianEmpty ? "visible" : "invisible")}>
+                                  Required
+                                </p>
+                              </div>
                             </td>
 
                             <td className="p-2.5">
@@ -1236,11 +1390,19 @@ export function Wizard({
                                   )
                                 }
                                 placeholder="e.g. 0.5000"
-                                className="h-8 text-xs font-mono font-bold text-emerald-800"
+                                className={cn(
+                                  "h-8 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300",
+                                  isShareInvalid && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                )}
                               />
+                              <div className="h-4 mt-0.5">
+                                <p className={cn("text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400", isShareInvalid ? "visible" : "invisible")}>
+                                  Enter valid share
+                                </p>
+                              </div>
                             </td>
 
-                            <td className="p-2.5 font-mono text-xs text-muted-foreground font-semibold">
+                            <td className="p-2.5 font-mono text-xs text-muted-foreground font-semibold pt-3">
                               {entry.total_ror_area
                                 ? `${entry.total_ror_area} ac`
                                 : "—"}
@@ -1291,23 +1453,46 @@ export function Wizard({
               </div>
             )}
 
-            <Button
-              onClick={() => onStepChange(2)}
-              disabled={!isPlotStepValid}
-              className="bg-emerald-600 hover:bg-emerald-700"
-            >
-              Next: Financial & Bank Details (Q10) →
-            </Button>
+            <div className="flex justify-end pt-2">
+              <Button
+                onClick={() => {
+                  if (plotEntries.length === 0) {
+                    toast.error("Please add at least 1 plot schedule entry.");
+                    return;
+                  }
+                  for (let i = 0; i < plotEntries.length; i++) {
+                    if (!plotEntries[i].khatian_no?.trim()) {
+                      toast.error(`Plot #${i + 1}: Khatian Number is required.`);
+                      return;
+                    }
+                    if (!plotEntries[i].own_share_acres || Number(plotEntries[i].own_share_acres) <= 0) {
+                      toast.error(`Plot #${i + 1}: Valid Own Share (Acres) is required.`);
+                      return;
+                    }
+                  }
+                  onStepChange(2);
+                }}
+                disabled={
+                  plotEntries.length === 0 ||
+                  plotEntries.some(
+                    (p) => !p.khatian_no?.trim() || !p.own_share_acres || Number(p.own_share_acres) <= 0
+                  )
+                }
+                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+              >
+                Next: Financial & Bank Details →
+              </Button>
+            </div>
           </div>
         )}
 
-        {/* Step 2: Financial & Bank Details (Q10 ONLY) */}
+        {/* Step 2: Financial & Bank Details */}
         {step === 2 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <IndianRupee className="h-5 w-5 text-emerald-600" />
-                Step 3: Financial & Bank Account Details (Question 10)
+                Step 3: Financial & Bank Account Details
               </h3>
               <p className="text-xs text-muted-foreground">
                 Details of Bank Account for Direct RTGS Compensation Payout.
@@ -1997,16 +2182,28 @@ export function Wizard({
               </div>
             </div>
 
-            <Button
-              onClick={() => onStepChange(4)}
-              disabled={
-                (uploadedDocs.MAG_AFFIDAVIT?.length ?? 0) === 0 ||
-                (uploadedDocs.BANK_PASSBOOK?.length ?? 0) === 0
-              }
-              className="bg-emerald-600 hover:bg-emerald-700"
-            >
-              Next: Review & Statutory Certification →
-            </Button>
+            <div className="flex justify-end pt-2">
+              <Button
+                onClick={() => {
+                  const missing = DOC_TYPES.filter(
+                    (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
+                  );
+                  if (missing.length > 0) {
+                    toast.error(
+                      `Please upload all mandatory documents: ${missing.map((m) => m.label).join(", ")}`
+                    );
+                    return;
+                  }
+                  onStepChange(4);
+                }}
+                disabled={DOC_TYPES.some(
+                  (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
+                )}
+                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+              >
+                Next: Review & Statutory Certification →
+              </Button>
+            </div>
           </div>
         )}
 
@@ -2507,16 +2704,19 @@ export function Wizard({
 export function Field({
   label,
   hint,
+  required,
   children,
 }: {
   label: string;
   hint?: string;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs font-medium text-muted-foreground">
-        {label}
+      <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+        <span>{label}</span>
+        {required && <span className="text-destructive font-bold text-sm">*</span>}
       </Label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}

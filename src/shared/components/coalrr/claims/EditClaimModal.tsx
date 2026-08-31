@@ -47,6 +47,18 @@ export function EditClaimModal({
   if (!claim) return null;
 
   const handleSave = async () => {
+    if (!form.claimant_name?.trim()) {
+      toast.error("Claimant Name is required and cannot be blank or contain numbers.");
+      return;
+    }
+    if (!form.father_husband_name?.trim()) {
+      toast.error("Father / Husband Name is required and cannot be blank or contain numbers.");
+      return;
+    }
+    if (!form.caste_category) {
+      toast.error("Caste / Category is required.");
+      return;
+    }
     setIsSaving(true);
     try {
       const res = await fetch(`/api/claims/${claim.id}`, {
@@ -84,32 +96,52 @@ export function EditClaimModal({
         </div>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 items-start">
             <div>
-              <Label className="text-xs font-semibold">Claimant Name *</Label>
+              <Label className="text-xs font-semibold flex items-center gap-1">
+                <span>Claimant Name</span> <span className="text-destructive font-bold">*</span>
+              </Label>
               <Input
                 value={form.claimant_name || ""}
                 onChange={(e) =>
-                  setForm({ ...form, claimant_name: e.target.value })
+                  setForm({ ...form, claimant_name: e.target.value.replace(/[0-9]/g, "") })
                 }
-                className="h-9 mt-1 text-sm"
+                placeholder="Full Name (Letters only)"
+                className={cn(
+                  "h-9 mt-1 text-sm",
+                  !form.claimant_name?.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                )}
               />
+              <div className="h-4 mt-0.5">
+                <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.claimant_name?.trim() ? "visible" : "invisible")}>
+                  Claimant Name is required
+                </p>
+              </div>
             </div>
             <div>
-              <Label className="text-xs font-semibold">
-                Father / Husband Name
+              <Label className="text-xs font-semibold flex items-center gap-1">
+                <span>Father / Husband Name</span> <span className="text-destructive font-bold">*</span>
               </Label>
               <Input
                 value={form.father_husband_name || ""}
                 onChange={(e) =>
-                  setForm({ ...form, father_husband_name: e.target.value })
+                  setForm({ ...form, father_husband_name: e.target.value.replace(/[0-9]/g, "") })
                 }
-                className="h-9 mt-1 text-sm"
+                placeholder="Father/Husband Name (Letters only)"
+                className={cn(
+                  "h-9 mt-1 text-sm",
+                  !form.father_husband_name?.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                )}
               />
+              <div className="h-4 mt-0.5">
+                <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.father_husband_name?.trim() ? "visible" : "invisible")}>
+                  Father / Husband Name is required
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 items-start">
             <div>
               <Label className="text-xs font-semibold">Voter EPIC Number</Label>
               <Input
@@ -119,10 +151,11 @@ export function EditClaimModal({
                 }
                 className="h-9 mt-1 text-sm font-mono"
               />
+              <div className="h-4 mt-0.5" />
             </div>
             <div>
-              <Label className="text-xs font-semibold">
-                Caste / Category (Master)
+              <Label className="text-xs font-semibold flex items-center gap-1">
+                <span>Caste / Category (Master)</span> <span className="text-destructive font-bold">*</span>
               </Label>
               <div className="mt-1">
                 <CasteSelect
@@ -134,8 +167,16 @@ export function EditClaimModal({
                     })
                   }
                   placeholder="Select Caste Category"
-                  className="w-full text-sm font-medium"
+                  className={cn(
+                    "w-full text-sm font-medium",
+                    !form.caste_category && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  )}
                 />
+              </div>
+              <div className="h-4 mt-0.5">
+                <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.caste_category ? "visible" : "invisible")}>
+                  Caste Category is required
+                </p>
               </div>
             </div>
           </div>

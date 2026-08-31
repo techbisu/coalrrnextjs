@@ -4,6 +4,7 @@ import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRe
 import { IPlotRepository } from '@/domain/entities/plot/IPlotRepository'
 import { createHash, randomUUID } from 'crypto'
 import { db } from '@/lib/db'
+import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
@@ -67,8 +68,10 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
   async execute(req: SubmitClaimDTO): Promise<Result<any>> {
     try {
-      if (!req.claimant_name) {
-        return Fail('claimant_name is required')
+      const parseResult = submitClaimSchema.safeParse(req)
+      if (!parseResult.success) {
+        const issueMsg = parseResult.error.issues[0]?.message || 'Validation error'
+        return Fail(issueMsg)
       }
 
       let citizen_id_hash = ''
@@ -131,41 +134,41 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         where: { citizen_id_hash },
         update: {
           epic_no: epic_no || undefined,
-          full_name: req.claimant_name,
-          father_husband_name: req.father_husband_name || '',
-          present_address: req.present_address || '',
-          permanent_address: req.permanent_address || '',
-          occupation: req.occupation,
-          gender: req.gender,
-          nationality: req.nationality || 'Indian',
-          religion: req.religion,
-          caste_category: req.caste_category,
-          primary_mobile_no: req.primary_mobile_no,
+          full_name: parseResult.data.claimant_name,
+          father_husband_name: parseResult.data.father_husband_name,
+          present_address: parseResult.data.present_address,
+          permanent_address: parseResult.data.permanent_address,
+          occupation: parseResult.data.occupation,
+          gender: parseResult.data.gender,
+          nationality: parseResult.data.nationality || 'Indian',
+          religion: parseResult.data.religion,
+          caste_category: parseResult.data.caste_category,
+          primary_mobile_no: parseResult.data.primary_mobile_no,
           bank_name: req.bank_name,
           bank_branch: req.bank_branch,
           bank_account_number: req.bank_account_number,
           bank_ifsc: req.bank_ifsc,
-          photo_doc_id: req.photo_doc_id,
+          photo_doc_id: parseResult.data.photo_doc_id,
           updt_ts: new Date(),
         },
         create: {
           citizen_id_hash,
           epic_no,
-          full_name: req.claimant_name,
-          father_husband_name: req.father_husband_name || 'N/A',
-          present_address: req.present_address || 'N/A',
-          permanent_address: req.permanent_address || 'N/A',
-          occupation: req.occupation,
-          gender: req.gender,
-          nationality: req.nationality || 'Indian',
-          religion: req.religion,
-          caste_category: req.caste_category,
-          primary_mobile_no: req.primary_mobile_no,
+          full_name: parseResult.data.claimant_name,
+          father_husband_name: parseResult.data.father_husband_name,
+          present_address: parseResult.data.present_address,
+          permanent_address: parseResult.data.permanent_address,
+          occupation: parseResult.data.occupation,
+          gender: parseResult.data.gender,
+          nationality: parseResult.data.nationality || 'Indian',
+          religion: parseResult.data.religion,
+          caste_category: parseResult.data.caste_category,
+          primary_mobile_no: parseResult.data.primary_mobile_no,
           bank_name: req.bank_name,
           bank_branch: req.bank_branch,
           bank_account_number: req.bank_account_number,
           bank_ifsc: req.bank_ifsc,
-          photo_doc_id: req.photo_doc_id,
+          photo_doc_id: parseResult.data.photo_doc_id,
         },
       })
 
@@ -217,26 +220,26 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         claim_code,
         citizen_id_hash,
         epic_no,
-        claimant_name: req.claimant_name,
-        father_husband_name: req.father_husband_name,
-        present_address: req.present_address,
-        permanent_address: req.permanent_address,
-        occupation: req.occupation,
-        gender: req.gender,
-        nationality: req.nationality || 'Indian',
-        religion: req.religion,
-        caste_category: req.caste_category,
-        photo_doc_id: req.photo_doc_id,
+        claimant_name: parseResult.data.claimant_name,
+        father_husband_name: parseResult.data.father_husband_name,
+        present_address: parseResult.data.present_address,
+        permanent_address: parseResult.data.permanent_address,
+        occupation: parseResult.data.occupation,
+        gender: parseResult.data.gender,
+        nationality: parseResult.data.nationality || 'Indian',
+        religion: parseResult.data.religion,
+        caste_category: parseResult.data.caste_category,
+        photo_doc_id: parseResult.data.photo_doc_id,
 
         bank_name: req.bank_name,
         bank_branch: req.bank_branch,
         bank_account_number: req.bank_account_number,
         bank_ifsc: req.bank_ifsc,
-        passbook_doc_id: req.passbook_doc_id,
+        passbook_doc_id: parseResult.data.passbook_doc_id,
 
         form_v_eligible,
-        magistrate_affidavit_doc_id: req.magistrate_affidavit_doc_id,
-        title_deed_doc_id: req.title_deed_doc_id,
+        magistrate_affidavit_doc_id: parseResult.data.magistrate_affidavit_doc_id,
+        title_deed_doc_id: parseResult.data.title_deed_doc_id,
         signed_form_i_doc_id: req.signed_form_i_doc_id,
 
         statutory_declarations: statutoryDeclarations,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { LookupLandLoserProfileUseCase } from '@/application/use-cases/land-acquisition/claims/LookupLandLoserProfileUseCase'
+import { validateIdentifier } from '@/shared/schemas/land-loser-kyc.schema'
 
 const lookupUseCase = new LookupLandLoserProfileUseCase()
 
@@ -7,13 +8,18 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const authType = (searchParams.get('authType') || 'aadhaar') as 'aadhaar' | 'epic'
-    const identifier = searchParams.get('identifier') || ''
+    const rawIdentifier = searchParams.get('identifier') || ''
 
-    if (!identifier) {
+    if (!rawIdentifier) {
       return NextResponse.json({ exists: false })
     }
 
-    const result = await lookupUseCase.execute({ authType, identifier })
+    const validation = validateIdentifier(authType, rawIdentifier)
+    if (!validation.isValid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 })
+    }
+
+    const result = await lookupUseCase.execute({ authType, identifier: validation.cleanValue })
     if (result.isFailure) {
       return NextResponse.json({ error: result.error }, { status: 400 })
     }
@@ -23,3 +29,4 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message || 'Lookup failed' }, { status: 500 })
   }
 }
+
