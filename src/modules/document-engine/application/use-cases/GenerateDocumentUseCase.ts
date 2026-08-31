@@ -49,8 +49,9 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         }) as any
 
         const dateStr = sig.signedAt ? new Date(sig.signedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')
-        const signeeName = sig.signatureText || sig.userName || 'Authorized Signee'
-        const sigStamp = `[ ✓ DIGITALLY SIGNED & VERIFIED ]\nSignee: ${signeeName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
+        const rawName = sig.userName || (sig.signatureText?.includes('\n') ? sig.signatureText.split('\n')[1] || sig.signatureText : sig.signatureText) || 'Authorized Signee'
+        const signeeName = rawName.replace(/^Digitally Signed By:?\s*/i, '').trim()
+        const sigStamp = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${signeeName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
 
         if (rule && rule.placeholders) {
           if (Array.isArray(rule.placeholders)) {

@@ -702,7 +702,11 @@ export function DocumentWorkspaceModal({
                                   size="sm"
                                   className="w-full text-xs bg-blue-700 hover:bg-blue-800 text-white h-8 shadow-xs font-bold cursor-pointer gap-1.5"
                                   disabled={isSigning}
-                                  onClick={() => handleSignDocument(rule.role)}
+                                  onClick={() =>
+                                    handleSignDocument(
+                                      rule.sig_permission || rule.role,
+                                    )
+                                  }
                                 >
                                   {isSigning ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
