@@ -19,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     let user_name = 'Anonymous User';
     let userPermissions: string[] = [];
     let userRoles: string[] = [];
+    let userTenantId: string | null = null;
 
     if (token) {
       // Validate token (mocked logic for Signed URLs)
@@ -36,6 +37,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       user_name = user.name;
       userPermissions = user.permissions || [];
       userRoles = user.roles || [];
+      userTenantId = user.tenant_id;
     }
 
     // 2. Fetch File
@@ -54,10 +56,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         userPermissions.includes('document.download_docx') ||
         userPermissions.includes('document.edit') ||
         userPermissions.includes('document.generate') ||
+        userPermissions.includes('claim.view') ||
+        userPermissions.includes('claim.create') ||
         userPermissions.includes('*') ||
+        userTenantId === 'public' ||
         userRoles.some((r: string) => {
           const rl = r.toLowerCase();
-          return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell');
+          return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('citizen');
         });
 
       if (!canDownloadDocx) {

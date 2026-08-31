@@ -30,6 +30,7 @@ const NAV_ITEMS = [
   { key: 'rnr-asset', icon: 'Home', portals: ['ecl'], module: 'Module 1' },
   { key: 'acquisition', icon: 'FileText', portals: ['ecl'], module: 'Module 2' },
   { key: 'form-i-wizard', icon: 'ClipboardList', portals: ['ecl', 'public'], module: 'Module 3' },
+  { key: 'nomination-claim-form-d', icon: 'UserCheck', portals: ['public'], module: 'Module 3', label: 'Nomination Form D' },
   { key: 'nomination', icon: 'UserPlus', portals: ['ecl', 'public'], module: 'Module 3' },
   { key: 'payroll-builder', icon: 'Calculator', portals: ['ecl'], module: 'Module 4' },
   { key: 'payment-ledger', icon: 'Lock', portals: ['ecl'], module: 'Module 4' },
@@ -48,6 +49,7 @@ export const ROUTE_MAP: Record<string, string> = {
   'acquisition': '/proposals',
   'payroll-builder': '/payrolls',
   'form-i-wizard': '/claims',
+  'nomination-claim-form-d': '/claims/nomination-form-d',
   'project-master': '/projects',
   'workflow-inbox': '/workflows',
   'admin-settings': '/admin/settings',
@@ -91,7 +93,8 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const getActiveState = (key: string) => {
     const expectedPath = ROUTE_MAP[key] || `/${key}`
     if (expectedPath === '/') return pathname === '/'
-    return pathname.startsWith(expectedPath)
+    if (key === 'form-i-wizard') return pathname === '/claims'
+    return pathname === expectedPath || pathname.startsWith(expectedPath + '/')
   }
 
   const visibleNav = NAV_ITEMS.filter((item) => {

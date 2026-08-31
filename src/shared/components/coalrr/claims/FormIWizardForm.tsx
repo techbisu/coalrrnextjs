@@ -140,16 +140,23 @@ export function Wizard({
       (Array.isArray(initialClaim.plot_entries) && initialClaim.plot_entries.length > 0 ? initialClaim.plot_entries : null) ||
       [];
 
-    const isOptedMonetary = Boolean(
-      initialClaim.opted_monetary_in_lieu_of_employment ??
-      (existingPlots.length > 0 &&
-        existingPlots.some(
-          (p: any) =>
-            p.opted_monetary_in_lieu_of_employment === true ||
-            p.opted_monetary_in_lieu_of_employment === 1 ||
-            String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
-        ))
-    );
+    const decls = Array.isArray(initialClaim.statutory_declarations)
+      ? (initialClaim.statutory_declarations as any[])
+      : [];
+    const q15Decl = decls.find((d: any) => d.q_no === 15);
+    const q15Answer = q15Decl ? Boolean(q15Decl.answer_boolean) : undefined;
+
+    const isOptedMonetary =
+      existingPlots.length > 0
+        ? existingPlots.some(
+            (p: any) =>
+              p.opted_monetary_in_lieu_of_employment === true ||
+              p.opted_monetary_in_lieu_of_employment === 1 ||
+              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+          )
+        : initialClaim.opted_monetary_in_lieu_of_employment === true ||
+          String(initialClaim.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
+          q15Answer === true;
 
     setForm((prev) => ({
       ...prev,
@@ -201,9 +208,17 @@ export function Wizard({
     if (existingPlots.length > 0) {
       setPlotEntries(
         existingPlots.map((p: any) => {
-          const plotOpted = Boolean(
-            p.opted_monetary_in_lieu_of_employment ?? isOptedMonetary
-          );
+          const hasExplicitValue =
+            p.opted_monetary_in_lieu_of_employment !== null &&
+            p.opted_monetary_in_lieu_of_employment !== undefined;
+
+          const plotOpted = hasExplicitValue
+            ? Boolean(
+                p.opted_monetary_in_lieu_of_employment === true ||
+                p.opted_monetary_in_lieu_of_employment === 1 ||
+                String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+              )
+            : isOptedMonetary;
           return {
             plot_id: String(
               p.plot_schedule_id || p.plot_id || initialClaim.plot_id || "1"
@@ -445,8 +460,8 @@ export function Wizard({
         .toFixed(4);
 
       const isOptedMonetary = Boolean(
-        form.opted_monetary_in_lieu_of_employment &&
-        plotEntries.some((p) => Boolean(p.opted_monetary_in_lieu_of_employment))
+        plotEntries.some((p) => Boolean(p.opted_monetary_in_lieu_of_employment)) ||
+        form.opted_monetary_in_lieu_of_employment
       );
 
       const payload = {

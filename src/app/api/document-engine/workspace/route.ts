@@ -220,7 +220,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await authorizeApi('project.view');
+  const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*']);
   if ('error' in auth) {
     return auth.error;
   }
@@ -238,7 +238,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = await authorizeApi('project.view');
+  const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*']);
   if ('error' in auth) {
     return auth.error;
   }

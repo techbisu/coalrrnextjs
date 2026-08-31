@@ -5,7 +5,7 @@ import { generateDocumentUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 export async function POST(req: NextRequest) {
-  const auth = await authorizeApi('project.view')
+  const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
   if ('error' in auth) {
     return auth.error
   }

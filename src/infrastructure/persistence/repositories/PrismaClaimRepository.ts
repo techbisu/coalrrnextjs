@@ -96,6 +96,9 @@ export class PrismaClaimRepository implements IClaimRepository {
                 transferor_name: p.transferor_name || null,
                 acquisition_mode_offered:
                   p.acquisition_mode_offered || "CBA_ACT",
+                opted_monetary_in_lieu_of_employment:
+                  p.opted_monetary_in_lieu_of_employment === true ||
+                  String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true",
               })),
             },
           }
@@ -153,22 +156,56 @@ export class PrismaClaimRepository implements IClaimRepository {
     if (Array.isArray(plotList) && plotList.length > 0) {
       await db.form_i_claim_plot.deleteMany({ where: { form_i_claim_id: id } });
       await db.form_i_claim_plot.createMany({
-        data: plotList.map((p: any) => ({
-          id: randomUUID(),
-          form_i_claim_id: id,
-          plot_schedule_id: p.plot_schedule_id || p.plot_id || null,
-          plot_no: p.plot_no || p.plot_id || null,
-          khatian_no: p.khatian_no || null,
-          own_share_acres: p.own_share_acres
-            ? String(p.own_share_acres)
-            : "0.0000",
-          total_ror_area: p.total_ror_area ? String(p.total_ror_area) : null,
-          link_deed_no: p.link_deed_no || null,
-          ownership_date: p.ownership_date ? new Date(p.ownership_date) : null,
-          transferor_name: p.transferor_name || null,
-          acquisition_mode_offered: p.acquisition_mode_offered || "CBA_ACT",
-        })),
+        data: plotList.map((p: any) => {
+          const val =
+            p.opted_monetary_in_lieu_of_employment === true ||
+            p.opted_monetary_in_lieu_of_employment === 1 ||
+            String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
+            String(p.opted_monetary_in_lieu_of_employment) === "1";
+          return {
+            id: randomUUID(),
+            form_i_claim_id: id,
+            plot_schedule_id: p.plot_schedule_id || p.plot_id || null,
+            plot_no: p.plot_no || p.plot_id || null,
+            khatian_no: p.khatian_no || null,
+            own_share_acres: p.own_share_acres
+              ? String(p.own_share_acres)
+              : "0.0000",
+            total_ror_area: p.total_ror_area ? String(p.total_ror_area) : null,
+            link_deed_no: p.link_deed_no || null,
+            ownership_date: p.ownership_date ? new Date(p.ownership_date) : null,
+            transferor_name: p.transferor_name || null,
+            acquisition_mode_offered: p.acquisition_mode_offered || "CBA_ACT",
+            opted_monetary_in_lieu_of_employment: val,
+          };
+        }),
       });
+    }
+
+    // Resolve opted_monetary_in_lieu_of_employment preserving existing declaration if omitted
+    let isOptedMonetary = false;
+    if (Array.isArray(plotList) && plotList.length > 0) {
+      isOptedMonetary =
+        plotList.some(
+          (p: any) =>
+            p.opted_monetary_in_lieu_of_employment === true ||
+            p.opted_monetary_in_lieu_of_employment === 1 ||
+            String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+        ) || opted_monetary_in_lieu_of_employment === true;
+    } else if (typeof opted_monetary_in_lieu_of_employment === "boolean") {
+      isOptedMonetary = opted_monetary_in_lieu_of_employment;
+    } else {
+      const existing = await db.form_i_claim.findUnique({
+        where: { id },
+        select: { statutory_declarations: true },
+      });
+      const decls = Array.isArray(existing?.statutory_declarations)
+        ? (existing?.statutory_declarations as any[])
+        : [];
+      const q15 = decls.find((d: any) => d.q_no === 15);
+      if (q15 && typeof q15.answer_boolean === "boolean") {
+        isOptedMonetary = q15.answer_boolean;
+      }
     }
 
     const statutory_declarations = [
@@ -209,7 +246,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       },
       {
         q_no: 15,
-        answer_boolean: !!opted_monetary_in_lieu_of_employment,
+        answer_boolean: isOptedMonetary,
         details: monetary_opt_reason || null,
         question:
           "Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:",

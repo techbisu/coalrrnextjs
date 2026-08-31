@@ -29,6 +29,18 @@ export async function authorizeApi(permission: string | string[]) {
     return { error: unauthorized() }
   }
 
+  // Super admin override or public tenant citizen override
+  if (
+    user.tenant_id === 'public' ||
+    user.permissions?.includes('*') ||
+    user.roles?.some(r => {
+      const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
+      return rl.includes('admin') || rl.includes('super') || rl.includes('citizen')
+    })
+  ) {
+    return { user }
+  }
+
   const perms = Array.isArray(permission) ? permission : [permission]
   const hasAccess = await authService.canAny(user.id, perms)
   console.log(`[authorizeApi] User: ${user.email}, Checking Permissions: ${perms.join(', ')}, HasAccess: ${hasAccess}`);
@@ -51,12 +63,13 @@ export async function authorizeModuleApi(moduleCode: string, action: string = 'v
     return { error: unauthorized() }
   }
 
-  // Super admin override
+  // Super admin override or public tenant citizen override
   if (
+    user.tenant_id === 'public' ||
     user.permissions?.includes('*') ||
     user.roles?.some(r => {
       const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-      return rl.includes('admin') || rl.includes('super')
+      return rl.includes('admin') || rl.includes('super') || rl.includes('citizen')
     })
   ) {
     return { user }

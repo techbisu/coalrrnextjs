@@ -15,7 +15,12 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
         include: { mouza: true },
       })
       const proposals = await db.acq_proposal.findMany({
-        include: { project: true },
+        select: {
+          proposal_id: true,
+          proposal_no: true,
+          proj_cd: true,
+          project: true,
+        },
       })
       const proposalMap = new Map(proposals.map((pr: any) => [String(pr.proposal_id), pr]))
       const plotMap = new Map(plots.map((p) => [String(p.schedule_id), p]))
@@ -156,7 +161,9 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           encumbrance_details: getDecl(13)?.details || undefined,
           can_handover_possession: getDecl(14)?.answer_boolean ?? true,
           possession_reason: getDecl(14)?.details || undefined,
-          opted_monetary_in_lieu_of_employment: getDecl(15)?.answer_boolean ?? false,
+          opted_monetary_in_lieu_of_employment:
+            getDecl(15)?.answer_boolean === true ||
+            mappedPlots.some((mp: any) => mp.opted_monetary_in_lieu_of_employment === true),
           monetary_opt_reason: getDecl(15)?.details || undefined,
           form_v_eligible: c.form_v_eligible ?? false,
           state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.state || "Drafting",

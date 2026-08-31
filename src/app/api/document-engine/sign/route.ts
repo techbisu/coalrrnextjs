@@ -12,6 +12,10 @@ export async function POST(req: NextRequest) {
     'proposal.view',
     'acquisition.view',
     'project.view',
+    'claim.view',
+    'claim.create',
+    'dashboard.view',
+    '*',
   ])
   if ('error' in auth) {
     return NextResponse.json({ error: auth.error }, { status: 403 })

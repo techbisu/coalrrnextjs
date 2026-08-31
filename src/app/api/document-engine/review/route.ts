@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Server-side Auth and Permission Check
     const reqPerm = `${instance.template_code.toLowerCase()}.review`
-    const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view'])
+    const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
     if ('error' in auth) {
       return NextResponse.json({ error: auth.error }, { status: 403 })
     }

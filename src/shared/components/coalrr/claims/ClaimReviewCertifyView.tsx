@@ -437,7 +437,12 @@ export function ClaimReviewCertifyView({
               15. Agreed to accept One-Time Cash Compensation in lieu of employment?
             </span>
             <div className="shrink-0 font-bold font-mono">
-              {claim.opted_monetary_in_lieu_of_employment ? (
+              {Boolean(
+                claim.opted_monetary_in_lieu_of_employment ??
+                (Array.isArray(claim.statutory_declarations) &&
+                  claim.statutory_declarations.find((d: any) => d.q_no === 15)?.answer_boolean) ??
+                plotsList.some((p: any) => p.opted_monetary_in_lieu_of_employment)
+              ) ? (
                 <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                   YES (Accept One-Time Cash)
                 </span>

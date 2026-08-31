@@ -117,10 +117,15 @@ export interface Form3RowItem {
   createdAt: string;
 }
 
+import { useAuth } from "@/core/authorization/providers/AuthProvider";
+
 // Re-export helpers for backward compatibility
 export { getCleanOnlyPlotNo, ClaimStatusBadge };
 
 export function FormIWizardView() {
+  const { user } = useAuth();
+  const isCitizen = user?.tenant_id === "public";
+
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
   >("list");
@@ -200,6 +205,29 @@ export function FormIWizardView() {
   const filteredClaims = React.useMemo(() => {
     if (!claims) return [];
     return claims.filter((c: any) => {
+      // 0. Citizen Privacy Isolation Guard
+      if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
+        const uEmail = (user.email || "").toLowerCase().trim();
+        const uName = (user.name || "").toLowerCase().trim();
+        const uId = (user.id || "").toLowerCase().trim();
+        const uMobile = (user.mobile || "").replace(/\D/g, "");
+        const uAadhaarHash = ((user as any).aadhaar_hash || "").toLowerCase().trim();
+
+        const cEntryBy = (c.entry_by || "").toLowerCase().trim();
+        const cName = (c.claimant_name || "").toLowerCase().trim();
+        const cMobile = (c.primary_mobile_no || "").replace(/\D/g, "");
+        const cAadhaarHash = (c.citizen_id_hash || "").toLowerCase().trim();
+
+        const matchesEntryBy = cEntryBy && (cEntryBy === uId || cEntryBy === uEmail || cEntryBy.includes(uEmail) || uId.includes(cEntryBy));
+        const matchesAadhaarHash = uAadhaarHash && cAadhaarHash && (uAadhaarHash === cAadhaarHash || cAadhaarHash.includes(uAadhaarHash));
+        const matchesName = cName && uName && (cName === uName || cName.includes(uName) || uName.includes(cName));
+        const matchesMobile = cMobile && uMobile && cMobile === uMobile;
+
+        if (!matchesEntryBy && !matchesAadhaarHash && !matchesName && !matchesMobile) {
+          return false;
+        }
+      }
+
       // 1. Unified Search (Claim Code, Land Loser Name, EPIC, Father Name)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -446,37 +474,39 @@ export function FormIWizardView() {
       {/* List View */}
       {mode === "list" && (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
-          <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
-            <TabsTrigger
-              value="form_i"
-              className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
-            >
-              <FileText className="h-3.5 w-3.5 text-emerald-600" />
-              Form 1 Claims
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                {claims?.length || 0}
-              </Badge>
-            </TabsTrigger>
+          {!isCitizen && (
+            <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
+              <TabsTrigger
+                value="form_i"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
+              >
+                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                Form 1 Claims
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                  {claims?.length || 0}
+                </Badge>
+              </TabsTrigger>
 
-            <TabsTrigger
-              value="form_ii"
-              className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
-              Form 2 Inquiry Registry
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
-                {form2BatchesList.length}
-              </Badge>
-            </TabsTrigger>
+              <TabsTrigger
+                value="form_ii"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                Form 2 Inquiry Registry
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
+                  {form2BatchesList.length}
+                </Badge>
+              </TabsTrigger>
 
-            <TabsTrigger
-              value="form_iii"
-              className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
-            >
-              <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
-              Form 3 Allotment
-            </TabsTrigger>
-          </TabsList>
+              <TabsTrigger
+                value="form_iii"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
+              >
+                <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
+                Form 3 Allotment
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           {/* Tab 1: Form-I Claims */}
           <TabsContent value="form_i" className="mt-0 space-y-3">
@@ -841,18 +871,20 @@ export function FormIWizardView() {
                                 <Eye className="h-3 w-3" /> View
                               </Button>
 
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setViewingClaim(r);
-                                  setMode("ecl_view");
-                                }}
-                                className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
-                                title="ECL View (Detailed 5-Section Profile)"
-                              >
-                                <FileText className="h-3 w-3" /> ECL View
-                              </Button>
+                              {!isCitizen && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setViewingClaim(r);
+                                    setMode("ecl_view");
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
+                                  title="ECL View (Detailed 5-Section Profile)"
+                                >
+                                  <FileText className="h-3 w-3" /> ECL View
+                                </Button>
+                              )}
 
                               <Button
                                 variant="outline"
@@ -1210,7 +1242,7 @@ export function FormIWizardView() {
         />
       )}
 
-      {mode === "ecl_view" && viewingClaim && (
+      {!isCitizen && mode === "ecl_view" && viewingClaim && (
         <ClaimECLView
           claim={viewingClaim}
           onDone={() => setMode("list")}

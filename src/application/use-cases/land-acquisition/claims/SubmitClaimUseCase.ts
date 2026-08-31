@@ -11,6 +11,10 @@ export interface SubmitClaimDTO {
   authType?: 'aadhaar' | 'epic'
   aadhaarNumber?: string
   epicNo?: string
+  entry_by?: string
+  user_id?: string
+  user_email?: string
+  user_name?: string
 
   // Q1-Q7 Personal Details
   claimant_name?: string
@@ -210,7 +214,9 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         {
           q_no: 15,
           question: "Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:",
-          answer_boolean: req.opted_monetary_in_lieu_of_employment ?? false,
+          answer_boolean:
+            req.opted_monetary_in_lieu_of_employment === true ||
+            plotEntries.some((p: any) => Boolean(p.opted_monetary_in_lieu_of_employment)),
           details: req.monetary_opt_reason || null,
         },
       ]
@@ -220,6 +226,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         claim_code,
         citizen_id_hash,
         epic_no,
+        entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
         claimant_name: parseResult.data.claimant_name,
         father_husband_name: parseResult.data.father_husband_name,
         present_address: parseResult.data.present_address,

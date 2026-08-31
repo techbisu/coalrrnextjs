@@ -14,6 +14,7 @@ export interface AuthUser {
   email: string | null
   mobile: string | null
   name: string
+  aadhaar_hash?: string | null
   designation: string | null
   scope: any // EffectiveScope from UserScopeService
 }
@@ -47,6 +48,7 @@ export const getCurrentUser = cache(async function (): Promise<AuthUser | null> 
     id: u.id.toString(), tenant_id: u.tenant_id,
     roles, permissions,
     email: u.email, mobile: u.mobile, name: u.name,
+    aadhaar_hash: u.aadhaar_hash,
     designation: u.designation,
     scope
   }

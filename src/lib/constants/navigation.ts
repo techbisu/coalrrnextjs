@@ -3,6 +3,7 @@ export type ViewKey =
   | 'project-master'   // M1
   | 'acquisition'      // M2
   | 'form-i-wizard'    // M3
+  | 'nomination-claim-form-d' // M3 Nomination Form D
   | 'payroll-builder'  // M4
   | 'paf-census'       // M6
   | 'rnr-asset'        // M7
@@ -27,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'project-master',  label: 'Project Master & GIS', module: 'M1',       icon: 'Map',              description: 'Locked baseline, statutory clearances, GIS boundary', portals: ['ecl'], requiredPermission: 'project.view' },
   { key: 'acquisition',     label: 'Land Acquisition',     module: 'M2',       icon: 'ClipboardList',   description: 'Plot acquisition proposals, CL-1 checklists, area/HQ vetting', portals: ['ecl'], requiredPermission: 'acquisition.view' },
   { key: 'form-i-wizard',   label: 'Form-I Claim Wizard',  module: 'M3',       icon: 'FileText',         description: 'Public portal multi-step claim submission (21-day timer)', portals: ['public', 'ecl'], requiredPermission: 'claim.view' },
+  { key: 'nomination-claim-form-d', label: 'Nomination Form D', module: 'M3',   icon: 'UserCheck',        description: 'Nomination for plots with peaceful possession (excluding one-time monetary compensation)', portals: ['public'], requiredPermission: 'claim.view' },
   { key: 'payroll-builder', label: 'Compensation Payroll', module: 'M4',       icon: 'Calculator',       description: 'Live Math Engine preview, batch award calculation', portals: ['ecl'], requiredPermission: 'payroll.view' },
   { key: 'paf-census',      label: 'PAF Census Register',  module: 'M6',       icon: 'Users',            description: 'Project Affected Families census, photo ID cards, satellite freeze', portals: ['ecl'], requiredPermission: 'census.view' },
   { key: 'rnr-asset',       label: 'R&R Asset Proposal',   module: 'M7',       icon: 'Home',             description: 'Homestead, shifting, cattle shed, subsistence grant payrolls', portals: ['ecl'], requiredPermission: 'rnr.view' },

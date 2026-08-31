@@ -39,6 +39,7 @@ export interface Claim {
   transferor_name?: string;
   acquisition_mode_offered?: string;
   opted_monetary_in_lieu_of_employment: boolean;
+  statutory_declarations?: any[];
   bank_name?: string;
   bank_branch?: string;
   bank_account_number?: string;
