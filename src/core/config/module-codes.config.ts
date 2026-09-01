@@ -11,6 +11,7 @@ export const MODULE_CODES = {
   EMPLOYMENT_APP: 'EMPLOYMENT_APP',
   FORM_I_CLAIM: 'FORM_I_CLAIM',
   PROJECT: 'PROJECT',
+  PAF_CENSUS: 'PAF_CENSUS',
 } as const
 
 export type CanonicalModuleCode = keyof typeof MODULE_CODES
@@ -21,6 +22,8 @@ export const CHECKABLE_ENTITY_TYPES = {
   EMPLOYMENT_APPLICATION: 'employment_application',
   FORM_I_CLAIM: 'form_i_claim',
   PROJECT: 'project',
+  PAF_FAMILY: 'paf_family',
+  PAF_ASSET: 'paf_asset',
 } as const
 
 export const ACQ_LAND_SCHEDULE = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
@@ -81,6 +84,12 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   if (upper === 'PROJECT' || upper === 'PROJECT_MODULE') {
     return CHECKABLE_ENTITY_TYPES.PROJECT
   }
+  if (upper === 'PAF_FAMILY' || upper === 'PAF' || lower === 'paf_family') {
+    return CHECKABLE_ENTITY_TYPES.PAF_FAMILY
+  }
+  if (upper === 'PAF_ASSET' || lower === 'paf_asset') {
+    return CHECKABLE_ENTITY_TYPES.PAF_ASSET
+  }
 
   throw new Error(`Invalid entity_type: '${rawType}'`)
 }
@@ -125,6 +134,11 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   // Project aliases
   if (upper === 'PROJECT' || upper === 'PROJECT_MODULE') {
     return 'PROJECT'
+  }
+
+  // PAF Census aliases
+  if (upper === 'PAF_CENSUS' || upper === 'PAF' || upper === 'PAF_FAMILY') {
+    return 'PAF_CENSUS'
   }
 
   return 'LAND_SCHEDULE' // Default safe fallback

@@ -52,7 +52,7 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
     const projectRepo = new PrismaProjectRepository()
     const listUseCase = new GetProposalsUseCase(proposalRepo, projectRepo)
     
-    const rawSchedulesResult = await listUseCase.execute({ filter: auth.user?.scope })
+    const rawSchedulesResult = await listUseCase.execute({ filter: auth.user?.scope, userId: auth.user?.id ? String(auth.user.id) : undefined, userName: auth.user?.name || auth.user?.email || undefined })
     const rawSchedules = rawSchedulesResult.isSuccess ? rawSchedulesResult.value : []
     
     const schedules: ScheduleListItem[] = rawSchedules.map((s: any) => ({

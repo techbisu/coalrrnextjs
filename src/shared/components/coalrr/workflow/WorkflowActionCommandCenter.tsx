@@ -106,12 +106,12 @@ export function WorkflowActionCommandCenter({
     }>
   >([])
 
-  // Reset local state whenever dialog opens
+  // Reset local state whenever dialog opens, pre-select role from transition destination
   React.useEffect(() => {
     if (open) {
       setAreaCd(undefined)
       setTargetMines([])
-      setTargetRole(undefined)
+      setTargetRole(transition?.destination?.targetRole || undefined)
       setTargetUserId(undefined)
       setComments('')
       setFile(null)
@@ -300,11 +300,17 @@ export function WorkflowActionCommandCenter({
                         className="w-full h-9 rounded-md border border-input bg-white dark:bg-slate-950 px-3 py-1 text-xs shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
                         <option value="">All Roles</option>
-                        <option value="Colliery / Project Manager">Colliery / Project Manager</option>
-                        <option value="Colliery Agent">Colliery Agent</option>
+                        <option value="Land Clerk">Land Clerk</option>
                         <option value="Unit Surveyor">Unit Surveyor</option>
+                        <option value="Colliery Manager">Colliery Manager</option>
+                        <option value="Project Agent">Project Agent</option>
                         <option value="Area Land Officer">Area Land Officer</option>
                         <option value="Area General Manager">Area General Manager</option>
+                        <option value="Area Land Cell Member">Area Land Cell Member</option>
+                        <option value="GM Planning">GM Planning</option>
+                        <option value="GM Safety">GM Safety</option>
+                        <option value="GM Finance">GM Finance</option>
+                        <option value="GM LRE">GM LRE</option>
                       </select>
                     </div>
 

@@ -119,11 +119,12 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
                             (p.ecl_proj_cd && p.ecl_proj_cd.toLowerCase().includes(searchQuery.toLowerCase()))
       
       const matchesLock = filterLocked === null ? true : p.isLocked === filterLocked
-      const matchesMine = !filterMine ? true : p.mine_cd === filterMine
+      const matchesArea = !filterArea || filterArea === 'ALL' ? true : p.area_cd === filterArea
+      const matchesMine = !filterMine || filterMine === 'ALL' ? true : p.mine_cd === filterMine
 
-      return matchesSearch && matchesLock && matchesMine
+      return matchesSearch && matchesLock && matchesArea && matchesMine
     })
-  }, [projects, searchQuery, filterLocked, filterMine])
+  }, [projects, searchQuery, filterLocked, filterArea, filterMine])
 
   const handleDelete = async () => {
     if (!projectToDelete) return

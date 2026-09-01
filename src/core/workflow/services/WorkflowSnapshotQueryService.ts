@@ -128,6 +128,12 @@ export class WorkflowSnapshotQueryService {
     // Map tasks to PendingActions — only include CURRENT phase tasks
     const allCurrentPhasePending: WorkflowPendingAction[] = tasks
       .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase)
+      // Filter out orphan ad-hoc tasks without sig_permission (created by intra_phase_forward)
+      .filter(t => {
+        if (t.task_type !== 'SIGNATURE' && t.task_type !== 'DOCUMENT_SIGNATURE') return true;
+        const meta = t.metadata_json as any || {};
+        return !!meta.sig_permission || !!meta.checklist_code || !!meta.milestone_code || !!meta.action_code;
+      })
       .map(t => {
          const meta = t.metadata_json as any || {};
          // Use the actual descriptive task_label from the database!
@@ -244,15 +250,102 @@ export class WorkflowSnapshotQueryService {
       };
     });
 
-    assignments.push({
-      id: 'current-phase',
-      stageName: currentPhaseName,
-      assignedRole: context.role || 'unit_office',
-      assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
-      status: 'CURRENT',
-      actions,
-      pendingActions
-    });
+    // Group events by phase to build historical assignment nodes
+    const eventsByPhase = new Map<string, typeof events>();
+    for (const ev of events) {
+      const meta = (ev.metadata_json as any) || {};
+      const phase = meta.phase_code || meta.target_phase || currentPhase;
+      if (!eventsByPhase.has(phase)) eventsByPhase.set(phase, []);
+      eventsByPhase.get(phase)!.push(ev);
+    }
+
+    // Build assignment nodes for ALL phases (completed + current)
+    const allPhasesInOrder = [...new Set(tasks.map(t => t.phase_code).filter(Boolean))];
+    if (!allPhasesInOrder.includes(currentPhase)) allPhasesInOrder.push(currentPhase);
+
+    for (const phase of allPhasesInOrder) {
+      const phaseTasks = tasks.filter(t => t.phase_code === phase);
+      const phaseEvents = eventsByPhase.get(phase) || [];
+      const isCurrentPhase = phase === currentPhase;
+      const allPhaseTasksDone = phaseTasks.length > 0 && phaseTasks.every(t => t.status === 'COMPLETED');
+      const hasPending = phaseTasks.some(t => t.status === 'PENDING');
+      
+      const phaseStatus: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrentPhase 
+        ? 'CURRENT' 
+        : allPhaseTasksDone ? 'COMPLETED' : hasPending ? 'WAITING' : 'COMPLETED';
+
+      // Map phase events to action items with CLEAN labels
+      const phaseActions: WorkflowActionItem[] = phaseEvents.map(ev => {
+        const meta = (ev.metadata_json as any) || {};
+        let displayLabel = meta.task_label || ev.event_type;
+
+        // Clean up raw event type labels
+        if (displayLabel === 'TASK_COMPLETED') {
+          displayLabel = meta.description || meta.actual_task_label || 'Task Completed';
+        } else if (displayLabel === 'PHASE_TRANSITION') {
+          const targetPhase = meta.target_phase || meta.to_phase || '';
+          const targetName = phaseNames[targetPhase] || targetPhase;
+          displayLabel = meta.description || (targetName ? 'Forwarded to ' + targetName : 'Forwarded to Next Stage');
+        } else if (displayLabel === 'TASK_ASSIGNED') {
+          displayLabel = meta.description || meta.task_label || ev.message || 'Task Assigned';
+        } else if (displayLabel === 'SIGNATURE_COMPLETED' || displayLabel === 'DOCUMENT_SIGNED') {
+          const docType = meta.document_type || meta.template_code || '';
+          displayLabel = meta.description || (docType ? docType + ' signed' : 'Document signed');
+        }
+
+        const actorUserId = ev.actor_user_id ? Number(ev.actor_user_id) : null;
+        const resolvedUser = actorUserId ? resolvedUsers[actorUserId] : undefined;
+        const targetUserId = ev.target_user_id ? Number(ev.target_user_id) : null;
+        const resolvedTarget = targetUserId ? resolvedUsers[targetUserId] : undefined;
+        const targetLabel = resolvedTarget
+          ? resolvedTarget.name + (resolvedTarget.designation ? ' (' + resolvedTarget.designation + ')' : '')
+          : meta.target_role || undefined;
+
+        return {
+          id: String(ev.id),
+          label: displayLabel,
+          actionCode: ev.event_type,
+          status: 'COMPLETED' as const,
+          completedAt: ev.created_at.toISOString(),
+          completedBy: String(ev.actor_user_id),
+          completedUser: resolvedUser || undefined,
+          completedRole: ev.actor_role || undefined,
+          targetRecipientLabel: targetLabel,
+          justification: ev.message || undefined
+        };
+      });
+
+      // For historical phases, show completed tasks as pendingActions with COMPLETED status
+      const historicalPending: WorkflowPendingAction[] = phaseTasks
+        .filter(t => t.status === 'COMPLETED')
+        .map(t => {
+          const meta = t.metadata_json as any || {};
+          return {
+            id: t.id,
+            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
+            code: t.task_type,
+            label: t.task_label || t.task_type,
+            status: 'COMPLETED' as const,
+            classification: 'COMPLETED' as const,
+            requiredRole: t.assigned_role || undefined,
+            isAuthorizedForCurrentUser: false,
+            metadata: meta
+          };
+        });
+
+      // Only include actionable pendingActions for current phase
+      const nodePendingActions = isCurrentPhase ? pendingActions : historicalPending;
+
+      assignments.push({
+        id: 'phase-' + phase,
+        stageName: phaseNames[phase] || phase,
+        assignedRole: context.role || 'unit_office',
+        assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
+        status: phaseStatus,
+        actions: phaseActions,
+        pendingActions: nodePendingActions
+      });
+    }
 
     const availableTransitions: WorkflowTransitionOption[] = [];
     const allPendingDone = allCurrentPhasePending.length === 0;
@@ -324,6 +417,36 @@ export class WorkflowSnapshotQueryService {
           },
        });
      }
+
+
+    // RETURN TO PREVIOUS STAGE
+    const allGroups = await db.process_step_group.findMany({
+      where: { process_code: 'LAND_SCHEDULE', is_active: true },
+      select: { group_code: true, required_for_transition: true }
+    });
+    const isFirstPhase = !allGroups.some(g => g.required_for_transition === currentPhase);
+    
+    if (!isTerminal && !isFirstPhase) {
+      const prevGroup = allGroups.find(g => g.required_for_transition === currentPhase);
+      const previousPhase = prevGroup?.group_code || null;
+      const previousPhaseName = previousPhase ? (phaseNames[previousPhase] || previousPhase) : 'Previous Stage';
+      
+      if (previousPhase) {
+        availableTransitions.push({
+          transitionId: 'return_to_previous',
+          name: 'return_to_previous',
+          label: 'Return to ' + previousPhaseName,
+          fromState: currentPhase,
+          toState: previousPhase,
+          requiredRole: context.role || 'unit_office',
+          isAllowed: true,
+          recipient: { required: false, selectionType: 'USER' },
+          destination: { state: previousPhase, label: 'Return to ' + previousPhaseName, targetRole: undefined },
+          reason: { required: true },
+          supportingDocument: { allowed: true, required: false },
+        });
+      }
+    }
 
     const completedCount = tasks.filter(t => t.status === 'COMPLETED' && t.phase_code === currentPhase).length;
     const waitingOnOthersCount = allCurrentPhasePending.filter(a => a.classification === 'WAITING_ON_ASSIGNEE').length;

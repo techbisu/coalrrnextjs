@@ -251,13 +251,166 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes
 
 ---
 
+## Land Acquisition Workflow — All 3 Modes
+
+The `LAND_SCHEDULE` process definition supports three acquisition modes, each with its own phase groups and step definitions. All phases share the same `process_code = 'LAND_SCHEDULE'` but use different `group_code` values.
+
+### Canonical Role Names
+
+> [!IMPORTANT]
+> The `required_role` in step definitions MUST exactly match the `name` column in the `role` table. No alias maps or fuzzy matching in the snapshot/sign routes — only exact normalized match.
+
+| DB `role.name` | Step `required_role` | User Example |
+|---|---|---|
+| `Land Clerk` | `Land Clerk` | Land Clerk (landclerk@coalrr.gov.in) |
+| `Unit Surveyor` | `Unit Surveyor` | Biswajit Nandi (unit@coalrr.gov.in) |
+| `Colliery Manager` | `Colliery Manager` | Colliery Manager (manager@coalrr.gov.in) |
+| `Project Agent` | `Project Agent` | Project Agent (agent@coalrr.gov.in) |
+| `Area Land Officer` | `Area Land Officer` | Area Land Officer (area@coalrr.gov.in) |
+| `Area General Manager` | `Area General Manager` | Area General Manager (areagm@coalrr.gov.in) |
+| `Area Land Cell Member` | `Area Land Cell Member` | Area Land Cell Member (landcell@coalrr.gov.in) |
+| `GM Planning` | `GM Planning` | GM Planning (gm.planning@coalrr.gov.in) |
+| `GM Safety` | `GM Safety` | GM Safety (gm.safety@coalrr.gov.in) |
+| `GM Finance` | `GM Finance` | GM Finance (gm.finance@coalrr.gov.in) |
+| `GM LRE` | `GM LRE` | GM LRE (gm.lre@coalrr.gov.in) |
+
+### Phase Routing
+
+Phase transitions use `process_step_group.required_for_transition` column. The transition route looks up the current phase's group and reads the next phase from this column.
+
+```
+DB-driven routing:
+  current_phase → lookup process_step_group → read required_for_transition → next_phase
+```
+
+### Phase Groups by Acquisition Mode
+
+#### CBA (A&D) Act — `acq_mode_id = 1`
+
+```
+CBA_PREPARATION → CBA_UNIT_VERIFICATION → CBA_CROSS_COLLIERY → CBA_AREA_VERIFICATION
+→ CBA_HQ_VERIFICATION → CBA_BOARD_ESCALATION → CBA_FINAL_APPROVAL
+→ AdministrativeApproved → Section4Unit → Section4Area → Section4Hq
+→ Section7Unit → Section7Area → Section7Hq
+→ Section9Unit → Section9Area → Section9Hq
+→ Section11Unit → Section11Area → Section11Hq
+→ FinalApproved
+```
+
+| Phase | Steps | Roles |
+|-------|-------|-------|
+| `CBA_PREPARATION` | 6 | Land Clerk |
+| `CBA_UNIT_VERIFICATION` | 6 | Colliery Manager, Project Agent, Area Land Officer, Area General Manager |
+| `CBA_CROSS_COLLIERY` | 6 | Adjacent colliery signatories |
+| `CBA_AREA_VERIFICATION` | 2 | Area Land Cell Member, Area General Manager |
+| `CBA_HQ_VERIFICATION` | 4 | GM Planning, Safety, Finance, LRE |
+| `CBA_BOARD_ESCALATION` | 2 | GM LRE, CMD |
+| `CBA_FINAL_APPROVAL` | 3 | CMD, Area GM, GM LRE |
+
+#### Direct Purchase — `acq_mode_id = 6`
+
+```
+INITIATION → DP_PREPARATION → DP_AREA_REVIEW → DP_HQ_REVIEW
+→ DP_CMD_APPROVAL → AdministrativeApproved → Section4Unit → ...
+```
+
+| Phase | Steps | Roles |
+|-------|-------|-------|
+| `DP_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) |
+| `DP_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager |
+| `DP_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE |
+| `DP_CMD_APPROVAL` | 1 | GM LRE |
+
+#### RFCTLARR Act — `acq_mode_id = 2`
+
+```
+INITIATION → RFCTLARR_PREPARATION → RFCTLARR_AREA_REVIEW → RFCTLARR_HQ_REVIEW
+→ RFCTLARR_CMD_APPROVAL → AdministrativeApproved → Section4Unit → ...
+```
+
+| Phase | Steps | Roles |
+|-------|-------|-------|
+| `RFCTLARR_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) |
+| `RFCTLARR_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager |
+| `RFCTLARR_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE |
+| `RFCTLARR_CMD_APPROVAL` | 1 | GM LRE |
+
+### Step Definitions — DP_PREPARATION Example
+
+| Order | Step Key | Label | Type | Role | Metadata |
+|-------|----------|-------|------|------|----------|
+| 1 | `DP_ADD_PLOT_SCHEDULE` | Add Plot Schedule | DATA_ENTRY | Land Clerk | `{action_code: "PLOT_ADDED"}` |
+| 2 | `DP_SUBMIT_CL1_2_CHECKLIST` | Complete DP Checklist (CL-1.2) | CHECKLIST | Land Clerk | `{checklist_code: "CL_1_2"}` |
+| 3 | `DP_SIGN_FORM_XVI` | Generate & Sign Form-XVI | SIGNATURE | Unit Surveyor | `{template_code: "FORM_XVI"}` |
+| 4 | `DP_SIGN_FORM_VII` | Generate & Sign Form-VII | SIGNATURE | Land Clerk | `{template_code: "FORM_VII"}` |
+| 5 | `DP_SUBMIT_COST_CALC` | Submit Estimated Cost Calculation | DATA_ENTRY | Land Clerk | `{action_code: "COST_CALC_SUBMITTED"}` |
+| 6 | `DP_SELECT_ADJACENT_MINES` | Select Adjacent Mines | DATA_ENTRY | Land Clerk | `{action_code: "ADJACENT_MINES_SELECTED"}` |
+
+### Signature Rules (`document_template_signature`)
+
+Signature rules are stored per `workflow_state` (phase group code). The sign route looks up the user's RBAC permissions against the `sig_permission` column.
+
+| Form | Stage | Permissions |
+|------|-------|-------------|
+| FORM_VII | `CBA_PREPARATION` | `form_vii.sign.purchasing_land_clerk`, `form_vii.sign.purchasing_survey_officer` |
+| FORM_VII | `CBA_UNIT_VERIFICATION` | `form_vii.sign.purchasing_project_manager`, `.purchasing_project_agent`, `.purchasing_area_land_officer`, `.purchasing_area_gm` |
+| FORM_VII | `CBA_CROSS_COLLIERY` | `form_vii.sign.adjacent_*` (6 roles) |
+| FORM_VII | `DP_PREPARATION` | `form_vii.sign.purchasing_land_clerk`, `form_vii.sign.purchasing_survey_officer` |
+| FORM_XVI | `CBA_PREPARATION` | `form_xvi.sign.surveyor` |
+| FORM_XVI | `DP_PREPARATION` | `form_xvi.sign.surveyor` |
+| FORM_XXII | `CBA_AREA_VERIFICATION` | `form_xxii.sign.area_land_cell_member`, `form_xxii.sign.area_gm` |
+| FORM_XXII | `DP_AREA_REVIEW` | `form_xxii.sign.area_land_cell_member`, `form_xxii.sign.area_gm` |
+
+### Checklist Requirements
+
+| Code | Mode | Items | Description |
+|------|------|-------|-------------|
+| `CL_1_2` | Direct Purchase | 23 | DP checklist per SOP CL-1.2 |
+| `CL_1_3` | RFCTLARR | 19 | RFCTLARR checklist per SOP CL-1.3 |
+
+### Guided Forwarding (Snapshot Service)
+
+The `WorkflowSnapshotQueryService` computes `nextSuggestedRecipient` from remaining WAITING_ON_ASSIGNEE tasks:
+
+```ts
+const nextSuggestedRecipient = {
+  role: 'Colliery Manager',  // role of next signatory
+  reason: 'Colliery Manager Review & Sign Form-VII',  // task label
+  count: 2,  // remaining tasks
+};
+```
+
+The UI pre-selects this role in the "Forward for Next Signature" dialog.
+
+### Snapshot Snapshot
+
+The snapshot response includes:
+
+```ts
+{
+  context: { moduleCode, entityType, entityId },
+  currentState: { stateCode, label, color },
+  currentAssignment: { assignedRole, assignedUser, pendingActions },
+  assignments: [...],
+  availableTransitions: [...],
+  nextSuggestedRecipient: { role, reason, count } | null,
+  pendingWorkSummary: { actionableByMeCount, waitingOnOthersCount, completedCount },
+  currentUserCapabilities: { canPerformTransition, activeRole },
+}
+```
+
+---
+
 ## Verification Checklist
 
 After setup:
 
 - [ ] `MODULE_CODES` and `CHECKABLE_ENTITY_TYPES` updated in `module-codes.config.ts`.
 - [ ] `process_definition` row inserted with matching `process_code` and `module_code`.
-- [ ] Macro-phase groups inserted in `process_step_group`.
-- [ ] Step definitions inserted in `process_step_definition` with correct `task_type`, `required_role`, and `is_mandatory` flags.
+- [ ] Macro-phase groups inserted in `process_step_group` with correct `required_for_transition`.
+- [ ] Step definitions inserted in `process_step_definition` with correct `task_type`, `required_role` (must match DB `role.name` exactly), and `is_mandatory` flags.
+- [ ] `document_template_signature` rules inserted for all form types at each stage.
+- [ ] Checklist items seeded in `checklist_requirement_rule` with correct `chk_code` matching `metadata_json.checklist_code` in step definitions.
+- [ ] Milestone codes in step definitions `metadata_json.milestone_code` match `milestone_definition.milestone_code` exactly.
 - [ ] Domain workflow service created and delegating to `taskWorkflowEngine`.
 - [ ] Verified via `npx tsc --noEmit` with 0 compilation errors.

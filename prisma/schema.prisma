@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["acquisition", "audit", "master", "public"]
+  schemas  = ["acquisition", "audit", "master", "paf", "public"]
 }
 
 model acqu_mode {
@@ -530,6 +530,7 @@ model document {
   @@schema("public")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model document_instance {
   id                       String            @id
   template_code            String
@@ -556,7 +557,6 @@ model document_instance {
   context_type             String?           @default("proposal")
   document_template        document_template @relation(fields: [template_code], references: [template_code])
 
-  @@unique([application_id, template_code, context_id], map: "uq_doc_instance_context")
   @@index([application_id, context_id], map: "idx_doc_instance_context")
   @@schema("public")
 }
@@ -999,6 +999,11 @@ model rnr_asset_payroll_line {
   updt_ts            DateTime
   entry_by           String?
   updt_by            String?
+  paf_asset_id       String?
+  quantity           Decimal?          @db.Decimal(12, 2)
+  unit               String?
+  rate_snapshot      Json?
+  paf_asset          paf_asset?        @relation(fields: [paf_asset_id], references: [asset_id], onDelete: NoAction, onUpdate: NoAction)
   rnr_asset_payroll  rnr_asset_payroll @relation(fields: [payroll_id], references: [id])
 
   @@schema("public")
@@ -1342,12 +1347,12 @@ model acq_proposal {
   mutation_cost_est          Decimal?        @default(0.00) @db.Decimal(18, 2)
   other_costs_est            Decimal?        @default(0.00) @db.Decimal(18, 2)
   grand_total_cost_est       Decimal?        @default(0.00) @db.Decimal(18, 2)
+  cross_colliery_cds         Json?           @default("[]")
   area                       area            @relation(fields: [area_cd], references: [area_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_area")
   mine                       mine            @relation(fields: [mine_cd], references: [mine_cd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mine")
   acqu_mode                  acqu_mode       @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_mode")
   project                    Project         @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_proj")
   plot_schedule              plot_schedule[]
-  cross_colliery_cds         Json?           @default("[]")
 
   @@index([acq_mode_id, current_stage_cd, overall_status], map: "idx_acq_proposal_mode_stage")
   @@schema("acquisition")
@@ -1741,24 +1746,24 @@ model timeline_event {
 model workflow_task {
   id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   process_instance_id String           @db.Uuid
-  phase_code          String           @db.VarChar(80)
   task_type           String           @default("REVIEW") @db.VarChar(40)
-  task_label          String           @db.VarChar(150)
   assigned_user_id    Int?
   assigned_role       String?          @db.VarChar(60)
   assignment_scope    Json?
-  is_blocking         Boolean          @default(true)
   status              String           @default("PENDING") @db.VarChar(20)
-  metadata_json       Json?
   due_at              DateTime?        @db.Timestamptz(6)
   started_at          DateTime?        @db.Timestamptz(6)
   completed_at        DateTime?        @db.Timestamptz(6)
   completed_by        Int?
-  justification       String?
   entry_ts            DateTime         @default(now()) @db.Timestamptz(6)
   updt_ts             DateTime         @default(now()) @db.Timestamptz(6)
   entry_by            String?          @default("system") @db.VarChar(64)
   updt_by             String?          @db.VarChar(64)
+  phase_code          String           @default("INITIATION") @db.VarChar(80)
+  task_label          String           @default("") @db.VarChar(150)
+  is_blocking         Boolean          @default(true)
+  metadata_json       Json?
+  justification       String?
   process_instance    process_instance @relation(fields: [process_instance_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([process_instance_id, status], map: "idx_wt_instance")
@@ -1790,14 +1795,14 @@ model process_step_definition {
   step_label         String             @db.VarChar(150)
   step_order         Int                @default(0)
   required_role      String             @db.VarChar(60)
-  task_type          String             @default("REVIEW") @db.VarChar(40)
-  metadata_json      Json?
   show_if            Json?
   is_mandatory       Boolean            @default(true)
   entry_by           String?            @default("system") @db.VarChar(64)
   entry_ts           DateTime           @default(now()) @db.Timestamptz(6)
   updt_by            String?            @db.VarChar(64)
   updt_ts            DateTime           @default(now()) @db.Timestamptz(6)
+  task_type          String             @default("REVIEW") @db.VarChar(40)
+  metadata_json      Json?
   process_step_group process_step_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([group_id, step_key], map: "uq_process_step_def")
@@ -1846,6 +1851,143 @@ model process_step_tracking {
   @@unique([entity_type, entity_id, step_group, step_key], map: "uq_process_step_tracking")
   @@index([entity_type, entity_id, status], map: "idx_pst_entity")
   @@index([instance_id], map: "idx_pst_instance")
+  @@schema("public")
+}
+
+model asset_type {
+  asset_type_id String   @id
+  asset_class   String
+  asset_type    String
+  label_en      String
+  label_local   String?
+  default_unit  String
+  is_other      Boolean  @default(false)
+  is_active     Boolean? @default(true)
+  entry_by      String?  @db.VarChar(64)
+  entry_ts      BigInt?
+
+  @@schema("master")
+}
+
+model paf_asset {
+  asset_id               String                   @id
+  paf_id                 String
+  asset_class            String
+  asset_type             String
+  species                String?
+  schedule_id            BigInt?
+  mouza_lgd              BigInt?
+  plot_no                String?
+  geometry               Json?
+  description            String?
+  quantity               Decimal                  @db.Decimal(12, 2)
+  unit                   String
+  dimensions             Json?
+  freeze_status          String                   @default("PENDING")
+  freeze_diff            Json?
+  justification          String?
+  asset_state            String                   @default("ACTIVE")
+  superseded_by          String?
+  entry_by               String                   @db.VarChar(64)
+  entry_ts               BigInt
+  updt_by                String?                  @db.VarChar(64)
+  updt_ts                BigInt?
+  paf_family             paf_family               @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+  paf_asset              paf_asset?               @relation("paf_assetTopaf_asset", fields: [superseded_by], references: [asset_id], onDelete: NoAction, onUpdate: NoAction)
+  other_paf_asset        paf_asset[]              @relation("paf_assetTopaf_asset")
+  rnr_asset_payroll_line rnr_asset_payroll_line[]
+
+  @@index([paf_id], map: "idx_paf_asset_family")
+  @@schema("paf")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paf_family {
+  paf_id               String              @id
+  proposal_id          String              @db.Uuid
+  proj_cd              String              @db.VarChar(30)
+  family_head_name     String
+  pan_hash             String              @db.Char(64)
+  pan_last4            String              @db.VarChar(4)
+  pan_verified         Boolean             @default(false)
+  pan_verified_by      String?             @db.VarChar(64)
+  pan_verified_ts      BigInt?
+  aadhaar_hash         String?             @db.Char(64)
+  aadhaar_last4        String?             @db.VarChar(4)
+  category             String
+  category_description String?
+  dependency_years     Int?
+  sc_st_obc            String?
+  is_bpl               Boolean?            @default(false)
+  is_female_headed     Boolean?            @default(false)
+  has_disabled_member  Boolean?            @default(false)
+  income_source        String?
+  occupation           String?
+  socioeconomic        Json?               @default("{}")
+  census_state         String              @default("INTAKE")
+  source               String              @default("FIELD_APP")
+  client_ts            BigInt?
+  sync_id              String?             @db.Uuid
+  superseded_by        String?
+  entry_by             String              @db.VarChar(64)
+  entry_ts             BigInt
+  updt_by              String?             @db.VarChar(64)
+  updt_ts              BigInt?
+  paf_asset            paf_asset[]
+  paf_family           paf_family?         @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
+  other_paf_family     paf_family[]        @relation("paf_familyTopaf_family")
+  paf_family_member    paf_family_member[]
+
+  @@index([proposal_id], map: "idx_paf_proposal")
+  @@schema("paf")
+}
+
+model paf_family_member {
+  member_id     String     @id
+  paf_id        String
+  member_name   String
+  relation      String
+  age           Int?
+  gender        String?    @db.Char(1)
+  aadhaar_hash  String?    @db.Char(64)
+  aadhaar_last4 String?    @db.VarChar(4)
+  pan_hash      String?    @db.Char(64)
+  pan_last4     String?    @db.VarChar(4)
+  is_dependent  Boolean?   @default(true)
+  entry_by      String     @db.VarChar(64)
+  entry_ts      BigInt
+  paf_family    paf_family @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([paf_id, member_name, relation], map: "uq_paf_member")
+  @@index([paf_id], map: "idx_paf_member_family")
+  @@schema("paf")
+}
+
+model paf_id_sequence {
+  proposal_id String @id @db.Uuid
+  last_seq    Int    @default(0)
+
+  @@schema("paf")
+}
+
+model workflow_states {
+  state_id      String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  workflow_code String   @db.VarChar(60)
+  state_code    String   @db.VarChar(60)
+  label         String   @db.VarChar(120)
+  description   String?
+  color         String?  @db.VarChar(100)
+  icon          String?  @db.VarChar(60)
+  step_order    Decimal  @default(0) @db.Decimal(5, 2)
+  is_terminal   Boolean  @default(false)
+  is_active     Boolean  @default(true)
+  entry_by      String?  @db.VarChar(50)
+  entry_ts      DateTime @default(now()) @db.Timestamptz(6)
+  updt_ts       DateTime @default(now()) @db.Timestamptz(6)
+  updt_by       String?  @db.VarChar(64)
+
+  @@unique([workflow_code, state_code], map: "uq_workflow_state")
+  @@index([workflow_code, is_active], map: "idx_workflow_state_active")
   @@schema("public")
 }
 

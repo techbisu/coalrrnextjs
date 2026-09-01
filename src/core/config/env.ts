@@ -36,6 +36,11 @@ const envSchema = z.object({
   // Notification General
   NOTIFICATION_MAX_RETRIES: z.string().optional(),
   NOTIFICATION_RETRY_BACKOFF_MS: z.string().optional(),
+
+  // PII Hashing Peppers (PAF Census — PAN & Aadhaar)
+  // Required in production; dev falls back to a fixed warning placeholder.
+  PAN_HASH_PEPPER: z.string().min(32).optional(),
+  AADHAAR_HASH_PEPPER: z.string().min(32).optional(),
 })
 
 // Validate env vars

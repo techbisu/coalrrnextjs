@@ -1,3 +1,4 @@
+import { EventBus } from '@/core/notifications/EventBus';
 import { NextResponse, NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
@@ -160,28 +161,9 @@ export async function POST(req: NextRequest) {
             if (t.assigned_role) {
               const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '');
               const taskRole = norm(t.assigned_role);
-              // Check if any of the user's RBAC roles match the task's required_role
-              const roleAliases: Record<string, string[]> = {
-                'collierymanager': ['collierymanager', 'projectmanager'],
-                'projectmanager': ['collierymanager', 'projectmanager'],
-                'projectagent': ['projectagent', 'collieryagent'],
-                'collieryagent': ['projectagent', 'collieryagent'],
-                'arealandofficer': ['arealandofficer', 'areaofficer'],
-                'areaofficer': ['arealandofficer', 'areaofficer'],
-                'areageneralmanager': ['areagm', 'areageneralmanager'],
-                'areagm': ['areagm', 'areageneralmanager'],
-                'landclerk': ['landclerk'],
-                'surveyor': ['surveyor', 'unitofficer'],
-                'unitofficer': ['surveyor', 'unitofficer'],
-                'arealandcellmember': ['arealandcellmember'],
-                'unitoffice': ['collierymanager', 'projectmanager', 'projectagent', 'collieryagent', 'surveyor', 'landclerk', 'unitofficer'],
-                'areaoffice': ['arealandofficer', 'areaofficer', 'areagm', 'areageneralmanager', 'arealandcellmember'],
-              };
-              // Check if any user role matches the task's required_role
+              // Exact normalized match — DB role.name and step required_role are now canonical
               for (const ur of userRoles) {
-                const userNorm = norm(ur);
-                const aliases = roleAliases[userNorm] || [userNorm];
-                if (aliases.includes(taskRole)) return true;
+                if (norm(ur) === taskRole) return true;
               }
               return false;
             }
@@ -205,6 +187,7 @@ export async function POST(req: NextRequest) {
       throw dispatchErr
     }
 
+    await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: moduleCode || 'LAND_SCHEDULE', entity_id: instance.application_id, user_id: String(auth.user.id), data: { action: 'document_signed', template: instance.template_code, sig_permission: targetPerm } }).catch(() => {});
     return ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
   } catch (error: any) {
     console.error('Error signing document:', error)

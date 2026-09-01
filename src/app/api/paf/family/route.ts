@@ -1,0 +1,57 @@
+import { NextResponse } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { registerPafFamilyUseCase, listPafFamiliesUseCase } from '@/infrastructure/di/Container'
+import { PAF_PERMISSIONS } from '@/core/config/paf.config'
+
+export async function POST(req: Request) {
+  try {
+    const auth = await authorizeApi(PAF_PERMISSIONS.CREATE)
+    if (auth.error) return auth.error
+
+    const body = await req.json()
+    const result = await registerPafFamilyUseCase.execute({
+      ...body,
+      actor_user_id: String(auth.user.id),
+    })
+
+    if (result.isFailure) {
+      return NextResponse.json({ error: result.error }, { status: 400 })
+    }
+
+    return NextResponse.json({ data: result.value }, { status: 201 })
+  } catch (e: any) {
+    console.error('[API] POST /api/paf/family error:', e)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
+    if (auth.error) return auth.error
+
+    const { searchParams } = new URL(req.url)
+    const proposalId = searchParams.get('proposalId')
+    const page = parseInt(searchParams.get('page') || '1', 10)
+    const pageSize = parseInt(searchParams.get('pageSize') || '25', 10)
+
+    if (!proposalId) {
+      return NextResponse.json({ error: 'proposalId is required' }, { status: 400 })
+    }
+
+    const result = await listPafFamiliesUseCase.execute({
+      proposal_id: proposalId,
+      page,
+      page_size: pageSize,
+    })
+
+    if (result.isFailure) {
+      return NextResponse.json({ error: result.error }, { status: 400 })
+    }
+
+    return NextResponse.json(result.value)
+  } catch (e: any) {
+    console.error('[API] GET /api/paf/family error:', e)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}

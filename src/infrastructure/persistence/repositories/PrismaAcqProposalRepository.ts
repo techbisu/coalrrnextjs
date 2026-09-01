@@ -504,10 +504,29 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
       if (areaIds.length > 0) {
         orConditions.push({ area_cd: { in: areaIds } });
-        for (const areaId of areaIds) {
-          orConditions.push({ cross_colliery_cds: { array_contains: areaId } });
+      }
+
+      // For AREA scope: also look up all mines under the user's areas and match proposals
+      // that reference those mines (in mine_cd or cross_colliery_cds)
+      if (scope.level === 'AREA' && areaIds.length > 0) {
+        try {
+          const minesUnderAreas = await db.mine.findMany({
+            where: { area_cd: { in: areaIds }, is_active: true },
+            select: { mine_cd: true }
+          });
+          const mineCodes = minesUnderAreas.map(m => m.mine_cd).filter(Boolean);
+          if (mineCodes.length > 0) {
+            orConditions.push({ mine_cd: { in: mineCodes } });
+            for (const mc of mineCodes) {
+              orConditions.push({ cross_colliery_cds: { array_contains: mc } });
+            }
+          }
+        } catch {
+          // Non-critical: fallback to area-only filter
         }
       }
+
+      // For UNIT scope: mine codes are already available directly
       if (mineIds.length > 0) {
         orConditions.push({ mine_cd: { in: mineIds } });
         for (const mineId of mineIds) {
@@ -518,6 +537,56 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       orConditions.push(scope);
       if (scope.area_cd) orConditions.push({ area_cd: scope.area_cd });
       if (scope.mine_cd) orConditions.push({ mine_cd: scope.mine_cd });
+    }
+
+
+    // Also include proposals where the user has workflow tasks assigned or has participated in action history
+    if (userContext?.userId || userContext?.userName) {
+      const userIdNum = userContext?.userId ? Number(userContext.userId) : null;
+      const userNameStr = userContext?.userName || null;
+      try {
+        // Find process_instances where user has workflow tasks
+        const instances = await db.process_instance.findMany({
+          where: {
+            entity_type: "acq_land_schedule",
+            status: "ACTIVE",
+            workflow_task: {
+              some: {
+                OR: [
+                  ...(userIdNum ? [{ assigned_user_id: userIdNum }] : []),
+                  ...(userNameStr ? [{ assigned_user_id: null, assigned_role: { contains: userNameStr, mode: "insensitive" as const } }] : [])
+                ]
+              }
+            }
+          },
+          select: { entity_id: true }
+        });
+        const taskProposalIds = instances.map(i => i.entity_id).filter(Boolean);
+        if (taskProposalIds.length > 0) {
+          orConditions.push({ proposal_id: { in: taskProposalIds } });
+        }
+
+        // Also include proposals where user has timeline events (action history)
+        const eventInstances = await db.process_instance.findMany({
+          where: {
+            entity_type: "acq_land_schedule",
+            timeline_event: {
+              some: {
+                actor_user_id: userIdNum || undefined,
+                
+              }
+            }
+          },
+          select: { entity_id: true }
+        });
+        const eventProposalIds = eventInstances.map(i => i.entity_id).filter(Boolean);
+        if (eventProposalIds.length > 0) {
+          orConditions.push({ proposal_id: { in: eventProposalIds } });
+        }
+      } catch (e) {
+        // Non-critical: if the query fails, fall back to existing scope filter
+        console.warn("[getAllProposals] Workflow task visibility query failed:", e);
+      }
     }
 
     if (userContext?.userId) {

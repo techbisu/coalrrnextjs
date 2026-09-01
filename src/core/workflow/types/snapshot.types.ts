@@ -173,6 +173,11 @@ export interface WorkflowSnapshot {
   };
   readonly assignments: readonly WorkflowAssignmentNode[];
   readonly availableTransitions: readonly WorkflowTransitionOption[];
+  readonly nextSuggestedRecipient?: {
+    readonly role?: string;
+    readonly reason?: string;
+    readonly count: number;
+  } | null;
   readonly currentUserCapabilities: CurrentUserCapabilities;
   readonly pendingWorkSummary?: PendingWorkSummary;
   readonly updatedAt: string;

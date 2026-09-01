@@ -1,0 +1,45 @@
+(node:11604) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+Workflow transition error: ReferenceError: EventBus is not defined
+    at POST (src\app\api\workflow\transition\route.ts:103:11)
+  101 |           }
+  102 |
+> 103 |           await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE...
+      |           ^
+  104 |           return ok({ success: true, message: 'Proposal forwarded successfully (Intra-Pha...
+  105 |        }
+  106 |
+Workflow transition error: ReferenceError: EventBus is not defined
+    at POST (src\app\api\workflow\transition\route.ts:103:11)
+  101 |           }
+  102 |
+> 103 |           await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE...
+      |           ^
+  104 |           return ok({ success: true, message: 'Proposal forwarded successfully (Intra-Pha...
+  105 |        }
+  106 |
+[processDomainEvent.job] Payload missing valid event_name, skipping: {
+  fileId: 'e4184c85-ba48-45f1-9e90-338c648e419c',
+  status: 'COMPLETED',
+  instanceId: 'f89512e2-e259-410a-953e-62aa97d85861',
+  templateCode: 'FORM_VII',
+  applicationId: '5f4927d4-2ab0-4f9e-a99d-855a05b3e581'
+}
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+[processNotificationEvent.job] No registered event found for WORKFLOW_UPDATED
+[processNotificationEvent.job] No registered event found for WORKFLOW_UPDATED
+[processDomainEvent.job] Payload missing valid event_name, skipping: {
+  fileId: '440a5851-ecc8-4a27-80a3-bd28d4f2a0f7',
+  status: 'COMPLETED',
+  instanceId: 'f89512e2-e259-410a-953e-62aa97d85861',
+  templateCode: 'FORM_VII',
+  applicationId: '5f4927d4-2ab0-4f9e-a99d-855a05b3e581'
+}
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+(node:11604) [DEP0174] DeprecationWarning: Calling promisify on a function that returns a Promise is likely a mistake.
+[processNotificationEvent.job] No registered event found for WORKFLOW_UPDATED

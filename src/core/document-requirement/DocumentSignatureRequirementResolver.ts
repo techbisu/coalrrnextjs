@@ -162,9 +162,9 @@ export class DocumentSignatureRequirementResolver {
     // This resolves any misalignment between domain model states and workflow engine phases,
     // and naturally handles trailing whitespace in the database rules.
     const STATE_ALIASES: Record<string, string[]> = {
-      'drafting': ['drafting', 'cba_preparation', 'dp_preparation'],
-      'cba_preparation': ['drafting', 'cba_preparation'],
-      'dp_preparation': ['drafting', 'dp_preparation'],
+      // --- CBA aliases ---
+      'drafting': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
+      'cba_preparation': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
       
       'unitsubmitted': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
       'cba_unit_verification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
@@ -177,7 +177,26 @@ export class DocumentSignatureRequirementResolver {
       'cba_area_verification': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
       
       'limitbreached': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
-      'cba_board_escalation': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached']
+      'cba_board_escalation': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
+      
+      // --- DP aliases ---
+      'initiation': ['initiation', 'dp_preparation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
+      'dp_preparation': ['initiation', 'dp_preparation', 'drafting', 'cba_preparation'],
+      'rfctlarr_preparation': ['initiation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
+      
+      'unit_verification': ['unit_verification', 'cba_unit_verification', 'unitsubmitted'],
+      'cross_colliery': ['cross_colliery', 'cba_cross_colliery', 'crosscollieryverification'],
+      'area_review': ['area_review', 'dp_area_review', 'rfctlarr_area_review'],
+      'dp_area_review': ['area_review', 'dp_area_review'],
+      'rfctlarr_area_review': ['area_review', 'rfctlarr_area_review'],
+      
+      'hq_review': ['hq_review', 'dp_hq_review', 'rfctlarr_hq_review'],
+      'dp_hq_review': ['hq_review', 'dp_hq_review'],
+      'rfctlarr_hq_review': ['hq_review', 'rfctlarr_hq_review'],
+      
+      'cmd_approval': ['cmd_approval', 'dp_cmd_approval', 'rfctlarr_cmd_approval'],
+      'dp_cmd_approval': ['cmd_approval', 'dp_cmd_approval'],
+      'rfctlarr_cmd_approval': ['cmd_approval', 'rfctlarr_cmd_approval']
     }
 
     const currentLower = currentState.trim().toLowerCase()

@@ -1,0 +1,343 @@
+/**
+ * PAF Census Zod Schemas (shared client + server)
+ *
+ * Single source of truth — import on both sides:
+ *   - Server: API routes / UseCases use `.safeParse()` (never `.parse()`)
+ *   - Client: react-hook-form uses `zodResolver(Step1Schema)` etc.
+ *
+ * All error messages are i18n translation keys (namespace: paf_census).
+ * They are never raw English strings — client maps via t(error.message).
+ */
+import { z } from 'zod'
+import { PAF_CATEGORIES, PAF_MEMBER_RELATIONS, PAF_ASSET_CLASSES, PAF_SC_ST_OBC_CATEGORIES } from '@/core/config/paf.config'
+
+// ============================================================
+// PAN SCHEMA (Part C spec — server-side ONLY transform/hash)
+// ============================================================
+
+/**
+ * Validates and normalises a PAN number.
+ * - Trims & uppercases
+ * - Enforces 10-char format [A-Z]{5}[0-9]{4}[A-Z]
+ * - Enforces 4th char = 'P' (individual holder)
+ *
+ * IMPORTANT: This schema validates the FORMAT only.
+ * The actual PAN is hashed server-side before storage.
+ * Never log or store the validated value.
+ */
+export const PanSchema = z
+  .string({ message: 'validation.required' })
+  .trim()
+  .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+  .refine((s) => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s), { message: 'validation.pan_format_invalid' })
+  .refine((s) => s[3] === 'P', { message: 'validation.pan_holder_type_must_be_individual' })
+
+export type PanInput = z.input<typeof PanSchema>
+
+/**
+ * Aadhaar: 12-digit number, optional.
+ * Stored as hash+last4 — same pattern as PAN.
+ */
+export const AadhaarSchema = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((s) => (s ? String(s).replace(/\s+/g, '') : ''))
+  .refine((s) => s === '' || /^\d{12}$/.test(s), { message: 'validation.aadhaar_format_invalid' })
+  .optional()
+  .nullable()
+
+// ============================================================
+// STEP 1 — Family Identification
+// ============================================================
+
+export const Step1BaseSchema = z.object({
+  family_head_name: z
+    .string({ message: 'validation.required' })
+    .min(2, { message: 'validation.min_length_2' })
+    .max(120, { message: 'validation.max_length_120' }),
+  pan: PanSchema,
+  aadhaar: AadhaarSchema,
+  category: z.enum(PAF_CATEGORIES, { message: 'validation.required' }),
+  category_description: z.preprocess((v) => (v === '' ? null : v), z.string().max(500).optional().nullable()),
+  sc_st_obc: z.preprocess(
+    (v) => (v === '' ? null : v),
+    z.enum(PAF_SC_ST_OBC_CATEGORIES).optional().nullable()
+  ),
+  is_bpl: z.boolean().default(false),
+  is_female_headed: z.boolean().default(false),
+  has_disabled_member: z.boolean().default(false),
+  income_source: z.preprocess((v) => (v === '' ? null : v), z.string().max(200).optional().nullable()),
+  occupation: z.preprocess((v) => (v === '' ? null : v), z.string().max(200).optional().nullable()),
+})
+
+export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
+  if (data.category === 'OTHER' && !data.category_description?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'validation.category_description_required',
+      path: ['category_description'],
+    })
+  }
+})
+
+export type Step1Input = z.infer<typeof Step1Schema>
+
+// ============================================================
+// STEP 2 — Family Members
+// ============================================================
+
+export const FamilyMemberSchema = z.object({
+  member_id: z.string().optional(), // empty for new, filled for existing
+  member_name: z
+    .string({ message: 'validation.required' })
+    .min(2, { message: 'validation.min_length_2' })
+    .max(120, { message: 'validation.max_length_120' }),
+  relation: z.enum(PAF_MEMBER_RELATIONS, { message: 'validation.required' }),
+  age: z.number().int().min(0).max(120).optional().nullable(),
+  gender: z.enum(['M', 'F', 'O']).optional().nullable(),
+  is_dependent: z.boolean().default(true),
+  aadhaar: AadhaarSchema,
+  // Optional PAN for adults — stored as hash (server only)
+  pan: z
+    .string()
+    .trim()
+    .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+    .refine((s) => s === '' || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s), { message: 'validation.pan_format_invalid' })
+    .optional()
+    .nullable(),
+})
+
+export const Step2Schema = z.object({
+  members: z.array(FamilyMemberSchema).default([]),
+})
+
+export type Step2Input = z.infer<typeof Step2Schema>
+export type FamilyMemberInput = z.infer<typeof FamilyMemberSchema>
+
+// ============================================================
+// STEP 3 — Assets
+// ============================================================
+
+const BaseAssetObjectSchema = z.object({
+  asset_id: z.string().optional(), // empty for new
+  asset_class: z.enum(PAF_ASSET_CLASSES, { message: 'validation.required' }),
+  asset_type: z.string({ message: 'validation.required' }).min(1),
+  schedule_id: z.number().optional().nullable(),
+  mouza_lgd: z.number().optional().nullable(),
+  plot_no: z.string().max(50).optional().nullable(),
+  quantity: z
+    .number({ message: 'validation.required' })
+    .positive({ message: 'validation.positive_number' }),
+  unit: z.string({ message: 'validation.required' }).min(1),
+  description: z.string().max(500).optional().nullable(),
+})
+
+const BaseAssetSchema = BaseAssetObjectSchema.superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'validation.description_required',
+      path: ['description'],
+    })
+  }
+})
+
+export const StructureAssetSchema = BaseAssetObjectSchema.extend({
+  asset_class: z.literal('STRUCTURE'),
+  dimensions: z
+    .object({
+      length_ft: z.number().optional(),
+      width_ft: z.number().optional(),
+      plinth_area_sqft: z.number().optional(),
+      height_ft: z.number().optional(),
+      material: z.string().optional(),
+      wall_type: z.string().optional(),
+      roof_type: z.string().optional(),
+    })
+    .optional()
+    .nullable(),
+  geometry: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+    })
+    .optional()
+    .nullable(),
+}).superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.description_required', path: ['description'] })
+  }
+})
+
+export const TreeAssetSchema = BaseAssetObjectSchema.extend({
+  asset_class: z.literal('TREE'),
+  quantity: z.number().int().positive({ message: 'validation.positive_integer' }),
+}).superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.description_required', path: ['description'] })
+  }
+})
+
+export const CropAssetSchema = BaseAssetObjectSchema.extend({
+  asset_class: z.literal('CROP'),
+  season: z.enum(['KHARIF', 'RABI', 'ZAID']).optional().nullable(),
+}).superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.description_required', path: ['description'] })
+  }
+})
+
+export const WaterSourceAssetSchema = BaseAssetObjectSchema.extend({
+  asset_class: z.literal('WATER_SOURCE'),
+}).superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.description_required', path: ['description'] })
+  }
+})
+
+export const OtherAssetSchema = BaseAssetObjectSchema.extend({
+  asset_class: z.literal('OTHER'),
+}).superRefine((data, ctx) => {
+  if (data.asset_type === 'OTHER' && !data.description?.trim()) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.description_required', path: ['description'] })
+  }
+})
+
+export const PafAssetSchema = z.discriminatedUnion('asset_class', [
+  StructureAssetSchema,
+  TreeAssetSchema,
+  CropAssetSchema,
+  WaterSourceAssetSchema,
+  OtherAssetSchema,
+])
+
+export const Step3Schema = z.object({
+  assets: z.array(PafAssetSchema).default([]),
+})
+
+export type Step3Input = z.infer<typeof Step3Schema>
+export type PafAssetInput = z.infer<typeof PafAssetSchema>
+
+// ============================================================
+// STEP 4 — Socio-Economic & Dependency
+// ============================================================
+
+export const Step4Schema = z
+  .object({
+    dependency_years: z.number().int().min(0).max(50).optional().nullable(),
+    land_elsewhere: z.boolean().default(false),
+    monthly_income_band: z
+      .enum(['0_5000', '5000_10000', '10000_25000', '25000_50000', '50000_PLUS'])
+      .optional()
+      .nullable(),
+    house_type: z
+      .enum(['OWNED_PACCA', 'OWNED_KUTCHA', 'RENTED', 'GOVT_QUARTERS', 'HOMELESS'])
+      .optional()
+      .nullable(),
+    socioeconomic: z.record(z.string(), z.unknown()).default({}),
+  })
+
+export type Step4Input = z.infer<typeof Step4Schema>
+
+// ============================================================
+// STEP 5 — Review & Submit (declarations only)
+// ============================================================
+
+export const Step5Schema = z.object({
+  declaration_accepted: z.literal(true, { message: 'validation.declaration_required' }),
+})
+
+export type Step5Input = z.infer<typeof Step5Schema>
+
+// ============================================================
+// SERVER: PATCH (partial draft save)
+// ============================================================
+
+export const PafFamilyPatchSchema = z.object({
+  step: z.number().int().min(1).max(5).optional(),
+  step1: Step1BaseSchema.partial().optional(),
+  step2: Step2Schema.partial().optional(),
+  step3: Step3Schema.partial().optional(),
+  step4: Step4Schema.partial().optional(),
+  sync_id: z.string().uuid().optional(),
+  client_ts: z.number().optional(),
+})
+
+export type PafFamilyPatchInput = z.infer<typeof PafFamilyPatchSchema>
+
+// ============================================================
+// SERVER: CREATE (full registration payload)
+// ============================================================
+
+export const RegisterPafFamilySchema = z.object({
+  proposal_id: z.string().uuid({ message: 'validation.invalid_uuid' }),
+  step1: Step1Schema,
+  step2: Step2Schema.optional(),
+  step3: Step3Schema.optional(),
+  step4: Step4Schema.optional(),
+  sync_id: z.string().uuid().optional(),
+  client_ts: z.number().optional(),
+})
+
+export type RegisterPafFamilyInput = z.infer<typeof RegisterPafFamilySchema>
+
+// ============================================================
+// PAN CHECK (deduplication endpoint)
+// ============================================================
+
+export const PanCheckRequestSchema = z.object({
+  pan: PanSchema,
+  proposal_id: z.string().uuid({ message: 'validation.invalid_uuid' }),
+})
+
+export type PanCheckRequestInput = z.infer<typeof PanCheckRequestSchema>
+
+export const PanCheckResponseSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok') }),
+  z.object({
+    status: z.literal('DUPLICATE_IN_PROPOS'),
+    existing_paf_id: z.string(),
+  }),
+  z.object({
+    status: z.literal('WARNING_CROSS_PROJECT'),
+    existing_paf_ids: z.array(z.string()),
+  }),
+])
+
+export type PanCheckResponse = z.infer<typeof PanCheckResponseSchema>
+
+// ============================================================
+// ASSET ADD/REMOVE (subroutes)
+// ============================================================
+
+export const AddAssetSchema = PafAssetSchema
+
+export const RemoveAssetSchema = z.object({
+  reason: z.string().max(500).optional(),
+})
+
+// ============================================================
+// MEMBER ADD
+// ============================================================
+
+export const AddMemberSchema = FamilyMemberSchema
+
+// ============================================================
+// STATE TRANSITIONS
+// ============================================================
+
+export const SubmitForVerificationSchema = z.object({
+  comments: z.string().max(500).optional(),
+})
+
+export const VerifyPafSchema = z.object({
+  pan_verified: z.literal(true),
+  comments: z.string().max(500).optional(),
+})
+
+export const ReturnPafSchema = z.object({
+  reason: z.string({ message: 'validation.required' }).min(5, { message: 'validation.min_length_5' }),
+})
+
+export const LockPafSchema = z.object({
+  comments: z.string().max(500).optional(),
+})

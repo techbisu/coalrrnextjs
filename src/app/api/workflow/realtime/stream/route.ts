@@ -17,13 +17,28 @@ export async function GET(req: NextRequest) {
 
   const encoder = new TextEncoder();
   let lastCheckedTime = new Date();
+  let closed = false;
 
   const customStream = new ReadableStream({
     async start(controller) {
+      const safeEnqueue = (data: Uint8Array) => {
+        if (closed) return;
+        try {
+          controller.enqueue(data);
+        } catch {
+          closed = true;
+          clearInterval(interval);
+        }
+      };
+
       // Send initial heartbeat
-      controller.enqueue(encoder.encode(`event: connected\ndata: {"time":"${new Date().toISOString()}"}\n\n`));
+      safeEnqueue(encoder.encode(`event: connected\ndata: {"time":"${new Date().toISOString()}"}\n\n`));
 
       const interval = setInterval(async () => {
+        if (closed) {
+          clearInterval(interval);
+          return;
+        }
         try {
           // Check for recent events in outbox_events table
           const recentEvents = await db.outbox_events.findMany({
@@ -32,7 +47,7 @@ export async function GET(req: NextRequest) {
               ...(entityType && entityId
                 ? {
                     payload: {
-                      path: ['entityId'],
+                      path: ['entity_id'],
                       equals: entityId,
                     },
                   }
@@ -55,23 +70,22 @@ export async function GET(req: NextRequest) {
               timestamp: new Date().toISOString(),
             });
 
-            controller.enqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
+            safeEnqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
           } else {
-            // Keepalive ping (guard against closed stream)
-            try {
-              controller.enqueue(encoder.encode(`: ping\n\n`));
-            } catch (_) {
-              clearInterval(interval);
-            }
+            // Keepalive ping
+            safeEnqueue(encoder.encode(`: ping\n\n`));
           }
         } catch (error) {
-          console.error('[WorkflowRealtimeSSE] Polling error:', error);
+          if (!closed) {
+            console.error('[WorkflowRealtimeSSE] Polling error:', error);
+          }
         }
       }, 2000);
 
       req.signal.addEventListener('abort', () => {
+        closed = true;
         clearInterval(interval);
-        controller.close();
+        try { controller.close(); } catch { /* already closed */ }
       });
     },
   });

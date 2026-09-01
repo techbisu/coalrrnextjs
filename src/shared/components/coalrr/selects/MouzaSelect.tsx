@@ -43,8 +43,9 @@ export function MouzaSelect({
       if (blockLgd) deps.block_lgd = blockLgd
       if (projCd) deps.proj_cd = projCd
     }
-    if (value) {
-      deps.values = Array.isArray(value) ? value : [value]
+    const valueArr = Array.isArray(value) ? value : (value ? [value] : [])
+    if (valueArr.length > 0) {
+      deps.values = valueArr
     }
     return deps
   }, [ignoreCascade, stateLgd, districtLgd, blockLgd, projCd, value])

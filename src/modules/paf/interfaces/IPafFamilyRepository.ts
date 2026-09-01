@@ -1,0 +1,147 @@
+/**
+ * IPafFamilyRepository Interface
+ *
+ * All PAF DB operations go through this interface.
+ * No Prisma imports in UseCases or routes.
+ */
+import type { PafFamily, PafFamilyProps } from '@/domain/entities/paf/PafFamily'
+import type { Result } from '@/core/result/Result'
+import type { PafCensusState } from '@/core/config/paf.config'
+
+export interface PafDuplicatePanResult {
+  status: 'ok' | 'DUPLICATE_IN_PROPOS' | 'WARNING_CROSS_PROJECT'
+  existing_paf_id?: string
+  existing_paf_ids?: string[]
+}
+
+export interface PafFamilyListItem {
+  paf_id: string
+  proposal_id: string
+  proj_cd: string
+  family_head_name: string
+  pan_last4: string
+  pan_verified: boolean
+  category: string
+  census_state: PafCensusState
+  entry_ts: bigint
+  asset_count: number
+  member_count: number
+}
+
+export interface PafFamilyDetail extends PafFamilyProps {
+  assets: PafAssetRow[]
+  members: PafMemberRow[]
+  category_description?: string | null
+}
+
+export interface PafAssetRow {
+  asset_id: string
+  paf_id: string
+  asset_class: string
+  asset_type: string
+  description?: string | null
+  schedule_id?: bigint | null
+  mouza_lgd?: bigint | null
+  plot_no?: string | null
+  geometry?: unknown
+  quantity: number
+  unit: string
+  dimensions?: unknown
+  freeze_status: string
+  asset_state: string
+  entry_ts: bigint
+  entry_by: string
+}
+
+export interface PafMemberRow {
+  member_id: string
+  paf_id: string
+  member_name: string
+  relation: string
+  age?: number | null
+  gender?: string | null
+  aadhaar_last4?: string | null
+  pan_last4?: string | null
+  is_dependent: boolean
+  entry_ts: bigint
+}
+
+export interface CreateAssetDto {
+  asset_id: string
+  paf_id: string
+  asset_class: string
+  asset_type: string
+  description?: string | null
+  schedule_id?: number | null
+  mouza_lgd?: number | null
+  plot_no?: string | null
+  geometry?: unknown
+  quantity: number
+  unit: string
+  dimensions?: unknown
+  freeze_status: string
+  entry_by: string
+  entry_ts: bigint
+}
+
+export interface CreateMemberDto {
+  member_id: string
+  paf_id: string
+  member_name: string
+  relation: string
+  age?: number | null
+  gender?: string | null
+  aadhaar_hash?: string | null
+  aadhaar_last4?: string | null
+  pan_hash?: string | null
+  pan_last4?: string | null
+  is_dependent: boolean
+  entry_by: string
+  entry_ts: bigint
+}
+
+export interface IPafFamilyRepository {
+  /**
+   * Atomically increments the per-proposal sequence and returns the new PAF ID string.
+   * Must be called inside the same transaction as family creation.
+   */
+  allocatePafId(proposalId: string, projCd: string): Promise<Result<string, string>>
+
+  /** Create family + initial assets/members in a single transaction */
+  create(props: PafFamilyProps): Promise<Result<PafFamilyDetail, string>>
+
+  /** Partial update (draft save) */
+  saveDraft(pafId: string, patch: Partial<PafFamilyProps>): Promise<Result<void, string>>
+
+  /** Update census_state */
+  updateCensusState(pafId: string, state: PafCensusState, updtBy: string): Promise<Result<void, string>>
+
+  /** Mark pan_verified = true */
+  markPanVerified(pafId: string, verifiedBy: string, verifiedTs: bigint): Promise<Result<void, string>>
+
+  /** Full family detail (no pan_hash — never returned to API) */
+  findById(pafId: string): Promise<PafFamilyDetail | null>
+
+  /** Org-scoped list by proposal */
+  listByProposal(proposalId: string, page: number, pageSize: number): Promise<{
+    items: PafFamilyListItem[]
+    total: number
+  }>
+
+  /**
+   * Hard dedupe: same proposal, same pan_hash (non-superseded)
+   * Soft dedupe: cross-proposal same pan_hash
+   */
+  findDuplicatePan(proposalId: string, panHash: string, currentPafId?: string): Promise<PafDuplicatePanResult>
+
+  /** Asset operations */
+  addAsset(dto: CreateAssetDto): Promise<Result<PafAssetRow, string>>
+  removeAsset(assetId: string, isLocked: boolean, removedBy: string, ts: bigint, reason?: string): Promise<Result<void, string>>
+
+  /** Member operations */
+  addMember(dto: CreateMemberDto): Promise<Result<PafMemberRow, string>>
+  removeMember(memberId: string, removedBy: string): Promise<Result<void, string>>
+
+  /** Supersede a family (soft delete) */
+  supersede(pafId: string, newPafId: string, updtBy: string): Promise<Result<void, string>>
+}

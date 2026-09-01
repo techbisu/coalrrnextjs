@@ -28,7 +28,7 @@ export function getPafRepository() {
 }
 
 export const projectRepository = getProjectRepository()
-export const pafRepository = getPafRepository()
+export const projectPafRepository = getPafRepository()
 export const locationRepository = new PrismaProjectApprovalLocationRepository()
 export const complianceService = new ComplianceMonitorService(projectRepository, locationRepository)
 
@@ -43,8 +43,8 @@ export const generateFormXXIIUseCase = new GenerateFormXXIIUseCase(getProjectRep
 
 export const projectChecklistResolver = new ProjectChecklistResolver(getProjectRepository())
 
-export const listPafRecordsUseCase = new ListPafRecordsUseCase(pafRepository)
-export const createPafRecordUseCase = new CreatePafRecordUseCase(pafRepository)
-export const getPafRecordUseCase = new GetPafRecordUseCase(pafRepository)
-export const updatePafRecordUseCase = new UpdatePafRecordUseCase(pafRepository)
-export const deletePafRecordUseCase = new DeletePafRecordUseCase(pafRepository)
+export const listPafRecordsUseCase = new ListPafRecordsUseCase(projectPafRepository)
+export const createPafRecordUseCase = new CreatePafRecordUseCase(projectPafRepository)
+export const getPafRecordUseCase = new GetPafRecordUseCase(projectPafRepository)
+export const updatePafRecordUseCase = new UpdatePafRecordUseCase(projectPafRepository)
+export const deletePafRecordUseCase = new DeletePafRecordUseCase(projectPafRepository)

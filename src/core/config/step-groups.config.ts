@@ -99,6 +99,40 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
   },
   [MODULE_CODES.FORM_I_CLAIM]: {},
   [MODULE_CODES.PROJECT]: {},
+  [MODULE_CODES.PAF_CENSUS]: {
+    PAF_REGISTRATION: {
+      groupCode: 'PAF_DATA_ENTRY',
+      groupLabel: 'Family Data Entry (5 Steps)',
+      requiredForTransition: 'PAF_FIELDSURVEY',
+      description: 'Stepper form completion by field surveyor.',
+      steps: [
+        { stepKey: 'family_head_entry',   stepLabel: 'Family Head Details Entry',           stepOrder: 1, requiredRole: 'surveyor',          isMandatory: true },
+        { stepKey: 'pan_capture',         stepLabel: 'PAN Card Capture & Upload',           stepOrder: 2, requiredRole: 'surveyor',          isMandatory: true },
+        { stepKey: 'members_entry',       stepLabel: 'Family Members Entry',                stepOrder: 3, requiredRole: 'surveyor',          isMandatory: true },
+        { stepKey: 'assets_entry',        stepLabel: 'Assets Entry (Structures/Trees/Crops)', stepOrder: 4, requiredRole: 'surveyor',       isMandatory: true },
+        { stepKey: 'socioeconomic_entry', stepLabel: 'CL-3 Socio-Economic Survey',          stepOrder: 5, requiredRole: 'surveyor',          isMandatory: true },
+      ],
+    },
+    PAF_AREA_VERIFICATION: {
+      groupCode: 'PAF_VERIFICATION',
+      groupLabel: 'Area Officer Verification',
+      requiredForTransition: 'PAF_VERIFICATION',
+      description: 'PAN visual verification and asset spot check by area_land_officer.',
+      steps: [
+        { stepKey: 'pan_visual_verify', stepLabel: 'PAN Card Visual Verification', stepOrder: 1, requiredRole: 'area_land_officer', isMandatory: true },
+        { stepKey: 'asset_spot_check',  stepLabel: 'Asset Spot Check',             stepOrder: 2, requiredRole: 'area_land_officer', isMandatory: false },
+      ],
+    },
+    PAF_LOCK: {
+      groupCode: 'PAF_LOCK_REVIEW',
+      groupLabel: 'GM Lock Review',
+      requiredForTransition: 'PAF_LOCKED',
+      description: 'Final census lock by Area GM.',
+      steps: [
+        { stepKey: 'gm_final_lock', stepLabel: 'Area GM Final Lock Approval', stepOrder: 1, requiredRole: 'area_gm', isMandatory: true },
+      ],
+    },
+  },
 }
 
 /**

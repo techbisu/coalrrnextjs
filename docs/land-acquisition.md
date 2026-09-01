@@ -80,12 +80,68 @@ The proposal workspace page is structured into focused, single-responsibility ch
 - **Single File Record Rule**: Regenerating a form (Form-VII, Form-XXII) for a `document_instance` automatically deletes the previous file record and physical file (`deleteFileUseCase`) before saving the new buffer.
 - Prevents file record duplication and orphaned storage files.
 
-## Proposal Lifecycle (Direct Purchase vs Standard)
+## Proposal Lifecycle — Workflow Engine Phases
+
+All three acquisition modes use the `LAND_SCHEDULE` process definition with different phase groups. Phase routing is DB-driven via `process_step_group.required_for_transition`.
+
+### CBA (A&D) Act 1957 — `acq_mode_id = 1`
 
 ```
-Direct Purchase (Mode 6): Drafting → UnitSubmitted → CrossCollieryVerification → AreaVetting → HqParallelVetting → GmLreReview → DocketIssued → Published
-Standard LAP:           Drafting → UnitSubmitted → AreaVetting → HqParallelVetting → BoardEscalation → Published
+CBA_PREPARATION (6 tasks: Land Clerk)
+  → CBA_UNIT_VERIFICATION (6 tasks: CM, Agent, ALO, AGM)
+  → CBA_CROSS_COLLIERY (6 tasks: Adjacent colliery signatories)
+  → CBA_AREA_VERIFICATION (2 tasks: Area Land Cell, Area GM)
+  → CBA_HQ_VERIFICATION (4 tasks: GM Planning, Safety, Finance, LRE)
+  → CBA_BOARD_ESCALATION (2 tasks: GM LRE, CMD)
+  → CBA_FINAL_APPROVAL (3 tasks: CMD, Area GM, GM LRE)
+  → AdministrativeApproved
+  → Section4Unit → Section4Area → Section4Hq
+  → Section7Unit → Section7Area → Section7Hq
+  → Section9Unit → Section9Area → Section9Hq
+  → Section11Unit → Section11Area → Section11Hq
+  → FinalApproved
 ```
+
+### Direct Purchase — `acq_mode_id = 6`
+
+```
+INITIATION (2 tasks: Land Clerk)
+  → DP_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
+  → DP_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
+  → DP_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
+  → DP_CMD_APPROVAL (1 task: GM LRE)
+  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+```
+
+### RFCTLARR Act 2013 — `acq_mode_id = 2`
+
+```
+INITIATION (2 tasks: Land Clerk)
+  → RFCTLARR_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
+  → RFCTLARR_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
+  → RFCTLARR_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
+  → RFCTLARR_CMD_APPROVAL (1 task: GM LRE)
+  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+```
+
+### Task Types
+
+| Type | Description | Blocking? |
+|------|-------------|-----------|
+| `CHECKLIST` | Checklist submission (e.g., CL-1.2 for DP) | Yes |
+| `DATA_ENTRY` | Plot schedule, cost calculation, adjacent mines | Yes |
+| `SIGNATURE` | Document signing (Form-VII, XVI, XXII) | Yes |
+| `REVIEW` | HQ parallel review (GM Planning/Safety/Finance) | Yes |
+| `APPROVAL` | CMD/Board approval (manual process) | Yes |
+| `MILESTONE` | Statutory gazette notifications | Yes |
+
+### Role-Based Task Assignment
+
+Tasks are assigned by `required_role` (exact match with DB `role.name`). The snapshot service classifies tasks as:
+- `ACTIONABLE_BY_ME` — current user's role matches the task's `required_role`
+- `WAITING_ON_ASSIGNEE` — another role needs to act
+
+The `nextSuggestedRecipient` field pre-populates the forwarding dialog with the next signatory's role and task.
 
 ### Form-VII Joint Reconciliation Signature Flow & Cross-Colliery Routing
 Form-VII requires a 12-signature joint reconciliation across colliery boundaries:

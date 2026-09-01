@@ -13,6 +13,7 @@
  */
 
 import { db } from '@/lib/db'
+import { EventBus } from '@/core/notifications/EventBus'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 
@@ -156,7 +157,7 @@ export class TaskWorkflowEngine {
       // 4. Bulk insert workflow_task rows
       const now = new Date()
       await db.workflow_task.createMany({
-        data: eligibleSteps.map((step, idx) => {
+        data: await Promise.all(eligibleSteps.map(async (step, idx) => {
           const requiredRole = (step.required_role || '').toLowerCase()
           // Normalize role strings: lowercase + strip spaces/hyphens/underscores
           const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '')
@@ -182,6 +183,14 @@ export class TaskWorkflowEngine {
               }
             }
           }
+          // Fallback: look up DB for any user with the required_role from model_has_role
+          if (!assignedUserId && step.required_role) {
+            const lookup = await db.model_has_role.findFirst({
+              where: { model_type: 'user', role: { name: { equals: step.required_role, mode: 'insensitive' } } },
+              include: { role: true },
+            });
+            if (lookup) assignedUserId = parseInt(lookup.model_id, 10);
+          }
           // Final fallback: first user in the list (legacy behavior)
           if (!assignedUserId && assignedUserIds.length > 0) {
             assignedUserId = assignedUserIds[0]
@@ -200,7 +209,7 @@ export class TaskWorkflowEngine {
             entry_ts: now,
             updt_ts: now,
           }
-        }),
+        })),
         skipDuplicates: true,
       })
 
@@ -248,6 +257,17 @@ export class TaskWorkflowEngine {
         message: payload.justification,
         metadataJson: { task_label: task.task_label, phase_code: task.phase_code },
       })
+
+      // Publish to outbox for SSE real-time refresh
+      // Resolve entity_id from process_instance for SSE matching
+      const pi = await db.process_instance.findUnique({ where: { id: task.process_instance_id }, select: { entity_id: true } });
+      await EventBus.publish({
+        event_name: 'WORKFLOW_UPDATED',
+        module: 'LAND_SCHEDULE',
+        entity_id: pi?.entity_id,
+        user_id: String(payload.completedBy),
+        data: { action: 'task_completed', task_id: task.id, task_label: task.task_label, phase: task.phase_code }
+      }).catch(() => {});
 
       return Ok(undefined)
     } catch (e: any) {

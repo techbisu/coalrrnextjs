@@ -3,6 +3,7 @@ import { authorizeModuleApi } from '@/core/authorization/middleware/authorize';
 import { ok, badRequest, serverError } from '@/app/api/_lib';
 import { normalizeModuleCode, MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 import { z } from 'zod';
+import { EventBus } from '@/core/notifications/EventBus';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
               taskLabel: 'Review & Sign Form - VII',
               assignedUserId: tUserId ? tUserId : 0,
               assignedRole: target_role,
-              isBlocking: true,
+              isBlocking: false,
               metadataJson: { template_code: 'FORM_VII' },
               actorUserId: Number(userId),
               actorRole: userRole,
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
             }
           }
 
+          await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE', entity_id: entityId, user_id: String(userId), data: { transition: 'intra_phase_forward', phase: instance.current_phase, comments } });
           return ok({ success: true, message: 'Proposal forwarded successfully (Intra-Phase)', toState: instance.current_phase });
        }
 
@@ -116,6 +118,8 @@ export async function POST(req: NextRequest) {
              const phases = [
               // DP / RFCTLARR flow
               'INITIATION',
+              'UNIT_VERIFICATION',
+              'CROSS_COLLIERY',
               'AREA_REVIEW',
               'HQ_REVIEW',
               'CMD_APPROVAL',
@@ -173,6 +177,7 @@ export async function POST(req: NextRequest) {
          return badRequest(result.error as string);
        }
 
+       await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE', entity_id: entityId, user_id: String(userId), data: { transition: 'forward', toPhase: realTargetPhase, comments } });
        return ok({ success: true, message: 'Workflow advanced successfully', toState: realTargetPhase });
     }
 
