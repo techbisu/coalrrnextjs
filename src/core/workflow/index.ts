@@ -1,53 +1,32 @@
 /**
- * Workflow Engine — barrel (COALRR spec §2.3).
+ * Workflow Engine — barrel (Task-Driven Architecture).
  *
- * Hybrid: explicit finite-state machine (legal transitions) + event pipeline
- * for side effects. Guards are referenced by both the workflow and the
- * validation layer (§1.3.3) — re-exported here for cross-layer reuse.
+ * The old FSM engine (guards, states, transitions) has been replaced by
+ * TaskWorkflowEngine, which orchestrates Tasks and Phases.
  */
-export { WorkflowEventCatalog, REVIEW_ROLE_FANOUT, getReviewRolesForState } from "./events";
-export type { WorkflowEventName } from "./events";
-export {
-  COMPENSATION_PAYROLL_ORDERED_STATES,
-  COMPENSATION_PAYROLL_STATES,
-} from "./states";
-export {
-  BaselineBreachedGuard,
-  ChecklistFullySatisfiedGuard,
-  ParallelReviewsCompletedGuard,
-  PlotNotAlreadyAcquiredGuard,
-  ThresholdMetGuard,
-  WithinProjectBaselineGuard,
-} from "./guards";
-export { WorkflowEngine } from "./engine";
-export { ProcessRegistry, processRegistry } from "./ProcessRegistry";
 
+// ─── Core Engine ─────────────────────────────────────────────────────────────
+export { TaskWorkflowEngine, taskWorkflowEngine } from './TaskWorkflowEngine'
+export type { AdHocTaskPayload, TransitionPhasePayload, CompleteTaskPayload, TaskType } from './TaskWorkflowEngine'
+
+// ─── Services ─────────────────────────────────────────────────────────────────
+export { ProcessInstanceService, processInstanceService } from './services/ProcessInstanceService'
+export type { ProcessContext } from './services/ProcessInstanceService'
+
+export { TimelineService, timelineService } from './services/TimelineService'
+export type { RecordTimelineEventDTO } from './services/TimelineService'
+
+export { ManualMilestoneService } from './services/ManualMilestoneService'
+export { WorkflowActionHistoryService } from './services/WorkflowActionHistoryService'
+export { StepTrackingService } from './services/StepTrackingService'
+export { AssignmentService } from './services/AssignmentService'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 export type {
   ActorRole,
-  AttemptTransitionResult,
-  GuardContext,
-  GuardResult,
   RecordType,
-  SideEffect,
-  Transition,
-  TransitionGuard,
-  WorkflowState,
-  WorkflowStateMeta,
-  ProcessContext,
+  TaskStatus,
+  TaskType as WorkflowTaskType,
   WorkflowTask,
-  WorkflowCycle,
-  WorkflowBranch,
-} from "./types";
-
-export type {
-  WorkflowSnapshot,
-  WorkflowContextReference,
-  WorkflowPendingAction,
-  WorkflowPendingActionType,
-  WorkflowAssignmentNode,
-  WorkflowActionItem,
-  WorkflowActionItemAttachment,
-  WorkflowTransitionOption,
-  CurrentUserCapabilities,
-} from "./types/snapshot.types";
-
+  TimelineEvent,
+} from './types'

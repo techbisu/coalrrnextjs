@@ -28,7 +28,7 @@ import { AcqLandScheduleFactAdapter } from '@/core/flags/adapters/AcqLandSchedul
 import { ProjectFactAdapter } from '@/core/flags/adapters/ProjectFactAdapter'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
 
-import { PrismaWorkflowStateRepository } from '@/infrastructure/persistence/repositories/PrismaWorkflowStateRepository'
+// Removed PrismaWorkflowStateRepository
 import { DocumentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 
 import { processRegistry } from '@/core/workflow/ProcessRegistry'
@@ -48,7 +48,7 @@ const globalForCoreDI = globalThis as unknown as {
   getChecklistStatusUseCase: GetChecklistStatusUseCase | undefined
   updateChecklistSubmissionUseCase: UpdateChecklistSubmissionUseCase | undefined
   manualMilestoneService: ManualMilestoneService | undefined
-  workflowStateRepository: PrismaWorkflowStateRepository | undefined
+  workflowStateRepository: any | undefined
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
 }
 
@@ -56,7 +56,7 @@ const nomineePoolRepository = new PrismaNomineePoolRepository()
 const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 const notificationStorage = new PrismaNotificationStorage()
-const workflowStateRepository = globalForCoreDI.workflowStateRepository ?? new PrismaWorkflowStateRepository()
+const workflowStateRepository = globalForCoreDI.workflowStateRepository ?? ({} as any)
 
 // Initialize Global Configs
 NotificationConfig.initialize(notificationStorage)

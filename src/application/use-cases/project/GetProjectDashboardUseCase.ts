@@ -116,11 +116,12 @@ export class GetProjectDashboardUseCase implements IUseCase<GetProjectDashboardR
         : (p.total_budget_ceiling || '0');
       const eclProjCd = p.eclProjCd ?? p._eclProjCd ?? p.mine_cd ?? '';
       const actualMineCd = p.id?.toString() || p.projCd || '';
+      const realMineCd = (d.mine_cds && d.mine_cds.length > 0) ? d.mine_cds[0] : (p.mine_cd || actualMineCd);
 
       return {
       id: actualMineCd,
       name: p.name || p.projNm || p._projNm || '',
-      mine_cd: actualMineCd,
+      mine_cd: realMineCd,
       mine_cds: d.mine_cds || [],
       ecl_proj_cd: eclProjCd,
       state_lgd: d.state_lgd,

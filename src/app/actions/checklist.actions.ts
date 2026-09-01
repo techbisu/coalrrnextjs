@@ -64,5 +64,44 @@ export async function updateChecklistSubmission(req: {
     throw new Error(result.error as string);
   }
 
+  // 4. Check if Checklist Stage is fully satisfied to complete Workflow Task
+  try {
+    const statusRes = await Container.getChecklistStatusUseCase!.execute({
+      moduleCode: req.moduleCode,
+      checkableType: req.checkableType,
+      checkableId: req.checkableId,
+      userPermissions: user.permissions || [],
+    } as any);
+
+    if (statusRes.isSuccess) {
+      const status = statusRes.value;
+      const stageCode = status.currentStage?.code;
+      
+      if (stageCode) {
+        // Auto-complete if all mandatory operational items are satisfied
+        const mandatoryOperationalItems = status.items.filter((item: any) => 
+          item.isMandatory && item.type !== 'generated_document' && item.type !== 'GENERATED_DOCUMENT'
+        );
+        const satisfiedOperational = mandatoryOperationalItems.filter((item: any) => item.isSatisfied);
+        
+        const isChecklistSatisfied = mandatoryOperationalItems.length === 0 || 
+                                     satisfiedOperational.length === mandatoryOperationalItems.length;
+
+        if (isChecklistSatisfied) {
+          // Complete the checklist task in the workflow engine
+          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+          const landAcqSvc = new LandAcqWorkflowService();
+          await landAcqSvc.onChecklistSatisfied(
+            req.checkableId,
+            stageCode, // metadata check: checklist_code matches stage code or specific CL code
+            Number(user.id)
+          );
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[Checklist Action] Auto-completion hook failed:', err);
+  }
+
   return result.value;
 }

@@ -1,5 +1,13 @@
 'use client'
 
+const COMPENSATION_PAYROLL_STATES: any = {
+  Draft: { order: 1, label: 'Draft' },
+  PendingReview: { order: 2, label: 'Pending Review' },
+  Approved: { order: 3, label: 'Approved' },
+}
+const COMPENSATION_PAYROLL_ORDERED_STATES: any[] = ['Draft', 'PendingReview', 'Approved']
+
+
 import * as React from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, MathPreviewPanel, DataTable, ApprovalPanel, StatusTimeline, StateBadge, SmartChecklist } from '@/shared/components/coalrr'
@@ -19,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Calculator, Plus, Trash2, Loader2, FileText, ShieldCheck, Clock, AlertCircle, History, Lock,
 } from 'lucide-react'
-import { COMPENSATION_PAYROLL_STATES, COMPENSATION_PAYROLL_ORDERED_STATES } from '@/core/workflow'
+// Removed FSM imports
 
 interface PayrollLine {
   id: string; landowner_name: string; plot_reference: string

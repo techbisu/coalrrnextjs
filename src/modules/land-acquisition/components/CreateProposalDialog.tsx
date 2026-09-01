@@ -27,6 +27,7 @@ interface ProjectListItem {
   name: string
   area_cd: string
   mine_cd: string
+  mine_cds?: string[]
   isLocked: boolean
   total_land_limit_acres: string
   is_combo_project?: boolean
@@ -80,10 +81,11 @@ export function CreateProposalDialog({
   React.useEffect(() => {
     if (!form.project_id) return
     const p = lockedProjects.find((pr) => pr.id === form.project_id)
-    if (p && !form.mine_cd) {
-      setForm((f) => ({ ...f, mine_cd: (p as any).mine_cd || '' }))
+    if (p) {
+      const targetMine = (p as any).mine_cds?.[0] || (p as any).mine_cd || (p as any).area_cd || ''
+      setForm((f) => ({ ...f, mine_cd: targetMine }))
     }
-  }, [form.project_id, lockedProjects, form.mine_cd])
+  }, [form.project_id, lockedProjects])
 
   React.useEffect(() => {
     async function fetchGeneratedRefNo() {
@@ -131,7 +133,7 @@ export function CreateProposalDialog({
         body: JSON.stringify({
           proposal_no: form.proposal_no || proposalConfig.fallbackProposalNoPrefix + Date.now(),
           proposal_dt: form.notification_date || new Date().toISOString(),
-          mine_cd: form.mine_cd || selectedProject?.mine_cd || proposalConfig.fallbackMineCode,
+          mine_cd: form.mine_cd || selectedProject?.mine_cds?.[0] || selectedProject?.mine_cd || selectedProject?.area_cd || proposalConfig.fallbackMineCode,
           area_cd: selectedProject?.area_cd || proposalConfig.fallbackAreaCode,
           proj_cd: form.project_id,
           acq_mode_id: form.proposal_type === 'DRAFT_PR_CHECKLIST_1_4' 
@@ -249,7 +251,16 @@ export function CreateProposalDialog({
                 <ProjectSelect
                   lockedOnly
                   value={form.project_id}
-                  onChange={(val) => setForm({ ...form, project_id: typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : '') })}
+                  onChange={(val, option) => {
+                    const selectedId = typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : '')
+                    const selectedData = Array.isArray(option) ? option[0]?.data : option?.data
+                    const selectedMine = selectedData?.mine_cds?.[0] || selectedData?.mine_cd || selectedData?.area_cd || ''
+                    setForm((f) => ({ 
+                      ...f, 
+                      project_id: selectedId,
+                      mine_cd: selectedMine
+                    }))
+                  }}
                   placeholder="Select the Approved Project "
                 />
                 )}

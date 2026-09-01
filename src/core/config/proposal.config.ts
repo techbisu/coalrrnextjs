@@ -42,6 +42,21 @@ export const proposalConfig = {
     criticalThresholdPercent: 100,
   },
 
+  /**
+   * Financial delegation limits for Board Approval auto-computation.
+   * If the estimated acquisition cost EXCEEDS the Area GM delegation limit,
+   * requires_board_approval is automatically set to true.
+   * All values are in INR Lakhs (₹ Lakhs).
+   *
+   * Source: ECL Standard Financial Delegation Rules
+   * - Area GM can approve up to ₹500 Lakhs without Board
+   * - CIL/Board approval required above ₹500 Lakhs
+   */
+  boardApprovalThresholds: {
+    // Area GM financial delegation limit in INR Lakhs
+    areaGmDelegationLimitLakhs: 500,
+  },
+
   // Rules for auto-setting optional plot fields based on State LGD and Primary Plot Type
   plotAutoSetRules: [
     {

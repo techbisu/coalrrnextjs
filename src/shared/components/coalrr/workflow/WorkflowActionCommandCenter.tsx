@@ -156,9 +156,14 @@ export function WorkflowActionCommandCenter({
       return
     }
 
-    if (transition.recipient?.required && !areaCd && targetMines.length === 0 && !targetUserId) {
-      setError('Please select a target destination (Area / Mine Office or Assigned User) before submitting.')
-      return
+    if (transition.recipient?.required) {
+      if (transition.recipient?.selectionType === 'USER' && !targetUserId) {
+        setError('Please select a target official / user before submitting.')
+        return
+      } else if (transition.recipient?.selectionType !== 'USER' && !areaCd && targetMines.length === 0 && !targetUserId) {
+        setError('Please select a target destination (Area / Mine Office or Assigned User) before submitting.')
+        return
+      }
     }
 
     if (transition.supportingDocument?.required && !file) {
@@ -317,44 +322,46 @@ export function WorkflowActionCommandCenter({
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {transition.recipient?.selectionType === 'USER' ? (
+                      /* MACRO-PHASE FORWARDING: Show user picker only (skip area/mine selects) */
                       <div>
-                        <Label className="text-[11px] text-muted-foreground block mb-1">Area Office</Label>
-                        <AreaSelect
-                          value={areaCd}
-                          onChange={handleAreaChange}
-                          placeholder="Select Target Area..."
-                          className="bg-white dark:bg-slate-950 text-xs"
-                        />
-                      </div>
-
-                      <div>
-                        <Label className="text-[11px] text-muted-foreground block mb-1">Mine / Colliery Office</Label>
-                        <MineSelect
-                          areaCd={areaCd}
-                          value={targetMines.length === 1 ? targetMines[0] : targetMines}
-                          onChange={handleMineChange}
-                          disabled={!areaCd}
-                          placeholder={transition.routingType === 'MULTI_TARGET' ? "Select Target Mines..." : "Select Target Mine..."}
-                          className="bg-white dark:bg-slate-950 text-xs"
-                          isMulti={transition.routingType === 'MULTI_TARGET'}
-                        />
-                      </div>
-                    </div>
-
-                    {transition.recipient?.selectionType === 'USER' && (
-                      <div>
-                        <Label className="text-[11px] text-muted-foreground block mb-1">Assigned Official / User</Label>
+                        <Label className="text-[11px] text-muted-foreground block mb-1">Assign To (Next Stage)</Label>
                         <UserSelect
-                          areaCd={areaCd}
-                          mineCd={targetMines[0]}
-                          ignoreScope={!areaCd && targetMines.length === 0}
+                          ignoreScope={true}
                           value={targetUserId}
                           onChange={(val) => setTargetUserId(typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : undefined))}
-                          placeholder="Select Target Official / User..."
+                          placeholder="Select the official who should handle the next stage..."
                           className="bg-white dark:bg-slate-950 text-xs"
                         />
                       </div>
+                    ) : (
+                      /* CROSS-COLLIERY / AREA ROUTING: Show area/mine selects */
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-[11px] text-muted-foreground block mb-1">Area Office</Label>
+                            <AreaSelect
+                              value={areaCd}
+                              onChange={handleAreaChange}
+                              placeholder="Select Target Area..."
+                              className="bg-white dark:bg-slate-950 text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <Label className="text-[11px] text-muted-foreground block mb-1">Mine / Colliery Office</Label>
+                            <MineSelect
+                              areaCd={areaCd}
+                              value={targetMines.length === 1 ? targetMines[0] : targetMines}
+                              onChange={handleMineChange}
+                              disabled={!areaCd}
+                              placeholder={transition.routingType === 'MULTI_TARGET' ? "Select Target Mines..." : "Select Target Mine..."}
+                              className="bg-white dark:bg-slate-950 text-xs"
+                              isMulti={transition.routingType === 'MULTI_TARGET'}
+                            />
+                          </div>
+                        </div>
+                      </>
                     )}
                   </>
                 )}

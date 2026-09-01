@@ -1524,27 +1524,6 @@ model proposal_snapshot {
   @@schema("public")
 }
 
-model workflow_states {
-  state_id      String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  workflow_code String   @db.VarChar(60)
-  state_code    String   @db.VarChar(60)
-  label         String   @db.VarChar(120)
-  description   String?
-  color         String?  @db.VarChar(120)
-  icon          String?  @db.VarChar(60)
-  step_order    Decimal  @default(1.00) @db.Decimal(5, 2)
-  is_terminal   Boolean  @default(false)
-  is_active     Boolean  @default(true)
-  entry_ts      DateTime @default(now()) @db.Timestamptz(6)
-  updt_ts       DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  entry_by      String?  @default("system") @db.VarChar(64)
-  updt_by       String?  @default("system") @db.VarChar(64)
-
-  @@unique([workflow_code, state_code], map: "uq_workflow_state")
-  @@index([workflow_code, step_order], map: "idx_wfs_code_order")
-  @@schema("public")
-}
-
 model workflow_action_history {
   wah_id                 String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
   entity_type            String   @db.VarChar(64)
@@ -1712,7 +1691,7 @@ model process_instance {
   process_definition_id String                  @db.Uuid
   entity_type           String                  @db.VarChar(64)
   entity_id             String                  @db.VarChar(64)
-  current_state         String                  @db.VarChar(60)
+  current_phase         String                  @db.VarChar(60)
   status                String                  @default("ACTIVE") @db.VarChar(20)
   business_context      Json                    @default("{}")
   started_at            DateTime                @default(now()) @db.Timestamptz(6)
@@ -1725,8 +1704,6 @@ model process_instance {
   process_definition    process_definition      @relation(fields: [process_definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   process_step_tracking process_step_tracking[]
   timeline_event        timeline_event[]
-  workflow_branch       workflow_branch[]
-  workflow_cycle        workflow_cycle[]
   workflow_task         workflow_task[]
 
   @@unique([entity_type, entity_id])
@@ -1741,11 +1718,9 @@ model timeline_event {
   event_category      String           @db.VarChar(40)
   actor_user_id       Int?
   actor_role          String?          @db.VarChar(60)
-  from_state          String?          @db.VarChar(60)
-  to_state            String?          @db.VarChar(60)
+  from_phase          String?          @db.VarChar(60)
+  to_phase            String?          @db.VarChar(60)
   task_id             String?          @db.Uuid
-  branch_id           String?          @db.Uuid
-  cycle_id            String?          @db.Uuid
   document_id         String?          @db.VarChar(64)
   milestone_id        String?          @db.Uuid
   target_user_id      Int?
@@ -1763,87 +1738,23 @@ model timeline_event {
   @@schema("public")
 }
 
-model workflow_branch {
-  id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_instance_id String           @db.Uuid
-  workflow_cycle_id   String?          @db.Uuid
-  branch_key          String           @db.VarChar(80)
-  branch_type         String           @db.VarChar(40)
-  target_entity_type  String?          @db.VarChar(64)
-  target_entity_id    String?          @db.VarChar(64)
-  status              String           @default("ACTIVE") @db.VarChar(20)
-  is_required         Boolean          @default(true)
-  execution_mode      String           @default("PARALLEL") @db.VarChar(20)
-  started_at          DateTime         @default(now()) @db.Timestamptz(6)
-  completed_at        DateTime?        @db.Timestamptz(6)
-  entry_by            String?          @default("system") @db.VarChar(64)
-  entry_ts            DateTime?        @default(now()) @db.Timestamptz(6)
-  updt_by             String?          @db.VarChar(64)
-  updt_ts             DateTime?        @default(now()) @db.Timestamptz(6)
-  process_instance    process_instance @relation(fields: [process_instance_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  workflow_cycle      workflow_cycle?  @relation(fields: [workflow_cycle_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@index([process_instance_id, status], map: "idx_wb_instance")
-  @@schema("public")
-}
-
-model workflow_cycle {
-  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_instance_id String            @db.Uuid
-  cycle_no            Int               @default(1)
-  state_code          String            @db.VarChar(60)
-  cycle_type          String            @default("NORMAL") @db.VarChar(30)
-  parent_cycle_id     String?           @db.Uuid
-  return_reason       String?
-  status              String            @default("ACTIVE") @db.VarChar(20)
-  started_at          DateTime          @default(now()) @db.Timestamptz(6)
-  completed_at        DateTime?         @db.Timestamptz(6)
-  entry_by            String?           @default("system") @db.VarChar(64)
-  entry_ts            DateTime?         @default(now()) @db.Timestamptz(6)
-  updt_by             String?           @db.VarChar(64)
-  updt_ts             DateTime?         @default(now()) @db.Timestamptz(6)
-  workflow_branch     workflow_branch[]
-  process_instance    process_instance  @relation(fields: [process_instance_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@schema("public")
-}
-
-model workflow_reaction {
-  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  module_code    String      @db.VarChar(60)
-  process_code   String      @db.VarChar(80)
-  trigger_event  String      @db.VarChar(80)
-  condition_json Json        @default("{}")
-  rule_type      String      @default("TRIGGER") @db.VarChar(20)
-  action_code    String      @db.VarChar(80)
-  workflow_state String?     @db.VarChar(60)
-  priority       Int         @default(0)
-  is_active      Boolean     @default(true)
-  entry_ts       DateTime    @default(now()) @db.Timestamptz(6)
-  entry_by       String?     @default("system") @db.VarChar(64)
-  updt_by        String?     @db.VarChar(64)
-  updt_ts        DateTime?   @default(now()) @db.Timestamptz(6)
-  app_modules    app_modules @relation(fields: [module_code], references: [module_code], onUpdate: NoAction, map: "fk_workflow_reaction_module")
-
-  @@index([trigger_event, is_active], map: "idx_wr_event")
-  @@schema("public")
-}
-
 model workflow_task {
   id                  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   process_instance_id String           @db.Uuid
-  workflow_cycle_id   String?          @db.Uuid
-  workflow_branch_id  String?          @db.Uuid
-  state_code          String           @db.VarChar(60)
+  phase_code          String           @db.VarChar(80)
   task_type           String           @default("REVIEW") @db.VarChar(40)
+  task_label          String           @db.VarChar(150)
   assigned_user_id    Int?
   assigned_role       String?          @db.VarChar(60)
   assignment_scope    Json?
+  is_blocking         Boolean          @default(true)
   status              String           @default("PENDING") @db.VarChar(20)
+  metadata_json       Json?
   due_at              DateTime?        @db.Timestamptz(6)
   started_at          DateTime?        @db.Timestamptz(6)
   completed_at        DateTime?        @db.Timestamptz(6)
   completed_by        Int?
+  justification       String?
   entry_ts            DateTime         @default(now()) @db.Timestamptz(6)
   updt_ts             DateTime         @default(now()) @db.Timestamptz(6)
   entry_by            String?          @default("system") @db.VarChar(64)
@@ -1851,6 +1762,8 @@ model workflow_task {
   process_instance    process_instance @relation(fields: [process_instance_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([process_instance_id, status], map: "idx_wt_instance")
+  @@index([assigned_user_id, status], map: "idx_wt_user_status")
+  @@index([phase_code, status], map: "idx_wt_phase_status")
   @@schema("public")
 }
 
@@ -1866,7 +1779,6 @@ model app_modules {
   checklist_requirement_rule checklist_requirement_rule[]
   milestone_definition       milestone_definition[]
   process_definition         process_definition[]
-  workflow_reaction          workflow_reaction[]
 
   @@schema("master")
 }
@@ -1878,6 +1790,8 @@ model process_step_definition {
   step_label         String             @db.VarChar(150)
   step_order         Int                @default(0)
   required_role      String             @db.VarChar(60)
+  task_type          String             @default("REVIEW") @db.VarChar(40)
+  metadata_json      Json?
   show_if            Json?
   is_mandatory       Boolean            @default(true)
   entry_by           String?            @default("system") @db.VarChar(64)

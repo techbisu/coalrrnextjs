@@ -57,8 +57,12 @@ export async function GET(req: NextRequest) {
 
             controller.enqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
           } else {
-            // Keepalive ping
-            controller.enqueue(encoder.encode(`: ping\n\n`));
+            // Keepalive ping (guard against closed stream)
+            try {
+              controller.enqueue(encoder.encode(`: ping\n\n`));
+            } catch (_) {
+              clearInterval(interval);
+            }
           }
         } catch (error) {
           console.error('[WorkflowRealtimeSSE] Polling error:', error);

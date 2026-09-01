@@ -60,6 +60,6 @@ scratch/
 *.sql
 !prisma/migrations/**/*.sql
 !db/**/*.sql
-db/dump_*.sql
+db/dump*.sql
 db/*.txt
 *.truth

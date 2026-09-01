@@ -158,13 +158,35 @@ export class DocumentSignatureRequirementResolver {
       return { permission: rule.sig_permission, applied: isApplied }
     })
 
-    // Determine current-stage-required rules:
-    // A rule is required for the current stage if:
-    //  1. Its workflow_state matches the current state (case-insensitive), OR
-    //  2. Its workflow_state is null (universal rule — required in all states)
+    // Map ProposalState values and process phase codes interchangeably
+    // This resolves any misalignment between domain model states and workflow engine phases,
+    // and naturally handles trailing whitespace in the database rules.
+    const STATE_ALIASES: Record<string, string[]> = {
+      'drafting': ['drafting', 'cba_preparation', 'dp_preparation'],
+      'cba_preparation': ['drafting', 'cba_preparation'],
+      'dp_preparation': ['drafting', 'dp_preparation'],
+      
+      'unitsubmitted': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      'cba_unit_verification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      'unitverification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      
+      'crosscollieryverification': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
+      'cba_cross_colliery': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
+      
+      'areavetting': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
+      'cba_area_verification': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
+      
+      'limitbreached': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
+      'cba_board_escalation': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached']
+    }
+
+    const currentLower = currentState.trim().toLowerCase()
+    const allowedStates = STATE_ALIASES[currentLower] || [currentLower]
+
     const currentStageRequiredRules = allRules.filter(rule => {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
-      return rule.workflow_state.toLowerCase() === currentState.toLowerCase()
+      const ruleLower = rule.workflow_state.trim().toLowerCase()
+      return allowedStates.includes(ruleLower)
     })
 
     const completedCount = currentStageRequiredRules.filter(rule => {

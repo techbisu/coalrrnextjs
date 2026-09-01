@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
       proposal_title: data.proposal_title,
       description: data.description,
       area_office: data.area_office,
+      colliery_code: data.mine_cd || (data as any).colliery_code,
       adjacent_collieries: Array.isArray(data.adjacent_collieries)
         ? data.adjacent_collieries
         : data.adjacent_colliery

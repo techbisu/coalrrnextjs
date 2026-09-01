@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeModuleApi } from '@/core/authorization/middleware/authorize';
 import { ok, badRequest, serverError } from '@/app/api/_lib';
-import { workflowEngineServer } from '@/core/workflow/WorkflowEngineServer';
-import { workflowActionHistoryService } from '@/core/workflow/services/WorkflowActionHistoryService';
-import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry';
 import { normalizeModuleCode, MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
-import { acqProposalRepository } from '@/infrastructure/di/Container';
-import { ProposalState } from '@/domain/entities/proposal';
-import { EventBus } from '@/core/notifications/EventBus';
 import { z } from 'zod';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
   entityType: z.string().min(1),
   entityId: z.string().min(1),
-  transition: z.string().min(1),
+  transition: z.string().min(1), // Target Phase code
   role: z.string().optional(),
   comments: z.string().optional(),
   area_cd: z.string().optional(),
@@ -38,148 +32,154 @@ export async function POST(req: NextRequest) {
       moduleCode,
       entityType,
       entityId,
-      transition: transitionName,
+      transition: targetPhase, // For the new engine, this is the target phase
       role: providedRole,
       comments,
-      area_cd,
-      mine_cd,
-      unit_cd,
       target_user_id,
-      recommendations,
+      target_role,
     } = parsed.data;
 
-    // 1. Mandatory Authorization Check (Generic Module-Scoped)
-    const auth = await authorizeModuleApi(moduleCode, 'transition');
+    const normalizedModule = normalizeModuleCode(moduleCode);
+    const auth = await authorizeModuleApi(normalizedModule, 'transition');
     if ('error' in auth) {
       return NextResponse.json({ error: auth.error }, { status: 403 });
     }
 
-    const authUser = auth.user;
-    const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
+    const userId = auth.user.id;
+    const userRole = providedRole || auth.user.roles?.[0] || 'unit_office';
 
-    // Collect all candidate role strings for the logged-in user
-    const userRoleCandidates = [
-      ...(authUser.roles || []),
-      ...(authUser.designation ? [authUser.designation] : []),
-      ...(providedRole && providedRole !== 'unit_office' ? [providedRole] : [])
-    ];
+    if (normalizedModule === MODULE_CODES.LAND_SCHEDULE) {
+       const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+       const landAcqSvc = new LandAcqWorkflowService();
 
-    // Find any candidate role matching workflow role requirements (e.g. area_office, gm_lre, board, etc.)
-    const matchingRole = userRoleCandidates.find((r) =>
-      RoleHierarchyResolver.matches(r, 'area_office') ||
-      RoleHierarchyResolver.matches(r, 'gm_lre') ||
-      RoleHierarchyResolver.matches(r, 'gm_planning') ||
-      RoleHierarchyResolver.matches(r, 'gm_finance') ||
-      RoleHierarchyResolver.matches(r, 'board')
-    );
+       let assignedUserIds: number[] = [];
+       if (target_user_id) {
+          assignedUserIds = [parseInt(target_user_id, 10)];
+       }
 
-    const actorRole = matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
-
-    // 2. Resolve current status for entity
-    const targetStatus = await workflowTargetResolverRegistry.resolveStatus(
-      moduleCode,
-      entityType,
-      entityId
-    );
-
-    const currentState = targetStatus?.currentStateCode || 'Drafting';
-    const workflowCode = targetStatus?.workflowCode || moduleCode;
-
-    const isIntraStageHandover =
-      transitionName === 'handover_for_signature' ||
-      transitionName === 'forward_for_signature' ||
-      transitionName === 'notify_signatory' ||
-      transitionName.startsWith('handover');
-
-    let newStateStr = currentState;
-
-    if (!isIntraStageHandover) {
-      // 3. Attempt state machine transition
-      const transitionResult = await workflowEngineServer.attemptTransitionAsync(
-        {
-          recordId: entityId,
-          recordType: normalizeModuleCode(moduleCode),
-          entityType,
-          workflowCode,
-          actorRole,
-          currentState: currentState as any,
-          userId: authUser.id,
-        },
-        transitionName,
-        {
-          area_cd,
-          mine_cd,
-          unit_cd,
-          target_user_id,
-        }
-      );
-
-      if (!transitionResult.ok) {
-        return badRequest(transitionResult.reason || 'Workflow transition blocked by rules/guards');
-      }
-
-      newStateStr = transitionResult.newState!;
-
-      // 4. Update domain entity if land acquisition module
-      if (
-        normalizeModuleCode(moduleCode) === MODULE_CODES.LAND_SCHEDULE ||
-        entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
-      ) {
-        const proposal = await acqProposalRepository.findById(entityId);
-        if (proposal) {
-          if (parsed.data.target_mines || area_cd) {
-            proposal.update({
-              adjacentCollieries: parsed.data.target_mines,
-              areaOffice: area_cd,
-            });
+       if (targetPhase === 'intra_phase_forward' || targetPhase === 'forward_for_signature') {
+          // INTRA-PHASE ROUTING: Keep same phase, assign next person dynamically.
+          if (!target_role && assignedUserIds.length === 0) {
+            return badRequest('Target role or user is required for intra-phase forwarding.');
           }
-          const newProposalState = ProposalState.fromString(newStateStr);
-          proposal.transitionTo(newProposalState, String(authUser.id), comments);
-          await acqProposalRepository.save(proposal);
 
-          // Drain and publish Domain Events (CRITICAL FIX FOR STATE REACTIVITY)
-          const domainEvents = proposal.clearDomainEvents();
-          for (const event of domainEvents) {
-            await EventBus.publish({
-              event_name: event.event_type,
-              module: 'land-acquisition',
-              user_id: String(authUser.id),
-              data: {
-                ...((event as any).toPayload ? (event as any).toPayload() : (event as any).payload || {}),
-                proposal_id: (proposal.id as any)?.value || String(proposal.id)
-              }
+          const { db } = await import('@/lib/db');
+          const instance = await db.process_instance.findFirst({
+            where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' }
+          });
+          if (!instance) return badRequest('Active instance not found');
+
+          // Spawn ad-hoc signature tasks — but skip if a matching task already exists
+          const targetUserList = assignedUserIds.length > 0 ? assignedUserIds : [null];
+          
+          // Check for existing PENDING tasks with same assigned_role in current phase
+          const existingTasks = await db.workflow_task.findMany({
+            where: { process_instance_id: instance.id, status: 'PENDING', phase_code: instance.current_phase },
+            select: { assigned_role: true, task_type: true }
+          });
+          
+          for (const tUserId of targetUserList) {
+            // Skip if a task for this role already exists
+            if (target_role && existingTasks.some(t => t.assigned_role === target_role && t.task_type === 'SIGNATURE')) {
+              continue;
+            }
+            const spawnResult = await landAcqSvc.spawnAdHocTask(entityId, {
+              phaseCode: instance.current_phase,
+              taskType: 'SIGNATURE',
+              taskLabel: 'Review & Sign Form - VII',
+              assignedUserId: tUserId ? tUserId : 0,
+              assignedRole: target_role,
+              isBlocking: true,
+              metadataJson: { template_code: 'FORM_VII' },
+              actorUserId: Number(userId),
+              actorRole: userRole,
             });
+
+            if (!spawnResult.isSuccess) {
+              return badRequest(spawnResult.error as string);
+            }
           }
-        }
-      }
+
+          return ok({ success: true, message: 'Proposal forwarded successfully (Intra-Phase)', toState: instance.current_phase });
+       }
+
+       // MACRO-PHASE ROUTING
+       let realTargetPhase = targetPhase;
+       if (targetPhase === 'forward') {
+          // Find current phase and next phase
+          const { db } = await import('@/lib/db');
+          const instance = await db.process_instance.findFirst({
+            where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' }
+          });
+          if (instance) {
+            const currentPhase = instance.current_phase;
+             const phases = [
+              // DP / RFCTLARR flow
+              'INITIATION',
+              'AREA_REVIEW',
+              'HQ_REVIEW',
+              'CMD_APPROVAL',
+
+              // CBA flow
+              'CBA_PREPARATION', 
+              'CBA_UNIT_VERIFICATION', 
+              'CBA_CROSS_COLLIERY', 
+              'CBA_AREA_VERIFICATION',
+              'CBA_HQ_VERIFICATION',
+              'CBA_BOARD_ESCALATION',
+              'CBA_FINAL_APPROVAL',
+              'AdministrativeApproved', // Gateway state to Section 4
+
+              // Section 4 Loop
+              'Section4Unit',
+              'Section4Area',
+              'Section4Hq',
+
+              // Section 7 Loop
+              'Section7Unit',
+              'Section7Area',
+              'Section7Hq',
+
+              // Section 9 Loop
+              'Section9Unit',
+              'Section9Area',
+              'Section9Hq',
+
+              // Section 11 Loop
+              'Section11Unit',
+              'Section11Area',
+              'Section11Hq',
+
+              'PendingFinalApproval',
+              'FinalApproved'
+            ];
+            const idx = phases.indexOf(currentPhase);
+            if (idx >= 0 && idx < phases.length - 1) {
+              realTargetPhase = phases[idx + 1];
+            }
+          }
+       }
+
+       const result = await landAcqSvc.forwardToPhase(
+         entityId,
+         realTargetPhase,
+         assignedUserIds,
+         Number(userId),
+         userRole,
+         comments
+       );
+
+       if (!result.isSuccess) {
+         return badRequest(result.error as string);
+       }
+
+       return ok({ success: true, message: 'Workflow advanced successfully', toState: realTargetPhase });
     }
 
-    // 5. Record Audit Action in Workflow Action History
-    const { target_role } = parsed.data;
-    const recipientLabel = target_role || (mine_cd ? `Mine: ${mine_cd}` : area_cd ? `Area: ${area_cd}` : undefined);
-    await workflowActionHistoryService.recordAction({
-      moduleCode: normalizeModuleCode(moduleCode),
-      entityType,
-      entityId,
-      action: transitionName,
-      fromState: currentState,
-      toState: newStateStr,
-      userId: authUser.id ? Number(authUser.id) : undefined,
-      userEmail: authUser.email || undefined,
-      targetRecipientLabel: recipientLabel,
-      comments: comments || undefined,
-      recommendations: recommendations && recommendations.length > 0 ? recommendations : undefined,
-    });
-
-    return ok({
-      success: true,
-      fromState: currentState,
-      toState: newStateStr,
-      transition: transitionName,
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (err: any) {
-    console.error('[WorkflowTransitionAPI] Error executing transition:', err);
-    return serverError('Failed to execute workflow transition', err.message);
+    // Default fallback
+    return badRequest(`No workflow service registered for module ${normalizedModule}`);
+  } catch (e: any) {
+    console.error('Workflow transition error:', e);
+    return serverError('Failed to transition workflow', e.message);
   }
 }

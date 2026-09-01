@@ -59,46 +59,42 @@ export class ConfigCacheService {
   static async getWorkflowTransitions(workflowCode: string) {
     const cacheKey = `config:workflow_transitions:${workflowCode}`
     return this.fetchWithCache(cacheKey, async () => {
-      let rows = await (db as any).workflow_transitions.findMany({
-        where: { workflow_code: workflowCode, is_active: true },
-        orderBy: { sort_order: 'asc' },
-      })
-
-      // Mode fallback: if mode-specific code returns no rows, fall back to base
-      if (rows.length === 0 && workflowCode.includes('_')) {
-        const baseCode = workflowCode.substring(0, workflowCode.indexOf('_'))
-        rows = await (db as any).workflow_transitions.findMany({
-          where: { workflow_code: baseCode, is_active: true },
-          orderBy: { sort_order: 'asc' },
-        })
-      }
-
-      return rows
+      // Legacy workflow_transitions table was dropped in database restructuring.
+      // Transitions are now managed dynamically by process step definitions and workflow tasks.
+      return []
     })
   }
 
   /**
    * Retrieve cached workflow states by workflow code.
-   * Returns ordered state metadata (label, color, icon, step_order, is_terminal).
+   * Returns ordered state metadata (label, color, icon, step_order, is_terminal) derived from process_step_group.
    */
   static async getWorkflowStates(workflowCode: string) {
     const cacheKey = `config:workflow_states:${workflowCode}`
     return this.fetchWithCache(cacheKey, async () => {
-      let rows = await (db as any).workflow_states.findMany({
-        where: { workflow_code: workflowCode, is_active: true },
-        orderBy: { step_order: 'asc' },
+      let groups = await db.process_step_group.findMany({
+        where: { process_code: workflowCode, is_active: true },
+        orderBy: { display_order: 'asc' },
       })
 
       // Fallback: if mode-specific code returns no rows, try base code
-      if (rows.length === 0 && workflowCode.includes('_')) {
+      if (groups.length === 0 && workflowCode.includes('_')) {
         const baseCode = workflowCode.substring(0, workflowCode.indexOf('_'))
-        rows = await (db as any).workflow_states.findMany({
-          where: { workflow_code: baseCode, is_active: true },
-          orderBy: { step_order: 'asc' },
+        groups = await db.process_step_group.findMany({
+          where: { process_code: baseCode, is_active: true },
+          orderBy: { display_order: 'asc' },
         })
       }
 
-      return rows
+      return groups.map((g) => ({
+        state_code: g.group_code,
+        label: g.group_label,
+        description: g.description ?? null,
+        color: null,
+        icon: null,
+        step_order: g.display_order,
+        is_terminal: false,
+      }))
     })
   }
 

@@ -40,7 +40,7 @@ export async function GET(
       entityType,
       entityId,
       {
-        userId,
+        userId: userId ? Number(userId) : undefined,
         userName,
         userEmail,
         role: userRole,

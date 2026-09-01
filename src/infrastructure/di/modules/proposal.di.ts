@@ -44,7 +44,7 @@ const projectRepository = new PrismaProjectRepository()
 const projectLimitService = new ProjectLimitService()
 
 import { processRegistry } from '@/core/workflow/ProcessRegistry'
-import { GUARD_REGISTRY } from '@/core/workflow/guards'
+// Removed guards
 
 // Checklist dependencies for SubmitProposalUseCase gate
 const proposalChecklistRegistry = new ChecklistContextRegistry()
@@ -99,7 +99,7 @@ processRegistry.register({
   processCode: MODULE_CODES.LAND_SCHEDULE,
   name: 'Land Acquisition Proposal Process',
   checklistResolver: new ProposalChecklistResolver(acqProposalRepository),
-  guards: GUARD_REGISTRY,
+  guards: {} as any,
   defaultWorkflowCode: MODULE_CODES.COMPENSATION_PAYROLL,
 })
 

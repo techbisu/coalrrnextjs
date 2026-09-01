@@ -9,6 +9,7 @@ export const CreateProposalSchema = z.object({
   description: z.string().optional(),
   area_office: z.string().optional(),
   mine_cd: z.string().optional(),
+  colliery_code: z.string().optional(),
   adjacent_colliery: z.string().optional(),
   adjacent_collieries: z.array(z.string()).optional(),
   notification_date: z.string().optional(),

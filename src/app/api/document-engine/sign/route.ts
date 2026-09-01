@@ -120,6 +120,85 @@ export async function POST(req: NextRequest) {
     // Queue background generation job via JobDispatcherService
     try {
       await Container.jobDispatcher.dispatch('generateDocument', { instanceId })
+
+      // AUTO-COMPLETE WORKFLOW TASK (Task-Driven Engine)
+      // NOTE: entityType is optional — we look up the process_instance via entity_id only.
+      // This works even when the client (DocumentWorkspaceModal) doesn't pass entityType.
+      if (instance.application_id) {
+        const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine');
+        const { db } = await import('@/lib/db');
+        const taskWorkflowEngine = new TaskWorkflowEngine();
+
+        // Look up the active process_instance using only entity_id — no entity_type filter needed
+        const processInstance = await db.process_instance.findFirst({
+          where: { entity_id: instance.application_id, status: 'ACTIVE' }
+        });
+
+        if (processInstance) {
+          // Find pending DOCUMENT_SIGNATURE task with matching template_code
+          const pendingTasks = await db.workflow_task.findMany({
+            where: {
+              process_instance_id: processInstance.id,
+              status: 'PENDING',
+              OR: [
+                { task_type: 'SIGNATURE' },
+                { task_type: 'DOCUMENT_SIGNATURE' }
+              ]
+            }
+          });
+          
+          const matchingTask = pendingTasks.find(t => {
+            const meta = t.metadata_json as any;
+            if (!meta || meta.template_code !== instance.template_code) return false;
+            
+            // If explicitly assigned to a user, it must match the signing user
+            if (t.assigned_user_id) {
+              return t.assigned_user_id === Number(auth.user.id);
+            }
+            
+            // If assigned to a role, use normalized string comparison with alias mapping
+            if (t.assigned_role) {
+              const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '');
+              const taskRole = norm(t.assigned_role);
+              // Check if any of the user's RBAC roles match the task's required_role
+              const roleAliases: Record<string, string[]> = {
+                'collierymanager': ['collierymanager', 'projectmanager'],
+                'projectmanager': ['collierymanager', 'projectmanager'],
+                'projectagent': ['projectagent', 'collieryagent'],
+                'collieryagent': ['projectagent', 'collieryagent'],
+                'arealandofficer': ['arealandofficer', 'areaofficer'],
+                'areaofficer': ['arealandofficer', 'areaofficer'],
+                'areageneralmanager': ['areagm', 'areageneralmanager'],
+                'areagm': ['areagm', 'areageneralmanager'],
+                'landclerk': ['landclerk'],
+                'surveyor': ['surveyor', 'unitofficer'],
+                'unitofficer': ['surveyor', 'unitofficer'],
+                'arealandcellmember': ['arealandcellmember'],
+                'unitoffice': ['collierymanager', 'projectmanager', 'projectagent', 'collieryagent', 'surveyor', 'landclerk', 'unitofficer'],
+                'areaoffice': ['arealandofficer', 'areaofficer', 'areagm', 'areageneralmanager', 'arealandcellmember'],
+              };
+              // Check if any user role matches the task's required_role
+              for (const ur of userRoles) {
+                const userNorm = norm(ur);
+                const aliases = roleAliases[userNorm] || [userNorm];
+                if (aliases.includes(taskRole)) return true;
+              }
+              return false;
+            }
+            
+            return true;
+          });
+
+          if (matchingTask) {
+            await taskWorkflowEngine.completeTask({
+              taskId: matchingTask.id,
+              completedBy: Number(auth.user.id),
+              justification: `${instance.template_code || 'Document'} digitally signed by ${userName}`
+            });
+          }
+        }
+      }
+
     } catch (dispatchErr: any) {
       console.error(`[POST /api/document-engine/sign] Dispatch failed for ${instanceId}:`, dispatchErr)
       await Container.documentInstanceRepository.update(instanceId, { status: 'DRAFT' } as any)

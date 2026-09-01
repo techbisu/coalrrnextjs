@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { Result, Ok, Fail } from '@/core';
 import { IWorkflowReactionService, WorkflowReactionRule } from '../interfaces/IWorkflowReaction';
-import { workflowEngineServer } from '../WorkflowEngineServer';
+// Removed workflowEngineServer import
 
 export class WorkflowReactionService implements IWorkflowReactionService {
   async findReactions(triggerEvent: string, context: Record<string, unknown> = {}): Promise<WorkflowReactionRule[]> {
@@ -42,17 +42,8 @@ export class WorkflowReactionService implements IWorkflowReactionService {
 
       for (const rule of matchingRules) {
         if (rule.ruleType === 'TRIGGER' && rule.actionCode) {
-          // Attempt automatic state transition via WorkflowEngineServer
-          await workflowEngineServer.attemptTransitionAsync(
-            {
-              recordId: eventPayload.entityId,
-              recordType: eventPayload.entityType,
-              actorRole: 'system',
-              currentState: eventPayload.currentState ?? 'Drafting',
-              data: eventPayload.data,
-            },
-            rule.actionCode
-          );
+          // Attempt automatic state transition via new engine (To be implemented if needed)
+          console.warn(`[WorkflowReactionService] Automatic transition for ${rule.actionCode} is disabled in the new Task-Driven engine.`);
         }
       }
     } catch (e) {

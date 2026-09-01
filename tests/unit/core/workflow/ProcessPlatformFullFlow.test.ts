@@ -7,7 +7,6 @@ import { workflowReactionService } from '@/core/workflow/services/WorkflowReacti
 import { timelineService } from '@/core/workflow/services/TimelineService';
 import { documentVersionService } from '@/modules/document-engine/application/DocumentVersionService';
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService';
-import { ChecklistContextFreshnessGuard } from '@/core/workflow/guards';
 
 // Mock database calls for fast in-memory unit testing
 vi.mock('@/lib/db', () => {
@@ -82,7 +81,7 @@ vi.mock('@/lib/db', () => {
       timeline_event: {
         create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'te-1', ...data })),
         findMany: vi.fn().mockResolvedValue([
-          { id: 'te-1', event_type: 'WORKFLOW_TRANSITION', event_category: 'WORKFLOW', from_state: 'Drafting', to_state: 'UnitSubmitted' }
+          { id: 'te-1', event_type: 'WORKFLOW_TRANSITION', event_category: 'WORKFLOW', from_phase: 'Drafting', to_phase: 'UnitSubmitted' }
         ]),
       },
       document_version: {
@@ -121,7 +120,7 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
     expect(proc?.moduleCode).toBe('LAND_SCHEDULE');
   });
 
-  it('2. Initializes ProcessInstance and updates states', async () => {
+  it('2. Initializes ProcessInstance', async () => {
     const res = await processInstanceService.getOrCreateInstance(
       'acq_land_schedule',
       'PROP-TEST-001',
@@ -131,39 +130,10 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
 
     expect(res.isSuccess).toBe(true);
     expect(res.value.entity_id).toBe('PROP-TEST-001');
-    expect(res.value.current_state).toBe('Drafting');
-
-    // Update state to UnitSubmitted
-    const updateRes = await processInstanceService.updateState(res.value.id, 'UnitSubmitted');
-    expect(updateRes.isSuccess).toBe(true);
+    expect(res.value.current_phase).toBe('Drafting');
   });
 
-  it('3. Evaluates ChecklistContextFreshnessGuard', () => {
-    const freshnessGuard = new ChecklistContextFreshnessGuard();
-
-    // Fresh context
-    const freshCheck = freshnessGuard.check({
-      recordId: 'PROP-001',
-      recordType: 'acq_land_schedule',
-      actorRole: 'unit_office',
-      currentState: 'Drafting',
-      data: { isContextStale: false },
-    });
-    expect(freshCheck.ok).toBe(true);
-
-    // Stale context
-    const staleCheck = freshnessGuard.check({
-      recordId: 'PROP-001',
-      recordType: 'acq_land_schedule',
-      actorRole: 'unit_office',
-      currentState: 'Drafting',
-      data: { isContextStale: true },
-    });
-    expect(staleCheck.ok).toBe(false);
-    expect(staleCheck.reason).toContain('Checklist context is stale');
-  });
-
-  it('4. Creates and completes Workflow Tasks', async () => {
+  it('3. Creates and completes Workflow Tasks', async () => {
     const taskRes = await workflowTaskService.createTask({
       processInstanceId: 'pi-101',
       stateCode: 'AreaVetting',
@@ -179,7 +149,7 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
     expect(completeRes.value.status).toBe('COMPLETED');
   });
 
-  it('5. Creates and completes parallel Workflow Branches', async () => {
+  it('4. Creates and completes parallel Workflow Branches', async () => {
     const b1 = await workflowBranchService.createBranch({
       processInstanceId: 'pi-101',
       branchKey: 'gm_planning_review',
@@ -193,7 +163,7 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
     expect(completeRes.isSuccess).toBe(true);
   });
 
-  it('6. Records Milestone and triggers WorkflowReaction', async () => {
+  it('5. Records Milestone and triggers WorkflowReaction', async () => {
     const msRes = await manualMilestoneService.recordMilestone({
       entity_type: 'acq_land_schedule',
       entity_id: 'PROP-TEST-001',
@@ -214,13 +184,13 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
     expect(reactions[0].triggerEvent).toBe('milestone_recorded');
   });
 
-  it('7. Projects events to Unified Timeline', async () => {
+  it('6. Projects events to Unified Timeline', async () => {
     const eventRes = await timelineService.recordEvent({
       processInstanceId: 'pi-101',
       eventType: 'WORKFLOW_TRANSITION',
       eventCategory: 'WORKFLOW',
-      fromState: 'Drafting',
-      toState: 'UnitSubmitted',
+      fromPhase: 'Drafting',
+      toPhase: 'UnitSubmitted',
       actorRole: 'unit_office',
       message: 'Submitted proposal from Unit Office',
     });

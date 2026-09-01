@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       proposal_title: pData.purpose_justification || pData.proposal_no || 'Acquisition Proposal',
       description: pData.purpose_justification || '',
       area_office: pData.area_cd,
-      colliery_code: pData.mine_cd,
+      colliery_code: pData.mine_cd || pData.area_cd,
       notification_date: pData.proposal_dt ? new Date(pData.proposal_dt) : new Date(),
       proposal_no: pData.proposal_no,
       proposal_type: pData.proposal_type,

@@ -151,17 +151,25 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       context.currentStateCode = currentStateCode;
       context.workflowState = currentStateCode;
 
-      // 2. Fetch workflow states for stage ordering & visibility
-      const workflowCode = entityStatus?.workflowCode || req.moduleCode;
+      // 2. Fetch process step groups (phases) for stage ordering & visibility
       let dbStates: any[] = [];
       try {
-        if (this.workflowStateRepo) {
-          dbStates = await this.workflowStateRepo.findActiveByWorkflowCode(workflowCode);
+        const { ConfigCacheService } = await import('@/core/config/cache/ConfigCacheService');
+        const states = await ConfigCacheService.getWorkflowStates(req.moduleCode);
+        dbStates = states.map((s: any) => ({
+          state_code: s.state_code,
+          label: s.label,
+          step_order: s.step_order
+        }));
+
+        // Filter states by track to avoid mixing CBA and Normal modes
+        if (currentStateCode.startsWith('CBA_')) {
+          dbStates = dbStates.filter(s => s.state_code.startsWith('CBA_'));
         } else {
-          const { PrismaWorkflowStateRepository } = await import('@/infrastructure/persistence/repositories/PrismaWorkflowStateRepository');
-          dbStates = await new PrismaWorkflowStateRepository().findActiveByWorkflowCode(workflowCode);
+          dbStates = dbStates.filter(s => !s.state_code.startsWith('CBA_'));
         }
-      } catch {
+      } catch (e) {
+        console.error('[GetChecklistStatusUseCase] Failed to fetch process step groups:', e);
         dbStates = [];
       }
 

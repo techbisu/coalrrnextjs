@@ -70,6 +70,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       employmentSystem: prop.employment_system || 'PACKAGE_DEAL',
       hasDebottarLand: flagMap['has_debottar_land'] ?? false,
       hasTribalLand: flagMap['has_tribal_land'] ?? false,
+      hasForestLand: flagMap['has_forest_land'] ?? false,
       hasDisputedLand: flagMap['is_disputed_land'] ?? false,
       hasFormalNegotiation: flagMap['has_formal_negotiation'] ?? false,
       requiresBoardApproval: flagMap['requires_board_approval'] ?? true,
@@ -85,20 +86,44 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     let acqModeId = BigInt(data.acq_mode_id);
 
-    // Ensure mine_cd and area_cd satisfy foreign key constraints
-    let validMineCd = data.collieryCode;
-    const existingMine = await client.mine.findUnique({ where: { mine_cd: validMineCd } });
-    if (!existingMine) {
-      const fallbackMine = await client.mine.findFirst();
-      if (fallbackMine) validMineCd = fallbackMine.mine_cd;
-    }
-
     let validAreaCd = data.areaOffice;
     const existingArea = await client.area.findUnique({ where: { area_cd: validAreaCd } });
     if (!existingArea) {
       const fallbackArea = await client.area.findFirst();
       if (fallbackArea) validAreaCd = fallbackArea.area_cd;
     }
+
+    // Resolve mine_cd: Check project's mapped mine in master.project_mine first
+    let validMineCd: string | null = null;
+
+    if (data.projectId) {
+      const projectMine = await client.project_mine.findFirst({
+        where: { proj_cd: data.projectId },
+        orderBy: { is_primary: 'desc' }
+      });
+      if (projectMine) {
+        validMineCd = projectMine.mine_cd;
+      }
+    }
+
+    if (!validMineCd && data.collieryCode) {
+      const existingMine = await client.mine.findUnique({ where: { mine_cd: data.collieryCode } });
+      if (existingMine) {
+        validMineCd = existingMine.mine_cd;
+      }
+    }
+
+    if (!validMineCd) {
+      const areaMine = await client.mine.findFirst({ where: { OR: [{ mine_cd: validAreaCd }, { area_cd: validAreaCd }] } });
+      if (areaMine) {
+        validMineCd = areaMine.mine_cd;
+      } else {
+        const fallbackMine = await client.mine.findFirst();
+        if (fallbackMine) validMineCd = fallbackMine.mine_cd;
+      }
+    }
+
+    const finalMineCd: string = validMineCd || validAreaCd || 'UNK';
 
     await client.acq_proposal.upsert({
       where: { proposal_id: data.id },
@@ -121,7 +146,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         proposal_id: data.id,
         proposal_no: data.scheduleCode,
         proposal_dt: data.notificationDate || new Date(),
-        mine_cd: validMineCd,
+        mine_cd: finalMineCd,
         area_cd: validAreaCd,
         proj_cd: data.projectId,
         acq_mode_id: acqModeId,
@@ -146,6 +171,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       { code: 'requires_board_approval', val: data.requiresBoardApproval ?? true },
       { code: 'has_debottar_land', val: data.hasDebottarLand ?? false },
       { code: 'has_tribal_land', val: data.hasTribalLand ?? false },
+      { code: 'has_forest_land', val: data.hasForestLand ?? false },
       { code: 'is_disputed_land', val: data.hasDisputedLand ?? false },
       { code: 'has_formal_negotiation', val: data.hasFormalNegotiation ?? false },
     ];
@@ -250,13 +276,6 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     plots: PlotScheduleDTO[];
     landTypes: PlotScheduleLandTypeDTO[];
   }): Promise<string> {
-    let validMineCd = data.proposal.mine_cd;
-    const existingMine = await db.mine.findUnique({ where: { mine_cd: validMineCd } });
-    if (!existingMine) {
-      const fallbackMine = await db.mine.findFirst();
-      if (fallbackMine) validMineCd = fallbackMine.mine_cd;
-    }
-
     let validAreaCd = data.proposal.area_cd;
     const existingArea = await db.area.findUnique({ where: { area_cd: validAreaCd } });
     if (!existingArea) {
@@ -264,12 +283,44 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       if (fallbackArea) validAreaCd = fallbackArea.area_cd;
     }
 
+    // Resolve mine_cd: Check project's mapped mine in master.project_mine first
+    let validMineCd: string | null = null;
+
+    if (data.proposal.proj_cd) {
+      const projectMine = await db.project_mine.findFirst({
+        where: { proj_cd: data.proposal.proj_cd },
+        orderBy: { is_primary: 'desc' }
+      });
+      if (projectMine) {
+        validMineCd = projectMine.mine_cd;
+      }
+    }
+
+    if (!validMineCd && data.proposal.mine_cd) {
+      const existingMine = await db.mine.findUnique({ where: { mine_cd: data.proposal.mine_cd } });
+      if (existingMine) {
+        validMineCd = existingMine.mine_cd;
+      }
+    }
+
+    if (!validMineCd) {
+      const areaMine = await db.mine.findFirst({ where: { OR: [{ mine_cd: validAreaCd }, { area_cd: validAreaCd }] } });
+      if (areaMine) {
+        validMineCd = areaMine.mine_cd;
+      } else {
+        const fallbackMine = await db.mine.findFirst();
+        if (fallbackMine) validMineCd = fallbackMine.mine_cd;
+      }
+    }
+
+    const finalMineCd: string = validMineCd || validAreaCd || 'UNK';
+
     const result = await db.$transaction(async (tx) => {
       const createdProposal = await tx.acq_proposal.create({
         data: {
           proposal_no: data.proposal.proposal_no,
           proposal_dt: data.proposal.proposal_dt,
-          mine_cd: validMineCd,
+          mine_cd: finalMineCd,
           area_cd: validAreaCd,
           proj_cd: data.proposal.proj_cd,
           acq_mode_id: BigInt(data.proposal.acq_mode_id),
@@ -853,6 +904,32 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   }
 
   async findAreaNameByCode(codeOrName: string): Promise<string | null> {
+    const area = await db.area.findFirst({
+      where: { OR: [{ area_cd: codeOrName }, { area_en: codeOrName }] }
+    });
+    return area ? area.area_en : null;
+  }
+
+  async findMineAndAreaNameByCode(codeOrName: string): Promise<string | null> {
+    if (!codeOrName) return null;
+    
+    const mine = await db.mine.findFirst({
+      where: { OR: [{ mine_cd: codeOrName }, { mine_en: codeOrName }] }
+    });
+    
+    if (mine) {
+      let areaName = '';
+      if (mine.area_cd) {
+        const area = await db.area.findFirst({
+          where: { area_cd: mine.area_cd }
+        });
+        if (area) {
+          areaName = area.area_en;
+        }
+      }
+      return areaName ? `${mine.mine_en} (${areaName})` : mine.mine_en;
+    }
+
     const area = await db.area.findFirst({
       where: { OR: [{ area_cd: codeOrName }, { area_en: codeOrName }] }
     });

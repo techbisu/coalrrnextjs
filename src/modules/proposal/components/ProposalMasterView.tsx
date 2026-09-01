@@ -179,7 +179,18 @@ export function ProposalMasterView() {
             <label className="text-sm font-medium text-muted-foreground">Project</label>
             <ProjectSelect 
               value={proposal.proj_cd}
-              onChange={v => setProposal({...proposal, proj_cd: v as string})}
+              onChange={(v, option) => {
+                const projId = typeof v === 'string' ? v : (Array.isArray(v) ? v[0] : '')
+                const pData = Array.isArray(option) ? option[0]?.data : option?.data
+                const autoArea = pData?.area_cd || proposal.area_cd
+                const autoMine = pData?.mine_cds?.[0] || pData?.mine_cd || proposal.mine_cd
+                setProposal({
+                  ...proposal, 
+                  proj_cd: projId,
+                  area_cd: autoArea,
+                  mine_cd: autoMine
+                })
+              }}
               placeholder="Select project..."
             />
           </div>

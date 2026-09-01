@@ -41,7 +41,11 @@ export interface CreateProposalResponse {
   message: string
 }
 
+import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
+
 export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, CreateProposalResponse> {
+  private readonly workflowService = new LandAcqWorkflowService()
+
   constructor(
     private readonly proposalRepository: IProposalRepository,
     private readonly projectRepository: IProjectRepository
@@ -67,7 +71,7 @@ export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, Cr
       proposedBy: request.user_name,
       proposedByRole: request.user_role,
       areaOffice: request.area_office || (project as any).area_cd || 'UNK',
-      collieryCode: request.colliery_code || project.mineCds[0] || project.id || 'UNK',
+      collieryCode: project.mineCds[0] || request.colliery_code || request.area_office || (project as any).area_cd || project.id || 'UNK',
       adjacentCollieries: request.adjacent_collieries,
       notificationDate: request.notification_date,
       proposalNo: request.proposal_no,
@@ -91,6 +95,17 @@ export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, Cr
 
     // 3. Persist
     await this.proposalRepository.save(proposal)
+
+    // 3.5 Initialize Workflow (spawns mandatory CBA / LA tasks)
+    const initResult = await this.workflowService.initProposalWorkflow(
+      proposal.id,
+      request.acq_mode_id,
+      Number(request.user_id)
+    )
+    if (initResult.isFailure) {
+      console.warn(`[CreateProposalUseCase] Failed to initialize workflow: ${initResult.error}`)
+      // Proceed anyway, we have a fallback auto-spawn in query service
+    }
 
     // 4. Publish events
     const domainEvents = proposal.clearDomainEvents()

@@ -55,6 +55,7 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         
         let hasDebottar = domainProposal.hasDebottarLand;
         let hasTribal = domainProposal.hasTribalLand;
+        let hasForest = domainProposal.hasForestLand;
         let hasDisputed = domainProposal.hasDisputedLand;
         
         for (const lt of landTypeDetails) {
@@ -63,6 +64,7 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
           
           if (name.includes('debottar') || cat.includes('debottar')) hasDebottar = true;
           if (name.includes('tribal') || cat.includes('tribal')) hasTribal = true;
+          if (name.includes('forest') || cat.includes('forest')) hasForest = true;
           if (name.includes('disputed') || cat.includes('disputed')) hasDisputed = true;
         }
 
@@ -74,6 +76,10 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         }
         if (hasTribal !== domainProposal.hasTribalLand) {
            (domainProposal as any)._hasTribalLand = hasTribal;
+           flagsUpdated = true;
+        }
+        if (hasForest !== domainProposal.hasForestLand) {
+           (domainProposal as any)._hasForestLand = hasForest;
            flagsUpdated = true;
         }
         if (hasDisputed !== domainProposal.hasDisputedLand) {
@@ -94,6 +100,15 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         user_id: request.userId,
         remarks: `Added ${request.plots.length} plots.`
       });
+
+      // Notify workflow service to auto-complete the PLOT_ADDED task
+      try {
+        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+        const landAcqSvc = new LandAcqWorkflowService();
+        await landAcqSvc.onPlotAdded(request.proposalId, Number(request.userId));
+      } catch (e) {
+        console.error('[AddPlotsToProposalUseCase] Failed to call onPlotAdded hook:', e);
+      }
 
       // Sync checklist context
       await jobDispatcher.dispatch('syncChecklistContext', {

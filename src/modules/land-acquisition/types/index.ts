@@ -71,7 +71,6 @@ export interface ScheduleItem {
   annexure_tag: 'A' | 'B' | 'C'
   is_active: boolean
 }
-
 export interface ModeChecklistPayload {
   checklistCode: string
   items: Array<{ key: string; label: string; required: boolean; status: string }>
@@ -104,4 +103,5 @@ export interface ScheduleDetail {
   mine_cd: string
   adjacent_colliery?: string
   adjacent_collieries?: string[]
+  adjacent_collieries_raw?: string[]
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -18,6 +18,7 @@ import { ScheduleDetail } from '../types'
 import { AreaSelect } from '@/shared/components/coalrr/selects/AreaSelect'
 import { MineSelect } from '@/shared/components/coalrr/selects/MineSelect'
 import { ComboboxOption } from '@/shared/components/ui/combobox'
+import { useMasterLookup } from '@/shared/hooks/useMasterLookup'
 
 export function UpdateAdjacentMinesDialog({
   schedule,
@@ -30,10 +31,43 @@ export function UpdateAdjacentMinesDialog({
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [selectedAreaCd, setSelectedAreaCd] = useState<string>('')
-  const [selectedMines, setSelectedMines] = useState<string[]>(
-    schedule.adjacent_colliery ? [...schedule.adjacent_colliery] : []
-  )
+
+  const initialMines = useMemo(() => {
+    if (Array.isArray(schedule.adjacent_collieries_raw) && schedule.adjacent_collieries_raw.length > 0) {
+      return schedule.adjacent_collieries_raw
+    }
+    if (Array.isArray(schedule.adjacent_collieries) && schedule.adjacent_collieries.length > 0) {
+      // Filter to keep only raw codes (no spaces)
+      return schedule.adjacent_collieries.filter(c => !c.includes(' '))
+    }
+    return []
+  }, [schedule])
+
+  const [selectedMines, setSelectedMines] = useState<string[]>(initialMines)
   const [mineLabels, setMineLabels] = useState<Record<string, { label: string; areaCd?: string }>>({})
+
+  // Fetch mine lookup to resolve display labels for existing mine codes
+  const { data: allMineData } = useMasterLookup({
+    masterName: 'mine',
+    dependencies: { ignore_scope: 'true' },
+    enabled: open,
+  })
+
+  const mineMap = useMemo(() => {
+    const map: Record<string, string> = {}
+    if (allMineData?.options) {
+      for (const opt of allMineData.options) {
+        map[opt.value] = opt.label
+      }
+    }
+    return map
+  }, [allMineData])
+
+  useEffect(() => {
+    if (open) {
+      setSelectedMines(initialMines)
+    }
+  }, [open, initialMines])
 
   const handleMineSelect = (val: string | string[], option?: ComboboxOption | ComboboxOption[]) => {
     const mineCd = Array.isArray(val) ? val[0] : val
@@ -135,7 +169,7 @@ export function UpdateAdjacentMinesDialog({
               <div className="flex flex-wrap gap-2 max-h-[140px] overflow-y-auto p-1.5 border rounded-md">
                 {selectedMines.map((mineCd) => {
                   const info = mineLabels[mineCd]
-                  const displayName = info?.label || mineCd
+                  const displayName = info?.label || mineMap[mineCd] || mineCd
 
                   return (
                     <div

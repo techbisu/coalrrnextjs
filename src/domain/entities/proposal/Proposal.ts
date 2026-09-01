@@ -39,6 +39,7 @@ export interface ProposalProps {
   employmentSystem?: string
   hasDebottarLand?: boolean
   hasTribalLand?: boolean
+  hasForestLand?: boolean
   hasDisputedLand?: boolean
   hasFormalNegotiation?: boolean
   requiresBoardApproval?: boolean
@@ -67,6 +68,7 @@ export interface CreateProposalProps {
   employmentSystem?: string
   hasDebottarLand?: boolean
   hasTribalLand?: boolean
+  hasForestLand?: boolean
   hasDisputedLand?: boolean
   hasFormalNegotiation?: boolean
   requiresBoardApproval?: boolean
@@ -144,6 +146,7 @@ export class Proposal extends AggregateRoot<string> {
   private _employmentSystem: string
   private _hasDebottarLand: boolean
   private _hasTribalLand: boolean
+  private _hasForestLand: boolean
   private _hasDisputedLand: boolean
   private _hasFormalNegotiation: boolean
   private _requiresBoardApproval: boolean
@@ -176,6 +179,7 @@ export class Proposal extends AggregateRoot<string> {
     this._employmentSystem = props.employmentSystem ?? 'PACKAGE_DEAL'
     this._hasDebottarLand = props.hasDebottarLand ?? false
     this._hasTribalLand = props.hasTribalLand ?? false
+    this._hasForestLand = props.hasForestLand ?? false
     this._hasDisputedLand = props.hasDisputedLand ?? false
     this._hasFormalNegotiation = props.hasFormalNegotiation ?? false
     this._requiresBoardApproval = props.requiresBoardApproval ?? true
@@ -287,6 +291,7 @@ export class Proposal extends AggregateRoot<string> {
     employmentSystem?: string
     hasDebottarLand?: boolean
     hasTribalLand?: boolean
+    hasForestLand?: boolean
     hasDisputedLand?: boolean
     hasFormalNegotiation?: boolean
     requiresBoardApproval?: boolean
@@ -319,6 +324,7 @@ export class Proposal extends AggregateRoot<string> {
       employmentSystem: data.employmentSystem,
       hasDebottarLand: data.hasDebottarLand,
       hasTribalLand: data.hasTribalLand,
+      hasForestLand: data.hasForestLand,
       hasDisputedLand: data.hasDisputedLand,
       hasFormalNegotiation: data.hasFormalNegotiation,
       requiresBoardApproval: data.requiresBoardApproval,
@@ -643,6 +649,10 @@ export class Proposal extends AggregateRoot<string> {
     return this._hasTribalLand
   }
 
+  get hasForestLand(): boolean {
+    return this._hasForestLand
+  }
+
   get hasDisputedLand(): boolean {
     return this._hasDisputedLand
   }
@@ -689,6 +699,7 @@ export class Proposal extends AggregateRoot<string> {
     employmentSystem?: string
     hasDebottarLand?: boolean
     hasTribalLand?: boolean
+    hasForestLand?: boolean
     hasDisputedLand?: boolean
     hasFormalNegotiation?: boolean
     requiresBoardApproval?: boolean
@@ -719,6 +730,7 @@ export class Proposal extends AggregateRoot<string> {
       employmentSystem: this._employmentSystem,
       hasDebottarLand: this._hasDebottarLand,
       hasTribalLand: this._hasTribalLand,
+      hasForestLand: this._hasForestLand,
       hasDisputedLand: this._hasDisputedLand,
       hasFormalNegotiation: this._hasFormalNegotiation,
       requiresBoardApproval: this._requiresBoardApproval,

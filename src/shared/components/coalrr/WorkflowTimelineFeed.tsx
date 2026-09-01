@@ -224,6 +224,16 @@ export function WorkflowTimelineFeed({
                                 const isActionable = pending.classification === 'ACTIONABLE_BY_ME';
                                 const isWaitingOnAssignee = pending.classification === 'WAITING_ON_ASSIGNEE';
                                 const isBlocked = pending.classification === 'BLOCKED_BY_PREREQUISITE' || pending.status === 'BLOCKED';
+                                
+                                // Clean up the label for better UI
+                                let displayLabel = pending.label;
+                                if (displayLabel.includes('Checklist: CL_')) {
+                                  displayLabel = displayLabel.replace('Checklist: CL_', 'Complete Checklist ');
+                                } else if (displayLabel === 'DATA_ENTRY') {
+                                  displayLabel = 'Provide Required Information';
+                                } else if (displayLabel.includes('MILESTONE')) {
+                                  displayLabel = displayLabel.replace('Milestone: ', 'Achieve Milestone: ');
+                                }
 
                                 return (
                                   <div
@@ -262,7 +272,7 @@ export function WorkflowTimelineFeed({
                                               : 'text-slate-400 dark:text-slate-500'
                                           )}
                                         >
-                                          {pending.label}
+                                          {displayLabel}
                                         </span>
                                       </div>
 
@@ -291,6 +301,20 @@ export function WorkflowTimelineFeed({
                                       >
                                         {pending.description}
                                       </p>
+                                    )}
+
+                                    {!isDone && isActionable && (
+                                      <div className="flex items-center gap-2 mt-2 pl-5.5">
+                                        {pending.type === 'DOCUMENT_SIGNATURE' ? (
+                                          <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] font-semibold bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-slate-900 dark:hover:bg-emerald-950/50" onClick={() => onSignDocument && onSignDocument()}>
+                                            <FileSignature className="w-3 h-3 mr-1.5" /> Sign Document
+                                          </Button>
+                                        ) : pending.type === 'MILESTONE' && (
+                                          <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] font-semibold bg-white hover:bg-purple-50 text-purple-700 border-purple-200 dark:bg-slate-900 dark:hover:bg-purple-950/50" onClick={() => onRecordMilestone && onRecordMilestone()}>
+                                            <Award className="w-3 h-3 mr-1.5" /> Record Milestone
+                                          </Button>
+                                        )}
+                                      </div>
                                     )}
                                   </div>
                                 );
@@ -341,11 +365,12 @@ export function WorkflowTimelineFeed({
                                           </span>
                                         )}
 
-                                        {(act.targetRecipientLabel || act.completedRole) && (
-                                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800">
-                                            ➔ Forwarded to: {act.targetRecipientLabel || act.completedRole}
-                                          </Badge>
+                                        {act.targetRecipientLabel && (
+                                          <span className="text-[11px] font-medium text-purple-700 dark:text-purple-300">
+                                            → {act.targetRecipientLabel}
+                                          </span>
                                         )}
+
                                       </div>
 
                                       {act.completedAt && (

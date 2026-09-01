@@ -1,171 +1,112 @@
-# Polymorphic Workflow Engine Documentation
+# Task-Driven Workflow Engine Documentation
 
 ## 1. Executive Summary & Capabilities
 
-The **Next-Generation Workflow Engine & Generic Process Platform** is a module-independent, database-driven finite state machine (FSM) orchestrator that manages state transitions, compliance guard checks, parallel vetting tasks, event reactions, non-destructive document versioning, and unified audit action histories across all COALRR modules (`LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `FORM_I_CLAIM`, and future modules).
+The **Task-Driven Workflow Engine & Generic Process Platform** is a module-independent, database-driven process orchestrator that manages macro-phase transitions, task assignments, compliance rules, parallel vetting, event reactions, non-destructive document versioning, and unified timeline audit histories across all COALRR modules (`LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `FORM_I_CLAIM`, and future modules).
 
-It completely decouples state machine rules from hardcoded code files by storing dynamic state catalogues (`public.workflow_states`), transition graphs (`public.workflow_transitions`), process definitions (`public.process_definition`), process instances (`public.process_instance`), workflow tasks (`public.workflow_task`), workflow branches (`public.workflow_branch`), workflow reactions (`public.workflow_reaction`), milestone definitions (`public.milestone_definition`), and unified timeline projections (`public.timeline_event`) in PostgreSQL.
-
-> For the comprehensive Process Platform architecture, see [process-platform.md](file:///d:/coalrrnextjs/docs/process-platform.md).
+It replaces legacy finite-state machine (FSM) catalog transitions with a dynamic **Task & Phase Orchestration Model** stored in PostgreSQL:
+- `public.process_definition` — Process templates (`process_code`, `module_code`, `name`).
+- `public.process_instance` — Active process instances tracking polymorphic entities (`entity_type`, `entity_id`, `current_phase`, `status`).
+- `public.process_step_group` — Macro-phase group configurations (`group_code`, `process_code`, `is_active`).
+- `public.process_step_definition` — Step template definitions (`step_label`, `task_type`, `required_role`, `is_mandatory`, `show_if`, `step_order`).
+- `public.workflow_task` — Live runtime tasks (`process_instance_id`, `phase_code`, `task_type`, `task_label`, `status`, `assigned_user_id`, `is_blocking`, `metadata_json`).
+- `public.timeline_event` — Unified immutable audit feed (`process_instance_id`, `event_type`, `event_category`, `from_phase`, `to_phase`, `actor_user_id`, `task_id`, `message`).
 
 ---
 
 ## 2. Core Architectural Pillars
 
-### A. Single Source of Truth (`WorkflowEngineServer` + `public.workflow_transitions`)
-- Separate or duplicate state machine logic in domain entities or services is strictly deprecated and removed. All transition checks delegate to `WorkflowEngineServer`.
-- Transition definitions are loaded dynamically from the database and cached via `ConfigCacheService` (L1/L2 Redis caching) to ensure zero latency on API calls.
+### A. TaskWorkflowEngine ([TaskWorkflowEngine.ts](file:///d:/coalrrnextjs/src/core/workflow/TaskWorkflowEngine.ts))
+The `TaskWorkflowEngine` is the core orchestrator operating on macro-phases (e.g. `CBA_INITIATION`, `CBA_SECTION_4`, `CBA_SECTION_7`, `CBA_SECTION_9`, `CBA_SECTION_11`). It has three primary responsibilities:
 
-### B. Mode-Aware Workflow Resolution (`resolveWorkflowCode`)
-Workflows dynamically adjust based on the entity's **Acquisition Mode** (`acq_mode_id` / `acquisitionMode`):
-$$\text{Resolved Workflow Code} = \text{resolveWorkflowCode}(\text{moduleCode}, \text{acqModeId})$$
+1. **`spawnPhaseTasks()`**:
+   - Reads `process_step_group` $\rightarrow$ `process_step_definition` templates for a process code and phase code.
+   - Evaluates `show_if` rules against live `FactResolver` facts.
+   - Bulk-inserts `workflow_task` rows assigned to target users/roles.
+2. **`completeTask()`**:
+   - Marks a `workflow_task` as `COMPLETED`.
+   - Writes a `TASK_COMPLETED` event to `timeline_event` via `TimelineService`.
+3. **`transitionPhase()`**:
+   - Asserts zero pending blocking tasks (`is_blocking: true`, `status: 'PENDING'`) remain for the current phase.
+   - Advances `current_phase` on `process_instance`.
+   - Records a `PHASE_TRANSITION` event to `timeline_event`.
+   - Spawns mandatory tasks for the new phase via `spawnPhaseTasks()`.
 
-- **Example**:
-  - CBA Act $\rightarrow$ `LAND_SCHEDULE_CBA_ACT`
-  - RFCTLARR Act $\rightarrow$ `LAND_SCHEDULE_RFCTLARR`
-  - Direct Purchase $\rightarrow$ `LAND_SCHEDULE_DIRECT_PURCHASE`
-- **Fallback Rule**: If no custom transition rows exist in `workflow_transitions` for a mode-specific code, `WorkflowTransitionLoader` automatically falls back to the base module code (`LAND_SCHEDULE`).
+### B. Ad-Hoc Task Spawning & Parallel Vetting
+- **`spawnAdHocTask()`**: Spawns single tasks (for parallel verification, return routing, or delegation) without altering the macro-phase.
+- **`canTransition()`**: Gate check querying for pending blocking tasks (`is_blocking: true`) to control UI Forward button state.
 
-### C. Dynamic Routing Modes (`routing_type`)
-- **`FORCED` Mode**: Pre-determined target state and default role queue. Transition executes immediately on click.
-- **`USER_CHOICE` Mode**: Displays a dynamic UI picker allowing the user to select the specific target unit/colliery (e.g. `Forward for Reconciliation → Select Mine Y Unit Office`).
-- **`MULTI_TARGET` Mode**: Routes the workflow to multiple entities simultaneously (fan-out parallel processing). Controlled by `target_options_source` (e.g., `adjacent_mine_cds` to extract arrays of targets from the entity).
-
-### D. Polymorphic Rich Timeline Audit Feed (`WorkflowTimelineFeed`)
-Every state transition event persists rich metadata in `public.workflow_action_history` and links attachments in `public.file_attachment`:
-- **Actor Profile**: Name, Designation, Unit/Mine (`R. Sharma - Unit Officer`).
-- **Target Recipient Label**: (`sent to: Mine Y Unit Office`, `sent to: Area Office`).
-- **Justification & Annexure Notes**: Conflict resolutions (`Plot 12=B`).
-- **Recommendations JSON**: Checked decision items.
-- **Supporting Documents**: Clickable file download pills (`[Docs: Form VII — signed.pdf]`).
-- **HQ Parallel Clearance Status**: Real-time approval badges for GM Planning, Safety, Finance, Legal.
-
----
-
-## 3. Workflow State Catalogue (`public.workflow_states`)
-
-The state catalogue (labels, colors, icons, step order) is defined **entirely in the database**. Hardcoded maps like `COMPENSATION_PAYROLL_STATES` are fully deprecated. 
-
-Client components (like the timeline or stepper) retrieve their configuration dynamically via the API:
-```http
-GET /api/workflow/states?workflowCode=LAND_SCHEDULE
-```
-This returns the ordered array of states configured in the DB for the requested module, enabling zero-code UI rendering for new modules.
+### C. Domain Service Integration ([LandAcqWorkflowService.ts](file:///d:/coalrrnextjs/src/modules/land-acquisition/services/LandAcqWorkflowService.ts))
+Domain modules connect to the workflow engine exclusively through dedicated domain workflow services:
+- **`initProposalWorkflow()`**: Triggered on proposal creation to create `process_instance` and spawn Phase 1 tasks (`CBA_INITIATION`).
+- **`onPlotAdded()`**: Auto-completes `PLOT_ADDED` milestone task when a plot is saved.
+- **`onChecklistSatisfied()`**: Auto-completes `CHECKLIST` task when required items are satisfied.
+- **`forwardToPhase()`**: Resolves live facts via `FactResolver` and delegates phase transitions to `TaskWorkflowEngine.transitionPhase()`.
 
 ---
 
-## 4. Actor Roles (`ActorRole`)
+## 3. Polymorphic Timeline & Snapshot Architecture
 
-The `ActorRole` union defines the actors permitted to trigger state transitions.
+### A. TimelineService ([TimelineService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/TimelineService.ts))
+Projects all workflow events into a single, ordered audit feed (`public.timeline_event`):
+- Event Categories: `WORKFLOW`, `TASK`, `CHECKLIST`, `MILESTONE`, `DOCUMENT`, `SIGNATURE`.
+- Captures `actorUserId`, `actorRole`, `fromPhase`, `toPhase`, `taskId`, `documentId`, `message`, and `metadataJson`.
 
-| Role | Description |
-| :--- | :--- |
-| **`unit_office`** | Colliery unit level initiator |
-| **`area_office`** | Area Office reviewer |
-| **`gm_planning`** | GM Planning parallel vetting |
-| **`gm_finance`** | GM Finance parallel vetting |
-| **`gm_safety`** | GM Safety parallel vetting |
-| **`hod_legal`** | HOD Legal parallel vetting |
-| **`gm_lre`** | GM LRE final review |
-| **`board`** | Land Board escalation |
-| **`system`** | Automated system transitions triggered by the engine hooks |
-
----
-
-## 5. Generic Action Classification & Snapshot Query Service
-
-The `WorkflowSnapshotQueryService` evaluates the current state, checklist items, standalone documents, reviews, and signature matrices to produce a rich, role-aware snapshot with explicit action classifications.
-This classification delegates strictly to the **`ActionEligibilityResolver`** which maps contexts (transitions, signatures, edits) to correct RBAC or role hierarchies without module-specific string matching.
-
-### Action Classifications (`PendingActionClassification`)
-- **`ACTIONABLE_BY_ME`**: The action is pending in the current workflow stage AND the current logged-in user possesses the required permission/role.
-- **`WAITING_ON_ASSIGNEE`**: The action is active and pending, but requires a different role/signatory (e.g. Unit Surveyor signed, waiting for Colliery Manager).
-- **`BLOCKED_BY_PREREQUISITE`**: The action cannot be performed because an earlier prerequisite step (e.g. review approval before signing) has not completed.
-- **`COMPLETED`**: The action or signature requirement has been 100% satisfied.
-- **`NOT_AUTHORIZED`**: The current user lacks permission and the action is not actionable.
-
-### Pending Work Summary Counters (`PendingWorkSummary`)
-Every snapshot response provides clear KPI metrics for user dashboards:
-```json
-{
-  "pendingWorkSummary": {
-    "actionableByMeCount": 1,
-    "waitingOnOthersCount": 2,
-    "completedCount": 5,
-    "blockedCount": 0
-  }
-}
-```
+### B. WorkflowSnapshotQueryService ([WorkflowSnapshotQueryService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowSnapshotQueryService.ts))
+Serves UI components with a complete operational snapshot:
+- `currentState`: Current phase code, label, step order, and terminal status.
+- `currentAssignment`: Assigned role and user with classified `pendingActions`.
+- `assignments`: Current assignment nodes with completed and pending actions.
+- `availableTransitions`: Forward transition options when all blocking tasks are resolved.
+- `currentUserCapabilities`: `canPerformTransition`, `canSignPendingDocument`, `canRecordMilestone`.
 
 ---
 
-## 6. Generic Workflow State Transition Route (`POST /api/workflow/transition`)
+## 4. API Endpoints
 
-A single, decoupled endpoint handles transitions for all modules and entity types:
-- **Payload**:
+### A. Generic Workflow Transition (`POST /api/workflow/transition`)
+- **Route**: [`src/app/api/workflow/transition/route.ts`](file:///d:/coalrrnextjs/src/app/api/workflow/transition/route.ts)
+- **Request Body**:
   ```json
   {
     "moduleCode": "LAND_SCHEDULE",
     "entityType": "acq_land_schedule",
     "entityId": "prop-123",
-    "toState": "AreaReview",
-    "actionName": "FORWARD_TO_AREA",
-    "justification": "All unit-level statutory forms and Form-XVI signatures completed."
+    "transition": "forward",
+    "comments": "All phase tasks satisfied",
+    "target_user_id": "101"
   }
   ```
-- **Execution Flow**:
-  1. Authenticates session and checks module-level edit permissions.
-  2. Resolves current entity status via `WorkflowTargetResolverRegistry`.
-  3. Validates transition path in `WorkflowEngineServer` against `public.workflow_transitions`.
-  4. Runs all configured guard checks in `WorkflowGuardEvaluator` (e.g. checklist completion, signatures).
-  5. Updates `current_stage_cd` in database repository (which may construct domain events like `PROPOSAL_RETURNED`).
-  6. Records immutable timeline entry via `WorkflowActionHistoryService`.
-  7. Evaluates and publishes all queued Domain Events via `EventBus` to the Outbox (triggering side-effects like background document invalidation).
+- **Execution**:
+  1. Validates payload using Zod `WorkflowTransitionSchema`.
+  2. Authorizes user via `authorizeModuleApi(MODULE_CODES.LAND_SCHEDULE, 'land_schedule.edit')`.
+  3. Maps transition `'forward'` to next macro-phase (`CBA_SECTION_4`, `CBA_SECTION_7`, etc.).
+  4. Calls `landAcqWorkflowService.forwardToPhase()`.
+
+### B. Snapshot Query (`GET /api/workflow/snapshot/[moduleCode]/[entityType]/[entityId]`)
+- **Route**: [`src/app/api/workflow/snapshot/[moduleCode]/[entityType]/[entityId]/route.ts`](file:///d:/coalrrnextjs/src/app/api/workflow/snapshot/[moduleCode]/[entityType]/[entityId]/route.ts)
+- Returns complete `WorkflowSnapshot` payload for rendering sidebars and command centers.
 
 ---
 
-## 7. Reusable Workflow UI Components
+## 5. UI Integration & Reusable Components
 
-### A. `<WorkflowActionCommandCenter />` (`src/shared/components/coalrr/workflow/`)
-Provides a unified action center rendering active pending actions, classification badges, and primary transition buttons.
+### A. `<ProposalWorkflowSidebarSection />`
+Renders workflow status, phase progression badge, actionable pending tasks, and the Forward button.
 
-### B. `<WorkflowTimelineFeed />` (`src/shared/components/coalrr/`)
-Renders the complete chronological history feed with real-time badges:
-- `Action Required by You` (pulsing blue badge)
-- `Awaiting <Role>` (amber badge)
-- `Completed` (emerald badge)
-
-```tsx
-import { WorkflowActionCommandCenter, WorkflowTimelineFeed } from '@/shared/components/coalrr'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-
-// Command Center
-<WorkflowActionCommandCenter
-  moduleCode={MODULE_CODES.LAND_SCHEDULE}
-  entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
-  entityId={proposalId}
-  onTransitionSuccess={handleRefresh}
-/>
-
-// Timeline Feed
-<WorkflowTimelineFeed 
-  moduleCode={MODULE_CODES.LAND_SCHEDULE} 
-  entityId={proposalId} 
-/>
-```
+### B. `<WorkflowTimelineFeed />` ([WorkflowTimelineFeed.tsx](file:///d:/coalrrnextjs/src/shared/components/coalrr/WorkflowTimelineFeed.tsx))
+Renders unified, real-time chronological audit feed items with status badges and actor profiles.
 
 ---
 
-## 8. Key Files Summary
+## 6. Key Files Matrix
 
 | Component | Path | Description |
 | :--- | :--- | :--- |
-| **Snapshot Service** | [WorkflowSnapshotQueryService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowSnapshotQueryService.ts) | Role-aware action classification & snapshot builder |
-| **Transition Route** | [route.ts](file:///d:/coalrrnextjs/src/app/api/workflow/transition/route.ts) | Generic transition execution endpoint |
-| **Command Center UI**| [WorkflowActionCommandCenter.tsx](file:///d:/coalrrnextjs/src/shared/components/coalrr/workflow/WorkflowActionCommandCenter.tsx) | Unified pending actions and transition execution bar |
-| **Timeline Feed UI** | [WorkflowTimelineFeed.tsx](file:///d:/coalrrnextjs/src/shared/components/coalrr/WorkflowTimelineFeed.tsx) | Reusable timeline feed component with status badges |
-| **Workflow Engine** | [WorkflowEngineServer.ts](file:///d:/coalrrnextjs/src/core/workflow/WorkflowEngineServer.ts) | Server-backed dynamic FSM orchestrator |
-| **Transition Loader** | [WorkflowTransitionLoader.ts](file:///d:/coalrrnextjs/src/core/workflow/WorkflowTransitionLoader.ts) | Multi-tier cached DB transition graph loader |
-| **Guard Evaluator** | [WorkflowGuardEvaluator.ts](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowGuardEvaluator.ts) | Centralized guard validator |
-| **Action History Service** | [WorkflowActionHistoryService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowActionHistoryService.ts) | Polymorphic history recorder & timeline hydrator |
-
+| **Task Engine** | [TaskWorkflowEngine.ts](file:///d:/coalrrnextjs/src/core/workflow/TaskWorkflowEngine.ts) | Task and Phase orchestrator |
+| **Land Acq Workflow Service** | [LandAcqWorkflowService.ts](file:///d:/coalrrnextjs/src/modules/land-acquisition/services/LandAcqWorkflowService.ts) | Land Acquisition domain adapter |
+| **Process Instance Service** | [ProcessInstanceService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/ProcessInstanceService.ts) | Polymorphic `process_instance` manager |
+| **Timeline Service** | [TimelineService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/TimelineService.ts) | Stream audit feed recorder |
+| **Snapshot Query Service** | [WorkflowSnapshotQueryService.ts](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowSnapshotQueryService.ts) | UI snapshot and task classifier |
+| **Transition API Route** | [route.ts](file:///d:/coalrrnextjs/src/app/api/workflow/transition/route.ts) | Zod-validated transition endpoint |
+| **Timeline UI Feed** | [WorkflowTimelineFeed.tsx](file:///d:/coalrrnextjs/src/shared/components/coalrr/WorkflowTimelineFeed.tsx) | Chronological timeline UI feed |
