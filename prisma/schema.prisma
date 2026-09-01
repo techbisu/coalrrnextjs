@@ -876,17 +876,44 @@ model model_has_role {
 }
 
 model nominee_pool {
-  id                        String                      @id
-  nominee_aadhaar_hash      String                      @unique
-  nominee_name              String
-  pooled_acreage            Decimal                     @default(0.0000) @db.Decimal(10, 4)
-  apply_button_unlocked     Boolean                     @default(false)
-  entry_ts                  DateTime                    @default(now())
-  updt_ts                   DateTime
-  entry_by                  String?
-  updt_by                   String?
-  employment_application    employment_application[]
-  nominee_pool_contribution nominee_pool_contribution[]
+  id                          String                      @id
+  nominee_aadhaar_hash        String                      @unique
+  nominee_name                String
+  relationship_with_landloser String?
+  father_husband_name         String?
+  date_of_birth               String?
+  present_address             String?
+  permanent_address           String?
+  gender                      String?
+  caste_category              String?
+  reason_for_nomination       String?
+  nominee_aadhaar_epic        String?
+  nominee_pan_no              String?
+  signed_form_a_doc_id        String?
+  educational_qualification   String?
+  pooled_acreage              Decimal                     @default(0.0000) @db.Decimal(10, 4)
+  apply_button_unlocked       Boolean                     @default(false)
+  entry_ts                    DateTime                    @default(now())
+  updt_ts                     DateTime
+  entry_by                    String?
+  updt_by                     String?
+  employment_application      employment_application[]
+  nominee_pool_contribution   nominee_pool_contribution[]
+  nominee_plot_contribution   nominee_plot_contribution[]
+
+  @@schema("public")
+}
+
+model nominee_plot_contribution {
+  id                    String       @id
+  pool_id               String
+  form_i_claim_id       String
+  form_i_claim_plot_id String?
+  plot_number           String?
+  nominated_share_acres Decimal      @default(0.0000) @db.Decimal(10, 4)
+  entry_ts              DateTime     @default(now())
+  updt_ts               DateTime     @default(now())
+  nominee_pool          nominee_pool @relation(fields: [pool_id], references: [id])
 
   @@schema("public")
 }
@@ -1924,7 +1951,6 @@ model form_i_claim_plot {
   link_deed_no             String?      @db.VarChar
   ownership_date           DateTime?    @db.Timestamp(6)
   transferor_name          String?      @db.VarChar
-  acquisition_mode_offered String?      @default("CBA_ACT") @db.VarChar
   entry_ts                 DateTime?    @default(now()) @db.Timestamp(6)
   updt_ts                  DateTime?    @default(now()) @db.Timestamp(6)
   title_approval_status    String?      @default("PENDING") @db.VarChar(50)

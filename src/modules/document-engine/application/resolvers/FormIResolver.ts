@@ -139,19 +139,35 @@ export class FormIResolver implements IDocumentResolver {
                     { plot_number: plotSchedId },
                   ],
                 },
-                include: { mouza: true },
+                include: {
+                  mouza: true,
+                  acq_proposal: {
+                    include: {
+                      acqu_mode: true,
+                    },
+                  },
+                },
               })
             : null
 
           const pl = plot as any
-          const mouzaName = pl?.mouza?.mouza_en || (pl?.jl_no ? `JL-${pl.jl_no}` : 'N/A')
+          let mouzaName = pl?.mouza?.mouza_en || ''
+          if (!mouzaName && pl?.mouza_lgd) {
+            const m = await db.mouza.findFirst({ where: { mouza_lgd: pl.mouza_lgd } })
+            if (m) mouzaName = m.mouza_en
+          }
+          if (!mouzaName && pl?.jl_no) {
+            mouzaName = `JL-${pl.jl_no}`
+          }
+          if (!mouzaName) mouzaName = 'N/A'
+
           const rawPlotNo = p.plot_no || pl?.plot_no || pl?.plot_number || 'N/A'
           const displayPlotNo = getDisplayPlotNo(rawPlotNo, pl?.mouza?.state_lgd, pl?.mouza?.mouza_lgd)
           const ownShareArea = p.own_share_acres ? String(p.own_share_acres) : (pl?.own_share_acres ? String(pl.own_share_acres) : '0.0000')
           const totalArea = p.total_ror_area ? String(p.total_ror_area) : (pl?.to_be_acquired_area ? String(pl.to_be_acquired_area) : ownShareArea)
-          const mode = p.acquisition_mode_offered || 'CBA_ACT'
-          const isDirect = mode === 'DIRECT_PURCHASE'
-          const isCBA = mode === 'CBA_ACT' || mode === 'LA_ACT'
+          const rawAcqMethod = pl?.acq_proposal?.acqu_mode?.aquisition_method || 'Direct Purchase'
+          const isDirect = String(rawAcqMethod).toUpperCase().includes('DIRECT')
+          const isCBA = !isDirect
 
           return {
             MouzaName: mouzaName,
@@ -167,11 +183,11 @@ export class FormIResolver implements IDocumentResolver {
             TransferorFatherName: p.transferor_father_name || p.transferor_father_husband_name || fatherName || 'N/A',
             TransferorFatherHusbandName: p.transferor_father_name || p.transferor_father_husband_name || fatherName || 'N/A',
             PreviouslyTransferredArea: '0.0000',
-            SaleDeedArea: isDirect ? ownShareArea : '0.0000',
-            CBAArea: isCBA ? ownShareArea : '0.0000',
+            SaleDeedArea: isDirect ? ownShareArea : 'NA',
+            CBAArea: isCBA ? ownShareArea : 'NA',
             OfferedArea: ownShareArea,
-            DirectPurchaseNoticeNo: isDirect ? 'ECL/LA/NOTICE' : 'N/A',
-            CBANoticeNo: isCBA ? 'ECL/LA/NOTICE' : 'N/A',
+            DirectPurchaseNoticeNo: isDirect ? 'Direct Purchase' : 'NA',
+            CBANoticeNo: isCBA ? 'ECL/LA/NOTICE' : 'NA',
           }
         })
       )

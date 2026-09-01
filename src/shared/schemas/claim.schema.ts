@@ -10,7 +10,6 @@ export const plotEntrySchema = z.object({
   link_deed_no: z.string().optional(),
   ownership_date: z.string().optional(),
   transferor_name: z.string().optional(),
-  acquisition_mode_offered: z.string().optional().default('CBA_ACT'),
 })
 
 export const submitClaimSchema = z.object({

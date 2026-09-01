@@ -179,10 +179,8 @@ export class FormIIIResolver implements IDocumentResolver {
 
           // Acquisition Mode from acquisition.acq_proposal -> master.acqu_mode (aquisition_method) or inherited from Form 2
           const rawAcqMethod = pl?.acq_proposal?.acqu_mode?.aquisition_method 
-            || p.acquisition_mode_offered 
             || form2Fields.AcquisitionMode 
             || form2FormData.AcquisitionMode 
-            || primaryClaim.acquisition_mode_offered 
             || 'DIRECT_PURCHASE'
           const upperAcqMethod = String(rawAcqMethod).toUpperCase()
           const isDirectPurchase = upperAcqMethod.includes('DIRECT') || upperAcqMethod.includes('PURCHASE') || upperAcqMethod === 'DP'
@@ -247,7 +245,7 @@ export class FormIIIResolver implements IDocumentResolver {
       )
 
       const fallbackBaseAcres = parseFloat(String(primaryClaim.own_share_acres || 0)).toFixed(4)
-      const primaryAcqMode = String(primaryClaim.acquisition_mode_offered || form2Fields.AcquisitionMode || 'DIRECT_PURCHASE').toUpperCase()
+      const primaryAcqMode = String(form2Fields.AcquisitionMode || 'DIRECT_PURCHASE').toUpperCase()
       const isPrimaryDirectPurchase = primaryAcqMode.includes('DIRECT') || primaryAcqMode.includes('PURCHASE') || primaryAcqMode === 'DP'
 
       if (resolvedParcels.length === 0) {

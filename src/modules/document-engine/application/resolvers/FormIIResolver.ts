@@ -188,7 +188,7 @@ export class FormIIResolver implements IDocumentResolver {
           const totalArea = plotSchedToBeAcquired || (p.total_ror_area ? String(p.total_ror_area) : ownShareArea)
           
           // Acquisition Mode from acquisition.acq_proposal -> master.acqu_mode (aquisition_method)
-          const rawAcqMethod = pl?.acq_proposal?.acqu_mode?.aquisition_method || p.acquisition_mode_offered || 'CBA_ACT'
+          const rawAcqMethod = pl?.acq_proposal?.acqu_mode?.aquisition_method || 'DIRECT_PURCHASE'
           const upperAcqMethod = String(rawAcqMethod).toUpperCase()
           const isDirectPurchase = upperAcqMethod.includes('DIRECT') || upperAcqMethod.includes('PURCHASE')
           

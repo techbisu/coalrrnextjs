@@ -37,7 +37,6 @@ export interface Claim {
   link_deed_no?: string;
   ownership_date?: string;
   transferor_name?: string;
-  acquisition_mode_offered?: string;
   opted_monetary_in_lieu_of_employment: boolean;
   statutory_declarations?: any[];
   bank_name?: string;

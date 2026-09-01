@@ -94,8 +94,6 @@ export class PrismaClaimRepository implements IClaimRepository {
                   ? new Date(p.ownership_date)
                   : null,
                 transferor_name: p.transferor_name || null,
-                acquisition_mode_offered:
-                  p.acquisition_mode_offered || "CBA_ACT",
                 opted_monetary_in_lieu_of_employment:
                   p.opted_monetary_in_lieu_of_employment === true ||
                   String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true",
@@ -175,7 +173,6 @@ export class PrismaClaimRepository implements IClaimRepository {
             link_deed_no: p.link_deed_no || null,
             ownership_date: p.ownership_date ? new Date(p.ownership_date) : null,
             transferor_name: p.transferor_name || null,
-            acquisition_mode_offered: p.acquisition_mode_offered || "CBA_ACT",
             opted_monetary_in_lieu_of_employment: val,
           };
         }),

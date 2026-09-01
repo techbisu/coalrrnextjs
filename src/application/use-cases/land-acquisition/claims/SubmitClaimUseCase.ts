@@ -38,7 +38,6 @@ export interface SubmitClaimDTO {
   link_deed_no?: string
   ownership_date?: string
   transferor_name?: string
-  acquisition_mode_offered?: string
 
   // Q9-Q15 Statutory Declarations & Bank
   prior_compensation_received?: boolean
@@ -102,7 +101,6 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
               link_deed_no: req.link_deed_no,
               ownership_date: req.ownership_date,
               transferor_name: req.transferor_name,
-              acquisition_mode_offered: req.acquisition_mode_offered || 'CBA_ACT',
             }]
           : []
 

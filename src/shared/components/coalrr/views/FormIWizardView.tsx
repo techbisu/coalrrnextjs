@@ -201,6 +201,16 @@ export function FormIWizardView() {
     return Array.from(set);
   }, [form2BatchesList]);
 
+  const generatedForm3ClaimIds = React.useMemo(() => {
+    const set = new Set<string>();
+    form3BatchesList.forEach((b) => {
+      if (Array.isArray(b.claimIds)) {
+        b.claimIds.forEach((id) => set.add(id));
+      }
+    });
+    return Array.from(set);
+  }, [form3BatchesList]);
+
   // Filtered Claims calculation for Tab 1
   const filteredClaims = React.useMemo(() => {
     if (!claims) return [];
@@ -240,6 +250,7 @@ export function FormIWizardView() {
 
       // 2. Status Filter
       if (statusFilter !== "ALL") {
+        const hasForm3 = generatedForm3ClaimIds.includes(c.id) || !!c.is_form3_generated || !!c.form3_generated;
         const hasForm2 = generatedForm2ClaimIds.includes(c.id) || !!c.is_form2_generated;
         const isApproved =
           c.ecl_approval_status === "APPROVED" || c.state === "APPROVED";
@@ -247,8 +258,9 @@ export function FormIWizardView() {
         const hasSignedDoc = !!c.signed_form_i_doc_id;
         const isSubmitted = c.submitted_at || c.state === "SUBMITTED";
 
-        if (statusFilter === "FORM_II_GENERATED" && !hasForm2) return false;
-        if (statusFilter === "APPROVED" && (!isApproved || hasForm2)) return false;
+        if (statusFilter === "FORM_III_GENERATED" && !hasForm3) return false;
+        if (statusFilter === "FORM_II_GENERATED" && (!hasForm2 || hasForm3)) return false;
+        if (statusFilter === "APPROVED" && (!isApproved || hasForm2 || hasForm3)) return false;
         if (statusFilter === "REJECTED" && !isRejected) return false;
         if (statusFilter === "SUBMITTED" && (!hasSignedDoc || isApproved || isRejected)) return false;
         if (statusFilter === "PENDING_UPLOAD" && (hasSignedDoc || isApproved || isRejected || !isSubmitted)) return false;
@@ -520,29 +532,31 @@ export function FormIWizardView() {
                 {/* Compact Control & Filter Bar */}
                 <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex flex-wrap items-end gap-2 flex-1 min-w-[300px]">
-                    {/* Top Select All Checkbox Badge */}
-                    <div className="self-end">
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-2.5 h-8 rounded-md hover:bg-slate-200 transition-colors">
-                        <input
-                          type="checkbox"
-                          checked={
-                            filteredClaims.length > 0 &&
-                            filteredClaims.every((c) =>
-                              selectedClaimIds.includes(c.id)
-                            )
-                          }
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedClaimIds(filteredClaims.map((c) => c.id));
-                            } else {
-                              setSelectedClaimIds([]);
+                    {/* Top Select All Checkbox Badge (Officers/Admin only) */}
+                    {!isCitizen && (
+                      <div className="self-end">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-2.5 h-8 rounded-md hover:bg-slate-200 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={
+                              filteredClaims.length > 0 &&
+                              filteredClaims.every((c) =>
+                                selectedClaimIds.includes(c.id)
+                              )
                             }
-                          }}
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
-                        />
-                        <span>Select All ({filteredClaims.length})</span>
-                      </label>
-                    </div>
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedClaimIds(filteredClaims.map((c) => c.id));
+                              } else {
+                                setSelectedClaimIds([]);
+                              }
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                          />
+                          <span>Select All ({filteredClaims.length})</span>
+                        </label>
+                      </div>
+                    )}
 
                     {/* Search Input (Claim Code / Land Loser Name / EPIC) */}
                     <div className="flex-1 min-w-[180px]">
@@ -599,6 +613,7 @@ export function FormIWizardView() {
                         className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
                       >
                         <option value="ALL">All Statuses</option>
+                        <option value="FORM_III_GENERATED">Form III Generated</option>
                         <option value="FORM_II_GENERATED">Form II Generated</option>
                         <option value="PENDING_UPLOAD">Pending Signed Form-1 Upload</option>
                         <option value="SUBMITTED">Submitted Form 1</option>
@@ -640,8 +655,8 @@ export function FormIWizardView() {
                   </div>
                 </div>
 
-                {/* Compact Batch Action Bar */}
-                {selectedClaimIds.length > 0 && (
+                {/* Compact Batch Action Bar (Officer/Admin only) */}
+                {!isCitizen && selectedClaimIds.length > 0 && (
                   <div className="flex items-center justify-between p-2 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded-md animate-in fade-in duration-200">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
                       <CheckSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
@@ -689,45 +704,49 @@ export function FormIWizardView() {
                   searchable={false}
                   columns={
                     [
-                      {
-                        key: "select",
-                        header: (
-                          <input
-                            type="checkbox"
-                            checked={
-                              filteredClaims.length > 0 &&
-                              filteredClaims.every((c) =>
-                                selectedClaimIds.includes(c.id)
-                              )
-                            }
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedClaimIds(filteredClaims.map((c) => c.id));
-                              } else {
-                                setSelectedClaimIds([]);
-                              }
-                            }}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
-                          />
-                        ),
-                        align: "center",
-                        render: (r) => (
-                          <input
-                            type="checkbox"
-                            checked={selectedClaimIds.includes(r.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedClaimIds((prev) => [...prev, r.id]);
-                              } else {
-                                setSelectedClaimIds((prev) =>
-                                  prev.filter((id) => id !== r.id)
-                                );
-                              }
-                            }}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
-                          />
-                        ),
-                      },
+                      ...(!isCitizen
+                        ? [
+                            {
+                              key: "select",
+                              header: (
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    filteredClaims.length > 0 &&
+                                    filteredClaims.every((c) =>
+                                      selectedClaimIds.includes(c.id)
+                                    )
+                                  }
+                                  onChange={(e: any) => {
+                                    if (e.target.checked) {
+                                      setSelectedClaimIds(filteredClaims.map((c) => c.id));
+                                    } else {
+                                      setSelectedClaimIds([]);
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                />
+                              ),
+                              align: "center" as const,
+                              render: (r: any) => (
+                                <input
+                                  type="checkbox"
+                                  checked={selectedClaimIds.includes(r.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedClaimIds((prev) => [...prev, r.id]);
+                                    } else {
+                                      setSelectedClaimIds((prev) =>
+                                        prev.filter((id) => id !== r.id)
+                                      );
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                />
+                              ),
+                            },
+                          ]
+                        : []),
                       {
                         key: "claim_code",
                         header: "Code",
@@ -794,6 +813,7 @@ export function FormIWizardView() {
                         render: (r) => (
                           <ClaimStatusBadge
                             claim={r}
+                            isForm3Generated={generatedForm3ClaimIds.includes(r.id)}
                             isForm2Generated={generatedForm2ClaimIds.includes(r.id)}
                           />
                         ),
@@ -996,6 +1016,24 @@ export function FormIWizardView() {
                         key: "inquiry_status",
                         header: "Inquiry & Signature Status",
                         render: (r) => {
+                          const hasForm3 = form3BatchesList.some(
+                            (f3) => f3.batchId === r.batchId || (Array.isArray(f3.claimIds) && f3.claimIds.some((cid) => r.claimIds?.includes(cid)))
+                          );
+
+                          if (hasForm3) {
+                            return (
+                              <div className="space-y-1">
+                                <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-[10px] font-bold px-2 py-0.5 gap-1">
+                                  <CheckCircle2 className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                                  FORM III GENERATED
+                                </Badge>
+                                <div className="text-[10px] text-muted-foreground font-medium">
+                                  Transferred to Form-III Register
+                                </div>
+                              </div>
+                            );
+                          }
+
                           if (r.signatureInfo?.signed) {
                             return (
                               <div className="space-y-1">

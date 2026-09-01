@@ -107,11 +107,57 @@ export class DocxGeneratorEngine {
     const content = fs.readFileSync(templatePath, "binary");
     const zip = new PizZip(content);
 
-    // Preprocess document.xml: Ensure Form-III table row has {#LandParcels} and {/LandParcels} loop tags and total row column variables
+    // Preprocess document.xml: Ensure Form-III & Form-A table row loop tags, clean broken tags, and auto-close unclosed loops
     let docXml = zip.file("word/document.xml")?.asText();
-    if (docXml && docXml.includes("{SlNo}") && !docXml.includes("{#LandParcels}")) {
-      docXml = docXml.replace(/<w:t>\{SlNo\}<\/w:t>/g, "<w:t>{#LandParcels}{SlNo}</w:t>");
-      docXml = docXml.replace(/<w:t>\{PossessionTotalArea\}<\/w:t>/g, "<w:t>{PossessionTotalArea}{/LandParcels}</w:t>");
+    if (docXml) {
+      // 1. Fix broken duplicate open/close tags like {{VoterCardNo}} or {{Vote...rdNo}} or double braces {{tag}}
+      docXml = docXml.replace(/\{\{VoterCardNo\}\}/g, "{VoterNo}");
+      docXml = docXml.replace(/\{VoterCardNo\}/g, "{VoterNo}");
+      docXml = docXml.replace(/\{\{Vote/g, "{VoterI").replace(/rdNo\}\}/g, "rdNo}");
+      docXml = docXml.replace(/\{\{/g, "{").replace(/\}\}/g, "}");
+
+      // 2. Form-III table row loop setup (only if template contains both SlNo and PossessionTotalArea and lacks LandParcels loop)
+      if (docXml.includes("{SlNo}") && docXml.includes("{PossessionTotalArea}") && !docXml.includes("{#LandParcels}")) {
+        docXml = docXml.replace(/<w:t>\{SlNo\}<\/w:t>/g, "<w:t>{#LandParcels}{SlNo}</w:t>");
+        docXml = docXml.replace(/<w:t>\{PossessionTotalArea\}<\/w:t>/g, "<w:t>{PossessionTotalArea}{/LandParcels}</w:t>");
+      }
+
+      // 4. Form-A table row loop setup for Table 1 (Item 6 Land offered)
+      if (docXml.includes("{LandOwnerName}") && docXml.includes("{RelationWithNominee}")) {
+        // Fix column 6 placeholder and clear stray loop tags
+        docXml = docXml.replace(/<w:t>\{#Plots\}<\/w:t>/g, "<w:t>{PlotNumber}</w:t>");
+        docXml = docXml.replace(/\{#Plots\}/g, "{PlotNumber}");
+        docXml = docXml.replace(/\{\/Plots\}/g, "");
+        docXml = docXml.replace(/\{#NominatedPlots\}/g, "");
+        docXml = docXml.replace(/\{\/NominatedPlots\}/g, "");
+
+        // Clean column 10 tag to {OwnershipSource} so it renders 'NA' cleanly without trailing slash
+        docXml = docXml.replace(/<w:t>\/\{OwnershipReference\}<\/w:t>/g, "");
+        docXml = docXml.replace(/\/\{OwnershipReference\}/g, "");
+
+        // Wrap the Item 6 data row cleanly with {#NominatedPlots}...{/NominatedPlots}
+        docXml = docXml.replace(/<w:t>\{SlNo\}<\/w:t>/g, "<w:t>{#NominatedPlots}{SlNo}</w:t>");
+        docXml = docXml.replace(/<w:t>\{Remarks\}<\/w:t>/g, "<w:t>{Remarks}{/NominatedPlots}</w:t>");
+      }
+
+      // 5. Form-A Photo Image Tag Preprocessing (convert {ApplicantPhoto} to docxtemplater-image-module-free {%ApplicantPhoto})
+      if (docXml.includes("{ApplicantPhoto}") && !docXml.includes("{%ApplicantPhoto}")) {
+        docXml = docXml.replace(/\{ApplicantPhoto\}/g, "{%ApplicantPhoto}");
+      }
+      if (docXml.includes("{Photo}") && !docXml.includes("{%Photo}")) {
+        docXml = docXml.replace(/\{Photo\}/g, "{%Photo}");
+      }
+      if (docXml.includes("{LandloserPhoto}") && !docXml.includes("{%LandloserPhoto}")) {
+        docXml = docXml.replace(/\{LandloserPhoto\}/g, "{%LandloserPhoto}");
+      }
+
+      // 6. Form-A Section 7: Use NomineeBlockName for block letters in Section 7 while keeping NomineeName normal in Table 1
+      if (docXml.includes("Name of the Nominee (in Block Letter)")) {
+        docXml = docXml.replace(
+          /(Name of the Nominee \(in Block Letter\)[\s\S]*?)\{NomineeName\}/g,
+          "$1{NomineeBlockName}"
+        );
+      }
     }
 
     if (docXml && docXml.includes("TOTAL LAND") && docXml.includes("{GrandTotalLand}")) {

@@ -54,6 +54,25 @@ export function getDisplayPlotNo(
     return `${typeLabel} ${cleanNum}`;
   }
 
+  // Auto-detect composite plot numbers when length >= 10 (e.g. 192802004113: 2 state + 7 mouza + 1 type + plot)
+  if (/^\d{10,}$/.test(str)) {
+    if (str.length >= 11) {
+      const typeCode = str[9]; // 10th char (0-indexed 9)
+      const typeLabel = typeCode === '1' ? 'LR' : typeCode === '2' ? 'RS' : typeCode === '3' ? 'CS' : 'LR';
+      const plotPart = str.slice(10).replace(/^0+/, '');
+      if (plotPart) {
+        return `${typeLabel} ${plotPart}`;
+      }
+    } else if (str.length === 10) {
+      const typeCode = str[8];
+      const typeLabel = typeCode === '1' ? 'LR' : typeCode === '2' ? 'RS' : typeCode === '3' ? 'CS' : 'LR';
+      const plotPart = str.slice(9).replace(/^0+/, '');
+      if (plotPart) {
+        return `${typeLabel} ${plotPart}`;
+      }
+    }
+  }
+
   // Handle string starting with LR, RS, or CS
   const typeMatch = str.match(/^(LR|RS|CS)[\s_\-]*0*(\d+.*)$/i);
   if (typeMatch) {
@@ -69,8 +88,8 @@ export function getDisplayPlotNo(
     str = parts.slice(-2).join(' ');
   }
 
-  // Handle embedded plot_ty code (1=LR, 2=RS, 3=CS)
-  if (/^[123]\d+$/.test(str)) {
+  // Handle embedded plot_ty code (1=LR, 2=RS, 3=CS) for short codes (e.g. 113 -> LR 13)
+  if (/^[123]\d{1,5}$/.test(str)) {
     const typeCode = str[0];
     const typeLabel = typeCode === '1' ? 'LR' : typeCode === '2' ? 'RS' : 'CS';
     const numPart = str.slice(1).replace(/^0+/, '');

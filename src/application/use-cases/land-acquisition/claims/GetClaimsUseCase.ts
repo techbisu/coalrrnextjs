@@ -148,7 +148,6 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           link_deed_no: c.link_deed_no,
           ownership_date: iso(c.ownership_date),
           transferor_name: c.transferor_name,
-          acquisition_mode_offered: c.acquisition_mode_offered,
           statutory_declarations: decls,
           plot_entries: c.plot_entries || [],
           prior_compensation_received: getDecl(9)?.answer_boolean ?? false,

@@ -43,7 +43,6 @@ export interface FormIStatutoryDocumentViewProps {
     link_deed_no?: string;
     ownership_date?: string;
     transferor_name?: string;
-    acquisition_mode_offered?: string;
     plot_entries?: any[];
 
     // Q9-Q15
@@ -88,9 +87,8 @@ export function FormIStatutoryDocumentView({
     window.open(`/api/claims/${claimIdentifier}/download?format=pdf`, "_blank");
   };
 
-  const mode = claim.acquisition_mode_offered || "CBA_ACT";
-  const isDirect = mode === "DIRECT_PURCHASE";
-  const isCBA = mode === "CBA_ACT" || mode === "LA_ACT";
+  const isDirect = false;
+  const isCBA = true;
 
   return (
     <div className="space-y-4 max-w-5xl mx-auto bg-background p-4 sm:p-6 rounded-lg border shadow-lg print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none">

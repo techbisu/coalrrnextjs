@@ -2,13 +2,22 @@ import { z } from 'zod'
 
 export const nomineeClaimSchema = z.object({
   claim_id: z.string().min(1, 'validation.required'),
+  plot_id: z.string().optional(),
+  nominated_share_acres: z.coerce.number().optional(),
   nominee_name: z
     .string()
     .min(2, 'validation.required')
     .refine((val) => !/\d/.test(val), 'validation.no_numbers'),
   relationship_with_landloser: z.string().min(1, 'validation.required'),
-  nominee_aadhaar_epic: z.string().min(6, 'validation.required'),
+  father_husband_name: z.string().optional(),
   date_of_birth: z.string().min(1, 'validation.required'),
+  present_address: z.string().optional(),
+  permanent_address: z.string().optional(),
+  gender: z.string().optional(),
+  caste_category: z.string().optional(),
+  reason_for_nomination: z.string().optional(),
+  nominee_aadhaar_epic: z.string().min(6, 'validation.required'),
+  nominee_pan_no: z.string().optional(),
   educational_qualification: z.string().min(1, 'validation.required'),
   nomination_share_percentage: z.coerce.number().min(1).max(100).default(100),
   form_a_signed_doc_id: z.string().optional(),

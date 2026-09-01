@@ -43,6 +43,14 @@ The Document Engine integrates directly with the **Checklist Requirement Engine*
 | **`REVIEW`** | Reviewing content and recording vetting decision | Entry in `instance.review_data_json` with `decision === 'APPROVED'` | `<template>.review` / `document.review` / `workflow.approve` |
 | **`SIGN`** | Applying sequential role signatures | `instance.signature_data_json` contains all required signatures | `document_template_signature.sig_permission` |
 
+### Statutory Form Resolvers
+- **Form-I (`FormIResolver`)**: Citizen landloser declaration & bank intake.
+- **Form-II (`FormIIResolver`)**: Verification inquiry & verification officer report.
+- **Form-III (`FormIIIResolver`)**: Employment allotment proposal & board sanction register.
+- **Form-A (`FormAResolver`)**: Statutory R&R Employment quota family nomination form (Form-A), mapping nominee bio-data, landloser claim details, and plot contributions. Template: `Form-A-Template.docx`. Endpoint: `/api/claims/nomination-form-d/download-form-a?pool_id=...&format=docx|pdf`.
+- **Form-VII (`FormVIIResolver`)**: Consolidated award publication summary.
+- **Form-XXII (`FormXXIIResolver`)**: Form-XXII deviation & compensation adjustment record.
+
 ### 2. Step Status Resolution & Action Guidance
 
 The adapter computes individual step progress (`stepDetails`) and next action (`nextAction`):
