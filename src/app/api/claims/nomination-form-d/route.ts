@@ -141,8 +141,7 @@ export async function GET() {
               select: {
                 id: true,
                 claim_code: true,
-                claimant_name: true,
-                father_husband_name: true,
+                citizen_id_hash: true,
               },
             },
           },
@@ -153,12 +152,18 @@ export async function GET() {
       orderBy: { updt_ts: 'desc' },
     })
 
+    const losers = await db.land_loser_master.findMany()
+    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
+
     const submittedNominations = submittedPools.map((pool) => {
       const contributions = pool.nominee_pool_contribution || []
       const plotContribs = pool.nominee_plot_contribution || []
       const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
 
-      const claimantNames = Array.from(new Set(claims.map((c) => c.claimant_name).filter(Boolean))).join(', ') || 'N/A'
+      const claimantNames = Array.from(new Set(claims.map((c: any) => {
+        const l: any = loserMap.get(c.citizen_id_hash)
+        return l?.full_name || c.claimant_name
+      }).filter(Boolean))).join(', ') || 'N/A'
       const claimCodes = Array.from(new Set(claims.map((c) => c.claim_code).filter(Boolean))).join(', ') || 'N/A'
       const plotNumbers = Array.from(new Set(plotContribs.map((p) => getDisplayPlotNo(p.plot_number)).filter(Boolean))).join(', ') || 'N/A'
 

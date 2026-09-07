@@ -321,8 +321,12 @@ export function ClaimECLView({
             <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{claim.father_husband_name || "—"}</span>
           </div>
           <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">EPIC / Aadhaar ID</span>
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.epic_no || claim.citizen_id_hash || "—"}</span>
+            <span className="text-muted-foreground font-medium block text-[10px]">PAN</span>
+            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.pan_number || "—"}</span>
+          </div>
+          <div className="p-2 rounded border bg-muted/20">
+            <span className="text-muted-foreground font-medium block text-[10px]">EPIC (Voter ID)</span>
+            <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">{claim.epic_no || "—"}</span>
           </div>
           <div className="p-2 rounded border bg-muted/20">
             <span className="text-muted-foreground font-medium block text-[10px]">Gender & Category</span>
@@ -677,9 +681,37 @@ export function ClaimECLView({
             <div className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">Q11. Prior Employment Linked</div>
             <div className="mt-1 font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.prior_employment_linked ? "YES" : "NO"}</div>
           </div>
-          <div className="p-2 rounded border bg-muted/20 flex flex-col justify-between">
-            <div className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">Q12. Free from Disputes</div>
-            <div className="mt-1 font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.is_free_from_disputes !== false ? "YES" : "NO"}</div>
+          <div className="p-2 rounded border bg-muted/20 flex flex-col justify-between col-span-1 md:col-span-2 lg:col-span-1 space-y-1">
+            <div>
+              <div className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">Q12. Free from Disputes</div>
+              <div className="mt-1 font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.is_free_from_disputes !== false ? "YES" : "NO"}</div>
+              {claim.dispute_details && (
+                <div className="mt-1 bg-background/80 p-1.5 rounded border text-[11px] text-slate-800 dark:text-slate-200">
+                  <span className="font-semibold text-muted-foreground block text-[10px]">Case / Dispute Details:</span>
+                  <span className="mt-0.5 block">{claim.dispute_details}</span>
+                </div>
+              )}
+            </div>
+            {claim.dispute_doc_id && (
+              <div className="mt-1 pt-1.5 border-t flex items-center justify-between gap-1">
+                <div className="truncate">
+                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 block truncate">
+                    {claim.dispute_doc_type || "Clearance Doc"}
+                  </span>
+                  <span className="text-[9px] font-mono text-muted-foreground block truncate">
+                    ID: {claim.dispute_doc_id}
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(`/api/files/${claim.dispute_doc_id}/download`, "_blank")}
+                  className="h-6 px-2 text-[10px] gap-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-semibold cursor-pointer shrink-0"
+                >
+                  <Eye className="h-3 w-3" /> View
+                </Button>
+              </div>
+            )}
           </div>
           <div className="p-2 rounded border bg-muted/20 flex flex-col justify-between">
             <div className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">Q13. Free from Encumbrances</div>
@@ -707,12 +739,15 @@ export function ClaimECLView({
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
           {[
             { label: "Passport Size Photo", docId: claim.photo_doc_id },
             { label: "Magistrate Affidavit", docId: claim.magistrate_affidavit_doc_id },
             { label: "Bank Passbook / Cheque", docId: claim.passbook_doc_id },
             { label: "Title Deed / Parcha", docId: claim.title_deed_doc_id },
+            ...(claim.dispute_doc_id
+              ? [{ label: `Q12 Legal Doc (${claim.dispute_doc_type || "Clearance"})`, docId: claim.dispute_doc_id }]
+              : []),
             { label: "Signed Form-I Copy", docId: claim.signed_form_i_doc_id },
           ].map((item, idx) => (
             <div

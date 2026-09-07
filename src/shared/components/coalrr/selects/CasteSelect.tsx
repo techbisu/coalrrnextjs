@@ -48,10 +48,17 @@ export function CasteSelect({
     return raw
   }, [data?.options, excludeValues, showAllOption, isMulti])
 
+  const matchedValue = React.useMemo(() => {
+    if (!value) return ''
+    const strVal = String(Array.isArray(value) ? value[0] : value).trim().toLowerCase()
+    const found = options.find((o) => o.value.toLowerCase() === strVal || o.label.toLowerCase() === strVal)
+    return found ? found.value : (Array.isArray(value) ? value[0] : value)
+  }, [options, value])
+
   return (
     <Combobox
       options={options}
-      value={value}
+      value={matchedValue}
       onChange={onChange}
       placeholder={placeholder}
       isLoading={isLoading}

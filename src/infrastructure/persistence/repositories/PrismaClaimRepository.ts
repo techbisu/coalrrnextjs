@@ -6,28 +6,61 @@ import { randomUUID } from "crypto";
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
     const claims = await db.form_i_claim.findMany({
-      include: { nominee_pool_contribution: true, form_i_claim_plot: true },
+      include: {
+        nominee_pool_contribution: true,
+        form_i_claim_plot: true,
+      },
       orderBy: { entry_ts: "desc" },
     });
+
+    const losers = await db.land_loser_master.findMany();
+    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]));
 
     const attachments = await db.file_attachment.findMany({
       where: { entity_type: "form_i_claim" },
     });
 
     const signedAttachmentMap = new Map<string, string>();
+    const disputeAttachmentMap = new Map<string, string>();
     for (const a of attachments) {
       if (a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")) {
         signedAttachmentMap.set(a.entity_id, a.file_id);
       }
+      if (a.module && (a.module === "DISPUTE_LEGAL_DOC" || a.module.toUpperCase().includes("DISPUTE"))) {
+        disputeAttachmentMap.set(a.entity_id, a.file_id);
+      }
     }
 
-    return claims.map((c) => ({
-      ...c,
-      signed_form_i_doc_id:
-        signedAttachmentMap.get(c.id) ||
-        (c as any).signed_form_i_doc_id ||
-        null,
-    }));
+    return claims.map((c) => {
+      const loser: any = loserMap.get(c.citizen_id_hash);
+      return {
+        ...c,
+        claimant_name: loser?.full_name || (c as any).claimant_name || null,
+        father_husband_name: loser?.father_husband_name || (c as any).father_husband_name || null,
+        present_address: loser?.present_address || (c as any).present_address || null,
+        permanent_address: loser?.permanent_address || (c as any).permanent_address || null,
+        occupation: loser?.occupation || (c as any).occupation || null,
+        gender: loser?.gender || (c as any).gender || null,
+        nationality: loser?.nationality || (c as any).nationality || 'Indian',
+        religion: loser?.religion || (c as any).religion || null,
+        caste_category: loser?.caste_category || (c as any).caste_category || null,
+        primary_mobile_no: loser?.primary_mobile_no || (c as any).primary_mobile_no || null,
+        date_of_birth: loser?.date_of_birth || (c as any).date_of_birth || null,
+        state_lgd: loser?.state_lgd || (c as any).state_lgd || null,
+        district_lgd: loser?.district_lgd || (c as any).district_lgd || null,
+        block_lgd: loser?.block_lgd || (c as any).block_lgd || null,
+        village_lgd: loser?.village_lgd || (c as any).village_lgd || null,
+        pincode: loser?.pincode || (c as any).pincode || null,
+        signed_form_i_doc_id:
+          signedAttachmentMap.get(c.id) ||
+          (c as any).signed_form_i_doc_id ||
+          null,
+        dispute_doc_id:
+          disputeAttachmentMap.get(c.id) ||
+          (c as any).dispute_doc_id ||
+          null,
+      };
+    });
   }
 
   async findById(id: string): Promise<any | null> {
@@ -45,11 +78,36 @@ export class PrismaClaimRepository implements IClaimRepository {
     const signedAtt = attachments.find(
       (a) => a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")
     );
+    const disputeAtt = attachments.find(
+      (a) => a.module && (a.module === "DISPUTE_LEGAL_DOC" || a.module.toUpperCase().includes("DISPUTE"))
+    );
+    const decls = Array.isArray(claim.statutory_declarations) ? (claim.statutory_declarations as any[]) : [];
+    const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd);
+    const q12 = decls.find((d: any) => d.q_no === 12);
     return {
       ...claim,
       land_loser_master,
+      claimant_name: land_loser_master?.full_name || (claim as any).claimant_name || null,
+      father_husband_name: land_loser_master?.father_husband_name || (claim as any).father_husband_name || null,
+      present_address: land_loser_master?.present_address || (claim as any).present_address || null,
+      permanent_address: land_loser_master?.permanent_address || (claim as any).permanent_address || null,
+      occupation: land_loser_master?.occupation || (claim as any).occupation || null,
+      gender: land_loser_master?.gender || (claim as any).gender || null,
+      nationality: land_loser_master?.nationality || (claim as any).nationality || 'Indian',
+      religion: land_loser_master?.religion || (claim as any).religion || null,
+      caste_category: land_loser_master?.caste_category || (claim as any).caste_category || null,
+      primary_mobile_no: land_loser_master?.primary_mobile_no || (claim as any).primary_mobile_no || null,
+      date_of_birth: land_loser_master?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
+      village_lgd: land_loser_master?.village_lgd ? String(land_loser_master.village_lgd) : (metaDecl?.village_lgd ? String(metaDecl.village_lgd) : null),
+      state_lgd: land_loser_master?.state_lgd ? String(land_loser_master.state_lgd) : (metaDecl?.state_lgd ? String(metaDecl.state_lgd) : null),
+      district_lgd: land_loser_master?.district_lgd ? String(land_loser_master.district_lgd) : (metaDecl?.district_lgd ? String(metaDecl.district_lgd) : null),
+      block_lgd: land_loser_master?.block_lgd ? String(land_loser_master.block_lgd) : (metaDecl?.block_lgd ? String(metaDecl.block_lgd) : null),
+      mouza_lgd: metaDecl?.mouza_lgd ? String(metaDecl.mouza_lgd) : null,
+      pincode: land_loser_master?.pincode || metaDecl?.pincode || null,
       signed_form_i_doc_id:
         signedAtt?.file_id || (claim as any).signed_form_i_doc_id || null,
+      dispute_doc_id: disputeAtt?.file_id || q12?.doc_id || null,
+      dispute_doc_type: q12?.doc_type || null,
     };
   }
 
@@ -71,7 +129,32 @@ export class PrismaClaimRepository implements IClaimRepository {
   }
 
   async create(data: any): Promise<any> {
-    const { plots, signed_form_i_doc_id, ...claimData } = data;
+    const {
+      plots,
+      signed_form_i_doc_id,
+      dispute_doc_id,
+      dispute_doc_type,
+      date_of_birth,
+      village_lgd,
+      state_lgd,
+      district_lgd,
+      block_lgd,
+      mouza_lgd,
+      pincode,
+      claimant_name,
+      father_husband_name,
+      present_address,
+      permanent_address,
+      occupation,
+      gender,
+      nationality,
+      religion,
+      caste_category,
+      primary_mobile_no,
+      pan_number_enc,
+      epic_no_enc,
+      ...claimData
+    } = data;
     const payload = {
       ...claimData,
       id: (claimData.id && String(claimData.id).trim()) || randomUUID(),
@@ -117,6 +200,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       plot_entries,
       form_i_claim_plot,
       authType,
+      panNumber,
       aadhaarNumber,
       same_as_present,
       certified_accurate,
@@ -127,6 +211,8 @@ export class PrismaClaimRepository implements IClaimRepository {
       prior_employment_details,
       is_free_from_disputes,
       dispute_details,
+      dispute_doc_id,
+      dispute_doc_type,
       is_free_from_encumbrances,
       encumbrance_details,
       can_handover_possession,
@@ -141,11 +227,24 @@ export class PrismaClaimRepository implements IClaimRepository {
       district_lgd,
       block_lgd,
       mouza_lgd,
+      village_lgd,
       pincode,
+      date_of_birth,
       daysRemaining,
       display_plot_no,
       primary_mobile_no,
       signed_form_i_doc_id,
+      claimant_name,
+      father_husband_name,
+      present_address,
+      permanent_address,
+      occupation,
+      gender,
+      nationality,
+      religion,
+      caste_category,
+      pan_number_enc,
+      epic_no_enc,
       ...validClaimData
     } = data;
 
@@ -179,6 +278,17 @@ export class PrismaClaimRepository implements IClaimRepository {
       });
     }
 
+    const existing = await db.form_i_claim.findUnique({
+      where: { id },
+      select: { statutory_declarations: true },
+    });
+    const existingDecls = Array.isArray(existing?.statutory_declarations)
+      ? (existing?.statutory_declarations as any[])
+      : [];
+    const existingMeta = existingDecls.find(
+      (d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd
+    );
+
     // Resolve opted_monetary_in_lieu_of_employment preserving existing declaration if omitted
     let isOptedMonetary = false;
     if (Array.isArray(plotList) && plotList.length > 0) {
@@ -192,20 +302,31 @@ export class PrismaClaimRepository implements IClaimRepository {
     } else if (typeof opted_monetary_in_lieu_of_employment === "boolean") {
       isOptedMonetary = opted_monetary_in_lieu_of_employment;
     } else {
-      const existing = await db.form_i_claim.findUnique({
-        where: { id },
-        select: { statutory_declarations: true },
-      });
-      const decls = Array.isArray(existing?.statutory_declarations)
-        ? (existing?.statutory_declarations as any[])
-        : [];
-      const q15 = decls.find((d: any) => d.q_no === 15);
+      const q15 = existingDecls.find((d: any) => d.q_no === 15);
       if (q15 && typeof q15.answer_boolean === "boolean") {
         isOptedMonetary = q15.answer_boolean;
       }
     }
 
     const statutory_declarations = [
+      {
+        q_no: 0,
+        question: "Demographic Location & DOB Metadata",
+        date_of_birth:
+          date_of_birth || data.date_of_birth || existingMeta?.date_of_birth || null,
+        village_lgd:
+          village_lgd || data.village_lgd || existingMeta?.village_lgd || null,
+        state_lgd:
+          state_lgd || data.state_lgd || existingMeta?.state_lgd || null,
+        district_lgd:
+          district_lgd || data.district_lgd || existingMeta?.district_lgd || null,
+        block_lgd:
+          block_lgd || data.block_lgd || existingMeta?.block_lgd || null,
+        mouza_lgd:
+          mouza_lgd || data.mouza_lgd || existingMeta?.mouza_lgd || null,
+        pincode:
+          pincode || data.pincode || existingMeta?.pincode || null,
+      },
       {
         q_no: 9,
         answer_boolean: !!prior_compensation_received,
@@ -224,6 +345,8 @@ export class PrismaClaimRepository implements IClaimRepository {
         q_no: 12,
         answer_boolean: is_free_from_disputes ?? true,
         details: dispute_details || null,
+        doc_id: dispute_doc_id || data.dispute_doc_id || null,
+        doc_type: dispute_doc_type || data.dispute_doc_type || null,
         question:
           "Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:",
       },
@@ -271,6 +394,49 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
 
+    if (updatedClaim.citizen_id_hash) {
+      const loserUpdate: Record<string, any> = {
+        updt_ts: new Date(),
+      };
+      if (data.claimant_name) loserUpdate.full_name = data.claimant_name;
+      if (data.father_husband_name)
+        loserUpdate.father_husband_name = data.father_husband_name;
+      if (data.present_address)
+        loserUpdate.present_address = data.present_address;
+      if (data.permanent_address)
+        loserUpdate.permanent_address = data.permanent_address;
+      if (data.occupation) loserUpdate.occupation = data.occupation;
+      if (data.gender) loserUpdate.gender = data.gender;
+      if (data.nationality) loserUpdate.nationality = data.nationality;
+      if (data.religion) loserUpdate.religion = data.religion;
+      if (data.caste_category) loserUpdate.caste_category = data.caste_category;
+      if (data.primary_mobile_no)
+        loserUpdate.primary_mobile_no = data.primary_mobile_no;
+      if (data.bank_name) loserUpdate.bank_name = data.bank_name;
+      if (data.bank_branch) loserUpdate.bank_branch = data.bank_branch;
+      if (data.bank_account_number)
+        loserUpdate.bank_account_number = data.bank_account_number;
+      if (data.bank_ifsc) loserUpdate.bank_ifsc = data.bank_ifsc;
+      if (data.photo_doc_id) loserUpdate.photo_doc_id = data.photo_doc_id;
+      if (date_of_birth || data.date_of_birth)
+        loserUpdate.date_of_birth = date_of_birth || data.date_of_birth;
+      if (state_lgd || data.state_lgd)
+        loserUpdate.state_lgd = state_lgd || data.state_lgd;
+      if (district_lgd || data.district_lgd)
+        loserUpdate.district_lgd = district_lgd || data.district_lgd;
+      if (block_lgd || data.block_lgd)
+        loserUpdate.block_lgd = block_lgd || data.block_lgd;
+      if (village_lgd || data.village_lgd)
+        loserUpdate.village_lgd = village_lgd || data.village_lgd;
+      if (pincode || data.pincode)
+        loserUpdate.pincode = pincode || data.pincode;
+
+      await db.land_loser_master.updateMany({
+        where: { citizen_id_hash: updatedClaim.citizen_id_hash },
+        data: loserUpdate,
+      });
+    }
+
     await syncFileAttachments(id, data);
     return updatedClaim;
   }
@@ -283,6 +449,7 @@ async function syncFileAttachments(claimId: string, data: any) {
     { fileId: data.passbook_doc_id, module: "BANK_PASSBOOK" },
     { fileId: data.title_deed_doc_id, module: "LINK_DEED" },
     { fileId: data.signed_form_i_doc_id, module: "SIGNED_FORM_I" },
+    { fileId: data.dispute_doc_id, module: "DISPUTE_LEGAL_DOC" },
   ];
 
   for (const doc of docs) {

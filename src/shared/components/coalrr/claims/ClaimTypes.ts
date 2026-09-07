@@ -8,9 +8,13 @@ export interface Claim {
   present_address?: string;
   permanent_address?: string;
   epic_no?: string;
+  epic_no_masked?: string;
+  pan_number?: string;
+  pan_number_masked?: string;
   citizen_id_hash?: string;
   occupation?: string;
   gender?: string;
+  date_of_birth?: string;
   nationality?: string;
   religion?: string;
   caste_category?: string;
@@ -26,6 +30,7 @@ export interface Claim {
   district_lgd?: string;
   block_lgd?: string;
   mouza_lgd?: string;
+  village_lgd?: string;
   pincode?: string;
   land_type: string;
   own_share_acres: number | string;
@@ -49,6 +54,8 @@ export interface Claim {
   prior_employment_details?: string;
   is_free_from_disputes?: boolean;
   dispute_details?: string;
+  dispute_doc_id?: string;
+  dispute_doc_type?: string;
   is_free_from_encumbrances?: boolean;
   encumbrance_details?: string;
   can_handover_possession?: boolean;

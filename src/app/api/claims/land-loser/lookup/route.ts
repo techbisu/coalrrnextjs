@@ -7,7 +7,7 @@ const lookupUseCase = new LookupLandLoserProfileUseCase()
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    const authType = (searchParams.get('authType') || 'aadhaar') as 'aadhaar' | 'epic'
+    const authType = (searchParams.get('authType') || 'pan') as 'pan' | 'aadhaar' | 'epic'
     const rawIdentifier = searchParams.get('identifier') || ''
 
     if (!rawIdentifier) {

@@ -4,6 +4,7 @@ import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRe
 import { dec, iso } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export class GetClaimsUseCase implements IUseCase<void, any[]> {
   constructor(private claimRepository: IClaimRepository) {}
@@ -11,6 +12,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
   async execute(): Promise<Result<any[]>> {
     try {
       const claims = await this.claimRepository.findAll()
+      const landLosers = await db.land_loser_master.findMany()
+      const landLoserMap = new Map(landLosers.map((l: any) => [l.citizen_id_hash, l]))
       const plots = await db.plot_schedule.findMany({
         include: { mouza: true },
       })
@@ -29,6 +32,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
 
       const result = claims.map((c) => {
         const decls = Array.isArray(c.statutory_declarations) ? (c.statutory_declarations as any[]) : []
+        const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd)
+        const loser: any = landLoserMap.get(c.citizen_id_hash)
         const getDecl = (qNo: number) => decls.find((d: any) => d.q_no === qNo)
 
         const rawPlots: any[] = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0
@@ -111,22 +116,31 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           proposal_id: primaryProposalId,
           project_name: primaryProjectName,
           claim_code: c.claim_code,
-          claimant_name: c.claimant_name,
-          father_husband_name: c.father_husband_name,
-          present_address: c.present_address,
-          permanent_address: c.permanent_address,
-          epic_no: c.epic_no,
+          claimant_name: loser?.full_name || c.claimant_name || '',
+          father_husband_name: loser?.father_husband_name || c.father_husband_name || '',
+          present_address: loser?.present_address || c.present_address || '',
+          permanent_address: loser?.permanent_address || c.permanent_address || '',
+          epic_no: IdentityCryptoService.decrypt(loser?.epic_no_enc || c.epic_no_enc) || '',
+          epic_no_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt(loser?.epic_no_enc || c.epic_no_enc), 'EPIC'),
+          pan_number: IdentityCryptoService.decrypt(loser?.pan_number_enc || c.pan_number_enc) || '',
+          pan_number_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt(loser?.pan_number_enc || c.pan_number_enc), 'PAN'),
           citizen_id_hash: c.citizen_id_hash,
-          occupation: c.occupation,
-          gender: c.gender,
-          nationality: c.nationality,
-          religion: c.religion,
-          caste_category: c.caste_category,
-          photo_doc_id: c.photo_doc_id,
-          bank_name: c.bank_name,
-          bank_branch: c.bank_branch,
-          bank_account_number: c.bank_account_number,
-          bank_ifsc: c.bank_ifsc,
+          occupation: loser?.occupation || c.occupation || '',
+          gender: loser?.gender || c.gender || '',
+          date_of_birth:
+            loser?.date_of_birth ||
+            metaDecl?.date_of_birth ||
+            (c as any).date_of_birth ||
+            "",
+          nationality: loser?.nationality || c.nationality || 'Indian',
+          religion: loser?.religion || c.religion || '',
+          caste_category: loser?.caste_category || c.caste_category || '',
+          primary_mobile_no: loser?.primary_mobile_no || c.primary_mobile_no || '',
+          photo_doc_id: loser?.photo_doc_id || c.photo_doc_id,
+          bank_name: loser?.bank_name || c.bank_name,
+          bank_branch: loser?.bank_branch || c.bank_branch,
+          bank_account_number: loser?.bank_account_number || c.bank_account_number,
+          bank_ifsc: loser?.bank_ifsc || c.bank_ifsc,
           passbook_doc_id: c.passbook_doc_id,
           magistrate_affidavit_doc_id: c.magistrate_affidavit_doc_id,
           title_deed_doc_id: c.title_deed_doc_id,
@@ -134,11 +148,43 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           plot_id: primarySchedId,
           plot_number: formattedPlotNumber,
           mouza: mouzaName,
-          state_lgd: String(p?.state_lgd || c.state_lgd || '19'),
-          district_lgd: String(p?.district_lgd || c.district_lgd || '704'),
-          block_lgd: String(p?.block_lgd || c.block_lgd || '2802'),
-          mouza_lgd: String(p?.mouza_lgd || p?.mouza?.mouza_lgd || c.mouza_lgd || '2802004'),
-          pincode: c.pincode || '713363',
+          state_lgd: String(
+            loser?.state_lgd ||
+              metaDecl?.state_lgd ||
+              p?.state_lgd ||
+              c.state_lgd ||
+              "19"
+          ),
+          district_lgd: String(
+            loser?.district_lgd ||
+              metaDecl?.district_lgd ||
+              p?.district_lgd ||
+              c.district_lgd ||
+              "704"
+          ),
+          block_lgd: String(
+            loser?.block_lgd ||
+              metaDecl?.block_lgd ||
+              p?.block_lgd ||
+              c.block_lgd ||
+              "2802"
+          ),
+          mouza_lgd: String(
+            metaDecl?.mouza_lgd ||
+              p?.mouza_lgd ||
+              p?.mouza?.mouza_lgd ||
+              c.mouza_lgd ||
+              "2802004"
+          ),
+          village_lgd: loser?.village_lgd
+            ? String(loser.village_lgd)
+            : metaDecl?.village_lgd
+            ? String(metaDecl.village_lgd)
+            : (c as any).village_lgd
+            ? String((c as any).village_lgd)
+            : "",
+          pincode:
+            loser?.pincode || metaDecl?.pincode || c.pincode || "713363",
           land_type: p?.plot_ty || "Agricultural",
           own_share_acres: totalShareAcres,
           khatian_no: khatianNoStr,
@@ -156,6 +202,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           prior_employment_details: getDecl(11)?.details || undefined,
           is_free_from_disputes: getDecl(12)?.answer_boolean ?? true,
           dispute_details: getDecl(12)?.details || undefined,
+          dispute_doc_id: c.dispute_doc_id || getDecl(12)?.doc_id || undefined,
+          dispute_doc_type: c.dispute_doc_type || getDecl(12)?.doc_type || undefined,
           is_free_from_encumbrances: getDecl(13)?.answer_boolean ?? true,
           encumbrance_details: getDecl(13)?.details || undefined,
           can_handover_possession: getDecl(14)?.answer_boolean ?? true,

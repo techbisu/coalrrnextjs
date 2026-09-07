@@ -1,6 +1,7 @@
 import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumentResolver'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import fs from 'fs'
 import path from 'path'
 
@@ -21,11 +22,12 @@ export class FormAResolver implements IDocumentResolver {
     try {
       const cleanId = String(applicationId || '').trim()
 
-      // 1. Fetch nominee_pool by pool id, aadhaar hash, or via nominee_pool_contribution form_i_claim_id
-      let pool = await db.nominee_pool.findFirst({
+      // Fetch nomination pool record with linked contributions and plots
+      const pool = await db.nominee_pool.findFirst({
         where: {
           OR: [
             { id: cleanId },
+            { nominee_name: cleanId },
             { nominee_aadhaar_hash: cleanId },
             { nominee_aadhaar_epic: cleanId },
           ],
@@ -45,36 +47,10 @@ export class FormAResolver implements IDocumentResolver {
         },
       })
 
-      // If not found by pool ID directly, try searching via contribution claim_id
-      if (!pool) {
-        const contrib = await db.nominee_pool_contribution.findFirst({
-          where: { form_i_claim_id: cleanId },
-          include: {
-            nominee_pool: {
-              include: {
-                nominee_pool_contribution: {
-                  include: {
-                    form_i_claim: {
-                      include: {
-                        form_i_claim_plot: true,
-                      },
-                    },
-                  },
-                },
-                nominee_plot_contribution: true,
-                employment_application: true,
-              },
-            },
-          },
-        })
-        if (contrib?.nominee_pool) {
-          pool = contrib.nominee_pool as any
-        }
-      }
-
       if (!pool) {
         return {
           fields: {
+            ApplicationId: cleanId,
             ApplicationCode: cleanId,
             NomineeName: 'N/A',
             LandloserName: 'N/A',
@@ -83,6 +59,7 @@ export class FormAResolver implements IDocumentResolver {
             Status: 'NOT_FOUND',
           },
           tables: {
+            NomineePlotTable: [],
             NominatedPlots: [],
           },
         }
@@ -97,18 +74,18 @@ export class FormAResolver implements IDocumentResolver {
       const primaryClaim = (claims[0] || {}) as any
 
       // Query Land Loser Master profile if available for full demographics & photo details
-      const masterProfile = primaryClaim.citizen_id_hash
+      const masterProfile = primaryClaim.land_loser || (primaryClaim.citizen_id_hash
         ? await db.land_loser_master.findUnique({
             where: { citizen_id_hash: primaryClaim.citizen_id_hash },
           })
-        : null
+        : null)
 
       // Land Loser Demographics (Strictly from form_i_claim & land_loser_master with 'N/A' fallback)
-      const landloserName = primaryClaim.claimant_name || masterProfile?.full_name || 'N/A'
-      const landloserFatherName = primaryClaim.father_husband_name || masterProfile?.father_husband_name || 'N/A'
-      const landloserPresentAddr = primaryClaim.present_address || masterProfile?.present_address || 'N/A'
-      const landloserPermAddr = primaryClaim.permanent_address || masterProfile?.permanent_address || landloserPresentAddr
-      const landloserEpicNo = primaryClaim.epic_no || masterProfile?.epic_no || 'N/A'
+      const landloserName = masterProfile?.full_name || primaryClaim.claimant_name || 'N/A'
+      const landloserFatherName = masterProfile?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
+      const landloserPresentAddr = masterProfile?.present_address || primaryClaim.present_address || 'N/A'
+      const landloserPermAddr = masterProfile?.permanent_address || primaryClaim.permanent_address || landloserPresentAddr
+      const landloserEpicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || (masterProfile as any)?.epic_no || primaryClaim.epic_no || 'N/A'
       const landloserOccupation = primaryClaim.occupation || masterProfile?.occupation || 'N/A'
 
       const rawLandloserAadhaar = masterProfile?.citizen_id_hash || primaryClaim.citizen_id_hash || ''
@@ -241,31 +218,15 @@ export class FormAResolver implements IDocumentResolver {
           plotNoSet.add(displayPlotNo)
 
           tableRows.push({
-            SlNo: tableRows.length + 1,
-            NomineeName: p.nominee_name || 'NA',
-            LandOwnerName: landloserName,
-            RelationWithNominee: p.relationship_with_landloser || 'NA',
-            Relationship: p.relationship_with_landloser || 'NA',
-            RelationshipWithLandloser: p.relationship_with_landloser || 'NA',
-            MouzaName: mouza,
-            Mouza: mouza,
-            PlotNumber: displayPlotNo,
-            PlotNo: displayPlotNo,
             TotalPlotArea: totalPlotAreaVal,
             KhatianNo: khatianNo,
             OwnShareArea: ownShareAreaVal,
-            NominatedShareAcres: shareAcres.toFixed(4),
             OwnershipSource: 'NA',
             OwnershipReference: 'NA',
             DirectPurchaseArea: directPurchaseArea,
             CBAArea: cbaArea,
             LAArea: laArea,
             TotalArea: shareAcres.toFixed(4),
-            DirectPurchaseReference: directPurchaseRef,
-            CBALAReference: cbaLaRef,
-            Remarks: 'NA',
-            ClaimantName: primaryClaim.claimant_name || claimantNamesStr,
-            ClaimCode: primaryClaim.claim_code || claimCodesStr,
           })
         }
       } else {
@@ -282,62 +243,36 @@ export class FormAResolver implements IDocumentResolver {
             let directPurchaseArea = 'NA'
             let cbaArea = 'NA'
             let laArea = 'NA'
-            let directPurchaseRef = 'NA'
-            let cbaLaRef = 'NA'
 
             if (acqMode.includes('DIRECT') || acqMode.includes('PURCHASE')) {
               directPurchaseArea = shareAcres.toFixed(4)
-              directPurchaseRef = 'Direct Purchase'
             } else if (acqMode.includes('LA') || acqMode.includes('RFCTLARR')) {
               laArea = shareAcres.toFixed(4)
-              cbaLaRef = 'LA Act'
             } else if (acqMode.includes('CBA')) {
               cbaArea = shareAcres.toFixed(4)
-              cbaLaRef = 'CBA Act'
             } else {
               directPurchaseArea = shareAcres.toFixed(4)
-              directPurchaseRef = 'Direct Purchase'
             }
 
             mouzaSet.add(mouza)
             plotNoSet.add(plotNo)
 
             tableRows.push({
-              SlNo: tableRows.length + 1,
-              NomineeName: p.nominee_name || 'NA',
-              LandOwnerName: landloserName,
-              RelationWithNominee: p.relationship_with_landloser || 'NA',
-              Relationship: p.relationship_with_landloser || 'NA',
-              RelationshipWithLandloser: p.relationship_with_landloser || 'NA',
-              MouzaName: mouza,
-              Mouza: mouza,
-              PlotNumber: plotNo,
-              PlotNo: plotNo,
               TotalPlotArea: pl.total_ror_area ? Number(pl.total_ror_area).toFixed(4) : shareAcres.toFixed(4),
               KhatianNo: khatianNo,
               OwnShareArea: pl.own_share_acres ? Number(pl.own_share_acres).toFixed(4) : shareAcres.toFixed(4),
-              NominatedShareAcres: shareAcres.toFixed(4),
               OwnershipSource: 'NA',
               OwnershipReference: 'NA',
               DirectPurchaseArea: directPurchaseArea,
               CBAArea: cbaArea,
               LAArea: laArea,
               TotalArea: shareAcres.toFixed(4),
-              DirectPurchaseReference: directPurchaseRef,
-              CBALAReference: cbaLaRef,
-              Remarks: 'NA',
-              ClaimantName: c.claimant_name || 'NA',
-              ClaimCode: c.claim_code || 'NA',
             })
           }
         }
       }
 
       const allMouzasStr = Array.from(mouzaSet).filter(Boolean).join(', ') || 'NA'
-      const allPlotsStr = Array.from(plotNoSet).filter(Boolean).join(', ') || 'NA'
-      const entryDateStr = p.entry_ts
-        ? new Date(p.entry_ts).toLocaleDateString('en-IN')
-        : new Date().toLocaleDateString('en-IN')
 
       // Direct database lookup for PAN number to bypass any stale ORM client mapping
       let nomineePan = (p as any).nominee_pan_no
@@ -360,102 +295,38 @@ export class FormAResolver implements IDocumentResolver {
         ? String(nomineePan).toUpperCase()
         : 'N/A'
 
+      const nomineeAddress = p.present_address
+        ? (p.present_address === p.permanent_address || !p.permanent_address ? p.present_address : `${p.present_address} & ${p.permanent_address}`)
+        : 'N/A'
+
       return {
         fields: {
-          ApplicationCode: `FORM-A-${p.id.slice(0, 8).toUpperCase()}`,
-
-          // Land Loser / Land Owner Information (form_i_claim & land_loser_master)
+          ApplicantPhoto: photoPath,
           LandLoserName: landloserName,
-          LandloserName: landloserName,
-          LandOwnerName: landloserName,
-          ClaimantName: landloserName,
-
           FatherName: landloserFatherName,
-          LandloserFatherName: landloserFatherName,
-          LandloserFatherHusbandName: landloserFatherName,
-
           PresentAddress: landloserPresentAddr,
           PermanentAddress: landloserPermAddr,
-          LandloserPresentAddress: landloserPresentAddr,
-          LandloserPermanentAddress: landloserPermAddr,
-          LandloserAddress: landloserPresentAddr,
-
-          VoterNo: landloserEpicNo,
-          EpicNo: landloserEpicNo,
-          LandloserEpicNo: landloserEpicNo,
           VoterCardNo: landloserEpicNo,
-
           AadhaarNo: landloserAadhaarNo,
-          LandloserAadhaarNo: landloserAadhaarNo,
-
           Occupation: landloserOccupation,
-          LandloserOccupation: landloserOccupation,
-
-          // Land Loser Passport Photo (Right-side photo tag)
-          ApplicantPhoto: photoPath,
-          Photo: photoPath,
-          PassportPhoto: photoPath,
-          LandloserPhoto: photoPath,
-
-          // Item 6 Table Nominee & Relationship (normal case & from relationship_with_landloser column)
+          SlNo: 1,
           NomineeName: p.nominee_name || 'N/A',
-          NomineeBlockName: nomineeNameUpper,
+          LandOwnerName: landloserName,
           RelationWithNominee: p.relationship_with_landloser || 'N/A',
-          Relationship: p.relationship_with_landloser || 'N/A',
-          RelationshipWithLandloser: p.relationship_with_landloser || 'N/A',
-
-          // Section 7 Bio-Data Information (BLOCK LETTERS & DD/MM/YYYY)
-          NomineeFatherName: nomineeFatherNameUpper,
-          NomineeFatherHusbandName: nomineeFatherNameUpper,
-          
-          NomineeDOB: formatDOB(p.date_of_birth),
-          DateOfBirth: formatDOB(p.date_of_birth),
-          
-          NomineeAddress: p.present_address
-            ? (p.present_address === p.permanent_address || !p.permanent_address ? p.present_address : `${p.present_address} & ${p.permanent_address}`)
-            : 'N/A',
-          NomineePresentAddress: p.present_address || 'N/A',
-          NomineePermanentAddress: p.permanent_address || p.present_address || 'N/A',
-          
-          NomineeGender: p.gender || 'N/A',
-          Gender: p.gender || 'N/A',
-
-          CommunityCategory: p.caste_category || 'General',
-          NomineeCategory: p.caste_category || 'General',
-          CasteCategory: p.caste_category || 'General',
-
-          NomineeAadhaarEpic: rawNomineeAadhaarEpic,
-          NomineeAadhaarNo: maskedNomineeAadhaar,
-          NomineePanNo: nomineePanNoUpper,
-          NomineePanCardNo: nomineePanNoUpper,
-          NomineePan: nomineePanNoUpper,
-          PanNo: nomineePanNoUpper,
-          PANNumber: nomineePanNoUpper,
-          PANNo: nomineePanNoUpper,
-          PAN_Number: nomineePanNoUpper,
-          PAN: nomineePanNoUpper,
-          EducationalQualification: p.educational_qualification || 'N/A',
-          
-          // Item 8: Reason for nomination from nominee_pool.reason_for_nomination column
-          NominationReason: nominationReasonStr,
-          ReasonForNomination: nominationReasonStr,
-          Reason: nominationReasonStr,
-
-          // Land Metrics & Nomination Application Metadata
-          PooledAcreage: pooledAcreage.toFixed(4),
-          NominatedShareAcres: pooledAcreage.toFixed(4),
+          MouzaName: allMouzasStr,
+          DirectPurchaseReference: tableRows.some(r => r.DirectPurchaseArea !== 'NA' && r.DirectPurchaseArea !== '0.0000') ? 'Direct Purchase' : 'NA',
+          CBALAReference: tableRows.some(r => r.CBAArea !== 'NA' && r.CBAArea !== '0.0000') ? 'CBA Act' : (tableRows.some(r => r.LAArea !== 'NA' && r.LAArea !== '0.0000') ? 'LA Act' : 'NA'),
+          Remarks: 'NA',
           TotalOfferedArea: pooledAcreage.toFixed(4),
-          EligibleForEmployment: isEligibleForEmployment ? 'YES (>= 2.0 Acres)' : 'NO (< 2.0 Acres)',
-          IsEligible: isEligibleForEmployment,
-          ClaimCode: claimCodesStr,
-          Mouza: allMouzasStr,
-          PlotNumbers: allPlotsStr,
-          ApplicationDate: entryDateStr,
-          Status: isEligibleForEmployment ? 'UNLOCKED_FOR_EMPLOYMENT' : 'POOLED',
+          NomineeFatherName: nomineeFatherNameUpper,
+          NomineeDOB: formatDOB(p.date_of_birth),
+          NomineeAddress: nomineeAddress,
+          NomineeGender: p.gender || 'N/A',
+          CommunityCategory: p.caste_category || 'General',
+          NomineePanNo: nomineePanNoUpper,
+          NominationReason: nominationReasonStr,
         },
         tables: {
-          NominatedPlots: tableRows,
-          LandParcels: tableRows,
           Plots: tableRows,
         },
       }
@@ -463,13 +334,32 @@ export class FormAResolver implements IDocumentResolver {
       console.error('Error resolving FormAResolver:', err)
       return {
         fields: {
-          ApplicationCode: applicationId,
+          ApplicantPhoto: '',
+          LandLoserName: 'N/A',
+          FatherName: 'N/A',
+          PresentAddress: 'N/A',
+          PermanentAddress: 'N/A',
+          VoterCardNo: 'N/A',
+          AadhaarNo: 'N/A',
+          Occupation: 'N/A',
+          SlNo: 1,
           NomineeName: 'Error Loading',
-          Status: 'ERROR',
+          LandOwnerName: 'N/A',
+          RelationWithNominee: 'N/A',
+          MouzaName: 'N/A',
+          DirectPurchaseReference: 'NA',
+          CBALAReference: 'NA',
+          Remarks: 'NA',
+          TotalOfferedArea: '0.0000',
+          NomineeFatherName: 'N/A',
+          NomineeDOB: 'N/A',
+          NomineeAddress: 'N/A',
+          NomineeGender: 'N/A',
+          CommunityCategory: 'General',
+          NomineePanNo: 'N/A',
+          NominationReason: 'N/A',
         },
         tables: {
-          NominatedPlots: [],
-          LandParcels: [],
           Plots: [],
         },
       }

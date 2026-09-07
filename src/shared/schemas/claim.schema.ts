@@ -13,7 +13,8 @@ export const plotEntrySchema = z.object({
 })
 
 export const submitClaimSchema = z.object({
-  authType: z.enum(['aadhaar', 'epic']).optional(),
+  authType: z.enum(['pan', 'aadhaar', 'epic']).optional(),
+  panNumber: z.string().optional(),
   aadhaarNumber: z.string().optional(),
   epicNo: z.string().optional(),
 
@@ -30,16 +31,23 @@ export const submitClaimSchema = z.object({
   permanent_address: z.string().min(1, { message: 'Permanent address is required' }),
   occupation: z.string().min(1, { message: 'Occupation is required' }),
   gender: z.string().min(1, { message: 'Gender is required' }),
+  date_of_birth: z.string().optional(),
   nationality: z.string().min(1, { message: 'Nationality is required' }).default('Indian'),
   religion: z.string().min(1, { message: 'Religion is required' }),
   caste_category: z.string().min(1, { message: 'Caste Category is required' }),
   primary_mobile_no: z.string().optional(),
 
+  // Required Address Hierarchy
+  state_lgd: z.string().min(1, { message: 'State is required' }).optional(),
+  district_lgd: z.string().min(1, { message: 'District is required' }).optional(),
+  block_lgd: z.string().min(1, { message: 'Block is required' }).optional(),
+  village_lgd: z.string().min(1, { message: 'Village is required' }).optional(),
+
   // Mandatory Documents
   photo_doc_id: z.string().min(1, { message: 'Mandatory document missing: Passport Size Photo' }),
   magistrate_affidavit_doc_id: z.string().min(1, { message: 'Mandatory document missing: First-Class Magistrate Affidavit' }),
   passbook_doc_id: z.string().min(1, { message: 'Mandatory document missing: Bank Passbook / Cheque' }),
-  title_deed_doc_id: z.string().optional(),
+  title_deed_doc_id: z.string().min(1, { message: 'Mandatory document missing: Parcha / Title Deed Proof' }),
 
   plot_entries: z.array(plotEntrySchema).min(1, { message: 'At least one plot schedule entry is required' }),
   total_claim_share_acres: z.union([z.string(), z.number()]).optional().transform((val) => val ? String(val) : undefined),
@@ -60,6 +68,8 @@ export const submitClaimSchema = z.object({
   possession_reason: z.string().optional(),
   opted_monetary_in_lieu_of_employment: z.boolean().optional(),
   monetary_opt_reason: z.string().optional(),
+  dispute_doc_id: z.string().optional(),
+  dispute_doc_type: z.string().optional(),
 })
 
 export type SubmitClaimInput = z.infer<typeof submitClaimSchema>

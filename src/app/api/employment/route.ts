@@ -27,6 +27,9 @@ export async function GET(_req: NextRequest) {
       orderBy: { entry_ts: 'desc' },
     })
 
+    const losers = await db.land_loser_master.findMany()
+    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
+
     const projectIds = [...new Set(apps.map(a => a.project_id))];
     const projects = await db.project.findMany({ where: { projCd: { in: projectIds } } });
     const projectMap = new Map(projects.map(p => [p.projCd, p]));
@@ -52,11 +55,14 @@ export async function GET(_req: NextRequest) {
         apply_button_unlocked: a.nominee_pool.apply_button_unlocked,
         exception_flags: a.exception_flags,
         contributionCount: a.nominee_pool.nominee_pool_contribution.length,
-        contributions: a.nominee_pool.nominee_pool_contribution.map((c) => ({
-          share_acres: dec(c.share_acres),
-          claimant_name: c.form_i_claim.claimant_name,
-          plot_number: c.form_i_claim.form_i_claim_plot[0]?.plot_no || c.form_i_claim.form_i_claim_plot[0]?.plot_schedule_id || 'N/A',
-        })),
+        contributions: a.nominee_pool.nominee_pool_contribution.map((c) => {
+          const loser: any = loserMap.get(c.form_i_claim?.citizen_id_hash)
+          return {
+            share_acres: dec(c.share_acres),
+            claimant_name: loser?.full_name || (c.form_i_claim as any)?.claimant_name || '',
+            plot_number: c.form_i_claim?.form_i_claim_plot[0]?.plot_no || c.form_i_claim?.form_i_claim_plot[0]?.plot_schedule_id || 'N/A',
+          }
+        }),
       }
     })
 

@@ -1,6 +1,7 @@
 import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumentResolver'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import fs from 'fs'
 import path from 'path'
 
@@ -51,19 +52,14 @@ export class FormIResolver implements IDocumentResolver {
         : null
 
       const c = claim as any
-      const ownerName = c.claimant_name || masterProfile?.full_name || 'N/A'
-      const fatherName = c.father_husband_name || masterProfile?.father_husband_name || 'N/A'
-      const presentAddr = c.present_address || masterProfile?.present_address || 'N/A'
-      const permAddr = c.permanent_address || masterProfile?.permanent_address || 'N/A'
+      const ownerName = masterProfile?.full_name || c.claimant_name || 'N/A'
+      const fatherName = masterProfile?.father_husband_name || c.father_husband_name || 'N/A'
+      const presentAddr = masterProfile?.present_address || c.present_address || 'N/A'
+      const permAddr = masterProfile?.permanent_address || c.permanent_address || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
       
-      const epicNo = c.epic_no || masterProfile?.epic_no || 'N/A'
-      
-      // Mask Aadhaar: format as XXXX-XXXX-LAST4 (e.g. XXXX-XXXX-50EE)
-      const rawAadhaar = masterProfile?.citizen_id_hash || c.citizen_id_hash || ''
-      const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
-        ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
-        : 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || (masterProfile as any)?.epic_no || c.epic_no || 'N/A'
+      const panNo = IdentityCryptoService.decrypt(masterProfile?.pan_number_enc) || (masterProfile as any)?.pan_number || (c as any).pan_number || 'N/A'
 
       const occupation = c.occupation || masterProfile?.occupation || 'N/A'
       const gender = c.gender || masterProfile?.gender || 'N/A'
@@ -179,9 +175,6 @@ export class FormIResolver implements IDocumentResolver {
             OwnershipDate: p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A',
             PreviousOwnerName: p.transferor_name || ownerName || 'N/A',
             PreviousOwnerFatherName: p.transferor_father_name || p.transferor_father_husband_name || fatherName || 'N/A',
-            TransferorName: p.transferor_name || ownerName || 'N/A',
-            TransferorFatherName: p.transferor_father_name || p.transferor_father_husband_name || fatherName || 'N/A',
-            TransferorFatherHusbandName: p.transferor_father_name || p.transferor_father_husband_name || fatherName || 'N/A',
             PreviouslyTransferredArea: '0.0000',
             SaleDeedArea: isDirect ? ownShareArea : 'NA',
             CBAArea: isCBA ? ownShareArea : 'NA',
@@ -215,63 +208,28 @@ export class FormIResolver implements IDocumentResolver {
       return {
         fields: {
           ClaimCode: claim.claim_code,
-          claim_code: claim.claim_code,
 
-          // Land Owner Name
+          // Land Owner Name (Q1)
           LandOwnerName: ownerName,
-          LandownerName: ownerName,
-          ClaimantName: ownerName,
-          claimant_name: ownerName,
-          ApplicantName: ownerName,
-          full_name: ownerName,
 
-          // Father / Husband Name
+          // Father / Husband Name (Q2)
           FatherOrHusbandName: fatherName,
-          FatherName: fatherName,
-          father_husband_name: fatherName,
-          Father_Husband_Name: fatherName,
-          FatherHusbandName: fatherName,
-          NameOfTheFatherHusband: fatherName,
-          NameOfFatherHusband: fatherName,
-          Name_of_the_Father_Husband: fatherName,
 
-          // Address
+          // Address (Q3)
           PresentAddress: presentAddr,
-          present_address: presentAddr,
-          AddressPresent: presentAddr,
           PermanentAddress: permAddr,
-          permanent_address: permAddr,
-          AddressPermanent: permAddr,
           FullAddress: fullAddr,
-          Address: fullAddr,
-          address: fullAddr,
 
-          // Voter (EPIC) & Aadhaar Number (Masked Last 4 Digits)
+          // Voter (EPIC) & PAN Number (Q4, Q4 a)
           EpicNumber: epicNo,
-          EpicNo: epicNo,
-          epic_no: epicNo,
-          VoterId: epicNo,
-          VoterNumber: epicNo,
-          VoterEpic: epicNo,
-          AadhaarNumber: aadhaarNo,
-          AadharNumber: aadhaarNo,
-          AadhaarNo: aadhaarNo,
-          AadharNo: aadhaarNo,
-          citizen_id_hash: aadhaarNo,
+          PanNumber: panNo,
 
-          // Demographics
+          // Demographics (Q5 - Q8)
           Occupation: occupation,
-          occupation: occupation,
           Gender: gender,
-          gender: gender,
           Nationality: nationality,
-          nationality: nationality,
           Religion: religion,
-          religion: religion,
           CommunityCategory: caste,
-          CasteCategory: caste,
-          caste_category: caste,
-          Caste: caste,
 
           // Top-level Table Placeholders in Form-I-Template.docx
           MouzaName: primaryParcel.MouzaName,
@@ -283,9 +241,6 @@ export class FormIResolver implements IDocumentResolver {
           OwnershipDate: primaryParcel.OwnershipDate,
           PreviousOwnerName: primaryParcel.PreviousOwnerName,
           PreviousOwnerFatherName: primaryParcel.PreviousOwnerFatherName,
-          TransferorName: primaryParcel.PreviousOwnerName,
-          TransferorFatherName: primaryParcel.PreviousOwnerFatherName,
-          TransferorFatherHusbandName: primaryParcel.PreviousOwnerFatherName,
           PreviouslyTransferredArea: primaryParcel.PreviouslyTransferredArea,
           SaleDeedArea: primaryParcel.SaleDeedArea,
           CBAArea: primaryParcel.CBAArea,
@@ -295,49 +250,33 @@ export class FormIResolver implements IDocumentResolver {
 
           // Question 9: Prior Compensation
           CompensationReceived: q9Answer,
-          Q9_Answer: q9Answer,
           CompensationDetails: q9Details,
-          Q9_Details: q9Details,
 
           // Question 10: Bank Details
           BankName: bankName,
-          bank_name: bankName,
           BranchName: bankBranch,
-          bank_branch: bankBranch,
           BankAccountNumber: bankAcc,
-          bank_account_number: bankAcc,
           IFSCCode: ifsc,
-          bank_ifsc: ifsc,
 
           // Question 11: Prior Employment Linked
           PreviousEmploymentClaim: q11Answer,
-          Q11_Answer: q11Answer,
           EmploymentClaimDetails: q11Details,
-          Q11_Details: q11Details,
 
           // Question 12: Disputes Free
           LandDisputeStatus: q12Answer,
-          Q12_Answer: q12Answer,
           DisputeDetails: q12Details,
-          Q12_Details: q12Details,
 
           // Question 13: Encumbrances Free
           EncumbranceFree: q13Answer,
-          Q13_Answer: q13Answer,
           EncumbranceDetails: q13Details,
-          Q13_Details: q13Details,
 
           // Question 14: Handover Possession
           PeacefulPossession: q14Answer,
-          Q14_Answer: q14Answer,
           PossessionRemarks: q14Details,
-          Q14_Details: q14Details,
 
           // Question 15: One Time Monetary Compensation
           OneTimeCompensationAccepted: q15Answer,
-          Q15_Answer: q15Answer,
           CompensationRemarks: q15Details,
-          Q15_Details: q15Details,
 
           ApplicationDate: claim.submitted_at ? new Date(claim.submitted_at).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'),
           ApplicantPhoto: photoPath || (photoDocId ? `/api/files/${photoDocId}/download` : ''),

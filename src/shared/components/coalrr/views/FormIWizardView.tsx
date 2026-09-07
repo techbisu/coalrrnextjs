@@ -764,11 +764,20 @@ export function FormIWizardView() {
                         render: (r) => (
                           <div>
                             <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">{r.claimant_name}</div>
-                            {r.epic_no && (
+                            {r.pan_number ? (
+                              <div className="text-[10px] text-muted-foreground font-mono">
+                                PAN: {r.pan_number}
+                              </div>
+                            ) : r.pan_number_masked ? (
+                              <div className="text-[10px] text-muted-foreground font-mono">
+                                PAN: {r.pan_number_masked}
+                              </div>
+                            ) : null}
+                            {r.epic_no ? (
                               <div className="text-[10px] text-muted-foreground font-mono">
                                 EPIC: {r.epic_no}
                               </div>
-                            )}
+                            ) : null}
                           </div>
                         ),
                       },

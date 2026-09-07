@@ -1,6 +1,7 @@
 import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumentResolver'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 /**
  * FormIIResolver — Statutory Form-II (Form 2) Claim Verification & Award Report
@@ -31,14 +32,19 @@ export class FormIIResolver implements IDocumentResolver {
         },
       })
 
+      const hashes = claims.map(c => c.citizen_id_hash).filter(Boolean)
+      const losers = await db.land_loser_master.findMany({ where: { citizen_id_hash: { in: hashes } } })
+      const loserMap = new Map(losers.map(l => [l.citizen_id_hash, l]))
+
       const primaryClaim = (claims[0] || {}) as any
-      const allOwnersStr = claims.map((c: any) => c.claimant_name).filter(Boolean).join(', ')
-      const ownerName = claims.length > 1 ? allOwnersStr : (primaryClaim.claimant_name || 'N/A')
-      const fatherName = primaryClaim.father_husband_name || 'N/A'
-      const presentAddr = primaryClaim.present_address || 'N/A'
-      const permAddr = primaryClaim.permanent_address || 'N/A'
+      const primaryLoser: any = loserMap.get(primaryClaim.citizen_id_hash)
+      const allOwnersStr = claims.map((c: any) => loserMap.get(c.citizen_id_hash)?.full_name || c.claimant_name).filter(Boolean).join(', ')
+      const ownerName = claims.length > 1 ? allOwnersStr : (primaryLoser?.full_name || primaryClaim.claimant_name || 'N/A')
+      const fatherName = primaryLoser?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
+      const presentAddr = primaryLoser?.present_address || primaryClaim.present_address || 'N/A'
+      const permAddr = primaryLoser?.permanent_address || primaryClaim.permanent_address || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      const epicNo = primaryClaim.epic_no || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(primaryLoser?.epic_no_enc) || (primaryLoser as any)?.epic_no || primaryClaim.epic_no || 'N/A'
       
       const rawAadhaar = primaryClaim.citizen_id_hash || ''
       const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
@@ -209,45 +215,19 @@ export class FormIIResolver implements IDocumentResolver {
             : (p.purpose_of_possession || p.use_purpose || ctx.PurposeOfPossession || ctx.Q3_PurposeOfPossession || 'Mining / Coal Extraction')
 
           return {
-            SlNo: idx + 1,
-            sl_no: idx + 1,
-            ClaimantName: rowOwnerName,
-            LandOwnerName: rowOwnerName,
             LandLoserName: rowOwnerName,
-            FatherOrHusbandName: rowFatherName,
-            FullAddress: rowFullAddr,
             Mouza: mouzaName,
-            MouzaName: mouzaName,
-            mouza_name: mouzaName,
-            JLNo: jlNo,
-            jl_no: jlNo,
             PlotNo: displayPlotNo,
-            plot_no: displayPlotNo,
-            KhatianNo: p.khatian_no || 'N/A',
-            khatian_no: p.khatian_no || 'N/A',
             TotalArea: totalArea,
-            total_area: totalArea,
             ApprovedArea: ownShareArea,
             AreaOffered: ownShareArea,
-            OwnShareArea: ownShareArea,
-            own_share_area: ownShareArea,
+            KhatianNo: p.khatian_no || 'N/A',
+            OwnershipDate: p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A',
             DirectPurchaseArea: directPurchaseArea,
             CBAArea: cbaArea,
             TotalPossessionArea: ownShareArea,
-            SharePercentage: sharePct,
             PurposeOfPossession: plotPurpose,
-            purpose_of_possession: plotPurpose,
-            UsePurpose: plotPurpose,
-            use_purpose: plotPurpose,
-            Purpose: plotPurpose,
-            LegalInstrument: p.link_deed_no ? `Deed ${p.link_deed_no}` : 'N/A',
-            LinkDeedNo: p.link_deed_no || 'N/A',
-            OwnershipDate: p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A',
             DateOfUse: p.ownership_date ? new Date(p.ownership_date).toLocaleDateString('en-IN') : 'N/A',
-            TransferorName: p.transferor_name || 'N/A',
-            AcquisitionMode: rawAcqMethod,
-            VerificationStatus: p.title_approval_status || 'VERIFIED',
-            TitleStatus: p.title_approval_status || 'VERIFIED',
           }
         })
       )
@@ -255,48 +235,22 @@ export class FormIIResolver implements IDocumentResolver {
       const primaryParcel = resolvedParcels.length > 0
         ? resolvedParcels[0]
         : {
-            SlNo: 1,
-            sl_no: 1,
-            ClaimantName: ownerName,
-            LandOwnerName: ownerName,
             LandLoserName: ownerName,
-            FatherOrHusbandName: fatherName,
-            FullAddress: fullAddr,
             Mouza: 'N/A',
-            MouzaName: 'N/A',
-            mouza_name: 'N/A',
-            JLNo: 'N/A',
-            jl_no: 'N/A',
             PlotNo: 'N/A',
-            plot_no: 'N/A',
-            KhatianNo: 'N/A',
-            khatian_no: 'N/A',
             TotalArea: '0.0000',
-            total_area: '0.0000',
             ApprovedArea: '0.0000',
             AreaOffered: '0.0000',
-            OwnShareArea: '0.0000',
-            own_share_area: '0.0000',
+            KhatianNo: 'N/A',
+            OwnershipDate: 'N/A',
             DirectPurchaseArea: '0.0000',
             CBAArea: '0.0000',
             TotalPossessionArea: '0.0000',
-            SharePercentage: '0%',
-            LegalInstrument: 'N/A',
-            LinkDeedNo: 'N/A',
-            OwnershipDate: 'N/A',
+            PurposeOfPossession: 'Mining / Coal Extraction',
             DateOfUse: 'N/A',
-            TransferorName: 'N/A',
-            AcquisitionMode: 'CBA_ACT',
-            VerificationStatus: 'UNVERIFIED',
-            TitleStatus: 'UNVERIFIED',
           }
 
       const tableData = resolvedParcels.length > 0 ? resolvedParcels : [primaryParcel]
-
-      // Aggregate all plots for single-row DOCX template tags
-      const allMouzas = [...new Set(resolvedParcels.map(p => p.Mouza).filter(m => m && m !== 'N/A'))].join(', ') || primaryParcel.Mouza
-      const allPlotNos = resolvedParcels.map(p => p.PlotNo).filter(p => p && p !== 'N/A').join(', ') || primaryParcel.PlotNo
-      const allKhatians = [...new Set(resolvedParcels.map(p => p.KhatianNo).filter(k => k && k !== 'N/A'))].join(', ') || primaryParcel.KhatianNo
 
       const sumTotalArea = resolvedParcels.reduce((acc, p) => acc + (Number(p.TotalArea) || 0), 0)
       const sumApprovedArea = resolvedParcels.reduce((acc, p) => acc + (Number(p.ApprovedArea) || 0), 0)
@@ -314,55 +268,11 @@ export class FormIIResolver implements IDocumentResolver {
       const combinedApprovedArea = sumApprovedArea > 0 ? sumApprovedArea.toFixed(4) : primaryParcel.ApprovedArea
       const combinedDirectPurchaseArea = sumDirectPurchase > 0 ? sumDirectPurchase.toFixed(4) : (resolvedParcels.some(p => p.DirectPurchaseArea === 'N/A') && sumDirectPurchase === 0 ? 'N/A' : '0.0000')
       const combinedCBAArea = sumCBA > 0 ? sumCBA.toFixed(4) : (resolvedParcels.some(p => p.CBAArea === 'N/A') && sumCBA === 0 ? 'N/A' : '0.0000')
-      const allPurposes = [...new Set(resolvedParcels.map(p => p.PurposeOfPossession).filter(p => p && p !== 'N/A'))].join(', ') || purposeOfPossession || 'Mining / Coal Extraction'
 
       return {
         fields: {
-          ClaimCode: primaryClaim.claim_code || applicationId,
-          Form2ReportNo: `FORM-II/${primaryClaim.claim_code || applicationId}/${new Date().getFullYear()}`,
-
-          // Statutory Question 1 & Question 2 Auto-Resolved Data
-          NameOfUnit: resolvedUnitName,
           UnitName: resolvedUnitName,
-          AreaName: resolvedAreaName,
 
-          NameOfColliery: resolvedMineName,
-          CollieryName: resolvedMineName,
-          MineName: resolvedMineName,
-
-          // Land Owner & Demographics
-          LandOwnerName: ownerName,
-          LandLoserName: ownerName,
-          ClaimantName: ownerName,
-          FatherOrHusbandName: fatherName,
-          PresentAddress: presentAddr,
-          PermanentAddress: permAddr,
-          FullAddress: fullAddr,
-          EpicNumber: epicNo,
-          AadhaarNumber: aadhaarNo,
-
-          // Bank Account Info
-          BankName: bankName,
-          BranchName: bankBranch,
-          BankAccountNumber: bankAcc,
-          IFSCCode: ifsc,
-
-          // Aggregated Multi-Plot & Single Parcel Tags for Form-II Template
-          Mouza: allMouzas,
-          MouzaName: allMouzas,
-          PlotNo: allPlotNos,
-          TotalArea: combinedTotalArea,
-          ApprovedArea: combinedApprovedArea,
-          AreaOffered: combinedApprovedArea,
-          KhatianNo: allKhatians,
-          OwnershipDate: primaryParcel.OwnershipDate,
-          DirectPurchaseArea: combinedDirectPurchaseArea,
-          CBAArea: combinedCBAArea,
-          TotalPossessionArea: combinedApprovedArea,
-          DateOfUse: primaryParcel.DateOfUse,
-          OwnShareArea: combinedApprovedArea,
-
-          // Explicit Combined Totals for TOTAL LAND row
           CombinedTotalArea: combinedTotalArea,
           CombinedApprovedArea: combinedApprovedArea,
           CombinedAreaOffered: combinedApprovedArea,
@@ -370,9 +280,6 @@ export class FormIIResolver implements IDocumentResolver {
           CombinedCBAArea: combinedCBAArea,
           CombinedTotalPossessionArea: combinedApprovedArea,
 
-          // Questions 3 to 13 Exact DOCX Template Placeholders
-          PurposeOfPossession: allPurposes,
-          Purpose: allPurposes,
           OwnershipBeforeUse: ownershipBeforeUse,
           WithinApprovedWorkingArea: withinApprovedWorkingArea,
           CompetentApprovalStatus: competentApprovalStatus,
@@ -384,47 +291,20 @@ export class FormIIResolver implements IDocumentResolver {
           MasterPlanStatus: masterPlanStatus,
           RevenuePlanAttachment: revenuePlanAttachment,
 
-          // Legacy / Alias Keys
-          Q3_PurposeOfPossession: allPurposes,
-          Q4_OwnershipPriorToCompanyUse: ownershipBeforeUse,
-          Q5_LiesInApprovedProjectArea: withinApprovedWorkingArea,
-          Q6_IncludedInApprovedSchedule: competentApprovalStatus,
-          Q7_NeverAcquiredOrBelongsToECL: previouslyAcquiredStatus,
-          Q8_AcquiredBeforeNationalization: erstwhileManagementStatus,
-          Q9_AffectedDamagedBeforeNationalization: preNationalizationDamageStatus,
-          Q10_VestedInStateOrForestDept: governmentLandStatus,
-          Q11_PriorCompensationOrBenefitProvided: previousCompensationStatus,
-          Q12_IncludedInRaniganjMasterPlan: masterPlanStatus,
-          Q13_RevenuePlanAttached: revenuePlanAttachment,
-
-          ReportDate: new Date().toLocaleDateString('en-IN'),
-          VerificationOfficerSignature: 'Revenue Inspector / Verification Officer',
-
           LandClerkSignature: ctx.LandClerkSignature || '[ Land Clerk / Amin / Rev.Inspector ]',
-          LandClerkSig: ctx.LandClerkSig || '[ Land Clerk / Amin / Rev.Inspector ]',
           SurveyOfficerSignature: ctx.SurveyOfficerSignature || '[ Surveyor / Survey Officer ]',
-          SurveyOfficerSig: ctx.SurveyOfficerSig || '[ Surveyor / Survey Officer ]',
           ManagerSignature: ctx.ManagerSignature || '[ Colliery / Project Manager ]',
-          ManagerSig: ctx.ManagerSig || '[ Colliery / Project Manager ]',
           ProjectOfficerSignature: ctx.ProjectOfficerSignature || '[ Project Officer / Agent ]',
-          ProjectOfficerSig: ctx.ProjectOfficerSig || '[ Project Officer / Agent ]',
         },
         tables: {
           LandParcels: tableData,
-          ClaimPlots: tableData,
-          PlotsTable: tableData,
-          PlotSchedule: tableData,
-          LandSchedule: tableData,
-          Plots: tableData,
         },
       }
     } catch (err) {
       console.error('Error resolving FormIIResolver:', err)
       return {
         fields: {
-          ClaimCode: applicationId,
-          LandOwnerName: 'N/A',
-          ReportDate: new Date().toLocaleDateString('en-IN'),
+          UnitName: 'N/A',
         },
         tables: {
           LandParcels: [],

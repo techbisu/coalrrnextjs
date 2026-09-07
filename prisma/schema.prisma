@@ -743,27 +743,34 @@ model form_d_ledger_entry {
 }
 
 model land_loser_master {
-  citizen_id_hash     String   @id
-  epic_no             String?  @unique
+  citizen_id_hash     String         @id
+  pan_number_enc      String?
+  epic_no_enc         String?
   full_name           String
   father_husband_name String
   present_address     String
   permanent_address   String
   occupation          String?
   gender              String?
-  nationality         String   @default("Indian")
+  date_of_birth       String?
+  nationality         String         @default("Indian")
   religion            String?
   caste_category      String?
   primary_mobile_no   String?
+  state_lgd           String?
+  district_lgd        String?
+  block_lgd           String?
+  village_lgd         String?
+  pincode             String?
   bank_name           String?
   bank_branch         String?
   bank_account_number String?
   bank_ifsc           String?
   photo_doc_id        String?
-  entry_ts            DateTime @default(now())
-  updt_ts             DateTime @default(now())
+  entry_ts            DateTime       @default(now())
+  updt_ts             DateTime       @default(now())
+  claims              form_i_claim[]
 
-  @@index([epic_no])
   @@schema("public")
 }
 
@@ -771,7 +778,6 @@ model form_i_claim {
   id                          String                      @id @default(uuid())
   claim_code                  String
   citizen_id_hash             String
-  claimant_name               String
   bank_account_number         String?
   bank_ifsc                   String?
   state                       String                      @default("Drafting")
@@ -781,15 +787,6 @@ model form_i_claim {
   updt_ts                     DateTime                    @default(now())
   entry_by                    String?
   updt_by                     String?
-  epic_no                     String?
-  father_husband_name         String?
-  present_address             String?
-  permanent_address           String?
-  occupation                  String?
-  gender                      String?
-  nationality                 String?                     @default("Indian")
-  religion                    String?
-  caste_category              String?
   photo_doc_id                String?
   bank_name                   String?
   bank_branch                 String?
@@ -801,6 +798,7 @@ model form_i_claim {
   ecl_approval_status         String?                     @default("PENDING") @db.VarChar(50)
   ecl_approved_at             DateTime?                   @db.Timestamp(6)
   ecl_approved_by             String?                     @db.VarChar(64)
+  land_loser                  land_loser_master?          @relation(fields: [citizen_id_hash], references: [citizen_id_hash])
   form_i_claim_plot           form_i_claim_plot[]
   form_ii_claim               form_ii_claim[]
   nominee_pool_contribution   nominee_pool_contribution[]

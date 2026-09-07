@@ -232,49 +232,13 @@ export class FormVIIResolver implements IDocumentResolver {
           : new Date().toLocaleDateString('en-IN'),
         CertificateDate: new Date().toLocaleDateString('en-IN'),
 
-        // Acquiring side
-        AcquiringCollieryName: displayAcqColliery,
-        CollieryName: displayAcqColliery,
-        AcquiringColliery: displayAcqColliery,
-        MineName: displayAcqColliery,
-        
-        AcquiringAreaName: displayAcqArea,
-        AreaName: displayAcqArea,
-        AcquiringArea: displayAcqArea,
-        
-        AcquisitionPurpose: displayPurpose,
-        Purpose: displayPurpose,
-
-        // Adjacent side
-        AdjacentCollieryName: displayAdjColliery,
-        AdjacentColliery: displayAdjColliery,
-        AdjacentAreaName: displayAdjArea,
-        AdjacentArea: displayAdjArea,
-
-        // Mouza / Plot summary (supports both single plot & multi-plot list templates)
-        PlotNo: displayPlotNos,
-        PlotNos: displayPlotNos,
-        PlotNumber: displayPlotNos,
         PlotNumbers: displayPlotNos,
-        PrimaryMouzaName: displayMouza,
         MouzaName: displayMouza,
-        Mouza: displayMouza,
-        
-        AllMouzaNames: allMouzas.length > 0 ? allMouzas.join(', ') : displayMouza,
-        AllPlotNumbers: displayPlotNos,
-        PlotNumbersAnnexureA: plotNosA || displayPlotNos,
-        PlotNumbersAnnexureB: plotNosB || 'None',
-        PlotNumbersAnnexureC: plotNosC || 'None',
-        TotalPlots: plots.length.toString(),
-
-        // Area summary
-        TotalAcquiredArea: grandTotalArea.toFixed(4),
-        TotalProposedArea: totalProposedArea.toFixed(4),
-        TotalPurchasedArea: totalPurchasedArea.toFixed(4),
-        TotalPartialArea: totalPartialArea.toFixed(4),
-
-        // Scheme reference
-        SchemeRefNo: proposal.pr_scheme_ref_no ?? '',
+        AdjacentCollieryName: displayAdjColliery,
+        AdjacentAreaName: displayAdjArea,
+        AcquiringCollieryName: displayAcqColliery,
+        AcquiringAreaName: displayAcqArea,
+        AcquisitionPurpose: displayPurpose,
 
         // Signatures (Purchasing Colliery)
         PurchasingLandClerkSignature: '',
@@ -291,13 +255,6 @@ export class FormVIIResolver implements IDocumentResolver {
         AdjacentProjectAgentSignature: '',
         AdjacentAreaLandOfficerSignature: '',
         AdjacentAreaGeneralManagerSignature: '',
-
-        // Certification text
-        CertificationStatement:
-          `It is hereby certified that the plots listed in Annexure A (${displayPlotNos}) ` +
-          `of Mouza ${displayMouza}, proposed for acquisition by ${displayAcqColliery}, ` +
-          `have been verified against the acquisition register of ${displayAdjColliery} ` +
-          `and are confirmed to have no prior acquisition overlap.`,
       },
 
       tables: {

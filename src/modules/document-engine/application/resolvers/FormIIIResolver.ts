@@ -1,6 +1,7 @@
 import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumentResolver'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 /**
  * FormIIIResolver — Statutory Form-III (Form 3) Employment & Compensation Allotment Proposal / Sanction Register
@@ -32,14 +33,19 @@ export class FormIIIResolver implements IDocumentResolver {
         },
       })
 
+      const hashes = claims.map(c => c.citizen_id_hash).filter(Boolean)
+      const losers = await db.land_loser_master.findMany({ where: { citizen_id_hash: { in: hashes } } })
+      const loserMap = new Map(losers.map(l => [l.citizen_id_hash, l]))
+
       const primaryClaim = (claims[0] || {}) as any
-      const allOwnersStr = claims.map((c: any) => c.claimant_name).filter(Boolean).join(', ')
-      const ownerName = claims.length > 1 ? allOwnersStr : (primaryClaim.claimant_name || 'N/A')
-      const fatherName = primaryClaim.father_husband_name || 'N/A'
-      const presentAddr = primaryClaim.present_address || 'N/A'
-      const permAddr = primaryClaim.permanent_address || 'N/A'
+      const primaryLoser: any = loserMap.get(primaryClaim.citizen_id_hash)
+      const allOwnersStr = claims.map((c: any) => loserMap.get(c.citizen_id_hash)?.full_name || c.claimant_name).filter(Boolean).join(', ')
+      const ownerName = claims.length > 1 ? allOwnersStr : (primaryLoser?.full_name || primaryClaim.claimant_name || 'N/A')
+      const fatherName = primaryLoser?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
+      const presentAddr = primaryLoser?.present_address || primaryClaim.present_address || 'N/A'
+      const permAddr = primaryLoser?.permanent_address || primaryClaim.permanent_address || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      const epicNo = primaryClaim.epic_no || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(primaryLoser?.epic_no_enc) || (primaryLoser as any)?.epic_no || primaryClaim.epic_no || 'N/A'
       
       const rawAadhaar = primaryClaim.citizen_id_hash || ''
       const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
@@ -207,39 +213,17 @@ export class FormIIIResolver implements IDocumentResolver {
 
           return {
             SlNo: sl,
-            SrNo: sl,
-            ClaimCode: p.claim_code || primaryClaim.claim_code || applicationId,
-            LandOwnerName: loserName,
             LandLoserName: loserName,
-            ClaimantName: loserName,
-            FatherOrHusbandName: rowFatherName,
-            Mouza: mouzaName,
             MouzaName: mouzaName,
             PlotNo: displayPlotNo,
-            KhatianNo: khatianNoStr,
             TotalArea: totalRorArea,
-            TotalRorArea: totalRorArea,
-            OwnShareArea: approvedAreaStr,
             ApprovedArea: approvedAreaStr,
-            TotalLand: approvedAreaStr,
+            KhatianNo: khatianNoStr,
             OfferedArea: approvedAreaStr,
-            AreaOffered: approvedAreaStr,
             OwnershipDate: ownershipDate,
-            DirectPurchase: directPurchaseArea,
             DirectPurchaseArea: directPurchaseArea,
-            CBAAct: cbaArea,
             CBAArea: cbaArea,
             PossessionTotalArea: totalPossessionArea,
-            TotalPossessionArea: totalPossessionArea,
-            PurposeOfPossession: plotPurpose,
-            purpose_of_possession: plotPurpose,
-            UsePurpose: plotPurpose,
-            use_purpose: plotPurpose,
-            Purpose: plotPurpose,
-            EmploymentCategory: loserCategory,
-            NomineeName: loserNominee,
-            NomineeRelation: loserRelation,
-            CompensationAmount: totalCompensationAmount,
           }
         })
       )
@@ -251,46 +235,19 @@ export class FormIIIResolver implements IDocumentResolver {
       if (resolvedParcels.length === 0) {
         resolvedParcels.push({
           SlNo: 1,
-          SrNo: 1,
-          ClaimCode: primaryClaim.claim_code || applicationId,
-          LandOwnerName: ownerName,
           LandLoserName: ownerName,
-          ClaimantName: ownerName,
-          FatherOrHusbandName: fatherName,
-          Mouza: primaryClaim.mouza || 'N/A',
           MouzaName: primaryClaim.mouza || 'N/A',
           PlotNo: getDisplayPlotNo(String(primaryClaim.plot_number || primaryClaim.plot_id || 'N/A'), primaryClaim.state_lgd, primaryClaim.mouza_lgd),
-          KhatianNo: primaryClaim.khatian_no || 'N/A',
           TotalArea: 'N/A',
-          TotalRorArea: 'N/A',
-          OwnShareArea: fallbackBaseAcres,
           ApprovedArea: fallbackBaseAcres,
-          TotalLand: fallbackBaseAcres,
+          KhatianNo: primaryClaim.khatian_no || 'N/A',
           OfferedArea: fallbackBaseAcres,
-          AreaOffered: fallbackBaseAcres,
           OwnershipDate: 'N/A',
-          DirectPurchase: isPrimaryDirectPurchase ? fallbackBaseAcres : 'N/A',
           DirectPurchaseArea: isPrimaryDirectPurchase ? fallbackBaseAcres : 'N/A',
-          CBAAct: !isPrimaryDirectPurchase ? fallbackBaseAcres : 'N/A',
           CBAArea: !isPrimaryDirectPurchase ? fallbackBaseAcres : 'N/A',
           PossessionTotalArea: fallbackBaseAcres,
-          TotalPossessionArea: fallbackBaseAcres,
-          PurposeOfPossession: 'Mining / Coal Extraction',
-          purpose_of_possession: 'Mining / Coal Extraction',
-          UsePurpose: 'Mining / Coal Extraction',
-          use_purpose: 'Mining / Coal Extraction',
-          Purpose: 'Mining / Coal Extraction',
-          EmploymentCategory: employmentCategory,
-          NomineeName: nomineeName,
-          NomineeRelation: nomineeRelation,
-          CompensationAmount: totalCompensationAmount,
         })
       }
-
-      const allMouzas = Array.from(new Set(resolvedParcels.map((p) => p.Mouza))).join(', ')
-      const allPlotNos = Array.from(new Set(resolvedParcels.map((p) => p.PlotNo))).join(', ')
-      const allKhatians = Array.from(new Set(resolvedParcels.map((p) => p.KhatianNo))).join(', ')
-      const allPurposes = Array.from(new Set(resolvedParcels.map((p) => p.PurposeOfPossession).filter(Boolean))).join(', ') || purposeOfPossession || 'Mining / Coal Extraction'
 
       const sumTotalArea = resolvedParcels.reduce((acc, p) => {
         const v = parseFloat(p.TotalArea)
@@ -298,10 +255,6 @@ export class FormIIIResolver implements IDocumentResolver {
       }, 0)
       const sumApprovedArea = resolvedParcels.reduce((acc, p) => {
         const v = parseFloat(p.ApprovedArea)
-        return acc + (isNaN(v) ? 0 : v)
-      }, 0)
-      const sumOfferedArea = resolvedParcels.reduce((acc, p) => {
-        const v = parseFloat(p.OfferedArea)
         return acc + (isNaN(v) ? 0 : v)
       }, 0)
       const sumDirectPurchase = resolvedParcels.reduce((acc, p) => {
@@ -319,103 +272,44 @@ export class FormIIIResolver implements IDocumentResolver {
 
       const combinedTotalArea = sumTotalArea > 0 ? sumTotalArea.toFixed(4) : (sumApprovedArea > 0 ? sumApprovedArea.toFixed(4) : fallbackBaseAcres)
       const combinedApprovedArea = sumApprovedArea > 0 ? sumApprovedArea.toFixed(4) : fallbackBaseAcres
-      const combinedOfferedArea = sumOfferedArea > 0 ? sumOfferedArea.toFixed(4) : combinedApprovedArea
       const combinedDirectPurchaseArea = sumDirectPurchase > 0 ? sumDirectPurchase.toFixed(4) : (resolvedParcels.some(p => p.DirectPurchaseArea === 'N/A') && sumDirectPurchase === 0 ? 'N/A' : '0.0000')
       const combinedCBAArea = sumCBA > 0 ? sumCBA.toFixed(4) : (resolvedParcels.some(p => p.CBAArea === 'N/A') && sumCBA === 0 ? 'N/A' : '0.0000')
       const combinedTotalPossessionArea = sumPossessionTotal > 0 ? sumPossessionTotal.toFixed(4) : combinedApprovedArea
-      const grandTotalLand = combinedTotalPossessionArea
 
       const tableData = resolvedParcels
 
       return {
         fields: {
-          ClaimCode: primaryClaim.claim_code || applicationId,
-          Form3ReportNo: `FORM-III/${primaryClaim.claim_code || applicationId}/${new Date().getFullYear()}`,
-          Form2ReportNo: form2Fields.Form2ReportNo || `FORM-II/${primaryClaim.claim_code || applicationId}/${new Date().getFullYear()}`,
-
-          ProposalRefNo: proposalRefNo,
-          BoardSanctionNo: boardSanctionNo,
-          EmploymentCategory: employmentCategory,
-          NomineeName: nomineeName,
-          NomineeRelation: nomineeRelation,
-          NomineeDob: nomineeDob,
-          NomineeQualification: nomineeQualification,
-          TotalCompensationAmount: totalCompensationAmount,
-          Remarks: remarks,
-
-          // Demographics & Landowner Info
-          NameOfUnit: resolvedUnitName,
-          UnitName: resolvedUnitName,
-          AreaName: resolvedAreaName,
-
-          NameOfColliery: resolvedMineName,
+          ReportDate: new Date().toLocaleDateString('en-IN'),
           CollieryName: resolvedMineName,
-          MineName: resolvedMineName,
+          AreaName: resolvedAreaName,
+          Purpose: purposeOfPossession || 'Mining / Coal Extraction',
 
-          LandOwnerName: ownerName,
-          LandLoserName: ownerName,
-          ClaimantName: ownerName,
-          FatherOrHusbandName: fatherName,
-          PresentAddress: presentAddr,
-          PermanentAddress: permAddr,
-          FullAddress: fullAddr,
-          EpicNumber: epicNo,
-          AadhaarNumber: aadhaarNo,
-
-          // Bank Account Info
-          BankName: bankName,
-          BranchName: bankBranch,
-          BankAccountNumber: bankAcc,
-          IFSCCode: ifsc,
-
-          // Land Parcel Summary
-          Mouza: allMouzas,
-          MouzaName: allMouzas,
-          PlotNo: allPlotNos,
-          TotalArea: combinedTotalArea,
-          ApprovedArea: combinedApprovedArea,
-          AreaOffered: combinedOfferedArea,
-          OfferedArea: combinedOfferedArea,
-          KhatianNo: allKhatians,
           CombinedTotalArea: combinedTotalArea,
           CombinedApprovedArea: combinedApprovedArea,
-          CombinedAreaOffered: combinedOfferedArea,
-          CombinedOfferedArea: combinedOfferedArea,
           CombinedDirectPurchaseArea: combinedDirectPurchaseArea,
           CombinedCBAArea: combinedCBAArea,
           CombinedTotalPossessionArea: combinedTotalPossessionArea,
-          GrandTotalLand: grandTotalLand,
-          TotalLand: combinedTotalPossessionArea,
-
-          // Form 2 Inherited Verification Statuses
-          PurposeOfPossession: allPurposes,
-          Purpose: allPurposes,
-          LandUse: allPurposes,
-          WithinApprovedWorkingArea: withinApprovedWorkingArea,
-          CompetentApprovalStatus: competentApprovalStatus,
-          RevenuePlanAttachment: revenuePlanAttachment,
-
-          ReportDate: new Date().toLocaleDateString('en-IN'),
         },
         tables: {
-          AllotmentTable: tableData,
           LandParcels: tableData,
-          ClaimPlots: tableData,
-          PlotsTable: tableData,
-          LandSchedule: tableData,
-          Plots: tableData,
         },
       }
     } catch (err) {
       console.error('Error resolving FormIIIResolver:', err)
       return {
         fields: {
-          ClaimCode: applicationId,
-          LandOwnerName: 'N/A',
           ReportDate: new Date().toLocaleDateString('en-IN'),
+          CollieryName: 'N/A',
+          AreaName: 'N/A',
+          Purpose: 'N/A',
+          CombinedTotalArea: '0.0000',
+          CombinedApprovedArea: '0.0000',
+          CombinedDirectPurchaseArea: '0.0000',
+          CombinedCBAArea: '0.0000',
+          CombinedTotalPossessionArea: '0.0000',
         },
         tables: {
-          AllotmentTable: [],
           LandParcels: [],
         },
       }

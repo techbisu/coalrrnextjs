@@ -60,6 +60,9 @@ export function ClaimReviewCertifyView({
     { label: "Magistrate Affidavit", docId: claim.magistrate_affidavit_doc_id },
     { label: "Bank Passbook / Cancelled Cheque", docId: claim.passbook_doc_id },
     { label: "Title Deed / ROR Parcha", docId: claim.title_deed_doc_id },
+    ...(claim.dispute_doc_id
+      ? [{ label: `Q12 Legal Doc (${claim.dispute_doc_type || "Clearance"})`, docId: claim.dispute_doc_id }]
+      : []),
     { label: "Signed Form-I Copy", docId: claim.signed_form_i_doc_id },
   ];
 
@@ -141,9 +144,15 @@ export function ClaimReviewCertifyView({
             </span>
           </div>
           <div>
-            <span className="text-muted-foreground block text-[11px]">Identity Instrument</span>
+            <span className="text-muted-foreground block text-[11px]">PAN</span>
             <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">
-              EPIC / Aadhaar: {claim.epic_no || claim.citizen_id_hash || "N/A"}
+              {claim.pan_number || "N/A"}
+            </span>
+          </div>
+          <div>
+            <span className="text-muted-foreground block text-[11px]">EPIC (Voter ID)</span>
+            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+              {claim.epic_no || "N/A"}
             </span>
           </div>
           <div>
@@ -381,21 +390,52 @@ export function ClaimReviewCertifyView({
             </div>
           </div>
 
-          <div className="p-2.5 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="font-medium">
-              12. Plots free from any disputes / court cases with co-sharers or bargadars?
-            </span>
-            <div className="shrink-0 font-bold font-mono">
-              {claim.is_free_from_disputes !== false ? (
-                <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  YES
-                </span>
-              ) : (
-                <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                  NO ({claim.dispute_details || "Dispute exists"})
-                </span>
-              )}
+          <div className="p-3 rounded-lg bg-muted/30 border space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                12. Plots free from any disputes / court cases with co-sharers or bargadars?
+              </span>
+              <div className="shrink-0 font-bold font-mono">
+                {claim.is_free_from_disputes !== false ? (
+                  <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-xs">
+                    YES
+                  </span>
+                ) : (
+                  <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 text-xs">
+                    NO
+                  </span>
+                )}
+              </div>
             </div>
+            {claim.dispute_details && (
+              <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                <span className="font-semibold text-muted-foreground block text-[10px]">Case / Dispute Details:</span>
+                <span className="mt-0.5 block">{claim.dispute_details}</span>
+              </div>
+            )}
+            {claim.dispute_doc_id && (
+              <div className="flex items-center justify-between gap-2 p-2 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded text-xs">
+                <div className="flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <div>
+                    <span className="font-bold text-emerald-950 dark:text-emerald-200 block">
+                      Dispute Clearance / Legal Doc ({claim.dispute_doc_type || "NOC / Court Order"})
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground block">
+                      ID: {claim.dispute_doc_id}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(`/api/files/${claim.dispute_doc_id}/download`, "_blank")}
+                  className="h-7 text-[11px] gap-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-semibold cursor-pointer shrink-0"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View / Download
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="p-2.5 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">

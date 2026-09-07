@@ -5,10 +5,12 @@ import { IPlotRepository } from '@/domain/entities/plot/IPlotRepository'
 import { createHash, randomUUID } from 'crypto'
 import { db } from '@/lib/db'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
-  authType?: 'aadhaar' | 'epic'
+  authType?: 'pan' | 'aadhaar' | 'epic'
+  panNumber?: string
   aadhaarNumber?: string
   epicNo?: string
   entry_by?: string
@@ -23,11 +25,18 @@ export interface SubmitClaimDTO {
   permanent_address?: string
   occupation?: string
   gender?: string
+  date_of_birth?: string
   nationality?: string
   religion?: string
   caste_category?: string
   primary_mobile_no?: string
   photo_doc_id?: string
+  pincode?: string
+  state_lgd?: string
+  district_lgd?: string
+  block_lgd?: string
+  mouza_lgd?: string
+  village_lgd?: string
 
   // Q8 Plot Schedule
   plot_id?: string
@@ -61,6 +70,8 @@ export interface SubmitClaimDTO {
   magistrate_affidavit_doc_id?: string
   title_deed_doc_id?: string
   signed_form_i_doc_id?: string
+  dispute_doc_id?: string
+  dispute_doc_type?: string
 }
 
 export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
@@ -77,16 +88,13 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return Fail(issueMsg)
       }
 
-      let citizen_id_hash = ''
-      const epic_no = req.epicNo ? req.epicNo.trim().toUpperCase() : null
-
-      if (req.aadhaarNumber && req.aadhaarNumber.trim()) {
-        citizen_id_hash = createHash('sha256').update(req.aadhaarNumber.trim()).digest('hex').slice(0, 16)
-      } else if (epic_no) {
-        citizen_id_hash = createHash('sha256').update(`EPIC:${epic_no}`).digest('hex').slice(0, 16)
-      } else {
-        return Fail('Either Aadhaar Number or Voter EPIC Number is required for identity verification')
+      const pan_no = req.panNumber?.trim().toUpperCase()
+      if (!pan_no) {
+        return Fail('PAN Number is mandatory for claim verification')
       }
+
+      const citizen_id_hash = createHash('sha256').update(`PAN:${pan_no}`).digest('hex').slice(0, 16)
+      const epic_no = req.epicNo?.trim().toUpperCase() || null
 
       // Prepare plot_entries list: either passed directly as array in req.plot_entries, or constructed from top-level fields
       const plotEntries: any[] = Array.isArray(req.plot_entries) && req.plot_entries.length > 0
@@ -131,17 +139,27 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         if (existing) return Fail('A Form-I claim already exists for this citizen on this plot')
       }
 
+      const pan_number_enc = pan_no ? IdentityCryptoService.encrypt(pan_no) : null
+      const epic_no_enc = epic_no ? IdentityCryptoService.encrypt(epic_no) : null
+
       // Upsert Land Loser Master Profile for returning citizen detection
       await db.land_loser_master.upsert({
         where: { citizen_id_hash },
         update: {
-          epic_no: epic_no || undefined,
+          pan_number_enc: pan_number_enc || undefined,
+          epic_no_enc: epic_no_enc || undefined,
           full_name: parseResult.data.claimant_name,
           father_husband_name: parseResult.data.father_husband_name,
           present_address: parseResult.data.present_address,
           permanent_address: parseResult.data.permanent_address,
           occupation: parseResult.data.occupation,
           gender: parseResult.data.gender,
+          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || undefined,
+          state_lgd: req.state_lgd || parseResult.data.state_lgd || undefined,
+          district_lgd: req.district_lgd || parseResult.data.district_lgd || undefined,
+          block_lgd: req.block_lgd || parseResult.data.block_lgd || undefined,
+          village_lgd: req.village_lgd || parseResult.data.village_lgd || undefined,
+          pincode: req.pincode || parseResult.data.pincode || undefined,
           nationality: parseResult.data.nationality || 'Indian',
           religion: parseResult.data.religion,
           caste_category: parseResult.data.caste_category,
@@ -155,13 +173,20 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         },
         create: {
           citizen_id_hash,
-          epic_no,
+          pan_number_enc,
+          epic_no_enc,
           full_name: parseResult.data.claimant_name,
           father_husband_name: parseResult.data.father_husband_name,
           present_address: parseResult.data.present_address,
           permanent_address: parseResult.data.permanent_address,
           occupation: parseResult.data.occupation,
           gender: parseResult.data.gender,
+          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
+          state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
+          district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
+          block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
+          village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
+          pincode: req.pincode || parseResult.data.pincode || null,
           nationality: parseResult.data.nationality || 'Indian',
           religion: parseResult.data.religion,
           caste_category: parseResult.data.caste_category,
@@ -180,6 +205,17 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       const statutoryDeclarations = [
         {
+          q_no: 0,
+          question: "Demographic Location & DOB Metadata",
+          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
+          village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
+          state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
+          district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
+          block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
+          mouza_lgd: req.mouza_lgd || null,
+          pincode: req.pincode || parseResult.data.pincode || null,
+        },
+        {
           q_no: 9,
           question: "If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:",
           answer_boolean: req.prior_compensation_received ?? false,
@@ -196,6 +232,8 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
           question: "Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:",
           answer_boolean: req.is_free_from_disputes ?? true,
           details: req.dispute_details || null,
+          doc_id: req.dispute_doc_id || null,
+          doc_type: req.dispute_doc_type || null,
         },
         {
           q_no: 13,
@@ -223,17 +261,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         id: randomUUID(),
         claim_code,
         citizen_id_hash,
-        epic_no,
         entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
-        claimant_name: parseResult.data.claimant_name,
-        father_husband_name: parseResult.data.father_husband_name,
-        present_address: parseResult.data.present_address,
-        permanent_address: parseResult.data.permanent_address,
-        occupation: parseResult.data.occupation,
-        gender: parseResult.data.gender,
-        nationality: parseResult.data.nationality || 'Indian',
-        religion: parseResult.data.religion,
-        caste_category: parseResult.data.caste_category,
         photo_doc_id: parseResult.data.photo_doc_id,
 
         bank_name: req.bank_name,
@@ -246,6 +274,8 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         magistrate_affidavit_doc_id: parseResult.data.magistrate_affidavit_doc_id,
         title_deed_doc_id: parseResult.data.title_deed_doc_id,
         signed_form_i_doc_id: req.signed_form_i_doc_id,
+        dispute_doc_id: req.dispute_doc_id,
+        dispute_doc_type: req.dispute_doc_type,
 
         statutory_declarations: statutoryDeclarations,
         plots: plotEntries,

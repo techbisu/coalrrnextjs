@@ -56,6 +56,8 @@ export interface FormIStatutoryDocumentViewProps {
     prior_employment_details?: string;
     is_free_from_disputes?: boolean;
     dispute_details?: string;
+    dispute_doc_id?: string;
+    dispute_doc_type?: string;
     is_free_from_encumbrances?: boolean;
     encumbrance_details?: string;
     can_handover_possession?: boolean;
@@ -379,17 +381,39 @@ export function FormIStatutoryDocumentView({
             )}
           </div>
 
-          <div className="p-2 border border-slate-400 rounded bg-slate-50/60">
-            <span className="font-bold">
-              12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:
-            </span>
-            <span className="ml-2 font-bold uppercase text-emerald-900">
-              {claim.is_free_from_disputes !== false ? "YES" : "NO"}
-            </span>
+          <div className="p-2.5 border border-slate-400 rounded bg-slate-50/60 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-bold">
+                12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:
+              </span>
+              <span className="ml-2 font-bold uppercase text-emerald-900">
+                {claim.is_free_from_disputes !== false ? "YES" : "NO"}
+              </span>
+            </div>
             {claim.dispute_details && (
-              <p className="text-slate-700 pl-4 mt-0.5 font-sans">
-                Dispute Details: {claim.dispute_details}
-              </p>
+              <div className="text-slate-800 pl-3 border-l-2 border-slate-400 mt-1 font-sans text-xs">
+                <span className="font-semibold text-slate-600 block text-[11px]">Case / Dispute Details:</span>
+                <span className="mt-0.5 block">{claim.dispute_details}</span>
+              </div>
+            )}
+            {claim.dispute_doc_id && (
+              <div className="flex items-center justify-between gap-2 p-2 bg-emerald-50 border border-emerald-300 rounded text-xs font-sans mt-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-emerald-950">
+                    Attached Document: {claim.dispute_doc_type || "Dispute Clearance / NOC / Court Order"}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    (ID: {claim.dispute_doc_id})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.open(`/api/files/${claim.dispute_doc_id}/download`, "_blank")}
+                  className="px-2.5 py-1 text-xs font-bold text-emerald-800 bg-white border border-emerald-600 rounded hover:bg-emerald-100 cursor-pointer print:hidden"
+                >
+                  View / Download Document
+                </button>
+              </div>
             )}
           </div>
 

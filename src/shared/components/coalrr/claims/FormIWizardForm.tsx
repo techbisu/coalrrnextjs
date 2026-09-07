@@ -18,6 +18,7 @@ import {
   DistrictSelect,
   BlockSelect,
   MouzaSelect,
+  VillageSelect,
   CasteSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
@@ -29,6 +30,13 @@ import { cn } from "@/lib/utils";
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === "number" ? value : parseFloat(String(value || 0));
   return isNaN(num) ? "0.00" : num.toFixed(decimals);
+}
+
+export function isValidEpic(val?: string | null): boolean {
+  if (!val) return false;
+  const clean = val.trim();
+  if (clean.length < 10 || clean.length > 20) return false;
+  return /^[A-Z0-9\/-]+$/i.test(clean);
 }
 import {
   ShieldCheck,
@@ -63,7 +71,7 @@ export function Wizard({
   const [submitting, setSubmitting] = React.useState(false);
 
   // Auth State (Step 1.1)
-  const [authType, setAuthType] = React.useState<"aadhaar" | "epic">("aadhaar");
+  const [authType, setAuthType] = React.useState<"pan" | "aadhaar" | "epic">("pan");
   const [identifier, setIdentifier] = React.useState("");
   const [otpVerified, setOtpVerified] = React.useState(false);
 
@@ -81,9 +89,11 @@ export function Wizard({
 
   // Form State (Demographics Q1-Q7 & Declarations Q9-Q15)
   const [form, setForm] = React.useState({
-    authType: "aadhaar" as "aadhaar" | "epic",
+    authType: "pan" as "pan" | "aadhaar" | "epic",
+    panNumber: "",
     aadhaarNumber: "",
     epicNo: "",
+    epic_no: "",
     claimant_name: "",
     father_husband_name: "",
 
@@ -91,6 +101,7 @@ export function Wizard({
     district_lgd: "",
     block_lgd: "",
     mouza_lgd: "",
+    village_lgd: "",
     pincode: "",
 
     present_address: "",
@@ -99,9 +110,10 @@ export function Wizard({
 
     occupation: "Agriculture",
     gender: "Male",
+    date_of_birth: "",
     nationality: "Indian",
     religion: "Hindu",
-    caste_category: "GENERAL",
+    caste_category: "",
     primary_mobile_no: "",
 
     prior_compensation_received: false,
@@ -117,6 +129,8 @@ export function Wizard({
 
     is_free_from_disputes: true,
     dispute_details: "",
+    dispute_doc_id: "",
+    dispute_doc_type: "",
 
     is_free_from_encumbrances: true,
     encumbrance_details: "",
@@ -129,6 +143,11 @@ export function Wizard({
 
     certified_accurate: false,
   });
+
+  // Track blurred fields so validation errors don't appear on initial load
+  const [touched, setTouched] = React.useState<Record<string, boolean>>({});
+  const markTouched = (field: string) =>
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
 
   // Pre-fill form state when initialClaim is provided for inline editing
   React.useEffect(() => {
@@ -170,11 +189,14 @@ export function Wizard({
       present_address: initialClaim.present_address || "",
       permanent_address: initialClaim.permanent_address || "",
       epic_no: initialClaim.epic_no || "",
+      epicNo: initialClaim.epic_no || "",
+      village_lgd: initialClaim.village_lgd || "",
       occupation: initialClaim.occupation || "",
       gender: initialClaim.gender || "Male",
+      date_of_birth: initialClaim.date_of_birth || "",
       nationality: initialClaim.nationality || "Indian",
       religion: initialClaim.religion || "Hindu",
-      caste_category: initialClaim.caste_category || "GENERAL",
+      caste_category: initialClaim.caste_category || "",
       bank_name: initialClaim.bank_name || "State Bank of India",
       bank_branch: initialClaim.bank_branch || "ECL Main Branch",
       bank_account_number: initialClaim.bank_account_number || "",
@@ -200,8 +222,11 @@ export function Wizard({
     if (initialClaim.epic_no) {
       setAuthType("epic");
       setIdentifier(initialClaim.epic_no);
+    } else if (initialClaim.pan_number) {
+      setAuthType("pan");
+      setIdentifier(initialClaim.pan_number);
     } else if (initialClaim.citizen_id_hash) {
-      setAuthType("aadhaar");
+      setAuthType("pan");
       setIdentifier(initialClaim.citizen_id_hash);
     }
 
@@ -298,6 +323,25 @@ export function Wizard({
         },
       ];
     }
+    const q12Decl = decls.find((d: any) => d.q_no === 12);
+    const q12DocId = initialClaim.dispute_doc_id || q12Decl?.doc_id;
+    if (q12DocId) {
+      const q12DocType = initialClaim.dispute_doc_type || q12Decl?.doc_type || "NOC";
+      initialDocs.DISPUTE_LEGAL_DOC = [
+        {
+          id: q12DocId,
+          file_name: `Dispute_Clearance_${initialClaim.claim_code}.pdf`,
+          file_size_kb: 512,
+          mime_type: "application/pdf",
+          virus_scan_status: "clean",
+        },
+      ];
+      setForm((prev) => ({
+        ...prev,
+        dispute_doc_id: q12DocId,
+        dispute_doc_type: q12DocType,
+      }));
+    }
 
     setUploadedDocs(initialDocs);
   }, [initialClaim]);
@@ -328,7 +372,7 @@ export function Wizard({
       {
         key: "LINK_DEED",
         label: "Parcha / Title Deed Proof",
-        isMandatory: false,
+        isMandatory: true,
       },
     ],
     []
@@ -354,9 +398,15 @@ export function Wizard({
       icon: IndianRupee,
     },
     {
-      key: "declarations_docs",
-      title: "Declarations & Uploads",
-      description: "Q9-Q15 Declarations & Mandatory Docs",
+      key: "declarations",
+      title: "Declarations",
+      description: "Q9 - Q15 Statutory Declarations",
+      icon: FileCheck,
+    },
+    {
+      key: "uploads",
+      title: "Document Uploads",
+      description: "Mandatory Self-Attested Docs",
       icon: Camera,
     },
     {
@@ -377,6 +427,12 @@ export function Wizard({
       permanent_address: profile.permanent_address || prev.permanent_address,
       occupation: profile.occupation || prev.occupation,
       gender: profile.gender || prev.gender,
+      date_of_birth: profile.date_of_birth || prev.date_of_birth,
+      state_lgd: profile.state_lgd || prev.state_lgd,
+      district_lgd: profile.district_lgd || prev.district_lgd,
+      block_lgd: profile.block_lgd || prev.block_lgd,
+      village_lgd: profile.village_lgd || prev.village_lgd,
+      pincode: profile.pincode || prev.pincode,
       religion: profile.religion || prev.religion,
       caste_category: profile.caste_category || prev.caste_category,
       bank_name: profile.bank_name || prev.bank_name,
@@ -442,7 +498,146 @@ export function Wizard({
     toast.success(`${cleanNo} Added`);
   };
 
+  const markAllStep0Touched = () => {
+    setTouched((prev) => ({
+      ...prev,
+      claimant_name: true,
+      father_husband_name: true,
+      gender: true,
+      date_of_birth: true,
+      epic_no: true,
+      state_lgd: true,
+      district_lgd: true,
+      block_lgd: true,
+      village_lgd: true,
+      present_address: true,
+      permanent_address: true,
+      occupation: true,
+      nationality: true,
+      religion: true,
+      pincode: true,
+      caste_category: true,
+    }));
+  };
+
+  const validateStep0 = (): boolean => {
+    if (!otpVerified && !initialClaim) {
+      toast.error("Please enter and validate your PAN card first.");
+      return false;
+    }
+    markAllStep0Touched();
+    if (!form.claimant_name.trim()) {
+      toast.error("1. Name of Land Loser is required.");
+      return false;
+    }
+    if (!form.father_husband_name.trim()) {
+      toast.error("2. Father / Husband Name is required.");
+      return false;
+    }
+    if (!form.gender) {
+      toast.error("3. Gender is required.");
+      return false;
+    }
+    if (!form.date_of_birth?.trim()) {
+      toast.error("4. Date of Birth is required.");
+      return false;
+    }
+    const epicVal = (form.epicNo || form.epic_no || "").trim();
+    if (!epicVal) {
+      toast.error("5. Voter Card (EPIC) Number is required.");
+      return false;
+    }
+    if (!isValidEpic(epicVal)) {
+      toast.error(
+        "5. Voter Card (EPIC) must be at least 10 characters (e.g. ABC1234567 or WB/04/012/384910)."
+      );
+      return false;
+    }
+    if (!form.occupation.trim()) {
+      toast.error("6. Occupation is required.");
+      return false;
+    }
+    if (!form.nationality.trim()) {
+      toast.error("7. Nationality is required.");
+      return false;
+    }
+    if (!form.religion) {
+      toast.error("8. Religion is required.");
+      return false;
+    }
+    if (!form.caste_category) {
+      toast.error("9. Caste / Category is required.");
+      return false;
+    }
+    if (!form.pincode?.trim() || form.pincode.length !== 6) {
+      toast.error("10. Please enter a valid 6-digit PIN Code.");
+      return false;
+    }
+    if (!form.state_lgd) {
+      toast.error("State (Master) is required in Address.");
+      return false;
+    }
+    if (!form.district_lgd) {
+      toast.error("District (Master) is required in Address.");
+      return false;
+    }
+    if (!form.block_lgd) {
+      toast.error("Block (Master) is required in Address.");
+      return false;
+    }
+    if (!form.village_lgd) {
+      toast.error("Village (Master) is required in Address.");
+      return false;
+    }
+    if (!form.present_address.trim()) {
+      toast.error("Present Address is required.");
+      return false;
+    }
+    if (!form.permanent_address.trim()) {
+      toast.error("Permanent Address is required.");
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep3 = (): boolean => {
+    if (form.is_free_from_disputes) {
+      markTouched("dispute_details");
+      markTouched("dispute_doc_type");
+      markTouched("dispute_doc_id");
+      if (!form.dispute_details?.trim()) {
+        toast.error("12. Dispute / Case Details are required when Question 12 is YES.");
+        return false;
+      }
+      if (!form.dispute_doc_type) {
+        toast.error("12. Please choose Document Type for Question 12.");
+        return false;
+      }
+      const hasDoc = Boolean(
+        (uploadedDocs.DISPUTE_LEGAL_DOC?.length ?? 0) > 0 ||
+        form.dispute_doc_id
+      );
+      if (!hasDoc) {
+        toast.error("12. Supporting document (Legal Document / NOC / Affidavit / Latest Case Status / Court Order) is mandatory when Question 12 is YES.");
+        return false;
+      }
+    }
+    return true;
+  };
+
   const onStepChange = (next: number) => {
+    if (step === 0 && next > 0) {
+      if (!validateStep0()) {
+        return;
+      }
+    }
+
+    if (step === 3 && next > 3) {
+      if (!validateStep3()) {
+        return;
+      }
+    }
+
     setStep(next);
     setMaxVisited((m) => Math.max(m, next));
     toast.info("Step auto-saved", {
@@ -452,8 +647,27 @@ export function Wizard({
 
   const submit = useMutation({
     mutationFn: async () => {
+      if (form.is_free_from_disputes) {
+        if (!form.dispute_details?.trim()) {
+          toast.error("12. Dispute / Case Details are required when Question 12 is YES.");
+          throw new Error("Question 12 details required");
+        }
+        if (!form.dispute_doc_type) {
+          toast.error("12. Please choose Document Type for Question 12.");
+          throw new Error("Question 12 document type required");
+        }
+        const hasDoc = Boolean(
+          uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id ||
+          uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.file_name ||
+          form.dispute_doc_id
+        );
+        if (!hasDoc) {
+          toast.error("12. Supporting document is mandatory when Question 12 is YES.");
+          throw new Error("Question 12 supporting document required");
+        }
+      }
       setSubmitting(true);
-      const primaryPlot = plotEntries[0] || {};
+      const primaryPlot: Partial<PlotEntry> = plotEntries[0] || {};
       const primaryOwnShare = Number(primaryPlot.own_share_acres) || 0;
       const totalOwnShareAcres = plotEntries
         .reduce((sum, p) => sum + (Number(p.own_share_acres) || 0), 0)
@@ -467,8 +681,10 @@ export function Wizard({
       const payload = {
         ...form,
         authType,
+        panNumber: authType === "pan" ? identifier : undefined,
         aadhaarNumber: authType === "aadhaar" ? identifier : undefined,
-        epicNo: authType === "epic" ? identifier : undefined,
+        epicNo: form.epicNo || form.epic_no || (authType === "epic" ? identifier : undefined),
+        village_lgd: form.village_lgd || undefined,
         plot_id: primaryPlot.plot_id,
         khatian_no: primaryPlot.khatian_no,
         own_share_acres: (primaryOwnShare > 0
@@ -498,6 +714,12 @@ export function Wizard({
         passbook_doc_id:
           uploadedDocs.BANK_PASSBOOK?.[0]?.id ||
           uploadedDocs.BANK_PASSBOOK?.[0]?.file_name,
+        dispute_doc_id:
+          uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id ||
+          uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.file_name ||
+          form.dispute_doc_id ||
+          undefined,
+        dispute_doc_type: form.dispute_doc_type || undefined,
       };
 
       const isEdit = !!initialClaim?.id;
@@ -639,7 +861,7 @@ export function Wizard({
           }
           submit.mutate();
         }}
-        isSubmitDisabled={step === 4 && !form.certified_accurate}
+        isSubmitDisabled={step === 5 && !form.certified_accurate}
         submitting={submitting}
         submitLabel={
           initialClaim
@@ -672,7 +894,9 @@ export function Wizard({
                     <div>
                       <div className="text-xs font-semibold flex items-center gap-1.5">
                         Verified via{" "}
-                        {authType === "epic"
+                        {authType === "pan"
+                          ? "Permanent Account Number (PAN)"
+                          : authType === "epic"
                           ? "EPIC Identity Card"
                           : "Aadhaar e-KYC"}
                         <Badge
@@ -689,23 +913,35 @@ export function Wizard({
                     </div>
                   </div>
                 </div>
-
                 <h4 className="text-sm font-semibold border-b pb-2">
-                  Step 1.2: Land Loser Demographic Details (Questions 1 - 11)
+                  Step 1.2: Land Loser Demographic Details
                 </h4>
+                {/* 1 & 2: Names */}
                 <div className="grid gap-3 sm:grid-cols-2 items-start">
                   <Field label="1. Name of Land Loser (Full Name)" required>
                     <Input
                       value={form.claimant_name}
+                      onBlur={() => markTouched("claimant_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
                         setForm({ ...form, claimant_name: val });
                       }}
                       placeholder="Full Name (Letters only)"
-                      className={cn(!form.claimant_name.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
+                      className={cn(
+                        touched.claimant_name &&
+                          !form.claimant_name.trim() &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
                     />
                     <div className="h-4 mt-0.5">
-                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.claimant_name.trim() ? "visible" : "invisible")}>
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.claimant_name && !form.claimant_name.trim()
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
                         Name of Land Loser is required (numbers not allowed)
                       </p>
                     </div>
@@ -713,42 +949,356 @@ export function Wizard({
                   <Field label="2. Name of Father / Husband" required>
                     <Input
                       value={form.father_husband_name}
+                      onBlur={() => markTouched("father_husband_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
                         setForm({ ...form, father_husband_name: val });
                       }}
                       placeholder="Father or Husband name (Letters only)"
-                      className={cn(!form.father_husband_name.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
+                      className={cn(
+                        touched.father_husband_name &&
+                          !form.father_husband_name.trim() &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
                     />
                     <div className="h-4 mt-0.5">
-                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.father_husband_name.trim() ? "visible" : "invisible")}>
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.father_husband_name &&
+                            !form.father_husband_name.trim()
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
                         Father / Husband name is required (numbers not allowed)
                       </p>
                     </div>
                   </Field>
+                </div>
 
-                  {/* Location Master Dropdowns: State ➔ District ➔ Block ➔ Mouza */}
-                  <div className="col-span-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 bg-muted/20 p-3 rounded-lg border border-border/60">
-                    <Field label="State (Master)">
+                {/* 3 to 6: Line 1 of demographics */}
+                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
+                  <Field label="3. Gender" required>
+                    <select
+                      value={form.gender}
+                      onBlur={() => markTouched("gender")}
+                      onChange={(e) =>
+                        setForm({ ...form, gender: e.target.value })
+                      }
+                      className={cn(
+                        "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                        touched.gender &&
+                          !form.gender &&
+                          "border-rose-500/50 focus:border-rose-500"
+                      )}
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Transgender">Transgender</option>
+                    </select>
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.gender && !form.gender
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Gender is required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label="4. Date of Birth" required>
+                    <Input
+                      type="date"
+                      value={form.date_of_birth || ""}
+                      max={new Date().toISOString().split("T")[0]}
+                      onBlur={() => markTouched("date_of_birth")}
+                      onChange={(e) =>
+                        setForm({ ...form, date_of_birth: e.target.value })
+                      }
+                      className={cn(
+                        "h-9 text-xs",
+                        touched.date_of_birth &&
+                          !form.date_of_birth?.trim() &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.date_of_birth && !form.date_of_birth?.trim()
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Date of Birth is required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label="5. Voter Card (EPIC)" required>
+                    <Input
+                      value={form.epicNo || form.epic_no || ""}
+                      onBlur={() => markTouched("epic_no")}
+                      onChange={(e) => {
+                        const val = e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9\/-]/g, "")
+                          .slice(0, 20);
+                        setForm({ ...form, epicNo: val, epic_no: val });
+                      }}
+                      placeholder="e.g. ABC1234567 or WB/04/012/384910"
+                      className={cn(
+                        "h-9 font-mono text-xs uppercase",
+                        touched.epic_no &&
+                          (!(form.epicNo || form.epic_no)?.trim() ||
+                            !isValidEpic(form.epicNo || form.epic_no)) &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                      maxLength={20}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.epic_no &&
+                            (!(form.epicNo || form.epic_no)?.trim() ||
+                              !isValidEpic(form.epicNo || form.epic_no))
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        {!(form.epicNo || form.epic_no)?.trim()
+                          ? "Voter Card (EPIC) is required"
+                          : "Min 10 characters (e.g. ABC1234567)"}
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label="6. Occupation" required>
+                    <Input
+                      value={form.occupation}
+                      onBlur={() => markTouched("occupation")}
+                      onChange={(e) =>
+                        setForm({ ...form, occupation: e.target.value })
+                      }
+                      placeholder="e.g. Agriculture"
+                      className={cn(
+                        touched.occupation &&
+                          !form.occupation.trim() &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.occupation && !form.occupation.trim()
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Occupation is required
+                      </p>
+                    </div>
+                  </Field>
+                </div>
+
+                {/* 7 to 10: Line 2 of demographics */}
+                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
+                  <Field label="7. Nationality" required>
+                    <Input
+                      value={form.nationality}
+                      onBlur={() => markTouched("nationality")}
+                      onChange={(e) =>
+                        setForm({ ...form, nationality: e.target.value })
+                      }
+                      placeholder="e.g. Indian"
+                      className={cn(
+                        touched.nationality &&
+                          !form.nationality.trim() &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.nationality && !form.nationality.trim()
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Nationality is required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label="8. Religion" required>
+                    <select
+                      value={form.religion}
+                      onBlur={() => markTouched("religion")}
+                      onChange={(e) =>
+                        setForm({ ...form, religion: e.target.value })
+                      }
+                      className={cn(
+                        "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                        touched.religion &&
+                          !form.religion &&
+                          "border-rose-500/50 focus:border-rose-500"
+                      )}
+                    >
+                      <option value="Hindu">Hindu</option>
+                      <option value="Muslim">Muslim</option>
+                      <option value="Sikh">Sikh</option>
+                      <option value="Christian">Christian</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.religion && !form.religion
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Religion is required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field
+                    label="9. Caste / Category (Master Fetched)"
+                    required
+                  >
+                    <div onBlur={() => markTouched("caste_category")}>
+                      <CasteSelect
+                        value={form.caste_category}
+                        onChange={(val) => {
+                          const selected = Array.isArray(val) ? val[0] : val || "";
+                          markTouched("caste_category");
+                          setForm({
+                            ...form,
+                            caste_category: selected,
+                          });
+                        }}
+                        placeholder="— Select Caste Category —"
+                        className={cn(
+                          "w-full text-sm font-medium",
+                          touched.caste_category &&
+                            !form.caste_category &&
+                            "border-rose-500/60 ring-1 ring-rose-500/20"
+                        )}
+                      />
+                    </div>
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.caste_category && !form.caste_category
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        Caste Category is required
+                      </p>
+                    </div>
+                  </Field>
+
+                  <Field label="10. PIN Code" required>
+                    <Input
+                      value={form.pincode}
+                      onBlur={() => markTouched("pincode")}
+                      onChange={(e) => {
+                        const val = e.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 6);
+                        setForm({ ...form, pincode: val });
+                      }}
+                      placeholder="6-digit PIN"
+                      maxLength={6}
+                      className={cn(
+                        "h-9 font-mono text-xs w-full",
+                        touched.pincode &&
+                          (!form.pincode.trim() ||
+                            form.pincode.length !== 6) &&
+                          "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                      )}
+                    />
+                    <div className="h-4 mt-0.5">
+                      <p
+                        className={cn(
+                          "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                          touched.pincode &&
+                            (!form.pincode.trim() || form.pincode.length !== 6)
+                            ? "visible"
+                            : "invisible"
+                        )}
+                      >
+                        6-digit PIN is required
+                      </p>
+                    </div>
+                  </Field>
+                </div>
+
+                {/* Section 1.3: Residential & Location Address */}
+                <div className="mt-4 pt-4 border-t space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                      <MapPin className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Address Details (Required)
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground">
+                        Select administrative location and enter full postal residential address.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Location Master Dropdowns: State ➔ District ➔ Block ➔ Village */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 bg-muted/20 p-3.5 rounded-lg border border-border/60">
+                    <Field label="State (Master)" required>
                       <StateSelect
                         value={form.state_lgd}
                         onChange={(val) => {
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          markTouched("state_lgd");
                           setForm({
                             ...form,
                             state_lgd: v,
                             district_lgd: "",
                             block_lgd: "",
+                            village_lgd: "",
                             mouza_lgd: "",
                           });
                         }}
                         placeholder="— Select State —"
                       />
+                      <div className="h-4 mt-0.5">
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            touched.state_lgd && !form.state_lgd
+                              ? "visible"
+                              : "invisible"
+                          )}
+                        >
+                          State is required
+                        </p>
+                      </div>
                     </Field>
 
-                    <Field label="District (Master)">
+                    <Field label="District (Master)" required>
                       <DistrictSelect
                         stateLgd={form.state_lgd}
                         value={form.district_lgd}
@@ -757,18 +1307,32 @@ export function Wizard({
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          markTouched("district_lgd");
                           setForm({
                             ...form,
                             district_lgd: v,
                             block_lgd: "",
+                            village_lgd: "",
                             mouza_lgd: "",
                           });
                         }}
                         placeholder="— Select District —"
                       />
+                      <div className="h-4 mt-0.5">
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            touched.district_lgd && !form.district_lgd
+                              ? "visible"
+                              : "invisible"
+                          )}
+                        >
+                          District is required
+                        </p>
+                      </div>
                     </Field>
 
-                    <Field label="Block (Master)">
+                    <Field label="Block (Master)" required>
                       <BlockSelect
                         districtLgd={form.district_lgd}
                         value={form.block_lgd}
@@ -777,230 +1341,141 @@ export function Wizard({
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
+                          markTouched("block_lgd");
                           setForm({
                             ...form,
                             block_lgd: v,
+                            village_lgd: "",
                             mouza_lgd: "",
                           });
                         }}
                         placeholder="— Select Block —"
                       />
+                      <div className="h-4 mt-0.5">
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            touched.block_lgd && !form.block_lgd
+                              ? "visible"
+                              : "invisible"
+                          )}
+                        >
+                          Block is required
+                        </p>
+                      </div>
                     </Field>
 
-                    <Field label="Mouza (Master)">
-                      <MouzaSelect
+                    <Field label="Village (Master)" required>
+                      <VillageSelect
+                        stateLgd={form.state_lgd}
+                        districtLgd={form.district_lgd}
                         blockLgd={form.block_lgd}
-                        value={form.mouza_lgd}
+                        value={form.village_lgd}
                         disabled={!form.block_lgd}
                         onChange={(val) => {
                           const v = Array.isArray(val)
                             ? val[0] || ""
                             : val || "";
-                          setForm({ ...form, mouza_lgd: v });
+                          markTouched("village_lgd");
+                          setForm({ ...form, village_lgd: v });
                         }}
-                        placeholder="— Select Mouza —"
-                      />
-                    </Field>
-                  </div>
-
-                  <Field label="3. Present Address" required>
-                    <textarea
-                      rows={2}
-                      value={form.present_address}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setForm({
-                          ...form,
-                          present_address: val,
-                          permanent_address: form.same_as_present
-                            ? val
-                            : form.permanent_address,
-                        });
-                      }}
-                      placeholder="Enter full present address"
-                      className={cn(
-                        "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
-                        !form.present_address.trim() && "border-rose-500/50 focus:border-rose-500"
-                      )}
-                    />
-                    <div className="h-4 mt-0.5">
-                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.present_address.trim() ? "visible" : "invisible")}>
-                        Present address is required
-                      </p>
-                    </div>
-                  </Field>
-
-                  <Field label="4. Permanent Address" required>
-                    <textarea
-                      rows={2}
-                      value={form.permanent_address}
-                      disabled={form.same_as_present}
-                      onChange={(e) =>
-                        setForm({ ...form, permanent_address: e.target.value })
-                      }
-                      placeholder="Enter full permanent address"
-                      className={cn(
-                        "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-50",
-                        !form.permanent_address.trim() && "border-rose-500/50 focus:border-rose-500"
-                      )}
-                    />
-                    <div className="h-4 mt-0.5">
-                      <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.permanent_address.trim() ? "visible" : "invisible")}>
-                        Permanent address is required
-                      </p>
-                    </div>
-                  </Field>
-
-                  {/* Same Address Checkbox */}
-                  <label className="col-span-2 flex items-center gap-2 text-xs font-medium cursor-pointer py-1">
-                    <input
-                      type="checkbox"
-                      checked={form.same_as_present}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setForm({
-                          ...form,
-                          same_as_present: checked,
-                          permanent_address: checked
-                            ? form.present_address
-                            : form.permanent_address,
-                        });
-                      }}
-                      className="h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
-                    />
-                    <span>Permanent address is same as Present address</span>
-                  </label>
-
-                  {/* Row 1: Questions 5 to 8 (4 fields) */}
-                  <div className="col-span-2 grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start pt-1">
-                    <Field label="5. Voter (EPIC) & Aadhaar Status">
-                      <Input
-                        disabled
-                        value={`${authType.toUpperCase()}: ${identifier}`}
-                        className="bg-muted font-mono text-xs"
-                      />
-                      <div className="h-4 mt-0.5" />
-                    </Field>
-
-                    <Field label="6. Occupation" required>
-                      <Input
-                        value={form.occupation}
-                        onChange={(e) =>
-                          setForm({ ...form, occupation: e.target.value })
-                        }
-                        placeholder="e.g. Agriculture"
-                        className={cn(!form.occupation.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
+                        placeholder="— Select Village —"
                       />
                       <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.occupation.trim() ? "visible" : "invisible")}>
-                          Occupation is required
-                        </p>
-                      </div>
-                    </Field>
-
-                    <Field label="7. Gender" required>
-                      <select
-                        value={form.gender}
-                        onChange={(e) =>
-                          setForm({ ...form, gender: e.target.value })
-                        }
-                        className={cn(
-                          "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
-                          !form.gender && "border-rose-500/50 focus:border-rose-500"
-                        )}
-                      >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Transgender">Transgender</option>
-                      </select>
-                      <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.gender ? "visible" : "invisible")}>
-                          Gender is required
-                        </p>
-                      </div>
-                    </Field>
-
-                    <Field label="8. Nationality" required>
-                      <Input
-                        value={form.nationality}
-                        onChange={(e) =>
-                          setForm({ ...form, nationality: e.target.value })
-                        }
-                        placeholder="e.g. Indian"
-                        className={cn(!form.nationality.trim() && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
-                      />
-                      <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.nationality.trim() ? "visible" : "invisible")}>
-                          Nationality is required
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400",
+                            touched.village_lgd && !form.village_lgd
+                              ? "visible"
+                              : "invisible"
+                          )}
+                        >
+                          Village is required
                         </p>
                       </div>
                     </Field>
                   </div>
 
-                  {/* Row 2: Questions 9 to 11 (3 fields) */}
-                  <div className="col-span-2 grid gap-3 grid-cols-1 sm:grid-cols-3 items-start pt-1">
-                    <Field label="9. Religion" required>
-                      <select
-                        value={form.religion}
-                        onChange={(e) =>
-                          setForm({ ...form, religion: e.target.value })
-                        }
-                        className={cn(
-                          "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
-                          !form.religion && "border-rose-500/50 focus:border-rose-500"
+                  {/* Present & Permanent side-by-side */}
+                  <div className="grid gap-4 md:grid-cols-2 items-start pt-1">
+                    <div>
+                      <Field label="Present Address" required>
+                        <textarea
+                          rows={2}
+                          value={form.present_address}
+                          onBlur={() => markTouched("present_address")}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setForm({
+                              ...form,
+                              present_address: val,
+                              permanent_address: form.same_as_present
+                                ? val
+                                : form.permanent_address,
+                            });
+                          }}
+                          placeholder="Enter full present address"
+                          className={cn(
+                            "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                            touched.present_address &&
+                              !form.present_address.trim() &&
+                              "border-rose-500/50 focus:border-rose-500"
+                          )}
+                        />
+                        {touched.present_address && !form.present_address.trim() && (
+                          <p className="text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400 mt-1">
+                            Present address is required
+                          </p>
                         )}
-                      >
-                        <option value="Hindu">Hindu</option>
-                        <option value="Muslim">Muslim</option>
-                        <option value="Sikh">Sikh</option>
-                        <option value="Christian">Christian</option>
-                        <option value="Other">Other</option>
-                      </select>
-                      <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.religion ? "visible" : "invisible")}>
-                          Religion is required
-                        </p>
-                      </div>
-                    </Field>
+                      </Field>
+                    </div>
 
-                    <Field label="10. PIN Code" required>
-                      <Input
-                        value={form.pincode}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "").slice(0, 6);
-                          setForm({ ...form, pincode: val });
-                        }}
-                        placeholder="6-digit PIN"
-                        maxLength={6}
-                        className={cn((!form.pincode.trim() || form.pincode.length !== 6) && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
-                      />
-                      <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", (!form.pincode.trim() || form.pincode.length !== 6) ? "visible" : "invisible")}>
-                          6-digit PIN Code is required
-                        </p>
+                    <div>
+                      <div className="flex items-center justify-between pb-1 h-5">
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <span>Permanent Address</span> <span className="text-destructive font-bold text-xs leading-none">*</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={form.same_as_present}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setForm({
+                                ...form,
+                                same_as_present: checked,
+                                permanent_address: checked
+                                  ? form.present_address
+                                  : form.permanent_address,
+                              });
+                            }}
+                            className="h-3.5 w-3.5 rounded border-border text-emerald-600 accent-emerald-600"
+                          />
+                          <span>Same as Present</span>
+                        </label>
                       </div>
-                    </Field>
-
-                    <Field label="11. Caste / Category (Master Fetched)" required>
-                      <CasteSelect
-                        value={form.caste_category}
-                        onChange={(val) =>
-                          setForm({
-                            ...form,
-                            caste_category: Array.isArray(val)
-                              ? val[0]
-                              : val || "",
-                          })
+                      <textarea
+                        rows={2}
+                        value={form.permanent_address}
+                        disabled={form.same_as_present}
+                        onBlur={() => markTouched("permanent_address")}
+                        onChange={(e) =>
+                          setForm({ ...form, permanent_address: e.target.value })
                         }
-                        placeholder="— Select Caste Category —"
-                        className={cn("w-full text-sm font-medium", !form.caste_category && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0")}
+                        placeholder="Enter full permanent address"
+                        className={cn(
+                          "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-50",
+                          touched.permanent_address &&
+                            !form.permanent_address.trim() &&
+                            "border-rose-500/50 focus:border-rose-500"
+                        )}
                       />
-                      <div className="h-4 mt-0.5">
-                        <p className={cn("text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400", !form.caste_category ? "visible" : "invisible")}>
-                          Caste Category is required
+                      {touched.permanent_address && !form.permanent_address.trim() && (
+                        <p className="text-[11px] font-medium leading-none text-rose-600 dark:text-rose-400 mt-1">
+                          Permanent address is required
                         </p>
-                      </div>
-                    </Field>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1009,62 +1484,11 @@ export function Wizard({
             <div className="flex justify-end pt-2">
               <Button
                 onClick={() => {
-                  if (!form.claimant_name.trim()) {
-                    toast.error("1. Name of Land Loser is required.");
-                    return;
+                  if (validateStep0()) {
+                    onStepChange(1);
                   }
-                  if (!form.father_husband_name.trim()) {
-                    toast.error("2. Father / Husband Name is required.");
-                    return;
-                  }
-                  if (!form.present_address.trim()) {
-                    toast.error("3. Present Address is required.");
-                    return;
-                  }
-                  if (!form.permanent_address.trim()) {
-                    toast.error("4. Permanent Address is required.");
-                    return;
-                  }
-                  if (!form.occupation.trim()) {
-                    toast.error("6. Occupation is required.");
-                    return;
-                  }
-                  if (!form.gender) {
-                    toast.error("7. Gender is required.");
-                    return;
-                  }
-                  if (!form.nationality.trim()) {
-                    toast.error("8. Nationality is required.");
-                    return;
-                  }
-                  if (!form.religion) {
-                    toast.error("9. Religion is required.");
-                    return;
-                  }
-                  if (!form.pincode.trim() || form.pincode.length !== 6) {
-                    toast.error("10. Please enter a valid 6-digit PIN Code.");
-                    return;
-                  }
-                  if (!form.caste_category) {
-                    toast.error("11. Caste / Category is required.");
-                    return;
-                  }
-                  onStepChange(1);
                 }}
-                disabled={
-                  !otpVerified ||
-                  !form.claimant_name.trim() ||
-                  !form.father_husband_name.trim() ||
-                  !form.present_address.trim() ||
-                  !form.permanent_address.trim() ||
-                  !form.occupation.trim() ||
-                  !form.gender ||
-                  !form.nationality.trim() ||
-                  !form.religion ||
-                  !form.pincode.trim() ||
-                  form.pincode.length !== 6 ||
-                  !form.caste_category
-                }
+                disabled={!otpVerified && !initialClaim}
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
                 Next: Select Plot Schedule(s) →
@@ -1573,22 +1997,21 @@ export function Wizard({
               disabled={!form.bank_account_number || !form.bank_ifsc}
               className="bg-emerald-600 hover:bg-emerald-700"
             >
-              Next: Declarations & Mandatory Uploads →
+              Next: Statutory Declarations (Q9 - Q15) →
             </Button>
           </div>
         )}
 
-        {/* Step 3: Statutory Declarations (Q9, Q11 - Q15) AND Mandatory Uploads */}
+        {/* Step 3: Statutory Declarations (Q9, Q11 - Q15) */}
         {step === 3 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <FileCheck className="h-5 w-5 text-emerald-600" />
-                Step 4: Statutory Declarations & Mandatory Document Uploads
+                Step 4: Statutory Declarations (Questions 9, 11 - 15)
               </h3>
               <p className="text-xs text-muted-foreground">
-                Answer statutory declarations (Questions 9, 11-15) and upload
-                mandatory self-attested documents.
+                Please answer all statutory declarations truthfully regarding prior compensation, encumbrances, disputes, and employment options.
               </p>
             </div>
 
@@ -1714,7 +2137,6 @@ export function Wizard({
                         setForm({
                           ...form,
                           is_free_from_disputes: true,
-                          dispute_details: "",
                         })
                       }
                       className="accent-emerald-600"
@@ -1726,23 +2148,256 @@ export function Wizard({
                       type="radio"
                       name="q12"
                       checked={form.is_free_from_disputes === false}
-                      onChange={() =>
-                        setForm({ ...form, is_free_from_disputes: false })
-                      }
+                      onChange={() => {
+                        setForm({
+                          ...form,
+                          is_free_from_disputes: false,
+                          dispute_doc_id: "",
+                          dispute_doc_type: "",
+                        });
+                        setUploadedDocs((prev) => {
+                          const next = { ...prev };
+                          delete next.DISPUTE_LEGAL_DOC;
+                          return next;
+                        });
+                      }}
                       className="accent-emerald-600"
                     />
                     <span>NO</span>
                   </label>
                 </div>
-                {!form.is_free_from_disputes && (
-                  <Input
-                    value={form.dispute_details}
-                    onChange={(e) =>
-                      setForm({ ...form, dispute_details: e.target.value })
-                    }
-                    placeholder="Describe dispute or court case details..."
-                    className="text-xs mt-1"
-                  />
+
+                {form.is_free_from_disputes ? (
+                  <div className="mt-2.5 space-y-3">
+                    {/* Mandatory Dispute / Case Details Text Field */}
+                    <div className="space-y-1">
+                      <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                        <span>Case / Dispute Details</span>
+                        <span className="text-rose-500 font-bold">*</span>
+                        <span className="text-[10px] text-muted-foreground font-normal">(Mandatory)</span>
+                      </Label>
+                      <Input
+                        value={form.dispute_details}
+                        onChange={(e) => {
+                          markTouched("dispute_details");
+                          setForm({ ...form, dispute_details: e.target.value });
+                        }}
+                        onBlur={() => markTouched("dispute_details")}
+                        placeholder="Provide details of dispute, court case number, court name, or co-sharers involved..."
+                        className={cn(
+                          "text-xs",
+                          touched.dispute_details &&
+                            !form.dispute_details?.trim() &&
+                            "border-rose-500 focus-visible:ring-rose-500 bg-rose-50/20"
+                        )}
+                      />
+                      {touched.dispute_details && !form.dispute_details?.trim() && (
+                        <p className="text-[11px] text-rose-600 font-medium">
+                          Case / dispute details are mandatory when answered YES.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Mandatory Supporting Clearance / Legal Document Upload */}
+                    <div
+                      className={cn(
+                        "p-3 rounded-lg border bg-emerald-50/60 dark:bg-emerald-950/20 space-y-2.5",
+                        (touched.dispute_doc_id || touched.dispute_doc_type) &&
+                          (!form.dispute_doc_id || !form.dispute_doc_type) &&
+                          (!uploadedDocs.DISPUTE_LEGAL_DOC ||
+                            uploadedDocs.DISPUTE_LEGAL_DOC.length === 0)
+                          ? "border-rose-300 dark:border-rose-800 bg-rose-50/30"
+                          : "border-emerald-200/90 dark:border-emerald-800/60"
+                      )}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <Label className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                            <FileCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                            <span>Supporting Clearance / Legal Document</span>
+                            <span className="text-rose-500 font-bold">*</span>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono py-0 h-4"
+                            >
+                              Mandatory
+                            </Badge>
+                          </Label>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            Upload any one supporting document: Legal Document, NOC from co-sharers/bargadar, Affidavit, Latest Case Status, or Court Order (Verdict).
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+                            Document Type <span className="text-rose-500 font-bold">*</span>:
+                          </span>
+                          <select
+                            value={form.dispute_doc_type || ""}
+                            onChange={(e) => {
+                              markTouched("dispute_doc_type");
+                              setForm({
+                                ...form,
+                                dispute_doc_type: e.target.value,
+                              });
+                            }}
+                            className={cn(
+                              "h-8 rounded-md border bg-background px-2 text-xs font-semibold text-slate-800 dark:text-slate-200 shadow-2xs",
+                              touched.dispute_doc_type && !form.dispute_doc_type
+                                ? "border-rose-500 ring-1 ring-rose-500"
+                                : "border-border"
+                            )}
+                          >
+                            <option value="">— Select Document Type —</option>
+                            <option value="NOC">NOC (No Objection Certificate)</option>
+                            <option value="AFFIDAVIT">
+                              Affidavit (No-Dispute / Settlement)
+                            </option>
+                            <option value="COURT_ORDER">Court Order / Verdict</option>
+                            <option value="CASE_STATUS">Latest Case Status</option>
+                            <option value="LEGAL_DOCUMENT">Legal Document</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="pt-1">
+                        {uploadedDocs.DISPUTE_LEGAL_DOC?.[0] ? (
+                          <div className="flex items-center justify-between p-2.5 rounded-md bg-background border border-emerald-300 dark:border-emerald-800 shadow-2xs">
+                            <div className="flex items-center gap-2.5 text-xs">
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700">
+                                <FileCheck className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                                  <span>
+                                    {uploadedDocs.DISPUTE_LEGAL_DOC[0].file_name}
+                                  </span>
+                                  {form.dispute_doc_type && (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950 font-mono py-0 h-4"
+                                    >
+                                      {form.dispute_doc_type}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {uploadedDocs.DISPUTE_LEGAL_DOC[0].file_size_kb
+                                    ? `${uploadedDocs.DISPUTE_LEGAL_DOC[0].file_size_kb} KB · `
+                                    : ""}
+                                  Uploaded & Stored
+                                </span>
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setUploadedDocs((prev) => {
+                                  const next = { ...prev };
+                                  delete next.DISPUTE_LEGAL_DOC;
+                                  return next;
+                                });
+                                setForm((prev) => ({
+                                  ...prev,
+                                  dispute_doc_id: "",
+                                }));
+                              }}
+                              className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            >
+                              <X className="h-3.5 w-3.5 mr-1" />
+                              Remove
+                            </Button>
+                          </div>
+                        ) : !form.dispute_doc_type ? (
+                          <div
+                            onClick={() => {
+                              markTouched("dispute_doc_type");
+                              toast.error(
+                                "Please choose Document Type from the dropdown first before uploading."
+                              );
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <DocumentUploader
+                              checklist_item_key="DISPUTE_LEGAL_DOC"
+                              label="Upload Legal Document / NOC / Affidavit / Latest Case Status / Court Order (Verdict)"
+                              mode="single"
+                              disabled={true}
+                              documents={[]}
+                              onChange={() => {}}
+                            />
+                          </div>
+                        ) : (
+                          <DocumentUploader
+                            checklist_item_key="DISPUTE_LEGAL_DOC"
+                            label={`Upload ${form.dispute_doc_type} Document (Legal Document / NOC / Affidavit / Latest Case Status / Court Order)`}
+                            mode="single"
+                            documents={uploadedDocs.DISPUTE_LEGAL_DOC ?? []}
+                            onChange={(docs) => {
+                              const newDocs = Array.isArray(docs)
+                                ? docs
+                                : [docs];
+                              const lastDoc = newDocs[newDocs.length - 1];
+                              if (lastDoc) {
+                                setUploadedDocs((prev) => ({
+                                  ...prev,
+                                  DISPUTE_LEGAL_DOC: [lastDoc],
+                                }));
+                                setForm((prev) => ({
+                                  ...prev,
+                                  dispute_doc_id:
+                                    lastDoc.id || lastDoc.file_name,
+                                }));
+                                toast.success(
+                                  "Supporting clearance document uploaded successfully"
+                                );
+                              }
+                            }}
+                            onRemove={() => {
+                              setUploadedDocs((prev) => {
+                                const next = { ...prev };
+                                delete next.DISPUTE_LEGAL_DOC;
+                                return next;
+                              });
+                              setForm((prev) => ({
+                                ...prev,
+                                dispute_doc_id: "",
+                              }));
+                            }}
+                          />
+                        )}
+                      </div>
+                      {touched.dispute_doc_type && !form.dispute_doc_type && (
+                        <p className="text-[11px] text-rose-600 font-medium">
+                          Please choose Document Type from the dropdown first.
+                        </p>
+                      )}
+                      {touched.dispute_doc_id &&
+                        !form.dispute_doc_id &&
+                        (!uploadedDocs.DISPUTE_LEGAL_DOC ||
+                          uploadedDocs.DISPUTE_LEGAL_DOC.length === 0) && (
+                          <p className="text-[11px] text-rose-600 font-medium">
+                            Document upload is mandatory when Question 12 is YES.
+                          </p>
+                        )}
+                    </div>
+                  </div>
+                ) : (
+                  /* When NO, still show text field for details/remarks if any */
+                  <div className="space-y-1 mt-2.5">
+                    <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Dispute / Plot Remarks (Optional)
+                    </Label>
+                    <Input
+                      value={form.dispute_details}
+                      onChange={(e) =>
+                        setForm({ ...form, dispute_details: e.target.value })
+                      }
+                      placeholder="Enter remarks or dispute details if any..."
+                      className="text-xs"
+                    />
+                  </div>
                 )}
               </div>
 
@@ -1911,6 +2566,34 @@ export function Wizard({
                   />
                 )}
               </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button
+                onClick={() => {
+                  if (validateStep3()) {
+                    onStepChange(4);
+                  }
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+              >
+                Next: Upload Mandatory Documents →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 4: Mandatory Document Uploads */}
+        {step === 4 && (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-base font-semibold flex items-center gap-2">
+                <Camera className="h-5 w-5 text-emerald-600" />
+                Step 5: Mandatory Document Uploads
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Upload self-attested Passport Photo, Magistrate Affidavit, Bank Passbook, and Title Deeds / Parcha.
+              </p>
             </div>
 
             <div className="space-y-4">
@@ -2209,7 +2892,7 @@ export function Wizard({
                     );
                     return;
                   }
-                  onStepChange(4);
+                  onStepChange(5);
                 }}
                 disabled={DOC_TYPES.some(
                   (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
@@ -2222,15 +2905,15 @@ export function Wizard({
           </div>
         )}
 
-        {/* Step 4: Final Review & Certification Agreement */}
-        {step === 4 && (
+        {/* Step 5: Final Review & Certification Agreement */}
+        {step === 5 && (
           <div className="space-y-3">
             <Alert className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 py-2">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription className="text-emerald-900 dark:text-emerald-200 text-xs">
                 <strong>Final Review Before Submission:</strong> Please
                 carefully review all entered particulars below from Step 1
-                through Step 4 before certifying & locking your digital Form-I
+                through Step 5 before certifying & locking your digital Form-I
                 claim.
               </AlertDescription>
             </Alert>
@@ -2270,10 +2953,18 @@ export function Wizard({
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">
-                    Identity Instrument
+                    PAN
                   </span>
                   <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">
-                    {authType.toUpperCase()}: {identifier || "N/A"}
+                    {identifier || "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block text-[11px]">
+                    Voter Card (EPIC)
+                  </span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {form.epicNo || form.epic_no || "N/A"}
                   </span>
                 </div>
                 <div>
@@ -2498,112 +3189,175 @@ export function Wizard({
               </div>
 
               <div className="grid grid-cols-1 gap-2 text-xs">
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    9. Prior compensation received from ECL or other Authority?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.prior_compensation_received ? (
-                      <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                        YES (
-                        {form.prior_compensation_details || "Details provided"})
-                      </span>
-                    ) : (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        NO
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      9. Prior compensation received from ECL or other Authority?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.prior_compensation_received ? (
+                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          YES
+                        </span>
+                      ) : (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          NO
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.prior_compensation_details && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Compensation Details:</span>
+                      <span className="mt-0.5 block">{form.prior_compensation_details}</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    11. Any part of plots included in another employment in ECL?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.prior_employment_linked ? (
-                      <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                        YES (
-                        {form.prior_employment_details || "Details provided"})
-                      </span>
-                    ) : (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        NO
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      11. Any part of plots included in another employment in ECL?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.prior_employment_linked ? (
+                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          YES
+                        </span>
+                      ) : (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          NO
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.prior_employment_details && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Employment Details:</span>
+                      <span className="mt-0.5 block">{form.prior_employment_details}</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    12. Plots free from any disputes / court cases with
-                    co-sharers or bargadars?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.is_free_from_disputes !== false ? (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        YES
-                      </span>
-                    ) : (
-                      <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                        NO ({form.dispute_details || "Dispute exists"})
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      12. Plots free from any disputes / court cases with co-sharers or bargadars?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.is_free_from_disputes !== false ? (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          YES
+                        </span>
+                      ) : (
+                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          NO
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.dispute_details && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Case / Dispute Details:</span>
+                      <span className="mt-0.5 block">{form.dispute_details}</span>
+                    </div>
+                  )}
+                  {(uploadedDocs.DISPUTE_LEGAL_DOC?.[0] || form.dispute_doc_id) && (
+                    <div className="flex items-center justify-between gap-2 p-1.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded text-xs">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <FileCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span className="font-medium text-emerald-950 dark:text-emerald-200 truncate">
+                          {form.dispute_doc_type || "Clearance"}: {uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.file_name || `Doc ID: ${form.dispute_doc_id}`}
+                        </span>
+                      </div>
+                      {(uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id || form.dispute_doc_id) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          type="button"
+                          onClick={() => window.open(`/api/files/${uploadedDocs.DISPUTE_LEGAL_DOC?.[0]?.id || form.dispute_doc_id}/download`, "_blank")}
+                          className="h-6 px-2 text-[10px] gap-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-semibold cursor-pointer shrink-0"
+                        >
+                          <Eye className="h-3 w-3" /> View
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    13. Plots free from any encumbrances?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.is_free_from_encumbrances !== false ? (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        YES
-                      </span>
-                    ) : (
-                      <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                        NO ({form.encumbrance_details || "Encumbrance exists"})
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      13. Plots free from any encumbrances?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.is_free_from_encumbrances !== false ? (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          YES
+                        </span>
+                      ) : (
+                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          NO
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.encumbrance_details && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Encumbrance Details:</span>
+                      <span className="mt-0.5 block">{form.encumbrance_details}</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    14. Able to handover peaceful & encumbrance-free possession
-                    to ECL?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.can_handover_possession !== false ? (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        YES
-                      </span>
-                    ) : (
-                      <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                        NO (
-                        {form.possession_handover_reasons || "Reason provided"})
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      14. Able to handover peaceful & encumbrance-free possession to ECL?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.can_handover_possession !== false ? (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          YES
+                        </span>
+                      ) : (
+                        <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          NO
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.possession_handover_reasons && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Possession Reasons:</span>
+                      <span className="mt-0.5 block">{form.possession_handover_reasons}</span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-2 rounded bg-muted/30 border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="font-medium">
-                    15. Agreed to accept One-Time Cash Compensation in lieu of
-                    employment?
-                  </span>
-                  <div className="shrink-0 font-bold font-mono">
-                    {form.opted_monetary_in_lieu_of_employment ? (
-                      <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                        YES (Accept One-Time Cash)
-                      </span>
-                    ) : (
-                      <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        NO (Prefer Employment Nomination via Form-V)
-                      </span>
-                    )}
+                <div className="p-2.5 rounded bg-muted/30 border space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="font-medium">
+                      15. Agreed to accept One-Time Cash Compensation in lieu of employment?
+                    </span>
+                    <div className="shrink-0 font-bold font-mono">
+                      {form.opted_monetary_in_lieu_of_employment ? (
+                        <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          YES (Accept One-Time Cash)
+                        </span>
+                      ) : (
+                        <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          NO (Prefer Employment Nomination via Form-V)
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {form.monetary_opt_reason && (
+                    <div className="text-xs bg-background/80 p-2 rounded border text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-muted-foreground block text-[10px]">Preference Reason:</span>
+                      <span className="mt-0.5 block">{form.monetary_opt_reason}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -2622,7 +3376,7 @@ export function Wizard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => onStepChange(3)}
+                  onClick={() => onStepChange(4)}
                   className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
                 >
                   Manage Files →
@@ -2729,9 +3483,9 @@ export function Field({
 }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+      <Label className="text-xs font-medium text-muted-foreground flex items-center gap-1 h-5">
         <span>{label}</span>
-        {required && <span className="text-destructive font-bold text-sm">*</span>}
+        {required && <span className="text-destructive font-bold text-xs leading-none">*</span>}
       </Label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}
