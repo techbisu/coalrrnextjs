@@ -80,23 +80,31 @@ export async function GET() {
       const sigs = Array.isArray(inst.signature_data_json)
         ? (inst.signature_data_json as any[])
         : [];
+      
+      const allFormIISigRoles = [
+        { key: 'form_ii.sign.land_clerk', label: 'Land Clerk' },
+        { key: 'form_ii.sign.survey_officer', label: 'Surveyor' },
+        { key: 'form_ii.sign.manager', label: 'Manager' },
+        { key: 'form_ii.sign.project_officer', label: 'Project Officer' },
+      ];
+
+      const signedRoleKeys = new Set(sigs.map((s: any) => s.sig_permission || s.role));
+      const nextPending = allFormIISigRoles.find((r) => !signedRoleKeys.has(r.key));
+      const isFullySigned = sigs.length >= 4 || !nextPending;
       const lastSig = sigs.length > 0 ? sigs[sigs.length - 1] : null;
 
-      const signatureInfo = lastSig
-        ? {
-            signed: true,
-            role: lastSig.role || lastSig.sig_permission || "Authorized Signee",
-            signeeName: lastSig.signatureText || lastSig.userName || "Officer",
-            signedAt: lastSig.signedAt
-              ? new Date(lastSig.signedAt).toLocaleDateString("en-IN")
-              : new Date().toLocaleDateString("en-IN"),
-          }
-        : {
-            signed: false,
-            role: null,
-            signeeName: null,
-            signedAt: null,
-          };
+      const signatureInfo = {
+        signed: sigs.length > 0,
+        isFullySigned,
+        signedCount: sigs.length,
+        totalSignatures: allFormIISigRoles.length,
+        pendingRole: isFullySigned ? null : (nextPending ? nextPending.label : "Land Clerk"),
+        role: lastSig?.role || lastSig?.sig_permission || null,
+        signeeName: lastSig?.signatureText || lastSig?.userName || null,
+        signedAt: lastSig?.signedAt
+          ? new Date(lastSig.signedAt).toLocaleDateString("en-IN")
+          : null,
+      };
 
       result.push({
         batchId: inst.application_id,

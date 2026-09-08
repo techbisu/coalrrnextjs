@@ -92,7 +92,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
   } else if (parsedFields.length === 0 && templateCode === 'FORM_III') {
     parsedFields = [];
   } else {
-    // Remove Question 3 (PurposeOfPossession) for Form II since it's auto-derived from plot_schedule_land_type
+    // Remove Question 3 (PurposeOfPossession) for Form II from user input form since it is auto-derived dynamically from plot schedule
     if (templateCode === 'FORM_II') {
       parsedFields = parsedFields.filter((f: any) => f.field_key !== 'PurposeOfPossession' && f.field_key !== 'Q3_PurposeOfPossession');
     }

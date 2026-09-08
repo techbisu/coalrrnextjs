@@ -269,6 +269,12 @@ export class FormIIResolver implements IDocumentResolver {
       const combinedDirectPurchaseArea = sumDirectPurchase > 0 ? sumDirectPurchase.toFixed(4) : (resolvedParcels.some(p => p.DirectPurchaseArea === 'N/A') && sumDirectPurchase === 0 ? 'N/A' : '0.0000')
       const combinedCBAArea = sumCBA > 0 ? sumCBA.toFixed(4) : (resolvedParcels.some(p => p.CBAArea === 'N/A') && sumCBA === 0 ? 'N/A' : '0.0000')
 
+      const combinedPurposeOfPossession = ctx.PurposeOfPossession || ctx.Q3_PurposeOfPossession || (
+        resolvedParcels.map((p: any) => p.PurposeOfPossession).filter((v: any) => v && v !== 'N/A').length > 0
+          ? [...new Set(resolvedParcels.map((p: any) => p.PurposeOfPossession).filter((v: any) => v && v !== 'N/A'))].join(', ')
+          : (purposeOfPossession || 'Mining / Coal Extraction')
+      )
+
       return {
         fields: {
           UnitName: resolvedUnitName,
@@ -280,6 +286,8 @@ export class FormIIResolver implements IDocumentResolver {
           CombinedCBAArea: combinedCBAArea,
           CombinedTotalPossessionArea: combinedApprovedArea,
 
+          PurposeOfPossession: combinedPurposeOfPossession,
+          Q3_PurposeOfPossession: combinedPurposeOfPossession,
           OwnershipBeforeUse: ownershipBeforeUse,
           WithinApprovedWorkingArea: withinApprovedWorkingArea,
           CompetentApprovalStatus: competentApprovalStatus,

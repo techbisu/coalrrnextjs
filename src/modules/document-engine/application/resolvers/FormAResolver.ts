@@ -136,12 +136,24 @@ export class FormAResolver implements IDocumentResolver {
         ? `XXXX-XXXX-${rawNomineeAadhaarEpic.slice(-4).toUpperCase()}`
         : 'N/A'
 
+      // Build claimant map for multi-claim resolution
+      const claimantMap = new Map<string, any>()
+      for (const c of claims) {
+        if (c.citizen_id_hash && !claimantMap.has(c.citizen_id_hash)) {
+          const prof = await db.land_loser_master.findUnique({
+            where: { citizen_id_hash: c.citizen_id_hash },
+          })
+          if (prof) claimantMap.set(c.citizen_id_hash, prof)
+        }
+      }
+
       // Build nominated plots table rows
       const tableRows: any[] = []
       const mouzaSet = new Set<string>()
       const plotNoSet = new Set<string>()
 
       if (plotContributions.length > 0) {
+        let slIdx = 1
         for (const pc of plotContributions) {
           const plotNo = pc.plot_number || 'N/A'
           const shareAcres = Number(pc.nominated_share_acres ?? 0)
@@ -149,11 +161,16 @@ export class FormAResolver implements IDocumentResolver {
           let mouza = ''
           let khatianNo = 'NA'
           let matchedPlot: any = null
+          let matchedClaim: any = primaryClaim
+
           for (const c of claims) {
-            matchedPlot = (c.form_i_claim_plot || []).find((fip: any) => fip.id === pc.form_i_claim_plot_id || fip.plot_no === pc.plot_number)
+            matchedPlot = (c.form_i_claim_plot || []).find(
+              (fip: any) => fip.id === pc.form_i_claim_plot_id || fip.plot_no === pc.plot_number
+            )
             if (matchedPlot) {
               mouza = matchedPlot.mouza || c.mouza || mouza
               khatianNo = matchedPlot.khatian_no || c.khatian_no || khatianNo
+              matchedClaim = c
               break
             }
           }
@@ -181,7 +198,9 @@ export class FormAResolver implements IDocumentResolver {
             if (rawSched?.[0]?.mouza_en && (!mouza || mouza === 'NA')) {
               mouza = rawSched[0].mouza_en
             }
-            if (rawSched?.[0]) {
+            if (rawSched?.[0]?.plot_number) {
+              displayPlotNo = rawSched[0].plot_number
+            } else if (rawSched?.[0]) {
               displayPlotNo = getDisplayPlotNo(plotNo, rawSched[0].state_lgd, rawSched[0].mouza_lgd, rawSched[0].plot_ty)
             } else {
               displayPlotNo = getDisplayPlotNo(plotNo)
@@ -214,59 +233,123 @@ export class FormAResolver implements IDocumentResolver {
             directPurchaseRef = 'Direct Purchase'
           }
 
+          const plotOwnerProfile = matchedClaim?.citizen_id_hash ? claimantMap.get(matchedClaim.citizen_id_hash) : null
+          const plotOwnerName = plotOwnerProfile?.full_name || matchedClaim?.claimant_name || landloserName
+
           mouzaSet.add(mouza)
           plotNoSet.add(displayPlotNo)
 
           tableRows.push({
+            SlNo: slIdx++,
+            NomineeName: p.nominee_name || 'N/A',
+            LandOwnerName: plotOwnerName,
+            RelationWithNominee: p.relationship_with_landloser || 'N/A',
+            MouzaName: mouza,
+            PlotNumber: displayPlotNo,
+            PlotNo: displayPlotNo,
             TotalPlotArea: totalPlotAreaVal,
             KhatianNo: khatianNo,
             OwnShareArea: ownShareAreaVal,
-            OwnershipSource: 'NA',
-            OwnershipReference: 'NA',
+            OwnershipSource: 'Inherited',
+            OwnershipReference: 'RS/LR Record',
             DirectPurchaseArea: directPurchaseArea,
             CBAArea: cbaArea,
             LAArea: laArea,
             TotalArea: shareAcres.toFixed(4),
+            DirectPurchaseReference: directPurchaseRef,
+            CBALAReference: cbaLaRef,
+            Remarks: 'NA',
           })
         }
       } else {
         // Fallback to contribution claims plots
+        let slIdx = 1
         for (const c of claims) {
           const plots = c.form_i_claim_plot || []
+          const cProfile = c.citizen_id_hash ? claimantMap.get(c.citizen_id_hash) : null
+          const cOwnerName = cProfile?.full_name || c.claimant_name || landloserName
+
           for (const pl of plots) {
-            const plotNo = pl.display_plot_no || pl.plot_no || pl.plot_number || 'NA'
-            const mouza = pl.mouza || c.mouza || 'NA'
+            let plotNo = pl.plot_no || pl.plot_number || 'NA'
+            let mouza = pl.mouza || c.mouza || 'NA'
             const khatianNo = pl.khatian_no || c.khatian_no || 'NA'
             const shareAcres = Number(pl.own_share_acres || pl.share_acres || 0)
-            const acqMode = 'DIRECT_PURCHASE'
+
+            let acqMethodName = ''
+            let displayPlotNo = plotNo
+            try {
+              const rawSched: any = await db.$queryRawUnsafe(
+                `SELECT am.aquisition_method, m.mouza_en, ps.state_lgd, ps.mouza_lgd, ps.plot_ty, ps.plot_number
+                 FROM acquisition.plot_schedule ps
+                 JOIN acquisition.acq_proposal ap ON ap.proposal_id = ps.proposal_id
+                 LEFT JOIN master.acqu_mode am ON am.acq_mode_id = ap.acq_mode_id
+                 LEFT JOIN master.mouza m ON m.mouza_lgd = ps.mouza_lgd
+                 WHERE ps.plot_no = $1 
+                 LIMIT 1`,
+                plotNo
+              )
+              if (rawSched?.[0]?.aquisition_method) {
+                acqMethodName = rawSched[0].aquisition_method
+              }
+              if (rawSched?.[0]?.mouza_en && (!mouza || mouza === 'NA')) {
+                mouza = rawSched[0].mouza_en
+              }
+              if (rawSched?.[0]?.plot_number) {
+                displayPlotNo = rawSched[0].plot_number
+              } else if (rawSched?.[0]) {
+                displayPlotNo = getDisplayPlotNo(plotNo, rawSched[0].state_lgd, rawSched[0].mouza_lgd, rawSched[0].plot_ty)
+              } else {
+                displayPlotNo = getDisplayPlotNo(plotNo)
+              }
+            } catch (_) {
+              displayPlotNo = getDisplayPlotNo(plotNo)
+            }
+
+            const acqMode = (acqMethodName || 'DIRECT_PURCHASE').toUpperCase()
 
             let directPurchaseArea = 'NA'
             let cbaArea = 'NA'
             let laArea = 'NA'
+            let directPurchaseRef = 'NA'
+            let cbaLaRef = 'NA'
 
             if (acqMode.includes('DIRECT') || acqMode.includes('PURCHASE')) {
               directPurchaseArea = shareAcres.toFixed(4)
+              directPurchaseRef = 'Direct Purchase'
             } else if (acqMode.includes('LA') || acqMode.includes('RFCTLARR')) {
               laArea = shareAcres.toFixed(4)
+              cbaLaRef = 'LA Act'
             } else if (acqMode.includes('CBA')) {
               cbaArea = shareAcres.toFixed(4)
+              cbaLaRef = 'CBA Act'
             } else {
               directPurchaseArea = shareAcres.toFixed(4)
+              directPurchaseRef = 'Direct Purchase'
             }
 
             mouzaSet.add(mouza)
-            plotNoSet.add(plotNo)
+            plotNoSet.add(displayPlotNo)
 
             tableRows.push({
+              SlNo: slIdx++,
+              NomineeName: p.nominee_name || 'N/A',
+              LandOwnerName: cOwnerName,
+              RelationWithNominee: p.relationship_with_landloser || 'N/A',
+              MouzaName: mouza,
+              PlotNumber: displayPlotNo,
+              PlotNo: displayPlotNo,
               TotalPlotArea: pl.total_ror_area ? Number(pl.total_ror_area).toFixed(4) : shareAcres.toFixed(4),
               KhatianNo: khatianNo,
               OwnShareArea: pl.own_share_acres ? Number(pl.own_share_acres).toFixed(4) : shareAcres.toFixed(4),
-              OwnershipSource: 'NA',
-              OwnershipReference: 'NA',
+              OwnershipSource: 'Inherited',
+              OwnershipReference: 'RS/LR Record',
               DirectPurchaseArea: directPurchaseArea,
               CBAArea: cbaArea,
               LAArea: laArea,
               TotalArea: shareAcres.toFixed(4),
+              DirectPurchaseReference: directPurchaseRef,
+              CBALAReference: cbaLaRef,
+              Remarks: 'NA',
             })
           }
         }
@@ -307,10 +390,13 @@ export class FormAResolver implements IDocumentResolver {
           PresentAddress: landloserPresentAddr,
           PermanentAddress: landloserPermAddr,
           VoterCardNo: landloserEpicNo,
+          VoterNo: landloserEpicNo,
+          VoterId: landloserEpicNo,
           AadhaarNo: landloserAadhaarNo,
           Occupation: landloserOccupation,
           SlNo: 1,
           NomineeName: p.nominee_name || 'N/A',
+          NomineeBlockName: nomineeNameUpper,
           LandOwnerName: landloserName,
           RelationWithNominee: p.relationship_with_landloser || 'N/A',
           MouzaName: allMouzasStr,
@@ -318,6 +404,7 @@ export class FormAResolver implements IDocumentResolver {
           CBALAReference: tableRows.some(r => r.CBAArea !== 'NA' && r.CBAArea !== '0.0000') ? 'CBA Act' : (tableRows.some(r => r.LAArea !== 'NA' && r.LAArea !== '0.0000') ? 'LA Act' : 'NA'),
           Remarks: 'NA',
           TotalOfferedArea: pooledAcreage.toFixed(4),
+          GrandTotalLand: pooledAcreage.toFixed(4),
           NomineeFatherName: nomineeFatherNameUpper,
           NomineeDOB: formatDOB(p.date_of_birth),
           NomineeAddress: nomineeAddress,
@@ -327,7 +414,9 @@ export class FormAResolver implements IDocumentResolver {
           NominationReason: nominationReasonStr,
         },
         tables: {
+          NominatedPlots: tableRows,
           Plots: tableRows,
+          NomineePlotTable: tableRows,
         },
       }
     } catch (err: any) {
@@ -340,10 +429,13 @@ export class FormAResolver implements IDocumentResolver {
           PresentAddress: 'N/A',
           PermanentAddress: 'N/A',
           VoterCardNo: 'N/A',
+          VoterNo: 'N/A',
+          VoterId: 'N/A',
           AadhaarNo: 'N/A',
           Occupation: 'N/A',
           SlNo: 1,
           NomineeName: 'Error Loading',
+          NomineeBlockName: 'N/A',
           LandOwnerName: 'N/A',
           RelationWithNominee: 'N/A',
           MouzaName: 'N/A',
@@ -351,6 +443,7 @@ export class FormAResolver implements IDocumentResolver {
           CBALAReference: 'NA',
           Remarks: 'NA',
           TotalOfferedArea: '0.0000',
+          GrandTotalLand: '0.0000',
           NomineeFatherName: 'N/A',
           NomineeDOB: 'N/A',
           NomineeAddress: 'N/A',
@@ -360,10 +453,13 @@ export class FormAResolver implements IDocumentResolver {
           NominationReason: 'N/A',
         },
         tables: {
+          NominatedPlots: [],
           Plots: [],
+          NomineePlotTable: [],
         },
       }
     }
   }
 }
+
 

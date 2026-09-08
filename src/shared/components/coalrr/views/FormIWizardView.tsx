@@ -69,6 +69,10 @@ export interface Form2BatchRecord {
   status?: string;
   signatureInfo?: {
     signed: boolean;
+    isFullySigned?: boolean;
+    signedCount?: number;
+    totalSignatures?: number;
+    pendingRole?: string | null;
     role: string | null;
     signeeName: string | null;
     signedAt: string | null;
@@ -1023,7 +1027,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "inquiry_status",
-                        header: "Inquiry & Signature Status",
+                        header: "Status",
                         render: (r) => {
                           const hasForm3 = form3BatchesList.some(
                             (f3) => f3.batchId === r.batchId || (Array.isArray(f3.claimIds) && f3.claimIds.some((cid) => r.claimIds?.includes(cid)))
@@ -1031,42 +1035,30 @@ export function FormIWizardView() {
 
                           if (hasForm3) {
                             return (
-                              <div className="space-y-1">
-                                <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-950 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-[10px] font-bold px-2 py-0.5 gap-1">
-                                  <CheckCircle2 className="h-3 w-3 text-purple-600 dark:text-purple-400" />
-                                  FORM III GENERATED
-                                </Badge>
-                                <div className="text-[10px] text-muted-foreground font-medium">
-                                  Transferred to Form-III Register
-                                </div>
-                              </div>
+                              <Badge className="bg-purple-100 dark:bg-purple-950/60 text-purple-900 dark:text-purple-200 border-purple-300 dark:border-purple-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                                <CheckCircle2 className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                                Form-III Created
+                              </Badge>
                             );
                           }
 
-                          if (r.signatureInfo?.signed) {
+                          if (r.signatureInfo?.isFullySigned) {
                             return (
-                              <div className="space-y-1">
-                                <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold px-2 py-0.5 gap-1">
-                                  <CheckCircle2 className="h-3 w-3 text-white" />
-                                  SIGNED BY: {r.signatureInfo.signeeName?.toUpperCase()}
-                                </Badge>
-                                <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
-                                  Role: <span className="font-bold text-teal-700 dark:text-teal-400">{r.signatureInfo.role}</span> | {r.signatureInfo.signedAt}
-                                </div>
-                              </div>
+                              <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                Fully Signed (4/4)
+                              </Badge>
                             );
                           }
+
+                          const pendingRole = r.signatureInfo?.pendingRole || "Land Clerk";
+                          const signedCount = r.signatureInfo?.signedCount || 0;
 
                           return (
-                            <div className="space-y-1">
-                              <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700 text-[10px] font-bold px-2 py-0.5 gap-1">
-                                <Clock className="h-3 w-3 text-amber-600 animate-pulse" />
-                                PENDING JOINT SIGNATURE
-                              </Badge>
-                              <div className="text-[10px] text-muted-foreground font-medium">
-                                Batch Registered ({r.createdAt})
-                              </div>
-                            </div>
+                            <Badge className="bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 text-[10px] font-semibold px-2 py-0.5 gap-1 whitespace-nowrap">
+                              <Clock className="h-3 w-3 text-amber-600" />
+                              Pending: {pendingRole} ({signedCount}/4)
+                            </Badge>
                           );
                         },
                       },
