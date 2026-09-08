@@ -778,8 +778,6 @@ model form_i_claim {
   id                          String                      @id @default(uuid())
   claim_code                  String
   citizen_id_hash             String
-  bank_account_number         String?
-  bank_ifsc                   String?
   state                       String                      @default("Drafting")
   submitted_at                DateTime?
   transparency_window_ends_at DateTime?
@@ -788,8 +786,6 @@ model form_i_claim {
   entry_by                    String?
   updt_by                     String?
   photo_doc_id                String?
-  bank_name                   String?
-  bank_branch                 String?
   passbook_doc_id             String?
   form_v_eligible             Boolean                     @default(false)
   magistrate_affidavit_doc_id String?

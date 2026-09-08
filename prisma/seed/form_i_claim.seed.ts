@@ -38,8 +38,6 @@ export async function seedFormIClaim(db: PrismaClient) {
           claimant_name: c.name,
           own_share_acres: c.share,
           opted_monetary_in_lieu_of_employment: !c.optEmp,
-          bank_account_number: c.bank,
-          bank_ifsc: c.ifsc,
           state: c.state,
           submitted_at,
           transparency_window_ends_at: twEnds,

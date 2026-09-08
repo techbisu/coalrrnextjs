@@ -51,10 +51,10 @@ export class FormIIResolver implements IDocumentResolver {
         ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
-      const bankName = primaryClaim.bank_name || 'N/A'
-      const bankBranch = primaryClaim.bank_branch || 'N/A'
-      const bankAcc = primaryClaim.bank_account_number || 'N/A'
-      const ifsc = primaryClaim.bank_ifsc || 'N/A'
+      const bankName = primaryLoser?.bank_name || 'N/A'
+      const bankBranch = primaryLoser?.bank_branch || 'N/A'
+      const bankAcc = primaryLoser?.bank_account_number || 'N/A'
+      const ifsc = primaryLoser?.bank_ifsc || 'N/A'
 
       // Context contains dynamic form input values for Questions 3 to 13 saved via DocumentWorkspace
       const ctx = (context && context.form_data) ? context.form_data : (context || {})

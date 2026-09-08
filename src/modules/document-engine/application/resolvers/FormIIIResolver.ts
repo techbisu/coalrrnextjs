@@ -52,10 +52,10 @@ export class FormIIIResolver implements IDocumentResolver {
         ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
-      const bankName = primaryClaim.bank_name || 'N/A'
-      const bankBranch = primaryClaim.bank_branch || 'N/A'
-      const bankAcc = primaryClaim.bank_account_number || 'N/A'
-      const ifsc = primaryClaim.bank_ifsc || 'N/A'
+      const bankName = primaryLoser?.bank_name || 'N/A'
+      const bankBranch = primaryLoser?.bank_branch || 'N/A'
+      const bankAcc = primaryLoser?.bank_account_number || 'N/A'
+      const ifsc = primaryLoser?.bank_ifsc || 'N/A'
 
       // Fetch Form-II document instance to pull verified Questions 3-13 details
       const form2Instance = await db.document_instance.findFirst({

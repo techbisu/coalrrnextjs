@@ -67,10 +67,10 @@ export class FormIResolver implements IDocumentResolver {
       const religion = c.religion || masterProfile?.religion || 'N/A'
       const caste = c.caste_category || masterProfile?.caste_category || 'N/A'
 
-      const bankName = c.bank_name || masterProfile?.bank_name || 'N/A'
-      const bankBranch = c.bank_branch || masterProfile?.bank_branch || 'N/A'
-      const bankAcc = c.bank_account_number || masterProfile?.bank_account_number || 'N/A'
-      const ifsc = c.bank_ifsc || masterProfile?.bank_ifsc || 'N/A'
+      const bankName = masterProfile?.bank_name || 'N/A'
+      const bankBranch = masterProfile?.bank_branch || 'N/A'
+      const bankAcc = masterProfile?.bank_account_number || 'N/A'
+      const ifsc = masterProfile?.bank_ifsc || 'N/A'
       const photoDocId = c.photo_doc_id || masterProfile?.photo_doc_id || ''
 
       let photoPath = ''

@@ -46,6 +46,10 @@ export class PrismaClaimRepository implements IClaimRepository {
         caste_category: loser?.caste_category || (c as any).caste_category || null,
         primary_mobile_no: loser?.primary_mobile_no || (c as any).primary_mobile_no || null,
         date_of_birth: loser?.date_of_birth || (c as any).date_of_birth || null,
+        bank_name: loser?.bank_name || null,
+        bank_branch: loser?.bank_branch || null,
+        bank_account_number: loser?.bank_account_number || null,
+        bank_ifsc: loser?.bank_ifsc || null,
         state_lgd: loser?.state_lgd || (c as any).state_lgd || null,
         district_lgd: loser?.district_lgd || (c as any).district_lgd || null,
         block_lgd: loser?.block_lgd || (c as any).block_lgd || null,
@@ -97,6 +101,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       religion: land_loser_master?.religion || (claim as any).religion || null,
       caste_category: land_loser_master?.caste_category || (claim as any).caste_category || null,
       primary_mobile_no: land_loser_master?.primary_mobile_no || (claim as any).primary_mobile_no || null,
+      bank_name: land_loser_master?.bank_name || null,
+      bank_branch: land_loser_master?.bank_branch || null,
+      bank_account_number: land_loser_master?.bank_account_number || null,
+      bank_ifsc: land_loser_master?.bank_ifsc || null,
       date_of_birth: land_loser_master?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
       village_lgd: land_loser_master?.village_lgd ? String(land_loser_master.village_lgd) : (metaDecl?.village_lgd ? String(metaDecl.village_lgd) : null),
       state_lgd: land_loser_master?.state_lgd ? String(land_loser_master.state_lgd) : (metaDecl?.state_lgd ? String(metaDecl.state_lgd) : null),
@@ -153,6 +161,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       primary_mobile_no,
       pan_number_enc,
       epic_no_enc,
+      bank_name,
+      bank_branch,
+      bank_account_number,
+      bank_ifsc,
       ...claimData
     } = data;
     const payload = {
@@ -245,6 +257,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       caste_category,
       pan_number_enc,
       epic_no_enc,
+      bank_name,
+      bank_branch,
+      bank_account_number,
+      bank_ifsc,
       ...validClaimData
     } = data;
 

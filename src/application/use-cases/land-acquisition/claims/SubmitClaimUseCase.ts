@@ -263,11 +263,6 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         citizen_id_hash,
         entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
         photo_doc_id: parseResult.data.photo_doc_id,
-
-        bank_name: req.bank_name,
-        bank_branch: req.bank_branch,
-        bank_account_number: req.bank_account_number,
-        bank_ifsc: req.bank_ifsc,
         passbook_doc_id: parseResult.data.passbook_doc_id,
 
         form_v_eligible,
