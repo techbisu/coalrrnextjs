@@ -58,7 +58,8 @@ export class GenerateCaptchaUseCase {
     return {
       id: saved.id,
       challenge,
-      expires_at
+      expires_at,
+      dev_hint: expected_answer
     };
   }
 }

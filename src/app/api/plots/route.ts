@@ -4,15 +4,30 @@ import type { NextRequest } from "next/server";
 import { getPlotsUseCase } from "@/infrastructure/di/Container";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) {
       return serverError("Unauthorized", "UNAUTHORIZED");
     }
+
+    const { searchParams } = new URL(req.url);
+    const state_lgd = searchParams.get("state_lgd") || undefined;
+    const district_lgd = searchParams.get("district_lgd") || undefined;
+    const block_lgd = searchParams.get("block_lgd") || undefined;
+    const mouza_lgd = searchParams.get("mouza_lgd") || undefined;
+    const search = searchParams.get("search") || undefined;
+    const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : undefined;
+
     const result = await getPlotsUseCase.execute({
       userId: user.id,
       scope: user.scope,
+      state_lgd,
+      district_lgd,
+      block_lgd,
+      mouza_lgd,
+      search,
+      limit,
     });
 
     if (result.isFailure) {

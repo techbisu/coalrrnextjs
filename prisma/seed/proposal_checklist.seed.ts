@@ -12,7 +12,10 @@ import type { PrismaClient } from '@prisma/client'
 export async function seedProposalChecklist(db: PrismaClient) {
   console.log('🌱 Seeding checklist_requirement_rule [LAND_ACQ_PROPOSAL]...')
 
-  const MODULE = 'LAND_ACQ_PROPOSAL'
+  // Canonical module code (src/core/config/module-codes.config.ts).
+  // The app queries checklist rules with module_code = MODULE_CODES.LAND_SCHEDULE;
+  // 'LAND_ACQ_PROPOSAL' is a legacy alias that normalizes to LAND_SCHEDULE.
+  const MODULE = 'LAND_SCHEDULE'
 
   const rules = [
     // === UNIVERSAL REQUIREMENTS (All Acquisition Modes) ===

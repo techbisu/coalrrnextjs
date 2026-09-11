@@ -18,6 +18,7 @@ type CaptchaState = 'loading' | 'idle' | 'validating' | 'success' | 'error'
 export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
   const [captchaId, setCaptchaId] = React.useState<string | null>(null)
   const [challenge, setChallenge] = React.useState<string>('')
+  const [devHint, setDevHint] = React.useState<string>('')
   const [answer, setAnswer] = React.useState<string>('')
   const [state, setState] = React.useState<CaptchaState>('loading')
   const [errorMsg, setErrorMsg] = React.useState<string>('')
@@ -41,6 +42,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
       const data = await res.json()
       setCaptchaId(data.id)
       setChallenge(data.challenge)
+      setDevHint(data.dev_hint || '')
       setState('idle')
     } catch (err: any) {
       setState('error')
@@ -114,9 +116,25 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center justify-between">
-        <Label className="text-xs font-medium text-foreground">
-          Security Check <span className="text-muted-foreground font-normal ml-1">Solve to continue</span>
-        </Label>
+        <div className="flex items-center gap-2">
+          <Label className="text-xs font-medium text-foreground">
+            Security Check <span className="text-muted-foreground font-normal ml-1">Solve to continue</span>
+          </Label>
+          {devHint && (
+            <button
+              type="button"
+              onClick={() => {
+                setAnswer(devHint)
+              }}
+              title="Dev Helper: Click to auto-fill"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-200 text-amber-950 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-300 transition-colors cursor-pointer"
+            >
+              <span>Ans:</span>
+              <span>{devHint}</span>
+              <span className="text-[9px] font-normal opacity-75 underline">(fill)</span>
+            </button>
+          )}
+        </div>
         <Button 
           variant="ghost" 
           size="icon" 

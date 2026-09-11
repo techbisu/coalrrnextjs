@@ -23,22 +23,34 @@ export async function GET() {
     let allClaims = claimsResult.value || []
 
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
-      const userEmail = (user.email || '').toLowerCase().trim()
-      const userName = (user.name || '').toLowerCase().trim()
-      const userId = (user.id || '').toLowerCase().trim()
-      const userAadhaarHash = (user.aadhaar_hash || '').toLowerCase().trim()
+    const isCitizen = Boolean(
+      user &&
+      (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) &&
+      !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))
+    )
+
+    if (isCitizen) {
+      const citizenId = (user?.id || '').trim()
+      let citizenOwnerId: string | null = null
+      let citizenPanHash: string | null = null
+
+      if (citizenId) {
+        const citizenAcc = await db.citizen_account.findUnique({
+          where: { id: citizenId },
+          select: { id: true, owner_id: true, pan_hash: true },
+        })
+        if (citizenAcc) {
+          citizenOwnerId = citizenAcc.owner_id
+          citizenPanHash = citizenAcc.pan_hash
+        }
+      }
 
       allClaims = allClaims.filter((c: any) => {
-        const entryBy = (c.entry_by || '').toLowerCase().trim()
-        const claimantName = (c.claimant_name || '').toLowerCase().trim()
-        const citizenIdHash = (c.citizen_id_hash || '').toLowerCase().trim()
-
-        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
-        const matchesName = claimantName && userName && (claimantName === userName || claimantName.includes(userName) || userName.includes(claimantName))
-        const matchesAadhaar = userAadhaarHash && citizenIdHash && (userAadhaarHash === citizenIdHash || citizenIdHash.includes(userAadhaarHash))
-
-        return matchesEntryBy || matchesName || matchesAadhaar
+        if (citizenId && c.citizen_id && c.citizen_id === citizenId) return true
+        if (citizenId && c.entry_by && c.entry_by === citizenId) return true
+        if (citizenOwnerId && c.owner_id && c.owner_id === citizenOwnerId) return true
+        if (citizenPanHash && c.citizen_id_hash && c.citizen_id_hash === citizenPanHash) return true
+        return false
       })
     }
 
@@ -138,10 +150,8 @@ export async function GET() {
         nominee_pool_contribution: {
           include: {
             form_i_claim: {
-              select: {
-                id: true,
-                claim_code: true,
-                citizen_id_hash: true,
+              include: {
+                citizen: { select: { full_name: true } },
               },
             },
           },
@@ -152,17 +162,13 @@ export async function GET() {
       orderBy: { updt_ts: 'desc' },
     })
 
-    const losers = await db.land_loser_master.findMany()
-    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
-
-    const submittedNominations = submittedPools.map((pool) => {
+    const submittedNominations = submittedPools.map((pool: any) => {
       const contributions = pool.nominee_pool_contribution || []
       const plotContribs = pool.nominee_plot_contribution || []
-      const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
+      const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
 
       const claimantNames = Array.from(new Set(claims.map((c: any) => {
-        const l: any = loserMap.get(c.citizen_id_hash)
-        return l?.full_name || c.claimant_name
+        return c.citizen?.full_name || c.claimant_name
       }).filter(Boolean))).join(', ') || 'N/A'
       const claimCodes = Array.from(new Set(claims.map((c) => c.claim_code).filter(Boolean))).join(', ') || 'N/A'
       const plotNumbers = Array.from(new Set(plotContribs.map((p) => getDisplayPlotNo(p.plot_number)).filter(Boolean))).join(', ') || 'N/A'

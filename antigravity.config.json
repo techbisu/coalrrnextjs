@@ -2,6 +2,24 @@
   "workspaceName": "COALRR-NextJS-Enterprise",
   "executionMode": "PLANNING",
   "reasoningDepth": "HIGH",
-  "allowedTools": ["read_file", "grep", "type_check", "test_run"],
-  "blockedCommands": ["prisma db push", "prisma migrate dev", "rm -rf"]
+  "allowedTools": [
+    "read_file",
+    "grep",
+    "type_check",
+    "test_run",
+    "search_graph",
+    "trace_path",
+    "get_architecture"
+  ],
+  "blockedCommands": [
+    "prisma db push",
+    "prisma migrate dev",
+    "rm -rf"
+  ],
+  "systemPromptFile": "AGENTS.md",
+  "rulesFile": "AGENTS.md",
+  "contextFiles": [
+    "AGENTS.md"
+  ],
+  "customInstructions": "Before executing any plan or action, you MUST read and strictly adhere to the rules defined in the AGENTS.md file in the root directory."
 }

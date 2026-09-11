@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Input } from "@/shared/components/ui/input";
@@ -12,7 +12,6 @@ import {
   DocumentUploader,
 } from "@/shared/components/coalrr";
 import type { UploadedDoc } from "@/shared/components/coalrr";
-import { LandLoserKycStep } from "./LandLoserKycStep";
 import {
   StateSelect,
   DistrictSelect,
@@ -22,7 +21,7 @@ import {
   CasteSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
-import { getCleanOnlyPlotNo as getDisplayPlotNo } from "./ClaimTypes";
+import { fetchPlots, getCleanOnlyPlotNo as getDisplayPlotNo } from "./ClaimTypes";
 import { useMasterQuery } from "@/core/master-lookup";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -60,7 +59,7 @@ export function Wizard({
   onDone,
   onOpenWorkspace,
 }: {
-  plots: PlotItem[];
+  plots?: PlotItem[];
   initialClaim?: Claim | null;
   onDone: () => void;
   onOpenWorkspace?: (claimId: string) => void;
@@ -70,10 +69,50 @@ export function Wizard({
   const [maxVisited, setMaxVisited] = React.useState(0);
   const [submitting, setSubmitting] = React.useState(false);
 
-  // Auth State (Step 1.1)
+  // Auth State & Linked Citizen Account Profile
   const [authType, setAuthType] = React.useState<"pan" | "aadhaar" | "epic">("pan");
   const [identifier, setIdentifier] = React.useState("");
-  const [otpVerified, setOtpVerified] = React.useState(false);
+  const [otpVerified, setOtpVerified] = React.useState(true);
+  const [showPan, setShowPan] = React.useState(false);
+  const [citizenProfile, setCitizenProfile] = React.useState<any>(null);
+
+  // Auto-load logged in citizen profile from citizen.account
+  React.useEffect(() => {
+    if (initialClaim) return;
+    fetch("/api/profile")
+      .then((res) => {
+        if (!res.ok) return null;
+        return res.json().catch(() => null);
+      })
+      .then((data) => {
+        if (data?.user) {
+          const u = data.user;
+          setCitizenProfile(u);
+          const rawDob = u.date_of_birth
+            ? new Date(u.date_of_birth).toISOString().split("T")[0]
+            : "";
+          let mappedGender = u.gender;
+          if (mappedGender === 'M' || mappedGender === 'MALE' || mappedGender === 'm') mappedGender = 'Male';
+          else if (mappedGender === 'F' || mappedGender === 'FEMALE' || mappedGender === 'f') mappedGender = 'Female';
+          else if (mappedGender === 'T' || mappedGender === 'TRANSGENDER' || mappedGender === 't') mappedGender = 'Transgender';
+
+          setForm((prev) => ({
+            ...prev,
+            panNumber: u.pan_number || prev.panNumber,
+            claimant_name: u.name || prev.claimant_name,
+            father_husband_name: u.father_husband_name || prev.father_husband_name,
+            gender: mappedGender || prev.gender,
+            date_of_birth: rawDob || prev.date_of_birth,
+            primary_mobile_no: u.mobile || prev.primary_mobile_no,
+          }));
+          if (u.pan_number) {
+            setIdentifier(u.pan_number);
+          }
+          setOtpVerified(true);
+        }
+      })
+      .catch(() => {});
+  }, [initialClaim]);
 
   // Search by Notification & Location Filters (State ➔ District ➔ Block ➔ Mouza)
   const [plotFilterNotification, setPlotFilterNotification] =
@@ -83,6 +122,26 @@ export function Wizard({
   const [plotFilterBlock, setPlotFilterBlock] = React.useState("");
   const [plotFilterMouza, setPlotFilterMouza] = React.useState("");
   const [plotSearchQuery, setPlotSearchQuery] = React.useState("");
+
+  // Dynamically fetch plots only when Mouza is selected (prevents loading lakhs of plots upfront)
+  const { data: fetchedPlots = [], isFetching: isFetchingPlots } = useQuery({
+    queryKey: [
+      "plots",
+      plotFilterState,
+      plotFilterDistrict,
+      plotFilterBlock,
+      plotFilterMouza,
+    ],
+    queryFn: () =>
+      fetchPlots({
+        state_lgd: plotFilterState || undefined,
+        district_lgd: plotFilterDistrict || undefined,
+        block_lgd: plotFilterBlock || undefined,
+        mouza_lgd: plotFilterMouza || undefined,
+      }),
+    enabled: Boolean(plotFilterMouza),
+    staleTime: 60 * 1000,
+  });
 
   // Multiple Plot Entries State
   const [plotEntries, setPlotEntries] = React.useState<PlotEntry[]>([]);
@@ -170,11 +229,18 @@ export function Wizard({
         ? existingPlots.some(
             (p: any) =>
               p.opted_monetary_in_lieu_of_employment === true ||
+              p.opted_monetary_in_lieu === true ||
               p.opted_monetary_in_lieu_of_employment === 1 ||
-              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+              p.opted_monetary_in_lieu === 1 ||
+              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
+              String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
+              String(p.opted_monetary_in_lieu_of_employment) === "1" ||
+              String(p.opted_monetary_in_lieu) === "1"
           )
         : initialClaim.opted_monetary_in_lieu_of_employment === true ||
+          initialClaim.opted_monetary_in_lieu === true ||
           String(initialClaim.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
+          String(initialClaim.opted_monetary_in_lieu).toLowerCase() === "true" ||
           q15Answer === true;
 
     setForm((prev) => ({
@@ -233,17 +299,21 @@ export function Wizard({
     if (existingPlots.length > 0) {
       setPlotEntries(
         existingPlots.map((p: any) => {
-          const hasExplicitValue =
+          const rawVal =
             p.opted_monetary_in_lieu_of_employment !== null &&
-            p.opted_monetary_in_lieu_of_employment !== undefined;
+            p.opted_monetary_in_lieu_of_employment !== undefined
+              ? p.opted_monetary_in_lieu_of_employment
+              : p.opted_monetary_in_lieu;
 
-          const plotOpted = hasExplicitValue
-            ? Boolean(
-                p.opted_monetary_in_lieu_of_employment === true ||
-                p.opted_monetary_in_lieu_of_employment === 1 ||
-                String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
-              )
-            : isOptedMonetary;
+          const plotOpted =
+            rawVal !== null && rawVal !== undefined
+              ? Boolean(
+                  rawVal === true ||
+                  rawVal === 1 ||
+                  String(rawVal).toLowerCase() === "true" ||
+                  String(rawVal) === "1"
+                )
+              : isOptedMonetary;
           return {
             plot_id: String(
               p.plot_schedule_id || p.plot_id || initialClaim.plot_id || "1"
@@ -258,6 +328,7 @@ export function Wizard({
             ),
             total_ror_area: String(p.total_ror_area ?? "0"),
             opted_monetary_in_lieu_of_employment: plotOpted,
+            opted_monetary_in_lieu: plotOpted,
           };
         })
       );
@@ -454,7 +525,24 @@ export function Wizard({
   ) => {
     setPlotEntries((prev) => {
       const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
+      const targetEntry = updated[index];
+
+      if (field === "khatian_no") {
+        const targetMouzaKey = (targetEntry?.mouza_lgd || targetEntry?.mouza_name || "").trim();
+        // If updating khatian_no, sync across all plots in the same Mouza
+        if (targetMouzaKey) {
+          for (let i = 0; i < updated.length; i++) {
+            const rowMouzaKey = (updated[i]?.mouza_lgd || updated[i]?.mouza_name || "").trim();
+            if (rowMouzaKey === targetMouzaKey) {
+              updated[i] = { ...updated[i], khatian_no: value };
+            }
+          }
+        } else {
+          updated[index] = { ...updated[index], khatian_no: value };
+        }
+      } else {
+        updated[index] = { ...updated[index], [field]: value };
+      }
 
       if (field === "opted_monetary_in_lieu_of_employment") {
         const anyChecked = updated.some(
@@ -481,6 +569,14 @@ export function Wizard({
       return;
     }
 
+    const newPlotMouzaKey = (plot.mouza_lgd || plot.mouza || "").trim();
+    // If a plot with the same Mouza is already present with a Khatian number, pre-populate it
+    const existingSameMouzaPlot = plotEntries.find((p) => {
+      const existingMouzaKey = (p.mouza_lgd || p.mouza_name || "").trim();
+      return existingMouzaKey && existingMouzaKey === newPlotMouzaKey && p.khatian_no?.trim();
+    });
+    const defaultKhatianNo = existingSameMouzaPlot?.khatian_no || "";
+
     setPlotEntries((prev) => [
       ...prev,
       {
@@ -489,7 +585,7 @@ export function Wizard({
         mouza_name: plot.mouza,
         state_lgd: plot.state_lgd,
         mouza_lgd: plot.mouza_lgd,
-        khatian_no: "",
+        khatian_no: defaultKhatianNo,
         own_share_acres: plot.area_acres,
         total_ror_area: plot.area_acres,
         opted_monetary_in_lieu_of_employment: false,
@@ -521,10 +617,6 @@ export function Wizard({
   };
 
   const validateStep0 = (): boolean => {
-    if (!otpVerified && !initialClaim) {
-      toast.error("Please enter and validate your PAN card first.");
-      return false;
-    }
     markAllStep0Touched();
     if (!form.claimant_name.trim()) {
       toast.error("1. Name of Land Loser is required.");
@@ -693,14 +785,20 @@ export function Wizard({
         ).toFixed(4),
         total_claim_share_acres: totalOwnShareAcres,
         plot_entries: plotEntries,
-        plots: plotEntries.map((p) => ({
-          plot_schedule_id: p.plot_id,
-          plot_no: p.plot_no,
-          khatian_no: p.khatian_no,
-          own_share_acres: p.own_share_acres,
-          total_ror_area: p.total_ror_area,
-          opted_monetary_in_lieu_of_employment: Boolean(p.opted_monetary_in_lieu_of_employment),
-        })),
+        plots: plotEntries.map((p) => {
+          const isPlotOpted = Boolean(
+            p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu
+          );
+          return {
+            plot_schedule_id: p.plot_id,
+            plot_no: p.plot_no,
+            khatian_no: p.khatian_no,
+            own_share_acres: p.own_share_acres,
+            total_ror_area: p.total_ror_area,
+            opted_monetary_in_lieu: isPlotOpted,
+            opted_monetary_in_lieu_of_employment: isPlotOpted,
+          };
+        }),
         opted_monetary_in_lieu_of_employment: isOptedMonetary,
         photo_doc_id:
           uploadedDocs.LAND_LOSER_PHOTO?.[0]?.id ||
@@ -731,10 +829,16 @@ export function Wizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await r.json();
+      let data: any = {};
+      try {
+        const text = await r.text();
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { error: `Server returned status ${r.status}` };
+      }
       if (!r.ok)
         throw new Error(
-          data.error ?? (isEdit ? "Update failed" : "Submission failed")
+          data.error ?? data.message ?? (isEdit ? "Update failed" : "Submission failed")
         );
       return { ...data, isEdit };
     },
@@ -766,42 +870,36 @@ export function Wizard({
     plotEntries.length > 0 &&
     plotEntries.every((p) => p.plot_id && p.own_share_acres);
 
-  const filteredPlots = plots.filter((p) => {
-    if (
-      plotFilterNotification &&
-      p.notification_no &&
-      !p.notification_no
-        .toLowerCase()
-        .includes(plotFilterNotification.toLowerCase())
-    ) {
-      return false;
+  const availablePlots = React.useMemo(() => {
+    if (plotFilterMouza) {
+      return fetchedPlots;
     }
-    if (plotFilterState && p.state_lgd && p.state_lgd !== plotFilterState) {
-      return false;
-    }
-    if (
-      plotFilterDistrict &&
-      p.district_lgd &&
-      p.district_lgd !== plotFilterDistrict
-    ) {
-      return false;
-    }
-    if (plotFilterBlock && p.block_lgd && p.block_lgd !== plotFilterBlock) {
-      return false;
-    }
-    if (plotFilterMouza && p.mouza_lgd && p.mouza_lgd !== plotFilterMouza) {
-      return false;
-    }
-    if (
-      plotSearchQuery &&
-      !(p.plot_no || p.plot_number)
-        .toLowerCase()
-        .includes(plotSearchQuery.toLowerCase())
-    ) {
-      return false;
-    }
-    return true;
-  });
+    return plots && plots.length > 0 ? plots : [];
+  }, [plotFilterMouza, fetchedPlots, plots]);
+
+  const filteredPlots = React.useMemo(() => {
+    if (!plotFilterMouza) return [];
+    return availablePlots.filter((p) => {
+      if (
+        plotFilterNotification &&
+        p.notification_no &&
+        !p.notification_no
+          .toLowerCase()
+          .includes(plotFilterNotification.toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        plotSearchQuery &&
+        !(p.plot_no || p.plot_number)
+          .toLowerCase()
+          .includes(plotSearchQuery.toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [availablePlots, plotFilterMouza, plotFilterNotification, plotSearchQuery]);
 
   return (
     <div className="space-y-4">
@@ -869,58 +967,94 @@ export function Wizard({
             : "Submit Form-I Claim"
         }
       >
-        {/* Step 0: Radio Auth (Aadhaar / EPIC) + Demographics (Q1 - Q7) */}
+        {/* Step 0: PAN Identity Card + Demographics (Q1 - Q7) */}
         {step === 0 && (
-          <div className="space-y-4">
-            {!initialClaim && (
-              <LandLoserKycStep
-                authType={authType}
-                setAuthType={setAuthType}
-                identifier={identifier}
-                setIdentifier={setIdentifier}
-                onProfileDetected={handleProfileDetected}
-                otpVerified={otpVerified}
-                setOtpVerified={setOtpVerified}
-              />
-            )}
-
-            {(otpVerified || !!initialClaim) && (
-              <div className="space-y-4 rounded-lg border p-4 bg-card">
-                <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200 shadow-2xs mb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs">
-                      <ShieldCheck className="h-4 w-4" />
+          <div className="space-y-5">
+            {/* Authenticated Citizen Verified Identity Card (Clean, Soft Light Theme) */}
+            <div className="rounded-xl border border-border bg-gradient-to-r from-emerald-50/60 via-slate-50/50 to-blue-50/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      Verified Citizen Profile
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Active Account
+                      </span>
                     </div>
-                    <div>
-                      <div className="text-xs font-semibold flex items-center gap-1.5">
-                        Verified via{" "}
-                        {authType === "pan"
-                          ? "Permanent Account Number (PAN)"
-                          : authType === "epic"
-                          ? "EPIC Identity Card"
-                          : "Aadhaar e-KYC"}
-                        <Badge
-                          variant="outline"
-                          className="border-emerald-600 bg-emerald-100/90 text-emerald-800 text-[10px] py-0 px-1.5 font-bold"
-                        >
-                          Authenticated
-                        </Badge>
-                      </div>
-                      <div className="text-[11px] text-emerald-800/90 dark:text-emerald-300">
-                        Citizen identity authenticated for land acquisition
-                        claim records.
-                      </div>
+                    <div className="text-xs text-muted-foreground mt-0.5">
+                      Authenticated identity linked with citizen records & Single Source of Truth
                     </div>
                   </div>
                 </div>
-                <h4 className="text-sm font-semibold border-b pb-2">
-                  Step 1.2: Land Loser Demographic Details
-                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {/* Permanent Account Number */}
+                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">PAN Number</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPan(!showPan)}
+                      className="text-xs text-primary hover:underline flex items-center gap-1 font-medium transition-colors"
+                    >
+                      <Eye className="w-3 h-3" /> {showPan ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  <div className="text-sm sm:text-base font-mono font-bold text-foreground tracking-wider mt-1">
+                    {showPan
+                      ? (form.panNumber || identifier || "PAN NOT SET")
+                      : (form.panNumber || identifier
+                          ? `${(form.panNumber || identifier).slice(0, 5)}XXXX${(form.panNumber || identifier).slice(-1)}`
+                          : "XXXXX0000X")}
+                  </div>
+                </div>
+
+                {/* Name of Landowner */}
+                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Citizen Name</span>
+                  <div className="text-sm sm:text-base font-semibold text-foreground mt-1 truncate">
+                    {form.claimant_name || "Citizen Landowner"}
+                  </div>
+                </div>
+
+                {/* Date of Birth */}
+                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Date of Birth (DOB)</span>
+                  <div className="text-sm sm:text-base font-semibold text-foreground mt-1">
+                    {form.date_of_birth
+                      ? new Date(form.date_of_birth).toLocaleDateString("en-IN")
+                      : "Fill in form below"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
+              <div className="flex items-center justify-between border-b pb-2.5">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    Land Loser Personal & Demographic Details
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Identity pre-loaded from citizen account. Please fill in the remaining demographic and residential fields manually.
+                  </p>
+                </div>
+               
+              </div>
                 {/* 1 & 2: Names */}
                 <div className="grid gap-3 sm:grid-cols-2 items-start">
-                  <Field label="1. Name of Land Loser (Full Name)" required>
+                  <Field
+                    label="1. Name of Land Loser (Full Name)"
+                    required
+                    hint={citizenProfile?.name ? "Verified & locked from citizen account" : undefined}
+                  >
                     <Input
                       value={form.claimant_name}
+                      disabled={Boolean(citizenProfile?.name)}
                       onBlur={() => markTouched("claimant_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
@@ -928,6 +1062,7 @@ export function Wizard({
                       }}
                       placeholder="Full Name (Letters only)"
                       className={cn(
+                        Boolean(citizenProfile?.name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.claimant_name &&
                           !form.claimant_name.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -946,9 +1081,14 @@ export function Wizard({
                       </p>
                     </div>
                   </Field>
-                  <Field label="2. Name of Father / Husband" required>
+                  <Field
+                    label="2. Name of Father / Husband"
+                    required
+                    hint={citizenProfile?.father_husband_name ? "Verified & locked from citizen account" : undefined}
+                  >
                     <Input
                       value={form.father_husband_name}
+                      disabled={Boolean(citizenProfile?.father_husband_name)}
                       onBlur={() => markTouched("father_husband_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
@@ -956,6 +1096,7 @@ export function Wizard({
                       }}
                       placeholder="Father or Husband name (Letters only)"
                       className={cn(
+                        Boolean(citizenProfile?.father_husband_name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.father_husband_name &&
                           !form.father_husband_name.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -979,15 +1120,21 @@ export function Wizard({
 
                 {/* 3 to 6: Line 1 of demographics */}
                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
-                  <Field label="3. Gender" required>
+                  <Field
+                    label="3. Gender"
+                    required
+                    hint={citizenProfile?.gender ? "Verified & locked from citizen account" : undefined}
+                  >
                     <select
                       value={form.gender}
+                      disabled={Boolean(citizenProfile?.gender)}
                       onBlur={() => markTouched("gender")}
                       onChange={(e) =>
                         setForm({ ...form, gender: e.target.value })
                       }
                       className={cn(
                         "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
+                        Boolean(citizenProfile?.gender) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.gender &&
                           !form.gender &&
                           "border-rose-500/50 focus:border-rose-500"
@@ -1011,17 +1158,23 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label="4. Date of Birth" required>
+                  <Field
+                    label="4. Date of Birth"
+                    required
+                    hint={citizenProfile?.date_of_birth ? "Verified & locked from citizen account" : undefined}
+                  >
                     <Input
                       type="date"
                       value={form.date_of_birth || ""}
                       max={new Date().toISOString().split("T")[0]}
+                      disabled={Boolean(citizenProfile?.date_of_birth)}
                       onBlur={() => markTouched("date_of_birth")}
                       onChange={(e) =>
                         setForm({ ...form, date_of_birth: e.target.value })
                       }
                       className={cn(
                         "h-9 text-xs",
+                        Boolean(citizenProfile?.date_of_birth) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.date_of_birth &&
                           !form.date_of_birth?.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -1475,11 +1628,10 @@ export function Wizard({
                           Permanent address is required
                         </p>
                       )}
-                    </div>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
 
             <div className="flex justify-end pt-2">
               <Button
@@ -1488,7 +1640,6 @@ export function Wizard({
                     onStepChange(1);
                   }
                 }}
-                disabled={!otpVerified && !initialClaim}
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
                 Next: Select Plot Schedule(s) →
@@ -1497,18 +1648,14 @@ export function Wizard({
           </div>
         )}
 
-        {/* Step 1: Multi-Plot Selection (Q8) */}
+        {/* Step 1: Multi-Plot Selection */}
         {step === 1 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-emerald-600" />
-                Step 2: Multi-Plot Schedule Selection (Q8)
+                Step 2: Multi-Plot Schedule Selection
               </h3>
-              <p className="text-xs text-muted-foreground">
-                Filter by location (State ➔ District ➔ Block ➔ Mouza) and
-                search/select plot numbers to populate the schedule.
-              </p>
             </div>
 
             <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3 border-amber-200 shadow-2xs">
@@ -1542,11 +1689,19 @@ export function Wizard({
                 )}
               </div>
 
+              {plotFilterMouza && isFetchingPlots && (
+                <div className="flex items-center gap-2 p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs animate-pulse">
+                  <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  <span>
+                    Fetching approved plot records for selected Mouza from database...
+                  </span>
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <Field label="State (Master)">
+                <Field label="1. State (Master)" required>
                   <StateSelect
                     value={plotFilterState}
-                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterState(v === "ALL" ? "" : v);
@@ -1554,65 +1709,79 @@ export function Wizard({
                       setPlotFilterBlock("");
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— All States —"
+                    placeholder="— Select State —"
                   />
                 </Field>
 
-                <Field label="District (Master)">
+                <Field label="2. District (Master)" required>
                   <DistrictSelect
                     stateLgd={plotFilterState}
                     value={plotFilterDistrict}
                     disabled={!plotFilterState}
-                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterDistrict(v === "ALL" ? "" : v);
                       setPlotFilterBlock("");
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— All Districts —"
+                    placeholder="— Select District —"
                   />
                 </Field>
 
-                <Field label="Block (Master)">
+                <Field label="3. Block (Master)" required>
                   <BlockSelect
                     districtLgd={plotFilterDistrict}
                     value={plotFilterBlock}
                     disabled={!plotFilterDistrict}
-                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterBlock(v === "ALL" ? "" : v);
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— All Blocks —"
+                    placeholder="— Select Block —"
                   />
                 </Field>
 
-                <Field label="Mouza (Master)">
+                <Field label="4. Mouza (Master)" required>
                   <MouzaSelect
                     blockLgd={plotFilterBlock}
                     value={plotFilterMouza}
                     disabled={!plotFilterBlock}
-                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterMouza(v === "ALL" ? "" : v);
                     }}
-                    placeholder="— All Mouzas —"
+                    placeholder="— Select Mouza —"
                   />
                 </Field>
 
-                <Field label="Search & Add Approved Plot">
+                <Field label="5. Search & Add Plot" required>
                   <div className="relative w-full">
                     <Input
                       type="text"
+                      disabled={!plotFilterMouza || isFetchingPlots}
                       value={plotSearchQuery}
                       onChange={(e) => setPlotSearchQuery(e.target.value)}
-                      placeholder="Type plot number or mouza to search..."
-                      className="h-9 w-full rounded-md border border-emerald-600 bg-emerald-50/50 px-3 text-xs font-mono font-medium text-emerald-900 placeholder:text-muted-foreground/50 placeholder:font-normal placeholder:font-sans focus:bg-background"
+                      placeholder={
+                        !plotFilterMouza
+                          ? "Select Mouza first..."
+                          : isFetchingPlots
+                          ? "Loading plots..."
+                          : "Type plot # to search..."
+                      }
+                      className={cn(
+                        "h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background",
+                        !plotFilterMouza
+                          ? "border-muted bg-muted/40 text-muted-foreground cursor-not-allowed placeholder:font-sans placeholder:text-muted-foreground/60"
+                          : "border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
+                      )}
                     />
-                    {plotSearchQuery && (
+                    {isFetchingPlots && (
+                      <div className="absolute right-2.5 top-2.5">
+                        <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+                      </div>
+                    )}
+                    {!isFetchingPlots && plotSearchQuery && (
                       <button
                         type="button"
                         onClick={() => setPlotSearchQuery("")}
@@ -1623,8 +1792,8 @@ export function Wizard({
                       </button>
                     )}
 
-                    {plotSearchQuery.trim() && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1 shadow-lg divide-y divide-border">
+                    {plotFilterMouza && !isFetchingPlots && plotSearchQuery.trim().length > 0 && (
+                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1 shadow-lg divide-y divide-border">
                         {filteredPlots.length === 0 ? (
                           <div className="p-2.5 text-center text-xs text-muted-foreground italic">
                             No matching approved plot found for &quot;

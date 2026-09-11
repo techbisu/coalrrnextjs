@@ -11,6 +11,50 @@ const IV_LENGTH = 16
  */
 export class IdentityCryptoService {
   /**
+   * Canonical identity hash — THE single source of truth for PAN-derived keys.
+   * Full 64-char SHA-256 hex of 'PAN:' + uppercased/trimmed PAN.
+   * Used for: master.land_owner.pan_hash, citizen.account.pan_hash,
+   * claims.lookups. Never truncate, never hash ciphertext.
+   */
+  static hashPAN(pan: string | null | undefined): string | null {
+    const clean = pan?.trim().toUpperCase()
+    if (!clean) return null
+    return crypto.createHash('sha256').update(`PAN:${clean}`).digest('hex')
+  }
+
+  /**
+   * Aadhaar hash — SHA-256 hex of 'AADHAAR:' + digits-only Aadhaar (12 digits).
+   * Used for legacy land_loser_master.citizen_id_hash lookups by Aadhaar.
+   */
+  static hashAadhaar(aadhaar: string | null | undefined): string | null {
+    const digits = aadhaar?.replace(/\D/g, '')
+    if (!digits) return null
+    return crypto.createHash('sha256').update(`AADHAAR:${digits}`).digest('hex')
+  }
+
+  /**
+   * Canonical mobile hash — SHA-256 hex of 'MOB:' + digits-only mobile.
+   * Used for citizen.account.mobile_hash lookups.
+   */
+  static hashMobile(mobile: string | null | undefined): string | null {
+    const digits = mobile?.replace(/\D/g, '')
+    if (!digits) return null
+    return crypto.createHash('sha256').update(`MOB:${digits}`).digest('hex')
+  }
+
+  /** Last 4 chars of a PAN (digits + trailing letter), from PLAINTEXT only. */
+  static panLast4(pan: string | null | undefined): string | null {
+    const clean = pan?.trim().toUpperCase()
+    return clean && clean.length >= 4 ? clean.slice(-4) : null
+  }
+
+  /** Last 4 digits of a mobile number, from PLAINTEXT only. */
+  static mobileLast4(mobile: string | null | undefined): string | null {
+    const digits = mobile?.replace(/\D/g, '')
+    return digits && digits.length >= 4 ? digits.slice(-4) : null
+  }
+
+  /**
    * Two-Way Encrypt: Encrypts sensitive plain text using AES-256-GCM.
    * Returns a tamper-proof URL-safe base64 string formatted as: iv:authTag:ciphertext
    */

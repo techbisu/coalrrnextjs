@@ -26,7 +26,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       db.form_d_ledger_entry.findMany({ orderBy: { paid_at: 'desc' } }),
       db.nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
       db.employment_application.findMany(),
-      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }),
+      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }), // claims.grievance
       db.workflow_review_task.findMany({ orderBy: { entry_ts: 'desc' } }),
     ])
 

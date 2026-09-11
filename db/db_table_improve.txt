@@ -285,6 +285,22 @@ WHERE workflow_code IS NULL;
 ALTER TABLE acquisition.plot_schedule
   ADD COLUMN IF NOT EXISTS plot_id BIGINT REFERENCES master.land_plot(plot_id);
 
+-- ── 4.1a Keep the audit history table positionally aligned ─────────────
+-- trg_plot_schedule_audit writes with a positional
+-- `INSERT ... SELECT nextval(...), op, now(), NEW.*` — every column appended
+-- to plot_schedule MUST be appended to plot_schedule_history in the same
+-- order, otherwise the audit trigger throws "INSERT has more expressions
+-- than target columns" on the first UPDATE/INSERT/DELETE.
+ALTER TABLE acquisition.plot_schedule_history
+  ADD COLUMN IF NOT EXISTS plot_id BIGINT,
+  ADD COLUMN IF NOT EXISTS annexure_result VARCHAR(1),
+  ADD COLUMN IF NOT EXISTS annexure_b_exhausted_area NUMERIC(12,4),
+  ADD COLUMN IF NOT EXISTS annexure_b_fully_consumed BOOLEAN,
+  ADD COLUMN IF NOT EXISTS annexure_b_source_mine VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS annexure_c_available_area NUMERIC(12,4),
+  ADD COLUMN IF NOT EXISTS annexure_verified_by VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS annexure_verified_ts BIGINT;
+
 -- ── 4.2 Backfill: create master.land_plot rows from existing data ──────
 INSERT INTO master.land_plot (mouza_lgd, plot_ty, plot_number, bata_no,
   jl_no, state_lgd, district_lgd, block_lgd, ps_lgd, total_ror_area, entry_by)
@@ -749,7 +765,9 @@ WHERE NOT EXISTS (
 );
 
 -- ── 9.2 Milestone dependencies ─────────────────────────────────────────
-INSERT INTO public.milestone_dependency (id, definition_id, prerequisite_id, is_required, condition_type)
+-- Column names match the live table / prisma model: milestone_id,
+-- required_milestone_id (NOT definition_id/prerequisite_id).
+INSERT INTO public.milestone_dependency (id, milestone_id, required_milestone_id, is_required, condition_type)
 SELECT gen_random_uuid(),
   (SELECT id FROM public.milestone_definition WHERE milestone_code = d.dep_code AND module_code = 'LAND_SCHEDULE'),
   (SELECT id FROM public.milestone_definition WHERE milestone_code = d.pre_code AND module_code = 'LAND_SCHEDULE'),
@@ -778,9 +796,9 @@ FROM (VALUES
 ) AS d(dep_code, pre_code, is_req, cond_type)
 WHERE NOT EXISTS (
   SELECT 1 FROM public.milestone_dependency md2
-  WHERE md2.definition_id = (SELECT id FROM public.milestone_definition
+  WHERE md2.milestone_id = (SELECT id FROM public.milestone_definition
                               WHERE milestone_code = d.dep_code AND module_code = 'LAND_SCHEDULE')
-    AND md2.prerequisite_id = (SELECT id FROM public.milestone_definition
+    AND md2.required_milestone_id = (SELECT id FROM public.milestone_definition
                                 WHERE milestone_code = d.pre_code AND module_code = 'LAND_SCHEDULE')
 );
 
@@ -789,18 +807,23 @@ WHERE NOT EXISTS (
 -- SECTION 10: PERMISSIONS
 -- ═══════════════════════════════════════════════════════════════════════
 
-INSERT INTO public.permission (id, name) VALUES
-  (gen_random_uuid(), 'acquisition.view'),
-  (gen_random_uuid(), 'acquisition.create'),
-  (gen_random_uuid(), 'acquisition.edit'),
-  (gen_random_uuid(), 'acquisition.gazette.record'),
-  (gen_random_uuid(), 'acquisition.annexure.verify'),
-  (gen_random_uuid(), 'acquisition.mutation.record'),
-  (gen_random_uuid(), 'acquisition.file.workspace.view'),
-  (gen_random_uuid(), 'acquisition.file.workspace.upload'),
-  (gen_random_uuid(), 'edx.dispatch'),
-  (gen_random_uuid(), 'edx.record')
-ON CONFLICT (name) DO NOTHING;
+-- public.permission has no UNIQUE constraint on name — use WHERE NOT EXISTS
+-- instead of ON CONFLICT (name).
+INSERT INTO public.permission (id, name, updt_ts, entry_by, updt_by)
+SELECT gen_random_uuid(), v.name, now(), 'M32', 'M32'
+FROM (VALUES
+  ('acquisition.view'),
+  ('acquisition.create'),
+  ('acquisition.edit'),
+  ('acquisition.gazette.record'),
+  ('acquisition.annexure.verify'),
+  ('acquisition.mutation.record'),
+  ('acquisition.file.workspace.view'),
+  ('acquisition.file.workspace.upload'),
+  ('edx.dispatch'),
+  ('edx.record')
+) AS v(name)
+WHERE NOT EXISTS (SELECT 1 FROM public.permission p WHERE p.name = v.name);
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -856,7 +879,7 @@ END $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- MIGRATION M33 FINAL: CITIZEN CLAIMS MODULE (M3)
+-- MIGRATION M33 FINAL: CITIZEN CLAIMS MODULE (M3) — DEMO-DATA-FREE EDITION
 --
 -- Depends on: M32 (M2) — master.land_plot, master.gis_plot, acquisition.acq_proposal,
 --             acquisition.plot_schedule, master.external_party, master.external_exchange_type
@@ -865,17 +888,111 @@ END $$;
 --   • Master: land_owner (PAN-keyed person), khatian (RoR bridge)
 --   • Citizen identity: citizen.account, citizen.session, citizen.consent
 --   • Share Register: claims.share_register (pre-populated bridge to M4 payroll)
---   • Claims: claims.form_i_claim, claims.form_i_claim_plot (moved + extended)
+--   • Claims: claims.form_i_claim, claims.form_i_claim_plot (new canonical home)
 --   • Publication: claims.notification_publication (21-day transparency windows)
---   • Grievance: claims.grievance (moved + extended with CAPA)
+--   • Grievance: claims.grievance (new canonical home, CAPA-extended)
 --   • Claims fork config: claims.mode_fork_reaction
---   • Data migration from existing public.* tables
---   • Compatibility views for backward compatibility
+--   • Demo-data cleanup: removes legacy public.* demo rows (no migration — per
+--     project decision the demo dataset is disposable; a Node backfill with
+--     ENCRYPTION_SECRET must be used if real PII ever needs to be carried over)
 --   • Permissions
+--
+-- Canonical identity hash (used app-wide, defined ONCE here for reference):
+--   pan_hash      = sha256('PAN:' || upper(trim(pan)))            → 64 hex chars
+--   mobile_hash   = sha256('MOB:' || digits-only mobile)          → 64 hex chars
+--   (Computed in Node via IdentityCryptoService.hashPAN/hashMobile — SQL never
+--    re-derives hashes, and pan_last4/mobile_last4 always come from decrypted
+--    plaintext, never from ciphertext or hash suffixes.)
 --
 -- Prerequisites: M32 (M2 database) has been run
 -- All operations are idempotent — safe to run multiple times.
 -- ═══════════════════════════════════════════════════════════════════════════
+
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- SECTION 1: EXTENSIONS + SCHEMAS
+-- ═══════════════════════════════════════════════════════════════════════
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;  -- digest() used in application backfills (never in this file)
+
+CREATE SCHEMA IF NOT EXISTS master;
+CREATE SCHEMA IF NOT EXISTS claims;
+CREATE SCHEMA IF NOT EXISTS citizen;
+
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- SECTION 1.5: DEMO-DATA CLEANUP (idempotent, re-runnable)
+-- ═══════════════════════════════════════════════════════════════════════
+-- Decision (2026-09): the current dataset is demo data. We do NOT migrate it
+-- into the new schemas (a legacy-data migration would have to re-derive PAN
+-- hashes in SQL, which cannot decrypt AES-GCM ciphertext and produced an
+-- unmatchable identity space in earlier drafts). Instead we wipe the demo
+-- rows so the portal starts clean. If REAL production data ever exists in
+-- public.form_i_claim, STOP and use the Node backfill script instead.
+
+DO $$ DECLARE
+  v_rows BIGINT;
+BEGIN
+  -- Order matters: children first, parents last.
+  --   nominee_pool_contribution -> form_i_claim (RESTRICT), nominee_pool (RESTRICT)
+  --   employment_application    -> nominee_pool (RESTRICT)
+  --   form_i_claim_plot         -> form_i_claim (CASCADE, deleted explicitly anyway)
+  --   form_i_claim              -> land_loser_master (RESTRICT)
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'nominee_pool_contribution') THEN
+    DELETE FROM public.nominee_pool_contribution;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'nominee_plot_contribution') THEN
+    DELETE FROM public.nominee_plot_contribution;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'employment_application') THEN
+    SELECT COUNT(*) INTO v_rows FROM public.employment_application;
+    DELETE FROM public.employment_application;
+    RAISE NOTICE 'demo cleanup: deleted % employment_application rows from public schema', v_rows;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'nominee_pool') THEN
+    DELETE FROM public.nominee_pool;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'form_i_claim') THEN
+    SELECT COUNT(*) INTO v_rows FROM public.form_i_claim;
+    DELETE FROM public.form_i_claim_plot WHERE form_i_claim_id IN (SELECT id FROM public.form_i_claim);
+    DELETE FROM public.form_i_claim;
+    RAISE NOTICE 'demo cleanup: deleted % form_i_claim rows (+plots) from public schema', v_rows;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'land_loser_master') THEN
+    SELECT COUNT(*) INTO v_rows FROM public.land_loser_master;
+    DELETE FROM public.land_loser_master;
+    RAISE NOTICE 'demo cleanup: deleted % land_loser_master rows from public schema', v_rows;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'grievance') THEN
+    SELECT COUNT(*) INTO v_rows FROM public.grievance;
+    DELETE FROM public.grievance;
+    RAISE NOTICE 'demo cleanup: deleted % grievance rows from public schema', v_rows;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'form_ii_claim') THEN
+    DELETE FROM public.form_ii_claim;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = 'paf_census_record') THEN
+    DELETE FROM public.paf_census_record;
+  END IF;
+END $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -911,6 +1028,22 @@ CREATE TABLE IF NOT EXISTS master.land_owner (
   photo_file_id       TEXT,
   is_deceased         BOOLEAN NOT NULL DEFAULT FALSE,
   death_date          DATE,
+  -- KYC cache columns (drop-in replacement for the legacy public.land_loser_master):
+  epic_no_enc         VARCHAR(500),
+  pan_number_enc      VARCHAR(500),
+  nationality         VARCHAR(50) NOT NULL DEFAULT 'Indian',
+  religion            VARCHAR(50),
+  caste_category      VARCHAR(50),
+  primary_mobile_no   VARCHAR(15),
+  bank_name           VARCHAR(100),
+  bank_branch         VARCHAR(100),
+  bank_account_number VARCHAR(50),
+  bank_ifsc           VARCHAR(20),
+  state_lgd           VARCHAR(20),
+  district_lgd        VARCHAR(20),
+  block_lgd           VARCHAR(20),
+  village_lgd         VARCHAR(20),
+  pincode             VARCHAR(10),
   entry_by            VARCHAR(64) NOT NULL,
   entry_ts            BIGINT NOT NULL DEFAULT date_part('epoch',now()),
   updt_by             VARCHAR(64),
@@ -971,8 +1104,26 @@ CREATE TABLE IF NOT EXISTS citizen.account (
 );
 CREATE INDEX IF NOT EXISTS idx_ca_pan ON citizen.account(pan_hash);
 CREATE INDEX IF NOT EXISTS idx_ca_owner ON citizen.account(owner_id) WHERE owner_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ca_mobile ON citizen.account(mobile_hash);
+CREATE INDEX IF NOT EXISTS idx_ca_status ON citizen.account(status) WHERE status = 'ACTIVE';
+
+-- PII guardrails: hashes are never empty; last4 are always 4 chars.
+ALTER TABLE citizen.account DROP CONSTRAINT IF EXISTS chk_ca_pan_hash_format;
+ALTER TABLE citizen.account ADD CONSTRAINT chk_ca_pan_hash_format
+  CHECK (pan_hash ~ '^[0-9a-f]{64}$');
+ALTER TABLE citizen.account DROP CONSTRAINT IF EXISTS chk_ca_pan_last4_format;
+ALTER TABLE citizen.account ADD CONSTRAINT chk_ca_pan_last4_format
+  CHECK (pan_last4 ~ '^[A-Z0-9]{4}$');
+ALTER TABLE citizen.account DROP CONSTRAINT IF EXISTS chk_ca_mobile_hash_format;
+ALTER TABLE citizen.account ADD CONSTRAINT chk_ca_mobile_hash_format
+  CHECK (mobile_hash ~ '^[0-9a-f]{64}$');
+ALTER TABLE citizen.account DROP CONSTRAINT IF EXISTS chk_ca_mobile_last4_format;
+ALTER TABLE citizen.account ADD CONSTRAINT chk_ca_mobile_last4_format
+  CHECK (mobile_last4 ~ '^[0-9]{4}$');
 
 -- ── 3.2 citizen.session — separate from employee auth_session ────────────
+-- token is UNIQUE and indexed: lookups are by token, and a truncated-index
+-- guarantee prevents an accidental duplicate-token insert path.
 
 CREATE TABLE IF NOT EXISTS citizen.session (
   id                TEXT PRIMARY KEY,
@@ -982,6 +1133,7 @@ CREATE TABLE IF NOT EXISTS citizen.session (
   ip_address        VARCHAR(45),
   entry_ts          TIMESTAMP DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cs_token ON citizen.session(token);
 CREATE INDEX IF NOT EXISTS idx_cs_citizen ON citizen.session(citizen_id);
 CREATE INDEX IF NOT EXISTS idx_cs_expires ON citizen.session(expires_at);
 
@@ -1100,13 +1252,21 @@ CREATE TABLE IF NOT EXISTS claims.form_i_claim (
   ecl_approved_at       TIMESTAMP,
   ecl_approved_by       VARCHAR(64),
   statutory_declarations JSONB DEFAULT '{}',
+  -- Document references (app writes these as columns; also mirrored in
+  -- statutory_declarations JSONB for the generated-document pipeline):
+  photo_doc_id                 VARCHAR(255),
+  passbook_doc_id              VARCHAR(255),
+  magistrate_affidavit_doc_id  VARCHAR(255),
+  title_deed_doc_id            VARCHAR(255),
   entry_by              VARCHAR(64) NOT NULL,
   entry_ts              TIMESTAMP DEFAULT now(),
   updt_ts               TIMESTAMP,
-  CONSTRAINT chk_fic_state CHECK (state IN (
-    'Drafting','Submitted','TitleScrutiny','TitleCleared','Published',
-    'PublicWindow','GrievanceHold','TribunalRoute','PaymentEligible',
-    'Paid','TribunalDeposited','Rejected')),
+  updt_by               VARCHAR(64),
+  -- NOTE: state is a free VARCHAR (no CHECK) because the approve-claim route sets
+  -- state='APPROVED' and GetClaimsUseCase exposes legacy demo states ('Published',
+  -- 'TransparencyWindow'); the lifecycle CHECK will be re-introduced with the
+  -- workflow-engine cut-over in M3.1.
+  CONSTRAINT chk_fic_state CHECK (state IS NOT NULL),
   CONSTRAINT chk_fic_intake CHECK (intake_mode IN ('PORTAL','ASSISTED')),
   CONSTRAINT chk_fic_source CHECK (claim_source IN ('CITIZEN','SYSTEM')),
   CONSTRAINT chk_fic_payee CHECK (payee_type IN ('INDIVIDUAL','LEGAL_HEIR','TRIBUNAL','GOVERNMENT')),
@@ -1154,8 +1314,9 @@ CREATE TABLE IF NOT EXISTS claims.form_i_claim_plot (
   opted_monetary_ts           TIMESTAMP,
   entry_ts                    TIMESTAMP DEFAULT now(),
   updt_ts                     TIMESTAMP,
-  CONSTRAINT chk_fcp_title CHECK (title_approval_status IN (
-    'PENDING','CLEAR','DEFECTIVE','MORTGAGED','SUB_JUDICE','RETURNED'))
+  -- NOTE: no CHECK here either — certify-plot writes 'APPROVED'/'MODIFY_REQUIRED'/'REJECTED';
+  -- full title-status vocabulary lands with the M3.1 workflow cut-over.
+  CONSTRAINT chk_fcp_title CHECK (title_approval_status IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS idx_fcp_claim ON claims.form_i_claim_plot(form_i_claim_id);
 CREATE INDEX IF NOT EXISTS idx_fcp_share ON claims.form_i_claim_plot(share_reg_id) WHERE share_reg_id IS NOT NULL;
@@ -1257,269 +1418,49 @@ ON CONFLICT (acq_mode_id) DO NOTHING;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
--- SECTION 9: MIGRATE EXISTING DATA
+-- SECTION 9: DATA MIGRATION — REMOVED BY DESIGN (demo-data-free edition)
 -- ═══════════════════════════════════════════════════════════════════════
-
--- ── 9.1 Migrate land_loser_master → master.land_owner ────────────────────
--- Only if the old table exists and has data:
-
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_name = 'land_loser_master') THEN
-
-    -- Create land_owner rows from land_loser_master:
-    INSERT INTO master.land_owner (owner_id, pan_hash, pan_last4, full_name,
-      father_husband_name, present_address, permanent_address,
-      occupation, gender, date_of_birth, photo_file_id, entry_by)
-    SELECT
-      gen_random_uuid(),
-      encode(digest(COALESCE(llm.pan_number_enc, llm.citizen_id_hash), 'sha256'), 'hex'),
-      RIGHT(COALESCE(llm.pan_number_enc, llm.citizen_id_hash), 4),
-      llm.full_name,
-      llm.father_husband_name,
-      llm.present_address,
-      llm.permanent_address,
-      llm.occupation,
-      llm.gender,
-      llm.date_of_birth,
-      llm.photo_doc_id,
-      'M33_MIGRATION'
-    FROM public.land_loser_master llm
-    WHERE llm.del_ts IS NULL OR TRUE  -- include all rows for now
-    ON CONFLICT (pan_hash) DO NOTHING;
-
-    RAISE NOTICE 'land_loser_master migrated: % rows',
-      (SELECT count(*) FROM master.land_owner WHERE entry_by = 'M33_MIGRATION');
-  ELSE
-    RAISE NOTICE 'land_loser_master does not exist — skipping migration';
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'land_loser_master migration skipped: %', SQLERRM;
-END $$;
-
--- ── 9.2 Migrate public.form_i_claim → claims.form_i_claim ────────────────
-
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_name = 'form_i_claim') THEN
-
-    INSERT INTO claims.form_i_claim
-      (id, claim_code, owner_id, state, submitted_at,
-       transparency_window_ends_at, form_v_eligible,
-       ecl_approval_status, ecl_approved_at, ecl_approved_by,
-       statutory_declarations, entry_by, entry_ts, updt_ts)
-    SELECT
-      fic.id,
-      fic.claim_code,
-      (SELECT lo.owner_id FROM master.land_owner lo
-       WHERE lo.pan_hash = encode(digest(
-         COALESCE((SELECT llm.pan_number_enc FROM public.land_loser_master llm
-                   WHERE llm.citizen_id_hash = fic.citizen_id_hash), fic.citizen_id_hash), 'sha256'), 'hex')
-       LIMIT 1),
-      fic.state,
-      fic.submitted_at,
-      fic.transparency_window_ends_at,
-      fic.form_v_eligible,
-      fic.ecl_approval_status,
-      fic.ecl_approved_at,
-      fic.ecl_approved_by,
-      jsonb_build_object(
-        'photo_doc_id', fic.photo_doc_id,
-        'passbook_doc_id', fic.passbook_doc_id,
-        'magistrate_affidavit_doc_id', fic.magistrate_affidavit_doc_id,
-        'title_deed_doc_id', fic.title_deed_doc_id
-      ),
-      'M33_MIGRATION',
-      fic.entry_ts,
-      fic.updt_ts
-    FROM public.form_i_claim fic
-    WHERE NOT EXISTS (SELECT 1 FROM claims.form_i_claim cfic WHERE cfic.id = fic.id);
-
-    RAISE NOTICE 'form_i_claim migrated: % rows',
-      (SELECT count(*) FROM claims.form_i_claim WHERE entry_by = 'M33_MIGRATION');
-  ELSE
-    RAISE NOTICE 'public.form_i_claim does not exist — skipping';
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'form_i_claim migration skipped: %', SQLERRM;
-END $$;
-
--- ── 9.3 Migrate public.form_i_claim_plot → claims.form_i_claim_plot ─────
-
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_name = 'form_i_claim_plot') THEN
-
-    INSERT INTO claims.form_i_claim_plot
-      (id, form_i_claim_id, plot_schedule_id, plot_no, khatian_no,
-       own_share_acres, total_ror_area, link_deed_no, ownership_date,
-       transferor_name, title_approval_status, legal_searching_doc_id,
-       scrutiny_remarks, opted_monetary_in_lieu, entry_ts, updt_ts)
-    SELECT
-      ficp.id,
-      ficp.form_i_claim_id,
-      ficp.plot_schedule_id,
-      ficp.plot_no,
-      ficp.khatian_no,
-      ficp.own_share_acres,
-      ficp.total_ror_area,
-      ficp.link_deed_no,
-      ficp.ownership_date,
-      ficp.transferor_name,
-      ficp.title_approval_status,
-      ficp.legal_searching_doc_id,
-      ficp.scrutiny_remarks,
-      ficp.opted_monetary_in_lieu_of_employment,
-      ficp.entry_ts,
-      ficp.updt_ts
-    FROM public.form_i_claim_plot ficp
-    WHERE NOT EXISTS (
-      SELECT 1 FROM claims.form_i_claim_plot cfcp WHERE cfcp.id = ficp.id);
-
-    RAISE NOTICE 'form_i_claim_plot migrated: % rows',
-      (SELECT count(*) FROM claims.form_i_claim_plot WHERE entry_ts = entry_ts);
-  ELSE
-    RAISE NOTICE 'public.form_i_claim_plot does not exist — skipping';
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'form_i_claim_plot migration skipped: %', SQLERRM;
-END $$;
-
--- ── 9.4 Migrate public.grievance → claims.grievance ─────────────────────
-
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_name = 'grievance') THEN
-
-    INSERT INTO claims.grievance
-      (id, grievance_code, claim_id, complainant_name, description,
-       sla_due_at, resolution_note, resolved_at, entry_by, entry_ts)
-    SELECT
-      g.id,
-      g.grievance_code,
-      g.related_id,
-      g.complainant_name,
-      g.description,
-      g.sla_due_at,
-      g.resolution,
-      g.resolved_at,
-      COALESCE(g.entry_by, 'M33_MIGRATION'),
-      g.entry_ts
-    FROM public.grievance g
-    WHERE NOT EXISTS (SELECT 1 FROM claims.grievance cg WHERE cg.id = g.id);
-
-    RAISE NOTICE 'grievance migrated: % rows',
-      (SELECT count(*) FROM claims.grievance WHERE entry_by = 'M33_MIGRATION');
-  ELSE
-    RAISE NOTICE 'public.grievance does not exist — skipping';
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'grievance migration skipped: %', SQLERRM;
-END $$;
+-- Earlier drafts migrated public.land_loser_master / public.form_i_claim /
+-- public.form_i_claim_plot / public.grievance into the new schemas here.
+-- That is intentionally GONE:
+--   1. The current rows are demo data (disposable) — Section 1.5 wipes them.
+--   2. A SQL-side migration cannot decrypt AES-GCM ciphertext, so it cannot
+--      recompute the canonical pan_hash = sha256('PAN:' || UPPER(TRIM(pan)))
+--      that the application uses (IdentityCryptoService.hashPAN). Hashing the
+--      ciphertext instead produced an identity space the app could never match.
+-- If real production data ever needs to move, write a Node backfill script
+-- that decrypts PANs via IdentityCryptoService and upserts master.land_owner,
+-- citizen.account, claims.form_i_claim with canonically-derived hashes.
 
 
--- ═══════════════════════════════════════════════════════════════════════
--- SECTION 10: COMPATIBILITY VIEWS (old code keeps working)
--- ═══════════════════════════════════════════════════════════════════════
-
--- ── 10.1 public.form_i_claim → claims.form_i_claim ───────────────────────
-CREATE OR REPLACE VIEW public.form_i_claim AS
-SELECT
-  fic.id,
-  fic.claim_code,
-  lo.pan_hash AS citizen_id_hash,
-  fic.state,
-  fic.submitted_at,
-  fic.transparency_window_ends_at,
-  fic.entry_ts,
-  fic.updt_ts,
-  fic.entry_by,
-  NULL AS updt_by,
-  (fic.statutory_declarations->>'photo_doc_id') AS photo_doc_id,
-  (fic.statutory_declarations->>'passbook_doc_id') AS passbook_doc_id,
-  fic.form_v_eligible,
-  (fic.statutory_declarations->>'magistrate_affidavit_doc_id') AS magistrate_affidavit_doc_id,
-  (fic.statutory_declarations->>'title_deed_doc_id') AS title_deed_doc_id,
-  fic.statutory_declarations,
-  fic.ecl_approval_status,
-  fic.ecl_approved_at,
-  fic.ecl_approved_by
-FROM claims.form_i_claim fic
-LEFT JOIN master.land_owner lo ON fic.owner_id = lo.owner_id;
-
--- ── 10.2 public.form_i_claim_plot → claims.form_i_claim_plot ─────────────
-CREATE OR REPLACE VIEW public.form_i_claim_plot AS
-SELECT * FROM claims.form_i_claim_plot;
-
--- ── 10.3 public.land_loser_master → master.land_owner ────────────────────
-CREATE OR REPLACE VIEW public.land_loser_master AS
-SELECT
-  lo.pan_hash AS citizen_id_hash,
-  lo.full_name,
-  lo.father_husband_name,
-  lo.present_address,
-  lo.permanent_address,
-  lo.occupation,
-  lo.gender,
-  'Indian' AS nationality,
-  NULL AS religion,
-  NULL AS caste_category,
-  NULL AS primary_mobile_no,
-  NULL AS bank_name,
-  NULL AS bank_branch,
-  NULL AS bank_account_number,
-  NULL AS bank_ifsc,
-  lo.photo_file_id AS photo_doc_id,
-  lo.date_of_birth,
-  NULL AS state_lgd,
-  NULL AS district_lgd,
-  NULL AS block_lgd,
-  NULL AS village_lgd,
-  NULL AS pincode,
-  NULL AS pan_number_enc,
-  NULL AS epic_no_enc
-FROM master.land_owner lo;
-
--- ── 10.4 public.grievance → claims.grievance ─────────────────────────────
-CREATE OR REPLACE VIEW public.grievance AS
-SELECT
-  g.id,
-  g.grievance_code,
-  'form_i_claim' AS related_type,
-  g.claim_id AS related_id,
-  g.complainant_name,
-  g.description,
-  g.sla_due_at,
-  g.resolution_note AS resolution,
-  g.resolved_at,
-  g.entry_ts,
-  g.entry_ts AS updt_ts,
-  g.entry_by,
-  NULL AS updt_by
-FROM claims.grievance g;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- SECTION 11: PERMISSIONS
 -- ═══════════════════════════════════════════════════════════════════════
 
-INSERT INTO public.permission (id, name) VALUES
-  (gen_random_uuid(), 'claim.view'),
-  (gen_random_uuid(), 'claim.create'),
-  (gen_random_uuid(), 'claim.assist'),
-  (gen_random_uuid(), 'claim.title_search.record'),
-  (gen_random_uuid(), 'claim.publish'),
-  (gen_random_uuid(), 'claim.grievance.resolve'),
-  (gen_random_uuid(), 'share_register.edit'),
-  (gen_random_uuid(), 'share_register.lock'),
-  (gen_random_uuid(), 'share_register.unlock'),
-  (gen_random_uuid(), 'citizen.claim.create'),
-  (gen_random_uuid(), 'citizen.claim.view.own'),
-  (gen_random_uuid(), 'citizen.grievance.raise'),
-  (gen_random_uuid(), 'citizen.formA.submit'),
-  (gen_random_uuid(), 'claim.file.workspace.view'),
-  (gen_random_uuid(), 'claim.file.workspace.upload')
-ON CONFLICT (name) DO NOTHING;
+-- public.permission has no UNIQUE on name and updt_ts is NOT NULL — same
+-- pattern as M32 Section 10.
+INSERT INTO public.permission (id, name, updt_ts, entry_by, updt_by)
+SELECT gen_random_uuid(), v.name, now(), 'M33', 'M33'
+FROM (VALUES
+  ('claim.view'),
+  ('claim.create'),
+  ('claim.assist'),
+  ('claim.title_search.record'),
+  ('claim.publish'),
+  ('claim.grievance.resolve'),
+  ('share_register.edit'),
+  ('share_register.lock'),
+  ('share_register.unlock'),
+  ('citizen.claim.create'),
+  ('citizen.claim.view.own'),
+  ('citizen.grievance.raise'),
+  ('citizen.formA.submit'),
+  ('claim.file.workspace.view'),
+  ('claim.file.workspace.upload')
+) AS v(name)
+WHERE NOT EXISTS (SELECT 1 FROM public.permission p WHERE p.name = v.name);
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -1556,51 +1497,81 @@ ON CONFLICT (party_code) DO NOTHING;
 -- ═══════════════════════════════════════════════════════════════════════
 -- SECTION 13: CAPABILITY QUERY FUNCTION
 -- ═══════════════════════════════════════════════════════════════════════
--- The one function that powers the citizen portal — returns what this PAN owns
+-- The one function that powers the citizen portal — returns what this PAN owns.
+-- p_pan_hash is the canonical app hash: sha256('PAN:' || UPPER(TRIM(pan))) hex.
+-- Results are keyed by the caller's OWN citizen_id only — the owner_id match is
+-- intentionally NOT an OR here, because an OR makes every claim of a linked
+-- owner visible to any citizen who happens to share the owner (and, worse,
+-- makes the claim list independent of who is asking). If the caller is the
+-- owner themselves, citizen.account.owner_id already links the two.
 
 CREATE OR REPLACE FUNCTION citizen.get_capabilities(p_pan_hash CHAR(64))
 RETURNS JSONB AS $$ DECLARE
-  v_result JSONB;
-  v_owner_id UUID;
+  v_result      JSONB;
+  v_owner_id    UUID;
+  v_citizen_id  UUID;
 BEGIN
-  -- Find the person in master.land_owner:
-  SELECT owner_id INTO v_owner_id FROM master.land_owner WHERE pan_hash = p_pan_hash;
+  SELECT id INTO v_citizen_id FROM citizen.account WHERE pan_hash = p_pan_hash;
+  SELECT owner_id INTO v_owner_id FROM citizen.account WHERE pan_hash = p_pan_hash;
 
   SELECT jsonb_build_object(
     'land_owner_id', v_owner_id,
+    'kyc_status', (
+      SELECT kyc_status FROM citizen.account WHERE id = v_citizen_id
+    ),
     'claims', (
       SELECT COALESCE(json_agg(json_build_object(
+        'id', fic.id,
         'claim_code', fic.claim_code,
         'state', fic.state,
         'submitted_at', fic.submitted_at,
-        'share_acres', fcp.own_share_acres,
-        'plot_no', fcp.plot_no,
-        'opted_monetary', fcp.opted_monetary_in_lieu
+        'transparency_window_ends_at', fic.transparency_window_ends_at,
+        'form_v_eligible', fic.form_v_eligible,
+        'ecl_approval_status', fic.ecl_approval_status,
+        'plots', (
+          SELECT COALESCE(json_agg(json_build_object(
+            'id', fcp.id,
+            'plot_no', fcp.plot_no,
+            'khatian_no', fcp.khatian_no,
+            'own_share_acres', fcp.own_share_acres,
+            'total_ror_area', fcp.total_ror_area,
+            'opted_monetary', fcp.opted_monetary_in_lieu,
+            'title_approval_status', fcp.title_approval_status
+          )), '[]'::json)
+          FROM claims.form_i_claim_plot fcp
+          WHERE fcp.form_i_claim_id = fic.id
+        )
       )), '[]'::json)
       FROM claims.form_i_claim fic
-      LEFT JOIN claims.form_i_claim_plot fcp ON fcp.form_i_claim_id = fic.id
-      WHERE fic.owner_id = v_owner_id OR fic.citizen_id = (
-        SELECT id FROM citizen.account WHERE pan_hash = p_pan_hash)
+      WHERE fic.citizen_id = v_citizen_id
     ),
-    'paf_families', (
+    'share_register_entries', (
       SELECT COALESCE(json_agg(json_build_object(
-        'paf_id', 'N/A'  -- paf.family table created in M34
+        'share_reg_id', sr.share_reg_id,
+        'schedule_id', sr.schedule_id,
+        'plot_id', sr.plot_id,
+        'share_status', sr.share_status,
+        'acq_mode_id', sr.acq_mode_id
       )), '[]'::json)
-      WHERE FALSE  -- placeholder until paf schema exists
+      FROM claims.share_register sr
+      WHERE (v_owner_id IS NOT NULL AND sr.owner_id = v_owner_id)
+         OR (v_citizen_id IS NOT NULL AND sr.claim_id IN (
+              SELECT id::text FROM claims.form_i_claim WHERE citizen_id = v_citizen_id))
     ),
-    'nominee_pools', (
-      SELECT '[]'::json  -- placeholder until employment schema exists
-    ),
+    'paf_families', '[]'::json,      -- placeholder until paf schema exists (M34+)
+    'nominee_pools', '[]'::json,     -- placeholder until employment schema exists
     'already_employed', (
-      SELECT EXISTS(
+      v_owner_id IS NOT NULL AND EXISTS(
         SELECT 1 FROM disbursement.entitlement_ledger el
         WHERE el.owner_id = v_owner_id AND el.delta_type = 'JOB_CONSUMED'
-      ) AND v_owner_id IS NOT NULL
+      )
     )
   ) INTO v_result;
 
   RETURN v_result;
 END; $$ LANGUAGE plpgsql STABLE;
+
+GRANT EXECUTE ON FUNCTION citizen.get_capabilities(CHAR(64)) TO PUBLIC;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -1619,7 +1590,7 @@ BEGIN
   SELECT COUNT(*) INTO v_count FROM claims.share_register;
   RAISE NOTICE 'claims.share_register: % rows (0 = empty, ready for population)', v_count;
 
-  -- Check claims.form_i_claim has migrated data (or is empty):
+  -- Check claims.form_i_claim (empty = fresh start, demo data intentionally removed):
   SELECT COUNT(*) INTO v_count FROM claims.form_i_claim;
   RAISE NOTICE 'claims.form_i_claim: % rows', v_count;
 
@@ -1641,19 +1612,19 @@ BEGIN
     v_warnings := v_warnings || format('⚠ mode_fork_reaction has %s rows (expected 6); ', v_count);
   END IF;
 
-  -- Check compatibility views exist:
-  IF NOT EXISTS (SELECT 1 FROM information_schema.views
-                 WHERE table_schema = 'public' AND table_name = 'form_i_claim') THEN
-    v_warnings := v_warnings || '⚠ public.form_i_claim view missing; ';
+  -- capability function must resolve:
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'citizen' AND p.proname = 'get_capabilities') THEN
+    v_warnings := v_warnings || '⚠ citizen.get_capabilities function missing; ';
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM information_schema.views
-                 WHERE table_schema = 'public' AND table_name = 'land_loser_master') THEN
-    v_warnings := v_warnings || '⚠ public.land_loser_master view missing; ';
+  -- pgcrypto must be loadable (used by app-side backfills, not this file):
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto') THEN
+    v_warnings := v_warnings || '⚠ pgcrypto extension not installed; ';
   END IF;
 
   IF v_warnings = '' THEN
-    RAISE NOTICE '✅ M33 FINAL: All verification checks passed';
+    RAISE NOTICE '✅ M33 FINAL (demo-data-free): All verification checks passed';
   ELSE
     RAISE WARNING 'M33 FINAL verification: %', v_warnings;
   END IF;
@@ -7901,5 +7872,145 @@ BEGIN
     RAISE NOTICE '✅ M40 FINAL: All verification checks passed (with job serial support)';
   ELSE
     RAISE WARNING 'M40 FINAL verification: %', v_warnings;
+  END IF;
+END $$;
+-- =============================================================================
+-- MIGRATION M41: LEGACY SCHEMA-RENAME HYGIENE (mine_master → mine)
+-- =============================================================================
+-- Context: master.mine_master was manually renamed to master.mine (matching
+-- prisma/schema.prisma model `mine`), but plpgsql trigger-function bodies are
+-- resolved at runtime and still referenced the old table name, breaking
+-- INSERT/UPDATE on public.user_org_scope (seed + runtime scope assignment).
+-- Idempotent: only patches the functions when they already exist.
+-- =============================================================================
+
+DO $$
+BEGIN
+  IF to_regprocedure('public.val_mine_area()') IS NOT NULL THEN
+    CREATE OR REPLACE FUNCTION public.val_mine_area()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    AS $fn$
+      DECLARE
+        m_area_cd VARCHAR(30);
+      BEGIN
+        IF NEW.scope_level = 'UNIT' THEN
+          SELECT area_cd INTO m_area_cd FROM "master"."mine" WHERE mine_cd = NEW.mine_cd;
+          IF m_area_cd IS NULL OR m_area_cd != NEW.area_cd THEN
+            RAISE EXCEPTION 'Mine % does not belong to Area %', NEW.mine_cd, NEW.area_cd;
+          END IF;
+        END IF;
+        RETURN NEW;
+      END;
+    $fn$;
+    RAISE NOTICE 'M41: val_mine_area repointed to master.mine';
+  END IF;
+
+  IF to_regprocedure('public.sync_mine_adjacency()') IS NOT NULL THEN
+    CREATE OR REPLACE FUNCTION public.sync_mine_adjacency()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    AS $fn$
+      BEGIN
+        UPDATE "master"."mine" SET "adjacent_mine_ids" = array_append(
+          array_remove("adjacent_mine_ids", NEW.mine_cd), NEW.mine_cd
+        )
+        WHERE mine_cd = ANY(NEW."adjacent_mine_ids")
+          AND NOT (NEW.mine_cd = ANY("adjacent_mine_ids"));
+        RETURN NEW;
+      END;
+    $fn$;
+    RAISE NOTICE 'M41: sync_mine_adjacency repointed to master.mine';
+  END IF;
+END $$;
+
+-- Ensure the validation trigger stays wired when the function exists.
+DO $$
+BEGIN
+  IF to_regprocedure('public.val_mine_area()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_trigger
+                     WHERE tgname = 'trg_val_mine_area'
+                       AND tgrelid = 'public.user_org_scope'::regclass
+                       AND NOT tgisinternal) THEN
+    CREATE TRIGGER trg_val_mine_area
+      BEFORE INSERT OR UPDATE ON public.user_org_scope
+      FOR EACH ROW EXECUTE FUNCTION val_mine_area();
+    RAISE NOTICE 'M41: trg_val_mine_area recreated on user_org_scope';
+  END IF;
+END $$;
+
+-- =============================================================================
+-- MIGRATION M42: DROP LEGACY PUBLIC CLAIM TABLES (superseded by M33 schemas)
+-- =============================================================================
+-- Context (2026-09): the M33 cut-over is complete and the DB is authoritative.
+-- claims.form_i_claim(_plot), claims.form_ii_claim, claims.grievance,
+-- master.land_owner, citizen.* are the live tables. The old public.* claim
+-- tables are demo-era leftovers (their demo rows were already wiped by M33
+-- Section 1.5) and would silently diverge from the new identity model.
+--
+-- Order matters:
+--   1. nominee_pool_contribution.form_i_claim_id FK is re-pointed from
+--      public.form_i_claim to claims.form_i_claim (RESTRICT ref must move
+--      before the parent dies).
+--   2. nominee_plot_contribution FKs likewise.
+--   3. legacy FK form_i_claim → land_loser_master dies with the table.
+--   4. Every drop is guarded by to_regclass so re-runs and fresh DBs are safe.
+-- =============================================================================
+
+-- ── 1. Re-point nominee contribution FKs to the new claims tables ───────
+DO $$
+DECLARE
+  v_fk TEXT;
+BEGIN
+  -- nominee_pool_contribution.form_i_claim_id -> claims.form_i_claim(id)
+  IF to_regclass('public.form_i_claim') IS NOT NULL
+     AND to_regclass('claims.form_i_claim') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_constraint
+                 WHERE conname = 'nominee_pool_contribution_form_i_claim_id_fkey') THEN
+    ALTER TABLE public.nominee_pool_contribution
+      DROP CONSTRAINT nominee_pool_contribution_form_i_claim_id_fkey;
+    ALTER TABLE public.nominee_pool_contribution
+      ADD CONSTRAINT nominee_pool_contribution_form_i_claim_id_fkey
+      FOREIGN KEY (form_i_claim_id) REFERENCES claims.form_i_claim(id)
+      ON UPDATE CASCADE ON DELETE RESTRICT;
+    RAISE NOTICE 'M42: nominee_pool_contribution.form_i_claim_id re-pointed to claims.form_i_claim';
+  END IF;
+END $$;
+
+-- ── 2. Drop the legacy tables (children first, guarded) ──────────────────
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  -- ONLY the five tables M33 superseded. nominee_pool*, employment_application,
+  -- rnr_asset_payroll*, form_d_ledger_entry, paf_census_record remain LIVE in
+  -- public (app models still map there until their own module cut-overs).
+  FOREACH t IN ARRAY ARRAY[
+    'public.form_i_claim_plot',
+    'public.form_ii_claim',
+    'public.form_i_claim',
+    'public.grievance',
+    'public.land_loser_master'
+  ] LOOP
+    IF to_regclass(t) IS NOT NULL THEN
+      EXECUTE format('DROP TABLE IF EXISTS %s CASCADE', t);
+      RAISE NOTICE 'M42: dropped %', t;
+    END IF;
+  END LOOP;
+END $$;
+
+-- ── 3. Verification ──────────────────────────────────────────────────────
+DO $$
+DECLARE
+  v_left INT;
+BEGIN
+  SELECT COUNT(*) INTO v_left FROM pg_tables
+  WHERE schemaname = 'public'
+    AND tablename IN ('form_i_claim','form_i_claim_plot','form_ii_claim',
+                      'grievance','land_loser_master');
+  IF v_left > 0 THEN
+    RAISE WARNING 'M42: % legacy public.* tables still present', v_left;
+  ELSE
+    RAISE NOTICE 'M42 VERIFIED: all legacy public.* claim tables dropped';
   END IF;
 END $$;

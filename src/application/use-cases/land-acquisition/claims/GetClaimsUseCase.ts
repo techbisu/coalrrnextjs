@@ -12,8 +12,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
   async execute(): Promise<Result<any[]>> {
     try {
       const claims = await this.claimRepository.findAll()
-      const landLosers = await db.land_loser_master.findMany()
-      const landLoserMap = new Map(landLosers.map((l: any) => [l.citizen_id_hash, l]))
+      const landLosers = await db.land_owner.findMany()
+      const landLoserMap = new Map(landLosers.map((l: any) => [l.pan_hash, l]))
       const plots = await db.plot_schedule.findMany({
         include: { mouza: true },
       })
@@ -112,35 +112,39 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
 
         return {
           id: c.id,
+          entry_by: c.entry_by,
+          citizen_id: c.citizen_id ?? null,
+          owner_id: c.owner_id ?? null,
           project_id: primaryProjectId,
           proposal_id: primaryProposalId,
           project_name: primaryProjectName,
           claim_code: c.claim_code,
-          claimant_name: loser?.full_name || c.claimant_name || '',
-          father_husband_name: loser?.father_husband_name || c.father_husband_name || '',
-          present_address: loser?.present_address || c.present_address || '',
-          permanent_address: loser?.permanent_address || c.permanent_address || '',
-          epic_no: IdentityCryptoService.decrypt(loser?.epic_no_enc || c.epic_no_enc) || '',
-          epic_no_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt(loser?.epic_no_enc || c.epic_no_enc), 'EPIC'),
-          pan_number: IdentityCryptoService.decrypt(loser?.pan_number_enc || c.pan_number_enc) || '',
-          pan_number_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt(loser?.pan_number_enc || c.pan_number_enc), 'PAN'),
+          claimant_name: c.full_name || (c as any).citizen?.full_name || c.claimant_name || '',
+          full_name: c.full_name || (c as any).citizen?.full_name || c.claimant_name || '',
+          father_husband_name: c.father_husband_name || (c as any).citizen?.father_husband_name || '',
+          present_address: c.present_address || loser?.present_address || '',
+          permanent_address: c.permanent_address || loser?.permanent_address || c.present_address || '',
+          epic_no: c.epic_no || IdentityCryptoService.decrypt(c.epic_no_enc || loser?.epic_no_enc) || '',
+          epic_no_masked: IdentityCryptoService.mask(c.epic_no || IdentityCryptoService.decrypt(c.epic_no_enc || loser?.epic_no_enc), 'EPIC'),
+          pan_number: c.pan_number || IdentityCryptoService.decrypt((c as any).citizen?.pan_number_enc) || c.pan_hash || loser?.pan_hash || '',
+          pan_number_masked: IdentityCryptoService.mask(c.pan_number || IdentityCryptoService.decrypt((c as any).citizen?.pan_number_enc) || c.pan_hash || loser?.pan_hash, 'PAN'),
           citizen_id_hash: c.citizen_id_hash,
-          occupation: loser?.occupation || c.occupation || '',
-          gender: loser?.gender || c.gender || '',
+          occupation: c.occupation || loser?.occupation || '',
+          gender: c.gender || (c as any).citizen?.gender || '',
           date_of_birth:
-            loser?.date_of_birth ||
+            c.date_of_birth ||
+            (c as any).citizen?.date_of_birth ||
             metaDecl?.date_of_birth ||
-            (c as any).date_of_birth ||
             "",
-          nationality: loser?.nationality || c.nationality || 'Indian',
-          religion: loser?.religion || c.religion || '',
-          caste_category: loser?.caste_category || c.caste_category || '',
-          primary_mobile_no: loser?.primary_mobile_no || c.primary_mobile_no || '',
+          nationality: c.nationality || loser?.nationality || 'Indian',
+          religion: c.religion || loser?.religion || '',
+          caste_category: c.caste_category || loser?.caste_category || '',
+          primary_mobile_no: c.primary_mobile_no || IdentityCryptoService.decrypt((c as any).citizen?.mobile_number_enc) || '',
           photo_doc_id: loser?.photo_doc_id || c.photo_doc_id,
-          bank_name: loser?.bank_name || '',
-          bank_branch: loser?.bank_branch || '',
-          bank_account_number: loser?.bank_account_number || '',
-          bank_ifsc: loser?.bank_ifsc || '',
+          bank_name: c.bank_name || '',
+          bank_branch: c.bank_branch || loser?.bank_branch || '',
+          bank_account_number: c.bank_account_number || loser?.bank_account_number || '',
+          bank_ifsc: c.bank_ifsc || loser?.bank_ifsc || '',
           passbook_doc_id: c.passbook_doc_id,
           magistrate_affidavit_doc_id: c.magistrate_affidavit_doc_id,
           title_deed_doc_id: c.title_deed_doc_id,
@@ -149,26 +153,33 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           plot_number: formattedPlotNumber,
           mouza: mouzaName,
           state_lgd: String(
-            loser?.state_lgd ||
+            c.state_lgd ||
+              loser?.state_lgd ||
               metaDecl?.state_lgd ||
               p?.state_lgd ||
-              c.state_lgd ||
               "19"
           ),
           district_lgd: String(
-            loser?.district_lgd ||
+            c.district_lgd ||
+              loser?.district_lgd ||
               metaDecl?.district_lgd ||
               p?.district_lgd ||
-              c.district_lgd ||
               "704"
           ),
           block_lgd: String(
-            loser?.block_lgd ||
+            c.block_lgd ||
+              loser?.block_lgd ||
               metaDecl?.block_lgd ||
               p?.block_lgd ||
-              c.block_lgd ||
               "2802"
           ),
+          village_lgd: String(
+            c.village_lgd ||
+              loser?.village_lgd ||
+              metaDecl?.village_lgd ||
+              "2802004"
+          ),
+          pincode: c.pincode || loser?.pincode || metaDecl?.pincode || '',
           mouza_lgd: String(
             metaDecl?.mouza_lgd ||
               p?.mouza_lgd ||
@@ -176,15 +187,6 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
               c.mouza_lgd ||
               "2802004"
           ),
-          village_lgd: loser?.village_lgd
-            ? String(loser.village_lgd)
-            : metaDecl?.village_lgd
-            ? String(metaDecl.village_lgd)
-            : (c as any).village_lgd
-            ? String((c as any).village_lgd)
-            : "",
-          pincode:
-            loser?.pincode || metaDecl?.pincode || c.pincode || "713363",
           land_type: p?.plot_ty || "Agricultural",
           own_share_acres: totalShareAcres,
           khatian_no: khatianNoStr,
@@ -213,7 +215,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             mappedPlots.some((mp: any) => mp.opted_monetary_in_lieu_of_employment === true),
           monetary_opt_reason: getDecl(15)?.details || undefined,
           form_v_eligible: c.form_v_eligible ?? false,
-          state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.state || "Drafting",
+          status: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.status || c.state || "Drafting",
+          state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.status || c.state || "Drafting",
           ecl_approval_status: c.ecl_approval_status || "PENDING",
           submitted_at: iso(c.submitted_at),
           transparency_window_ends_at: iso(c.transparency_window_ends_at),

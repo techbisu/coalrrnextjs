@@ -67,11 +67,17 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
 
+  const [mounted, setMounted] = React.useState(false)
+
   React.useEffect(() => {
-    if (!isLoading && !user && pathname !== '/') {
+    setMounted(true)
+  }, [])
+
+  React.useEffect(() => {
+    if (mounted && !isLoading && !user && pathname && pathname !== '/') {
       router.replace('/')
     }
-  }, [user, isLoading, pathname, router])
+  }, [mounted, user, isLoading, pathname, router])
 
   if (isLoading) {
     return (

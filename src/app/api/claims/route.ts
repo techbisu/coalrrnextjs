@@ -3,13 +3,15 @@
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
+import { db } from '@/lib/db'
 
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    const user = 'user' in auth ? auth.user : null
+    if ('error' in auth) return auth.error
+    const user = auth.user
 
     const result = await getClaimsUseCase.execute()
     
@@ -19,26 +21,42 @@ export async function GET() {
 
     let claims = result.value || []
 
-    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return claims matching User ID entry_by or Aadhaar Hash / Mobile / Name!
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
-      const userEmail = (user.email || '').toLowerCase().trim()
-      const userName = (user.name || '').toLowerCase().trim()
-      const userId = (user.id || '').toLowerCase().trim()
-      const userMobile = (user.mobile || '').replace(/\D/g, '')
-      const userAadhaarHash = (user.aadhaar_hash || '').toLowerCase().trim()
+    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public' or role includes citizen),
+    // show ONLY their own claims matching citizen_id / owner_id / pan_hash / entry_by.
+    // For ECL Official Login (tenant_id !== 'public' or admin/officer roles), return ALL claims.
+    const isCitizen = Boolean(
+      user &&
+      (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) &&
+      !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))
+    )
+
+    if (isCitizen) {
+      const citizenId = (user.id || '').trim()
+      let citizenOwnerId: string | null = null
+      let citizenPanHash: string | null = null
+
+      if (citizenId) {
+        const citizenAcc = await db.citizen_account.findUnique({
+          where: { id: citizenId },
+          select: { id: true, owner_id: true, pan_hash: true },
+        })
+        if (citizenAcc) {
+          citizenOwnerId = citizenAcc.owner_id
+          citizenPanHash = citizenAcc.pan_hash
+        }
+      }
 
       claims = claims.filter((c: any) => {
-        const entryBy = (c.entry_by || '').toLowerCase().trim()
-        const claimantName = (c.claimant_name || '').toLowerCase().trim()
-        const cMobile = (c.primary_mobile_no || '').replace(/\D/g, '')
-        const citizenHash = (c.citizen_id_hash || '').toLowerCase().trim()
+        // 1. Primary: matches citizen_id directly
+        if (citizenId && c.citizen_id && c.citizen_id === citizenId) return true
+        // 2. Matches entry_by if it was saved with citizen account id
+        if (citizenId && c.entry_by && c.entry_by === citizenId) return true
+        // 3. Matches linked owner_id
+        if (citizenOwnerId && c.owner_id && c.owner_id === citizenOwnerId) return true
+        // 4. Matches pan_hash / citizen_id_hash
+        if (citizenPanHash && c.citizen_id_hash && c.citizen_id_hash === citizenPanHash) return true
 
-        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
-        const matchesAadhaarHash = userAadhaarHash && citizenHash && (userAadhaarHash === citizenHash || citizenHash.includes(userAadhaarHash))
-        const matchesMobile = cMobile && userMobile && cMobile === userMobile
-        const matchesName = claimantName && userName && (claimantName === userName || claimantName.includes(userName) || userName.includes(claimantName))
-
-        return matchesEntryBy || matchesAadhaarHash || matchesMobile || matchesName
+        return false
       })
     }
 

@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
       // Update claim state if needed
       await tx.form_i_claim.update({
         where: { id: claim.id },
-        data: { state: 'Nominated' }
+        data: { status: 'Nominated' }
       })
 
       return pool

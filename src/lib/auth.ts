@@ -2,6 +2,8 @@
 import { cookies, headers } from 'next/headers'
 import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
+import { CITIZEN_SESSION_COOKIE, destroyCitizenSession } from '@/lib/citizen-auth'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export const SESSION_COOKIE = 'coalrr_session'
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
@@ -28,30 +30,76 @@ import { getRealIp } from '@/core/audit/utils/getRealIp'
 export const getCurrentUser = cache(async function (): Promise<AuthUser | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(SESSION_COOKIE)?.value
-  if (!token) return null
-  const session = await db.auth_session.findUnique({
-    where: { token },
-    include: { user: true },
-  })
-  if (!session || session.expires_at < new Date()) return null
-  const u = session.user
-  
-  // Load full RBAC profile
-  const roles = await authService.getUserRoles(u.id.toString())
-  const permissions = await authService.getUserPermissions(u.id.toString())
-  
-  // Load Org Scope
-  const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(u.id.toString())
-  const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
-  
-  return {
-    id: u.id.toString(), tenant_id: u.tenant_id,
-    roles, permissions,
-    email: u.email, mobile: u.mobile, name: u.name,
-    aadhaar_hash: u.aadhaar_hash,
-    designation: u.designation,
-    scope
+
+  // 1. Check employee session
+  if (token) {
+    const session = await db.auth_session.findUnique({
+      where: { token },
+      include: { user: true },
+    })
+    if (session && session.expires_at >= new Date()) {
+      const u = session.user
+
+      // Load full RBAC profile
+      const roles = await authService.getUserRoles(u.id.toString())
+      const permissions = await authService.getUserPermissions(u.id.toString())
+
+      // Load Org Scope
+      const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(u.id.toString())
+      const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+
+      return {
+        id: u.id.toString(),
+        tenant_id: u.tenant_id,
+        roles,
+        permissions,
+        email: u.email,
+        mobile: u.mobile,
+        name: u.name,
+        aadhaar_hash: u.aadhaar_hash,
+        designation: u.designation,
+        scope,
+      }
+    }
   }
+
+  // 2. Check citizen session (dedicated realm for public citizens)
+  const citizenToken = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
+  if (citizenToken) {
+    const citizenSession = await db.citizen_session.findUnique({
+      where: { token: citizenToken },
+    })
+    if (citizenSession && citizenSession.expires_at >= new Date()) {
+      const account = await db.citizen_account.findUnique({
+        where: { id: citizenSession.citizen_id },
+      })
+      if (account && account.status === 'ACTIVE') {
+        const plainMobile = account.mobile_number_enc
+          ? IdentityCryptoService.decrypt(account.mobile_number_enc)
+          : null
+
+        return {
+          id: account.id,
+          tenant_id: 'public',
+          roles: ['citizen'],
+          permissions: ['citizen:read', 'citizen:write', 'form_i:claim:create', 'form_i:claim:read'],
+          email: null,
+          mobile: plainMobile,
+          name: account.full_name,
+          designation: 'Citizen / Land Owner',
+          scope: {
+            allTenants: false,
+            tenantIds: ['public'],
+            subsidiaryCodes: [],
+            areaCodes: [],
+            projectCodes: [],
+          },
+        }
+      }
+    }
+  }
+
+  return null
 })
 
 export async function createSession(user_id: string): Promise<AuthUser> {
@@ -108,6 +156,9 @@ export async function destroySession(): Promise<void> {
   }
   cookieStore.delete(SESSION_COOKIE)
 
+  // Also destroy citizen session if any
+  await destroyCitizenSession().catch(() => {})
+
   try {
     const h = await headers()
     const ipAddress = await getRealIp()
@@ -121,5 +172,6 @@ export async function destroySession(): Promise<void> {
     })
   } catch (e) {}
 }
+
 
 

@@ -32,10 +32,45 @@ export class PrismaPlotRepository implements IPlotRepository {
     };
   }
 
-  async findAllPlots(_where?: any): Promise<any[]> {
+  async findAllPlots(criteria?: any): Promise<any[]> {
     try {
+      const whereClause: any = {
+        OR: [{ del_ts: null }, { del_ts: 0 }],
+      };
+
+      if (criteria?.mouza_lgd) {
+        const val = criteria.mouza_lgd;
+        whereClause.mouza_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.state_lgd) {
+        const val = criteria.state_lgd;
+        whereClause.state_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.district_lgd) {
+        const val = criteria.district_lgd;
+        whereClause.district_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.block_lgd) {
+        const val = criteria.block_lgd;
+        whereClause.block_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.search && String(criteria.search).trim()) {
+        const searchVal = String(criteria.search).trim();
+        whereClause.AND = [
+          {
+            OR: [
+              { plot_no: { contains: searchVal, mode: "insensitive" } },
+              { plot_number: { contains: searchVal, mode: "insensitive" } },
+            ],
+          },
+        ];
+      }
+
+      const takeLimit = criteria?.limit ? Number(criteria.limit) : (criteria?.mouza_lgd ? 500 : 200);
+
       const plots = await db.plot_schedule.findMany({
-        take: 1000,
+        where: whereClause,
+        take: takeLimit,
         include: {
           mouza: true,
           acq_proposal: true,

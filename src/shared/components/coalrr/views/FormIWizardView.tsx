@@ -161,11 +161,6 @@ export function FormIWizardView() {
     queryFn: fetchClaims,
   });
 
-  const { data: plots } = useQuery({
-    queryKey: ["plots"],
-    queryFn: fetchPlots,
-  });
-
   const { data: projects } = useQuery({
     queryKey: ["projects"],
     queryFn: fetchProjects,
@@ -221,23 +216,21 @@ export function FormIWizardView() {
     return claims.filter((c: any) => {
       // 0. Citizen Privacy Isolation Guard
       if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
-        const uEmail = (user.email || "").toLowerCase().trim();
-        const uName = (user.name || "").toLowerCase().trim();
         const uId = (user.id || "").toLowerCase().trim();
-        const uMobile = (user.mobile || "").replace(/\D/g, "");
-        const uAadhaarHash = ((user as any).aadhaar_hash || "").toLowerCase().trim();
+        const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
+        const uOwnerId = ((user as any).owner_id || "").toLowerCase().trim();
 
+        const cCitizenId = (c.citizen_id || "").toLowerCase().trim();
         const cEntryBy = (c.entry_by || "").toLowerCase().trim();
-        const cName = (c.claimant_name || "").toLowerCase().trim();
-        const cMobile = (c.primary_mobile_no || "").replace(/\D/g, "");
-        const cAadhaarHash = (c.citizen_id_hash || "").toLowerCase().trim();
+        const cOwnerId = (c.owner_id || "").toLowerCase().trim();
+        const cPanHash = (c.citizen_id_hash || "").toLowerCase().trim();
 
-        const matchesEntryBy = cEntryBy && (cEntryBy === uId || cEntryBy === uEmail || cEntryBy.includes(uEmail) || uId.includes(cEntryBy));
-        const matchesAadhaarHash = uAadhaarHash && cAadhaarHash && (uAadhaarHash === cAadhaarHash || cAadhaarHash.includes(uAadhaarHash));
-        const matchesName = cName && uName && (cName === uName || cName.includes(uName) || uName.includes(cName));
-        const matchesMobile = cMobile && uMobile && cMobile === uMobile;
+        const matchesCitizenId = uId && cCitizenId && cCitizenId === uId;
+        const matchesEntryBy = uId && cEntryBy && cEntryBy === uId;
+        const matchesOwnerId = uOwnerId && cOwnerId && cOwnerId === uOwnerId;
+        const matchesPanHash = uPanHash && cPanHash && cPanHash === uPanHash;
 
-        if (!matchesEntryBy && !matchesAadhaarHash && !matchesName && !matchesMobile) {
+        if (!matchesCitizenId && !matchesEntryBy && !matchesOwnerId && !matchesPanHash) {
           return false;
         }
       }
@@ -1254,7 +1247,6 @@ export function FormIWizardView() {
       {/* Mode Views: Wizard / Review / ECL */}
       {mode === "wizard" && (
         <Wizard
-          plots={plots ?? []}
           initialClaim={editingClaim}
           onDone={() => {
             setEditingClaim(null);

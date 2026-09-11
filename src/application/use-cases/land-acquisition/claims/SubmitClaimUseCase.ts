@@ -2,10 +2,11 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { IPlotRepository } from '@/domain/entities/plot/IPlotRepository'
-import { createHash, randomUUID } from 'crypto'
+import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { toGenderCode } from '@/shared/utils/gender.utils'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
@@ -93,7 +94,10 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return Fail('PAN Number is mandatory for claim verification')
       }
 
-      const citizen_id_hash = createHash('sha256').update(`PAN:${pan_no}`).digest('hex').slice(0, 16)
+      // Canonical identity hash — full 64-char SHA-256 of 'PAN:' + PAN (source of truth:
+      // IdentityCryptoService.hashPAN). Matches citizen.account.pan_hash and the
+      // M33 get_capabilities() input space exactly.
+      const citizen_id_hash = IdentityCryptoService.hashPAN(pan_no)!
       const epic_no = req.epicNo?.trim().toUpperCase() || null
 
       // Prepare plot_entries list: either passed directly as array in req.plot_entries, or constructed from top-level fields
@@ -114,6 +118,19 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       if (plotEntries.length === 0) {
         return Fail('At least one plot entry is required for claim submission')
+      }
+
+      // Check that all plots in the same Mouza have identical Khatian Number
+      const mouzaKhatianMap = new Map<string, string>()
+      for (const entry of plotEntries) {
+        const mouzaKey = (entry.mouza_lgd || entry.mouza_name || '').trim()
+        const khatian = (entry.khatian_no || '').trim()
+        if (mouzaKey && khatian) {
+          if (mouzaKhatianMap.has(mouzaKey) && mouzaKhatianMap.get(mouzaKey) !== khatian) {
+            return Fail(`Plots belonging to the same Mouza (${mouzaKey}) must share the same Khatian Number.`)
+          }
+          mouzaKhatianMap.set(mouzaKey, khatian)
+        }
       }
 
       // Calculate total claim share acres across all plot entries
@@ -142,79 +159,11 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       const pan_number_enc = pan_no ? IdentityCryptoService.encrypt(pan_no) : null
       const epic_no_enc = epic_no ? IdentityCryptoService.encrypt(epic_no) : null
 
-      // Upsert Land Loser Master Profile for returning citizen detection
-      await db.land_loser_master.upsert({
-        where: { citizen_id_hash },
-        update: {
-          pan_number_enc: pan_number_enc || undefined,
-          epic_no_enc: epic_no_enc || undefined,
-          full_name: parseResult.data.claimant_name,
-          father_husband_name: parseResult.data.father_husband_name,
-          present_address: parseResult.data.present_address,
-          permanent_address: parseResult.data.permanent_address,
-          occupation: parseResult.data.occupation,
-          gender: parseResult.data.gender,
-          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || undefined,
-          state_lgd: req.state_lgd || parseResult.data.state_lgd || undefined,
-          district_lgd: req.district_lgd || parseResult.data.district_lgd || undefined,
-          block_lgd: req.block_lgd || parseResult.data.block_lgd || undefined,
-          village_lgd: req.village_lgd || parseResult.data.village_lgd || undefined,
-          pincode: req.pincode || parseResult.data.pincode || undefined,
-          nationality: parseResult.data.nationality || 'Indian',
-          religion: parseResult.data.religion,
-          caste_category: parseResult.data.caste_category,
-          primary_mobile_no: parseResult.data.primary_mobile_no,
-          bank_name: req.bank_name,
-          bank_branch: req.bank_branch,
-          bank_account_number: req.bank_account_number,
-          bank_ifsc: req.bank_ifsc,
-          photo_doc_id: parseResult.data.photo_doc_id,
-          updt_ts: new Date(),
-        },
-        create: {
-          citizen_id_hash,
-          pan_number_enc,
-          epic_no_enc,
-          full_name: parseResult.data.claimant_name,
-          father_husband_name: parseResult.data.father_husband_name,
-          present_address: parseResult.data.present_address,
-          permanent_address: parseResult.data.permanent_address,
-          occupation: parseResult.data.occupation,
-          gender: parseResult.data.gender,
-          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
-          state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
-          district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
-          block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
-          village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
-          pincode: req.pincode || parseResult.data.pincode || null,
-          nationality: parseResult.data.nationality || 'Indian',
-          religion: parseResult.data.religion,
-          caste_category: parseResult.data.caste_category,
-          primary_mobile_no: parseResult.data.primary_mobile_no,
-          bank_name: req.bank_name,
-          bank_branch: req.bank_branch,
-          bank_account_number: req.bank_account_number,
-          bank_ifsc: req.bank_ifsc,
-          photo_doc_id: parseResult.data.photo_doc_id,
-        },
-      })
-
       const claim_code = `FORM1-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`
       const submitted_at = new Date()
       const transparency_window_ends_at = new Date(submitted_at.getTime() + 21 * 86400000)
 
       const statutoryDeclarations = [
-        {
-          q_no: 0,
-          question: "Demographic Location & DOB Metadata",
-          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
-          village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
-          state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
-          district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
-          block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
-          mouza_lgd: req.mouza_lgd || null,
-          pincode: req.pincode || parseResult.data.pincode || null,
-        },
         {
           q_no: 9,
           question: "If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:",
@@ -257,32 +206,97 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         },
       ]
 
+      // Link Citizen Account if submitting user is a citizen and sync profile
+      const citizenAccount = await db.citizen_account.findFirst({
+        where: {
+          OR: [
+            { pan_hash: citizen_id_hash },
+            ...(req.user_id ? [{ id: req.user_id }] : []),
+          ],
+        },
+      })
+
+      if (citizenAccount) {
+        const updateData: any = {}
+        if (parseResult.data.father_husband_name) {
+          updateData.father_husband_name = parseResult.data.father_husband_name
+        }
+        if (parseResult.data.gender) {
+          updateData.gender = toGenderCode(parseResult.data.gender)
+        }
+        if (Object.keys(updateData).length > 0) {
+          await db.citizen_account.update({
+            where: { id: citizenAccount.id },
+            data: {
+              ...updateData,
+              updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+            },
+          })
+        }
+      }
+
       const claim = await this.claimRepository.create({
         id: randomUUID(),
         claim_code,
-        citizen_id_hash,
+        owner_id: citizenAccount?.owner_id || null,
+        citizen_id: citizenAccount?.id || null,
         entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
-        photo_doc_id: parseResult.data.photo_doc_id,
-        passbook_doc_id: parseResult.data.passbook_doc_id,
 
+        // Personal & Demographic Details (persisted on form_i_claim)
+        date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
+        nationality: parseResult.data.nationality || 'Indian',
+        religion: parseResult.data.religion || null,
+        caste_category: parseResult.data.caste_category || null,
+        occupation: parseResult.data.occupation || null,
+        epic_no_enc,
+        present_address: parseResult.data.present_address || null,
+        permanent_address: parseResult.data.permanent_address || null,
+
+        // LGD / Address Details
+        state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
+        district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
+        block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
+        village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
+        pincode: req.pincode || parseResult.data.pincode || null,
+
+        // Bank Details
+        bank_name: req.bank_name || null,
+        bank_branch: req.bank_branch || null,
+        bank_account_number: req.bank_account_number || null,
+        bank_ifsc: req.bank_ifsc || null,
+
+        // Document attachments & Declarations
+        photo_doc_id: parseResult.data.photo_doc_id || null,
+        passbook_doc_id: parseResult.data.passbook_doc_id || null,
         form_v_eligible,
-        magistrate_affidavit_doc_id: parseResult.data.magistrate_affidavit_doc_id,
-        title_deed_doc_id: parseResult.data.title_deed_doc_id,
-        signed_form_i_doc_id: req.signed_form_i_doc_id,
-        dispute_doc_id: req.dispute_doc_id,
-        dispute_doc_type: req.dispute_doc_type,
+        magistrate_affidavit_doc_id: parseResult.data.magistrate_affidavit_doc_id || null,
+        title_deed_doc_id: parseResult.data.title_deed_doc_id || null,
+        signed_form_i_doc_id: req.signed_form_i_doc_id || null,
+        dispute_doc_id: req.dispute_doc_id || null,
+        dispute_doc_type: req.dispute_doc_type || null,
 
         statutory_declarations: statutoryDeclarations,
         plots: plotEntries,
-        state: req.signed_form_i_doc_id ? "UnitSubmitted" : "Drafting",
+        status: req.signed_form_i_doc_id ? "UnitSubmitted" : "Drafting",
         submitted_at,
         transparency_window_ends_at,
       })
 
+      // Update matching share_register entries to CLAIMED status (Phase 2 per M3 spec)
+      try {
+        await db.$executeRaw`
+          UPDATE claims.share_register
+          SET share_status = 'CLAIMED'
+          WHERE pan_hash = ${citizen_id_hash}
+            AND share_status IN ('UNCLAIMED', 'AVAILABLE')
+        `.catch(() => {})
+      } catch {}
+
       return Ok({
         id: claim.id,
         claim_code: claim.claim_code,
-        state: claim.state,
+        status: claim.status || (claim as any).state || "Drafting",
+        state: claim.status || (claim as any).state || "Drafting",
         form_v_eligible: claim.form_v_eligible,
         submitted_at: claim.submitted_at!.toISOString(),
         transparency_window_ends_at: claim.transparency_window_ends_at!.toISOString(),

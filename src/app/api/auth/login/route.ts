@@ -1,6 +1,7 @@
 // POST /api/auth/login — Login for ECL (email+password) and citizens (mobile+OTP)
 import { db } from '@/lib/db'
 import { createSession } from '@/lib/auth'
+import { findCitizenByMobile } from '@/lib/citizen-auth'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
@@ -39,13 +40,24 @@ export async function POST(req: NextRequest) {
       return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
     }
     if (body?.portal === 'public') {
-      if (!body.mobile) return badRequest('mobile required for public portal')
-      const user = await db.user.findUnique({ where: { mobile: body.mobile } })
-      if (!user) return badRequest('Mobile number not registered. Please register first.')
-      
-      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
-      const userAgent = req.headers.get('user-agent') || undefined;
-      const { sessionId, devOtp } = await generateAndSendOTP(user.id, 'auth', user.mobile || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
+      if (!body.mobile) return badRequest('Mobile number is required for public portal')
+      const digits = body.mobile.replace(/\D/g, '')
+      if (digits.length !== 10) return badRequest('Mobile must be 10 digits')
+
+      const registered = await findCitizenByMobile(digits)
+      if (!registered) {
+        return badRequest('Mobile number is not registered. Please register your account first.')
+      }
+
+      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+      const userAgent = req.headers.get('user-agent') || undefined
+      const { sessionId, devOtp } = await generateAndSendOTP(
+        null,
+        'citizen-portal',
+        digits,
+        'CITIZEN_LOGIN',
+        { ipAddress, userAgent }
+      )
       return ok({ requireOtp: true, sessionId, devOtp, message: 'OTP sent to your mobile number.' })
     }
     return badRequest('portal must be "ecl" or "public"')
@@ -53,3 +65,4 @@ export async function POST(req: NextRequest) {
     return serverError('Login failed', e instanceof Error ? e.message : String(e))
   }
 }
+
