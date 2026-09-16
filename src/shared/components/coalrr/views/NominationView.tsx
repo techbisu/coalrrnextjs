@@ -8,6 +8,10 @@ import { formatNumber } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
 import type { Column } from '@/shared/components/coalrr'
+import { PoolHeaderSection } from '@/modules/employment/components/sections/PoolHeaderSection'
+import { ContributionsTab } from '@/modules/employment/components/tabs/ContributionsTab'
+import { FormADialog } from '@/modules/employment/components/dialogs/FormADialog'
+import { RevokeContributionDialog } from '@/modules/employment/components/dialogs/RevokeContributionDialog'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -853,6 +857,9 @@ function NominationFormView() {
 
 function TrackingView() {
   const { nominationView, setNominationView, selectedPoolId, setSelectedPoolId, setView } = useUiState()
+  const queryClient = useQueryClient()
+  const [isFormAOpen, setIsFormAOpen] = React.useState(false)
+  const [revokeData, setRevokeData] = React.useState<{ open: boolean; id: string | null }>({ open: false, id: null })
 
   const { data: pool, isLoading, error } = useQuery({
     queryKey: ['nominee-pools', 'detail', selectedPoolId],
@@ -862,9 +869,15 @@ function TrackingView() {
 
   if (nominationView !== 'tracking') return null
 
-  const pooled = pool ? Number(pool.pooled_acreage) || 0 : 0
-  const remaining = Math.max(0, THRESHOLD_ACRES - pooled)
+  const handleSuccess = () => {
+    if (selectedPoolId) {
+      queryClient.invalidateQueries({ queryKey: ['nominee-pools', 'detail', selectedPoolId] })
+      queryClient.invalidateQueries({ queryKey: ['nominee-pools'] })
+    }
+  }
+
   const thresholdMet = pool?.hasCrossedThreshold ?? false
+  const remaining = Math.max(0, THRESHOLD_ACRES - (pool ? Number(pool.pooled_acreage) || 0 : 0))
 
   return (
     <div className="space-y-6">
@@ -905,116 +918,29 @@ function TrackingView() {
         </Alert>
       ) : (
         <>
-          {/* Pooling Gauge — hero element */}
-          <PoolingGauge
-            pooled={pooled}
-            threshold={THRESHOLD_ACRES}
-            label={`${pool.nominee_name} — Pool Progress`}
+          <PoolHeaderSection 
+            pool={{
+              ...pool,
+              status: pool.status.toUpperCase().replace(' ', '_')
+            }} 
+            onAddContribution={() => setIsFormAOpen(true)} 
           />
 
-          {/* Pool metadata */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
-              <p className="text-xs text-muted-foreground">Pool Status</p>
-              <div className="mt-1">
-                {(() => {
-                  const meta = POOL_STATUS_META[pool.status] ?? POOL_STATUS_META.Pooling
-                  return (
-                    <Badge variant="outline" className={`border font-medium ${meta.color}`}>
-                      {meta.label}
-                    </Badge>
-                  )
-                })()}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
-              <p className="text-xs text-muted-foreground">Total Contributions</p>
-              <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{pool.contributionCount}</p>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
-              <p className="text-xs text-muted-foreground">Pooled Acreage</p>
-              <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
-                {formatNumber(pool.pooled_acreage, 4)} ac
-              </p>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-card px-4 py-3">
-              <p className="text-xs text-muted-foreground">Created</p>
-              <p className="mt-1 flex items-center gap-1 text-sm font-medium text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                {new Date(pool.entry_ts).toLocaleDateString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </p>
-            </div>
-          </div>
-
-          {/* Contributing Shares List */}
           <SectionCard
             title="Contributing Shares"
             icon={Users}
             description="Each Form-A contribution traceable back to the constituent plot and claimant"
           >
-            {pool.contributions.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
-                <Users className="h-8 w-8 opacity-40" />
-                <p className="text-sm">No contributions recorded yet.</p>
-              </div>
-            ) : (
-              <>
-                <div className="overflow-hidden rounded-lg border border-border/60">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/40 hover:bg-muted/40">
-                        <TableHead className="h-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Claimant
-                        </TableHead>
-                        <TableHead className="h-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Claim Code
-                        </TableHead>
-                        <TableHead className="h-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Plot Number
-                        </TableHead>
-                        <TableHead className="h-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground text-right tabular-nums">
-                          Share Acres
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pool.contributions.map((c, idx) => (
-                        <TableRow
-                          key={c.id}
-                          className={idx % 2 === 1 ? 'bg-muted/20' : undefined}
-                        >
-                          <TableCell className="text-sm font-medium">{c.claimant_name}</TableCell>
-                          <TableCell className="font-mono text-xs text-muted-foreground">
-                            {c.claim_code}
-                          </TableCell>
-                          <TableCell className="text-sm">{c.plot_number}</TableCell>
-                          <TableCell className="text-right font-mono text-sm tabular-nums font-medium">
-                            {formatNumber(c.share_acres, 4)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-
-                {/* Sum row */}
-                <div className="mt-3 flex items-center justify-between rounded-md bg-amber-50 px-4 py-2.5 dark:bg-amber-950/30">
-                  <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                    Total pooled (decimal.js, no floats)
-                  </span>
-                  <span className="font-mono text-sm font-bold tabular-nums text-amber-700 dark:text-amber-300">
-                    {formatNumber(pool.pooled_acreage, 4)} ac
-                  </span>
-                </div>
-              </>
-            )}
+            <ContributionsTab 
+              contributions={pool.contributions.map(c => ({
+                ...c,
+                share_acres: c.share_acres
+              }))} 
+              onRevoke={(id) => setRevokeData({ open: true, id })}
+              canRevoke={pool.status !== 'Application Submitted'} 
+            />
           </SectionCard>
 
-          {/* Conditional CTA */}
           <SectionCard
             title="Next Steps"
             icon={TrendingUp}
@@ -1053,6 +979,22 @@ function TrackingView() {
               </div>
             )}
           </SectionCard>
+
+          <FormADialog 
+            open={isFormAOpen} 
+            onOpenChange={setIsFormAOpen} 
+            poolId={pool.id}
+            nomineeDefault={{ name: pool.nominee_name, panHash: pool.nominee_aadhaar_hash }}
+            onSuccess={handleSuccess}
+          />
+
+          <RevokeContributionDialog 
+            open={revokeData.open} 
+            onOpenChange={(open) => setRevokeData(prev => ({ ...prev, open }))}
+            poolId={pool.id}
+            contributionId={revokeData.id}
+            onSuccess={handleSuccess}
+          />
         </>
       )}
     </div>

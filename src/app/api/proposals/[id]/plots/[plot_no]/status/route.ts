@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; plot_no: string }> }
 ) {
+  const auth = await authorizeApi('proposal.edit')
+  if (auth.error) return auth.error
+
   try {
     const { id, plot_no } = await params
     const body = await request.json()

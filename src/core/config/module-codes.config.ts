@@ -12,6 +12,9 @@ export const MODULE_CODES = {
   FORM_I_CLAIM: 'FORM_I_CLAIM',
   PROJECT: 'PROJECT',
   PAF_CENSUS: 'PAF_CENSUS',
+  POSSESSION: 'POSSESSION',
+  RNR_PAYROLL: 'RNR_PAYROLL',
+  DISBURSEMENT: 'DISBURSEMENT',
 } as const
 
 export type CanonicalModuleCode = keyof typeof MODULE_CODES
@@ -20,10 +23,16 @@ export const CHECKABLE_ENTITY_TYPES = {
   ACQ_LAND_SCHEDULE: 'acq_land_schedule',
   COMPENSATION_PAYROLL: 'compensation_payroll',
   EMPLOYMENT_APPLICATION: 'employment_application',
+  NOMINEE_POOL: 'nominee_pool',
   FORM_I_CLAIM: 'form_i_claim',
   PROJECT: 'project',
   PAF_FAMILY: 'paf_family',
   PAF_ASSET: 'paf_asset',
+  POSSESSION_RECORD: 'possession_record',
+  RNR_PAYROLL: 'rnr_payroll',
+  DISBURSEMENT_ORDER: 'disbursement_order',
+  FORM_D_LEDGER: 'form_d_ledger',
+  ENTITLEMENT_LEDGER: 'entitlement_ledger',
 } as const
 
 export const ACQ_LAND_SCHEDULE = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
@@ -78,6 +87,9 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   if (upper === 'EMPLOYMENT_APP' || upper === 'EMPLOYMENT_APPLICATION' || upper === 'EMPLOYMENT') {
     return CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
   }
+  if (upper === 'NOMINEE_POOL' || lower === 'nominee_pool' || upper === 'POOL') {
+    return CHECKABLE_ENTITY_TYPES.NOMINEE_POOL
+  }
   if (upper === 'FORM_I_CLAIM' || upper === 'FORM_I') {
     return CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM
   }
@@ -89,6 +101,26 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   }
   if (upper === 'PAF_ASSET' || lower === 'paf_asset') {
     return CHECKABLE_ENTITY_TYPES.PAF_ASSET
+  }
+  if (upper === 'POSSESSION' || upper === 'POSSESSION_RECORD' || lower === 'possession_record' || lower === 'possession') {
+    return CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD
+  }
+  if (
+    upper === 'RNR_PAYROLL' ||
+    upper === 'RNR_ASSET_PAYROLL' ||
+    lower === 'rnr_payroll' ||
+    lower === 'rnr_asset_payroll'
+  ) {
+    return CHECKABLE_ENTITY_TYPES.RNR_PAYROLL
+  }
+  if (upper === 'DISBURSEMENT' || upper === 'DISBURSEMENT_ORDER' || lower === 'disbursement_order') {
+    return CHECKABLE_ENTITY_TYPES.DISBURSEMENT_ORDER
+  }
+  if (upper === 'FORM_D_LEDGER' || lower === 'form_d_ledger' || upper === 'LEDGER') {
+    return CHECKABLE_ENTITY_TYPES.FORM_D_LEDGER
+  }
+  if (upper === 'ENTITLEMENT_LEDGER' || lower === 'entitlement_ledger') {
+    return CHECKABLE_ENTITY_TYPES.ENTITLEMENT_LEDGER
   }
 
   throw new Error(`Invalid entity_type: '${rawType}'`)
@@ -132,13 +164,28 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   }
 
   // Project aliases
-  if (upper === 'PROJECT' || upper === 'PROJECT_MODULE') {
+  if (upper === 'PROJECT' || upper === 'PROJECT_MODULE' || upper === 'PROJECT_MASTER') {
     return 'PROJECT'
   }
 
   // PAF Census aliases
   if (upper === 'PAF_CENSUS' || upper === 'PAF' || upper === 'PAF_FAMILY') {
     return 'PAF_CENSUS'
+  }
+
+  // Possession aliases
+  if (upper === 'POSSESSION' || upper === 'PHYSICAL_POSSESSION' || upper === 'POSSESSION_RECORD') {
+    return 'POSSESSION'
+  }
+
+  // R&R Payroll aliases
+  if (upper === 'RNR_PAYROLL' || upper === 'RNR_ASSET_PAYROLL' || upper === 'RNR') {
+    return 'RNR_PAYROLL'
+  }
+
+  // Disbursement & Ledger aliases
+  if (upper === 'DISBURSEMENT' || upper === 'PAYOUT' || upper === 'DISBURSEMENT_ORDER') {
+    return 'DISBURSEMENT'
   }
 
   return 'LAND_SCHEDULE' // Default safe fallback
@@ -152,13 +199,98 @@ export function getEntityTypeForModule(moduleCode: CanonicalModuleCode): string 
 }
 
 /**
- * Resolves mode-aware workflow code (e.g. 'LAND_SCHEDULE_CBA_ACT', 'LAND_SCHEDULE_RFCTLARR').
- * Enables mode-specific state machines while falling back to base module code when not custom-configured.
+ * Canonical workflow-code namespace (single source of truth).
+ *
+ * The LAND_SCHEDULE state machines are seeded per acquisition MODE NAME
+ * (db/migrations/M32_FINAL_m2_land_acquisition.sql), not per numeric mode id:
+ *   - LAND_SCHEDULE_CBA        — gazette staircase (Sec 4/7/9/11)          [mode 1]
+ *   - LAND_SCHEDULE_RFCTLARR   — RFCTLARR Act 2013 notification machine   [mode 2]
+ *   - LAND_SCHEDULE_DP         — negotiated deed machine (modes 3–6: govt
+ *     transfer, lease, forest diversion, direct purchase all conclude by a
+ *     registered deed, not a gazette notification)
+ */
+export const WORKFLOW_CODES = {
+  LAND_SCHEDULE_CBA: 'LAND_SCHEDULE_CBA',
+  LAND_SCHEDULE_DP: 'LAND_SCHEDULE_DP',
+  LAND_SCHEDULE_RFCTLARR: 'LAND_SCHEDULE_RFCTLARR',
+  COMPENSATION_PAYROLL: 'COMPENSATION_PAYROLL',
+  PAF_CENSUS: 'PAF_CENSUS',
+  POSSESSION: 'POSSESSION',
+  RNR_PAYROLL: 'RNR_PAYROLL',
+  DISBURSEMENT: 'DISBURSEMENT',
+  EMPLOYMENT_APP: 'EMPLOYMENT_APP',
+} as const
+
+export type WorkflowCode = (typeof WORKFLOW_CODES)[keyof typeof WORKFLOW_CODES]
+
+/** acq_mode_id → canonical workflow machine (no entry = no machine seeded). */
+const WORKFLOW_MACHINE_BY_MODE: Record<number, WorkflowCode> = {
+  [ACQ_MODE_ID.CBA]: WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+  [ACQ_MODE_ID.RFCTLARR]: WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+  [ACQ_MODE_ID.GOVT_TRANSFER]: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  [ACQ_MODE_ID.LEASE_GOVT]: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  [ACQ_MODE_ID.FOREST_DIVERSION]: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  [ACQ_MODE_ID.DIRECT_PURCHASE]: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+}
+
+/** Mode-name alias (sanitized) → canonical workflow machine. */
+const WORKFLOW_MACHINE_BY_ALIAS: Record<string, WorkflowCode> = {
+  CBA: WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+  CBA_ACT: WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+  RFCTLARR: WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+  DP: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  DIRECT_PURCHASE: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  GOVT_TRANSFER: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  LEASE_GOVT: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  FOREST_DIVERSION: WORKFLOW_CODES.LAND_SCHEDULE_DP,
+}
+
+const LAND_SCHEDULE_MACHINE_CODES: readonly string[] = [
+  WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+  WORKFLOW_CODES.LAND_SCHEDULE_DP,
+  WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+]
+
+/**
+ * Resolves the canonical workflow_code for a module + acquisition mode.
+ *
+ * SINGLE source of truth for mode → machine resolution. For LAND_SCHEDULE
+ * this maps numeric acq_mode_id (or mode-name alias) to one of the three
+ * seeded machines in WORKFLOW_CODES; unknown modes FAIL LOUD — a silent
+ * fallback would return a workflow_code with no seeded states, breaking
+ * steppers, terminal detection, and freeze gating downstream.
+ *
+ * Other modules pass through unchanged (workflow_code === module code).
  */
 export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string | number): string {
   const canonicalModule = normalizeModuleCode(moduleCode)
   if (!acqModeIdOrCode) return canonicalModule
 
-  const modeSuffix = String(acqModeIdOrCode).toUpperCase().trim().replace(/[^A-Z0-9]/g, '_')
-  return `${canonicalModule}_${modeSuffix}`
+  const sanitized = String(acqModeIdOrCode).toUpperCase().trim().replace(/[^A-Z0-9]/g, '_')
+
+  if (canonicalModule !== 'LAND_SCHEDULE') {
+    return `${canonicalModule}_${sanitized}`
+  }
+
+  // Numeric mode id (also accepts numeric strings like '6')
+  if (/^\d+$/.test(sanitized)) {
+    const machine = WORKFLOW_MACHINE_BY_MODE[Number(sanitized)]
+    if (machine) return machine
+    throw new Error(
+      `WORKFLOW_CODE_UNRESOLVED: LAND_SCHEDULE has no state machine for acq_mode_id=${sanitized}. ` +
+      `Seeded machines: ${LAND_SCHEDULE_MACHINE_CODES.join(', ')}. ` +
+      `Extend WORKFLOW_MACHINE_BY_MODE in module-codes.config.ts when a machine is seeded.`
+    )
+  }
+
+  // Mode-name alias; also accept a fully-qualified machine code
+  const alias = sanitized.replace(/^LAND_SCHEDULE_/, '')
+  const byAlias = WORKFLOW_MACHINE_BY_ALIAS[alias]
+  if (byAlias) return byAlias
+  if ((LAND_SCHEDULE_MACHINE_CODES as readonly string[]).includes(sanitized)) return sanitized
+
+  throw new Error(
+    `WORKFLOW_CODE_UNRESOLVED: '${acqModeIdOrCode}' is not a LAND_SCHEDULE acquisition mode. ` +
+    `Accepted: numeric acq_mode_id (1–6) or mode alias (${Object.keys(WORKFLOW_MACHINE_BY_ALIAS).join(', ')}).`
+  )
 }

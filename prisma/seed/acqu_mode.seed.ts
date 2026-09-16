@@ -22,4 +22,27 @@ export async function seedAcquMode(db: PrismaClient) {
       create: mode,
     })
   }
+
+  // ── Initial workflow phase per acquisition mode ──────────────────────────
+  // The initial_phase_cd column is added by db/migrations/M33_initial_phase_flags.sql.
+  // Guarded raw update: seeds must not fail when the column is not yet applied
+  // (Prisma client is regenerated only after `prisma db pull && prisma generate`).
+  const initialPhases: Array<{ id: number; phase: string }> = [
+    { id: 1, phase: 'CBA_PREPARATION' },
+    { id: 2, phase: 'RFCTLARR_PREPARATION' },
+    // Modes 3–5 ride the DP machine (deed-concluding modes; canonical namespace)
+    { id: 3, phase: 'DP_PREPARATION' },
+    { id: 4, phase: 'DP_PREPARATION' },
+    { id: 5, phase: 'DP_PREPARATION' },
+    { id: 6, phase: 'DP_PREPARATION' },
+  ]
+  try {
+    for (const { id, phase } of initialPhases) {
+      // Parameterized tagged-template (values are seed literals, but never build
+      // raw SQL by string concatenation — security.md)
+      await db.$executeRaw`UPDATE master.acqu_mode SET initial_phase_cd = ${phase} WHERE acq_mode_id = ${id}`
+    }
+  } catch {
+    console.info('[seedAcquMode] initial_phase_cd column not present yet — run db/migrations/M33_initial_phase_flags.sql, then re-seed.')
+  }
 }

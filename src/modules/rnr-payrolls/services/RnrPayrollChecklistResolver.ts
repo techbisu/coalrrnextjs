@@ -1,0 +1,118 @@
+import { IChecklistContextResolver } from '@/core/checklist/interfaces/IChecklistContextResolver'
+import { db } from '@/lib/db'
+import { CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
+
+/**
+ * RnrPayrollChecklistResolver
+ *
+ * Resolves context facts for checklist evaluation on R&R Asset Payrolls (MODULE_CODES.RNR_PAYROLL).
+ * Delegates to ConditionContextBuilder with DB query fallbacks.
+ */
+export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
+  constructor(private contextBuilder?: ConditionContextBuilder) {}
+
+  async resolve(entityId: string): Promise<Record<string, any>> {
+    let factContext: Record<string, any> = {}
+
+    if (this.contextBuilder) {
+      try {
+        const conditionContext = await this.contextBuilder.buildContext(
+          CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+          entityId
+        )
+        factContext = conditionContext.toDictionary()
+      } catch (err: any) {
+        console.warn(`[RnrPayrollChecklistResolver] Failed to resolve ConditionContext for ${entityId}:`, err.message)
+      }
+    }
+
+    // If factContext was successfully resolved, return it
+    if (Object.keys(factContext).length > 0) {
+      return factContext
+    }
+
+    // Direct fallback from DB if fact adapter didn't return facts
+    // First try raw query on rnr.payroll
+    const rawRows = await db.$queryRaw<any[]>`
+      SELECT 
+        id, payroll_code, proposal_id, project_id, acq_mode_id,
+        rr_award_no, state, family_count, total_award, is_rfctlarr_mode, meta
+      FROM rnr.payroll
+      WHERE id = ${entityId}
+    `.catch(() => [] as any[])
+
+    if (rawRows.length > 0) {
+      const p = rawRows[0]
+      let metaObj: Record<string, any> = {}
+      if (p.meta) {
+        try {
+          metaObj = typeof p.meta === 'string' ? JSON.parse(p.meta) : (p.meta as Record<string, any>)
+        } catch {
+          metaObj = {}
+        }
+      }
+      const isRfctlarr = Boolean(p.is_rfctlarr_mode || Number(p.acq_mode_id) === ACQ_MODE_ID.RFCTLARR)
+      return {
+        payroll_id: p.id,
+        payroll_code: p.payroll_code,
+        project_id: p.project_id,
+        proposal_id: p.proposal_id,
+        state: p.state,
+        current_stage_cd: p.state,
+        status: p.state,
+        is_approved: p.state === 'RnRAwardApproved' || p.state === 'Approved',
+        has_award_no: Boolean(p.rr_award_no),
+        award_no: p.rr_award_no,
+        rr_award_no: p.rr_award_no,
+        total_award: Number(p.total_award || 0),
+        total_award_amount: Number(p.total_award || 0),
+        family_count: Number(p.family_count || 0),
+        acq_mode_id: p.acq_mode_id ? Number(p.acq_mode_id) : (isRfctlarr ? ACQ_MODE_ID.RFCTLARR : 0),
+        is_rfctlarr_mode: isRfctlarr,
+        ...metaObj,
+      }
+    }
+
+    // Fallback to typed Prisma model rnr.payroll (`payroll`).
+    // The previous `(db as any).rnr_asset_payroll` delegate never existed (view-as-table) and crashed.
+    const prismaPayroll = await db.payroll.findUnique({
+      where: { id: entityId },
+    }).catch(() => null)
+
+    if (!prismaPayroll) {
+      throw new Error(`R&R Payroll ${entityId} not found`)
+    }
+
+    let metaObj: Record<string, any> = {}
+    if (prismaPayroll.meta) {
+      try {
+        metaObj = typeof prismaPayroll.meta === 'string' ? JSON.parse(prismaPayroll.meta) : prismaPayroll.meta
+      } catch {
+        metaObj = {}
+      }
+    }
+
+    const isRfctlarr = Boolean((prismaPayroll as any).is_rfctlarr_mode || Number((prismaPayroll as any).acq_mode_id) === ACQ_MODE_ID.RFCTLARR)
+
+    return {
+      payroll_id: prismaPayroll.id,
+      payroll_code: prismaPayroll.payroll_code,
+      project_id: prismaPayroll.project_id,
+      proposal_id: (prismaPayroll as any).proposal_id,
+      state: prismaPayroll.state,
+      current_stage_cd: prismaPayroll.state,
+      status: prismaPayroll.state,
+      is_approved: prismaPayroll.state === 'RnRAwardApproved' || prismaPayroll.state === 'Approved',
+      has_award_no: Boolean(prismaPayroll.rr_award_no),
+      award_no: prismaPayroll.rr_award_no,
+      rr_award_no: prismaPayroll.rr_award_no,
+      total_award: Number(prismaPayroll.total_award || 0),
+      total_award_amount: Number(prismaPayroll.total_award || 0),
+      family_count: Number(prismaPayroll.family_count || 0),
+      acq_mode_id: prismaPayroll.acq_mode_id ? Number(prismaPayroll.acq_mode_id) : (isRfctlarr ? ACQ_MODE_ID.RFCTLARR : 0),
+      is_rfctlarr_mode: isRfctlarr,
+      ...metaObj,
+    }
+  }
+}

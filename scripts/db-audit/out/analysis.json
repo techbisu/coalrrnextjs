@@ -1,0 +1,1354 @@
+{
+  "A_mismatches": [
+    {
+      "kind": "TABLE_WITHOUT_MODEL",
+      "target": "public._prisma_migrations",
+      "rows": 0,
+      "fk_parents": 0,
+      "severity": "HIGH"
+    },
+    {
+      "kind": "NULLABILITY_MISMATCH",
+      "target": "master.mine.adjacent_mine_ids",
+      "model": "adjacent_mine_ids (nullable=false)",
+      "db": "is_nullable=YES",
+      "severity": "MEDIUM"
+    },
+    {
+      "kind": "NULLABILITY_MISMATCH",
+      "target": "public.compensation_payroll_line.valuation_cert_file_ids",
+      "model": "valuation_cert_file_ids (nullable=false)",
+      "db": "is_nullable=YES",
+      "severity": "MEDIUM"
+    },
+    {
+      "kind": "NULLABILITY_MISMATCH",
+      "target": "master.external_exchange_type.reminder_days",
+      "model": "reminder_days (nullable=false)",
+      "db": "is_nullable=YES",
+      "severity": "MEDIUM"
+    },
+    {
+      "kind": "NULLABILITY_MISMATCH",
+      "target": "rnr.payroll_line.valuation_cert_file_ids",
+      "model": "valuation_cert_file_ids (nullable=false)",
+      "db": "is_nullable=YES",
+      "severity": "MEDIUM"
+    }
+  ],
+  "B_deprecated": [
+    {
+      "kind": "LEGACY_TWIN_PAIR",
+      "target": "public.form_i_claim <-> claims.form_i_claim",
+      "legacy": {
+        "rows": 0,
+        "code_refs": 9,
+        "seeds": 5
+      },
+      "modern": {
+        "rows": 0,
+        "code_refs": 0,
+        "seeds": 0
+      },
+      "fk_parents_legacy": 2,
+      "fk_parents_modern": 0
+    },
+    {
+      "kind": "LEGACY_TWIN_PAIR",
+      "target": "public.grievance <-> claims.grievance",
+      "legacy": {
+        "rows": 0,
+        "code_refs": 2,
+        "seeds": 2
+      },
+      "modern": {
+        "rows": 0,
+        "code_refs": 0,
+        "seeds": 0
+      },
+      "fk_parents_legacy": 0,
+      "fk_parents_modern": 0
+    },
+    {
+      "kind": "LEGACY_WITHOUT_TWIN",
+      "target": "public.compensation_payroll",
+      "note": "module twin missing in DB"
+    },
+    {
+      "kind": "LEGACY_WITHOUT_TWIN",
+      "target": "public.compensation_payroll_line",
+      "note": "module twin missing in DB"
+    },
+    {
+      "kind": "LEGACY_TWIN_PAIR",
+      "target": "public.nominee_pool <-> employment.nominee_pool",
+      "legacy": {
+        "rows": 0,
+        "code_refs": 6,
+        "seeds": 3
+      },
+      "modern": {
+        "rows": 0,
+        "code_refs": 4,
+        "seeds": 0
+      },
+      "fk_parents_legacy": 2,
+      "fk_parents_modern": 1
+    },
+    {
+      "kind": "LEGACY_TWIN_PAIR",
+      "target": "public.nominee_pool_contribution <-> employment.nominee_pool_contribution",
+      "legacy": {
+        "rows": 0,
+        "code_refs": 3,
+        "seeds": 1
+      },
+      "modern": {
+        "rows": 0,
+        "code_refs": 2,
+        "seeds": 0
+      },
+      "fk_parents_legacy": 0,
+      "fk_parents_modern": 0
+    },
+    {
+      "kind": "LEGACY_WITHOUT_TWIN",
+      "target": "public.employment_application",
+      "note": "module twin missing in DB"
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "master.mine_master",
+      "code_refs": 10,
+      "used_by_function": true,
+      "refs": [
+        "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+        "prisma/migrations/20260715110001_create_master/migration.sql",
+        "prisma/migration_utf8.sql",
+        "db/dump-coalrrnextjs-202608121110.sql",
+        "db/dump-coalrrnextjs-202608141021.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "master.project_quota_status",
+      "code_refs": 4,
+      "used_by_function": false,
+      "refs": [
+        "db/dump-coalrrnextjs-202609081446.sql",
+        "db/migrations/M51_unfiled_ddl_consolidation.sql",
+        "scripts/db-audit/extract-ddl.ts",
+        "scripts/db-audit/out/unfiled-ddl.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "paf.asset",
+      "code_refs": 44,
+      "used_by_function": true,
+      "refs": [
+        "src/app/api/rnr-payrolls/route.ts",
+        "src/app/api/workflow/transition/route.ts",
+        "src/application/use-cases/paf/GeneratePafCardUseCase.ts",
+        "src/application/use-cases/paf/LockPafCensusUseCase.ts",
+        "src/application/use-cases/paf/RemovePafAssetUseCase.ts"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "paf.card",
+      "code_refs": 115,
+      "used_by_function": false,
+      "refs": [
+        "src/app/(dashboard)/admin/master-data/page.tsx",
+        "src/app/(dashboard)/admin/page.tsx",
+        "src/app/(dashboard)/admin/settings/SettingsView.tsx",
+        "src/app/(dashboard)/admin/users/UserManagementView.tsx",
+        "src/app/(dashboard)/loading.tsx"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "paf.family",
+      "code_refs": 58,
+      "used_by_function": true,
+      "refs": [
+        "src/app/api/paf/family/route.ts",
+        "src/app/api/paf/family/[id]/assets/route.ts",
+        "src/app/api/paf/family/[id]/assets/[assetId]/route.ts",
+        "src/app/api/paf/family/[id]/lock/route.ts",
+        "src/app/api/paf/family/[id]/members/route.ts"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "paf.family_member",
+      "code_refs": 4,
+      "used_by_function": false,
+      "refs": [
+        "db/migrations/M46_paf_phase1_remediation.sql",
+        "db/migrations/M51_unfiled_ddl_consolidation.sql",
+        "scripts/db-audit/extract-ddl.ts",
+        "scripts/db-audit/out/unfiled-ddl.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "paf.id_sequence",
+      "code_refs": 4,
+      "used_by_function": false,
+      "refs": [
+        "db/migrations/M46_paf_phase1_remediation.sql",
+        "db/migrations/M51_unfiled_ddl_consolidation.sql",
+        "scripts/db-audit/extract-ddl.ts",
+        "scripts/db-audit/out/unfiled-ddl.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "payroll.compensation",
+      "code_refs": 55,
+      "used_by_function": true,
+      "refs": [
+        "src/app/api/files/entity/[entityType]/[entityId]/route.ts",
+        "src/app/api/files/entity/[entityType]/[entityId]/[attachmentId]/route.ts",
+        "src/app/api/files/[fileId]/tags/route.ts",
+        "src/app/api/payrolls/route.ts",
+        "src/app/layout.tsx"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "payroll.compensation_line",
+      "code_refs": 5,
+      "used_by_function": false,
+      "refs": [
+        "db/migrations/M35_land_compensation_payroll.sql",
+        "db/migrations/M38_disbursement_permanent_ledger.sql",
+        "db/migrations/M51_unfiled_ddl_consolidation.sql",
+        "scripts/db-audit/extract-ddl.ts",
+        "scripts/db-audit/out/unfiled-ddl.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "public.form_d_ledger_entry",
+      "code_refs": 13,
+      "used_by_function": false,
+      "refs": [
+        "src/infrastructure/persistence/repositories/PrismaLedgerEntryRepository.ts",
+        "src/modules/ledger/interfaces/ILedgerEntryRepository.ts",
+        "prisma/migrations/20260715110025_create_form_d_ledger_entry/migration.sql",
+        "prisma/migrations/20260715110056_add_foreign_keys/migration.sql",
+        "db/dump-coalrrnextjs-202608121110.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "public.rnr_asset_payroll",
+      "code_refs": 18,
+      "used_by_function": false,
+      "refs": [
+        "src/core/config/module-codes.config.ts",
+        "src/core/flags/adapters/RnrPayrollFactAdapter.ts",
+        "src/modules/rnr-payrolls/services/RnrPayrollChecklistResolver.ts",
+        "prisma/migrations/20260715110044_create_rnr_asset_payroll/migration.sql",
+        "prisma/migrations/20260715110056_add_foreign_keys/migration.sql"
+      ]
+    },
+    {
+      "kind": "VIEW_IN_USE",
+      "target": "public.rnr_asset_payroll_line",
+      "code_refs": 12,
+      "used_by_function": false,
+      "refs": [
+        "prisma/migrations/20260715110045_create_rnr_asset_payroll_line/migration.sql",
+        "prisma/migrations/20260715110056_add_foreign_keys/migration.sql",
+        "db/dump-coalrrnextjs-202608121110.sql",
+        "db/dump-coalrrnextjs-202608141021.sql",
+        "db/dump-coalrrnextjs-202608211255.sql"
+      ]
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "disbursement.check_convergence",
+      "legacy_table": "public.form_i_claim"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "disbursement.check_convergence",
+      "legacy_table": "public.compensation_payroll"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "payroll.get_eligible_shares",
+      "legacy_table": "public.form_i_claim"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "payroll.get_eligible_shares",
+      "legacy_table": "public.compensation_payroll"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "payroll.get_eligible_shares",
+      "legacy_table": "public.compensation_payroll_line"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "possession.check_unlock_gate",
+      "legacy_table": "public.form_i_claim"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "possession.check_unlock_gate",
+      "legacy_table": "public.grievance"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "possession.check_unlock_gate",
+      "legacy_table": "public.compensation_payroll"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "public.get_eligible_shares",
+      "legacy_table": "public.form_i_claim"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "public.get_eligible_shares",
+      "legacy_table": "public.compensation_payroll"
+    },
+    {
+      "kind": "FUNCTION_REFERENCES_LEGACY_TABLE",
+      "target": "public.get_eligible_shares",
+      "legacy_table": "public.compensation_payroll_line"
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/compensation_payroll.seed.ts",
+      "phantom_models": [
+        "project"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/employment_application.seed.ts",
+      "phantom_models": [
+        "project"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/land_schedule.seed.ts",
+      "phantom_models": [
+        "project"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/project.seed.ts",
+      "phantom_models": [
+        "project"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/proj_aprv.seed.ts",
+      "phantom_models": [
+        "projAprv"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/proj_aprv_location.seed.ts",
+      "phantom_models": [
+        "projAprvLocation"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/rnr_asset_payroll.seed.ts",
+      "phantom_models": [
+        "project"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "SEED_ISSUE",
+      "target": "prisma/seed/tenant.seed.ts",
+      "phantom_models": [
+        "tenant"
+      ],
+      "imported_in_seed_index": true
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M32",
+      "files": [
+        "M32_FINAL_m2_land_acquisition.sql",
+        "M32_fix_legacy_phase_codes.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M35",
+      "files": [
+        "M35_1_possession_form_traceability.sql",
+        "M35_land_compensation_payroll.sql",
+        "M35_physical_possession.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M38",
+      "files": [
+        "M38_disbursement_permanent_ledger.sql",
+        "M38_payroll_sql_function_fixes.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M40",
+      "files": [
+        "M40_employment_verification_m10.sql",
+        "M40_hash_chain_scoping_and_trigger_fix.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M42",
+      "files": [
+        "M42_compensation_payroll_m4_remediation.sql",
+        "M42_master_org_hierarchy_fks.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M43",
+      "files": [
+        "M43_fix_audit_by_columns.sql",
+        "M43_possession_workflow_transitions.sql"
+      ]
+    },
+    {
+      "kind": "MIGRATION_NUMBER_COLLISION",
+      "target": "M44",
+      "files": [
+        "M44_dead_table_cleanup.sql",
+        "M44_disbursement_p0_remediation.sql"
+      ]
+    }
+  ],
+  "C_bypasses": [
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/app/api/master-data/lookup/[table]/route.ts",
+      "line": 96,
+      "accessed": "<dynamic: modelName>",
+      "verdict": "dynamic-dispatch",
+      "snippet": "records = await (db as any)[modelName].findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/app/api/master-data/lookup/[table]/route.ts",
+      "line": 103,
+      "accessed": "<dynamic: modelName>",
+      "verdict": "dynamic-dispatch",
+      "snippet": "records = await (db as any)[modelName].findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/application/use-cases/employment/CheckNominationEligibilityUseCase.ts",
+      "line": 70,
+      "accessed": "form_i_claim_plot",
+      "verdict": "valid-but-untyped",
+      "snippet": "const monetaryPlot = await (db as any).form_i_claim_plot?.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/application/use-cases/employment/InternalNominateUseCase.ts",
+      "line": 21,
+      "accessed": "form_i_claim_plot",
+      "verdict": "valid-but-untyped",
+      "snippet": "const sharePlot = await (db as any).form_i_claim_plot?.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/application/use-cases/employment/SubmitFormAUseCase.ts",
+      "line": 20,
+      "accessed": "form_i_claim_plot",
+      "verdict": "valid-but-untyped",
+      "snippet": "const sharePlot = await (db as any).form_i_claim_plot?.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/audit/extensions/PrismaAuditExtension.ts",
+      "line": 127,
+      "accessed": "<dynamic: prismaModel>",
+      "verdict": "dynamic-dispatch",
+      "snippet": "if (db && (db as any)[prismaModel]) {"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/audit/extensions/PrismaAuditExtension.ts",
+      "line": 128,
+      "accessed": "<dynamic: prismaModel>",
+      "verdict": "dynamic-dispatch",
+      "snippet": "oldData = await (db as any)[prismaModel].findUnique({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/config/cache/ConfigCacheService.ts",
+      "line": 51,
+      "accessed": "checklist_requirement_rule",
+      "verdict": "valid-but-untyped",
+      "snippet": "return (db as any).checklist_requirement_rule.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/config/cache/ConfigCacheService.ts",
+      "line": 67,
+      "accessed": "checklist_requirement_rule",
+      "verdict": "valid-but-untyped",
+      "snippet": "const rows = await (db as any).checklist_requirement_rule.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/flags/adapters/AcqLandScheduleFactAdapter.ts",
+      "line": 30,
+      "accessed": "checklist_entity_context",
+      "verdict": "valid-but-untyped",
+      "snippet": "const entityContext = await (db as any).checklist_entity_context"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/jobs/handlers/createReviewTasks.job.ts",
+      "line": 31,
+      "accessed": "workflow_review_task",
+      "verdict": "valid-but-untyped",
+      "snippet": "await (db as any).workflow_review_task.createMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/jobs/handlers/syncChecklistContext.job.ts",
+      "line": 196,
+      "accessed": "entity_flag",
+      "verdict": "valid-but-untyped",
+      "snippet": "const flags = await (db as any).entity_flag?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/jobs/handlers/syncChecklistContext.job.ts",
+      "line": 267,
+      "accessed": "entity_flag",
+      "verdict": "valid-but-untyped",
+      "snippet": "await (db as any).entity_flag.upsert({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/proposal/checklist/ProposalChecklistResolver.ts",
+      "line": 35,
+      "accessed": "checklist_entity_context",
+      "verdict": "valid-but-untyped",
+      "snippet": "const entityContext = await (db as any).checklist_entity_context?.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/resolvers/WorkflowTargetResolverRegistry.ts",
+      "line": 61,
+      "accessed": "manual_milestone",
+      "verdict": "valid-but-untyped",
+      "snippet": "? (db as any).manual_milestone?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/resolvers/WorkflowTargetResolverRegistry.ts",
+      "line": 66,
+      "accessed": "checklist_submission",
+      "verdict": "valid-but-untyped",
+      "snippet": "? (db as any).checklist_submission?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/resolvers/WorkflowTargetResolverRegistry.ts",
+      "line": 71,
+      "accessed": "document_instance",
+      "verdict": "valid-but-untyped",
+      "snippet": "? (db as any).document_instance?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/resolvers/WorkflowTargetResolverRegistry.ts",
+      "line": 76,
+      "accessed": "workflow_action_history",
+      "verdict": "valid-but-untyped",
+      "snippet": "? (db as any).workflow_action_history?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/AssignmentService.ts",
+      "line": 158,
+      "accessed": "workflow_task",
+      "verdict": "valid-but-untyped",
+      "snippet": "const tasks = await (db as any).workflow_task.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/ManualMilestoneService.ts",
+      "line": 86,
+      "accessed": "manual_milestone",
+      "verdict": "valid-but-untyped",
+      "snippet": "const milestone = await (db as any).manual_milestone.create({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/ManualMilestoneService.ts",
+      "line": 161,
+      "accessed": "manual_milestone",
+      "verdict": "valid-but-untyped",
+      "snippet": "const records = await (db as any).manual_milestone.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/ProcessInstanceService.ts",
+      "line": 33,
+      "accessed": "process_definition",
+      "verdict": "valid-but-untyped",
+      "snippet": "const definition = await (db as any).process_definition.findUnique({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 74,
+      "accessed": "process_step_tracking",
+      "verdict": "valid-but-untyped",
+      "snippet": "const record = await (db as any).process_step_tracking.upsert({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 113,
+      "accessed": "process_step_tracking",
+      "verdict": "valid-but-untyped",
+      "snippet": "const updated = await (db as any).process_step_tracking.update({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 132,
+      "accessed": "process_step_tracking",
+      "verdict": "valid-but-untyped",
+      "snippet": "const pendingCount = await (db as any).process_step_tracking.count({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 145,
+      "accessed": "outbox_events",
+      "verdict": "valid-but-untyped",
+      "snippet": "await (db as any).outbox_events.create({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 186,
+      "accessed": "process_step_tracking",
+      "verdict": "valid-but-untyped",
+      "snippet": "const steps = await (db as any).process_step_tracking.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/StepTrackingService.ts",
+      "line": 220,
+      "accessed": "process_step_tracking",
+      "verdict": "valid-but-untyped",
+      "snippet": "const pendingCount = await (db as any).process_step_tracking.count({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowActionHistoryService.ts",
+      "line": 61,
+      "accessed": "file_attachment",
+      "verdict": "valid-but-untyped",
+      "snippet": "await (db as any).file_attachment.upsert({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowActionHistoryService.ts",
+      "line": 96,
+      "accessed": "workflow_action_history",
+      "verdict": "valid-but-untyped",
+      "snippet": "const historyRecords = await (db as any).workflow_action_history.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowActionHistoryService.ts",
+      "line": 113,
+      "accessed": "file_attachment",
+      "verdict": "valid-but-untyped",
+      "snippet": "const attachments = await (db as any).file_attachment.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowTaskService.ts",
+      "line": 19,
+      "accessed": "workflow_task",
+      "verdict": "valid-but-untyped",
+      "snippet": "const task = await (db as any).workflow_task.create({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowTaskService.ts",
+      "line": 42,
+      "accessed": "workflow_task",
+      "verdict": "valid-but-untyped",
+      "snippet": "const updated = await (db as any).workflow_task.update({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/core/workflow/services/WorkflowTaskService.ts",
+      "line": 59,
+      "accessed": "workflow_task",
+      "verdict": "valid-but-untyped",
+      "snippet": "const tasks = await (db as any).workflow_task.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/infrastructure/di/modules/proposal.di.ts",
+      "line": 89,
+      "accessed": "compensation_payroll",
+      "verdict": "valid-but-untyped",
+      "snippet": "const payroll = await (db as any).compensation_payroll?.findUnique({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 489,
+      "accessed": "entity_flag",
+      "verdict": "valid-but-untyped",
+      "snippet": "const flags = await (db as any).entity_flag?.findMany({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/modules/document-engine/application/DocumentVersionService.ts",
+      "line": 21,
+      "accessed": "document_version",
+      "verdict": "PHANTOM",
+      "snippet": "const lastVersion = await (db as any).document_version.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/modules/document-engine/application/DocumentVersionService.ts",
+      "line": 30,
+      "accessed": "document_version",
+      "verdict": "PHANTOM",
+      "snippet": "await (db as any).document_version.update({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/modules/document-engine/application/DocumentVersionService.ts",
+      "line": 40,
+      "accessed": "document_version",
+      "verdict": "PHANTOM",
+      "snippet": "const version = await (db as any).document_version.create({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/modules/document-engine/application/DocumentVersionService.ts",
+      "line": 66,
+      "accessed": "document_version",
+      "verdict": "PHANTOM",
+      "snippet": "const version = await (db as any).document_version.findFirst({"
+    },
+    {
+      "kind": "DB_AS_ANY",
+      "file": "src/modules/paf/services/SatelliteFreezeDiffService.ts",
+      "line": 43,
+      "accessed": "satellite_freeze",
+      "verdict": "valid-but-untyped",
+      "snippet": "const record = await (db as any).satellite_freeze.findFirst({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/app/actions/notification.actions.ts",
+      "line": 55,
+      "model": "user",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id"
+      ],
+      "phantom_columns": [
+        "where"
+      ],
+      "snippet": "// Let's just update based on string or Int. Let's cast to whatever `db.user.update` accepts."
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/app/actions/notification.actions.ts",
+      "line": 61,
+      "model": "user",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id"
+      ],
+      "phantom_columns": [
+        "where"
+      ],
+      "snippet": "await db.user.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/app/api/document-engine/review/route.ts",
+      "line": 81,
+      "model": "document_instance",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id",
+        "data",
+        "review_data_json"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "await tx.document_instance.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/app/api/employment/apply/route.ts",
+      "line": 51,
+      "model": "employment_application",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "nominee_pool_id",
+        "form_ix_balance_acres"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const application = await db.employment_application.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/app/api/nominate/route.ts",
+      "line": 65,
+      "model": "nominee_pool_contribution",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "id",
+        "pool_id",
+        "form_i_claim_id",
+        "share_acres",
+        "updt_ts"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const contrib = await tx.nominee_pool_contribution.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/core/jobs/handlers/generateDocument.job.ts",
+      "line": 47,
+      "model": "document_instance",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id",
+        "data",
+        "status"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "await db.document_instance.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 465,
+      "model": "plot_schedule_land_type",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "schedule_id",
+        "landt_id",
+        "sub_landt_id",
+        "area",
+        "area_to_acquire",
+        "use_purpose"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "await tx.plot_schedule_land_type.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 807,
+      "model": "plot_schedule_land_type",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "schedule_id",
+        "landt_id",
+        "sub_landt_id",
+        "area"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "await tx.plot_schedule_land_type.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 858,
+      "model": "plot_schedule_land_type",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "schedule_id",
+        "landt_id",
+        "sub_landt_id",
+        "area"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "await tx.plot_schedule_land_type.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 526,
+      "model": "paf_asset",
+      "model_exists": true,
+      "casted_columns": [],
+      "snippet": "await tx.paf_asset.upsert({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts",
+      "line": 158,
+      "model": "compensation_payroll",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "data",
+        "multiplication_factor",
+        "multiplication_factor",
+        "total_award",
+        "is_s14_agreed"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const updated = await db.compensation_payroll.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts",
+      "line": 260,
+      "model": "compensation_payroll",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "data",
+        "landowner_count",
+        "total_award",
+        "multiplication_factor",
+        "total_award",
+        "is_s14_agreed"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const updated = await db.compensation_payroll.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts",
+      "line": 281,
+      "model": "compensation_payroll",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "data",
+        "multiplication_factor",
+        "total_award",
+        "is_s14_agreed"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const updated = await db.compensation_payroll.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPossessionRepository.ts",
+      "line": 205,
+      "model": "record",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "possession_id",
+        "proposal_id",
+        "schedule_ids",
+        "claim_id",
+        "gps_trace"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const created = await db.record.create({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/infrastructure/persistence/repositories/PrismaPossessionRepository.ts",
+      "line": 248,
+      "model": "record",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "possession_id",
+        "data",
+        "geofence_valid",
+        "status",
+        "gps_trace"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const updated = await db.record.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/roles/infrastructure/persistence/PrismaAdminRoleRepository.ts",
+      "line": 59,
+      "model": "role",
+      "model_exists": true,
+      "casted_columns": [
+        "data"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const dbRole = await db.role.create({ data: role.toPersistence() as any })"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/roles/infrastructure/persistence/PrismaAdminRoleRepository.ts",
+      "line": 64,
+      "model": "role",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id",
+        "data"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const dbRole = await db.role.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/roles/infrastructure/persistence/PrismaAdminRoleRepository.ts",
+      "line": 72,
+      "model": "permission",
+      "model_exists": true,
+      "casted_columns": [
+        "data"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const dbPerm = await db.permission.create({ data: permission.toPersistence() as any })"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/roles/infrastructure/persistence/PrismaAdminRoleRepository.ts",
+      "line": 81,
+      "model": "permission",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id",
+        "data"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const dbPerm = await db.permission.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/users/infrastructure/persistence/PrismaAdminUserRepository.ts",
+      "line": 152,
+      "model": "user",
+      "model_exists": true,
+      "casted_columns": [
+        "data"
+      ],
+      "phantom_columns": [
+        "data"
+      ],
+      "snippet": "const dbUser = await db.user.create({ data: persistenceData as any })"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/admin/users/infrastructure/persistence/PrismaAdminUserRepository.ts",
+      "line": 158,
+      "model": "user",
+      "model_exists": true,
+      "casted_columns": [
+        "where",
+        "id",
+        "data"
+      ],
+      "phantom_columns": [
+        "where",
+        "data"
+      ],
+      "snippet": "const dbUser = await db.user.update({"
+    },
+    {
+      "kind": "AS_ANY_ON_PRISMA_WRITE",
+      "file": "src/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository.ts",
+      "line": 58,
+      "model": "document_instance",
+      "model_exists": true,
+      "casted_columns": [
+        "data",
+        "id",
+        "data"
+      ],
+      "phantom_columns": [
+        "data",
+        "data"
+      ],
+      "snippet": "return db.document_instance.create({"
+    },
+    {
+      "kind": "RAW_SQL_UNQUALIFIED_TABLE",
+      "file": "src/app/api/workflow/transition/route.ts",
+      "line": 217,
+      "ambiguous_tables": [
+        "state"
+      ]
+    },
+    {
+      "kind": "WRONG_CASE_ACCESSOR",
+      "model": "Project",
+      "count": 22,
+      "samples": [
+        "src/app/api/employment/apply/route.ts:44",
+        "src/app/api/employment/route.ts:23",
+        "src/app/api/employment/[id]/route.ts:57"
+      ]
+    },
+    {
+      "kind": "WRONG_CASE_ACCESSOR",
+      "model": "Tenant",
+      "count": 2,
+      "samples": [
+        "src/modules/admin/users/presentation/actions.ts:16",
+        "prisma/seed/tenant.seed.ts:15"
+      ]
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/core/checklist/interfaces/IChecklistRepository.ts",
+      "line": 5,
+      "param": "data",
+      "snippet": "upsertSubmission(data: any): Promise<any>;"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/core/master-lookup/infrastructure/PrismaMasterLookupRepository.ts",
+      "line": 40,
+      "param": "record",
+      "snippet": "return records.map((record: any) => ({"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/core/master-lookup/infrastructure/PrismaMasterLookupRepository.ts",
+      "line": 83,
+      "param": "record",
+      "snippet": "return records.map((record: any) => ({"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaClaimRepository.ts",
+      "line": 25,
+      "param": "data",
+      "snippet": "async create(data: any): Promise<any> {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaClaimRepository.ts",
+      "line": 31,
+      "param": "data",
+      "snippet": "async update(id: string, data: any): Promise<any> {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 35,
+      "param": "row",
+      "snippet": "function rowToFamilyDetail(row: any, assets: any[], members: any[]): PafFamilyDetail {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 71,
+      "param": "row",
+      "snippet": "function rowToAsset(row: any): PafAssetRow {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 93,
+      "param": "row",
+      "snippet": "function rowToMember(row: any): PafMemberRow {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/infrastructure/persistence/repositories/PrismaPossessionRepository.ts",
+      "line": 343,
+      "param": "payload",
+      "snippet": "payload: any;"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/admin/master-data/domain/IGenericMasterRepository.ts",
+      "line": 6,
+      "param": "data",
+      "snippet": "create(modelName: string, data: any): Promise<Result<any>>"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/admin/master-data/domain/IGenericMasterRepository.ts",
+      "line": 7,
+      "param": "data",
+      "snippet": "update(modelName: string, pkField: string, id: any, data: any): Promise<Result<any>>"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/admin/master-data/infrastructure/persistence/PrismaGenericMasterRepository.ts",
+      "line": 28,
+      "param": "data",
+      "snippet": "async create(modelName: string, data: any): Promise<Result<any>> {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/admin/master-data/infrastructure/persistence/PrismaGenericMasterRepository.ts",
+      "line": 38,
+      "param": "data",
+      "snippet": "async update(modelName: string, pkField: string, id: any, data: any): Promise<Result<any>> {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/admin/users/infrastructure/persistence/PrismaAdminUserRepository.ts",
+      "line": 6,
+      "param": "record",
+      "snippet": "private mapToDomain(record: any): AdminUser {"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/audit-log/domain/repositories/IAuditLogRepository.ts",
+      "line": 12,
+      "param": "data",
+      "snippet": "data: any[];"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/land-acquisition/interfaces/IClaimRepository.ts",
+      "line": 5,
+      "param": "data",
+      "snippet": "create(data: any): Promise<any>"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/land-acquisition/interfaces/IClaimRepository.ts",
+      "line": 6,
+      "param": "data",
+      "snippet": "update(id: string, data: any): Promise<any>"
+    },
+    {
+      "kind": "UNTYPED_REPO_PARAM",
+      "file": "src/modules/possession/interfaces/IPossessionRepository.ts",
+      "line": 80,
+      "param": "payload",
+      "snippet": "payload: any;"
+    }
+  ],
+  "D_fk_gaps": [
+    {
+      "kind": "DESIGN_FK_COLUMN_MISSING",
+      "table": "public.nominee_pool_contribution",
+      "column": "share_reg_id"
+    },
+    {
+      "kind": "DESIGN_CROSS_SCHEMA_FK_CHECK",
+      "from": "employment.nominee_pool_contribution.share_reg_id",
+      "to": "claims.share_register.share_reg_id",
+      "db_fk_exists": true,
+      "column_exists": true,
+      "target_exists": true
+    },
+    {
+      "kind": "DESIGN_CROSS_SCHEMA_FK_CHECK",
+      "from": "employment.nominee_pool.owner_id",
+      "to": "master.land_owner.owner_id",
+      "db_fk_exists": false,
+      "column_exists": true,
+      "target_exists": true
+    },
+    {
+      "kind": "DESIGN_CROSS_SCHEMA_FK_CHECK",
+      "from": "disbursement.order_line.share_reg_id",
+      "to": "claims.share_register.share_reg_id",
+      "db_fk_exists": false,
+      "column_exists": true,
+      "target_exists": true
+    },
+    {
+      "kind": "DESIGN_CROSS_SCHEMA_FK_CHECK",
+      "from": "paf.paf_family.owner_id",
+      "to": "master.land_owner.owner_id",
+      "db_fk_exists": true,
+      "column_exists": true,
+      "target_exists": true
+    },
+    {
+      "kind": "DESIGN_CROSS_SCHEMA_FK_CHECK",
+      "from": "public.nominee_pool_contribution.share_reg_id",
+      "to": "claims.share_register.share_reg_id",
+      "db_fk_exists": false,
+      "column_exists": false,
+      "target_exists": true
+    }
+  ]
+}

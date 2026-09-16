@@ -76,6 +76,9 @@ export interface WorkflowActionCommandCenterProps {
   entityType?: string
   transition: EnhancedTransitionPayload | null
   onCompleted?: () => void
+  suggestedRecipient?: { role?: string; reason?: string; count: number } | null
+  fromUser?: { id: number; name: string; role?: string; taskCount: number; completedCount: number } | null
+  waitingTasks?: Array<{ id: string; label: string; requiredRole?: string; classification: string }>
 }
 
 export function WorkflowActionCommandCenter({
@@ -86,7 +89,11 @@ export function WorkflowActionCommandCenter({
   entityType,
   transition,
   onCompleted,
+  suggestedRecipient,
+  fromUser,
+  waitingTasks,
 }: WorkflowActionCommandCenterProps) {
+  const suggestedRole = suggestedRecipient?.role
   const queryClient = useQueryClient()
   const [areaCd, setAreaCd] = React.useState<string | undefined>()
   const [targetMines, setTargetMines] = React.useState<string[]>([])
@@ -111,7 +118,7 @@ export function WorkflowActionCommandCenter({
     if (open) {
       setAreaCd(undefined)
       setTargetMines([])
-      setTargetRole(transition?.destination?.targetRole || undefined)
+      setTargetRole(suggestedRole || transition?.destination?.targetRole || undefined)
       setTargetUserId(undefined)
       setComments('')
       setFile(null)
@@ -249,7 +256,7 @@ export function WorkflowActionCommandCenter({
               {transition.label || transition.name}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Transitioning proposal from{' '}
+              {fromUser ? fromUser.name + ' (' + (fromUser.role?.replace(/_/g, ' ') || 'User') + ') is forwarding from' : 'Transitioning proposal from'}{' '}
               <span className="font-semibold text-foreground">{transition.fromState || 'Current State'}</span> to{' '}
               <span className="font-semibold text-foreground">{transition.destination?.state || transition.toState || transition.to}</span>.
             </DialogDescription>
@@ -279,6 +286,39 @@ export function WorkflowActionCommandCenter({
               </div>
             )}
 
+            {/* From → To User Banner */}
+            {fromUser && (
+              <div className="rounded-lg bg-sky-50 border border-sky-200 dark:bg-sky-950/30 dark:border-sky-900 p-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 dark:text-sky-200">
+                  <Send className="h-3.5 w-3.5 text-sky-600" />
+                  <span>Forwarding from you</span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 rounded-md px-2.5 py-1.5 border border-sky-200 dark:border-sky-800">
+                    <span className="font-semibold text-foreground">{fromUser.name}</span>
+                    <span className="text-muted-foreground">({fromUser.role?.replace(/_/g, ' ') || 'User'})</span>
+                    <Badge variant="secondary" className="text-[9px] ml-1">{fromUser.completedCount} done</Badge>
+                  </div>
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                  <div className="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-md px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800">
+                    {suggestedRecipient ? (
+                      <>
+                        <span className="font-semibold text-emerald-800 dark:text-emerald-200">{suggestedRecipient.role?.replace(/_/g, ' ') || 'Next User'}</span>
+                        <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-300">{suggestedRecipient.count} task{suggestedRecipient.count !== 1 ? 's' : ''}</Badge>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground italic">Select recipient below</span>
+                    )}
+                  </div>
+                </div>
+                {suggestedRecipient?.reason && (
+                  <p className="text-[10px] text-sky-700 dark:text-sky-300 italic">
+                    Suggested: {suggestedRecipient.reason}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Scope-Aware Cascading Destination Selector */}
             {isRecipientRequired && (
               <div className="space-y-3 p-3 rounded-lg bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
@@ -299,18 +339,27 @@ export function WorkflowActionCommandCenter({
                         }}
                         className="w-full h-9 rounded-md border border-input bg-white dark:bg-slate-950 px-3 py-1 text-xs shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
-                        <option value="">All Roles</option>
-                        <option value="Land Clerk">Land Clerk</option>
-                        <option value="Unit Surveyor">Unit Surveyor</option>
-                        <option value="Colliery Manager">Colliery Manager</option>
-                        <option value="Project Agent">Project Agent</option>
-                        <option value="Area Land Officer">Area Land Officer</option>
-                        <option value="Area General Manager">Area General Manager</option>
-                        <option value="Area Land Cell Member">Area Land Cell Member</option>
-                        <option value="GM Planning">GM Planning</option>
-                        <option value="GM Safety">GM Safety</option>
-                        <option value="GM Finance">GM Finance</option>
-                        <option value="GM LRE">GM LRE</option>
+                        <option value="">{suggestedRole ? "Pre-selected: " + suggestedRole.replace(/_/g, " ") : "Select Target Role..."}</option>
+                        {(waitingTasks || []).filter(w => w.classification === "WAITING_ON_ASSIGNEE").map((w) => (
+                          <option key={w.id} value={w.requiredRole || ""}>
+                            {(w.requiredRole || "").replace(/_/g, " ")} — {w.label}
+                          </option>
+                        ))}
+                        {(!waitingTasks || waitingTasks.length === 0) && (
+                          <>
+                            <option value="Land Clerk">Land Clerk</option>
+                            <option value="Unit Surveyor">Unit Surveyor</option>
+                            <option value="Colliery Manager">Colliery Manager</option>
+                            <option value="Project Agent">Project Agent</option>
+                            <option value="Area Land Officer">Area Land Officer</option>
+                            <option value="Area General Manager">Area General Manager</option>
+                            <option value="Area Land Cell Member">Area Land Cell Member</option>
+                            <option value="GM Planning">GM Planning</option>
+                            <option value="GM Safety">GM Safety</option>
+                            <option value="GM Finance">GM Finance</option>
+                            <option value="GM LRE">GM LRE</option>
+                          </>
+                        )}
                       </select>
                     </div>
 

@@ -1,19 +1,54 @@
 # modules/ledger Module
 
 ## Purpose
-This module is responsible for the modules/ledger layer of the application. It encapsulates logic, components, and services specific to this domain.
+This module encapsulates logic, components, and services specific to the permanent Form-D compensation ledger and financial ledger views.
+
+In Module 8 (Disbursement & Permanent Ledger), the primary read path reads from `disbursement.form_d_ledger` via `PrismaDisbursementRepository.findFormDLedgerEntries()` with a JOIN to `master.land_plot` for `plot_number`. Hash chain verification uses `verifyLedgerChain()` which validates per-proposal chains (M40).
+
+The legacy `PrismaLedgerEntryRepository` (reading from `public.form_d_ledger_entry`) is retained as a fallback and for the legacy append endpoint.
 
 ## File-by-file breakdown
 | File | Description |
 |------|-------------|
-| `modules/ledger/interfaces/ILedgerEntryRepository.ts` | Handles database operations for ILedgerEntry. |
+| `src/modules/disbursement/interfaces/IDisbursementRepository.ts` | Repository interface: disbursement orders, Form-D ledger, annuities, reversals, chain verification |
+| `src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts` | Primary implementation: reads from `disbursement.form_d_ledger`, JOINs `master.land_plot`, executes append-only cryptographic reversals |
+| `src/modules/disbursement/services/DisbursementSecurityService.ts` | Authenticated AES-256-GCM encryption/decryption for bank details |
+| `src/modules/ledger/interfaces/ILedgerEntryRepository.ts` | Legacy repository interface for backward compatibility |
+| `src/infrastructure/persistence/repositories/PrismaLedgerEntryRepository.ts` | Legacy Prisma repository (fallback path) |
+| `src/application/use-cases/disbursement/` | Core M8 use cases: `CreateDisbursementOrderUseCase`, `CheckConvergenceUseCase`, `ApproveDisbursementOrderUseCase`, `ExecuteDisbursementPaymentUseCase`, `TransformToTribunalUseCase`, `CreateAnnuityScheduleUseCase`, `ProcessMonthlyAnnuitiesUseCase`, `TransferAnnuitySuccessorUseCase`, `ReconcileDisbursementOrderUseCase`, `ReverseLedgerEntryUseCase` |
+| `src/application/use-cases/ledger/AppendLedgerEntryUseCase.ts` | Legacy append (writes to `public.form_d_ledger_entry`) |
+| `src/application/use-cases/ledger/ListLedgerEntriesUseCase.ts` | Legacy list (reads from `public.form_d_ledger_entry`) |
+
+## API Routes
+| Route | Method | Description |
+|-------|--------|-------------|
+| `/api/disbursement/orders` | `GET` / `POST` | List and create payment orders |
+| `/api/disbursement/orders/[id]/convergence` | `POST` | Execute per-payee convergence guard |
+| `/api/disbursement/orders/[id]/approve` | `POST` | Finance Manager dual-control approval (`FINANCE_APPROVED`) |
+| `/api/disbursement/orders/[id]/execute` | `POST` | Seal RTGS payment, unfreeze tribunal possession, run XOR burn |
+| `/api/disbursement/orders/[id]/transform-tribunal` | `POST` | Redirect disputed order to court deposit account |
+| `/api/disbursement/orders/[id]/decrypt-bank` | `POST` | Decrypt and view sensitive bank PII (audit logged) |
+| `/api/disbursement/orders/[id]/reconcile` | `POST` | Reconcile order against official bank scroll |
+| `/api/disbursement/orders/[id]/reverse` | `POST` | Append-only negative Form-D reversal (`REV:` prefix) |
+| `/api/disbursement/annuity` | `GET` / `POST` | List and create 360-month annuity schedules |
+| `/api/disbursement/annuity/sweep` | `POST` | Batch sweep due monthly installments |
+| `/api/disbursement/annuity/transfer` | `POST` | Transfer annuity to successor upon board resolution |
+| `/api/ledger` | `GET` | Paginated Form-D ledger from M8 schema (`?limit=N&offset=M`) |
+| `/api/ledger` | `POST` | Legacy append (compat) |
+| `/api/ledger/verify` | `GET` | Per-proposal hash chain verification |
 
 ## Key dependencies
 **Internal Modules:**
-- None
+- `src/modules/disbursement/` (primary domain logic)
+- `@/lib/db`
+- `src/core/jobs/JobDispatcherService` (background jobs & reactions)
 
 **External Packages:**
 - `@prisma/client`
+- `crypto` (hash chain verification, AES-256-GCM encryption)
 
 ## Entry points
-- No explicit entry points (Internal module).
+- `DisbursementWorkspaceView.tsx` (12-column consolidated workspace at `/disbursement`)
+- `PaymentLedgerView.tsx` (dedicated ledger inspection view at `/payment-ledger`)
+- `disbursement.di.ts` (primary DI container)
+- `finance.di.ts` (legacy fallback DI container)

@@ -60,6 +60,26 @@ export class GeneratedDocumentChecklistAdapter {
     userPermissions: string[] = [],
     currentStageCode: string = 'Drafting'
   ): Promise<{ status: ChecklistItemStatus; generatedDocInfo: GeneratedDocInfo; newlySubmitted: boolean }> {
+    return this.resolveStatusWithContext(
+      rule,
+      checkableType,
+      checkableId,
+      existingSubmission,
+      userPermissions,
+      currentStageCode,
+      undefined
+    )
+  }
+
+  async resolveStatusWithContext(
+    rule: any,
+    checkableType: string,
+    checkableId: string,
+    existingSubmission: any,
+    userPermissions: string[] = [],
+    currentStageCode: string = 'Drafting',
+    contextId?: string
+  ): Promise<{ status: ChecklistItemStatus; generatedDocInfo: GeneratedDocInfo; newlySubmitted: boolean }> {
     const templateCode =
       rule.input_schema?.template_code ||
       rule.input_schema?.templateCode ||
@@ -73,7 +93,7 @@ export class GeneratedDocumentChecklistAdapter {
       }
     }
 
-    const instance = await this.documentInstanceRepository.findLatestByTemplateAndApplication(templateCode, checkableId)
+    const instance = await this.documentInstanceRepository.findLatestByTemplateAndApplication(templateCode, checkableId, contextId)
 
     // 1. Resolve configured steps from rule.input_schema.completion_steps or fallback
     let configuredSteps: any[] = Array.isArray(rule.input_schema?.completion_steps)

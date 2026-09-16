@@ -49,12 +49,26 @@ export const AadhaarSchema = z
 // STEP 1 — Family Identification
 // ============================================================
 
+export const Step1PanSchema = z
+  .string({ message: 'validation.required' })
+  .trim()
+  .transform((s) => s.replace(/\s+/g, '').toUpperCase())
+  .refine(
+    (s) => s.includes('•') || s.includes('*') || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s),
+    { message: 'validation.pan_format_invalid' }
+  )
+  .refine(
+    (s) => s.includes('•') || s.includes('*') || s[3] === 'P',
+    { message: 'validation.pan_holder_type_must_be_individual' }
+  )
+
 export const Step1BaseSchema = z.object({
   family_head_name: z
     .string({ message: 'validation.required' })
     .min(2, { message: 'validation.min_length_2' })
     .max(120, { message: 'validation.max_length_120' }),
-  pan: PanSchema,
+  gender: z.enum(['M', 'F', 'O']).optional().nullable(),
+  pan: Step1PanSchema,
   aadhaar: AadhaarSchema,
   category: z.enum(PAF_CATEGORIES, { message: 'validation.required' }),
   category_description: z.preprocess((v) => (v === '' ? null : v), z.string().max(500).optional().nullable()),
@@ -67,6 +81,13 @@ export const Step1BaseSchema = z.object({
   has_disabled_member: z.boolean().default(false),
   income_source: z.preprocess((v) => (v === '' ? null : v), z.string().max(200).optional().nullable()),
   occupation: z.preprocess((v) => (v === '' ? null : v), z.string().max(200).optional().nullable()),
+  // Bank Account Subform
+  bank_name: z.preprocess((v) => (v === '' ? null : v), z.string().max(150).optional().nullable()),
+  account_number: z.preprocess((v) => (v === '' ? null : v), z.string().max(50).optional().nullable()),
+  ifsc_code: z.preprocess((v) => (v === '' ? null : v), z.string().max(11).optional().nullable()),
+  branch_name: z.preprocess((v) => (v === '' ? null : v), z.string().max(150).optional().nullable()),
+  account_type: z.enum(['SAVINGS', 'CURRENT']).default('SAVINGS').optional().nullable(),
+  verification_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
 })
 
 export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
@@ -96,12 +117,15 @@ export const FamilyMemberSchema = z.object({
   gender: z.enum(['M', 'F', 'O']).optional().nullable(),
   is_dependent: z.boolean().default(true),
   aadhaar: AadhaarSchema,
-  // Optional PAN for adults — stored as hash (server only)
+  // Optional PAN for adults — stored as hash (server only), children are exempt
   pan: z
     .string()
     .trim()
     .transform((s) => s.replace(/\s+/g, '').toUpperCase())
-    .refine((s) => s === '' || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s), { message: 'validation.pan_format_invalid' })
+    .refine(
+      (s) => s === '' || s.includes('•') || s.includes('*') || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s),
+      { message: 'validation.pan_format_invalid' }
+    )
     .optional()
     .nullable(),
 })
@@ -145,20 +169,20 @@ export const StructureAssetSchema = BaseAssetObjectSchema.extend({
   asset_class: z.literal('STRUCTURE'),
   dimensions: z
     .object({
-      length_ft: z.number().optional(),
-      width_ft: z.number().optional(),
-      plinth_area_sqft: z.number().optional(),
-      height_ft: z.number().optional(),
-      material: z.string().optional(),
-      wall_type: z.string().optional(),
-      roof_type: z.string().optional(),
+      length_ft: z.number().optional().nullable(),
+      width_ft: z.number().optional().nullable(),
+      plinth_area_sqft: z.number().optional().nullable(),
+      height_ft: z.number().optional().nullable(),
+      material: z.string().optional().nullable(),
+      wall_type: z.string().optional().nullable(),
+      roof_type: z.string().optional().nullable(),
     })
     .optional()
     .nullable(),
   geometry: z
     .object({
-      lat: z.number().min(-90).max(90),
-      lng: z.number().min(-180).max(180),
+      lat: z.number().min(-90).max(90).optional().nullable(),
+      lng: z.number().min(-180).max(180).optional().nullable(),
     })
     .optional()
     .nullable(),

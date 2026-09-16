@@ -6,6 +6,7 @@ import { Container } from '@/infrastructure/di/Container'
 import { authorizeModuleApi } from '@/core/authorization/middleware/authorize'
 import { z } from 'zod'
 import { ChecklistQuerySchema } from '@/core/validation/schemas/checklist.schema'
+import { normalizeModuleCode } from '@/core/config/module-codes.config'
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,7 +23,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid parameters', details: parseResult.error }, { status: 400 })
     }
 
-    const { moduleCode, checkableType, checkableId } = parseResult.data;
+    const { moduleCode: rawModuleCode, checkableType, checkableId } = parseResult.data;
+    const moduleCode = normalizeModuleCode(rawModuleCode);
 
     // 2. Mandatory Auth Check (Dynamic per Module)
     const auth = await authorizeModuleApi(moduleCode, 'view')

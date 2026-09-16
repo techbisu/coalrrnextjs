@@ -20,7 +20,23 @@ export async function GET() {
       }
     })
 
-    return ok(tasks)
+    const formatted = tasks.map((t) => ({
+      id: t.review_task_id,
+      review_task_id: t.review_task_id,
+      entity_type: t.entity_type,
+      entity_id: t.entity_id,
+      reviewable_type: t.entity_type,
+      reviewable_id: t.entity_id,
+      role: t.role,
+      status: t.status,
+      decided_by: t.decided_by,
+      decided_at: t.decided_at ? t.decided_at.toISOString() : null,
+      comment: t.comment,
+      entry_ts: t.entry_ts ? t.entry_ts.toISOString() : new Date().toISOString(),
+      updt_ts: t.updt_ts ? t.updt_ts.toISOString() : new Date().toISOString(),
+    }))
+
+    return ok(formatted)
   } catch (error) {
     console.error('Failed to fetch tasks:', error)
     return serverError('Failed to fetch tasks')

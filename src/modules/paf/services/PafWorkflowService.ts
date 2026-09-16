@@ -51,7 +51,7 @@ export class PafWorkflowService {
         MODULE_CODES.PAF_CENSUS,
         instance.id,
         initialPhase,
-        [parseInt(createdByUserId, 10)], // numeric ID required by workflow engine
+        [createdByUserId],
         factsResult.facts
       )
 
@@ -89,17 +89,14 @@ export class PafWorkflowService {
         }
       })
 
-      // We forward to PAF_VERIFICATION (which spawns PAF_AREA_VERIFICATION tasks)
-      // The phase mapping is:
-      // INTAKE (registration tasks) -> submit -> FIELDSURVEY state -> verify -> VERIFICATION state -> lock -> LOCKED state
-      // Actually step-groups: PAF_AREA_VERIFICATION group requires transition to PAF_VERIFICATION.
+      // Phase flow: PAF_REGISTRATION → PAF_FIELDSURVEY → PAF_VERIFICATION → PAF_LOCKED
       
       const transitionResult = await taskWorkflowEngine.transitionPhase({
         instanceId: instance.id,
-        targetPhase: 'PAF_VERIFICATION',
-        actorUserId: parseInt(actorUserId, 10),
+        targetPhase: 'PAF_FIELDSURVEY',
+        actorUserId: actorUserId,
         actorRole: 'surveyor',
-        justification: 'Submitted for verification',
+        justification: 'Submitted for field survey',
       })
 
       if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
@@ -129,10 +126,10 @@ export class PafWorkflowService {
 
       const transitionResult = await taskWorkflowEngine.transitionPhase({
         instanceId: instance.id,
-        targetPhase: 'PAF_LOCKED',
-        actorUserId: parseInt(actorUserId, 10),
+        targetPhase: 'PAF_VERIFICATION',
+        actorUserId: actorUserId,
         actorRole: 'area_land_officer',
-        justification: 'Verified',
+        justification: 'Verified — PAN card visually confirmed',
       })
 
       if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
@@ -160,17 +157,48 @@ export class PafWorkflowService {
         }
       })
       
-      // Lock concludes the workflow
-      await db.process_instance.update({
-        where: { id: instance.id },
-        data: { status: 'COMPLETED', completed_at: new Date() }
+      // Lock concludes the workflow — transition to PAF_LOCKED then complete
+      const transitionResult = await taskWorkflowEngine.transitionPhase({
+        instanceId: instance.id,
+        targetPhase: 'PAF_LOCK_REVIEW',
+        actorUserId: actorUserId,
+        actorRole: 'area_gm',
+        justification: 'Submitted for GM lock review',
       })
+      if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
+      // Instance will be marked COMPLETED when PAF_LOCK_REVIEW phase transitions to PAF_LOCKED
+      // (via the taskWorkflowEngine transition gate — all 3 lock review tasks must complete first)
       return Ok(undefined)
     } catch (e: any) {
       console.error('[PafWorkflowService] lockPaf error:', e)
       return Fail(e.message)
     }
   }
+
+  /**
+   * Called after any phase transition. If the new phase is terminal (PAF_LOCKED),
+   * marks the process instance as COMPLETED.
+   */
+  async onPhaseTransitioned(pafId: string): Promise<void> {
+    try {
+      const instance = await db.process_instance.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId, status: 'ACTIVE' }
+      })
+      if (!instance) return
+
+      // Terminal phases: PAF_LOCKED has no step group → spawned 0 tasks → mark complete
+      if (instance.current_phase === 'PAF_LOCKED') {
+        await db.process_instance.update({
+          where: { id: instance.id },
+          data: { status: 'COMPLETED', completed_at: new Date() }
+        })
+        console.log('[PafWorkflowService] PAF instance', pafId, 'marked COMPLETED at PAF_LOCKED')
+      }
+    } catch (e: any) {
+      console.error('[PafWorkflowService] onPhaseTransitioned error:', e)
+    }
+  }
+
 }
 
 export const pafWorkflowService = new PafWorkflowService()

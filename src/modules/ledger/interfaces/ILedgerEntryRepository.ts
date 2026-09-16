@@ -1,4 +1,14 @@
-import { form_d_ledger_entry } from '@prisma/client'
+export interface form_d_ledger_entry {
+  id: string;
+  project_id: string;
+  paid_at?: Date | null;
+  entry_ts?: Date | null;
+  updt_ts?: Date | null;
+  del_ts?: Date | null;
+  entry_by?: string | null;
+  updt_by?: string | null;
+  [key: string]: any;
+}
 
 export type FormDLedgerEntryWithPlotAndMouza = form_d_ledger_entry
 

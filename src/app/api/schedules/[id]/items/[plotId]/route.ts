@@ -5,7 +5,7 @@ import { ok, badRequest, serverError, readJson } from '../../../../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { RemovePlotFromProposalUseCase, ReclassifyPlotUseCase } from '@/application/use-cases/proposal'
-import { PrismaProposalRepository } from '@/infrastructure/persistence/repositories'
+import { removePlotFromProposalUseCase, reclassifyPlotUseCase } from '@/infrastructure/di/Container'
 
 type Ctx = { params: Promise<{ id: string; plotId: string }> }
 
@@ -19,10 +19,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
 
     const { id, plotId: plot_id } = await ctx.params
     
-    const proposalRepo = new PrismaProposalRepository()
-    const useCase = new RemovePlotFromProposalUseCase(proposalRepo)
-
-    const result = await useCase.execute({
+    const result = await removePlotFromProposalUseCase.execute({
       proposalId: id,
       plot_id,
       user_id: user.id.toString()
@@ -50,10 +47,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{ annexure_tag?: 'A' | 'B' | 'C' }>(req)
     if (!body?.annexure_tag) return badRequest('annexure_tag required (A | B | C)')
 
-    const proposalRepo = new PrismaProposalRepository()
-    const useCase = new ReclassifyPlotUseCase(proposalRepo)
-
-    const result = await useCase.execute({
+    const result = await reclassifyPlotUseCase.execute({
       proposalId: id,
       plot_id,
       annexure_tag: body.annexure_tag,

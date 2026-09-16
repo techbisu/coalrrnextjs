@@ -1,8 +1,28 @@
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from './module-codes.config';
 
-export const milestoneConfig = {
-  // Direct Purchase (DP) milestone definitions and their dependencies
-  DP: [
+/**
+ * Milestone authorization config — the ONLY remaining milestone code config.
+ *
+ * Milestone DEFINITIONS and dependency edges live exclusively in the database
+ * (`milestone_definition` + `milestone_dependency`, seeded by
+ * `prisma/seed/milestone_definition.seed.ts`). The UI reads them from
+ * GET /api/milestones/definitions — do not re-introduce hardcoded lists here.
+ */
+
+/** Roles allowed to record statutory milestones. */
+export const MILESTONE_ALLOWED_ROLES = ['admin', 'super_admin', 'area_gm', 'unit_office', 'legal_officer'] as const;
+
+export type MilestoneAllowedRole = (typeof MILESTONE_ALLOWED_ROLES)[number];
+
+/**
+ * Seed helper consumed by `prisma/seed/milestone_definition.seed.ts`.
+ * Kept beside the module so definition content has exactly one reviewable home.
+ */
+export function getSeedMilestoneDefinitions() {
+  const definitions: Array<{ moduleCode: string; milestoneCode: string; name: string; entityType: string; requires: string[] }> = [];
+
+  // Direct Purchase (DP) milestones
+  const DP: Array<{ id: string; label: string; requires: string[] }> = [
     { id: 'SALE_DEED_REGISTRATION', label: 'Sale Deed Registration', requires: [] },
     { id: 'STAMP_DUTY_CLEARANCE', label: 'Stamp Duty Clearance', requires: ['SALE_DEED_REGISTRATION'] },
     { id: 'VALUATION_APPROVAL', label: 'Valuation Committee Approval', requires: [] },
@@ -10,25 +30,19 @@ export const milestoneConfig = {
     { id: 'BOARD_SANCTION', label: 'Board Administrative Approval', requires: [] },
     { id: 'MUTATION_COMPLETED', label: 'Land Mutation Completed', requires: ['POSSESSION_HANDOVER'] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
-  ],
+  ];
 
-  // Coal Bearing Areas (CBA) Act milestone definitions and their dependencies
-  CBA: [
-    { id: 'SECTION_4_NOTIFICATION', label: 'Section 4 Gazette Notification', requires: [], triggersTransition: 'advance_to_sec7_prep' },
+  // Coal Bearing Areas (CBA) Act milestones
+  const CBA: Array<{ id: string; label: string; requires: string[] }> = [
+    { id: 'SECTION_4_NOTIFICATION', label: 'Section 4 Gazette Notification', requires: [] },
     { id: 'SECTION_7_NOTIFICATION', label: 'Section 7 Gazette Notification', requires: ['SECTION_4_NOTIFICATION'] },
     { id: 'SECTION_9_NOTIFICATION', label: 'Section 9 Gazette Notification', requires: ['SECTION_7_NOTIFICATION'] },
     { id: 'SECTION_11_NOTIFICATION', label: 'Section 11 Declaration', requires: ['SECTION_9_NOTIFICATION'] },
     { id: 'FORM_XXII_ISSUE', label: 'Form-XXII Public Notice', requires: [] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
-  ],
+  ];
 
-  allowedRoles: ['admin', 'super_admin', 'area_gm', 'unit_office', 'legal_officer']
-} as const;
-
-export function getSeedMilestoneDefinitions() {
-  const definitions: Array<{ moduleCode: string; milestoneCode: string; name: string; entityType: string; requires: string[] }> = [];
-
-  for (const m of milestoneConfig.DP) {
+  for (const m of DP) {
     definitions.push({
       moduleCode: MODULE_CODES.LAND_SCHEDULE,
       milestoneCode: m.id,
@@ -38,7 +52,7 @@ export function getSeedMilestoneDefinitions() {
     });
   }
 
-  for (const m of milestoneConfig.CBA) {
+  for (const m of CBA) {
     definitions.push({
       moduleCode: MODULE_CODES.LAND_SCHEDULE,
       milestoneCode: m.id,

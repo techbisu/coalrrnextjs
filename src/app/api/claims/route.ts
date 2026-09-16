@@ -3,8 +3,12 @@
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET() {
+  const auth = await authorizeApi('claim.view')
+  if (auth.error) return auth.error
+
   try {
     const result = await getClaimsUseCase.execute()
     
@@ -19,6 +23,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeApi(['claim.create', 'citizen.formA.submit'])
+  if (auth.error) return auth.error
+
   try {
     const body = await readJson<{
       aadhaarNumber?: string
@@ -41,3 +48,4 @@ export async function POST(req: NextRequest) {
     return serverError('Failed to submit claim', e instanceof Error ? e.message : String(e))
   }
 }
+

@@ -4,7 +4,7 @@ import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { UpdateChecklistItemUseCase } from '@/application/use-cases/proposal'
-import { PrismaProposalRepository } from '@/infrastructure/persistence/repositories'
+import { updateChecklistItemUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -50,10 +50,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{ itemKey: string; status: 'pending' | 'in_progress' | 'complete' | 'not_applicable' }>(req)
     if (!body?.itemKey || !body.status) return badRequest('itemKey and status required')
 
-    const proposalRepo = new PrismaProposalRepository()
-    const useCase = new UpdateChecklistItemUseCase(proposalRepo)
-
-    const result = await useCase.execute({
+    const result = await updateChecklistItemUseCase.execute({
       proposalId: id,
       itemKey: body.itemKey,
       status: body.status,

@@ -2,8 +2,12 @@
 import { ok, serverError } from '../_lib'
 import type { NextRequest } from 'next/server'
 import * as Container from '@/infrastructure/di/Container'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(_req: NextRequest) {
+  const auth = await authorizeApi('dashboard.view')
+  if (auth.error) return auth.error
+
   try {
     const result = await Container.getSystemDashboardUseCase.execute()
     

@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server';
 import { JobQueue } from '@/core/jobs/JobQueue';
 import { generateDocumentUseCase } from '@/infrastructure/di/Container';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  // Ideally, add Vercel Cron authentication here
-  // const authHeader = req.headers.get('authorization');
-  // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-  //   return new Response('Unauthorized', { status: 401 });
-  // }
+  // Enforce CRON_SECRET header or fallback to Super Admin session
+  const authHeader = req.headers.get('authorization');
+  const cronSecret = process.env.CRON_SECRET;
+  const isAuthorizedCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+
+  if (!isAuthorizedCron) {
+    const auth = await authorizeApi('*');
+    if (auth.error) return auth.error;
+  }
 
   try {
     const processedCount = await JobQueue.processNext(10, async (jobType, payload) => {

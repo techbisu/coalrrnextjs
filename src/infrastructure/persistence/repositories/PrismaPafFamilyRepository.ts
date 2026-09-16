@@ -10,10 +10,23 @@
  */
 import { db } from '@/lib/db'
 import { Ok, Fail, type Result } from '@/core/result/Result'
-import type { IPafFamilyRepository, PafFamilyDetail, PafFamilyListItem, PafAssetRow, PafMemberRow, CreateAssetDto, CreateMemberDto, PafDuplicatePanResult } from '@/modules/paf/interfaces/IPafFamilyRepository'
+import type {
+  IPafFamilyRepository,
+  PafFamilyDetail,
+  PafFamilyListItem,
+  PafAssetRow,
+  PafMemberRow,
+  CreateAssetDto,
+  CreateMemberDto,
+  PafDuplicatePanResult,
+  PafCardRow,
+  CreatePafCardDto,
+} from '@/modules/paf/interfaces/IPafFamilyRepository'
 import type { PafFamilyProps } from '@/domain/entities/paf/PafFamily'
 import type { PafCensusState } from '@/core/config/paf.config'
 import { PAF_EXEMPT_ASSET_CLASSES } from '@/core/config/paf.config'
+import { PafId } from '@/domain/value-objects/PafId'
+import { randomUUID } from 'crypto'
 
 // ============================================================
 // Helper to map raw Prisma rows
@@ -32,6 +45,7 @@ function rowToFamilyDetail(row: any, assets: any[], members: any[]): PafFamilyDe
     pan_verified_ts: row.pan_verified_ts,
     aadhaar_hash: row.aadhaar_hash,
     aadhaar_last4: row.aadhaar_last4,
+    owner_id: row.owner_id ?? null,
     category: row.category,
     category_description: row.category_description,
     dependency_years: row.dependency_years,
@@ -69,6 +83,7 @@ function rowToAsset(row: any): PafAssetRow {
     unit: row.unit,
     dimensions: row.dimensions,
     freeze_status: row.freeze_status,
+    justification: row.justification ?? null,
     asset_state: row.asset_state,
     entry_ts: BigInt(row.entry_ts ?? 0),
     entry_by: row.entry_by,
@@ -86,6 +101,7 @@ function rowToMember(row: any): PafMemberRow {
     aadhaar_last4: row.aadhaar_last4,
     pan_last4: row.pan_last4,
     is_dependent: row.is_dependent,
+    owner_id: row.owner_id ?? null,
     entry_ts: BigInt(row.entry_ts ?? 0),
   }
 }
@@ -110,8 +126,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       `
       if (!rows.length) return Fail('paf.sequence_allocation_failed')
       const seq = rows[0].new_seq
-      const pafId = `PAF/ECL/${String(seq).padStart(4, '0')}`
-      return Ok(pafId)
+      const pafIdRes = PafId.fromParts(projCd, seq)
+      if (pafIdRes.isFailure) return Fail(pafIdRes.error)
+      return Ok(pafIdRes.value.value)
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e))
     }
@@ -128,8 +145,11 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           pan_hash: props.pan_hash,
           pan_last4: props.pan_last4,
           pan_verified: props.pan_verified,
+          pan_verified_by: props.pan_verified_by ?? null,
+          pan_verified_ts: props.pan_verified_ts ?? null,
           aadhaar_hash: props.aadhaar_hash ?? null,
           aadhaar_last4: props.aadhaar_last4 ?? null,
+          owner_id: props.owner_id ?? null,
           category: props.category,
           category_description: props.category_description ?? null,
           dependency_years: props.dependency_years ?? null,
@@ -164,6 +184,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       await db.$queryRaw`
         UPDATE paf.paf_family SET
           family_head_name  = COALESCE(${patch.family_head_name ?? null}, family_head_name),
+          owner_id          = COALESCE(${patch.owner_id ?? null}::uuid, owner_id),
           category          = COALESCE(${patch.category ?? null}, category),
           category_description = COALESCE(${patch.category_description ?? null}, category_description),
           dependency_years  = COALESCE(${patch.dependency_years ?? null}, dependency_years),
@@ -177,7 +198,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           updt_by           = ${patch.updt_by ?? null},
           updt_ts           = ${now}
         WHERE paf_id = ${pafId}
-          AND census_state IN ('INTAKE', 'FIELDSURVEY')
+          AND census_state IN ('INTAKE', 'FIELDSURVEY', 'AWAITING_CENSUS')
           AND superseded_by IS NULL
       `
       return Ok(undefined)
@@ -231,7 +252,18 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       WHERE paf_id = ${pafId}
       ORDER BY entry_ts ASC
     `
-    return rowToFamilyDetail(rows[0], assets, members)
+    const cards = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_card
+      WHERE paf_id = ${pafId} AND card_status = 'ACTIVE'
+      ORDER BY entry_ts DESC
+      LIMIT 1
+    `.catch(() => [])
+
+    const detail = rowToFamilyDetail(rows[0], assets, members)
+    if (cards && cards.length) {
+      (detail as any).card = cards[0]
+    }
+    return detail
   }
 
   async listByProposal(proposalId: string, page: number, pageSize: number): Promise<{
@@ -373,6 +405,19 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
+  async updateAssetJustification(assetId: string, justification: string, updtBy: string): Promise<Result<void, string>> {
+    try {
+      await db.$executeRaw`
+        UPDATE paf.paf_asset
+        SET justification = ${justification}, updt_by = ${updtBy}, updt_ts = ${Date.now()}
+        WHERE asset_id = ${assetId}
+      `
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   async addMember(dto: CreateMemberDto): Promise<Result<PafMemberRow, string>> {
     try {
       await db.$queryRaw`
@@ -414,16 +459,256 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
+
+
+  async saveMembers(pafId: string, members: CreateMemberDto[]): Promise<Result<void, string>> {
+    try {
+      await db.$transaction(async (tx) => {
+        const incomingIds = members.map((m) => m.member_id)
+        await tx.paf_family_member.deleteMany({
+          where: {
+            paf_id: pafId,
+            member_id: { notIn: incomingIds },
+          },
+        })
+        for (const m of members) {
+          await tx.paf_family_member.upsert({
+            where: { member_id: m.member_id },
+            create: {
+              member_id: m.member_id,
+              paf_id: m.paf_id,
+              member_name: m.member_name,
+              relation: m.relation,
+              age: m.age ?? null,
+              gender: m.gender ?? null,
+              aadhaar_hash: m.aadhaar_hash ?? null,
+              aadhaar_last4: m.aadhaar_last4 ?? null,
+              pan_hash: m.pan_hash ?? null,
+              pan_last4: m.pan_last4 ?? null,
+              is_dependent: m.is_dependent,
+              owner_id: m.owner_id ?? null,
+              entry_by: m.entry_by,
+              entry_ts: BigInt(m.entry_ts),
+            },
+            update: {
+              member_name: m.member_name,
+              relation: m.relation,
+              age: m.age ?? null,
+              gender: m.gender ?? null,
+              aadhaar_hash: m.aadhaar_hash ?? null,
+              aadhaar_last4: m.aadhaar_last4 ?? null,
+              pan_hash: m.pan_hash ?? null,
+              pan_last4: m.pan_last4 ?? null,
+              is_dependent: m.is_dependent,
+              ...(m.owner_id !== undefined ? { owner_id: m.owner_id } : {}),
+            },
+          })
+        }
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to save members')
+    }
+  }
+
+  async saveAssets(pafId: string, assets: CreateAssetDto[]): Promise<Result<void, string>> {
+    try {
+      await db.$transaction(async (tx) => {
+        const incomingIds = assets.map((a) => a.asset_id)
+        await tx.paf_asset.deleteMany({
+          where: {
+            paf_id: pafId,
+            asset_id: { notIn: incomingIds },
+          },
+        })
+        for (const a of assets) {
+          const freezeStatus = PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status
+          await tx.paf_asset.upsert({
+            where: { asset_id: a.asset_id },
+            create: {
+              asset_id: a.asset_id,
+              paf_id: a.paf_id,
+              asset_class: a.asset_class,
+              asset_type: a.asset_type,
+              description: a.description ?? null,
+              schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+              mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+              plot_no: a.plot_no ?? null,
+              geometry: (a.geometry ?? undefined) as any,
+              quantity: a.quantity as any,
+              unit: a.unit,
+              dimensions: (a.dimensions ?? undefined) as any,
+              freeze_status: freezeStatus,
+              justification: a.justification ?? null,
+              entry_by: a.entry_by,
+              entry_ts: BigInt(a.entry_ts),
+            },
+            update: {
+              asset_class: a.asset_class,
+              asset_type: a.asset_type,
+              description: a.description ?? null,
+              schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+              mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+              plot_no: a.plot_no ?? null,
+              geometry: (a.geometry ?? undefined) as any,
+              quantity: a.quantity as any,
+              unit: a.unit,
+              dimensions: (a.dimensions ?? undefined) as any,
+              ...(a.freeze_status ? { freeze_status: freezeStatus } : {}),
+              ...(a.justification !== undefined ? { justification: a.justification } : {}),
+              updt_by: a.entry_by,
+              updt_ts: BigInt(Date.now()),
+            },
+          })
+        }
+      })
+      return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to save assets')
+    }
+  }
+
   async supersede(pafId: string, newPafId: string, updtBy: string): Promise<Result<void, string>> {
     try {
       await db.$queryRaw`
         UPDATE paf.paf_family
-        SET superseded_by = ${newPafId}, census_state = 'INTAKE', updt_by = ${updtBy}, updt_ts = ${Date.now()}
+        SET superseded_by = ${newPafId}, updt_by = ${updtBy}, updt_ts = ${Date.now()}
         WHERE paf_id = ${pafId}
       `
       return Ok(undefined)
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async findByPanHash(proposalId: string, panHash: string): Promise<PafFamilyDetail | null> {
+    const rows = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family
+      WHERE proposal_id = ${proposalId}::uuid
+        AND pan_hash = ${panHash}::text
+        AND superseded_by IS NULL
+      LIMIT 1
+    `
+    if (!rows.length) return null
+    const pafId = rows[0].paf_id
+    const assets = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_asset
+      WHERE paf_id = ${pafId} AND asset_state = 'ACTIVE'
+      ORDER BY entry_ts ASC
+    `
+    const members = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family_member
+      WHERE paf_id = ${pafId}
+      ORDER BY entry_ts ASC
+    `
+    return rowToFamilyDetail(rows[0], assets, members)
+  }
+
+  async findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null> {
+    try {
+      const rows = await db.$queryRaw<{ owner_id: string }[]>`
+        SELECT owner_id FROM master.land_owner
+        WHERE pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      return rows.length ? { owner_id: rows[0].owner_id } : null
+    } catch {
+      return null
+    }
+  }
+
+  async getActiveCard(pafId: string): Promise<PafCardRow | null> {
+    return this.getActiveCardByPafId(pafId)
+  }
+
+  async getActiveCardByPafId(pafId: string): Promise<PafCardRow | null> {
+    try {
+      const rows = await db.$queryRaw<any[]>`
+        SELECT * FROM paf.paf_card
+        WHERE paf_id = ${pafId}
+          AND card_status = 'ACTIVE'
+          AND superseded_by IS NULL
+        LIMIT 1
+      `
+      if (!rows.length) return null
+      const r = rows[0]
+      return {
+        card_id: r.card_id,
+        paf_id: r.paf_id,
+        card_no: r.card_no,
+        card_type: r.card_type,
+        card_status: r.card_status,
+        issued_ts: r.issued_ts ? BigInt(r.issued_ts) : null,
+        issued_by: r.issued_by ?? null,
+        card_data: typeof r.card_data === 'string' ? JSON.parse(r.card_data) : (r.card_data ?? {}),
+        qr_code_data: r.qr_code_data ?? null,
+        superseded_by: r.superseded_by ?? null,
+        entry_by: r.entry_by,
+        entry_ts: BigInt(r.entry_ts ?? 0),
+        updt_by: r.updt_by ?? null,
+        updt_ts: r.updt_ts ? BigInt(r.updt_ts) : null,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  async createCard(dto: CreatePafCardDto): Promise<Result<PafCardRow, string>> {
+    try {
+      const cardId = dto.card_id || randomUUID()
+      const cardType = dto.card_type ?? 'ORIGINAL'
+      const cardStatus = dto.card_status ?? 'ACTIVE'
+      const issuedTs = dto.issued_ts ? Number(dto.issued_ts) : Date.now()
+      const entryTs = dto.entry_ts ? Number(dto.entry_ts) : Date.now()
+      const cardDataJson = JSON.stringify(dto.card_data ?? {})
+      const qrData = dto.qr_code_data ?? null
+
+      await db.$executeRaw`
+        INSERT INTO paf.paf_card (
+          card_id, paf_id, card_no, card_type, card_status,
+          issued_ts, issued_by, card_data, qr_code_data,
+          entry_by, entry_ts
+        ) VALUES (
+          ${cardId}::uuid, ${dto.paf_id}, ${dto.card_no}, ${cardType}, ${cardStatus},
+          ${issuedTs}, ${dto.issued_by}, ${cardDataJson}::jsonb, ${qrData},
+          ${dto.entry_by}, ${entryTs}
+        )
+      `
+
+      return Ok({
+        card_id: cardId,
+        paf_id: dto.paf_id,
+        card_no: dto.card_no,
+        card_type: cardType,
+        card_status: cardStatus,
+        issued_ts: BigInt(issuedTs),
+        issued_by: dto.issued_by,
+        card_data: dto.card_data,
+        qr_code_data: qrData,
+        superseded_by: null,
+        entry_by: dto.entry_by,
+        entry_ts: BigInt(entryTs),
+        updt_by: null,
+        updt_ts: null,
+      })
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to create PAF card')
+    }
+  }
+
+  async supersedeCard(oldCardId: string, newCardId: string, updtBy: string): Promise<Result<void, string>> {
+    try {
+      await db.$executeRaw`
+        UPDATE paf.paf_card
+        SET card_status = 'REPLACED',
+            superseded_by = ${newCardId}::uuid,
+            updt_by = ${updtBy},
+            updt_ts = ${Date.now()}
+        WHERE card_id = ${oldCardId}::uuid
+      `
+      return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to supersede PAF card')
     }
   }
 }

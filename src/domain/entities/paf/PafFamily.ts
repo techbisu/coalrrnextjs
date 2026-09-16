@@ -28,6 +28,12 @@ export const PafVerified = (pafId: string, actorUserId: string): DomainEvent =>
 export const PafLocked = (pafId: string, actorUserId: string): DomainEvent =>
   createDomainEvent('PafLocked', pafId, { actorUserId })
 
+export const PafCensusLockedEvent = (
+  pafId: string,
+  payload: { proposalId: string; projCd: string; actorUserId: string; cardNo?: string }
+): DomainEvent =>
+  createDomainEvent('PafCensusLockedEvent', pafId, payload)
+
 // ============================================================
 // Entity props (no full PAN — only hash+last4)
 // ============================================================
@@ -44,6 +50,7 @@ export interface PafFamilyProps {
   pan_verified_ts?: bigint | null
   aadhaar_hash?: string | null
   aadhaar_last4?: string | null
+  owner_id?: string | null
   category: PafCategory
   category_description?: string | null
   dependency_years?: number | null
@@ -80,12 +87,11 @@ export class PafFamily extends AggregateRoot<string> {
    * Does NOT allocate the PAF ID (allocator does that in the repository transaction).
    */
   static create(props: PafFamilyProps, userId: string): Result<PafFamily, string> {
-    // Business rule: non-landowner categories require dependency_years >= 3
-    if (PAF_DEPENDENCY_REQUIRED_CATEGORIES.has(props.category)) {
-      if (!props.dependency_years || props.dependency_years < PAF_MIN_DEPENDENCY_YEARS) {
-        return Fail('validation.dependency_years_required')
-      }
-    }
+    // NOTE: dependency_years check is intentionally NOT here.
+    // It is enforced in canSubmit() — at submit-for-verification time — because
+    // dependency_years is entered in Step 4 (Socio-Economic), which comes AFTER
+    // registration (Step 1). Non-landowner categories can be registered first
+    // and must provide dependency_years before submission.
 
     const family = new PafFamily(props)
     family.addDomainEvent(PafRegistered(props.paf_id, props.proposal_id, userId))

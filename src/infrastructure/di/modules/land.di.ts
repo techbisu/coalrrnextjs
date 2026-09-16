@@ -8,21 +8,25 @@ import { GetPlotsUseCase } from '@/application/use-cases/land-acquisition/GetPlo
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
 
+import { TransitionClaimStateUseCase } from '@/application/use-cases/land-acquisition/claims/TransitionClaimStateUseCase'
+
 const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
   submitClaimUseCase: SubmitClaimUseCase | undefined
   updateDraftClaimUseCase: UpdateDraftClaimUseCase | undefined
   getPlotsUseCase: GetPlotsUseCase | undefined
+  transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
 }
 
-const claimRepository = new PrismaClaimRepository()
-const plotRepository = new PrismaPlotRepository()
+export const claimRepository = new PrismaClaimRepository()
+export const plotRepository = new PrismaPlotRepository()
 
 export const getClaimsUseCase = globalForLandDI.getClaimsUseCase ?? new GetClaimsUseCase(claimRepository)
 export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
 export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
 export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
+export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
 
 // Register the Land Acquisition prerequisite plugin once at startup.
 // This is the ONLY place where module-specific prerequisite logic is connected to the core.
@@ -36,4 +40,5 @@ if (process.env.NODE_ENV !== 'production') {
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
   globalForLandDI.getPlotsUseCase = getPlotsUseCase
+  globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
 }

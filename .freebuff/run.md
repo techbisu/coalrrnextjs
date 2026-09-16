@@ -1,8 +1,9 @@
 # COALRR Dev Server Run Doc
 
 ## Reproduce artifacts
-1. Copy `.env.local` from the main checkout if missing (already present in this worktree)
-2. Dependencies are already installed (`node_modules` present)
+1. Env: this project uses a committed `.env` at repo root (no `.env.local` exists). For a fresh checkout, copy `.env` from the main checkout or secret store — never commit real secrets.
+2. Dependencies: `npm install` (package-lock.json present). Verify `node_modules/.bin/next` exists.
+3. Database: Prisma/Postgres reachable per `.env`; run `npx prisma generate` if `node_modules/.prisma` is missing.
 
 ## Start the dev server
 ```powershell

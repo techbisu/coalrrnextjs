@@ -1,14 +1,16 @@
 import React from 'react'
+import { getTranslations } from 'next-intl/server'
 
 export default async function PafFamilyDetailPage({ params }: { params: { proposalId: string } }) {
+  const t = await getTranslations('paf_census')
   return (
     <div className="container py-8 max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">PAF Family Detail</h1>
+        <h1 className="text-3xl font-bold">{t('pages.family_detail_title')}</h1>
         <p className="text-muted-foreground">{params.proposalId}</p>
       </div>
       <div className="border rounded-md p-8 text-center text-muted-foreground bg-accent/10">
-        Read-only summary + Workflow sidebar + Checklist panel goes here.
+        {t('pages.placeholder_summary')}
       </div>
     </div>
   )

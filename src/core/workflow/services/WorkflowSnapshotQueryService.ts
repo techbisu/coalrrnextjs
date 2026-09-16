@@ -132,7 +132,7 @@ export class WorkflowSnapshotQueryService {
       .filter(t => {
         if (t.task_type !== 'SIGNATURE' && t.task_type !== 'DOCUMENT_SIGNATURE') return true;
         const meta = t.metadata_json as any || {};
-        return !!meta.sig_permission || !!meta.checklist_code || !!meta.milestone_code || !!meta.action_code;
+        return !!meta.sig_permission || !!meta.template_code || !!meta.document_type || !!meta.checklist_code || !!meta.milestone_code || !!meta.action_code;
       })
       .map(t => {
          const meta = t.metadata_json as any || {};
@@ -196,10 +196,10 @@ export class WorkflowSnapshotQueryService {
          };
       });
 
-    // Display: only show tasks actionable by the current user (or role-matched)
-    const pendingActions = allCurrentPhasePending.filter(
-      a => a.classification === 'ACTIONABLE_BY_ME'
-    );
+    // Display: show ALL current-phase pending actions. UI consumers
+    // (AcquisitionDetailTabs, WorkflowActionCommandCenter, UnifiedWorkflowTimeline)
+    // split them into ACTIONABLE_BY_ME vs WAITING_ON_ASSIGNEE buckets themselves.
+    const pendingActions = allCurrentPhasePending;
 
     // Batch-resolve actor users for action history display
     const allUserIds = [...new Set([...events.map(ev => ev.actor_user_id), ...events.map(ev => ev.target_user_id)].filter(Boolean))];
@@ -451,6 +451,34 @@ export class WorkflowSnapshotQueryService {
     const completedCount = tasks.filter(t => t.status === 'COMPLETED' && t.phase_code === currentPhase).length;
     const waitingOnOthersCount = allCurrentPhasePending.filter(a => a.classification === 'WAITING_ON_ASSIGNEE').length;
 
+    // ── Compute nextSuggestedRecipient from WAITING_ON_ASSIGNEE tasks ─────
+    const nextWaitingTasks = allCurrentPhasePending
+      .filter(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.status !== 'COMPLETED');
+    
+    let nextSuggestedRecipient: { role?: string; reason?: string; count: number } | null = null;
+    if (nextWaitingTasks.length > 0) {
+      const firstWaiting = nextWaitingTasks[0];
+      nextSuggestedRecipient = {
+        role: firstWaiting.requiredRole || undefined,
+        reason: firstWaiting.label,
+        count: nextWaitingTasks.length,
+      };
+    }
+
+    // ── Compute fromUser for display ─────────────────────────────────────
+    const currentUserTasks = tasks.filter(t => 
+      t.assigned_user_id === context.userId && t.phase_code === currentPhase && t.status === 'PENDING'
+    );
+    const fromUser = context.userId ? {
+      id: context.userId,
+      name: context.userName || 'Current User',
+      role: context.role,
+      taskCount: currentUserTasks.length,
+      completedCount: tasks.filter(t => 
+        t.assigned_user_id === context.userId && t.phase_code === currentPhase && t.status === 'COMPLETED'
+      ).length,
+    } : null;
+
     return {
       context: { moduleCode, entityType, entityId },
       currentState: {
@@ -463,7 +491,12 @@ export class WorkflowSnapshotQueryService {
       currentAssignment: {
         assignedRole: context.role || 'unit_office',
         assignedUser: context.userId ? { id: context.userId, name: context.userName || '' } : undefined,
-        isCurrentUserAssigned: true,
+        // The current user 'is assigned' when they hold a pending task in the active phase
+        // (directly, or via their role's unassigned WAITING_ON_ASSIGNEE tasks).
+        isCurrentUserAssigned:
+          actionableByMeCount > 0 ||
+          allCurrentPhasePending.some(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.requiredRole && context.role &&
+            a.requiredRole.toLowerCase().replace(/[-_\s]/g, '') === context.role.toLowerCase().replace(/[-_\s]/g, '')),
         pendingActions
       },
       assignments,
@@ -480,6 +513,8 @@ export class WorkflowSnapshotQueryService {
         canRecordMilestone: false,
         activeRole: context.role
       },
+      nextSuggestedRecipient,
+      fromUser,
       updatedAt: new Date().toISOString()
     };
   }

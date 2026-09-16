@@ -37,7 +37,9 @@ async function fetchProjects(): Promise<ProjectListItem[]> {
   const r = await fetch('/api/projects')
   if (!r.ok) throw new Error('Failed to load projects')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  return []
 }
 
 export function CreateProposalDialog({

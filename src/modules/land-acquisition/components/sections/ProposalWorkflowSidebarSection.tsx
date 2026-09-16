@@ -90,6 +90,9 @@ export function ProposalWorkflowSidebarSection({
         onOpenChange={setIsDialogOpen}
         proposalId={proposalId}
         transition={selectedTransition as any}
+        suggestedRecipient={snapshot?.nextSuggestedRecipient}
+        fromUser={snapshot?.fromUser}
+        waitingTasks={snapshot?.currentAssignment?.pendingActions as any}
       />
 
       {/* 4. Project Baseline Limits Gauge */}

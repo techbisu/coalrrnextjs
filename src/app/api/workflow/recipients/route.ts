@@ -3,8 +3,12 @@ import { NextResponse } from 'next/server'
 import { assignmentService } from '@/core/workflow/services/AssignmentService'
 import { WorkflowRecipientsQuerySchema } from '@/shared/schemas/step-tracking.schema'
 import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(request: Request) {
+  const auth = await authorizeApi(['workflow.view', 'proposal.view', 'payroll.view'])
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = new URL(request.url)
     const rawQuery = {
@@ -22,8 +26,7 @@ export async function GET(request: Request) {
       )
     }
 
-    // Default mock/fallback session user id if auth middleware missing
-    const currentUserId = 1
+    const currentUserId = Number(auth.user.id)
 
     const result = await assignmentService.getAvailableRecipients(
       parsed.data.entityType,

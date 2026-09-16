@@ -15,7 +15,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ error: result.error }, { status: 400 })
     }
 
-    return NextResponse.json(result.value)
+    // Sanitize PII: Ensure pan_hash and aadhaar_hash are never exposed in API responses (defense-in-depth)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { pan_hash, aadhaar_hash, ...safeData } = (result.value as any)
+    return NextResponse.json(safeData)
   } catch (e: any) {
     const pafId = decodeURIComponent((await params).id)
     console.error(`[API] GET /api/paf/family/${pafId} error:`, e)
@@ -61,7 +64,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 })
     return NextResponse.json({ success: true })
   } catch (e: any) {
-    console.error(`[API] DELETE /api/paf/family/${(await params).id} error:`, e)
+    const pafId = decodeURIComponent((await params).id)
+    console.error(`[API] DELETE /api/paf/family/${pafId} error:`, e)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
 }

@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorizeApi('user.view')
+  if (auth.error) return auth.error
+
   try {
     const { id } = await params
     if (!id) return NextResponse.json({ error: 'User ID required' }, { status: 400 })
@@ -56,7 +60,7 @@ export async function GET(
     }
 
     // Fetch user_org_scopes ordered by created_at DESC so the latest active assignment is prioritized
-    const scopeRecords = await (db as any).user_org_scope.findMany({
+    const scopeRecords = await db.user_org_scope.findMany({
       where: { user_id: user.id },
       orderBy: { created_at: 'desc' },
       include: {
@@ -76,7 +80,7 @@ export async function GET(
       if (activeScope.area?.area_en) {
         areaName = activeScope.area.area_en
       } else if (activeScope.area_cd) {
-        const areaDbRow = await (db as any).area.findFirst({
+        const areaDbRow = await db.area.findFirst({
           where: { OR: [{ area_cd: activeScope.area_cd }, { area_en: { equals: activeScope.area_cd, mode: 'insensitive' } }] },
           select: { area_en: true },
         }).catch(() => null)
@@ -88,7 +92,7 @@ export async function GET(
         if (activeScope.mine?.mine_en) {
           collieryName = activeScope.mine.mine_en
         } else if (activeScope.mine_cd) {
-          const mineDbRow = await (db as any).mine.findFirst({
+          const mineDbRow = await db.mine.findFirst({
             where: { OR: [{ mine_cd: activeScope.mine_cd }, { mine_en: { equals: activeScope.mine_cd, mode: 'insensitive' } }] },
             select: { mine_en: true },
           }).catch(() => null)
@@ -107,7 +111,7 @@ export async function GET(
     }
 
     // Fetch user's assigned RBAC role display name
-    const userRoleRows = await (db as any).model_has_role.findMany({
+    const userRoleRows = await db.model_has_role.findMany({
       where: { model_id: user.id.toString(), model_type: 'user' },
       include: { role: { select: { name: true, display_name: true } } },
     }).catch(() => [])

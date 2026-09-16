@@ -4,6 +4,9 @@ import { PafFamily } from '@/domain/entities/paf/PafFamily'
 import { Ok, Fail } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
 
+const VALID_PROPOSAL_ID = '123e4567-e89b-42d3-a456-426614174000'
+const VALID_PAN = 'ABCPD1234F'
+
 describe('RegisterPafFamilyUseCase', () => {
   it('fails if PAN is a duplicate in the same proposal', async () => {
     const mockRepo = {
@@ -15,13 +18,13 @@ describe('RegisterPafFamilyUseCase', () => {
     const useCase = new RegisterPafFamilyUseCase(mockRepo)
 
     const result = await useCase.execute({
-      proposal_id: 'prop-123',
+      proposal_id: VALID_PROPOSAL_ID,
       proj_cd: 'TEST',
       actor_user_id: '1',
       client_ts: Date.now(),
       step1: {
         family_head_name: 'John Doe',
-        pan: 'ABCDE1234F',
+        pan: VALID_PAN,
         category: 'TENANT',
         is_bpl: false,
         is_female_headed: false,
@@ -50,13 +53,13 @@ describe('RegisterPafFamilyUseCase', () => {
     }))
 
     const result = await useCase.execute({
-      proposal_id: 'prop-123',
+      proposal_id: VALID_PROPOSAL_ID,
       proj_cd: 'TEST',
       actor_user_id: '1',
       client_ts: Date.now(),
       step1: {
         family_head_name: 'John Doe',
-        pan: 'ABCDE1234F',
+        pan: VALID_PAN,
         category: 'TENANT',
         is_bpl: false,
         is_female_headed: false,
@@ -74,13 +77,13 @@ describe('RegisterPafFamilyUseCase', () => {
     const useCase = new RegisterPafFamilyUseCase(mockRepo)
 
     const result = await useCase.execute({
-      proposal_id: 'prop-123',
+      proposal_id: VALID_PROPOSAL_ID,
       proj_cd: 'TEST',
       actor_user_id: '1',
       client_ts: Date.now(),
       step1: {
         family_head_name: 'John Doe',
-        pan: 'ABCDE1234F',
+        pan: VALID_PAN,
         category: 'OTHER',
         is_bpl: false,
         is_female_headed: false,
@@ -90,5 +93,53 @@ describe('RegisterPafFamilyUseCase', () => {
 
     expect(result.isFailure).toBe(true)
     expect(result.error).toContain('validation.category_description_required')
+  })
+
+  it('routes to MergeCensusIntoPafUseCase when duplicate in proposal is FORM_I_VERIFIED in AWAITING_CENSUS', async () => {
+    const existingPaf = {
+      paf_id: 'PAF/TEST/0001',
+      source: 'FORM_I_VERIFIED',
+      census_state: 'AWAITING_CENSUS',
+      socioeconomic: {},
+      assets: [],
+      members: [],
+    }
+
+    const mockRepo = {
+      findDuplicatePan: vi.fn().mockResolvedValue({
+        status: 'DUPLICATE_IN_PROPOS',
+        existing_paf_id: 'PAF/TEST/0001',
+      }),
+      findById: vi.fn().mockResolvedValue(existingPaf),
+      saveDraft: vi.fn().mockResolvedValue(Ok(undefined)),
+      updateCensusState: vi.fn().mockResolvedValue(Ok(undefined)),
+    } as unknown as IPafFamilyRepository
+
+    const useCase = new RegisterPafFamilyUseCase(mockRepo)
+
+    const result = await useCase.execute({
+      proposal_id: VALID_PROPOSAL_ID,
+      proj_cd: 'TEST',
+      actor_user_id: 'surveyor-1',
+      client_ts: Date.now(),
+      step1: {
+        family_head_name: 'John Doe',
+        pan: VALID_PAN,
+        category: 'LANDOWNER',
+        is_bpl: false,
+        is_female_headed: false,
+        has_disabled_member: false,
+      },
+      step4: {
+        dependency_years: 0,
+        land_elsewhere: false,
+        house_type: 'OWNED_PACCA',
+        socioeconomic: { note: 'Merged from register flow' },
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value?.paf_id).toBe('PAF/TEST/0001')
+    expect(mockRepo.updateCensusState).toHaveBeenCalledWith('PAF/TEST/0001', 'VERIFICATION', 'surveyor-1')
   })
 })

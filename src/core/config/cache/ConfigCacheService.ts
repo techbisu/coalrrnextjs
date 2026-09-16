@@ -2,9 +2,11 @@
  * ConfigCacheService — Two-tiered (L1 Process Memory + L2 Redis) Caching Layer
  * for low-churn, high-read database configuration tables:
  * - master.checklist_requirement_rule
- * - public.workflow_transitions
  * - public.workflow_states
  * - public.sys_config
+ *
+ * (The legacy public.workflow_transitions path was removed — the table is dead:
+ *  the task engine routes via process_step_group / process_step_definition.)
  *
  * Prevents redundant DB queries on every HTTP request and checklist render.
  * Client-safe: Imports DB only when running on server side ('server-only').
@@ -46,7 +48,7 @@ export class ConfigCacheService {
   static async getChecklistRules(moduleCode: string) {
     const cacheKey = `config:checklist_rules:${moduleCode}`
     return this.fetchWithCache(cacheKey, async () => {
-      return (db as any).checklist_requirement_rule.findMany({
+      return db.checklist_requirement_rule.findMany({
         where: { module_code: moduleCode, is_active: true },
         orderBy: { display_order: 'asc' },
       })
@@ -54,15 +56,40 @@ export class ConfigCacheService {
   }
 
   /**
-   * Retrieve cached workflow transitions by workflow code
+   * Retrieve all checklist rule ids (chk_id) across modules, cached.
+   * Used by PrismaChecklistRepository to constrain submission reads to FK-valid
+   * requirement_ids, so corrupt/non-UUID rows can never break Prisma hydration
+   * (see db/migrations/M36_checklist_submission_uuid_fix.sql).
    */
-  static async getWorkflowTransitions(workflowCode: string) {
-    const cacheKey = `config:workflow_transitions:${workflowCode}`
+  static async getAllChecklistRuleIds(): Promise<string[]> {
+    const cacheKey = `config:checklist_rule_ids`
     return this.fetchWithCache(cacheKey, async () => {
-      // Legacy workflow_transitions table was dropped in database restructuring.
-      // Transitions are now managed dynamically by process step definitions and workflow tasks.
-      return []
+      const rows = await db.checklist_requirement_rule.findMany({
+        where: { is_active: true },
+        select: { chk_id: true },
+      })
+      return rows.map((r: { chk_id: string }) => r.chk_id)
     })
+  }
+
+  /**
+   * Retrieve the set of terminal state codes from workflow_states (is_terminal = true).
+   * Single shared source for terminal-phase detection (was previously duplicated in
+   * PrismaAcqProposalRepository and hardcoded as ACQ_TERMINAL_PHASES).
+   */
+  static async getTerminalStates(): Promise<Set<string>> {
+    const cacheKey = `config:workflow_terminal_states`
+    const codes = await this.fetchWithCache(cacheKey, async () => {
+      // Fail loud: a fabricated fallback list here would be cached (L1 + Redis)
+      // for the full TTL — wrongly promoting non-terminal phases (e.g. 'Approved')
+      // or silently swallowing 'Rejected' as non-terminal. Callers own error policy.
+      const rows = await db.workflow_states.findMany({
+        where: { is_terminal: true },
+        select: { state_code: true },
+      })
+      return rows.map((r: { state_code: string }) => r.state_code)
+    })
+    return new Set(codes)
   }
 
   /**
@@ -77,9 +104,11 @@ export class ConfigCacheService {
         orderBy: { display_order: 'asc' },
       })
 
-      // Fallback: if mode-specific code returns no rows, try base code
-      if (groups.length === 0 && workflowCode.includes('_')) {
-        const baseCode = workflowCode.substring(0, workflowCode.indexOf('_'))
+      // Fallback: if mode-specific code returns no rows, try base code.
+      // Strip only a trailing mode suffix (LAND_SCHEDULE_6 → LAND_SCHEDULE);
+      // substring-to-first-underscore would wrongly yield 'LAND'.
+      if (groups.length === 0 && /_\d+$/.test(workflowCode)) {
+        const baseCode = workflowCode.replace(/_\d+$/, '')
         groups = await db.process_step_group.findMany({
           where: { process_code: baseCode, is_active: true },
           orderBy: { display_order: 'asc' },

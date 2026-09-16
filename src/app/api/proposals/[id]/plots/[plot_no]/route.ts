@@ -84,7 +84,11 @@ export async function PUT(
 
   try {
     const body = await request.json();
-    const validatedData = PlotScheduleSchema.parse(body);
+    const parsed = PlotScheduleSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Validation failed', details: parsed.error.format() }, { status: 400 });
+    }
+    const validatedData = parsed.data;
 
     const mouzaData = await db.mouza.findUnique({ 
       where: { mouza_lgd: BigInt(validatedData.mouza_lgd) },

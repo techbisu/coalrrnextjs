@@ -168,6 +168,20 @@ To eliminate high DB read latency on low-churn configuration tables (`checklist_
 
 ---
 
+## Submission Data Integrity (`requirement_id` UUID Guard)
+
+`public.checklist_submission.requirement_id` is a **UUID** FK to `master.checklist_requirement_rule.chk_id`. A legacy write path once stored `chk_code` strings instead, producing rows Prisma cannot hydrate (`Inconsistent column data: Error creating UUID`) and crashing every checklist status load.
+
+Defenses now in place (all idempotent, defense-in-depth):
+
+1. **Repair migration**: [`db/migrations/M36_checklist_submission_uuid_fix.sql`](../db/migrations/M36_checklist_submission_uuid_fix.sql) — diagnostics, `chk_code → chk_id` remap, orphan report, conditional schema-drift fix, fail-visible verification block.
+2. **Read guards** (`PrismaChecklistRepository`): `findSubmission` returns `null` for non-UUID ids; `findSubmissions` constrains reads to the FK-valid `chk_id` set via the cached `ConfigCacheService.getAllChecklistRuleIds()`, so a corrupt row is excluded — never hydrated.
+3. **Write guard** (`upsertSubmission`): fails loud on a non-UUID `requirement_id` — the uuid FK could never accept it anyway.
+
+If checklist loads crash again with a UUID error, run the M36 diagnostics (Section 1) first to identify the offending rows before touching code.
+
+---
+
 ## FactResolver & ConditionContext Integration (Phase 3)
 
 The Checklist Service integrates directly with the unified [`FactResolver`](file:///d:/coalrrnextjs/src/core/flags/services/FactResolver.ts) and [`ConditionContextBuilder`](file:///d:/coalrrnextjs/src/core/flags/services/ConditionContextBuilder.ts) (see [`docs/fact_resolver_condition_context.md`](file:///d:/coalrrnextjs/docs/fact_resolver_condition_context.md)):

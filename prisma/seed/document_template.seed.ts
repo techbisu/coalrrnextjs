@@ -144,6 +144,15 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       config: { category: 'POSSESSION', module_code: 'LAND_SCHEDULE' },
     },
 
+    // ── Form-IV: Handing cum Taking Physical Possession Certificate ─────────
+    {
+      template_code: 'FORM_IV_POSSESSION',
+      template_name: 'Form-IV: Handing cum Taking Physical Possession Certificate',
+      description: 'Statutory physical possession certificate executed by Mine Manager and District Collector.',
+      storage_path: 'Form-IV-Possession-Template.docx',
+      config: { category: 'POSSESSION', module_code: 'POSSESSION', version: '1.0' },
+    },
+
     // ── Form-XIV: Mutation & Title Entry Report ───────────────────────────
     {
       template_code: 'FORM_XIV',

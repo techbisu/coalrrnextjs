@@ -15,6 +15,7 @@
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { FactResolver } from '@/core/flags/services/FactResolver'
@@ -31,9 +32,22 @@ function buildFactResolver(): FactResolver {
 }
 
 // ─── Determine the correct initial phase from acq_mode_id ────────────────────
-function resolveInitialPhase(acqModeId: number): string {
-  if (acqModeId === ACQ_MODE_ID.CBA) return 'CBA_PREPARATION'
-  return 'INITIATION'
+// DB-driven: master.acqu_mode.initial_phase_cd (added by M33 + acqu_mode.seed.ts).
+// Fail-loud when unset — no silent default (an unwired mode must not start its
+// workflow at an arbitrary phase).
+async function resolveInitialPhase(acqModeId: number): Promise<string> {
+  const mode = await db.acqu_mode.findUnique({
+    where: { acq_mode_id: BigInt(acqModeId) },
+    select: { initial_phase_cd: true },
+  })
+
+  if (!mode?.initial_phase_cd) {
+    throw new Error(
+      `NO_INITIAL_PHASE: acq_mode_id=${acqModeId} has no initial_phase_cd in master.acqu_mode. ` +
+      `Run db/migrations/M33_initial_phase_flags.sql and re-seed.`
+    )
+  }
+  return mode.initial_phase_cd
 }
 
 export class LandAcqWorkflowService {
@@ -52,7 +66,7 @@ export class LandAcqWorkflowService {
     createdByUserId: number
   ): Promise<Result<{ instanceId: string; phase: string; tasksSpawned: number }>> {
     try {
-      const initialPhase = resolveInitialPhase(acqModeId)
+      const initialPhase = await resolveInitialPhase(acqModeId)
 
       // 1. Get or create the process_instance
       const instanceResult = await processInstanceService.getOrCreateInstance(
@@ -178,43 +192,59 @@ export class LandAcqWorkflowService {
       })
       if (!instance) return Ok(undefined)
 
-      // Map the UI stage code to the actual checklist code in the database
-      let targetChecklistCode = stageCode;
-      if (stageCode === 'CBA_PREPARATION' || stageCode === 'INITIATION') targetChecklistCode = 'CL_1';
-      else if (stageCode === 'CBA_SECTION_4' || stageCode === 'Section4Unit') targetChecklistCode = 'CL_CBA_SEC_4';
-      else if (stageCode === 'CBA_SECTION_7' || stageCode === 'Section7Unit') targetChecklistCode = 'CL_CBA_SEC_7';
-      else if (stageCode === 'CBA_SECTION_9' || stageCode === 'Section9Unit') targetChecklistCode = 'CL_CBA_SEC_9';
-      else if (stageCode === 'CBA_SECTION_11' || stageCode === 'Section11Unit') targetChecklistCode = 'CL_CBA_SEC_11';
-
-      // Try exact checklist_code match first
-      let task = await db.workflow_task.findFirst({
+      // DB-driven checklist code resolution: the phase's CHECKLIST step definitions
+      // declare their checklist_code in metadata_json (seeded process_step_definition
+      // rows). No hardcoded stage → code map, and no catch-all fallback — completing
+      // an unrelated checklist task would mark an unsatisfied stage as done.
+      const groupCodes = [...new Set([instance.current_phase, stageCode].filter((c): c is string => !!c))]
+      const checklistSteps = await db.process_step_definition.findMany({
         where: {
-          process_instance_id: instance.id,
-          status: 'PENDING',
           task_type: 'CHECKLIST',
-          metadata_json: { path: ['checklist_code'], equals: targetChecklistCode },
-        },
-      })
-      // Fallback: match any pending CHECKLIST task (first one found)
-      if (!task) {
-        console.log('[LandAcqWorkflowService] No CHECKLIST task matched code', targetChecklistCode, '- trying fallback');
-        task = await db.workflow_task.findFirst({
-          where: {
-            process_instance_id: instance.id,
-            status: 'PENDING',
-            task_type: 'CHECKLIST',
+          process_step_group: {
+            is_active: true,
+            group_code: { in: groupCodes },
           },
-        })
-      }
+        },
+        select: { metadata_json: true },
+      })
+      const checklistCodes = [...new Set(
+        checklistSteps
+          .map((s) => (s.metadata_json as Record<string, unknown> | null)?.checklist_code)
+          .filter((c): c is string => typeof c === 'string' && c.length > 0)
+      )]
+
+      // Single query across the phase-declared codes (avoids a per-code N+1;
+      // the codes are a set — no priority between them).
+      const task = checklistCodes.length > 0
+        ? await db.workflow_task.findFirst({
+            where: {
+              process_instance_id: instance.id,
+              status: 'PENDING',
+              task_type: 'CHECKLIST',
+              OR: checklistCodes.map((code) => ({
+                metadata_json: { path: ['checklist_code'], equals: code },
+              })),
+            },
+            select: { id: true, metadata_json: true },
+          })
+        : null
+      const matchedCode =
+        (task?.metadata_json as Record<string, unknown> | null)?.checklist_code ?? ''
+
       if (!task) {
-        console.log('[LandAcqWorkflowService] No pending CHECKLIST task found for proposal', proposalId);
+        console.log(
+          '[LandAcqWorkflowService] No pending CHECKLIST task matched for proposal',
+          proposalId,
+          '— phase-declared codes:',
+          checklistCodes.join(', ') || '(none declared)'
+        );
         return Ok(undefined)
       }
 
       return await taskWorkflowEngine.completeTask({
         taskId: task.id,
         completedBy: actorUserId,
-        justification: `Auto-completed: Checklist ${targetChecklistCode} fully satisfied`,
+        justification: `Auto-completed: Checklist ${matchedCode} fully satisfied`,
       })
     } catch (e: any) {
       console.error('[LandAcqWorkflowService] onChecklistSatisfied error:', e)
@@ -274,7 +304,77 @@ export class LandAcqWorkflowService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 5. Forward Proposal to Next Phase
+  // 5. Auto-Complete: MILESTONE_RECORDED → complete milestone task
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Called by ManualMilestoneService when a milestone is recorded.
+   * Finds the pending MILESTONE task matching the milestone_code and auto-completes it.
+   * This unblocks Section 4/7/9/11 phases and other milestone-gated transitions.
+   */
+  async onMilestoneRecorded(
+    proposalId: string,
+    milestoneCode: string,
+    actorUserId: number
+  ): Promise<Result<void>> {
+    try {
+      const instance = await db.process_instance.findFirst({
+        where: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          status: 'ACTIVE',
+        },
+      })
+      if (!instance) return Ok(undefined)
+
+      // Try exact milestone_code match in metadata_json
+      let task = await db.workflow_task.findFirst({
+        where: {
+          process_instance_id: instance.id,
+          status: 'PENDING',
+          task_type: 'MILESTONE',
+          metadata_json: { path: ['milestone_code'], equals: milestoneCode },
+        },
+      })
+
+      // Fallback: try matching by task_label containing the milestone code
+      if (!task) {
+        task = await db.workflow_task.findFirst({
+          where: {
+            process_instance_id: instance.id,
+            status: 'PENDING',
+            task_type: 'MILESTONE',
+            task_label: { contains: milestoneCode, mode: 'insensitive' },
+          },
+        })
+      }
+
+      // NOTE: no catch-all fallback — completing an unrelated milestone task would
+      // corrupt the statutory chronology (S-4 -> S-7 -> S-9). Fail loudly instead.
+      if (!task) {
+        console.log('[LandAcqWorkflowService] No pending MILESTONE task found for milestone', milestoneCode, 'in proposal', proposalId)
+        return Ok(undefined)
+      }
+
+      // Never write a fabricated actor (0) into the audit timeline
+      if (!actorUserId || actorUserId <= 0) {
+        console.error('[LandAcqWorkflowService] onMilestoneRecorded: invalid actorUserId for milestone', milestoneCode, 'in proposal', proposalId)
+        return Fail('Invalid actor for milestone task completion')
+      }
+
+      return await taskWorkflowEngine.completeTask({
+        taskId: task.id,
+        completedBy: actorUserId,
+        justification: `Auto-completed: Milestone ${milestoneCode} recorded`,
+      })
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onMilestoneRecorded error:', e)
+      return Fail(e.message ?? 'Failed to auto-complete milestone task')
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 6. Forward Proposal to Next Phase
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
@@ -319,17 +419,44 @@ export class LandAcqWorkflowService {
       )
 
       if (transitionResult.isSuccess) {
-        // Sync proposal current_stage_cd with the new workflow phase code
-        await db.acq_proposal.update({
-          where: { proposal_id: proposalId },
-          data: { current_stage_cd: targetPhase }
-        })
+        // Resolve terminal status from workflow_states via the shared cached getter
+        // (fail-safe fallback inside ConfigCacheService if the table is unreachable)
+        const terminalStates = await ConfigCacheService.getTerminalStates();
+        const isTerminal = terminalStates.has(targetPhase);
+
+        // Map terminal phase → overall_status
+        let overallStatusUpdate: string | undefined;
+        if (isTerminal) {
+          if (targetPhase === 'Rejected' || targetPhase === 'Cancelled') {
+            overallStatusUpdate = targetPhase === 'Rejected' ? 'REJECTED' : 'CANCELLED';
+          } else {
+            overallStatusUpdate = 'APPROVED';
+          }
+        }
+
+        await db.$transaction([
+          // 1. Sync proposal current_stage_cd + overall_status at terminal
+          db.acq_proposal.update({
+            where: { proposal_id: proposalId },
+            data: {
+              current_stage_cd: targetPhase,
+              ...(overallStatusUpdate ? { overall_status: overallStatusUpdate } : {}),
+            },
+          }),
+          // 2. If terminal, mark process instance as COMPLETED
+          ...(isTerminal ? [
+            db.process_instance.update({
+              where: { id: instance.id },
+              data: { status: 'COMPLETED', completed_at: new Date() },
+            })
+          ] : []),
+        ]);
       }
 
       return transitionResult
     } catch (e: any) {
-      console.error('[LandAcqWorkflowService] forwardToPhase error:', e)
-      return Fail(e.message ?? 'Failed to forward proposal')
+      console.error('[LandAcqWorkflowService] forwardToPhase error:', e?.message)
+      return Fail('Failed to forward proposal')
     }
   }
 

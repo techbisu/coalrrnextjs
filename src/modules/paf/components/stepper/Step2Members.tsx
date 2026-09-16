@@ -57,7 +57,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
         })
         .then((data) => {
           if (!data) return
-          const payload = data.data || data
+          const payload = data?.data || data
           if (payload && payload.members) {
             form.reset({
               members: payload.members.map((m: any) => ({
@@ -134,6 +134,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                   <TableHead>{t('fields.relation', { defaultMessage: 'Relation' })}</TableHead>
                   <TableHead>{t('fields.age', { defaultMessage: 'Age' })}</TableHead>
                   <TableHead>{t('fields.gender', { defaultMessage: 'Gender' })}</TableHead>
+                  <TableHead>{t('fields.pan', { defaultMessage: 'PAN' })}</TableHead>
                   <TableHead>{t('fields.is_dependent', { defaultMessage: 'Dependent?' })}</TableHead>
                   <TableHead className="text-right">{t('actions.remove', { defaultMessage: 'Remove' })}</TableHead>
                 </TableRow>
@@ -141,7 +142,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
               <TableBody>
                 {fields.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground h-24">
                       {t('step2.no_members', { defaultMessage: 'No members added yet.' })}
                     </TableCell>
                   </TableRow>
@@ -170,7 +171,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                             <FormItem>
                               <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl>
-                                  <SelectTrigger aria-invalid={!!form.formState.errors.members?.[index]?.relation}>
+                                   <SelectTrigger aria-invalid={!!form.formState.errors.members?.[index]?.relation}>
                                     <SelectValue placeholder="Relation" />
                                   </SelectTrigger>
                                 </FormControl>
@@ -228,6 +229,33 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                               <FormMessage className="min-h-[1.25rem] text-xs" />
                             </FormItem>
                           )}
+                        />
+                      </TableCell>
+                      <TableCell className="align-top p-2 w-36">
+                        <FormField
+                          control={form.control}
+                          name={`members.${index}.pan`}
+                          render={({ field }) => {
+                            const ageVal = form.watch(`members.${index}.age`)
+                            const isChild = ageVal !== null && ageVal !== undefined && ageVal < 18
+                            return (
+                              <FormItem>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    value={field.value || ''}
+                                    placeholder={isChild ? t('fields.pan_exempt_child', { defaultMessage: 'Exempt' }) : '••••••••1234'}
+                                    aria-invalid={!!form.formState.errors.members?.[index]?.pan}
+                                    className="font-mono text-xs uppercase"
+                                  />
+                                </FormControl>
+                                {isChild && (
+                                  <p className="text-[10px] text-muted-foreground">{t('fields.child_exempt', { defaultMessage: 'Child exempt' })}</p>
+                                )}
+                                <FormMessage className="min-h-[1.25rem] text-xs" />
+                              </FormItem>
+                            )
+                          }}
                         />
                       </TableCell>
                       <TableCell className="align-top p-2 text-center">

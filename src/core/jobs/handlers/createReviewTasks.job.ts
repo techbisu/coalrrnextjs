@@ -28,7 +28,7 @@ export const createReviewTasksHandler = async (payload: CreateReviewTasksPayload
       updt_by: 'system'
     }))
 
-    await (db as any).workflow_review_task.createMany({
+    await db.workflow_review_task.createMany({
       data,
       skipDuplicates: true
     })

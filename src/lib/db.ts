@@ -24,3 +24,5 @@ export const db = globalForPrisma.prisma ?? createExtendedClient();
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = db;
 }
+
+export default db;

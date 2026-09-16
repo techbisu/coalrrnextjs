@@ -21,8 +21,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { resolveWorkflowCode, normalizeModuleCode } from '@/core/config/module-codes.config'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(req: NextRequest) {
+  const auth = await authorizeApi(['workflow.view', 'proposal.view', 'payroll.view', 'project.view'])
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = req.nextUrl
     const rawCode = searchParams.get('workflowCode') || searchParams.get('moduleCode')

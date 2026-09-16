@@ -22,8 +22,11 @@ import { formatNumber, timeAgo,  } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { routes } from '@/lib/url/UrlService'
+// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
+// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
+// eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { Button } from '@/shared/components/ui/button'
@@ -49,6 +52,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/shared/components/ui/alert-dialog'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
 import {
   ClipboardList, Plus, Loader2, ArrowLeft, ArrowRight, MapPin, Building2, Calendar, ShieldCheck,
@@ -60,7 +64,14 @@ import { getChecklistStatus, updateChecklistSubmission } from '@/app/actions/che
 import {
   MODE_META, MODES, ANNEXURE_META, LAND_TYPE_COLOR,
   ScheduleListItem, ScheduleItem, ModeChecklistPayload, ScheduleDetail
+  // eslint-disable-next-line boundaries/element-types -- intra-module import; rule false-flags parent-relative paths into the module's own types (probe-verified)
 } from '../types'
+
+
+import { PossessionWorkspaceView } from '@/shared/components/coalrr/views/PossessionWorkspaceView'
+import { ManualMilestonePanel, Milestone, useMilestoneDefinitions } from '@/shared/components/coalrr/ManualMilestonePanel'
+import { LimitCheckPanel } from '@/shared/components/coalrr/LimitCheckPanel'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 
 const fetchPlots = async (filter?: any): Promise<any[]> => {
@@ -1011,13 +1022,14 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
   )
 }
 
-import { ManualMilestonePanel, Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
-import { LimitCheckPanel } from '@/shared/components/coalrr/LimitCheckPanel'
-import { milestoneConfig } from '@/core/config/milestone.config'
-
-
 function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
+  // DB-driven definitions (milestone_definition table) via the definitions API —
+  // no hardcoded milestone lists in the client.
+  const { definitions: milestoneDefinitions, isLoading: definitionsLoading } = useMilestoneDefinitions(
+    MODULE_CODES.LAND_SCHEDULE,
+    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+  )
   const { data: milestones, isLoading } = useQuery<Milestone[]>({
     queryKey: ['proposals', schedule.id, 'milestones'],
     queryFn: async () => {
@@ -1085,7 +1097,13 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
     onError: (e: Error) => toast.error('Failed to update milestone', { description: e.message })
   })
 
-  const isDirectPurchase = schedule.acq_mode_id === 6 // ACQ_MODE_ID.DIRECT_PURCHASE
+  const isDirectPurchase = schedule.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE
+
+  const modeMilestoneDefinitions = milestoneDefinitions.filter(d =>
+    d.id === 'OTHER_MILESTONE' || (isDirectPurchase
+      ? !d.id.startsWith('SECTION_')
+      : !['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE', 'VALUATION_APPROVAL', 'POSSESSION_HANDOVER', 'BOARD_SANCTION', 'MUTATION_COMPLETED'].includes(d.id))
+  )
 
   return (
     <div className="space-y-4">
@@ -1098,14 +1116,13 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
             : "Track Section 4, 7, 9, 11 gazette notifications and statutory legal clearances."
         }
       >
-        {isLoading ? (
+        {isLoading || definitionsLoading ? (
           <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
         ) : (
           <ManualMilestonePanel 
             milestones={milestones || []} 
             readOnly={false} 
-            isDirectPurchase={isDirectPurchase}
-            config={isDirectPurchase ? milestoneConfig.DP : milestoneConfig.CBA}
+            config={modeMilestoneDefinitions}
             onAddSubmit={async (m) => {
               await addMilestone.mutateAsync(m)
             }}

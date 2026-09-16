@@ -17,7 +17,11 @@ interface NumberInputFieldProps {
     max?: number;
     unit?: string;
     placeholder?: string;
+    source_field?: string;
+    auto_populated?: boolean;
+    label?: string;
   };
+  sourceFieldValue?: number | string | null;
   submission?: {
     status: string;
     userInput?: any;
@@ -33,18 +37,30 @@ export function NumberInputField({
   description,
   isMandatory,
   inputSchema,
+  sourceFieldValue,
   submission,
   onSubmit,
   readonly = false
 }: NumberInputFieldProps) {
   const existingValue = typeof submission?.userInput === 'number'
     ? String(submission.userInput)
-    : submission?.userInput?.value != null ? String(submission.userInput.value) : '';
+    : submission?.userInput?.value != null ? String(submission.userInput.value)
+    : (inputSchema?.auto_populated && sourceFieldValue != null ? String(sourceFieldValue) : '');
 
   const [value, setValue] = useState(existingValue);
   const [isEditing, setIsEditing] = useState(!submission);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Auto-submit on mount if auto_populated and no existing submission
+  React.useEffect(() => {
+    if (inputSchema?.auto_populated && sourceFieldValue != null && !submission) {
+      const autoVal = Number(sourceFieldValue);
+      if (!isNaN(autoVal) && autoVal >= 0) {
+        onSubmit(ruleId, undefined, { value: autoVal, unit: inputSchema?.unit, autoPopulated: true }).catch(() => {});
+      }
+    }
+  }, []);
 
   const isSatisfied = submission?.status === 'SUBMITTED' || submission?.status === 'AUTO_SATISFIED' || submission?.status === 'APPROVED';
 

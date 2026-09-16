@@ -7,7 +7,14 @@
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
+import { nanoid } from 'nanoid'
 import { PafFamilyPatchSchema, type PafFamilyPatchInput } from '@/shared/schemas/paf.schema'
+
+
+// Generate UUID v4 for new member/asset IDs
+function uuid(): string {
+  return nanoid(21);
+}
 
 export type SavePafDraftRequest = PafFamilyPatchInput & {
   paf_id: string
@@ -40,13 +47,84 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
       if (s1.has_disabled_member !== undefined) patch.has_disabled_member = s1.has_disabled_member
       if (s1.income_source !== undefined) patch.income_source = s1.income_source
       if (s1.occupation !== undefined) patch.occupation = s1.occupation
+      if (s1.bank_name || s1.account_number || s1.ifsc_code || s1.branch_name) {
+        const existing = typeof this.repo.findById === 'function' ? await this.repo.findById(request.paf_id) : null
+        const currentSocio = ((existing?.socioeconomic || {}) as Record<string, unknown>)
+        const currentBank = ((currentSocio.bank_details || {}) as Record<string, unknown>)
+        patch.socioeconomic = {
+          ...currentSocio,
+          bank_details: {
+            ...currentBank,
+            ...(s1.bank_name !== undefined ? { bank_name: s1.bank_name } : {}),
+            ...(s1.account_number !== undefined ? { account_number: s1.account_number } : {}),
+            ...(s1.ifsc_code !== undefined ? { ifsc_code: s1.ifsc_code } : {}),
+            ...(s1.branch_name !== undefined ? { branch_name: s1.branch_name } : {}),
+            ...(s1.account_type !== undefined ? { account_type: s1.account_type } : {}),
+            ...(s1.verification_file_id !== undefined ? { verification_file_id: s1.verification_file_id } : {}),
+          },
+        }
+      }
       // NOTE: pan and aadhaar are NOT patchable — they go through a full supersession
     }
 
     const s4 = parsed.data.step4
     if (s4) {
       if (s4.dependency_years !== undefined) patch.dependency_years = s4.dependency_years
-      if (s4.socioeconomic) patch.socioeconomic = s4.socioeconomic
+      if (s4.socioeconomic) {
+        patch.socioeconomic = {
+          ...((patch.socioeconomic as Record<string, unknown>) || {}),
+          ...s4.socioeconomic,
+        }
+      }
+    }
+
+
+    // Step 2: Members
+    const s2 = (request as any).step2
+    if (s2?.members && Array.isArray(s2.members)) {
+      const nowTs = BigInt(Date.now())
+      const memberDtos = s2.members.map((m: any) => ({
+        member_id: m.member_id || uuid(),
+        paf_id: request.paf_id,
+        member_name: m.member_name,
+        relation: m.relation,
+        age: m.age ?? null,
+        gender: m.gender ?? null,
+        aadhaar_hash: undefined,
+        aadhaar_last4: m.aadhaar?.includes('•') ? m.aadhaar.slice(-4) : undefined,
+        pan_hash: undefined,
+        pan_last4: m.pan?.includes('•') ? m.pan.slice(-4) : undefined,
+        is_dependent: m.is_dependent ?? true,
+        entry_by: request.actor_user_id,
+        entry_ts: nowTs,
+      }))
+      const memberResult = await this.repo.saveMembers(request.paf_id, memberDtos)
+      if (memberResult.isFailure) return memberResult
+    }
+
+    // Step 3: Assets
+    const s3 = (request as any).step3
+    if (s3?.assets && Array.isArray(s3.assets)) {
+      const nowTs = BigInt(Date.now())
+      const assetDtos = s3.assets.map((a: any) => ({
+        asset_id: a.asset_id || uuid(),
+        paf_id: request.paf_id,
+        asset_class: a.asset_class,
+        asset_type: a.asset_type,
+        description: a.description ?? null,
+        schedule_id: a.schedule_id ?? null,
+        mouza_lgd: a.mouza_lgd ?? null,
+        plot_no: a.plot_no ?? null,
+        geometry: a.geometry ?? undefined,
+        quantity: a.quantity ?? 1,
+        unit: a.unit ?? 'EACH',
+        dimensions: a.dimensions ?? undefined,
+        freeze_status: a.freeze_status ?? 'PENDING',
+        entry_by: request.actor_user_id,
+        entry_ts: nowTs,
+      }))
+      const assetResult = await this.repo.saveAssets(request.paf_id, assetDtos)
+      if (assetResult.isFailure) return assetResult
     }
 
     return this.repo.saveDraft(request.paf_id, patch as any)

@@ -33,6 +33,14 @@ export interface StepTrackingRecord {
   updt_ts: Date
 }
 
+/** DB row shape of process_step_tracking as returned by Prisma (status is a plain string in the DB). */
+type DbStepTrackingRow = Omit<StepTrackingRecord, 'status'> & { status: string }
+
+/** Narrows a DB row to the StepTrackingRecord contract. */
+function toRecord(row: DbStepTrackingRow): StepTrackingRecord {
+  return { ...row, status: row.status as StepTrackingRecord['status'] }
+}
+
 export interface CompleteStepDTO {
   entityType: string
   entityId: string
@@ -71,9 +79,9 @@ export class StepTrackingService {
       for (const groupConfig of Object.values(moduleGroupConfigs)) {
         for (const stepDef of groupConfig.steps) {
           // Check if record already exists or upsert
-          const record = await (db as any).process_step_tracking.upsert({
+          const record = await db.process_step_tracking.upsert({
             where: {
-              uq_process_step_tracking: {
+              entity_type_entity_id_step_group_step_key: {
                 entity_type: canonicalType,
                 entity_id: entityId,
                 step_group: groupConfig.groupCode,
@@ -90,7 +98,7 @@ export class StepTrackingService {
             },
             update: {},
           })
-          createdRecords.push(record)
+          createdRecords.push(record as any)
         }
       }
 
@@ -110,9 +118,9 @@ export class StepTrackingService {
       const canonicalType = normalizeCheckableEntityType(dto.entityType)
 
       // 1. Update the target step tracking record
-      const updated = await (db as any).process_step_tracking.update({
+      const updated = await db.process_step_tracking.update({
         where: {
-          uq_process_step_tracking: {
+          entity_type_entity_id_step_group_step_key: {
             entity_type: canonicalType,
             entity_id: dto.entityId,
             step_group: dto.stepGroup,
@@ -129,7 +137,7 @@ export class StepTrackingService {
       })
 
       // 2. Count remaining pending steps in this group
-      const pendingCount = await (db as any).process_step_tracking.count({
+      const pendingCount = await db.process_step_tracking.count({
         where: {
           entity_type: canonicalType,
           entity_id: dto.entityId,
@@ -142,7 +150,7 @@ export class StepTrackingService {
 
       // 3. Log audit event if group is 100% complete
       if (isGroupComplete) {
-        await (db as any).outbox_events.create({
+        await db.outbox_events.create({
           data: {
             event_name: 'STEP_GROUP_COMPLETED',
             module: canonicalType,
@@ -150,15 +158,14 @@ export class StepTrackingService {
               entityType: canonicalType,
               entityId: dto.entityId,
               stepGroup: dto.stepGroup,
-              completedByUserId: dto.userId,
-              timestamp: new Date().toISOString(),
+              completedBy: dto.userId,
             },
             status: 'PENDING',
           },
         })
       }
 
-      return Ok({ isGroupComplete, record: updated })
+      return Ok({ isGroupComplete, record: toRecord(updated) })
     } catch (e: any) {
       console.error('StepTrackingService.completeStep error:', e)
       return Fail(e.message ?? 'Failed to complete step')
@@ -183,13 +190,14 @@ export class StepTrackingService {
         whereCondition.step_group = stepGroup
       }
 
-      const steps = await (db as any).process_step_tracking.findMany({
+      const steps = await db.process_step_tracking.findMany({
         where: whereCondition,
         orderBy: [{ step_group: 'asc' }, { entry_ts: 'asc' }],
       })
 
-      const totalSteps = steps.length
-      const completedSteps = steps.filter((s: any) => s.status === 'COMPLETED').length
+      const rows = (steps as unknown as DbStepTrackingRow[]).map(toRecord)
+      const totalSteps = rows.length
+      const completedSteps = rows.filter((s) => s.status === 'COMPLETED').length
       const pendingSteps = totalSteps - completedSteps
       const isComplete = totalSteps > 0 && pendingSteps === 0
 
@@ -199,7 +207,7 @@ export class StepTrackingService {
         totalSteps,
         completedSteps,
         pendingSteps,
-        steps,
+        steps: rows,
       })
     } catch (e: any) {
       console.error('StepTrackingService.getStepStatus error:', e)
@@ -217,7 +225,7 @@ export class StepTrackingService {
   ): Promise<Result<boolean>> {
     try {
       const canonicalType = normalizeCheckableEntityType(entityType)
-      const pendingCount = await (db as any).process_step_tracking.count({
+      const pendingCount = await db.process_step_tracking.count({
         where: {
           entity_type: canonicalType,
           entity_id: entityId,

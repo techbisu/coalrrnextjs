@@ -4,7 +4,8 @@ import { ACQ_LAND_SCHEDULE, MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflo
 import { SubmitProposalUseCase } from '@/application/use-cases/proposal/SubmitProposalUseCase'
 import { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChecklistStatusUseCase'
 import { ManualMilestoneService } from '@/core/workflow/services/ManualMilestoneService'
-import { milestoneConfig } from '@/core/config/milestone.config'
+import { getSeedMilestoneDefinitions } from '@/core/config/milestone.config'
+import { clearMilestoneHooks } from '@/core/workflow/interfaces/IWorkflowMilestoneHook'
 import { Result } from '@/core'
 import { db } from '@/lib/db'
 
@@ -16,8 +17,9 @@ vi.mock('@/lib/db', () => ({
       findMany: vi.fn(),
     },
     milestone_definition: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(),
     },
+    milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
     workflow_reaction: {
       findMany: vi.fn(async () => []),
     },
@@ -55,11 +57,11 @@ vi.mock('@/infrastructure/di/modules/core.di', () => ({
 describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => {
 
   describe('MODE 1: CBA ACT (acq_mode_id = 1)', () => {
-    it('1.1 Should resolve mode-aware workflow code LAND_SCHEDULE_1 / LAND_SCHEDULE_CBA_ACT', () => {
+    it('1.1 Should resolve canonical workflow code LAND_SCHEDULE_CBA for mode id and alias', () => {
       const codeId = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 1)
       const codeStr = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 'cba_act')
-      expect(codeId).toBe('LAND_SCHEDULE_1')
-      expect(codeStr).toBe('LAND_SCHEDULE_CBA_ACT')
+      expect(codeId).toBe('LAND_SCHEDULE_CBA')
+      expect(codeStr).toBe('LAND_SCHEDULE_CBA')
     })
 
     it('1.2 Should initialize Proposal with CBA Act checklist CL-1.1', () => {
@@ -78,7 +80,25 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
     })
 
     it('1.3 Should enforce statutory milestone sequence (Sec 4 -> Sec 7 -> Sec 9 -> Sec 11)', async () => {
+      clearMilestoneHooks()
       const milestoneService = new ManualMilestoneService()
+
+      // DB-driven definitions: SECTION_7_NOTIFICATION requires SECTION_4_NOTIFICATION
+      const sec7Def = getSeedMilestoneDefinitions().find(d => d.milestoneCode === 'SECTION_7_NOTIFICATION')!
+      vi.mocked((db as any).milestone_definition.findFirst).mockResolvedValue({
+        milestone_code: 'SECTION_7_NOTIFICATION',
+        name: sec7Def.name,
+        is_active: true,
+        milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [
+          {
+            is_required: true,
+            milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: {
+              milestone_code: 'SECTION_4_NOTIFICATION',
+              name: 'Section 4 Gazette Notification',
+            },
+          },
+        ],
+      })
 
       // Attempting Sec 7 before Sec 4 must fail
       vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([])
@@ -93,7 +113,13 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
       expect(sec7Fail.isFailure).toBe(true)
       expect(String(sec7Fail.error)).toContain('Section 4 Gazette Notification')
 
-      // Record Sec 4 successfully
+      // Record Sec 4 successfully — its definition has no prerequisites
+      vi.mocked((db as any).milestone_definition.findFirst).mockResolvedValue({
+        milestone_code: 'SECTION_4_NOTIFICATION',
+        name: 'Section 4 Gazette Notification',
+        is_active: true,
+        milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
+      })
       vi.mocked((db as any).manual_milestone.create).mockResolvedValue({ id: 'm1', milestone_type: 'SECTION_4_NOTIFICATION' })
       vi.mocked((db as any).acq_proposal.findUnique).mockResolvedValue({ proposal_id: 'prop_cba_001' } as any)
 
@@ -110,10 +136,10 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
   })
 
   describe('MODE 2: RFCTLARR ACT (acq_mode_id = 2)', () => {
-    it('2.1 Should resolve mode-aware workflow code LAND_SCHEDULE_2 / LAND_SCHEDULE_RFCTLARR', () => {
+    it('2.1 Should resolve canonical workflow code LAND_SCHEDULE_RFCTLARR for mode id and alias', () => {
       const codeId = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 2)
       const codeStr = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 'rfctlarr')
-      expect(codeId).toBe('LAND_SCHEDULE_2')
+      expect(codeId).toBe('LAND_SCHEDULE_RFCTLARR')
       expect(codeStr).toBe('LAND_SCHEDULE_RFCTLARR')
     })
 
@@ -183,11 +209,11 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
   })
 
   describe('MODE 6: DIRECT PURCHASE (acq_mode_id = 6)', () => {
-    it('3.1 Should resolve mode-aware workflow code LAND_SCHEDULE_6 / LAND_SCHEDULE_DIRECT_PURCHASE', () => {
+    it('3.1 Should resolve canonical workflow code LAND_SCHEDULE_DP for mode id and alias', () => {
       const codeId = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 6)
       const codeStr = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, 'direct_purchase')
-      expect(codeId).toBe('LAND_SCHEDULE_6')
-      expect(codeStr).toBe('LAND_SCHEDULE_DIRECT_PURCHASE')
+      expect(codeId).toBe('LAND_SCHEDULE_DP')
+      expect(codeStr).toBe('LAND_SCHEDULE_DP')
     })
 
     it('3.2 Should initialize Proposal with Direct Purchase checklist CL-1.2', () => {
@@ -206,7 +232,36 @@ describe('Deep Review & Functional Test Matrix: All 3 Acquisition Modes', () => 
     })
 
     it('3.3 Should enforce Direct Purchase registration milestone sequence (Sale Deed -> Stamp Duty -> Possession -> Mutation)', async () => {
+      clearMilestoneHooks()
       const milestoneService = new ManualMilestoneService()
+
+      // DB-driven definitions: STAMP_DUTY_CLEARANCE requires SALE_DEED_REGISTRATION
+      const stampDutyDef = getSeedMilestoneDefinitions().find(d => d.milestoneCode === 'STAMP_DUTY_CLEARANCE')!
+      vi.mocked((db as any).milestone_definition.findFirst).mockImplementation(async ({ where }: any) => {
+        if (where?.milestone_code === 'STAMP_DUTY_CLEARANCE') {
+          return {
+            milestone_code: 'STAMP_DUTY_CLEARANCE',
+            name: stampDutyDef.name,
+            is_active: true,
+            milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [
+              {
+                is_required: true,
+                milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: {
+                  milestone_code: 'SALE_DEED_REGISTRATION',
+                  name: 'Sale Deed Registration',
+                },
+              },
+            ],
+          }
+        }
+        // SALE_DEED_REGISTRATION (and others): no prerequisites
+        return {
+          milestone_code: where?.milestone_code,
+          name: 'Sale Deed Registration',
+          is_active: true,
+          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
+        }
+      })
 
       // Stamp duty clearance requires Sale Deed Registration first
       vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([])

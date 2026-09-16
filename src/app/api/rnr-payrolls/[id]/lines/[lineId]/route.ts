@@ -1,22 +1,19 @@
 // PATCH/DELETE /api/rnr-payrolls/[id]/lines/[lineId]
 import { ok, notFound, badRequest, serverError, readJson } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
-import { PrismaRnrPayrollRepository } from '@/infrastructure/persistence/repositories/PrismaRnrPayrollRepository'
-import { 
-  UpdateRnrPayrollLineUseCase, 
-  DeleteRnrPayrollLineUseCase 
-} from '@/application/use-cases/rnr-payrolls'
-
-const repo = new PrismaRnrPayrollRepository()
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { Container, updateRnrPayrollLineUseCase, deleteRnrPayrollLineUseCase } from '@/infrastructure/di/Container'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; lineId: string }> }) {
   try {
+    const auth = await authorizeApi(['rnr.assemble', 'rnr.create'])
+    if (auth.error) return auth.error
+
     const { id, lineId } = await params
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid body')
 
-    const useCase = new UpdateRnrPayrollLineUseCase(repo)
-    const result = await useCase.execute({
+    const result = await updateRnrPayrollLineUseCase.execute({
       payroll_id: id,
       lineId,
       beneficiary_name: body.beneficiary_name ? String(body.beneficiary_name) : undefined,
@@ -27,6 +24,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     })
     
     if (result.isSuccess) {
+      await Container.auditService.logCustomAction({
+        activity: `Updated line ${lineId} on R&R payroll ${id}`,
+        userId: auth.user.id,
+      })
       return ok(result.value)
     }
     
@@ -36,18 +37,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     
     return badRequest(result.error as string)
   } catch (e) {
-    return serverError('Failed to update line', e instanceof Error ? e.message : String(e))
+    console.error('[PATCH /api/rnr-payrolls/[id]/lines/[lineId]] Unexpected error:', e)
+    return serverError('Failed to update line')
   }
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string; lineId: string }> }) {
   try {
+    const auth = await authorizeApi(['rnr.assemble', 'rnr.create'])
+    if (auth.error) return auth.error
+
     const { id, lineId } = await params
     
-    const useCase = new DeleteRnrPayrollLineUseCase(repo)
-    const result = await useCase.execute({ payroll_id: id, lineId })
+    const result = await deleteRnrPayrollLineUseCase.execute({ payroll_id: id, lineId })
     
     if (result.isSuccess) {
+      await Container.auditService.logCustomAction({
+        activity: `Deleted line ${lineId} from R&R payroll ${id}`,
+        userId: auth.user.id,
+      })
       return ok({ deleted: true })
     }
     
@@ -57,6 +65,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     
     return badRequest(result.error as string)
   } catch (e) {
-    return serverError('Failed to delete line', e instanceof Error ? e.message : String(e))
+    console.error('[DELETE /api/rnr-payrolls/[id]/lines/[lineId]] Unexpected error:', e)
+    return serverError('Failed to delete line')
   }
 }

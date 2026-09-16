@@ -30,13 +30,19 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 | GET | `/api/schedules/[id]` | `acquisition.view` | Get proposal details |
 | PATCH | `/api/schedules/[id]` | `acquisition.edit` | Update proposal |
 | POST | `/api/proposals` | `PROPOSAL_CREATE` | Initiate enterprise proposal |
+| POST | `/api/proposals/generate-ref` | `proposal.create` | Generate statutory reference numbers |
 | POST | `/api/proposals/[id]/plots` | `acquisition.edit` | Add plots to proposal |
 | GET | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.view` | Get plot details |
-| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot |
+| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot (Validated via `PlotScheduleSchema.safeParse()`) |
+| PATCH | `/api/proposals/[id]/plots/[plot_no]/status` | `proposal.edit` | Update acquisition status and net area balances |
 | DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot |
 | GET | `/api/proposals/[id]/limits` | `proposal.view` | Project limit compliance check |
 | GET | `/api/proposals/[id]/milestones` | `proposal.view` | Fetch proposal milestones |
 | POST | `/api/proposals/[id]/milestones` | `proposal.view` | Record a new proposal milestone |
+| GET | `/api/claims` | `claim.view` | List Form-I land claims |
+| POST | `/api/claims` | `claim.create`, `citizen.formA.submit` | Submit Form-I claim (Wizard Journey B) |
+| PATCH | `/api/claims/[id]` | `claim.edit`, `citizen.formA.submit` | Update draft Form-I claim step |
+
 
 ## Modular Section UI Architecture (`src/modules/land-acquisition/components/sections/`)
 
@@ -82,7 +88,9 @@ The proposal workspace page is structured into focused, single-responsibility ch
 
 ## Proposal Lifecycle — Workflow Engine Phases
 
-All three acquisition modes use the `LAND_SCHEDULE` process definition with different phase groups. Phase routing is DB-driven via `process_step_group.required_for_transition`.
+**Canonical workflow-code namespace:** every LAND_SCHEDULE proposal's `workflow_code` is one of `LAND_SCHEDULE_CBA` (mode 1), `LAND_SCHEDULE_RFCTLARR` (mode 2), or `LAND_SCHEDULE_DP` (modes 3–6, which conclude by negotiated deed rather than gazette notification). The mapping is owned solely by `resolveWorkflowCode()` in `src/core/config/module-codes.config.ts` and fails loud on unseeded modes. The state machines themselves are seeded exclusively by `db/migrations/M32_FINAL_m2_land_acquisition.sql` — the TypeScript `workflow_states`/`workflow_transitions` seeds were removed to keep the DB the single source of truth (legacy `LAND_SCHEDULE_1/2/6` codes are retired).
+
+All three acquisition modes use the `LAND_SCHEDULE` process definition with different phase groups. Phase routing is DB-driven via `process_step_group.required_for_transition`, and the **initial phase per mode is DB-driven via `master.acqu_mode.initial_phase_cd`** (added by `db/migrations/M33_initial_phase_flags.sql`). Terminal phases are determined solely by `workflow_states.is_terminal` (cached via `ConfigCacheService.getTerminalStates()`) — no hardcoded terminal list exists in code.
 
 ### CBA (A&D) Act 1957 — `acq_mode_id = 1`
 

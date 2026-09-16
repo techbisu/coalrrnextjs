@@ -2,11 +2,13 @@ import { db } from '@/lib/db'
 import { redirect } from 'next/navigation'
 import { ProfileView } from '@/app/(dashboard)/profile/ProfileView'
 import { authorizeApi } from '@/authorization/middleware/authorize'
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata = {
-  title: 'User Profile — COALRR Admin',
+export async function generateMetadata() {
+  const t = await getTranslations('admin')
+  return { title: t('profile.metadata_title') }
 }
 
 export default async function AdminUserProfilePage({ params }: { params: Promise<{ id: string }> }) {

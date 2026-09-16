@@ -58,7 +58,7 @@ export class WorkflowActionHistoryService {
 
     // If a document was uploaded, register attachment link in File Manager's file_attachment table
     if (input.documentId) {
-      await (db as any).file_attachment.upsert({
+      await db.file_attachment.upsert({
         where: {
           file_id_entity_type_entity_id: {
             file_id: input.documentId,
@@ -93,7 +93,7 @@ export class WorkflowActionHistoryService {
     const canonicalCode = normalizeModuleCode(rawModuleCode)
     const entityType = getEntityTypeForModule(canonicalCode)
 
-    const historyRecords = await (db as any).workflow_action_history.findMany({
+    const historyRecords = await db.workflow_action_history.findMany({
       where: {
         OR: [
           { entity_type: entityType, entity_id: entityId },
@@ -110,7 +110,7 @@ export class WorkflowActionHistoryService {
 
     // Hydrate justification file attachments from public.file_attachment
     const wahIds = historyRecords.map((h: any) => h.wah_id)
-    const attachments = await (db as any).file_attachment.findMany({
+    const attachments = await db.file_attachment.findMany({
       where: {
         entity_type: 'workflow_action_history',
         entity_id: { in: wahIds }

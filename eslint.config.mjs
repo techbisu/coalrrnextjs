@@ -30,6 +30,25 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "@next/next/no-html-link-for-pages": "off",
     
     // General JavaScript rules
+    "no-restricted-syntax": [
+      "error",
+      {
+        // Block every `(db as any)` cast — bypasses the typed Prisma client and
+        // historically hid phantom delegates that crashed at runtime (TypeError/P2021).
+        // If a model is missing from the client: npx prisma db pull && npx prisma generate.
+        // Escape hatches need an inline eslint-disable with justification.
+        "selector": "TSAsExpression[expression.name='db'][typeAnnotation.type='TSAnyKeyword']",
+        "message": "Never use `(db as any)`. Use the typed delegate (db.<model>); if a model is missing, run `npx prisma db pull && npx prisma generate` first. See docs/db-audit-report.md (Category C).",
+      },
+    ],
+    "@typescript-eslint/ban-ts-comment": [
+      "error",
+      {
+        "ts-nocheck": true,
+        "ts-ignore": "allow-with-description",
+        "ts-expect-error": "allow-with-description",
+      },
+    ],
     "prefer-const": "off",
     "no-unused-vars": "off",
     "no-console": "off",
@@ -73,6 +92,18 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
       }
     ]
   }
+}, {
+  // Justified `(db as any)` uses — each documented in docs/db-audit-report.md (Category C):
+  // - master-data/lookup: dynamic-dispatch over a validated model allowlist
+  // - PrismaAuditExtension: dynamic model dispatch for the generic audit trail
+  // - DocumentVersionService: legacy path; `document_version` table not yet materialized (M51)
+  // NB: [table]/[id] must be escaped — ESLint globs treat [..] as a character class.
+  files: [
+    "src/app/api/master-data/lookup/\\[table\\]/route.ts",
+    "src/core/audit/extensions/PrismaAuditExtension.ts",
+    "src/modules/document-engine/application/DocumentVersionService.ts",
+  ],
+  rules: { "no-restricted-syntax": "off" },
 }, {
   ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
 }];

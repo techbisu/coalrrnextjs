@@ -32,6 +32,7 @@ export interface PafFamilyDetail extends PafFamilyProps {
   assets: PafAssetRow[]
   members: PafMemberRow[]
   category_description?: string | null
+  owner_id?: string | null
 }
 
 export interface PafAssetRow {
@@ -48,6 +49,7 @@ export interface PafAssetRow {
   unit: string
   dimensions?: unknown
   freeze_status: string
+  justification?: string | null
   asset_state: string
   entry_ts: bigint
   entry_by: string
@@ -63,6 +65,7 @@ export interface PafMemberRow {
   aadhaar_last4?: string | null
   pan_last4?: string | null
   is_dependent: boolean
+  owner_id?: string | null
   entry_ts: bigint
 }
 
@@ -80,6 +83,7 @@ export interface CreateAssetDto {
   unit: string
   dimensions?: unknown
   freeze_status: string
+  justification?: string | null
   entry_by: string
   entry_ts: bigint
 }
@@ -96,6 +100,7 @@ export interface CreateMemberDto {
   pan_hash?: string | null
   pan_last4?: string | null
   is_dependent: boolean
+  owner_id?: string | null
   entry_by: string
   entry_ts: bigint
 }
@@ -122,6 +127,12 @@ export interface IPafFamilyRepository {
   /** Full family detail (no pan_hash — never returned to API) */
   findById(pafId: string): Promise<PafFamilyDetail | null>
 
+  /** Find active family by proposal and PAN hash */
+  findByPanHash(proposalId: string, panHash: string): Promise<PafFamilyDetail | null>
+
+  /** Auto-link land_owner by pan_hash */
+  findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>
+
   /** Org-scoped list by proposal */
   listByProposal(proposalId: string, page: number, pageSize: number): Promise<{
     items: PafFamilyListItem[]
@@ -137,11 +148,53 @@ export interface IPafFamilyRepository {
   /** Asset operations */
   addAsset(dto: CreateAssetDto): Promise<Result<PafAssetRow, string>>
   removeAsset(assetId: string, isLocked: boolean, removedBy: string, ts: bigint, reason?: string): Promise<Result<void, string>>
+  updateAssetJustification(assetId: string, justification: string, updtBy: string): Promise<Result<void, string>>
 
   /** Member operations */
   addMember(dto: CreateMemberDto): Promise<Result<PafMemberRow, string>>
   removeMember(memberId: string, removedBy: string): Promise<Result<void, string>>
+  /** Bulk save members: delete existing, insert new set */
+  saveMembers(pafId: string, members: CreateMemberDto[]): Promise<Result<void, string>>
+  /** Bulk save assets: delete existing, insert new set */
+  saveAssets(pafId: string, assets: CreateAssetDto[]): Promise<Result<void, string>>
 
   /** Supersede a family (soft delete) */
   supersede(pafId: string, newPafId: string, updtBy: string): Promise<Result<void, string>>
+
+  /** Card operations */
+  getActiveCard(pafId: string): Promise<PafCardRow | null>
+  getActiveCardByPafId(pafId: string): Promise<PafCardRow | null>
+  createCard(dto: CreatePafCardDto): Promise<Result<PafCardRow, string>>
+  supersedeCard(oldCardId: string, newCardId: string, updtBy: string): Promise<Result<void, string>>
+}
+
+export interface PafCardRow {
+  card_id: string
+  paf_id: string
+  card_no: string
+  card_type: 'ORIGINAL' | 'DUPLICATE' | 'REPLACEMENT'
+  card_status: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'REPLACED'
+  issued_ts: bigint | null
+  issued_by: string | null
+  card_data: Record<string, unknown>
+  qr_code_data: string | null
+  superseded_by: string | null
+  entry_by: string
+  entry_ts: bigint
+  updt_by?: string | null
+  updt_ts?: bigint | null
+}
+
+export interface CreatePafCardDto {
+  card_id?: string
+  paf_id: string
+  card_no: string
+  card_type?: 'ORIGINAL' | 'DUPLICATE' | 'REPLACEMENT'
+  card_status?: 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'REPLACED'
+  issued_ts?: bigint | null
+  issued_by: string
+  card_data: Record<string, unknown>
+  qr_code_data?: string | null
+  entry_by: string
+  entry_ts: bigint
 }

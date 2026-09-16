@@ -31,7 +31,7 @@ export const PAF_DEPENDENCY_REQUIRED_CATEGORIES = new Set<PafCategory>([
 ])
 
 /** Census state machine states */
-export const PAF_CENSUS_STATES = ['INTAKE', 'FIELDSURVEY', 'VERIFICATION', 'LOCKED'] as const
+export const PAF_CENSUS_STATES = ['INTAKE', 'FIELDSURVEY', 'AWAITING_CENSUS', 'VERIFIED', 'VERIFICATION', 'LOCKED'] as const
 export type PafCensusState = (typeof PAF_CENSUS_STATES)[number]
 
 /** Asset classes (determines validation rules & UI layout) */
@@ -90,6 +90,9 @@ export const PAN_INDIVIDUAL_4TH_CHAR = 'P'
 
 /** Draft autosave debounce in ms */
 export const PAF_DRAFT_AUTOSAVE_DEBOUNCE_MS = 800
+
+/** PAN duplicate check debounce in ms */
+export const PAF_PAN_CHECK_DEBOUNCE_MS = 800
 
 /** PAF file entity types used with EntityFileManagerTrigger */
 export const PAF_FILE_ENTITY_TYPES = {

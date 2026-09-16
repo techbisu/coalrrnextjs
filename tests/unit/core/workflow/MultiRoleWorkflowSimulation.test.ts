@@ -3,6 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // In-Memory entity state store for mock DB
 const mockProposalDb = new Map<string, any>();
 
+// Current workflow phase — tests set this via entityStates before calling getSnapshot
+let mockCurrentPhase = 'UnitVerification';
+
 vi.mock('@/lib/db', () => ({
   db: {
     process_instance: {
@@ -10,10 +13,10 @@ vi.mock('@/lib/db', () => ({
         id: 'inst-sim-1',
         entity_type: where?.entity_type ?? 'acq_land_schedule',
         entity_id: where?.entity_id ?? 'prop-simulation-001',
-        current_phase: 'CBA_INITIATION',
+        current_phase: mockCurrentPhase,
         status: 'ACTIVE',
       })),
-      findUnique: vi.fn(async () => ({ id: 'inst-sim-1', current_phase: 'CBA_INITIATION' })),
+      findUnique: vi.fn(async () => ({ id: 'inst-sim-1', current_phase: mockCurrentPhase })),
       create: vi.fn(async ({ data }) => ({ id: 'inst-sim-1', ...data })),
       update: vi.fn(async ({ where, data }) => ({ id: where?.id ?? 'inst-sim-1', ...data })),
     },
@@ -29,31 +32,31 @@ vi.mock('@/lib/db', () => ({
         {
           id: 'task-form-xvi',
           process_instance_id: 'inst-sim-1',
-          phase_code: 'CBA_INITIATION',
+          phase_code: mockCurrentPhase,
           task_type: 'DOCUMENT_SIGNATURE',
           task_label: 'Sign Form XVI',
           assigned_role: 'Surveyor',
           status: 'PENDING',
           is_blocking: true,
-          metadata_json: { document_type: 'FORM_XVI' },
+          metadata_json: { document_type: 'FORM_XVI', sig_permission: 'form_xvi.sign.surveyor' },
           entry_ts: new Date(),
         },
         {
           id: 'task-form-xxii',
           process_instance_id: 'inst-sim-1',
-          phase_code: 'CBA_SECTION_4',
+          phase_code: mockCurrentPhase,
           task_type: 'DOCUMENT_SIGNATURE',
           task_label: 'Sign Form XXII',
           assigned_role: 'Area Land Officer',
           status: 'PENDING',
           is_blocking: true,
-          metadata_json: { document_type: 'FORM_XXII' },
+          metadata_json: { document_type: 'FORM_XXII', sig_permission: 'form_xxii.sign.area_land_officer' },
           entry_ts: new Date(),
         },
         {
           id: 'task-completed-1',
           process_instance_id: 'inst-sim-1',
-          phase_code: 'CBA_INITIATION',
+          phase_code: mockCurrentPhase,
           task_type: 'CHECKLIST',
           task_label: 'Initial Checklist',
           assigned_role: 'Surveyor',
@@ -89,6 +92,14 @@ vi.mock('@/lib/db', () => ({
     },
     workflow_transitions: {
       findMany: vi.fn(async () => []),
+    },
+    process_step_group: {
+      findMany: vi.fn(async () => [
+        { group_code: 'Drafting', required_for_transition: 'UnitSubmitted' },
+        { group_code: 'UnitSubmitted', required_for_transition: 'UnitVerification' },
+        { group_code: 'UnitVerification', required_for_transition: 'AreaReview' },
+        { group_code: 'AreaReview', required_for_transition: 'Award' },
+      ]),
     },
     manual_milestone: {
       findMany: vi.fn(async () => []),
@@ -289,6 +300,7 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
     docTemplates = new Map();
     docInstances = new Map();
     entityStates = new Map();
+    mockCurrentPhase = 'UnitVerification';
 
     // 1. Setup Form-XVI Template with 3-Step Unit Verification Signature Rules
     docTemplates.set('FORM_XVI', {
@@ -535,6 +547,7 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
   // ══════════════════════════════════════════════════════════════════════════
   it('Phase 2.1: In AreaReview, Form-XXII is ACTIONABLE_BY_ME for Area Land Officer, then Area GM', async () => {
     entityStates.set(proposalId, 'AreaReview');
+    mockCurrentPhase = 'AreaReview';
     mockProposalDb.set(proposalId, {
       proposal_id: proposalId,
       current_stage_cd: 'AreaReview',

@@ -3,8 +3,12 @@ import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { Decimal } from 'decimal.js'
 import { randomUUID } from 'crypto'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeApi(['pool.contribute', 'pool.create', 'employment.apply'])
+  if (auth.error) return auth.error
+
   try {
     const body = await readJson<{
       nominee_aadhaar_hash?: string

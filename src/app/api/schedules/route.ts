@@ -5,8 +5,7 @@ import { ok, badRequest, serverError } from '../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { GetProposalsUseCase, CreateProposalUseCase } from '@/application/use-cases/proposal'
-import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/repositories/PrismaAcqProposalRepository'
-import { PrismaProjectRepository } from '@/infrastructure/persistence/repositories/PrismaProjectRepository'
+import { getProposalsUseCase, createProposalUseCase } from '@/infrastructure/di/Container'
 import { CreateProposalSchema } from '@/core/validation/schemas/proposal.schema'
 
 export async function GET() {
@@ -18,11 +17,7 @@ export async function GET() {
     if (auth.error) return auth.error
 
     const user = await getCurrentUser()
-    const proposalRepo = new PrismaAcqProposalRepository()
-    const projectRepo = new PrismaProjectRepository()
-    const useCase = new GetProposalsUseCase(proposalRepo, projectRepo)
-    
-    const result = await useCase.execute({ scope: user?.scope })
+    const result = await getProposalsUseCase.execute({ scope: user?.scope })
     if (result.isFailure) return serverError('Failed to load schedules', String(result.error))
 
     return ok(result.value)
@@ -48,11 +43,7 @@ export async function POST(req: NextRequest) {
     }
     const data = parseResult.data
 
-    const proposalRepo = new PrismaAcqProposalRepository()
-    const projectRepo = new PrismaProjectRepository()
-    const useCase = new CreateProposalUseCase(proposalRepo, projectRepo)
-
-    const result = await useCase.execute({
+    const result = await createProposalUseCase.execute({
       project_id: data.project_id,
       acq_mode_id: data.acq_mode_id,
       proposal_title: data.proposal_title,

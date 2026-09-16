@@ -71,6 +71,7 @@ export class PermissionResolver {
       case MODULE_CODES.COMPENSATION_PAYROLL:
         if (act === 'edit' || act === 'create') return ['payroll.edit', 'compensation.edit'];
         if (act === 'review' || act === 'approve') return ['payroll.approve', 'compensation.approve'];
+        if (act === 'transition') return ['payroll.edit', 'payroll.approve', 'compensation.approve', 'workflow.approve'];
         return [`payroll.${act}`];
 
       case MODULE_CODES.EMPLOYMENT_APP:

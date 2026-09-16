@@ -1,35 +1,48 @@
-import { IUseCase } from '@/core/interfaces/UseCase.interface'
-import { Result, Ok, Fail } from '@/core/result/Result'
-import { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayrollsRepository'
+import { IUseCase } from '@/core/interfaces/UseCase.interface';
+import { Result, Ok, Fail } from '@/core/result/Result';
+import { IPayrollsRepository, PayrollHeader } from '@/modules/payrolls/interfaces/IPayrollsRepository';
+import { CreatePayrollSchema, CreatePayrollInput } from '@/shared/schemas/compensation-payroll.schema';
+import { Audit } from '@/core/audit/services/AuditService';
+import crypto from 'crypto';
 
-export interface CreatePayrollDTO {
-  project_id?: string
-  payroll_code?: string
-  multiplication_factor?: string
-}
-
-export class CreatePayrollUseCase implements IUseCase<CreatePayrollDTO, any> {
+export class CreatePayrollUseCase implements IUseCase<CreatePayrollInput, PayrollHeader> {
   constructor(private repo: IPayrollsRepository) {}
 
-  async execute(request: CreatePayrollDTO): Promise<Result<any>> {
+  async execute(request: CreatePayrollInput): Promise<Result<PayrollHeader>> {
     try {
-      if (!request.project_id) return Fail('project_id required')
-      
-      const project = await this.repo.findProjectById(request.project_id)
-      if (!project) return Fail('Project not found')
+      const parsed = CreatePayrollSchema.safeParse(request);
+      if (!parsed.success) {
+        return Fail(`Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`);
+      }
+
+      const input = parsed.data;
+      const project = await this.repo.findProjectById(input.project_id);
+      if (!project) return Fail('Project not found');
+
+      const id = crypto.randomUUID();
+      const code = `PAYROLL-${input.project_id}-${Date.now().toString().slice(-6)}`;
 
       const payroll = await this.repo.createPayroll({
-        project_id: request.project_id,
-        payroll_code: request.payroll_code ?? `PR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-        multiplication_factor: request.multiplication_factor ?? '1.0000',
+        id,
+        payroll_code: code,
+        proposal_id: input.proposal_id,
+        project_id: input.project_id,
+        acq_mode_id: input.acq_mode_id,
+        multiplication_factor: input.multiplication_factor.toString(),
+        is_s14_agreed: input.is_s14_agreed,
         state: 'Drafting',
         landowner_count: 0,
         total_award: '0.00',
-      })
-      
-      return Ok(payroll)
+        meta: input.meta,
+      });
+
+      await Audit.logCustomAction({
+        activity: `PAYROLL_CREATED: ${code} (project ${input.project_id}, acq_mode ${input.acq_mode_id})`,
+      });
+
+      return Ok(payroll);
     } catch (e) {
-      return Fail(e instanceof Error ? e.message : String(e))
+      return Fail(e instanceof Error ? e.message : String(e));
     }
   }
 }

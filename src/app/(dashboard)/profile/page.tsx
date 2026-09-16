@@ -3,11 +3,13 @@ import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { ProfileView } from './ProfileView'
 import { authConfig } from '@/core/config/auth.config'
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata = {
-  title: 'My Profile — COALRR',
+export async function generateMetadata() {
+  const t = await getTranslations('profile');
+  return { title: t('metadata_title') };
 }
 
 export default async function ProfilePage() {

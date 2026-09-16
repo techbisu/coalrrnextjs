@@ -4,7 +4,7 @@ import * as React from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Map, FileText, Calculator, Lock, Users,
-  Inbox, ClipboardList, Home, UserPlus, Briefcase, UserCheck, Menu, X, Mountain, ChevronRight, Building2, LogOut, Settings,  Database, ShieldCheck, Globe } from 'lucide-react'
+  Inbox, ClipboardList, Home, UserPlus, Briefcase, UserCheck, Menu, X, Mountain, ChevronRight, Building2, LogOut, Settings,  Database, ShieldCheck, Globe, MapPin } from 'lucide-react'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { Button } from '@/shared/components/ui/button'
@@ -17,24 +17,43 @@ import { cn } from '@/lib/utils'
 import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
 import { NotificationCenter } from '@/shared/components/notifications/NotificationCenter'
 import { AuthView } from '@/shared/components/coalrr/views/AuthView'
+import { NAV_ITEMS as CANONICAL_NAV_ITEMS } from '@/lib/constants/navigation'
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, Map, FileText, Calculator, Lock, Users, Inbox, ClipboardList,
-  Home, UserPlus, Briefcase, UserCheck, Settings, ShieldCheck, Database, Globe
+  Home, UserPlus, Briefcase, UserCheck, Settings, ShieldCheck, Database, Globe, MapPin
 }
 
-const NAV_ITEMS = [
-  { key: 'dashboard', icon: 'LayoutDashboard', portals: ['ecl', 'public'], module: 'Core' },
-  { key: 'project-master', icon: 'Map', portals: ['ecl'], module: 'Module 1' },
-  { key: 'paf-census', icon: 'Users', portals: ['ecl'], module: 'Module 1' },
-  { key: 'rnr-asset', icon: 'Home', portals: ['ecl'], module: 'Module 1' },
-  { key: 'acquisition', icon: 'FileText', portals: ['ecl'], module: 'Module 2' },
-  { key: 'form-i-wizard', icon: 'ClipboardList', portals: ['ecl', 'public'], module: 'Module 3' },
-  { key: 'nomination', icon: 'UserPlus', portals: ['ecl', 'public'], module: 'Module 3' },
-  { key: 'payroll-builder', icon: 'Calculator', portals: ['ecl'], module: 'Module 4' },
-  { key: 'payment-ledger', icon: 'Lock', portals: ['ecl'], module: 'Module 4' },
-  { key: 'employment', icon: 'Briefcase', portals: ['ecl', 'public'], module: 'Module 5' },
-  { key: 'workflow-inbox', icon: 'Inbox', portals: ['ecl'], module: 'Core' },
+/**
+ * Module badge labels come from the canonical NAV_ITEMS (lib/constants/navigation.ts)
+ * so the sidebar can never drift from the spec again (M1-M10). `module` here is
+ * only a fallback for shell-only entries like the Admin section.
+ */
+const CANONICAL_MODULE: Record<string, string> = Object.fromEntries(
+  CANONICAL_NAV_ITEMS.map((item) => [item.key, item.module])
+)
+
+type ShellNavItem = {
+  key: string
+  icon: string
+  portals: Array<'ecl' | 'public'>
+  module?: string
+  permission?: string
+}
+
+const NAV_ITEMS: ShellNavItem[] = [
+  { key: 'dashboard', icon: 'LayoutDashboard', portals: ['ecl', 'public'] },
+  { key: 'project-master', icon: 'Map', portals: ['ecl'] },
+  { key: 'paf-census', icon: 'Users', portals: ['ecl'] },
+  { key: 'rnr-asset', icon: 'Home', portals: ['ecl'] },
+  { key: 'acquisition', icon: 'FileText', portals: ['ecl'] },
+  { key: 'form-i-wizard', icon: 'ClipboardList', portals: ['ecl', 'public'] },
+  { key: 'nomination', icon: 'UserPlus', portals: ['ecl', 'public'] },
+  { key: 'payroll-builder', icon: 'Calculator', portals: ['ecl'] },
+  { key: 'payment-ledger', icon: 'Lock', portals: ['ecl'] },
+  { key: 'possession', icon: 'MapPin', portals: ['ecl'] },
+  { key: 'employment', icon: 'Briefcase', portals: ['ecl', 'public'] },
+  { key: 'workflow-inbox', icon: 'Inbox', portals: ['ecl'] },
   { key: 'admin-settings', icon: 'Settings', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
   { key: 'admin-audit', icon: 'ClipboardList', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
   { key: 'admin-users', icon: 'Users', portals: ['ecl'], module: 'Admin', permission: 'admin.users.view' },
@@ -50,6 +69,7 @@ export const ROUTE_MAP: Record<string, string> = {
   'form-i-wizard': '/claims',
   'project-master': '/projects',
   'workflow-inbox': '/workflows',
+  'possession': '/possession',
   'admin-settings': '/admin/settings',
   'admin-audit': '/admin/audit-logs',
   'admin-users': '/admin/users',
@@ -62,6 +82,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const { user, isLoading } = useAuth()
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
   const t = useAppTranslation('common')
+  const tRoles = useAppTranslation()
   const router = useRouter()
   const pathname = usePathname()
 
@@ -95,7 +116,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   }
 
   const visibleNav = NAV_ITEMS.filter((item) => {
-    if (!item.portals.includes(user.tenant_id ?? 'public')) return false;
+    if (!(item.portals as readonly string[]).includes(user.tenant_id ?? 'public')) return false;
     // @ts-ignore
     if (item.permission && !user.roles.includes('Super Administrator') && !user.permissions?.includes(item.permission)) return false;
     return true;
@@ -142,7 +163,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             </div>
             <div className="text-left">
               <p className="text-xs font-medium leading-tight">{user.name || 'user'}</p>
-              <p className="text-[10px] text-muted-foreground leading-tight">{user.roles?.[0] ? user.roles[0].split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'User'}{user.designation ? ` · ${user.designation}` : ''}</p>
+              <p className="text-[10px] text-muted-foreground leading-tight">{user.roles?.[0] ? tRoles(`roles.${user.roles[0]}`, user.roles[0].split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')) : 'User'}{user.designation ? ` · ${user.designation}` : ''}</p>
             </div>
           </div>
           <LanguageSwitcher />
@@ -167,7 +188,8 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             {visibleNav.map((item, index) => {
               const Icon = ICONS[item.icon] ?? LayoutDashboard
               const active = getActiveState(item.key)
-              const isFirstAdmin = item.module === 'Admin' && (index === 0 || visibleNav[index - 1].module !== 'Admin')
+              const moduleLabel = CANONICAL_MODULE[item.key] ?? item.module ?? 'Core'
+              const isFirstAdmin = moduleLabel === 'Admin' && (index === 0 || (CANONICAL_MODULE[visibleNav[index - 1].key] ?? visibleNav[index - 1].module ?? 'Core') !== 'Admin')
 
               return (
                 <React.Fragment key={item.key}>
@@ -181,7 +203,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-medium">{t(`nav.${item.key}.label`)}</span>
-                        {item.module !== 'Admin' && <Badge variant="outline" className="h-3.5 px-1 text-[9px] font-mono">{item.module}</Badge>}
+                        {moduleLabel !== 'Admin' && <Badge variant="outline" className="h-3.5 px-1 text-[9px] font-mono">{moduleLabel}</Badge>}
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{t(`nav.${item.key}.desc`)}</p>
                     </div>
@@ -203,7 +225,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             {user.tenant_id === 'ecl' && (
               <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20 shrink-0">
                 <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300"><Building2 className="h-3 w-3" /> {user.scope?.mineCd || user.scope?.areaCd || 'ECL'}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Logged in as <span className="font-medium text-foreground">{user.roles?.[0] ? user.roles[0].split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'User'}</span></p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">Logged in as <span className="font-medium text-foreground">{user.roles?.[0] ? tRoles(`roles.${user.roles[0]}`, user.roles[0].split('_').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')) : 'User'}</span></p>
               </div>
             )}
             </nav>

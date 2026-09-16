@@ -19,6 +19,11 @@ import { SubmitPafForVerificationUseCase } from '@/application/use-cases/paf/Sub
 import { VerifyPafUseCase } from '@/application/use-cases/paf/VerifyPafUseCase'
 import { LockPafCensusUseCase } from '@/application/use-cases/paf/LockPafCensusUseCase'
 import { RemovePafFamilyUseCase } from '@/application/use-cases/paf/RemovePafFamilyUseCase'
+import { GeneratePafCardUseCase } from '@/application/use-cases/paf/GeneratePafCardUseCase'
+import { PromoteVerifiedClaimantUseCase } from '@/application/use-cases/paf/PromoteVerifiedClaimantUseCase'
+import { MergeCensusIntoPafUseCase } from '@/application/use-cases/paf/MergeCensusIntoPafUseCase'
+import { OnClaimPaymentEligibleHandler } from '@/modules/paf/handlers/OnClaimPaymentEligibleHandler'
+import { claimRepository } from '@/infrastructure/di/modules/land.di'
 import { PafFamilyFactAdapter } from '@/core/flags/adapters/PafFamilyFactAdapter'
 import { PanVerificationAdapterStub } from '@/modules/paf/interfaces/IPanVerificationAdapter'
 
@@ -40,6 +45,10 @@ const globalForPafDI = globalThis as unknown as {
   verifyPafUseCase: VerifyPafUseCase | undefined
   lockPafCensusUseCase: LockPafCensusUseCase | undefined
   removePafFamilyUseCase: RemovePafFamilyUseCase | undefined
+  generatePafCardUseCase: GeneratePafCardUseCase | undefined
+  promoteVerifiedClaimantUseCase: PromoteVerifiedClaimantUseCase | undefined
+  mergeCensusIntoPafUseCase: MergeCensusIntoPafUseCase | undefined
+  onClaimPaymentEligibleHandler: OnClaimPaymentEligibleHandler | undefined
   pafFamilyFactAdapter: PafFamilyFactAdapter | undefined
   panVerificationAdapter: PanVerificationAdapterStub | undefined
 }
@@ -86,11 +95,27 @@ export const submitPafForVerificationUseCase =
 export const verifyPafUseCase =
   globalForPafDI.verifyPafUseCase ?? new VerifyPafUseCase(pafRepository)
 
+export const generatePafCardUseCase =
+  globalForPafDI.generatePafCardUseCase ?? new GeneratePafCardUseCase(pafRepository)
+
+export const promoteVerifiedClaimantUseCase =
+  globalForPafDI.promoteVerifiedClaimantUseCase ??
+  new PromoteVerifiedClaimantUseCase(claimRepository, pafRepository, generatePafCardUseCase)
+
+export const mergeCensusIntoPafUseCase =
+  globalForPafDI.mergeCensusIntoPafUseCase ?? new MergeCensusIntoPafUseCase(pafRepository)
+
+export const onClaimPaymentEligibleHandler =
+  globalForPafDI.onClaimPaymentEligibleHandler ??
+  new OnClaimPaymentEligibleHandler(promoteVerifiedClaimantUseCase)
+
 export const lockPafCensusUseCase =
-  globalForPafDI.lockPafCensusUseCase ?? new LockPafCensusUseCase(pafRepository)
+  globalForPafDI.lockPafCensusUseCase ?? new LockPafCensusUseCase(pafRepository, generatePafCardUseCase)
 
 export const removePafFamilyUseCase =
   globalForPafDI.removePafFamilyUseCase ?? new RemovePafFamilyUseCase(pafRepository)
+
+export { importAgencyCensusJob, importAgencyCensusHandler } from '@/core/jobs/handlers/importAgencyCensus.job'
 
 // Freeze singletons in dev to prevent hot reload duplication
 if (process.env.NODE_ENV !== 'production') {
@@ -107,6 +132,10 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPafDI.addPafMemberUseCase = addPafMemberUseCase
   globalForPafDI.submitPafForVerificationUseCase = submitPafForVerificationUseCase
   globalForPafDI.verifyPafUseCase = verifyPafUseCase
+  globalForPafDI.generatePafCardUseCase = generatePafCardUseCase
+  globalForPafDI.promoteVerifiedClaimantUseCase = promoteVerifiedClaimantUseCase
+  globalForPafDI.mergeCensusIntoPafUseCase = mergeCensusIntoPafUseCase
+  globalForPafDI.onClaimPaymentEligibleHandler = onClaimPaymentEligibleHandler
   globalForPafDI.lockPafCensusUseCase = lockPafCensusUseCase
   globalForPafDI.removePafFamilyUseCase = removePafFamilyUseCase
 }

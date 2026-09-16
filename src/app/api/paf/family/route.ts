@@ -49,7 +49,16 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: result.error }, { status: 400 })
     }
 
-    return NextResponse.json(result.value)
+    const safeItems = result.value.items.map((item: any) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { pan_hash, aadhaar_hash, ...safe } = item
+      return safe
+    })
+
+    return NextResponse.json({
+      ...result.value,
+      items: safeItems,
+    })
   } catch (e: any) {
     console.error('[API] GET /api/paf/family error:', e)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })

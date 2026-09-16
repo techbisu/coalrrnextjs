@@ -47,11 +47,11 @@ describe('PafAssets', () => {
       asset_class: 'STRUCTURE',
       asset_type: 'PUCCA',
       quantity: 1,
-      unit: 'SQM',
+      unit: 'SQFT',
     })
 
     expect(result.isFailure).toBe(true)
-    expect(result.error).toContain('Cannot mutate LOCKED census')
+    expect(result.error).toContain('paf.locked_no_edit')
   })
 
   it('fails if asset_type is OTHER and description is empty', async () => {

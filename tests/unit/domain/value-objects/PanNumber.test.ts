@@ -18,30 +18,34 @@ describe('PanNumber Value Object', () => {
   })
 
   it('accepts and normalizes valid PAN', () => {
-    const result = PanNumber.create('abcde1234f') // lowercase
+    const result = PanNumber.create('abcpd1234f') // lowercase, 4th char must be P (individual)
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toStorable().pan_last4).toBe('1234F')
+    expect(result.value!.toStorable().pan_last4).toBe('234F')
   })
 
   it('never returns full PAN in toStorable', () => {
-    const result = PanNumber.create('ABCDE1234F')
+    const result = PanNumber.create('ABCPD1234F')
     const storable = result.value!.toStorable()
     expect(storable).not.toHaveProperty('pan')
-    expect(storable.pan_last4).toBe('1234F')
+    expect(storable.pan_last4).toBe('234F')
     expect(storable.pan_hash).toBeDefined()
-    expect(storable.pan_hash).not.toContain('ABCDE1234F')
+    expect(storable.pan_hash).not.toContain('ABCPD1234F')
   })
 
   it('creates deterministic hashes for the same pepper', () => {
-    const result1 = PanNumber.create('ABCDE1234F').value!.toStorable()
-    const result2 = PanNumber.create('ABCDE1234F').value!.toStorable()
+    const result1 = PanNumber.create('ABCPD1234F').value!.toStorable()
+    const result2 = PanNumber.create('ABCPD1234F').value!.toStorable()
     expect(result1.pan_hash).toBe(result2.pan_hash)
   })
 
-  it('creates different hashes for different peppers', () => {
-    const result1 = PanNumber.create('ABCDE1234F').value!.toStorable()
-    process.env.PAN_HASH_PEPPER = 'different-pepper-1234567890123'
-    const result2 = PanNumber.create('ABCDE1234F').value!.toStorable()
+  it('creates different hashes for different peppers', async () => {
+    const result1 = PanNumber.create('ABCPD1234F').value!.toStorable()
+    process.env.PAN_HASH_PEPPER = 'different-pepper-12345678901234567890'
+    // env is parsed at module load — reset modules and re-import so the fresh
+    // env module picks up the new pepper value.
+    vi.resetModules()
+    const { PanNumber: FreshPanNumber } = await import('@/domain/value-objects/PanNumber')
+    const result2 = FreshPanNumber.create('ABCPD1234F').value!.toStorable()
     expect(result1.pan_hash).not.toBe(result2.pan_hash)
   })
 

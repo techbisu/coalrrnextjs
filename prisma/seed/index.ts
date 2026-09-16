@@ -15,18 +15,15 @@ import { seedFormIClaim } from './form_i_claim.seed'
 import { seedCompensationPayroll } from './compensation_payroll.seed'
 import { seedLandSchedule } from './land_schedule.seed'
 import { seedWorkflowReviewTask } from './workflow_review_task.seed'
-import { seedFormDLedgerEntry } from './form_d_ledger_entry.seed'
 import { seedNomineePool } from './nominee_pool.seed'
 import { seedPafFamily } from './paf_family.seed'
-import { seedPafCensusRecord } from './paf_census_record.seed'
 import { seedRnrAssetPayroll } from './rnr_asset_payroll.seed'
 import { seedEmploymentApplication } from './employment_application.seed'
 import { seedGrievance } from './grievance.seed'
 import { seedAcquMode } from './acqu_mode.seed'
+import { seedMilestoneDefinitions } from './milestone_definition.seed'
 import { seedCaptchaConfig } from './captcha_config.seed'
 import { seedProposalChecklist } from './proposal_checklist.seed'
-import { seedWorkflowStates } from './workflow_states.seed'
-import { seedWorkflowTransitions } from './workflow_transitions.seed'
 import { seedWorkflowActionHistory } from './workflow_action_history.seed'
 import { seedDocumentTemplate } from './document_template.seed'
 import { seedDocumentTemplateSignature } from './document_template_signature.seed'
@@ -43,9 +40,12 @@ async function main() {
     await seedTranslations(db)
     await seedCaptchaConfig(db)
     await seedAcquMode(db)
+    await seedMilestoneDefinitions(db)
     await seedProposalChecklist(db)
-    await seedWorkflowStates(db)
-    await seedWorkflowTransitions(db)
+    // Workflow state machines (LAND_SCHEDULE_CBA/_DP/_RFCTLARR + terminals) are
+    // seeded exclusively by db/migrations/M32_FINAL_m2_land_acquisition.sql —
+    // TS seeds here would reintroduce the retired LAND_SCHEDULE_1/2/6 vocabulary
+    // and violate FK constraints against the canonical machines.
     await seedDocumentTemplate(db)
     await seedDocumentTemplateSignature(db)
     await seedWorkflowActionHistory(db)
@@ -71,9 +71,7 @@ async function main() {
     // await seedCompensationPayroll(db)
     // await seedLandSchedule(db)
     // await seedWorkflowReviewTask(db)
-    // await seedFormDLedgerEntry(db)
     // await seedNomineePool(db)
-    // await seedPafCensusRecord(db)
     // await seedRnrAssetPayroll(db)
     // await seedEmploymentApplication(db)
     // await seedGrievance(db)

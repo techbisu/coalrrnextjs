@@ -16,6 +16,35 @@ import { db } from '@/lib/db'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
+import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
+
+// ─── Step definition type (matches Prisma process_step_definition) ─────────
+interface StepDefinition {
+  id: string
+  step_key: string
+  step_label: string
+  step_order: number
+  required_role: string | null
+  show_if: Record<string, unknown> | null
+  is_mandatory: boolean
+  task_type: string
+  metadata_json: Record<string, unknown> | null
+}
+
+// ─── Process definition type (matches Prisma process_definition) ───────────
+interface ProcessDefinition {
+  id: string
+  process_code: string
+  module_code: string
+  name: string
+}
+
+// ─── Model_has_role with included role relation ────────────────────────────
+interface ModelHasRoleWithRole {
+  model_id: string
+  model_type: string
+  role: { name: string } | null
+}
 
 // ─── Task type enum (mirrors process_step_definition.task_type values) ──────
 export type TaskType =
@@ -32,12 +61,12 @@ export interface AdHocTaskPayload {
   phaseCode: string
   taskType: TaskType
   taskLabel: string
-  assignedUserId: number
+  assignedUserId: number | string
   assignedRole?: string
   isBlocking?: boolean
   metadataJson?: Record<string, unknown>
   dueAt?: Date
-  actorUserId?: number
+  actorUserId?: number | string
   actorRole?: string
 }
 
@@ -46,8 +75,8 @@ export interface TransitionPhasePayload {
   instanceId: string
   targetPhase: string
   /** User IDs to bulk-assign spawned tasks (optional: engine resolves role-based if absent) */
-  assignedUserIds?: number[]
-  actorUserId: number
+  assignedUserIds?: (number | string)[]
+  actorUserId: number | string
   actorRole: string
   justification?: string
 }
@@ -55,7 +84,7 @@ export interface TransitionPhasePayload {
 // ─── Payload for completing a task ───────────────────────────────────────────
 export interface CompleteTaskPayload {
   taskId: string
-  completedBy: number
+  completedBy: number | string
   justification?: string
   metadataJson?: Record<string, unknown>
 }
@@ -81,7 +110,7 @@ export class TaskWorkflowEngine {
     processCode: string,
     instanceId: string,
     phaseCode: string,
-    assignedUserIds: number[],
+    assignedUserIds: (number | string)[],
     resolvedFacts: Record<string, unknown> = {}
   ): Promise<Result<{ spawned: number }>> {
     try {
@@ -121,7 +150,7 @@ export class TaskWorkflowEngine {
       let roleUserMap: Map<string, number> = new Map()
       if (assignedUserIds.length > 0) {
         // Deduplicate user IDs
-        const uniqueUserIds = [...new Set(assignedUserIds.filter(id => id > 0))]
+        const uniqueUserIds = [...new Set(assignedUserIds.filter(id => Boolean(id)))]
         if (uniqueUserIds.length > 0) {
           // Roles are in model_has_role → role tables, not on the user model
           const modelRoles = await db.model_has_role.findMany({
@@ -130,9 +159,11 @@ export class TaskWorkflowEngine {
           })
           // Build role → userId mapping (first user per role wins)
           for (const mr of modelRoles) {
-            const roleName = (mr as any).role?.name
-            const userId = parseInt(mr.model_id, 10)
-            if (roleName && !roleUserMap.has(roleName)) {
+            const mrTyped = mr as ModelHasRoleWithRole
+            const roleName = mrTyped.role?.name
+            const parsed = parseInt(mr.model_id, 10)
+            const userId = isNaN(parsed) ? null : parsed
+            if (roleName && !roleUserMap.has(roleName) && userId !== null) {
               roleUserMap.set(roleName, userId)
             }
           }
@@ -154,13 +185,43 @@ export class TaskWorkflowEngine {
         }
       }
 
-      // 4. Bulk insert workflow_task rows
+      // 4. Batch-resolve role → userId for unmatched roles (prevents N+1 queries)
+      const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '')
+      const unmatchedRoles = [...new Set(
+        eligibleSteps
+          .filter(s => {
+            if (!s.required_role) return false
+            // Check if roleUserMap already has a match (exact normalized equality —
+            // substring matching would mis-assign e.g. 'land_officer' to 'area_land_officer')
+            const nr = norm(s.required_role)
+            for (const [role] of roleUserMap) {
+              if (norm(role) === nr) return false
+            }
+            return true
+          })
+          .map(s => s.required_role!)
+      )]
+
+      const roleFallbackMap: Map<string, number> = new Map()
+      if (unmatchedRoles.length > 0) {
+        const dbRoles = await db.model_has_role.findMany({
+          where: { model_type: 'user', role: { name: { in: unmatchedRoles, mode: 'insensitive' } } },
+          include: { role: true },
+        })
+        for (const mr of dbRoles) {
+          const mrTyped = mr as ModelHasRoleWithRole
+          const roleName = mrTyped.role?.name
+          if (roleName && !roleFallbackMap.has(norm(roleName))) {
+            roleFallbackMap.set(norm(roleName), parseInt(mr.model_id, 10))
+          }
+        }
+      }
+
+      // 5. Bulk insert workflow_task rows (skipDuplicates handles idempotency)
       const now = new Date()
       await db.workflow_task.createMany({
-        data: await Promise.all(eligibleSteps.map(async (step, idx) => {
+        data: eligibleSteps.map((step) => {
           const requiredRole = (step.required_role || '').toLowerCase()
-          // Normalize role strings: lowercase + strip spaces/hyphens/underscores
-          const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '')
           // Try to find a user with matching role; fallback to first provided user; then null
           let assignedUserId: number | null = null
           if (roleUserMap.size > 0) {
@@ -183,33 +244,31 @@ export class TaskWorkflowEngine {
               }
             }
           }
-          // Fallback: look up DB for any user with the required_role from model_has_role
-          if (!assignedUserId && step.required_role) {
-            const lookup = await db.model_has_role.findFirst({
-              where: { model_type: 'user', role: { name: { equals: step.required_role, mode: 'insensitive' } } },
-              include: { role: true },
-            });
-            if (lookup) assignedUserId = parseInt(lookup.model_id, 10);
+          // Fallback: batch-resolved DB lookup (normalized keys on both sides)
+          if (!assignedUserId && requiredRole) {
+            assignedUserId = roleFallbackMap.get(norm(requiredRole)) ?? null
           }
           // Final fallback: first user in the list (legacy behavior)
           if (!assignedUserId && assignedUserIds.length > 0) {
-            assignedUserId = assignedUserIds[0]
+            const firstId = assignedUserIds[0]
+            const parsed = typeof firstId === 'number' ? firstId : parseInt(String(firstId), 10)
+            assignedUserId = isNaN(parsed) ? null : parsed
           }
 
           return {
             process_instance_id: instanceId,
             phase_code: phaseCode,
-            task_type: (step as any).task_type ?? 'REVIEW',
+            task_type: (step as StepDefinition).task_type ?? 'REVIEW',
             task_label: step.step_label,
             assigned_role: step.required_role,
             assigned_user_id: assignedUserId,
             is_blocking: step.is_mandatory,
-            metadata_json: (step as any).metadata_json ?? {},
+            metadata_json: (step as StepDefinition).metadata_json ?? {},
             status: 'PENDING',
             entry_ts: now,
             updt_ts: now,
           }
-        })),
+        }),
         skipDuplicates: true,
       })
 
@@ -231,12 +290,18 @@ export class TaskWorkflowEngine {
     try {
       const now = new Date()
 
+      const completedByNum = typeof payload.completedBy === 'number'
+        ? (isNaN(payload.completedBy) ? null : payload.completedBy)
+        : (payload.completedBy && !isNaN(Number(payload.completedBy)) ? Number(payload.completedBy) : null)
+      const updtByStr = typeof payload.completedBy === 'string' && payload.completedBy ? payload.completedBy : undefined
+
       // 1. Update the task
       const task = await db.workflow_task.update({
         where: { id: payload.taskId },
         data: {
           status: 'COMPLETED',
-          completed_by: payload.completedBy,
+          completed_by: completedByNum,
+          updt_by: updtByStr,
           completed_at: now,
           justification: payload.justification ?? null,
           metadata_json: payload.metadataJson
@@ -250,7 +315,7 @@ export class TaskWorkflowEngine {
       await timelineService.recordEvent({
         processInstanceId: task.process_instance_id,
         eventType: 'TASK_COMPLETED',
-        eventCategory: task.task_type as any,
+        eventCategory: task.task_type,
         taskId: task.id,
         actorUserId: payload.completedBy,
         actorRole: task.assigned_role ?? undefined,
@@ -304,13 +369,17 @@ export class TaskWorkflowEngine {
       
       if (isIntraPhase) {
         // Intra-phase: only check tasks assigned to the current user
+        const actorUserIdNum = typeof payload.actorUserId === 'number'
+          ? (isNaN(payload.actorUserId) ? null : payload.actorUserId)
+          : (payload.actorUserId && !isNaN(Number(payload.actorUserId)) ? Number(payload.actorUserId) : null)
+
         const userBlockingCount = await db.workflow_task.count({
           where: {
             process_instance_id: payload.instanceId,
             is_blocking: true,
             status: 'PENDING',
             phase_code: instance.current_phase,
-            assigned_user_id: payload.actorUserId,
+            assigned_user_id: actorUserIdNum,
           },
         })
         if (userBlockingCount > 0) {
@@ -333,6 +402,16 @@ export class TaskWorkflowEngine {
             `Cannot advance to "${payload.targetPhase}": ${blockingCount} blocking task(s) are still PENDING.`
           )
         }
+      }
+
+      const edxCheck = await edxOutcomeGuard.checkPhaseEdxRequirement(
+        instance.entity_type,
+        instance.entity_id,
+        instance.current_phase,
+        payload.targetPhase
+      )
+      if (!edxCheck.isSuccess) {
+        return Fail(`Cannot advance: ${edxCheck.error}`)
       }
 
       const fromPhase = instance.current_phase
@@ -361,7 +440,7 @@ export class TaskWorkflowEngine {
       })
 
       // 5. Spawn the next phase's mandatory tasks
-      const processCode = (instance.process_definition as any)?.process_code ?? ''
+      const processCode = (instance.process_definition as ProcessDefinition | undefined)?.process_code ?? ''
       const spawnResult = await this.spawnPhaseTasks(
         processCode,
         payload.instanceId,
@@ -392,13 +471,18 @@ export class TaskWorkflowEngine {
   async spawnAdHocTask(payload: AdHocTaskPayload): Promise<Result<{ taskId: string }>> {
     try {
       const now = new Date()
+      const assignedUserIdNum = typeof payload.assignedUserId === 'number'
+        ? (isNaN(payload.assignedUserId) ? null : payload.assignedUserId)
+        : (payload.assignedUserId && !isNaN(Number(payload.assignedUserId)) ? Number(payload.assignedUserId) : null)
+      const entryByStr = typeof payload.actorUserId === 'string' && payload.actorUserId ? payload.actorUserId : 'system'
+
       const task = await db.workflow_task.create({
         data: {
           process_instance_id: payload.processInstanceId,
           phase_code: payload.phaseCode,
           task_type: payload.taskType,
           task_label: payload.taskLabel,
-          assigned_user_id: payload.assignedUserId,
+          assigned_user_id: assignedUserIdNum,
           assigned_role: payload.assignedRole ?? null,
           is_blocking: payload.isBlocking ?? true,
           metadata_json: payload.metadataJson ?? {},
@@ -406,6 +490,7 @@ export class TaskWorkflowEngine {
           due_at: payload.dueAt ?? null,
           entry_ts: now,
           updt_ts: now,
+          entry_by: entryByStr,
         },
       })
 
@@ -466,11 +551,32 @@ export class TaskWorkflowEngine {
    */
   async canTransition(instanceId: string): Promise<Result<{ allowed: boolean; blockingCount: number }>> {
     try {
+      // Look up current phase so we only count blocking tasks in the active phase
+      const instance = await db.process_instance.findUnique({
+        where: { id: instanceId },
+        select: { current_phase: true, entity_type: true, entity_id: true }
+      })
+      if (!instance) return Ok({ allowed: false, blockingCount: 0 })
+
+      if (instance.current_phase && instance.entity_type && instance.entity_id) {
+        const edxCheck = await edxOutcomeGuard.checkPhaseEdxRequirement(
+          instance.entity_type,
+          instance.entity_id,
+          instance.current_phase
+        )
+        if (!edxCheck.isSuccess || !edxCheck.value) {
+          return Ok({ allowed: false, blockingCount: 0 })
+        }
+      }
+
+      // Guard: if the instance has no current_phase yet, count ALL pending blocking
+      // tasks (legacy behavior) instead of silently allowing a transition.
       const blockingCount = await db.workflow_task.count({
         where: {
           process_instance_id: instanceId,
           is_blocking: true,
           status: 'PENDING',
+          ...(instance.current_phase ? { phase_code: instance.current_phase } : {}),
         },
       })
       return Ok({ allowed: blockingCount === 0, blockingCount })

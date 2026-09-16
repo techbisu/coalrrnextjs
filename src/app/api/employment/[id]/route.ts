@@ -1,24 +1,54 @@
 import { db } from '@/lib/db'
 import { ok, badRequest, notFound, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { employmentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authorizeApi(['employment.approve', 'employment.reject', 'workflow.approve'])
+  if (auth.error) return auth.error
+
   try {
     const { id } = await params
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid JSON')
 
-    const app = await db.employment_application.findUnique({ where: { id } })
+    // Find application by UUID or application_code
+    let app = await db.application.findUnique({ where: { application_id: id } })
+    if (!app) {
+      app = await db.application.findUnique({ where: { application_code: id } })
+    }
     if (!app) return notFound('Employment application not found')
 
-    // Handle state transition or other field updates
-    const data: Record<string, unknown> = {}
-    if (body.state && typeof body.state === 'string') data.state = body.state
-    if (body.exception_flags && typeof body.exception_flags === 'string') data.exception_flags = body.exception_flags
+    const data: Record<string, unknown> = {
+      updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+      updt_by: auth.user?.email || auth.user?.name || 'system',
+    }
 
-    const updated = await db.employment_application.update({
-      where: { id },
-      data
+    if (body.state && typeof body.state === 'string') {
+      if (body.state === 'APPOINTED') {
+        return badRequest('Direct transition to APPOINTED is forbidden. Use the POST /api/employment/[id]/appoint endpoint.')
+      }
+      data.state = body.state
+    }
+
+    if (body.nominee_name && typeof body.nominee_name === 'string') data.nominee_name = body.nominee_name
+    if (body.nominee_gender && typeof body.nominee_gender === 'string') data.nominee_gender = body.nominee_gender
+    if (body.nominee_category && typeof body.nominee_category === 'string') data.nominee_category = body.nominee_category
+    if (body.nominee_dob && typeof body.nominee_dob === 'string') data.nominee_dob = new Date(body.nominee_dob)
+    if (body.nominee_education && typeof body.nominee_education === 'string') data.nominee_education = body.nominee_education
+    if (body.nominee_address && typeof body.nominee_address === 'string') data.nominee_address = body.nominee_address
+    if (body.nominee_phone && typeof body.nominee_phone === 'string') data.nominee_phone = body.nominee_phone
+
+    if (body.form_v_data) data.form_v_data = body.form_v_data as any
+    if (body.form_vi_data) data.form_vi_data = body.form_vi_data as any
+    if (body.screening_data) data.screening_data = body.screening_data as any
+    if (body.female_counselling_data) data.female_counselling_data = body.female_counselling_data as any
+    if (body.publication_data) data.publication_data = body.publication_data as any
+
+    const updated = await db.application.update({
+      where: { application_id: app.application_id },
+      data: data as any,
     })
 
     return ok(updated)
@@ -28,27 +58,55 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authorizeApi('employment.view')
+  if (auth.error) return auth.error
+
   try {
     const { id } = await params
-    const app = await db.employment_application.findUnique({
-      where: { id },
+    let app = await db.application.findUnique({
+      where: { application_id: id },
       include: {
-
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
               include: {
-                form_i_claim: true
-              }
-            }
-          }
-        }
-      }
+                form_i_claim: true,
+              },
+            },
+          },
+        },
+      },
     })
-    
+
+    if (!app) {
+      app = await db.application.findUnique({
+        where: { application_code: id },
+        include: {
+          nominee_pool: {
+            include: {
+              nominee_pool_contribution: {
+                include: {
+                  form_i_claim: true,
+                },
+              },
+            },
+          },
+        },
+      })
+    }
+
     if (!app) return notFound('Employment application not found')
-    const project = await db.project.findUnique({ where: { projCd: app.project_id } })
-    return ok({ ...app, mst_project: project || null })
+
+    const projectClient = (db as any).Project ?? db.project
+    const project = await projectClient.findUnique({ where: { projCd: app.project_id } })
+    const temporal = await employmentLedgerTemporalService.getApplicationTemporalStatus(app.application_id)
+
+    return ok({
+      ...app,
+      id: app.application_id,
+      mst_project: project || null,
+      temporal,
+    })
   } catch (e) {
     return serverError('Failed to fetch employment application', e instanceof Error ? e.message : String(e))
   }

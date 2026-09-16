@@ -13,13 +13,22 @@ import { PanNumber, hashAadhaar } from '@/domain/value-objects/PanNumber'
 import { PafFamily } from '@/domain/entities/paf/PafFamily'
 import { pafWorkflowService } from '@/modules/paf/services/PafWorkflowService'
 
+import { MergeCensusIntoPafUseCase } from './MergeCensusIntoPafUseCase'
+
 export type RegisterPafFamilyRequest = RegisterPafFamilyInput & {
   proj_cd: string
   actor_user_id: string
 }
 
 export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyRequest, { paf_id: string }> {
-  constructor(private readonly repo: IPafFamilyRepository) {}
+  private readonly mergeCensusUseCase: MergeCensusIntoPafUseCase
+
+  constructor(
+    private readonly repo: IPafFamilyRepository,
+    mergeCensusUseCase?: MergeCensusIntoPafUseCase
+  ) {
+    this.mergeCensusUseCase = mergeCensusUseCase ?? new MergeCensusIntoPafUseCase(repo)
+  }
 
   async execute(request: RegisterPafFamilyRequest): Promise<Result<{ paf_id: string }>> {
     // Normalize input to support both flat payload and nested step1 payload
@@ -60,6 +69,21 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     // 3. Hard deduplication check (same proposal)
     const dupCheck = await this.repo.findDuplicatePan(proposal_id, pan_hash)
     if (dupCheck.status === 'DUPLICATE_IN_PROPOS') {
+      if (dupCheck.existing_paf_id && typeof this.repo.findById === 'function') {
+        const existing = await this.repo.findById(dupCheck.existing_paf_id)
+        if (existing && existing.source === 'FORM_I_VERIFIED' && existing.census_state === 'AWAITING_CENSUS') {
+          return this.mergeCensusUseCase.execute({
+            paf_id: existing.paf_id,
+            proposal_id,
+            actor_user_id: request.actor_user_id,
+            step2: normalized.step2,
+            step3: normalized.step3,
+            step4: normalized.step4,
+            sync_id: normalized.sync_id,
+            client_ts: normalized.client_ts,
+          })
+        }
+      }
       return Fail(`paf.duplicate_pan_in_proposal:${dupCheck.existing_paf_id}`)
     }
     // Cross-proposal warning is a soft check — registration proceeds, UI shows banner
@@ -94,8 +118,18 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
       has_disabled_member: step1.has_disabled_member ?? false,
       income_source: step1.income_source ?? null,
       occupation: step1.occupation ?? null,
-      dependency_years: null,
-      socioeconomic: {},
+      socioeconomic: {
+        ...(step1.bank_name || step1.account_number || step1.ifsc_code ? {
+          bank_details: {
+            bank_name: step1.bank_name || null,
+            account_number: step1.account_number || null,
+            ifsc_code: step1.ifsc_code || null,
+            branch_name: step1.branch_name || null,
+            account_type: step1.account_type || 'SAVINGS',
+            verification_file_id: step1.verification_file_id || null,
+          },
+        } : {}),
+      },
       census_state: 'INTAKE',
       source: 'FIELD_APP',
       entry_by: request.actor_user_id,

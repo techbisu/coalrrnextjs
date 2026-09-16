@@ -1,0 +1,47 @@
+// POST /api/disbursement/orders/[id]/transform-tribunal — disputed claim → court deposit
+import { ok, badRequest, serverError, readJson } from '../../../../_lib'
+import type { NextRequest } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { withRequestContext } from '@/app/api/_server'
+import { transformToTribunalUseCase, Container } from '@/infrastructure/di/Container'
+
+type Ctx = { params: Promise<{ id: string }> }
+
+export async function POST(req: NextRequest, ctx: Ctx) {
+  try {
+    const auth = await authorizeApi('disbursement.tribunal.record')
+    if (auth.error) return auth.error
+
+    const { id } = await ctx.params
+    const body = await readJson<{
+      court_id: string
+      reason: string
+    }>(req)
+
+    if (!body?.court_id || !body?.reason) {
+      return badRequest('court_id and reason are required')
+    }
+
+    return withRequestContext(req, async () => {
+      const result = await transformToTribunalUseCase.execute({
+        order_id: id,
+        court_id: body.court_id,
+        reason: body.reason,
+        actor: String(auth.user.id),
+      })
+
+      if (result.isFailure) {
+        return badRequest(String(result.error))
+      }
+
+      await Container.auditService.logCustomAction({
+        activity: `Transformed disbursement order ${id} to tribunal deposit (court: ${body.court_id}, reason: ${body.reason})`,
+        userId: auth.user.id,
+      })
+
+      return ok(result.value)
+    })
+  } catch (e) {
+    return serverError('Failed to transform to tribunal', e instanceof Error ? e.message : String(e))
+  }
+}

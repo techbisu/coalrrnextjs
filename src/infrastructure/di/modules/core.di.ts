@@ -2,6 +2,11 @@ import { PrismaNomineePoolRepository } from '@/infrastructure/persistence/reposi
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { GetNomineePoolsUseCase } from '@/application/use-cases/employment/GetNomineePoolsUseCase'
 import { GetNomineePoolDetailUseCase } from '@/application/use-cases/employment/GetNomineePoolDetailUseCase'
+import { GetPoolDashboardUseCase } from '@/application/use-cases/employment/GetPoolDashboardUseCase'
+import { SubmitFormAUseCase } from '@/application/use-cases/employment/SubmitFormAUseCase'
+import { CheckNominationEligibilityUseCase } from '@/application/use-cases/employment/CheckNominationEligibilityUseCase'
+import { RevokeContributionUseCase } from '@/application/use-cases/employment/RevokeContributionUseCase'
+import { InternalNominateUseCase } from '@/application/use-cases/employment/InternalNominateUseCase'
 
 import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentTemplateRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
@@ -19,6 +24,7 @@ import { UpdateChecklistSubmissionUseCase } from '@/core/checklist/usecases/Upda
 import { ProjectChecklistResolver } from '@/modules/project-master/services/ProjectChecklistResolver'
 import { PrismaProjectRepository } from '@/infrastructure/persistence/repositories/PrismaProjectRepository'
 import { ProposalChecklistResolver } from '@/core/proposal/checklist/ProposalChecklistResolver'
+import { PayrollChecklistResolver } from '@/modules/payrolls/services/PayrollChecklistResolver'
 import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/repositories/PrismaAcqProposalRepository'
 import { ManualMilestoneService } from '@/core/workflow/services/ManualMilestoneService'
 import { PrismaEntityFlagRepository } from '@/core/flags/infrastructure/persistence/PrismaEntityFlagRepository'
@@ -26,6 +32,12 @@ import { EntityFlagService } from '@/core/flags/services/EntityFlagService'
 import { FactResolver } from '@/core/flags/services/FactResolver'
 import { AcqLandScheduleFactAdapter } from '@/core/flags/adapters/AcqLandScheduleFactAdapter'
 import { ProjectFactAdapter } from '@/core/flags/adapters/ProjectFactAdapter'
+import { CompensationPayrollFactAdapter } from '@/core/flags/adapters/CompensationPayrollFactAdapter'
+import { PossessionFactAdapter } from '@/core/flags/adapters/PossessionFactAdapter'
+import { RnrPayrollFactAdapter } from '@/core/flags/adapters/RnrPayrollFactAdapter'
+import { RnrPayrollChecklistResolver } from '@/modules/rnr-payrolls/services/RnrPayrollChecklistResolver'
+import { NomineePoolFactAdapter } from '@/core/flags/adapters/NomineePoolFactAdapter'
+import { DisbursementFactAdapter } from '@/core/flags/adapters/DisbursementFactAdapter'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
 
 // Removed PrismaWorkflowStateRepository
@@ -34,13 +46,17 @@ import { DocumentSignatureRequirementResolver } from '@/core/document-requiremen
 import { processRegistry } from '@/core/workflow/ProcessRegistry'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { workflowTaskService } from '@/core/workflow/services/WorkflowTaskService'
-import { workflowBranchService } from '@/core/workflow/services/WorkflowBranchService'
 import { workflowReactionService } from '@/core/workflow/services/WorkflowReactionService'
 import { jobDispatcher as coreJobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 
 const globalForCoreDI = globalThis as unknown as {
   getNomineePoolsUseCase: GetNomineePoolsUseCase | undefined
   getNomineePoolDetailUseCase: GetNomineePoolDetailUseCase | undefined
+  getPoolDashboardUseCase: GetPoolDashboardUseCase | undefined
+  submitFormAUseCase: SubmitFormAUseCase | undefined
+  checkNominationEligibilityUseCase: CheckNominationEligibilityUseCase | undefined
+  revokeContributionUseCase: RevokeContributionUseCase | undefined
+  internalNominateUseCase: InternalNominateUseCase | undefined
   documentTemplateRepository: PrismaDocumentTemplateRepository | undefined
   documentInstanceRepository: PrismaDocumentInstanceRepository | undefined
   jobDispatcher: import('@/core/jobs/services/JobDispatcherService').JobDispatcherService | undefined
@@ -52,7 +68,7 @@ const globalForCoreDI = globalThis as unknown as {
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
 }
 
-const nomineePoolRepository = new PrismaNomineePoolRepository()
+export const nomineePoolRepository = new PrismaNomineePoolRepository()
 const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 const notificationStorage = new PrismaNotificationStorage()
@@ -67,13 +83,20 @@ export const entityFlagService = new EntityFlagService(entityFlagRepository)
 export const factResolver = new FactResolver(entityFlagRepository)
 factResolver.registerAdapter(new AcqLandScheduleFactAdapter())
 factResolver.registerAdapter(new ProjectFactAdapter())
+factResolver.registerAdapter(new CompensationPayrollFactAdapter())
+factResolver.registerAdapter(new PossessionFactAdapter())
+factResolver.registerAdapter(new RnrPayrollFactAdapter())
+factResolver.registerAdapter(new NomineePoolFactAdapter())
+factResolver.registerAdapter(new DisbursementFactAdapter())
 
 export const conditionContextBuilder = new ConditionContextBuilder(factResolver)
 
 const checklistRegistry = globalForCoreDI.checklistRegistry ?? new ChecklistContextRegistry()
 
-checklistRegistry.register('PROJECT_MASTER', new ProjectChecklistResolver(new PrismaProjectRepository()))
+checklistRegistry.register('PROJECT', new ProjectChecklistResolver(new PrismaProjectRepository()))
 checklistRegistry.register(MODULE_CODES.LAND_SCHEDULE, new ProposalChecklistResolver(new PrismaAcqProposalRepository(), conditionContextBuilder))
+checklistRegistry.register(MODULE_CODES.COMPENSATION_PAYROLL, new PayrollChecklistResolver(conditionContextBuilder))
+checklistRegistry.register(MODULE_CODES.RNR_PAYROLL, new RnrPayrollChecklistResolver(conditionContextBuilder))
 
 const checklistRepository = new PrismaChecklistRepository()
 const documentAdapter = new GeneratedDocumentChecklistAdapter(documentInstanceRepository, checklistRepository)
@@ -83,6 +106,11 @@ const documentSignatureRequirementResolver = globalForCoreDI.documentSignatureRe
 
 export const getNomineePoolsUseCase = globalForCoreDI.getNomineePoolsUseCase ?? new GetNomineePoolsUseCase(nomineePoolRepository)
 export const getNomineePoolDetailUseCase = globalForCoreDI.getNomineePoolDetailUseCase ?? new GetNomineePoolDetailUseCase(nomineePoolRepository)
+export const getPoolDashboardUseCase = globalForCoreDI.getPoolDashboardUseCase ?? new GetPoolDashboardUseCase(nomineePoolRepository)
+export const submitFormAUseCase = globalForCoreDI.submitFormAUseCase ?? new SubmitFormAUseCase(nomineePoolRepository)
+export const checkNominationEligibilityUseCase = globalForCoreDI.checkNominationEligibilityUseCase ?? new CheckNominationEligibilityUseCase(nomineePoolRepository)
+export const revokeContributionUseCase = globalForCoreDI.revokeContributionUseCase ?? new RevokeContributionUseCase(nomineePoolRepository)
+export const internalNominateUseCase = globalForCoreDI.internalNominateUseCase ?? new InternalNominateUseCase(nomineePoolRepository)
 
 export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
 export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry)
@@ -105,6 +133,7 @@ export const auditQueue = {
 }
 
 export const jobDispatcher = globalForCoreDI.jobDispatcher ?? coreJobDispatcher
+export const auditService = Audit
 export const Container = {
   jobDispatcher,
   checklistRegistry,
@@ -113,13 +142,20 @@ export const Container = {
   processRegistry,
   processInstanceService,
   workflowTaskService,
-  workflowBranchService,
   workflowReactionService,
   entityFlagRepository,
   entityFlagService,
   factResolver,
   conditionContextBuilder,
   auditQueue,
+  auditService: Audit,
+  getNomineePoolsUseCase,
+  getNomineePoolDetailUseCase,
+  getPoolDashboardUseCase,
+  submitFormAUseCase,
+  checkNominationEligibilityUseCase,
+  revokeContributionUseCase,
+  internalNominateUseCase,
   /** Repositories — inject into services instead of using db directly */
   documentInstanceRepository,
   documentTemplateRepository,
@@ -130,6 +166,11 @@ export const Container = {
 if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.getNomineePoolsUseCase = getNomineePoolsUseCase
   globalForCoreDI.getNomineePoolDetailUseCase = getNomineePoolDetailUseCase
+  globalForCoreDI.getPoolDashboardUseCase = getPoolDashboardUseCase
+  globalForCoreDI.submitFormAUseCase = submitFormAUseCase
+  globalForCoreDI.checkNominationEligibilityUseCase = checkNominationEligibilityUseCase
+  globalForCoreDI.revokeContributionUseCase = revokeContributionUseCase
+  globalForCoreDI.internalNominateUseCase = internalNominateUseCase
   globalForCoreDI.documentTemplateRepository = documentTemplateRepositoryExport
   globalForCoreDI.documentInstanceRepository = documentInstanceRepositoryExport
   globalForCoreDI.jobDispatcher = jobDispatcher

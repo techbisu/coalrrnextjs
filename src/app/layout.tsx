@@ -3,24 +3,22 @@ import "./globals.css";
 import { Toaster } from "@/shared/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: "Coalrr | Eastern Coalfields Limited",
-  description: "Modern Next.js scaffold optimized for AI-powered development with Z.ai. Built with TypeScript, Tailwind CSS, and shadcn/ui.",
-  keywords: ["Z.ai", "Next.js", "TypeScript", "Tailwind CSS", "shadcn/ui", "AI development", "React"],
-  authors: [{ name: "Z.ai Team" }],
+  title: "COALRR | ECL Land Department",
+  description: "Eastern Coalfields Limited — Land Department digital workflow platform for land acquisition, census recording, compensation R&R, and document management.",
+  keywords: ["Eastern Coalfields", "ECL", "land acquisition", "coal mining", "compensation", "R&R", "workflow", "COALRR"],
+  authors: [{ name: "Eastern Coalfields Limited" }],
   icons: {
     icon: "/logo.svg",
   },
   openGraph: {
-    title: "Coalrr | Eastern Coalfields Limited",
-    description: "AI-powered development with modern React stack",
-    url: "https://chat.z.ai",
-    siteName: "Z.ai",
+    title: "COALRR | ECL Land Department",
+    description: "Digital workflow platform for Eastern Coalfields Limited Land Department — proposals, projects, census, payrolls, and document management.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Coalrr | Eastern Coalfields Limited",
-    description: "AI-powered development with modern React stack",
+    title: "COALRR | ECL Land Department",
+    description: "Digital workflow platform for Eastern Coalfields Limited Land Department.",
   },
 };
 

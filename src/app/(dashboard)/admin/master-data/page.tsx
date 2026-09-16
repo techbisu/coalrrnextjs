@@ -1,14 +1,16 @@
 import { MASTER_REGISTRY } from '@/core/config/master.config'
-import { SectionCard } from '@/shared/components/coalrr'
 import { Database, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { redirect } from 'next/navigation'
 import { Button } from '@/shared/components/ui/button'
+import { getTranslations } from 'next-intl/server'
 
 export default async function MasterDataLandingPage() {
   const auth = await authorizeApi('project.view')
   if (auth.error) redirect('/')
+
+  const t = await getTranslations('admin')
 
   return (
     <div className="space-y-6">
@@ -19,8 +21,8 @@ export default async function MasterDataLandingPage() {
           </Link>
         </Button>
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Master Data Management</h2>
-          <p className="text-sm text-muted-foreground">Manage global dropdowns, lists, and reference tables.</p>
+          <h2 className="text-xl font-bold tracking-tight">{t('master_data.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('master_data.desc')}</p>
         </div>
       </div>
 

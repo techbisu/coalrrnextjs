@@ -8,12 +8,10 @@ import { toast } from 'sonner'
 
 export interface ProposalMilestonesSectionProps {
   proposalId: string
-  acq_mode_id?: number
 }
 
 export function ProposalMilestonesSection({
   proposalId,
-  acq_mode_id = 6, // DIRECT_PURCHASE
 }: ProposalMilestonesSectionProps) {
   const qc = useQueryClient()
 
@@ -48,7 +46,6 @@ export function ProposalMilestonesSection({
     <div className="space-y-4">
       <ManualMilestonePanel
         milestones={milestones}
-        isDirectPurchase={acq_mode_id === 6}
         onAddSubmit={async (ms) => {
           await addMilestone.mutateAsync(ms)
         }}

@@ -193,7 +193,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
   }
 
   // 5. Fetch entity_flag for MANUAL-ONLY flags (disputed, formal_negotiation, board_approval)
-  const flags = await (db as any).entity_flag?.findMany({
+  const flags = await db.entity_flag.findMany({
     where: { entity_type: ACQ_LAND_SCHEDULE, entity_id: entityId }
   }).catch(() => [])
 
@@ -232,6 +232,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
   const resolved_is_board_approval_req = is_board_approval_req_computed || (flagMap['requires_board_approval'] ?? false)
 
   const contextData = {
+    parentId:                   proposal.proj_cd,
     has_tribal_land:            resolved_has_tribal_land,
     has_debottar_land:          resolved_has_debottar_land,
     has_displacement:           resolved_has_displacement,
@@ -263,7 +264,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
       requires_board_approval: resolved_is_board_approval_req,
     }
     for (const [flag_code, flag_value] of Object.entries(plotDerivedFlags)) {
-      await (db as any).entity_flag.upsert({
+      await db.entity_flag.upsert({
         where: {
           entity_type_entity_id_flag_code: {
             entity_type: ACQ_LAND_SCHEDULE,

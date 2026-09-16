@@ -4,8 +4,38 @@ import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
+import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 
 export class PrismaAcqProposalRepository implements IProposalRepository {
+
+  // ── Workflow-phase → ProposalState mapping (DB-driven terminal detection) ──
+  // Terminal set comes from the shared ConfigCacheService cached getter
+  // (TTL 5 min, invalidatable) — no private copy, no fabricated fallback.
+  /**
+   * Map workflow phase codes (current_stage_cd) to ProposalState domain values.
+   * The domain entity only cares about: Drafting, InApproval, Approved, Rejected, Cancelled.
+   * The detailed phase is the workflow engine's concern.
+   */
+  private static async workflowPhaseToState(phaseCd: string): Promise<string> {
+    // Terminal phases → domain terminal states
+    const terminalStates = await ConfigCacheService.getTerminalStates();
+    if (terminalStates.has(phaseCd)) {
+      if (phaseCd === 'Rejected' || phaseCd === 'Cancelled') return 'Rejected';
+      return 'Approved'; // Published, FinalApproved, Approved, etc.
+    }
+
+    // Draft/legacy phases → domain Drafting (user can still edit)
+    const DRAFTING_PHASES = new Set([
+      'Drafting', 'DOCKET_PREP', 'INITIATION',
+      'CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION',
+      'LimitBreached', // Set by domain submit() when project limits are exceeded
+    ]);
+    if (DRAFTING_PHASES.has(phaseCd)) return 'Drafting';
+
+    // All intermediate workflow phases → domain InApproval
+    return 'InApproval';
+  }
+
   constructor() {}
 
   async findByProposalNo(proposalNo: string): Promise<Proposal | null> {
@@ -45,12 +75,15 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const plots = prop.plot_schedule.map(p => p.plot_no);
 
+    // Map workflow phase codes to domain ProposalState values
+    const domainState = await PrismaAcqProposalRepository.workflowPhaseToState(prop.current_stage_cd);
+
     return Proposal.reconstitute({
       id: prop.proposal_id.toString(),
       scheduleCode: prop.proposal_no,
       projectId: prop.proj_cd,
       acq_mode_id: Number(prop.acq_mode_id),
-      state: prop.current_stage_cd,
+      state: domainState,
       proposalTitle: prop.purpose_justification,
       description: prop.purpose_justification,
       proposedBy: prop.entry_by || 'system',
@@ -167,11 +200,22 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       }
     });
 
+    // Derive boolean land-type flags from rate fields when not explicitly set
+    const rateForest = Number(data.rateForestLand ?? 0);
+    const rateTenancyEmp = Number(data.rateTenancyWithEmp ?? 0);
+    const rateTenancyNoEmp = Number(data.rateTenancyNoEmp ?? 0);
+    const rateGovt = Number(data.rateGovtLand ?? 0);
+    const hasForest = rateForest > 0 || data.hasForestLand === true;
+    const hasTenancy = (rateTenancyEmp > 0 || rateTenancyNoEmp > 0);
+    const hasGovtLand = rateGovt > 0;
+
     const flagsToSet = [
       { code: 'requires_board_approval', val: data.requiresBoardApproval ?? true },
       { code: 'has_debottar_land', val: data.hasDebottarLand ?? false },
       { code: 'has_tribal_land', val: data.hasTribalLand ?? false },
-      { code: 'has_forest_land', val: data.hasForestLand ?? false },
+      { code: 'has_forest_land', val: hasForest },
+      { code: 'has_tenancy_land', val: hasTenancy },
+      { code: 'has_govt_land', val: hasGovtLand },
       { code: 'is_disputed_land', val: data.hasDisputedLand ?? false },
       { code: 'has_formal_negotiation', val: data.hasFormalNegotiation ?? false },
     ];
@@ -442,7 +486,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     });
     if (!prop) return null;
     
-    const flags = await (db as any).entity_flag?.findMany({
+    const flags = await db.entity_flag.findMany({
       where: {
         entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: proposalId,
@@ -546,46 +590,58 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       const userNameStr = userContext?.userName || null;
       try {
         // Find process_instances where user has workflow tasks
-        const instances = await db.process_instance.findMany({
+        const tasks = await db.workflow_task.findMany({
           where: {
-            entity_type: "acq_land_schedule",
-            status: "ACTIVE",
-            workflow_task: {
-              some: {
-                OR: [
-                  ...(userIdNum ? [{ assigned_user_id: userIdNum }] : []),
-                  ...(userNameStr ? [{ assigned_user_id: null, assigned_role: { contains: userNameStr, mode: "insensitive" as const } }] : [])
-                ]
-              }
-            }
+            status: "PENDING",
+            OR: [
+              ...(userIdNum ? [{ assigned_user_id: userIdNum }] : []),
+              ...(userNameStr ? [{ assigned_user_id: null, assigned_role: { contains: userNameStr, mode: "insensitive" as const } }] : [])
+            ]
           },
-          select: { entity_id: true }
+          select: { process_instance_id: true }
         });
-        const taskProposalIds = instances.map(i => i.entity_id).filter(Boolean);
-        if (taskProposalIds.length > 0) {
-          orConditions.push({ proposal_id: { in: taskProposalIds } });
+        const instanceIds = tasks.map(t => t.process_instance_id).filter(Boolean);
+        if (instanceIds.length > 0) {
+          const instances = await db.process_instance.findMany({
+            where: {
+              id: { in: instanceIds },
+              entity_type: "acq_land_schedule",
+              status: "ACTIVE",
+            },
+            select: { entity_id: true }
+          });
+          const taskProposalIds = instances.map(i => i.entity_id).filter(Boolean);
+          if (taskProposalIds.length > 0) {
+            orConditions.push({ proposal_id: { in: taskProposalIds } });
+          }
         }
 
         // Also include proposals where user has timeline events (action history)
-        const eventInstances = await db.process_instance.findMany({
-          where: {
-            entity_type: "acq_land_schedule",
-            timeline_event: {
-              some: {
-                actor_user_id: userIdNum || undefined,
-                
-              }
+        if (userIdNum) {
+          const events = await db.timeline_event.findMany({
+            where: {
+              actor_user_id: userIdNum,
+            },
+            select: { process_instance_id: true }
+          });
+          const eventInstanceIds = events.map(e => e.process_instance_id).filter(Boolean);
+          if (eventInstanceIds.length > 0) {
+            const eventInstances = await db.process_instance.findMany({
+              where: {
+                id: { in: eventInstanceIds },
+                entity_type: "acq_land_schedule",
+              },
+              select: { entity_id: true }
+            });
+            const eventProposalIds = eventInstances.map(i => i.entity_id).filter(Boolean);
+            if (eventProposalIds.length > 0) {
+              orConditions.push({ proposal_id: { in: eventProposalIds } });
             }
-          },
-          select: { entity_id: true }
-        });
-        const eventProposalIds = eventInstances.map(i => i.entity_id).filter(Boolean);
-        if (eventProposalIds.length > 0) {
-          orConditions.push({ proposal_id: { in: eventProposalIds } });
+          }
         }
-      } catch (e) {
+      } catch (err) {
         // Non-critical: if the query fails, fall back to existing scope filter
-        console.warn("[getAllProposals] Workflow task visibility query failed:", e);
+        console.warn("[getAllProposals] Workflow task visibility query failed:", err);
       }
     }
 

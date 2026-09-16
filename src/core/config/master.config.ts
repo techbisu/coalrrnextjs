@@ -236,6 +236,26 @@ export const MASTER_REGISTRY: Record<string, MasterDataConfig> = {
       { key: 'chk_type', label: 'Check Type', type: 'string' }
     ]
   },
+  'asset_type': {
+    title: 'Asset Type Master',
+    description: 'Manage PAF asset types by class',
+    modelName: 'asset_type',
+    primaryKey: 'asset_type_id',
+    dbSchema: 'master',
+    columns: [
+      { key: 'asset_type_id', label: 'Asset Type ID', type: 'string', required: true },
+      { key: 'asset_class', label: 'Asset Class', type: 'string', required: true },
+      { key: 'asset_type', label: 'Asset Type Code', type: 'string', required: true },
+      { key: 'label_en', label: 'Label (English)', type: 'string', required: true },
+      { key: 'label_local', label: 'Label (Local)', type: 'string' },
+      { key: 'default_unit', label: 'Default Unit', type: 'string', required: true },
+      { key: 'is_other', label: 'Is Other', type: 'boolean' },
+      { key: 'is_active', label: 'Is Active', type: 'boolean' },
+    ],
+    labelFormat: (r) => r.label_en || r.asset_type,
+    searchKeys: ['label_en', 'asset_type', 'label_local'],
+  },
+
   'present_land_use': {
     title: 'Present Land Use',
     description: 'Manage land use categories',

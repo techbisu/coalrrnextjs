@@ -24,6 +24,7 @@ interface GenericChecklistWorkspaceProps {
   readonly?: boolean;
   action?: (isComplete: boolean) => React.ReactNode;
   onChanged?: () => void;
+  proposalContext?: Record<string, any>;
 }
 
 export function GenericChecklistWorkspace({
@@ -35,7 +36,8 @@ export function GenericChecklistWorkspace({
   description = "Dynamic rules engine managing operational compliance and legal document generation",
   readonly = false,
   action,
-  onChanged
+  onChanged,
+  proposalContext
 }: GenericChecklistWorkspaceProps) {
   const [docWorkspaceOpen, setDocWorkspaceOpen] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
@@ -207,6 +209,7 @@ export function GenericChecklistWorkspace({
               moduleCode={moduleCode}
               onSubmit={handleSubmitRequirement}
               readonly={isSelectedStageReadOnly}
+              proposalContext={proposalContext}
             />
           </TabsContent>
         </Tabs>

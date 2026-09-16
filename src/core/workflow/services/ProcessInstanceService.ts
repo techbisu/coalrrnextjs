@@ -30,7 +30,7 @@ export class ProcessInstanceService {
       })
       if (existing) return Ok(existing)
 
-      const definition = await (db as any).process_definition.findUnique({
+      const definition = await db.process_definition.findUnique({
         where: { process_code: processCode },
       })
       const processDefinitionId = definition?.id ?? '00000000-0000-0000-0000-000000000000'

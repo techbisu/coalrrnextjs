@@ -2,9 +2,63 @@ import type { PrismaClient } from '@prisma/client'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export async function seedProposalChecklist(db: PrismaClient) {
-  console.log('🌱 Seeding checklist_requirement_rule [LAND_SCHEDULE] synchronized from DB...')
+  console.log('🌱 Seeding checklist_requirement_rule [PROJECT & LAND_SCHEDULE] synchronized from DB...')
+
+  // 1. Ensure app_modules entry for PROJECT exists for referential integrity
+  await db.app_modules.upsert({
+    where: { module_code: MODULE_CODES.PROJECT },
+    update: { name: 'Project Master & GIS', is_active: true },
+    create: {
+      module_code: MODULE_CODES.PROJECT,
+      name: 'Project Master & GIS',
+      description: 'Locked baseline, statutory clearances, GIS boundary',
+      is_active: true,
+      entry_by: 'system',
+      updt_by: 'system',
+    },
+  })
 
   const MODULE = MODULE_CODES.LAND_SCHEDULE
+  const PROJECT_MODULE = MODULE_CODES.PROJECT
+
+  const projectRules = [
+    {
+      id: 'CLEARANCE_DGMS',
+      module_code: PROJECT_MODULE,
+      requirement_type: 'document',
+      title: 'DGMS Clearance',
+      description: 'Directorate General of Mines Safety clearance required for project baseline approval.',
+      is_mandatory: true,
+      display_order: 10,
+      show_if: null,
+      input_schema: null,
+      inherit_from: null,
+    },
+    {
+      id: 'CLEARANCE_ENV',
+      module_code: PROJECT_MODULE,
+      requirement_type: 'document',
+      title: 'Environment Clearance',
+      description: 'Ministry/State Level Environment Clearance certificate for the project.',
+      is_mandatory: true,
+      display_order: 20,
+      show_if: null,
+      input_schema: null,
+      inherit_from: null,
+    },
+    {
+      id: 'CLEARANCE_FOREST',
+      module_code: PROJECT_MODULE,
+      requirement_type: 'document',
+      title: 'Forest Dept. Clearance',
+      description: 'Forest clearance where the project boundary includes Forest land.',
+      is_mandatory: true,
+      display_order: 30,
+      show_if: { op: 'eq', field: 'has_forest_land', value: true },
+      input_schema: null,
+      inherit_from: null,
+    },
+  ]
 
   const rules = [
     {
@@ -17,6 +71,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       display_order: 10,
       show_if: {op:"in",field:"acq_mode",value:[1,2,6]},
       input_schema: null,
+      inherit_from: null,
     },
     {
       id: 'APPROVED_PR_SCHEME',
@@ -28,6 +83,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
       display_order: 20,
       show_if: {op:"in",field:"acq_mode",value:[1,2,6]},
       input_schema: null,
+      inherit_from: null,
     },
     {
       id: 'STATUTORY_CLEARANCES',
@@ -39,17 +95,43 @@ export async function seedProposalChecklist(db: PrismaClient) {
       display_order: 30,
       show_if: {op:"in",field:"acq_mode",value:[1,2,6]},
       input_schema: null,
+      inherit_from: null,
+    },
+    {
+      id: 'LS_CLEARANCE_DGMS',
+      module_code: MODULE,
+      requirement_type: 'document',
+      title: `DGMS Clearance`,
+      description: `Directorate General of Mines Safety clearance inherited from Project baseline.`,
+      is_mandatory: true,
+      display_order: 31,
+      show_if: {op:"in",field:"acq_mode",value:[1,2,6]},
+      input_schema: null,
+      inherit_from: { parent_checkable_type: 'project', parent_rule_id: 'CLEARANCE_DGMS' },
+    },
+    {
+      id: 'LS_CLEARANCE_ENV',
+      module_code: MODULE,
+      requirement_type: 'document',
+      title: `Environment Clearance`,
+      description: `Environment Clearance certificate inherited from Project baseline.`,
+      is_mandatory: true,
+      display_order: 32,
+      show_if: {op:"in",field:"acq_mode",value:[1,2,6]},
+      input_schema: null,
+      inherit_from: { parent_checkable_type: 'project', parent_rule_id: 'CLEARANCE_ENV' },
     },
     {
       id: 'FOREST_CLEARANCE',
       module_code: MODULE,
       requirement_type: 'document',
       title: `Forest Clearance`,
-      description: `Forest clearance where the proposal contains Forest land.`,
+      description: `Forest clearance inherited from Project baseline where the proposal contains Forest land.`,
       is_mandatory: true,
       display_order: 40,
       show_if: {and:[{op:"in",field:"acq_mode",value:[1,2,6]},{op:"eq",field:"has_forest_land",value:true}]},
       input_schema: null,
+      inherit_from: { parent_checkable_type: 'project', parent_rule_id: 'CLEARANCE_FOREST' },
     },
     {
       id: 'TECHNO_ECONOMIC_REPORT',
@@ -203,7 +285,16 @@ export async function seedProposalChecklist(db: PrismaClient) {
       is_mandatory: true,
       display_order: 140,
       show_if: {and:[{op:"in",field:"acq_mode",value:[1,2,6]},{op:"eq",field:"is_cross_colliery",value:true}]},
-      input_schema: {document_code:"FORM_VII",template_code:"FORM_VII",completion_rule:"DOCUMENT_GENERATED_AND_SIGNED",review_required:false,signature_required:true,generation_required:true},
+      input_schema: {
+        document_code: "FORM_VII",
+        template_code: "FORM_VII",
+        completion_rule: "DOCUMENT_GENERATED_AND_SIGNED",
+        review_required: false,
+        signature_required: true,
+        generation_required: true,
+        context_source: 'adjacent_mine_cds',
+        target_type: 'MULTI_TARGET',
+      },
     },
     {
       id: 'FORM_XXII',
@@ -438,7 +529,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
     },
   ]
 
-  for (const rule of rules) {
+  for (const rule of [...projectRules, ...rules]) {
     await db.checklist_requirement_rule.upsert({
       where: { chk_code: rule.id },
       update: {
@@ -447,6 +538,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
         is_mandatory: rule.is_mandatory,
         display_order: rule.display_order,
         show_if: rule.show_if ? rule.show_if as any : null,
+        inherit_from: (rule as any).inherit_from ? (rule as any).inherit_from : null,
         input_schema: (rule as any).input_schema ? (rule as any).input_schema : null,
         is_active: true,
       },
@@ -459,6 +551,7 @@ export async function seedProposalChecklist(db: PrismaClient) {
         is_mandatory: rule.is_mandatory,
         display_order: rule.display_order,
         show_if: rule.show_if ? rule.show_if as any : null,
+        inherit_from: (rule as any).inherit_from ? (rule as any).inherit_from : null,
         input_schema: (rule as any).input_schema ? (rule as any).input_schema : null,
         entry_by: 'system',
         updt_by: 'system',

@@ -8,6 +8,9 @@
 import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { Audit } from '@/core/audit/services/AuditService'
+import { getMilestoneHook } from '../interfaces/IWorkflowMilestoneHook'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { EventBus } from '@/core/notifications/EventBus'
 
 export interface RecordMilestoneDTO {
   entity_type: string;
@@ -70,31 +73,17 @@ export class ManualMilestoneService {
           }
         }
       } else {
-        // Fallback to static milestoneConfig
-        const { milestoneConfig } = await import('@/core/config/milestone.config')
-        const allDefs = [...milestoneConfig.CBA, ...milestoneConfig.DP]
-        const fallbackDef = allDefs.find(m => m.id === data.milestone_type)
-        if (fallbackDef && (fallbackDef as any).requires && (fallbackDef as any).requires.length > 0) {
-          const existingHistory = await this.getHistory(data.entity_type, data.entity_id)
-          const existingTypes = new Set(
-            existingHistory.isSuccess
-              ? existingHistory.value.map((m: any) => m.milestone_type)
-              : []
-          )
-          const missing = (fallbackDef as any).requires.filter((reqId: string) => !existingTypes.has(reqId))
-          if (missing.length > 0) {
-            const missingLabels = missing
-              .map((reqId: string) => allDefs.find(m => m.id === reqId)?.label || reqId)
-              .join(', ')
-            return Fail(
-              `Cannot record ${fallbackDef.label}. Missing prerequisite milestones: ${missingLabels}`
-            )
-          }
-        }
+        // Fail-closed: no definition seeded for this milestone_type. Dependency
+        // enforcement cannot be verified, so refuse the record instead of
+        // silently allowing it (milestone chronology is statutory).
+        return Fail(
+          `Milestone '${data.milestone_type}' is not defined in milestone_definition. ` +
+          `Seed the definition before recording.`
+        )
       }
 
       // ── Persist ─────────────────────────────────────────────────────────
-      const milestone = await (db as any).manual_milestone.create({
+      const milestone = await db.manual_milestone.create({
         data: {
           entity_type: data.entity_type,
           entity_id: data.entity_id,
@@ -127,6 +116,39 @@ export class ManualMilestoneService {
         },
       }).catch(err => console.error('WorkflowReaction error:', err))
 
+      // Dispatch ACQUISITION_NOTIFIED fork event for statutory declaration/execution milestones
+      if (['SEC_9_NOTIFIED', 'SEC_19_NOTIFIED', 'RFT_S19_NOTIFIED', 'DEED_EXECUTED', 'DP_DEED_EXECUTED'].includes(data.milestone_type)) {
+        await EventBus.publish({
+          event_name: 'ACQUISITION_NOTIFIED',
+          module: MODULE_CODES.LAND_SCHEDULE,
+          entity_id: data.entity_id,
+          user_id: data.user_id,
+          data: {
+            proposalId: data.entity_id,
+            milestoneCode: data.milestone_type,
+            actor: data.user_id || 'system',
+          },
+        }).catch(err => console.error('[ManualMilestoneService] Failed to publish ACQUISITION_NOTIFIED:', err))
+      }
+
+      // ── Auto-complete matching MILESTONE workflow tasks ──────────────────
+      // This unblocks Section 4/7/9/11 phases and other milestone-gated transitions.
+      // Dependency-inverted: the domain module registers its hook at the composition
+      // boundary — core never imports domain services directly.
+      try {
+        const hook = getMilestoneHook(data.entity_type)
+        if (hook) {
+          const actorId = parseInt(String(data.user_id), 10)
+          if (Number.isFinite(actorId) && actorId > 0) {
+            await hook.onMilestoneRecorded(data.entity_id, data.milestone_type, actorId)
+          } else {
+            console.warn('[ManualMilestoneService] Skipping milestone task auto-complete: invalid user_id', data.user_id)
+          }
+        }
+      } catch (hookErr) {
+        console.error('[ManualMilestoneService] onMilestoneRecorded hook error:', hookErr);
+      }
+
       return Ok(milestone)
     } catch (e: any) {
       console.error('ManualMilestoneService.recordMilestone error:', e)
@@ -136,7 +158,7 @@ export class ManualMilestoneService {
 
   async getHistory(entityType: string, entityId: string): Promise<Result<any[]>> {
     try {
-      const records = await (db as any).manual_milestone.findMany({
+      const records = await db.manual_milestone.findMany({
         where: { entity_type: entityType, entity_id: entityId },
         orderBy: { sent_at: 'asc' }
       })

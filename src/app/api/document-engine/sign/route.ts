@@ -42,9 +42,9 @@ export async function POST(req: NextRequest) {
     const userRoles = auth.user.roles || []
 
     const isAuthorized =
+      // SECURITY: wildcard '*' removed — only explicit permission or admin role grants access
       userPerms.includes(targetPerm) ||
       userPerms.includes('document.sign') ||
-      userPerms.includes('*') ||
       userRoles.some((r: string) => {
         const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
         return rl.includes('admin') || rl.includes('super')
@@ -136,39 +136,20 @@ export async function POST(req: NextRequest) {
         });
 
         if (processInstance) {
-          // Find pending DOCUMENT_SIGNATURE task with matching template_code
-          const pendingTasks = await db.workflow_task.findMany({
+          // Find pending DOCUMENT_SIGNATURE task — push template_code filter to DB via JSON path
+          const matchingTask = await db.workflow_task.findFirst({
             where: {
               process_instance_id: processInstance.id,
               status: 'PENDING',
+              task_type: { in: ['SIGNATURE', 'DOCUMENT_SIGNATURE'] },
+              metadata_json: { path: ['template_code'], equals: instance.template_code },
+              // Task must be assignable to this user (by user ID or by role)
               OR: [
-                { task_type: 'SIGNATURE' },
-                { task_type: 'DOCUMENT_SIGNATURE' }
+                { assigned_user_id: Number(auth.user.id) },
+                { assigned_user_id: null, assigned_role: { not: null } }
               ]
-            }
-          });
-          
-          const matchingTask = pendingTasks.find(t => {
-            const meta = t.metadata_json as any;
-            if (!meta || meta.template_code !== instance.template_code) return false;
-            
-            // If explicitly assigned to a user, it must match the signing user
-            if (t.assigned_user_id) {
-              return t.assigned_user_id === Number(auth.user.id);
-            }
-            
-            // If assigned to a role, use normalized string comparison with alias mapping
-            if (t.assigned_role) {
-              const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '');
-              const taskRole = norm(t.assigned_role);
-              // Exact normalized match — DB role.name and step required_role are now canonical
-              for (const ur of userRoles) {
-                if (norm(ur) === taskRole) return true;
-              }
-              return false;
-            }
-            
-            return true;
+            },
+            orderBy: { entry_ts: 'asc' }
           });
 
           if (matchingTask) {
@@ -190,8 +171,8 @@ export async function POST(req: NextRequest) {
     await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: moduleCode || 'LAND_SCHEDULE', entity_id: instance.application_id, user_id: String(auth.user.id), data: { action: 'document_signed', template: instance.template_code, sig_permission: targetPerm } }).catch(() => {});
     return ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
   } catch (error: any) {
-    console.error('Error signing document:', error)
-    return serverError('Failed to apply signature to document', error.message)
+    console.error('[DocumentSign] Error:', error?.message, error?.stack)
+    return serverError('An internal error occurred during document signing')
   }
 }
 
@@ -211,8 +192,12 @@ async function resolveCurrentWorkflowState(
       entityType,
       applicationId
     )
-    return status?.currentStateCode || 'Drafting'
-  } catch {
-    return 'Drafting'
+    if (!status?.currentStateCode) {
+      throw new Error(`No workflow state found for ${entityType}:${applicationId}`)
+    }
+    return status.currentStateCode
+  } catch (err: any) {
+    // SECURITY: Do not fall back to 'Drafting' — it allows signing in wrong states
+    throw new Error(`Cannot resolve workflow state: ${err.message}`)
   }
 }

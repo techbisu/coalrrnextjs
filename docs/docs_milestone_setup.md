@@ -64,8 +64,8 @@ Set `module_code` in `milestone_definition` to the mode-suffixed workflow code g
 
 | Acquisition Mode | `module_code` in `milestone_definition` | Examples of Statutory Milestones |
 |---|---|---|
-| **CBA Act** (`acq_mode = 1`) | `LAND_SCHEDULE_CBA_ACT` (or `LAND_SCHEDULE_1`) | `SECTION_4_NOTIFICATION`, `SECTION_7_NOTIFICATION`, `SECTION_9_NOTIFICATION`, `SECTION_11_DECLARATION` |
-| **RFCTLARR Act** (`acq_mode = 2`) | `LAND_SCHEDULE_RFCTLARR` (or `LAND_SCHEDULE_2`) | `SIA_NOTIFICATION`, `SECTION_11_PRELIMINARY`, `SECTION_19_DECLARATION`, `SECTION_23_AWARD` |
+| **CBA Act** (`acq_mode = 1`) | `LAND_SCHEDULE_CBA` (legacy `LAND_SCHEDULE_1` retired) | `SECTION_4_NOTIFICATION`, `SECTION_7_NOTIFICATION`, `SECTION_9_NOTIFICATION`, `SECTION_11_DECLARATION` |
+| **RFCTLARR Act** (`acq_mode = 2`) | `LAND_SCHEDULE_RFCTLARR` (legacy `LAND_SCHEDULE_2` retired) | `SIA_NOTIFICATION`, `SECTION_11_PRELIMINARY`, `SECTION_19_DECLARATION`, `SECTION_23_AWARD` |
 | **Universal / All Modes** | `LAND_SCHEDULE` | `FORM_XXII_ISSUE`, `OTHER_MILESTONE` |
 
 ### 2. Automatic Array Filtering & Fallback

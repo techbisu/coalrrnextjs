@@ -7,8 +7,12 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(req: NextRequest) {
+  const auth = await authorizeApi(['milestone.view', 'proposal.view', 'workflow.view'])
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = req.nextUrl
     const moduleCode = searchParams.get('moduleCode')

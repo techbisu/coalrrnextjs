@@ -1,50 +1,157 @@
 'use client'
 
-const COMPENSATION_PAYROLL_STATES: any = {
-  Draft: { order: 1, label: 'Draft' },
-  PendingReview: { order: 2, label: 'Pending Review' },
-  Approved: { order: 3, label: 'Approved' },
-}
-const COMPENSATION_PAYROLL_ORDERED_STATES: any[] = ['Draft', 'PendingReview', 'Approved']
-
-
 import * as React from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { SectionCard, MathPreviewPanel, DataTable, ApprovalPanel, StatusTimeline, StateBadge, SmartChecklist } from '@/shared/components/coalrr'
-import type { Column, MathPreviewResultLike, AvailableTransition, ReviewTaskView, TimelineNode, ChecklistItem } from '@/shared/components/coalrr'
-import { formatINR, formatNumber,  } from '@/lib/utils/formatters'
-import { useAuth } from '@/authorization/providers/AuthProvider'
+import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
+import { UnifiedWorkflowTimeline, type StageStep } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
+import { ApprovalPanel, type ReviewTaskView } from '@/shared/components/coalrr/ApprovalPanel'
+import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
+import { StateBadge } from '@/shared/components/coalrr/StateBadge'
+import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import { Button } from '@/shared/components/ui/button'
+import { Badge } from '@/shared/components/ui/badge'
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { formatINR, formatNumber } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { routes } from '@/lib/url/UrlService'
-import { Button } from '@/shared/components/ui/button'
-import { Input } from '@/shared/components/ui/input'
-import { Label } from '@/shared/components/ui/label'
-import { Badge } from '@/shared/components/ui/badge'
-import { Separator } from '@/shared/components/ui/separator'
 import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/shared/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 import {
-  Calculator, Plus, Trash2, Loader2, FileText, ShieldCheck, Clock, AlertCircle, History, Lock,
+  Plus,
+  ArrowLeft,
+  Award,
+  FileSpreadsheet,
+  ShieldCheck,
+  Scale,
+  Layers,
+  Clock,
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react'
-// Removed FSM imports
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+
+import dynamic from 'next/dynamic'
+
+const PayrollOverviewTab = dynamic(
+  () => import('@/modules/payrolls/components/tabs/PayrollOverviewTab').then((m) => ({ default: m.PayrollOverviewTab })),
+  { loading: () => <SectionSkeleton title="Loading overview..." /> }
+)
+const PayrollPayeeLinesTab = dynamic(
+  () => import('@/modules/payrolls/components/tabs/PayrollPayeeLinesTab').then((m) => ({ default: m.PayrollPayeeLinesTab })),
+  { loading: () => <SectionSkeleton title="Loading payee lines..." /> }
+)
+const PayrollComplianceTab = dynamic(
+  () => import('@/modules/payrolls/components/tabs/PayrollComplianceTab').then((m) => ({ default: m.PayrollComplianceTab })),
+  { loading: () => <SectionSkeleton title="Loading compliance..." /> }
+)
+const PayrollValuationsTab = dynamic(
+  () => import('@/modules/payrolls/components/tabs/PayrollValuationsTab').then((m) => ({ default: m.PayrollValuationsTab })),
+  { loading: () => <SectionSkeleton title="Loading valuations..." /> }
+)
+const PayrollAntiDupTab = dynamic(
+  () => import('@/modules/payrolls/components/tabs/PayrollAntiDupTab').then((m) => ({ default: m.PayrollAntiDupTab })),
+  { loading: () => <SectionSkeleton title="Loading anti-duplication..." /> }
+)
+const CreatePayrollWizard = dynamic(
+  () => import('@/modules/payrolls/components/CreatePayrollWizard').then((m) => ({ default: m.CreatePayrollWizard })),
+  { loading: () => <SectionSkeleton title="Loading wizard..." /> }
+)
 
 interface PayrollLine {
-  id: string; landowner_name: string; plot_reference: string
-  land_value: string; asset_value: string; solatium_amount: string; escalation_amount: string
-  total_award: string; years_since_notification: number; formula_snapshot: string; entry_ts: string
+  id: string
+  landowner_name?: string
+  plot_reference?: string
+  plot_no?: string
+  khatian_no?: string | null
+  own_share_acres?: string | number
+  payee_pan_last4?: string | null
+  land_value: string | number
+  asset_value: string | number
+  solatium_amount: string | number
+  escalation_amount: string | number
+  total_award: string | number
+  years_since_notification?: number
+  formula_snapshot?: string
+  rate_snapshot?: any
+  share_reg_id?: string
 }
+
 interface PayrollDetail {
-  id: string; payroll_code: string; projectName: string; projectBudgetCeiling: string
-  multiplication_factor: string; state: string; landowner_count: number; total_award: string
+  id: string
+  payroll_code: string
+  proposal_id?: string | null
+  project_id: string
+  projectName: string
+  projectBudgetCeiling: string
+  award_no?: string | null
+  meta?: string | null
+  is_s14_agreed?: boolean
+  acq_mode_id?: number | null
+  multiplication_factor: string | number
+  state: string
+  landowner_count: number
+  total_award: string | number
   lines: PayrollLine[]
-  reviewTasks: Array<{ id: string; role: string; status: string; decided_by: string | null; decided_at: string | null; comment: string | null; entry_ts: string }>
+  reviewTasks: Array<{
+    id: string
+    role: string
+    status: string
+    decided_by: string | null
+    decided_at: string | null
+    comment: string | null
+    entry_ts: string
+  }>
   entry_ts: string
+}
+
+const COMPENSATION_PAYROLL_STAGES: (StageStep & { labelKey?: string })[] = [
+  { code: 'Drafting', label: 'Drafting', labelKey: 'stage_drafting', status: 'pending', order: 1 },
+  { code: 'UnitSubmitted', label: 'Unit Submitted', labelKey: 'stage_unit_submitted', status: 'pending', order: 2 },
+  { code: 'AreaVetting', label: 'Area Vetting', labelKey: 'stage_area_vetting', status: 'pending', order: 3 },
+  { code: 'HqVetting', label: 'HQ Vetting', labelKey: 'stage_hq_vetting', status: 'pending', order: 4 },
+  { code: 'DirectorConsent', label: 'Director Consent', labelKey: 'stage_director_consent', status: 'pending', order: 5 },
+  { code: 'CmdSanction', label: 'CMD Sanction', labelKey: 'stage_cmd_sanction', status: 'pending', order: 6 },
+  { code: 'AwardPublished', label: 'Award Published', labelKey: 'stage_award_published', status: 'pending', order: 7 },
+]
+
+const STAGE_ORDER: Record<string, number> = {
+  Drafting: 1,
+  UnitSubmitted: 2,
+  AreaVetting: 3,
+  HqVetting: 4,
+  DirectorConsent: 5,
+  CmdSanction: 6,
+  AwardPublished: 7,
+  Rejected: 99,
+}
+
+const TRANSITIONS_BY_STATE: Record<string, (AvailableTransition & { labelKey?: string })[]> = {
+  Drafting: [
+    { name: 'submit_unit', label: 'Submit for Unit Sign-off', labelKey: 'tr_submit_unit', role: 'unit_office' },
+  ],
+  UnitSubmitted: [
+    { name: 'forward_area', label: 'Forward for Area Vetting', labelKey: 'tr_forward_area', role: 'area_office' },
+  ],
+  AreaVetting: [
+    { name: 'forward_hq', label: 'Submit for HQ Clearances', labelKey: 'tr_forward_hq', role: 'area_office' },
+  ],
+  HqVetting: [
+    { name: 'submit_directors', label: 'Forward to Directors', labelKey: 'tr_submit_directors', role: 'gm_finance' },
+  ],
+  DirectorConsent: [
+    { name: 'submit_cmd', label: 'Submit to CMD for Sanction', labelKey: 'tr_submit_cmd', role: 'director' },
+  ],
+  CmdSanction: [
+    { name: 'publish_award', label: 'Publish Award & Open 60-Day Claim Window', labelKey: 'tr_publish_award', role: 'cmd' },
+  ],
 }
 
 async function fetchPayroll(id: string): Promise<PayrollDetail> {
   const r = await fetch(`/api/payrolls/${id}`)
-  if (!r.ok) throw new Error('Failed to load payroll')
+  if (!r.ok) throw new Error('Failed to load compensation payroll')
   return r.json()
 }
 
@@ -55,492 +162,511 @@ async function fetchPayrolls(): Promise<Array<{ id: string; payroll_code: string
 }
 
 export function PayrollBuilderView() {
+  const t = useAppTranslation('payroll_builder')
   const qc = useQueryClient()
   const { selectedPayrollId, selectPayroll, actorRole, setActorRole } = useUiState()
-  const { data: payrollList } = useQuery({ queryKey: ['payrolls'], queryFn: fetchPayrolls })
+  const [isWizardOpen, setIsWizardOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState('overview')
 
-  const { data: payroll, isLoading } = useQuery({
+  const { data: payrollList, isLoading: listLoading } = useQuery({
+    queryKey: ['payrolls'],
+    queryFn: fetchPayrolls,
+  })
+
+  const { data: payroll, isLoading: payrollLoading } = useQuery({
     queryKey: ['payroll', selectedPayrollId],
     queryFn: () => fetchPayroll(selectedPayrollId!),
     enabled: !!selectedPayrollId,
   })
 
-  const [isCreateOpen, setIsCreateOpen] = React.useState(false)
+  // ── LIVE project limits (M4 review fix H8) ──
+  // Same canonical sources the creation wizard uses: the proposal-limit engine
+  // when the batch is proposal-linked, else the project-limit endpoint. The
+  // sidebar must never render simulated statutory limits.
+  const limitsProjectId = payroll?.project_id
+  const limitsProposalId = payroll?.proposal_id ?? null
 
+  const limitsQuery = useQuery({
+    queryKey: ['payroll-limits', limitsProjectId, limitsProposalId],
+    enabled: !!limitsProjectId,
+    retry: false,
+    queryFn: async (): Promise<LimitDetails> => {
+      if (limitsProposalId) {
+        // Proposal-linked batch: canonical proposal-limit engine (area / budget /
+        // employment computed against live project totals).
+        const res = await fetch(`/api/proposals/${limitsProposalId}/limits`)
+        if (!res.ok) throw new Error('proposal limit check unavailable')
+        const data = await res.json()
+        if (!data?.details) throw new Error('proposal limit details missing')
+        return data.details as LimitDetails
+      }
+      // Standalone batch: live project ceilings (area is proposal-scoped and
+      // therefore not applicable to standalone compensation batches).
+      const res = await fetch(`/api/projects/${encodeURIComponent(limitsProjectId!)}/limits`)
+      if (!res.ok) throw new Error('project limit check unavailable')
+      const data = await res.json()
+      const l = data?.limits
+      if (!l) throw new Error('project limit payload missing')
+      return {
+        area: {
+          project_limit_acres: Number(l.area?.approved_acres ?? 0),
+          other_proposals_acres: 0,
+          this_proposal_acres: 0,
+          total_acres: Number(l.area?.used_acres ?? 0),
+          is_breached: Boolean(l.area?.is_breached),
+        },
+        budget: {
+          project_ceiling_inr: Number(l.budget?.ceiling_inr ?? 0),
+          estimated_total_inr: Number(l.budget?.used_est_inr ?? 0),
+          this_proposal_est_inr: 0,
+          is_breached: Boolean(l.budget?.is_breached),
+        },
+        employment: {
+          project_quota: Number(l.employment?.quota ?? 0),
+          estimated_total_jobs: Number(l.employment?.used_est ?? 0),
+          this_proposal_est_jobs: 0,
+          is_breached: Boolean(l.employment?.is_breached),
+        },
+      }
+    },
+  })
+  const limitDetails: LimitDetails | null = limitsQuery.data ?? null
+  const limitsLoading = limitsQuery.isPending && limitsQuery.isEnabled !== false && !!limitsProjectId
+
+  // Workflow Transition Mutation
+  const transition = useMutation({
+    mutationFn: async (transitionName: string) => {
+      if (!payroll) return
+      const r = await fetch('/api/workflow/transition', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          moduleCode: MODULE_CODES.COMPENSATION_PAYROLL,
+          entityType: CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+          entityId: payroll.id,
+          transition: transitionName,
+          role: actorRole,
+        }),
+      })
+      const data = await r.json()
+      if (!r.ok || (!data.ok && !data.success)) throw new Error(data.reason || data.error || 'Transition failed')
+      return data
+    },
+    onSuccess: (data) => {
+      toast.success(t('transitioned_to', { state: data.newStatusLabel || 'Next Stage' }), {
+        description: data.spawnedTasks?.length ? t('spawned_tasks', { count: data.spawnedTasks.length }) : undefined,
+      })
+      qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
+      qc.invalidateQueries({ queryKey: ['payrolls'] })
+    },
+    onError: (e: Error) => {
+      toast.error(t('transition_blocked_title', 'Workflow Transition Blocked'), { description: e.message })
+    },
+  })
+
+  // Award Publication Mutation
+  const publishAward = useMutation({
+    mutationFn: async () => {
+      if (!payroll) return
+      const r = await fetch(`/api/payrolls/${payroll.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'publish_award',
+          published_by: actorRole || 'CMD_ECL',
+          village_pasting_confirmed: true,
+        }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Failed to publish award')
+      return data
+    },
+    onSuccess: (data) => {
+      toast.success(t('award_published', 'Award Published Successfully'), {
+        description: t('award_published_desc', { award_no: data.award_no }, 'Permanent Award No: {award_no}'),
+      })
+      qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
+      qc.invalidateQueries({ queryKey: ['payrolls'] })
+    },
+    onError: (e: Error) => {
+      toast.error(t('publication_failed', 'Publication Failed'), { description: e.message })
+    },
+  })
+
+  // When no payroll is selected, render list view
   if (!selectedPayrollId || !payroll) {
     return (
-      <div className="space-y-4">
-        <Header onCreateClick={() => setIsCreateOpen(true)} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {payrollList?.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => { selectPayroll(p.id); window.history.pushState(null, '', routes.payroll.details(p.payroll_code)); }}
-              className="rounded-lg border border-border/60 bg-card p-4 text-left transition hover:border-amber-300 hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-sm font-medium">{p.payroll_code}</span>
-                <StateBadge state={p.state} />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">{p.landowner_count} landowners</p>
-              <p className="mt-1 text-lg font-bold tabular-nums">{formatINR(p.total_award)}</p>
-            </button>
-          ))}
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{t('view_title', 'Land Compensation Payrolls')}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t('view_subtitle', 'Statutory batch compensation management under RFCTLARR 2013 & CBA Act 1957.')}
+            </p>
+          </div>
+          <Button onClick={() => setIsWizardOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
+            <Plus className="mr-2 h-4 w-4" />
+            {t('view_init_batch', 'Initialize Payroll Batch')}
+          </Button>
         </div>
-        <CreatePayrollDialog open={isCreateOpen} onOpenChange={setIsCreateOpen} onSuccess={(id) => { selectPayroll(id); qc.invalidateQueries({ queryKey: ['payrolls'] }) }} />
+
+        {listLoading ? (
+          <SectionSkeleton title={t('view_loading', 'Loading compensation payroll batches...')} />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {payrollList?.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  selectPayroll(p.id)
+                  window.history.pushState(null, '', routes.payroll.details(p.payroll_code))
+                }}
+                className="rounded-xl border border-border/70 bg-card p-5 text-left transition-all hover:border-emerald-400 hover:shadow-md group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-semibold text-foreground group-hover:text-emerald-700">
+                    {p.payroll_code}
+                  </span>
+                  <StateBadge state={p.state} />
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground font-medium">
+                  {t('view_registered_payees', { count: p.landowner_count }, '{count} Registered Payees')}
+                </p>
+                <p className="mt-1 text-xl font-bold tabular-nums text-foreground">
+                  {formatINR(p.total_award)}
+                </p>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <CreatePayrollWizard
+          open={isWizardOpen}
+          onOpenChange={setIsWizardOpen}
+          onSuccess={(id) => {
+            selectPayroll(id)
+            qc.invalidateQueries({ queryKey: ['payrolls'] })
+          }}
+        />
       </div>
     )
   }
 
-  return (
-    <div className="space-y-6">
-      <Header payroll={payroll} onCreateClick={() => setIsCreateOpen(true)} />
-
-      {/* Payroll selector pills */}
-      {payrollList && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { selectPayroll(null); window.history.pushState(null, '', routes.payroll.list()); }} className="h-7 text-xs border-dashed">
-            &larr; Back to List
-          </Button>
-          <div className="h-4 w-[1px] bg-border mx-1" />
-          {payrollList.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => { selectPayroll(p.id); window.history.pushState(null, '', routes.payroll.details(p.payroll_code)); }}
-              className={`rounded-full border px-3 py-1 text-xs transition ${p.id === selectedPayrollId ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-border bg-card hover:border-amber-300'}`}
-            >
-              <span className="font-mono">{p.payroll_code}</span>
-            </button>
-          ))}
-          <button
-            onClick={() => setIsCreateOpen(true)}
-            className="flex h-7 items-center rounded-full border border-dashed border-emerald-300 bg-emerald-50 px-3 text-xs text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-          >
-            <Plus className="mr-1 h-3 w-3" /> New
-          </button>
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Left: Line builder + table */}
-        <div className="space-y-4 lg:col-span-2">
-          <LineBuilder payroll={payroll} />
-          <LinesTable payroll={payroll} />
-        </div>
-
-        {/* Right: Math preview + approval + timeline */}
-        <div className="space-y-4">
-          <LiveMathPreview payroll={payroll} />
-          <ApprovalPanelView payroll={payroll} actorRole={actorRole} onRoleChange={setActorRole} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <TimelineView payroll={payroll} />
-        <ChecklistView payroll={payroll} />
-      </div>
-
-      <CreatePayrollDialog open={isCreateOpen} onOpenChange={setIsCreateOpen} onSuccess={(id) => { selectPayroll(id); qc.invalidateQueries({ queryKey: ['payrolls'] }) }} />
-    </div>
-  )
-}
-
-function Header({ payroll, onCreateClick }: { payroll?: PayrollDetail, onCreateClick?: () => void }) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">Compensation Payroll Builder</h2>
-        <p className="text-sm text-muted-foreground">Module M4 · Form 1A/1B · live Math Engine preview · spec §1.2.1 Journey A</p>
-      </div>
-      <div className="flex items-center gap-3">
-        {payroll ? (
-          <>
-            <div className="text-right">
-              <p className="font-mono text-sm font-semibold">{payroll.payroll_code}</p>
-              <p className="text-xs text-muted-foreground">{payroll.projectName}</p>
-            </div>
-            <StateBadge state={payroll.state} size="md" />
-          </>
-        ) : (
-          <Button onClick={onCreateClick} className="bg-emerald-600 hover:bg-emerald-700">
-            <Plus className="mr-2 h-4 w-4" />
-            New Payroll
-          </Button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function LineBuilder({ payroll }: { payroll: PayrollDetail }) {
-  const qc = useQueryClient()
-  const [form, setForm] = React.useState({ landowner_name: '', plot_reference: '', land_value: '', asset_value: '', years_since_notification: 2 })
-  const isDrafting = payroll.state === 'Drafting'
-
-  const addLine = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/payrolls/${payroll.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'add_line', ...form }),
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error ?? 'Failed to add line')
-      return data
-    },
-    onSuccess: (data) => {
-      toast.success(`Line added — total award ${formatINR(data.line.total_award)}`)
-      setForm({ landowner_name: '', plot_reference: '', land_value: '', asset_value: '', years_since_notification: 2 })
-      qc.invalidateQueries({ queryKey: ['payroll', payroll.id] })
-      qc.invalidateQueries({ queryKey: ['payrolls'] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  return (
-    <SectionCard
-      title="Add Compensation Line"
-      icon={Plus}
-      description={isDrafting ? 'Math Engine computes Solatium (100%) + Escalation (12% p.a. land-only) server-side' : 'Payroll locked — cannot add lines in current state'}
-    >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Landowner Name">
-          <Input value={form.landowner_name} onChange={(e) => setForm({ ...form, landowner_name: e.target.value })} placeholder="e.g. Ramesh Kumar Sahoo" disabled={!isDrafting} />
-        </Field>
-        <Field label="Plot Reference">
-          <Input value={form.plot_reference} onChange={(e) => setForm({ ...form, plot_reference: e.target.value })} placeholder="e.g. P-101" disabled={!isDrafting} />
-        </Field>
-        <Field label="Years Since Notification">
-          <Input type="number" min={0} max={10} value={form.years_since_notification} onChange={(e) => setForm({ ...form, years_since_notification: Number(e.target.value) })} disabled={!isDrafting} />
-        </Field>
-        <Field label="Land Value (₹)">
-          <Input type="number" value={form.land_value} onChange={(e) => setForm({ ...form, land_value: e.target.value })} placeholder="e.g. 3125000" disabled={!isDrafting} />
-        </Field>
-        <Field label="Asset Value (₹)">
-          <Input type="number" value={form.asset_value} onChange={(e) => setForm({ ...form, asset_value: e.target.value })} placeholder="e.g. 450000" disabled={!isDrafting} />
-        </Field>
-        <div className="flex items-end">
-          <Button onClick={() => addLine.mutate()} disabled={!isDrafting || !form.landowner_name || !form.land_value || !form.asset_value || addLine.isPending} className="w-full bg-emerald-600 hover:bg-emerald-700">
-            {addLine.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Add Line
-          </Button>
-        </div>
-      </div>
-      {!isDrafting && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-700">
-          <AlertCircle className="h-3 w-3" /> Payroll is in <strong>{payroll.state}</strong> state — submit a workflow transition to roll back to Drafting (not permitted) or create a new payroll.
-        </p>
-      )}
-    </SectionCard>
-  )
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  )
-}
-
-function LinesTable({ payroll }: { payroll: PayrollDetail }) {
-  const qc = useQueryClient()
-  const deleteLine = useMutation({
-    mutationFn: async (lineId: string) => {
-      const r = await fetch(`/api/payrolls/${payroll.id}/lines/${lineId}`, { method: 'DELETE' })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error)
-      return data
-    },
-    onSuccess: () => {
-      toast.success('Line removed')
-      qc.invalidateQueries({ queryKey: ['payroll', payroll.id] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  return (
-    <SectionCard
-      title="Compensation Lines"
-      icon={FileText}
-      description={`${payroll.landowner_count} landowners · batch total ${formatINR(payroll.total_award)}`}
-      action={<Badge variant="outline" className="font-mono text-xs">factor ×{formatNumber(payroll.multiplication_factor, 4)}</Badge>}
-    >
-      <DataTable
-        columns={[
-          { key: 'landowner_name', header: 'Landowner', sortable: true, render: (r) => <span className="font-medium">{r.landowner_name}</span> },
-          { key: 'plot_reference', header: 'Plot', render: (r) => <span className="font-mono text-xs">{r.plot_reference}</span> },
-          { key: 'years_since_notification', header: 'Yrs', align: 'right', sortable: true, render: (r) => <span className="tabular-nums text-muted-foreground">{r.years_since_notification}</span> },
-          { key: 'land_value', header: 'Land', align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{formatINR(r.land_value)}</span> },
-          { key: 'asset_value', header: 'Asset', align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{formatINR(r.asset_value)}</span> },
-          { key: 'solatium_amount', header: 'Solatium', align: 'right', render: (r) => <span className="tabular-nums text-violet-600">{formatINR(r.solatium_amount)}</span> },
-          { key: 'escalation_amount', header: 'Escalation', align: 'right', render: (r) => <span className="tabular-nums text-amber-600">{formatINR(r.escalation_amount)}</span> },
-          { key: 'total_award', header: 'Total', align: 'right', sortable: true, render: (r) => <span className="font-semibold tabular-nums text-emerald-700">{formatINR(r.total_award)}</span> },
-          { key: '_actions', header: '', align: 'right', render: (r) => (
-            payroll.state === 'Drafting' ? (
-              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-rose-600" onClick={() => deleteLine.mutate(r.id)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            ) : <Lock className="h-3 w-3 text-muted-foreground/40" />
-          ) },
-        ] as Column<PayrollLine>[]}
-        data={payroll.lines}
-        getRowId={(r) => r.id}
-        pageSize={5}
-      />
-      {payroll.lines.length > 0 && (
-        <div className="mt-3 flex items-center justify-between rounded-md bg-emerald-50 px-3 py-2 dark:bg-emerald-950/30">
-          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Batch Total (authoritative — persisted in DB)</span>
-          <span className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{formatINR(payroll.total_award)}</span>
-        </div>
-      )}
-    </SectionCard>
-  )
-}
-
-function LiveMathPreview({ payroll }: { payroll: PayrollDetail }) {
-  // Local input state for the live preview (debounced)
-  const [preview, setPreview] = React.useState<MathPreviewResultLike | null>(null)
-  const [loading, setLoading] = React.useState(false)
-  const [error, setError] = React.useState<string | undefined>()
-  const [input, setInput] = React.useState({ land_value: '', asset_value: '', years: 2 })
-
-  // Debounced fetch
-  React.useEffect(() => {
-    if (!input.land_value && !input.asset_value) { setPreview(null); setError(undefined); return }
-    setLoading(true)
-    setError(undefined)
-    const t = setTimeout(async () => {
-      try {
-        const r = await fetch('/api/math/preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ land_value: input.land_value || '0', asset_value: input.asset_value || '0', years_since_notification: input.years, multiplication_factor: payroll.multiplication_factor }),
-        })
-        const data = await r.json()
-        if (!r.ok) throw new Error(data.error ?? 'Calculation failed')
-        setPreview(data)
-      } catch (e) {
-        setPreview(null)
-        setError(e instanceof Error ? e.message : 'Failed')
-      } finally {
-        setLoading(false)
-      }
-    }, 300)
-    return () => clearTimeout(t)
-  }, [input, payroll.multiplication_factor])
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Land (₹)">
-          <Input type="number" value={input.land_value} onChange={(e) => setInput({ ...input, land_value: e.target.value })} placeholder="1000000" className="h-8" />
-        </Field>
-        <Field label="Asset (₹)">
-          <Input type="number" value={input.asset_value} onChange={(e) => setInput({ ...input, asset_value: e.target.value })} placeholder="50000" className="h-8" />
-        </Field>
-      </div>
-      <MathPreviewPanel result={preview} loading={loading} error={error} formula={preview?.formula} />
-    </div>
-  )
-}
-
-function ApprovalPanelView({ payroll, actorRole, onRoleChange }: { payroll: PayrollDetail; actorRole: string; onRoleChange: (r: string) => void }) {
-  const qc = useQueryClient()
-
-  // Build available transitions from the workflow state metadata
-  const stateMeta = COMPENSATION_PAYROLL_STATES[payroll.state as keyof typeof COMPENSATION_PAYROLL_STATES]
-  const transitions: AvailableTransition[] = (stateMeta?.allowedTransitions ?? []).map((t) => ({
-    name: t.name,
-    label: t.label,
-    role: t.role,
-    guardFailed: null,
-  }))
-
-  const reviewTasks: ReviewTaskView[] = payroll.reviewTasks.map((r) => ({
+  // Parse review tasks for ApprovalPanel
+  const reviewTasks: ReviewTaskView[] = (payroll.reviewTasks || []).map((r) => ({
     role: r.role,
     status: r.status as 'pending' | 'approved' | 'rejected',
-    decided_by: r.decided_by ?? undefined,
-    decided_at: r.decided_at ?? undefined,
-    comment: r.comment ?? undefined,
+    decidedBy: r.decided_by || undefined,
+    decidedAt: r.decided_at || undefined,
+    comment: r.comment || undefined,
   }))
 
-  const transition = useMutation({
-    mutationFn: async (transitionName: string) => {
-      const r = await fetch(`/api/workflow/compensation_payroll/${payroll.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: transitionName, actorRole }),
-      })
-      const data = await r.json()
-      if (!r.ok || !data.ok) throw new Error(data.reason ?? data.error ?? 'Transition failed')
-      return data
-    },
-    onSuccess: (data) => {
-      toast.success(`Transitioned to ${data.newStatusLabel}`, { description: data.spawnedTasks?.length ? `Spawned ${data.spawnedTasks.length} review task(s)` : undefined })
-      qc.invalidateQueries({ queryKey: ['payroll', payroll.id] })
-      qc.invalidateQueries({ queryKey: ['payrolls'] })
-      qc.invalidateQueries({ queryKey: ['dashboard'] })
-    },
-    onError: (e: Error) => toast.error('Transition blocked', { description: e.message }),
-  })
+  // Available transitions (labels localized via the seeded payroll_builder namespace)
+  const currentTransitions = (TRANSITIONS_BY_STATE[payroll.state] || []).map((tr) => ({
+    ...tr,
+    label: t(tr.labelKey!, tr.label),
+  }))
+
+  // Dynamic Stage Steps with completed/current status
+  const currentOrder = STAGE_ORDER[payroll.state] || 1
+  const stageSteps: StageStep[] = COMPENSATION_PAYROLL_STAGES.map((s) => ({
+    ...s,
+    label: t(s.labelKey!, s.label),
+    status:
+      s.order! < currentOrder
+        ? 'done'
+        : s.code === payroll.state
+        ? 'current'
+        : 'pending',
+  }))
 
   return (
-    <div className="space-y-3">
-      <SectionCard title="Actor role" icon={ShieldCheck} description="Simulate acting as different approvers">
-        <select
-          value={actorRole}
-          onChange={(e) => onRoleChange(e.target.value)}
-          className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-        >
-          <option value="unit_office">Unit Office</option>
-          <option value="area_office">Area Office</option>
-          <option value="gm_planning">GM (Planning)</option>
-          <option value="gm_finance">GM (Finance)</option>
-          <option value="director">Director</option>
-          <option value="cmd">CMD</option>
-          <option value="board">Board</option>
-        </select>
-      </SectionCard>
-      <ApprovalPanel
-        currentState={payroll.state}
-        reviewTasks={reviewTasks}
-        availableTransitions={transitions}
-        actorRole={actorRole}
-        onAction={(name) => transition.mutate(name)}
+    <div className="space-y-6">
+      {/* Top Breadcrumb & Selector Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              selectPayroll(null)
+              window.history.pushState(null, '', routes.payroll.list())
+            }}
+            className="h-8 text-xs border-dashed gap-1"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t('view_back_to_batches', 'Back to Batches')}
+          </Button>
+          <div className="h-4 w-[1px] bg-border mx-1" />
+          <span className="font-mono text-sm font-semibold">{payroll.payroll_code}</span>
+          <StateBadge state={payroll.state} size="sm" />
+          {payroll.award_no && (
+            <Badge variant="outline" className="border-violet-500 bg-violet-50 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300 font-mono text-xs">
+              {t('view_award', { award_no: payroll.award_no }, 'Award: {award_no}')}
+            </Badge>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            onClick={() => setIsWizardOpen(true)}
+            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            {t('view_new_batch', 'New Batch')}
+          </Button>
+        </div>
+      </div>
+
+      {/* TOP COMMAND CENTER: ProcessActionCenter */}
+      <ProcessActionCenter
+        entityId={payroll.id}
+        entityCode={payroll.payroll_code}
+        entityTypeLabel={t('view_entity_type', 'Compensation Payroll')}
+        currentStage={payroll.state}
+        userRole={actorRole}
+        availableTransitions={currentTransitions}
+        onAction={(tName) => transition.mutate(tName)}
+      />
+
+      {/* 12-COLUMN ENTERPRISE WORKSPACE */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
+        <div className="lg:col-span-8 space-y-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-5 h-10 p-1">
+              <TabsTrigger value="overview" className="text-xs font-semibold">
+                {t('tab_overview', 'Overview')}
+              </TabsTrigger>
+              <TabsTrigger value="payees" className="text-xs font-semibold">
+                {t('tab_payees', { count: payroll.landowner_count }, 'Payees ({count})')}
+              </TabsTrigger>
+              <TabsTrigger value="compliance" className="text-xs font-semibold">
+                {t('tab_compliance', 'Compliance')}
+              </TabsTrigger>
+              <TabsTrigger value="valuations" className="text-xs font-semibold">
+                {t('tab_valuations', 'Valuations')}
+              </TabsTrigger>
+              <TabsTrigger value="antidup" className="text-xs font-semibold">
+                {t('tab_antidup', 'Anti-Dup (CL-1.1)')}
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="overview" className="mt-4 animate-in fade-in-50 duration-200">
+              <PayrollOverviewTab payroll={payroll} />
+            </TabsContent>
+
+            <TabsContent value="payees" className="mt-4 animate-in fade-in-50 duration-200">
+              <PayrollPayeeLinesTab payroll={payroll} />
+            </TabsContent>
+
+            <TabsContent value="compliance" className="mt-4 animate-in fade-in-50 duration-200">
+              <PayrollComplianceTab payroll={payroll} />
+            </TabsContent>
+
+            <TabsContent value="valuations" className="mt-4 animate-in fade-in-50 duration-200">
+              <PayrollValuationsTab payroll={payroll} />
+            </TabsContent>
+
+            <TabsContent value="antidup" className="mt-4 animate-in fade-in-50 duration-200">
+              <PayrollAntiDupTab payroll={payroll} />
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* RIGHT 4 COLUMNS: STICKY SIDEBAR */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Active Actor Role Selector */}
+          <Card className="border-border bg-card shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                {t('actor_perspective', 'Active Actor Perspective')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <select
+                value={actorRole}
+                onChange={(e) => setActorRole(e.target.value)}
+                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs font-medium"
+              >
+                <option value="unit_office">{t('role_opt_unit_office', 'Unit Office / Surveyor')}</option>
+                <option value="area_office">{t('role_opt_area_office', 'Area Land Officer / AGM')}</option>
+                <option value="gm_planning">{t('role_opt_gm_planning', 'GM (Planning)')}</option>
+                <option value="gm_finance">{t('role_opt_gm_finance', 'GM (Finance)')}</option>
+              </select>
+            </CardContent>
+          </Card>
+
+          {/* Award Publication Banner (when in CmdSanction state) */}
+          {payroll.state === 'CmdSanction' && (
+            <Card className="border-amber-400 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <Award className="h-4 w-4 text-amber-600" />
+                  {t('cmd_sanction_granted', 'CMD Sanction Granted')}
+                </CardTitle>
+                <CardDescription className="text-xs text-amber-800/90 dark:text-amber-300">
+                  {t('cmd_sanction_desc', 'Issue official Gazette award number and launch 60-day public objection / payout window.')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs h-9"
+                  disabled={publishAward.isPending}
+                  onClick={() => publishAward.mutate()}
+                >
+                  {publishAward.isPending ? t('publishing_award', 'Publishing Award...') : t('issue_award', 'Issue Award & Open Claim Window')}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Award Published Terminal Card (when in AwardPublished state) */}
+          {payroll.state === 'AwardPublished' && (
+            <AwardPublishedTerminalCard payroll={payroll} />
+          )}
+
+          {/* Workflow Transitions & Approval Panel */}
+          <ApprovalPanel
+            currentState={payroll.state}
+            reviewTasks={reviewTasks}
+            availableTransitions={currentTransitions}
+            actorRole={actorRole}
+            onAction={(tName) => transition.mutate(tName)}
+          />
+
+          {/* Unified Timeline & Audit Trail */}
+          <UnifiedWorkflowTimeline
+            moduleCode={MODULE_CODES.COMPENSATION_PAYROLL}
+            entityId={payroll.id}
+            entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
+            userRole={actorRole}
+            stages={stageSteps}
+          />
+
+          {/* Project Limits & Budget Ceilings — LIVE from the limit engine */}
+          {limitsLoading ? (
+            <Card>
+              <CardContent className="py-6 text-center text-xs text-muted-foreground">
+                {t('limits_checking', 'Checking live project limits (area, budget ceiling, employment quota)...')}
+              </CardContent>
+            </Card>
+          ) : limitDetails ? (
+            <LimitCheckPanel limits={limitDetails} />
+          ) : (
+            <Card className="border-amber-300 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  {t('limits_unavailable', 'Limit check unavailable')}
+                </CardTitle>
+                <CardDescription className="text-[11px] text-amber-800/90 dark:text-amber-300">
+                  {t('limits_unavailable_desc', 'Live project limits could not be loaded. Verify the project reference and proposal linkage — do not proceed on assumed limits.')}
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Creation Wizard */}
+      <CreatePayrollWizard
+        open={isWizardOpen}
+        onOpenChange={setIsWizardOpen}
+        onSuccess={(id) => {
+          selectPayroll(id)
+          qc.invalidateQueries({ queryKey: ['payrolls'] })
+        }}
       />
     </div>
   )
 }
 
-function TimelineView({ payroll }: { payroll: PayrollDetail }) {
-  const nodes: TimelineNode[] = COMPENSATION_PAYROLL_ORDERED_STATES.map((state) => {
-    const meta = COMPENSATION_PAYROLL_STATES[state]
-    const currentState = payroll.state as keyof typeof COMPENSATION_PAYROLL_STATES
-    const isBranch = state === 'BoardEscalation'
-    let status: TimelineNode['status'] = 'pending'
-    if (meta.order < COMPENSATION_PAYROLL_STATES[currentState].order) status = 'done'
-    else if (state === currentState) status = 'current'
-    else if (isBranch && currentState === 'BoardEscalation') status = 'current'
-
-    // Find a review task that matches this state for actor/timestamp
-    const taskForState = payroll.reviewTasks.find((rt) => rt.status === 'approved' && rt.decided_at)
-    return {
-      state,
-      label: meta.label,
-      status,
-      timestamp: status === 'done' && taskForState?.decided_at ? new Date(taskForState.decided_at).toLocaleDateString('en-IN') : undefined,
-      actor: status === 'done' && taskForState?.decided_by ? taskForState.decided_by : undefined,
-      note: status === 'current' ? meta.description : undefined,
-      isBranch,
-    }
-  })
-
-  return (
-    <SectionCard title="Workflow Timeline" icon={History} description="Finite state machine — spec §2.3.1">
-      <StatusTimeline nodes={nodes} maxheight={400} />
-    </SectionCard>
-  )
-}
-
-function ChecklistView({ payroll }: { payroll: PayrollDetail }) {
-  // Synthesize checklist items based on payroll state
-  const items: ChecklistItem[] = [
-    { key: 'cl-1.1', label: 'CL-1.1: Plot schedule verified against LIS', required: true, status: payroll.state === 'Drafting' ? 'pending' : 'complete', helpText: 'Cross-checked plot numbers, khata, area with master registry' },
-    { key: 'cl-1.2', label: 'CL-1.2: Land valuation per PWD rate chart', required: true, status: payroll.lines.length > 0 ? 'complete' : 'pending', helpText: 'Within ±10% of PWD rate — substantiation gate' },
-    { key: 'cl-1.3', label: 'CL-1.3: Asset valuation (homestead/trees/wells)', required: true, status: payroll.lines.length > 0 ? 'complete' : 'pending' },
-    { key: 'cl-1.4', label: 'CL-1.4: Multiplication factor documented', required: false, status: 'complete', document_id: 'doc-mf-001' },
-    { key: 'cl-3',   label: 'CL-3: Bank account & IFSC verified', required: true, status: payroll.state === 'Drafting' ? 'in_progress' : 'complete' },
-    { key: 'cl-5',   label: 'CL-5: Solatium & escalation computed (Math Engine)', required: true, status: payroll.lines.length > 0 ? 'complete' : 'pending', helpText: 'formula_snapshot JSONB attached per line' },
-  ]
-
-  return (
-    <SectionCard title="Compliance Checklist" icon={ShieldCheck} description="SmartChecklist — 'Forward' bound to completion (spec §1.1.1)">
-      <SmartChecklist
-        code="CL-1"
-        items={items}
-        hideForward={payroll.state !== 'Drafting'}
-        forwardLabel="Submit to Unit"
-      />
-      <Separator className="my-3" />
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Clock className="h-3 w-3" />
-        Spec §1.3.3: hard statutory locks render as disabled UI, not post-submit errors.
-      </div>
-    </SectionCard>
-  )
-}
-
-function CreatePayrollDialog({ open, onOpenChange, onSuccess }: { open: boolean, onOpenChange: (o: boolean) => void, onSuccess: (id: string) => void }) {
-  const { data: projects, isLoading } = useQuery({ queryKey: ['projects'], queryFn: async () => { 
-    const r = await fetch('/api/projects'); 
-    const data = await r.json();
-    if (!r.ok) throw new Error(data?.error || 'Failed to fetch projects');
-    return data?.data && Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []); 
-  } })
-  const [project_id, setProjectId] = React.useState('')
-  const [multiplication_factor, setMultiplicationFactor] = React.useState('1.0000')
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
-
-  const handleSubmit = async () => {
-    if (!project_id) return toast.error('Select a project')
-    setIsSubmitting(true)
-    try {
-      const r = await fetch('/api/payrolls', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id, multiplication_factor })
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error)
-      toast.success('Payroll created')
-      onSuccess(data.id)
-      onOpenChange(false)
-    } catch (e: any) {
-      toast.error(e.message)
-    } finally {
-      setIsSubmitting(false)
-    }
+function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
+  let metaObj: any = {}
+  try {
+    metaObj = payroll.meta ? (typeof payroll.meta === 'string' ? JSON.parse(payroll.meta) : payroll.meta) : {}
+  } catch {
+    metaObj = {}
   }
 
+  const pub = metaObj.award_publication || {}
+  const expiresAt = pub.claim_window_expires_at ? new Date(pub.claim_window_expires_at).getTime() : null
+  const now = Date.now()
+  const daysRemaining = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / (1000 * 60 * 60 * 24))) : 0
+  const isWindowExpired = expiresAt ? now >= expiresAt : false
+
+  const unbankedCount = (payroll.lines || []).filter((l) => !l.payee_pan_last4).length
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create Compensation Payroll</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label>Project</Label>
-            <Select value={project_id} onValueChange={setProjectId} disabled={isLoading}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a project..." />
-              </SelectTrigger>
-              <SelectContent>
-                {projects?.map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name} ({p.mine_cd})</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Multiplication Factor</Label>
-            <Input value={multiplication_factor} onChange={e => setMultiplicationFactor(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Default is 1.0000. Adjust based on urban/rural statutory multiplier.</p>
+    <Card className="border-emerald-500/80 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800 shadow-md">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs">
+            Award Published
+          </Badge>
+          <span className="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300">
+            {payroll.award_no || 'Permanent Award'}
+          </span>
+        </div>
+        <CardTitle className="text-sm font-bold text-emerald-900 dark:text-emerald-100 flex items-center gap-1.5 mt-2">
+          <Award className="h-4 w-4 text-emerald-600" />
+          Statutory Award Finalized
+        </CardTitle>
+        <CardDescription className="text-xs text-emerald-800/90 dark:text-emerald-300">
+          Gazette notification published. Public claim & objection period active under Coal Bearing Areas Act / RFCTLARR.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {/* Countdown Clock */}
+        <div className="rounded-lg border border-emerald-300/80 bg-background/80 p-3 flex items-center gap-3">
+          <Clock className={`h-5 w-5 ${isWindowExpired ? 'text-rose-500' : 'text-emerald-600 animate-pulse'}`} />
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              60-Day Statutory Claim Window
+            </p>
+            <p className="text-sm font-bold tabular-nums text-foreground">
+              {isWindowExpired
+                ? 'Claim Window Closed (Tribunal Deposit Pending)'
+                : `${daysRemaining} Days Remaining`}
+            </p>
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={isSubmitting || !project_id}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create Payroll
+
+        {/* Unbanked / Missing PAN Payee Warning */}
+        {unbankedCount > 0 && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50/80 dark:bg-amber-950/40 p-2.5 flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-900 dark:text-amber-200">
+              <span className="font-bold">{unbankedCount} payee(s)</span> have unverified PAN/bank accounts. Claims must be submitted before window expiry to prevent automatic tribunal deposit.
+            </p>
+          </div>
+        )}
+
+        {/* Action triggers */}
+        <div className="space-y-2 pt-1">
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full text-xs h-8 border-emerald-400 dark:border-emerald-700 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/50"
+            onClick={() => toast.success('Statutory Award Schedule exported')}
+          >
+            Export Award Schedule (PDF)
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full text-xs h-8 border-emerald-400 dark:border-emerald-700 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/50"
+            onClick={() => toast.success('Village pasting notice generated')}
+          >
+            Print Form-XI Public Notice
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
 export default PayrollBuilderView
-

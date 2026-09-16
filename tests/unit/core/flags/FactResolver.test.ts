@@ -47,6 +47,11 @@ vi.mock('@/lib/db', () => ({
         return proposalStore.get(where.proposal_id) || null
       }),
     },
+    checklist_entity_context: {
+      // Typed rewrite of AcqLandScheduleFactAdapter calls this directly (no optional chaining);
+      // no snapshot context exists in this suite.
+      findFirst: vi.fn(async () => null),
+    },
     plot_schedule: {
       count: vi.fn(async ({ where }) => {
         const plots = plotScheduleStore.get(where.proposal_id) || []

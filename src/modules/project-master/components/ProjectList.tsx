@@ -336,7 +336,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
               setFilterArea(v as string)
               setFilterMine(undefined)
             }}
-            placeholder={t('project.form.areaPlaceholder', 'Select Area...')}
+            placeholder={t('form.areaPlaceholder', 'Select Area...')}
             className="w-[140px] h-8 text-xs"
           />
           <MineSelect
@@ -344,7 +344,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
             showAllOption
             value={filterMine}
             onChange={(v) => setFilterMine(v as string)}
-            placeholder={t('project.form.minePlaceholder', 'Select Mine...')}
+            placeholder={t('form.minePlaceholder', 'Select Mine...')}
             className="w-[140px] h-8 text-xs"
             disabled={!filterArea}
           />

@@ -4,8 +4,7 @@ import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { AddPlotsToProposalUseCase } from '@/application/use-cases/proposal'
-import { PrismaProposalRepository } from '@/infrastructure/persistence/repositories'
-import { PrismaPlotRepository } from '@/infrastructure/persistence/repositories/PrismaPlotRepository'
+import { addPlotsToProposalUseCase } from '@/infrastructure/di/Container'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -21,10 +20,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{ plot_id: string; annexure_tag: 'A' | 'B' | 'C' }>(req)
     if (!body?.plot_id || !body.annexure_tag) return badRequest('plot_id and annexure_tag required')
 
-    const proposalRepo = new PrismaProposalRepository()
-    const useCase = new AddPlotsToProposalUseCase(proposalRepo)
-
-    const result = await useCase.execute({
+    const result = await addPlotsToProposalUseCase.execute({
       proposalId: id,
       plots: [{
         proposal_id: id,

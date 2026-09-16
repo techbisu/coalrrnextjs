@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { acqProposalRepository, updateProposalCostSheetUseCase } from '@/infrastructure/di/Container'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorizeApi('proposal.view')
+  if (auth.error) {
+    return auth.error
+  }
+
   try {
     const { id } = await params
     const proposal = await acqProposalRepository.getProposalById(id)
@@ -44,6 +50,11 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorizeApi('proposal.edit')
+  if (auth.error) {
+    return auth.error
+  }
+
   try {
     const { id } = await params
     const body = await request.json()

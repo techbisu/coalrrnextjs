@@ -3,9 +3,11 @@ import { ProjectMasterView } from '@/modules/project-master/components/ProjectMa
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { redirect } from 'next/navigation'
 import { UrlSecurityService } from '@/lib/url/UrlSecurityService'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata = {
-  title: 'Project Master - COALRR',
+export async function generateMetadata() {
+  const t = await getTranslations('pages')
+  return { title: t('metadata.project_master') }
 }
 
 export default async function ProjectDetailsPage({ params }: { params: Promise<{ id: string | string[] }> }) {

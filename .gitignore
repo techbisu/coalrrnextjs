@@ -63,3 +63,4 @@ scratch/
 db/dump*.sql
 db/*.txt
 *.truth
+.freebuff/

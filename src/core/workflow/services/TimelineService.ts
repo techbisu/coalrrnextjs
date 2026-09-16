@@ -5,7 +5,7 @@ export interface RecordTimelineEventDTO {
   processInstanceId: string
   eventType: string
   eventCategory: 'WORKFLOW' | 'TASK' | 'CHECKLIST' | 'MILESTONE' | 'DOCUMENT' | 'SIGNATURE' | string
-  actorUserId?: number
+  actorUserId?: number | string
   actorRole?: string
   /** Phase the proposal moved FROM (replaces old from_state) */
   fromPhase?: string
@@ -14,7 +14,7 @@ export interface RecordTimelineEventDTO {
   taskId?: string
   documentId?: string
   milestoneId?: string
-  targetUserId?: number
+  targetUserId?: number | string
   targetScope?: Record<string, unknown>
   message?: string
   metadataJson?: Record<string, unknown>
@@ -26,22 +26,33 @@ export class TimelineService {
    */
   async recordEvent(dto: RecordTimelineEventDTO): Promise<Result<any>> {
     try {
+      const actorUserIdNum = typeof dto.actorUserId === 'number'
+        ? (isNaN(dto.actorUserId) ? null : dto.actorUserId)
+        : (dto.actorUserId && !isNaN(Number(dto.actorUserId)) ? Number(dto.actorUserId) : null)
+
+      const targetUserIdNum = typeof dto.targetUserId === 'number'
+        ? (isNaN(dto.targetUserId) ? null : dto.targetUserId)
+        : (dto.targetUserId && !isNaN(Number(dto.targetUserId)) ? Number(dto.targetUserId) : null)
+
+      const entryBy = typeof dto.actorUserId === 'string' && dto.actorUserId ? dto.actorUserId : 'system'
+
       const event = await db.timeline_event.create({
         data: {
           process_instance_id: dto.processInstanceId,
           event_type: dto.eventType,
           event_category: dto.eventCategory,
-          actor_user_id: dto.actorUserId ?? null,
+          actor_user_id: actorUserIdNum,
           actor_role: dto.actorRole ?? null,
           from_phase: dto.fromPhase ?? null,
           to_phase: dto.toPhase ?? null,
           task_id: dto.taskId ?? null,
           document_id: dto.documentId ?? null,
           milestone_id: dto.milestoneId ?? null,
-          target_user_id: dto.targetUserId ?? null,
+          target_user_id: targetUserIdNum,
           target_scope: dto.targetScope ?? {},
           message: dto.message ?? null,
           metadata_json: dto.metadataJson ?? {},
+          entry_by: entryBy,
         },
       })
       return Ok(event)

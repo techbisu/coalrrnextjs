@@ -2,109 +2,212 @@
 
 import * as React from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { SectionCard, StateBadge, MathPreviewPanel, ApprovalPanel, DataTable } from '@/shared/components/coalrr'
-import type { Column, MathPreviewResultLike, AvailableTransition, ReviewTaskView } from '@/shared/components/coalrr'
-import { formatINR, formatNumber,  } from '@/lib/utils/formatters'
-import { useAuth } from '@/authorization/providers/AuthProvider'
-import { useUiState } from '@/providers/UiStateProvider'
+import {
+  SectionCard,
+  StateBadge,
+  ApprovalPanel,
+  DataTable,
+  ProcessActionCenter,
+  UnifiedWorkflowTimeline,
+} from '@/shared/components/coalrr'
+import type { Column, AvailableTransition, ReviewTaskView, StageStep, StateMeta } from '@/shared/components/coalrr'
+import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
+import { formatINR, formatNumber } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/shared/components/ui/dialog'
-import { Progress } from '@/shared/components/ui/progress'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/shared/components/ui/dialog'
 import { Separator } from '@/shared/components/ui/separator'
+import { Checkbox } from '@/shared/components/ui/checkbox'
 import { toast } from 'sonner'
 import {
   Home, Plus, CheckCircle2, AlertCircle, Loader2, FileText, Shield,
-  Building, ArrowRight,
+  Building, ArrowRight, Eye, Sparkles, Award, Globe, Newspaper,
+  CheckSquare, HelpCircle, FileCheck, Layers
 } from 'lucide-react'
 
-// ─── PWD / SOR Reference Rates (hardcoded per spec) ──────────────────────────
-const SOR_RATES: Record<string, number> = {
-  homestead: 350_000,
-  shifting_allowance: 50_000,
-  cattle_shed: 75_000,
-  subsistence_grant: 25_000,
+// ─── 7-Stage Enterprise Spine (M37) ──────────────────────────────────────────
+export const RNR_ORDERED_STAGES = [
+  'Drafting',
+  'UnitSubmitted',
+  'AreaVetting',
+  'HqVetting',
+  'DirectorConsent',
+  'CmdSanction',
+  'RnRAwardApproved',
+] as const
+
+export const RNR_STATE_META: Record<string, StateMeta> = {
+  Drafting: {
+    label: 'Drafting',
+    color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300',
+    icon: 'FileEdit',
+    description: 'Unit office assembling R&R asset entitlement lines',
+  },
+  UnitSubmitted: {
+    label: 'Unit Submitted',
+    color: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300',
+    icon: 'Send',
+    description: 'Submitted by Unit Office for Area Vetting',
+  },
+  AreaVetting: {
+    label: 'Area Vetting',
+    color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300',
+    icon: 'ShieldCheck',
+    description: 'Area committee line-by-line statutory verification',
+  },
+  HqVetting: {
+    label: 'HQ Vetting',
+    color: 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950 dark:text-violet-300',
+    icon: 'GitBranch',
+    description: 'HQ General Management committee vetting in progress',
+  },
+  DirectorConsent: {
+    label: 'Director Consent',
+    color: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300 dark:bg-fuchsia-950 dark:text-fuchsia-300',
+    icon: 'UserCheck',
+    description: 'Director technical & financial concurrence granted',
+  },
+  CmdSanction: {
+    label: 'CMD Sanction',
+    color: 'bg-teal-100 text-teal-700 border-teal-300 dark:bg-teal-950 dark:text-teal-300',
+    icon: 'Award',
+    description: 'CMD statutory award sanction pending/completed',
+  },
+  RnRAwardApproved: {
+    label: 'R&R Award Approved',
+    color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300',
+    icon: 'CheckCircle2',
+    description: 'Statutory R&R award sanctioned and convergence ready',
+  },
+  Published: {
+    label: 'Published',
+    color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300',
+    icon: 'CheckCircle2',
+    description: 'Published in official gazette & public notice portals',
+  },
+  Returned: {
+    label: 'Returned',
+    color: 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300',
+    icon: 'AlertTriangle',
+    description: 'Returned to previous stage for statutory rectifications',
+  },
+  Rejected: {
+    label: 'Rejected',
+    color: 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300',
+    icon: 'AlertTriangle',
+    description: 'Proposal rejected by competent authority',
+  },
 }
-
-const SOR_LABELS: Record<string, string> = {
-  homestead: 'Homestead Compensation',
-  shifting_allowance: 'Shifting Allowance',
-  cattle_shed: 'Cattle Shed Structure',
-  subsistence_grant: 'Subsistence Grant',
-}
-
-const ENTITLEMENT_OPTIONS = [
-  { value: 'homestead', label: 'Homestead Compensation' },
-  { value: 'shifting_allowance', label: 'Shifting Allowance' },
-  { value: 'cattle_shed', label: 'Cattle Shed Structure' },
-  { value: 'subsistence_grant', label: 'Subsistence Grant' },
-]
-
-// ─── R&R State Machine ───────────────────────────────────────────────────────
-const RNR_STATES: Record<string, { label: string; order: number; description: string }> = {
-  Drafting:     { label: 'Drafting',     order: 0, description: 'Building R&R asset proposal lines' },
-  Submitted:    { label: 'Submitted',    order: 1, description: 'Awaiting area office verification' },
-  UnderReview:  { label: 'Under Review', order: 2, description: 'HQ parallel vetting in progress' },
-  Approved:     { label: 'Approved',     order: 3, description: 'Director / CMD approved' },
-  Published:    { label: 'Published',    order: 4, description: 'R&R payroll published — immutable' },
-}
-
-const RNR_ORDERED_STATES = Object.keys(RNR_STATES) as Array<keyof typeof RNR_STATES>
 
 function getTransitionsForState(state: string): AvailableTransition[] {
   const map: Record<string, AvailableTransition[]> = {
     Drafting: [
-      { name: 'save_draft',   label: 'Save Draft',        role: 'unit_office' },
-      { name: 'submit',       label: 'Submit for Review',  role: 'unit_office' },
+      { name: 'UnitSubmitted', label: 'Submit to Area Office', role: 'unit_office' },
     ],
-    Submitted: [
-      { name: 'begin_review', label: 'Begin Review',       role: 'area_office' },
-      { name: 'return_draft', label: 'Return to Drafting', role: 'area_office', guardFailed: null },
+    UnitSubmitted: [
+      { name: 'AreaVetting', label: 'Commence Area Vetting', role: 'area_office' },
+      { name: 'Returned', label: 'Return to Unit Office', role: 'area_office' },
     ],
-    UnderReview: [
-      { name: 'approve',      label: 'Approve',            role: 'gm_finance' },
-      { name: 'reject',       label: 'Reject',             role: 'gm_finance' },
+    AreaVetting: [
+      { name: 'HqVetting', label: 'Forward to HQ Vetting', role: 'area_office' },
+      { name: 'Returned', label: 'Return to Unit Office', role: 'area_office' },
     ],
-    Approved: [
-      { name: 'publish',      label: 'Publish Payroll',    role: 'director' },
+    HqVetting: [
+      { name: 'DirectorConsent', label: 'Recommend for Director Consent', role: 'gm_finance' },
+      { name: 'Returned', label: 'Return to Area Office', role: 'gm_finance' },
     ],
+    DirectorConsent: [
+      { name: 'CmdSanction', label: 'Submit for CMD Sanction', role: 'gm_land' },
+      { name: 'Returned', label: 'Return to HQ Vetting', role: 'gm_land' },
+    ],
+    CmdSanction: [
+      { name: 'RnRAwardApproved', label: 'Sanction R&R Award', role: 'gm_land' },
+      { name: 'Returned', label: 'Return to Director', role: 'gm_land' },
+    ],
+    RnRAwardApproved: [
+      { name: 'Published', label: 'Publish Award', role: 'gm_land' },
+    ],
+    Returned: [
+      { name: 'UnitSubmitted', label: 'Resubmit for Vetting', role: 'unit_office' },
+      { name: 'Drafting', label: 'Return to Draft', role: 'unit_office' },
+    ],
+    Rejected: [],
     Published: [],
+    Cancelled: [],
   }
   return map[state] ?? []
 }
 
-// ─── Types ───────────────────────────────────────────────────────────────────
-interface RnrLine {
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+export function maskPan(panLast4?: string | null, fullPan?: string | null): string {
+  if (panLast4 && panLast4.length === 4) {
+    return `***-****-${panLast4}`
+  }
+  if (fullPan && fullPan.length >= 4) {
+    return `***-****-${fullPan.slice(-4)}`
+  }
+  return '***-****-****'
+}
+
+export interface DynamicRateItem {
+  code: string
+  label: string
+  rate_per_unit: number
+  unit: string
+}
+
+export interface RnrLine {
   id: string
+  payroll_id: string
+  line_kind?: string
+  paf_id?: string
+  paf_asset_id?: string | null
+  payee_name?: string
   beneficiary_name: string
+  payee_pan?: string | null
+  payee_pan_last4?: string | null
   entitlement_type: string
-  valuation_amount: number
-  pwd_rate_reference: string | null
-  formula_snapshot: string | null
+  quantity?: string | number | null
+  unit?: string | null
+  sor_rate_code?: string | null
+  rate_per_unit?: string | null
+  amount?: string
+  valuation_amount: string | number
+  pwd_rate_reference?: string | null
+  formula_snapshot?: string | null
+  rate_snapshot?: any
+  valuation_cert_file_ids?: string[] | null
+  vulnerability_flag?: string | null
   entry_ts: string
 }
 
-interface RnrPayroll {
+export interface RnrPayroll {
   id: string
   payroll_code: string
-  projectName: string
+  projectName?: string
   project_id: string
+  proposal_id?: string | null
   state: string
-  total_value: number
+  total_award?: string
+  total_value: string | number
+  family_count?: number
   lineCount: number
+  rr_award_no?: string | null
+  meta?: string | null
   lines: RnrLine[]
-  reviewTasks: Array<{
+  reviewTasks?: Array<{
     id: string
     role: string
     status: string
-    decided_by: string | null
-    decided_at: string | null
-    comment: string | null
+    decided_by?: string | null
+    decided_at?: string | null
+    comment?: string | null
   }>
   entry_ts: string
   updt_ts: string
@@ -122,9 +225,10 @@ interface PafRecord {
   beneficiary_name: string
   khata_number: string
   status: string
+  pan_last4?: string
 }
 
-// ─── API helpers ─────────────────────────────────────────────────────────────
+// ─── API Helpers ─────────────────────────────────────────────────────────────
 async function fetchRnrPayrolls(): Promise<RnrPayroll[]> {
   const r = await fetch('/api/rnr-payrolls')
   if (!r.ok) throw new Error('Failed to load R&R payrolls')
@@ -137,42 +241,9 @@ async function fetchRnrPayroll(id: string): Promise<RnrPayroll> {
   return r.json()
 }
 
-async function createRnrPayroll(project_id: string): Promise<RnrPayroll> {
-  const r = await fetch('/api/rnr-payrolls', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ project_id }),
-  })
-  if (!r.ok) throw new Error('Failed to create R&R payroll')
-  return r.json()
-}
-
-async function patchRnrPayroll(id: string, body: Record<string, unknown>): Promise<RnrPayroll> {
-  const r = await fetch(`/api/rnr-payrolls/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!r.ok) {
-    const d = await r.json().catch(() => ({}))
-    throw new Error((d as Record<string, string>).error ?? 'Transition failed')
-  }
-  return r.json()
-}
-
-async function addRnrLine(
-  payroll_id: string,
-  body: { beneficiary_name: string; entitlement_type: string; valuation_amount: number; pwd_rate_reference?: string },
-): Promise<RnrLine> {
-  const r = await fetch(`/api/rnr-payrolls/${payroll_id}/lines`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!r.ok) {
-    const d = await r.json().catch(() => ({}))
-    throw new Error((d as Record<string, string>).error ?? 'Failed to add line')
-  }
+async function fetchDynamicRates(): Promise<DynamicRateItem[]> {
+  const r = await fetch('/api/rnr-payrolls/rates')
+  if (!r.ok) return []
   return r.json()
 }
 
@@ -185,17 +256,29 @@ async function fetchProjects(): Promise<ProjectOption[]> {
 
 async function fetchPafRecords(): Promise<PafRecord[]> {
   const r = await fetch('/api/paf')
-  if (!r.ok) throw new Error('Failed to load PAF records')
+  if (!r.ok) return []
   return r.json()
 }
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 export function RnrAssetView() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
-  const [activeTab, setActiveTab] = React.useState('build')
+  const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProjectId, setSelectedProjectId] = React.useState('')
   const [actorRole, setActorRole] = React.useState('unit_office')
+
+  // Modals state
+  const [selectedSnapshot, setSelectedSnapshot] = React.useState<any | null>(null)
+  const [vulnerabilityDialogOpen, setVulnerabilityDialogOpen] = React.useState(false)
+  const [selectedPafForVuln, setSelectedPafForVuln] = React.useState<string>('')
+  const [publishDialogOpen, setPublishDialogOpen] = React.useState(false)
+  const [publishForm, setPublishForm] = React.useState({
+    published_by: '',
+    website_url: '',
+    village_pasting_confirmed: false,
+  })
+
   const qc = useQueryClient()
 
   // ── Queries ──
@@ -209,41 +292,20 @@ export function RnrAssetView() {
     queryFn: fetchProjects,
   })
 
-  const { data: pafRecords } = useQuery({
+  const { data: pafRecords = [] } = useQuery({
     queryKey: ['paf-records'],
     queryFn: fetchPafRecords,
+  })
+
+  const { data: dynamicRates = [] } = useQuery({
+    queryKey: ['rnr-dynamic-rates'],
+    queryFn: fetchDynamicRates,
   })
 
   const { data: payroll, isLoading: payrollLoading } = useQuery({
     queryKey: ['rnr-payroll', selectedId],
     queryFn: () => fetchRnrPayroll(selectedId!),
     enabled: !!selectedId,
-  })
-
-  // ── Mutations ──
-  const createMutation = useMutation({
-    mutationFn: () => createRnrPayroll(selectedProjectId),
-    onSuccess: (p) => {
-      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to ${p.projectName}` })
-      setSelectedId(p.id)
-      window.history.pushState(null, '', routes.rnrAsset.details(p.payroll_code))
-      setCreateDialogOpen(false)
-      setSelectedProjectId('')
-      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-    },
-    onError: (e: Error) => toast.error('Creation failed', { description: e.message }),
-  })
-
-  const transitionMutation = useMutation({
-    mutationFn: async ({ id, transition }: { id: string; transition: string }) => {
-      return patchRnrPayroll(id, { transition, actorRole })
-    },
-    onSuccess: () => {
-      toast.success('State transition applied')
-      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
-      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-    },
-    onError: (e: Error) => toast.error('Transition blocked', { description: e.message }),
   })
 
   // Auto-select first payroll
@@ -253,30 +315,109 @@ export function RnrAssetView() {
     }
   }, [selectedId, payrolls])
 
-  // ── Derived ──
-  const total_value = React.useMemo(
-    () => payroll?.lines.reduce((sum, l) => sum + Number(l.valuation_amount), 0) ?? 0,
-    [payroll?.lines],
-  )
+  // ── Mutations ──
+  const createMutation = useMutation({
+    mutationFn: async (project_id: string) => {
+      const r = await fetch('/api/rnr-payrolls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id, is_rfctlarr_mode: true }),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Failed to create R&R payroll')
+      }
+      return r.json()
+    },
+    onSuccess: (p: RnrPayroll) => {
+      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to project ${p.projectName || p.project_id}` })
+      setSelectedId(p.id)
+      setCreateDialogOpen(false)
+      setSelectedProjectId('')
+      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+    },
+    onError: (e: Error) => toast.error('Creation failed', { description: e.message }),
+  })
 
-  const mathPreview: MathPreviewResultLike | null = React.useMemo(() => {
-    if (!payroll || payroll.lines.length === 0) return null
-    const base = total_value
-    const solatium = base
-    const escalation = Math.round(base * 0.12 * 2) // assumed 2 years for preview
-    const t = base + solatium + escalation
-    return {
-      solatium: formatINR(solatium),
-      escalation: formatINR(escalation),
-      total: formatINR(t),
-      breakdown: { base: formatINR(base), solatium: formatINR(solatium), escalation: formatINR(escalation) },
-      formula: `(${formatINR(base)} + ${formatINR(solatium)} + ${formatINR(escalation)}) = ${formatINR(t)}`,
-    }
-  }, [payroll, total_value])
+  const transitionMutation = useMutation({
+    mutationFn: async ({ id, transition }: { id: string; transition: string }) => {
+      const r = await fetch(`/api/rnr-payrolls/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: transition, reason: `Action by role ${actorRole}` }),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Transition failed')
+      }
+      return r.json()
+    },
+    onSuccess: (updated: RnrPayroll) => {
+      toast.success(`Transitioned to ${RNR_STATE_META[updated.state]?.label || updated.state}`)
+      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+    },
+    onError: (e: Error) => toast.error('Transition blocked', { description: e.message }),
+  })
+
+  const generateVulnMutation = useMutation({
+    mutationFn: async ({ payrollId, pafId }: { payrollId: string; pafId: string }) => {
+      const r = await fetch(`/api/rnr-payrolls/${payrollId}/vulnerability`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paf_id: pafId }),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Failed to generate vulnerability grants')
+      }
+      return r.json()
+    },
+    onSuccess: (res: { count: number; total_extra?: string }) => {
+      toast.success(`Auto-Generated ${res.count} vulnerability benefit lines`, {
+        description: res.total_extra ? `Additional award: ${formatINR(Number(res.total_extra))}` : undefined,
+      })
+      setVulnerabilityDialogOpen(false)
+      setSelectedPafForVuln('')
+      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+    },
+    onError: (e: Error) => toast.error('Vulnerability generation failed', { description: e.message }),
+  })
+
+  const publishMutation = useMutation({
+    mutationFn: async (payload: { published_by: string; website_url?: string; village_pasting_confirmed: boolean }) => {
+      const r = await fetch(`/api/rnr-payrolls/${selectedId}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Publication failed')
+      }
+      return r.json()
+    },
+    onSuccess: (award: any) => {
+      toast.success('R&R Award Successfully Published', {
+        description: `Award Number: ${award.rr_award_no || 'Allocated'}`,
+      })
+      setPublishDialogOpen(false)
+      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+    },
+    onError: (e: Error) => toast.error('Publication failed', { description: e.message }),
+  })
+
+  // ── Derived State ──
+  const totalAwardValue = React.useMemo(() => {
+    if (!payroll) return 0
+    return payroll.lines?.reduce((sum, l) => sum + Number(l.amount || l.valuation_amount || 0), 0) ?? 0
+  }, [payroll])
 
   const transitions = React.useMemo(
     () => (payroll ? getTransitionsForState(payroll.state) : []),
-    [payroll],
+    [payroll]
   )
 
   const reviewTasks: ReviewTaskView[] = React.useMemo(
@@ -284,115 +425,304 @@ export function RnrAssetView() {
       payroll?.reviewTasks?.map((t: any) => ({
         role: t.role,
         status: t.status as 'pending' | 'approved' | 'rejected',
-        decided_by: t.decided_by ?? undefined,
-        decided_at: t.decided_at ?? undefined,
+        decidedBy: t.decided_by ?? undefined,
+        decidedAt: t.decided_at ?? undefined,
         comment: t.comment ?? undefined,
       })) ?? [],
-    [payroll?.reviewTasks],
+    [payroll?.reviewTasks]
   )
 
-  const matchScore = React.useMemo(() => {
-    if (!payroll) return 0
-    const checked = payroll.lines.filter((l) => {
-      const sor = SOR_RATES[l.entitlement_type]
-      if (sor == null) return true
-      return Math.abs(l.valuation_amount - sor) / sor <= 0.1
-    }).length
-    return payroll.lines.length > 0 ? Math.round((checked / payroll.lines.length) * 100) : 0
-  }, [payroll])
+  const timelineStages: StageStep[] = React.useMemo(() => {
+    const currentState = payroll?.state ?? 'Drafting'
+    const currentOrder = RNR_ORDERED_STAGES.indexOf(currentState as any)
+    const isApprovedOrPublished = currentState === 'RnRAwardApproved' || currentState === 'Published'
 
-  // ── Handlers ──
-  const handleTransition = (name: string) => {
+    return RNR_ORDERED_STAGES.map((code, idx) => {
+      let status: 'done' | 'current' | 'pending' | 'skipped' = 'pending'
+      if (isApprovedOrPublished) {
+        status = 'done'
+      } else if (idx < currentOrder) {
+        status = 'done'
+      } else if (idx === currentOrder) {
+        status = 'current'
+      }
+      return {
+        code,
+        label: RNR_STATE_META[code]?.label ?? code,
+        status,
+        order: idx + 1,
+      }
+    })
+  }, [payroll?.state])
+
+  const handleTransition = (transitionName: string) => {
     if (!selectedId) return
-    transitionMutation.mutate({ id: selectedId, transition: name })
+    transitionMutation.mutate({ id: selectedId, transition: transitionName })
   }
 
-  // ── Render ──
+  const handlePublishSubmit = () => {
+    publishMutation.mutate({
+      published_by: publishForm.published_by || 'Competent Authority',
+      website_url: publishForm.website_url.trim() || undefined,
+      village_pasting_confirmed: publishForm.village_pasting_confirmed,
+    })
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* ── Top Header ── */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-            <Home className="h-5 w-5" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+            <Home className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-xl font-bold tracking-tight">R&R Asset Proposal</h2>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">R&R Asset Proposal</h1>
+              <Badge variant="outline" className="border-amber-400/50 bg-amber-50/50 text-amber-800 text-xs dark:bg-amber-950/50 dark:text-amber-300">
+                Module M7
+              </Badge>
+            </div>
             <p className="text-sm text-muted-foreground">
-              Module M7 · ECL Internal Portal · Rehabilitation &amp; Resettlement Payroll
+              Rehabilitation &amp; Resettlement Asset Payroll · Statutory Valuation &amp; Vulnerability Grants
             </p>
           </div>
         </div>
+
         {payroll && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <div className="text-right">
-              <p className="font-mono text-sm font-semibold">{payroll.payroll_code}</p>
-              <p className="text-xs text-muted-foreground">{payroll.projectName}</p>
+              <p className="font-mono text-base font-semibold">{payroll.payroll_code}</p>
+              <p className="text-xs text-muted-foreground">{payroll.projectName || `Project ${payroll.project_id}`}</p>
             </div>
-            <StateBadge state={payroll.state} size="md" />
+            <StateBadge state={payroll.state} meta={RNR_STATE_META[payroll.state]} size="md" />
           </div>
         )}
       </div>
 
-      {/* Payroll selector strip */}
-      <SectionCard
-        title="R&R Payroll"
-        icon={Building}
-        description="Select an existing payroll or create a new one"
-        action={
-          <Button
-            size="sm"
-            className="bg-amber-600 hover:bg-amber-700"
-            onClick={() => setCreateDialogOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Create New R&R Payroll
-          </Button>
-        }
-      >
-        {payrollsLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading payrolls…
-          </div>
-        ) : !payrolls || payrolls.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
-            <FileText className="h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">No R&R payrolls found. Create one to begin.</p>
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {payrolls.map((p) => (
+      {/* ── Payroll Selector Strip ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Building className="h-4 w-4 text-amber-600" />
+          <span>Active Batches:</span>
+        </div>
+
+        <div className="flex flex-1 flex-wrap items-center gap-2 overflow-x-auto">
+          {payrollsLoading ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading payrolls…
+            </div>
+          ) : !payrolls || payrolls.length === 0 ? (
+            <span className="text-xs text-muted-foreground">No payroll batches exist yet.</span>
+          ) : (
+            payrolls.map((p) => (
               <button
                 key={p.id}
-                onClick={() => {
-                  setSelectedId(p.id)
-                  window.history.pushState(null, '', routes.rnrAsset.details(p.payroll_code))
-                  setActiveTab('build')
-                }}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                onClick={() => setSelectedId(p.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   p.id === selectedId
-                    ? 'border-amber-400 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    ? 'border-amber-500 bg-amber-100 text-amber-900 shadow-sm dark:bg-amber-950 dark:text-amber-200'
                     : 'border-border bg-card text-muted-foreground hover:border-amber-300 hover:text-foreground'
                 }`}
               >
-                <span className="font-mono">{p.payroll_code}</span>
-                <span className="ml-2 opacity-70">{p.lineCount} lines</span>
-                <span className="ml-2 opacity-50">· {formatINR(p.total_value)}</span>
+                <span className="font-mono font-semibold">{p.payroll_code}</span>
+                <span className="ml-1.5 opacity-70">({p.lineCount ?? p.lines?.length ?? 0} lines)</span>
               </button>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+            ))
+          )}
+        </div>
 
-      {/* Create Payroll Dialog */}
+        <Button
+          size="sm"
+          className="bg-amber-600 text-white hover:bg-amber-700"
+          onClick={() => setCreateDialogOpen(true)}
+        >
+          <Plus className="mr-1.5 h-4 w-4" />
+          New R&R Payroll
+        </Button>
+      </div>
+
+      {/* ── Unified Workflow Timeline ── */}
+      {selectedId && payroll && (
+        <UnifiedWorkflowTimeline
+          moduleCode={WORKFLOW_CODES.RNR_PAYROLL}
+          entityId={payroll.id}
+          entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+          userRole={actorRole}
+          stages={timelineStages}
+        />
+      )}
+
+      {/* ── 12-Column Enterprise Grid ── */}
+      {selectedId && payroll ? (
+        <div className="grid grid-cols-12 gap-6">
+          {/* Main 8-Column Panel */}
+          <div className="col-span-12 lg:col-span-8 space-y-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="grid w-full grid-cols-5 h-11 p-1 bg-muted/60">
+                <TabsTrigger value="payee-schedule" className="text-xs">
+                  Payee Schedule
+                </TabsTrigger>
+                <TabsTrigger value="valuation-evidence" className="text-xs">
+                  Valuation &amp; Evidence
+                </TabsTrigger>
+                <TabsTrigger value="vulnerability-benefits" className="text-xs">
+                  Vulnerability
+                </TabsTrigger>
+                <TabsTrigger value="statutory-checklist" className="text-xs">
+                  Checklist
+                </TabsTrigger>
+                <TabsTrigger value="publication-convergence" className="text-xs">
+                  Publication &amp; M8
+                </TabsTrigger>
+              </TabsList>
+
+              {/* ──────────── TAB 1: Payee Schedule ──────────── */}
+              <TabsContent value="payee-schedule" className="mt-4 space-y-4">
+                <PayeeScheduleTab
+                  payroll={payroll}
+                  onInvalidate={() => {
+                    qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+                    qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+                  }}
+                />
+              </TabsContent>
+
+              {/* ──────────── TAB 2: Asset Valuation & Evidence ──────────── */}
+              <TabsContent value="valuation-evidence" className="mt-4 space-y-4">
+                <AssetValuationTab
+                  payroll={payroll}
+                  dynamicRates={dynamicRates}
+                  pafRecords={pafRecords}
+                  onViewSnapshot={(s) => setSelectedSnapshot(s)}
+                  onInvalidate={() => {
+                    qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+                    qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+                  }}
+                />
+              </TabsContent>
+
+              {/* ──────────── TAB 3: Vulnerability Benefits ──────────── */}
+              <TabsContent value="vulnerability-benefits" className="mt-4 space-y-4">
+                <VulnerabilityBenefitsTab
+                  payroll={payroll}
+                  onOpenGenerateModal={() => setVulnerabilityDialogOpen(true)}
+                />
+              </TabsContent>
+
+              {/* ──────────── TAB 4: Statutory Checklist ──────────── */}
+              <TabsContent value="statutory-checklist" className="mt-4 space-y-4">
+                <GenericChecklistWorkspace
+                  moduleCode={MODULE_CODES.RNR_PAYROLL}
+                  checkableType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+                  checkableId={payroll.id}
+                  title="R&R Statutory Checklist & Clearances"
+                  description="Enforces statutory clearance gates, valuation proofs, and verification checklists"
+                  readonly={payroll.state === 'RnRAwardApproved' || payroll.state === 'Published'}
+                  onChanged={() => {
+                    qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+                  }}
+                />
+              </TabsContent>
+
+              {/* ──────────── TAB 5: Publication & M8 Convergence ──────────── */}
+              <TabsContent value="publication-convergence" className="mt-4 space-y-4">
+                <PublicationConvergenceTab
+                  payroll={payroll}
+                  onOpenPublishModal={() => setPublishDialogOpen(true)}
+                />
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* Sidebar 4-Column Action Center */}
+          <div className="col-span-12 lg:col-span-4 space-y-6">
+            {/* Actor Role Selection */}
+            <SectionCard title="Actor Role Simulation" icon={Shield} description="Select stakeholder role for approval workflow">
+              <Select value={actorRole} onValueChange={setActorRole}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unit_office">Unit Office (Estate Officer)</SelectItem>
+                  <SelectItem value="area_office">Area Office (Area Screening Committee)</SelectItem>
+                  <SelectItem value="gm_finance">GM (Finance &amp; Accounts)</SelectItem>
+                  <SelectItem value="gm_planning">GM (Planning &amp; Project)</SelectItem>
+                  <SelectItem value="director">Director (Technical / Personnel)</SelectItem>
+                  <SelectItem value="cmd">Chairman &amp; Managing Director (CMD)</SelectItem>
+                </SelectContent>
+              </Select>
+            </SectionCard>
+
+            {/* Process Action Center */}
+            <ProcessActionCenter
+              entityId={payroll.id}
+              entityCode={payroll.payroll_code}
+              entityTypeLabel="R&R Asset Payroll"
+              currentStage={payroll.state}
+              userRole={actorRole}
+              availableTransitions={transitions}
+              onAction={handleTransition}
+            />
+
+            {/* Approval Panel */}
+            <ApprovalPanel
+              currentState={payroll.state}
+              stateMeta={RNR_STATE_META[payroll.state]}
+              reviewTasks={reviewTasks}
+              availableTransitions={transitions}
+              actorRole={actorRole}
+              onAction={handleTransition}
+            />
+
+            {/* Batch Summary Card */}
+            <SectionCard title="Batch Summary" icon={Layers} description="Aggregate figures and award reference">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-border/60 bg-card p-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Total Award</p>
+                  <p className="mt-1 font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                    {formatINR(totalAwardValue)}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-card p-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Award Number</p>
+                  <p className="mt-1 font-mono text-xs font-semibold truncate" title={payroll.rr_award_no || 'Pending'}>
+                    {payroll.rr_award_no || 'Pending Sanction'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-card p-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Line Items</p>
+                  <p className="mt-1 font-bold tabular-nums">{payroll.lines?.length ?? 0}</p>
+                </div>
+                <div className="rounded-lg border border-border/60 bg-card p-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Families</p>
+                  <p className="mt-1 font-bold tabular-nums">
+                    {payroll.family_count ?? new Set(payroll.lines?.map((l) => l.paf_id)).size}
+                  </p>
+                </div>
+              </div>
+            </SectionCard>
+          </div>
+        </div>
+      ) : selectedId && payrollLoading ? (
+        <div className="flex items-center justify-center gap-2 py-24 text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin text-amber-600" />
+          <span>Loading R&amp;R Payroll batch…</span>
+        </div>
+      ) : null}
+
+      {/* ── Create Payroll Modal ── */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create New R&R Payroll</DialogTitle>
+            <DialogTitle>Create New R&amp;R Payroll Batch</DialogTitle>
+            <DialogDescription>
+              Initialize a clean M7 statutory payroll batch under an active project.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Project</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Acquisition Project</Label>
               <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a project…" />
@@ -412,325 +742,354 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700"
+              className="bg-amber-600 hover:bg-amber-700 text-white"
               disabled={!selectedProjectId || createMutation.isPending}
-              onClick={() => createMutation.mutate()}
+              onClick={() => createMutation.mutate(selectedProjectId)}
             >
-              {createMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              Create
+              {createMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+              Create Batch
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Main Tab Panel — only visible when a payroll is selected */}
-      {selectedId && payroll && (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="build" className="gap-1.5">
-              <Building className="h-3.5 w-3.5" />
-              Build
-            </TabsTrigger>
-            <TabsTrigger value="verify" className="gap-1.5">
-              <Shield className="h-3.5 w-3.5" />
-              Verify
-            </TabsTrigger>
-            <TabsTrigger value="review" className="gap-1.5">
-              <FileText className="h-3.5 w-3.5" />
-              Review
-            </TabsTrigger>
-          </TabsList>
-
-          {/* ──────────── TAB 1: BUILD (ERP-M7-01) ──────────── */}
-          <TabsContent value="build" className="mt-4 space-y-4">
-            <div className="grid gap-4 lg:grid-cols-3">
-              {/* Left: Lines table + add line */}
-              <div className="space-y-4 lg:col-span-2">
-                <BuildLinesSection
-                  payroll={payroll}
-                  onInvalidate={() => {
-                    qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
-                    qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-                  }}
-                  pafRecords={pafRecords ?? []}
-                />
-              </div>
-
-              {/* Right: Math preview + actions */}
-              <div className="space-y-4">
-                <MathPreviewPanel
-                  result={mathPreview}
-                  loading={payrollLoading}
-                  formula={mathPreview?.formula}
-                  className="sticky top-4"
-                />
-
-                {/* Action buttons */}
-                <SectionCard title="Actions" icon={ArrowRight} description="Save draft or generate R&R payroll">
-                  <div className="space-y-2">
-                    <Button
-                      className="w-full bg-amber-600 hover:bg-amber-700"
-                      disabled={payroll.state !== 'Drafting' || payroll.lines.length === 0}
-                      onClick={() => handleTransition('submit')}
-                    >
-                      {transitionMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <ArrowRight className="h-4 w-4" />
-                      )}
-                      Generate R&R Payroll
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="w-full border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950"
-                      disabled={payroll.state !== 'Drafting'}
-                      onClick={() => handleTransition('save_draft')}
-                    >
-                      Save Draft
-                    </Button>
-                    {payroll.state !== 'Drafting' && (
-                      <p className="flex items-center gap-1.5 text-xs text-amber-700">
-                        <AlertCircle className="h-3 w-3" />
-                        Payroll locked in <strong>{RNR_STATES[payroll.state]?.label ?? payroll.state}</strong> state
-                      </p>
-                    )}
+      {/* ── Snapshot Viewer Modal ── */}
+      <Dialog open={!!selectedSnapshot} onOpenChange={(open) => !open && setSelectedSnapshot(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileCheck className="h-5 w-5 text-amber-600" />
+              Immutable Rate Snapshot
+            </DialogTitle>
+            <DialogDescription>
+              Audit-proof statutory rate book valuation capture preserved at line entry.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            {selectedSnapshot && (
+              <>
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+                  <div>
+                    <span className="text-muted-foreground font-medium">Valuation Type:</span>
+                    <p className="font-semibold">{selectedSnapshot.valuation_type || 'N/A'}</p>
                   </div>
-                </SectionCard>
-              </div>
-            </div>
-          </TabsContent>
-
-          {/* ──────────── TAB 2: VERIFY (ERP-M7-02) ──────────── */}
-          <TabsContent value="verify" className="mt-4 space-y-4">
-            {/* Verification progress bar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">SOR Compliance Score</span>
-                <span className={`font-bold tabular-nums ${matchScore >= 80 ? 'text-emerald-600' : matchScore >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
-                  {matchScore}%
-                </span>
-              </div>
-              <Progress
-                value={matchScore}
-                className="h-2.5"
-              />
-              <p className="text-xs text-muted-foreground">
-                {payroll.lines.length > 0
-                  ? `${payroll.lines.filter((l) => {
-                      const sor = SOR_RATES[l.entitlement_type]
-                      if (sor == null) return true
-                      return Math.abs(l.valuation_amount - sor) / sor <= 0.1
-                    }).length} of ${payroll.lines.length} lines within ±10% of PWD rates`
-                  : 'No lines to verify'}
-              </p>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-5">
-              {/* Left: Editable line items with deviation indicators */}
-              <div className="lg:col-span-3">
-                <SectionCard
-                  title="Line Item Verification"
-                  icon={Shield}
-                  description="Each line compared against SOR reference rates — deviations flagged"
-                >
-                  <VerifyLinesTable payroll={payroll} />
-                </SectionCard>
-              </div>
-
-              {/* Right: SOR Reference Table */}
-              <div className="lg:col-span-2">
-                <SectionCard
-                  title="PWD Rate Reference (SOR)"
-                  icon={FileText}
-                  description="Standard rates per R&R entitlement category"
-                >
-                  <div className="space-y-2">
-                    {Object.entries(SOR_RATES).map(([key, rate]) => (
-                      <div
-                        key={key}
-                        className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5"
-                      >
-                        <div>
-                          <p className="text-sm font-medium">{SOR_LABELS[key] ?? key}</p>
-                          <p className="font-mono text-[11px] text-muted-foreground">{key}</p>
-                        </div>
-                        <span className="font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                          {formatINR(rate)}
-                        </span>
-                      </div>
-                    ))}
-                    <Separator />
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                        </span>
-                        Within ±10%
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                          <AlertCircle className="h-2.5 w-2.5" />
-                        </span>
-                        Deviation &gt;10%
-                      </div>
+                  <div>
+                    <span className="text-muted-foreground font-medium">Rate Code:</span>
+                    <p className="font-mono font-semibold">{selectedSnapshot.rate_code || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground font-medium">Rate Per Unit:</span>
+                    <p className="font-semibold tabular-nums">{selectedSnapshot.rate_per_unit ? formatINR(Number(selectedSnapshot.rate_per_unit)) : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground font-medium">Quantity:</span>
+                    <p className="font-semibold tabular-nums">{selectedSnapshot.quantity || '1'}</p>
+                  </div>
+                  {selectedSnapshot.resolved_at && (
+                    <div className="col-span-2">
+                      <span className="text-muted-foreground font-medium">Resolved Timestamp:</span>
+                      <p className="font-mono text-[11px]">{new Date(selectedSnapshot.resolved_at).toLocaleString()}</p>
                     </div>
-                  </div>
-                </SectionCard>
-              </div>
+                  )}
+                </div>
+                <div>
+                  <Label className="text-[11px] font-medium text-muted-foreground uppercase">Raw JSON Audit Record</Label>
+                  <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-950 p-3 font-mono text-[11px] text-slate-200">
+                    {JSON.stringify(selectedSnapshot, null, 2)}
+                  </pre>
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedSnapshot(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Vulnerability Benefits Trigger Modal ── */}
+      <Dialog open={vulnerabilityDialogOpen} onOpenChange={setVulnerabilityDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-amber-600" />
+              Auto-Generate Vulnerability Benefits
+            </DialogTitle>
+            <DialogDescription>
+              Evaluates PAF census records for female-headed, disabled, SC/ST, and BPL criteria, generating statutory grants.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Select PAF Family</Label>
+              <Select value={selectedPafForVuln} onValueChange={setSelectedPafForVuln}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select target PAF record…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pafRecords.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.pafNumber} — {p.beneficiary_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </TabsContent>
-
-          {/* ──────────── TAB 3: REVIEW (ERP-M7-03) ──────────── */}
-          <TabsContent value="review" className="mt-4 space-y-4">
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="space-y-4 lg:col-span-2">
-                {/* Batch summary */}
-                <SectionCard
-                  title="Batch Summary"
-                  icon={FileText}
-                  description={`${payroll.payroll_code} · ${payroll.projectName}`}
-                >
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <SummaryTile label="Payroll Code" value={payroll.payroll_code} mono />
-                    <SummaryTile label="State" value={RNR_STATES[payroll.state]?.label ?? payroll.state} />
-                    <SummaryTile label="Total Value" value={formatINR(total_value)} accent />
-                    <SummaryTile label="Line Count" value={String(payroll.lines.length)} />
-                  </div>
-                </SectionCard>
-
-                {/* Read-only line items */}
-                <SectionCard
-                  title="Line Items (Read-Only)"
-                  icon={FileText}
-                  description={`${payroll.lines.length} entitlement line${payroll.lines.length !== 1 ? 's' : ''} · formula_snapshot attached`}
-                >
-                  <ReviewLinesTable lines={payroll.lines} />
-                </SectionCard>
-              </div>
-
-              {/* Right: Approval panel */}
-              <div className="space-y-4">
-                <SectionCard title="Actor role" icon={Shield} description="Simulate approver role">
-                  <Select value={actorRole} onValueChange={setActorRole}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unit_office">Unit Office</SelectItem>
-                      <SelectItem value="area_office">Area Office</SelectItem>
-                      <SelectItem value="gm_planning">GM (Planning)</SelectItem>
-                      <SelectItem value="gm_finance">GM (Finance)</SelectItem>
-                      <SelectItem value="director">Director</SelectItem>
-                      <SelectItem value="cmd">CMD</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </SectionCard>
-
-                <ApprovalPanel
-                  currentState={payroll.state}
-                  reviewTasks={reviewTasks}
-                  availableTransitions={transitions}
-                  actorRole={actorRole}
-                  onAction={handleTransition}
-                />
-
-                {/* State flow reference */}
-                <SectionCard title="State Flow" description="R&R Payroll lifecycle">
-                  <div className="space-y-2">
-                    {RNR_ORDERED_STATES.map((state, idx) => {
-                      const isCurrent = payroll.state === state
-                      const isPast = RNR_STATES[payroll.state]?.order > RNR_STATES[state].order
-                      return (
-                        <React.Fragment key={state}>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                                isCurrent
-                                  ? 'bg-amber-500 text-white'
-                                  : isPast
-                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                    : 'bg-muted text-muted-foreground'
-                              }`}
-                            >
-                              {isPast ? (
-                                <CheckCircle2 className="h-4 w-4" />
-                              ) : (
-                                idx + 1
-                              )}
-                            </div>
-                            <span
-                              className={`text-sm ${
-                                isCurrent ? 'font-semibold text-amber-700 dark:text-amber-300' : isPast ? 'text-muted-foreground' : 'text-muted-foreground/60'
-                              }`}
-                            >
-                              {RNR_STATES[state].label}
-                            </span>
-                          </div>
-                          {idx < RNR_ORDERED_STATES.length - 1 && (
-                            <div className="ml-3 h-3 w-px bg-border" />
-                          )}
-                        </React.Fragment>
-                      )
-                    })}
-                  </div>
-                </SectionCard>
-              </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200 space-y-1">
+              <p className="font-semibold">Statutory R&amp;R Grant Schedules:</p>
+              <ul className="list-disc pl-4 space-y-0.5 opacity-90">
+                <li>Female-headed household: ₹25,000</li>
+                <li>Person with disability in family: ₹30,000</li>
+                <li>Scheduled Caste / Scheduled Tribe: ₹20,000</li>
+                <li>Below Poverty Line (BPL): ₹15,000</li>
+              </ul>
             </div>
-          </TabsContent>
-        </Tabs>
-      )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setVulnerabilityDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-amber-600 text-white hover:bg-amber-700"
+              disabled={!selectedPafForVuln || generateVulnMutation.isPending}
+              onClick={() => {
+                if (payroll) {
+                  generateVulnMutation.mutate({ payrollId: payroll.id, pafId: selectedPafForVuln })
+                }
+              }}
+            >
+              {generateVulnMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              Generate Grants
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* Loading state */}
-      {selectedId && !payroll && payrollLoading && (
-        <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading payroll…
-        </div>
-      )}
+      {/* ── Publish R&R Award Modal ── */}
+      <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-amber-600" />
+              Publish Statutory R&amp;R Award
+            </DialogTitle>
+            <DialogDescription>
+              Record statutory gazette and public notice metadata to complete R&amp;R payroll award publication.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2 text-xs">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Published By / Officer Attribution</Label>
+              <Input
+                value={publishForm.published_by}
+                onChange={(e) => setPublishForm((f) => ({ ...f, published_by: e.target.value }))}
+                placeholder="e.g. Special Land Acquisition Officer / Competent Authority"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Official Website Gazette URL</Label>
+              <Input
+                value={publishForm.website_url}
+                onChange={(e) => setPublishForm((f) => ({ ...f, website_url: e.target.value }))}
+                placeholder="https://coal.gov.in/awards/rnr-2026-001"
+              />
+            </div>
+            <div className="flex items-center space-x-2 pt-1">
+              <Checkbox
+                id="village-pasting"
+                checked={publishForm.village_pasting_confirmed}
+                onCheckedChange={(c) => setPublishForm((f) => ({ ...f, village_pasting_confirmed: !!c }))}
+              />
+              <Label htmlFor="village-pasting" className="text-xs font-normal cursor-pointer leading-tight">
+                I certify that copies of the R&amp;R award notice have been pasted at public offices in the affected villages.
+              </Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPublishDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-amber-600 text-white hover:bg-amber-700"
+              disabled={!publishForm.village_pasting_confirmed || publishMutation.isPending}
+              onClick={handlePublishSubmit}
+            >
+              {publishMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Award className="mr-2 h-4 w-4" />}
+              Publish Award
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-// ─── Build Tab: Lines Section ─────────────────────────────────────────────────
-function BuildLinesSection({
+// ─── TAB 1: Payee Schedule with Masked PAN ────────────────────────────────────
+function PayeeScheduleTab({
   payroll,
   onInvalidate,
-  pafRecords,
 }: {
   payroll: RnrPayroll
   onInvalidate: () => void
-  pafRecords: PafRecord[]
 }) {
-  const qc = useQueryClient()
-  const [addDialogOpen, setAddDialogOpen] = React.useState(false)
-  const [form, setForm] = React.useState({
-    beneficiary_name: '',
-    entitlement_type: '',
-    valuation_amount: '',
-    pwd_rate_reference: '',
-  })
-
   const isDrafting = payroll.state === 'Drafting'
 
-  const addLineMutation = useMutation({
-    mutationFn: () => {
-      const ref = form.pwd_rate_reference.trim() || undefined
-      return addRnrLine(payroll.id, {
-        beneficiary_name: form.beneficiary_name,
-        entitlement_type: form.entitlement_type,
-        valuation_amount: Number(form.valuation_amount),
-        pwd_rate_reference: ref,
-      })
+  const columns: Column<RnrLine>[] = [
+    {
+      key: 'payee_name',
+      header: 'Payee / Beneficiary',
+      sortable: true,
+      render: (r) => (
+        <div>
+          <p className="font-semibold text-foreground">{r.payee_name || r.beneficiary_name}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
+        </div>
+      ),
     },
-    onSuccess: (line) => {
-      toast.success(`Line added — ${line.beneficiary_name}`, {
-        description: `${SOR_LABELS[line.entitlement_type] ?? line.entitlement_type}: ${formatINR(line.valuation_amount)}`,
+    {
+      key: 'line_kind',
+      header: 'Line Kind',
+      sortable: true,
+      render: (r) => {
+        const kind = r.line_kind || 'ASSET'
+        const color =
+          kind === 'VULNERABLE'
+            ? 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300'
+            : kind === 'SHIFTING'
+            ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300'
+            : kind === 'ANNUITY_CONVERSION'
+            ? 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300'
+            : 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300'
+        return (
+          <Badge variant="outline" className={`text-[11px] font-medium ${color}`}>
+            {kind}
+          </Badge>
+        )
+      },
+    },
+    {
+      key: 'payee_pan',
+      header: 'PAN (Masked)',
+      render: (r) => (
+        <span className="font-mono text-xs font-medium tracking-wider text-slate-700 dark:text-slate-300">
+          {maskPan(r.payee_pan_last4, r.payee_pan)}
+        </span>
+      ),
+    },
+    {
+      key: 'entitlement_type',
+      header: 'Entitlement Ref',
+      render: (r) => (
+        <span className="text-xs text-muted-foreground">{r.entitlement_type || r.sor_rate_code || '—'}</span>
+      ),
+    },
+    {
+      key: 'valuation_amount',
+      header: 'Entitlement Award',
+      align: 'right',
+      sortable: true,
+      render: (r) => (
+        <span className="font-bold tabular-nums text-foreground">
+          {formatINR(Number(r.amount || r.valuation_amount || 0))}
+        </span>
+      ),
+    },
+  ]
+
+  const total = payroll.lines?.reduce((s, l) => s + Number(l.amount || l.valuation_amount || 0), 0) ?? 0
+
+  return (
+    <SectionCard
+      title="Statutory Payee Schedule"
+      icon={FileText}
+      description={`${payroll.lines?.length ?? 0} scheduled payees · PII-protected with PAN masking`}
+    >
+      <DataTable
+        columns={columns}
+        data={payroll.lines || []}
+        getRowId={(r) => r.id}
+        pageSize={10}
+        emptyMessage="No payees scheduled yet."
+      />
+      {payroll.lines?.length > 0 && (
+        <div className="mt-4 flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
+          <span className="text-xs font-medium uppercase text-muted-foreground">Aggregate Schedule Total</span>
+          <span className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+            {formatINR(total)}
+          </span>
+        </div>
+      )}
+    </SectionCard>
+  )
+}
+
+// ─── TAB 2: Asset Valuation & Evidence ────────────────────────────────────────
+function AssetValuationTab({
+  payroll,
+  dynamicRates,
+  pafRecords,
+  onViewSnapshot,
+  onInvalidate,
+}: {
+  payroll: RnrPayroll
+  dynamicRates: DynamicRateItem[]
+  pafRecords: PafRecord[]
+  onViewSnapshot: (snapshot: any) => void
+  onInvalidate: () => void
+}) {
+  const [addDialogOpen, setAddDialogOpen] = React.useState(false)
+  const isDrafting = payroll.state === 'Drafting'
+
+  // Dynamic Add Line Form
+  const [form, setForm] = React.useState({
+    line_kind: 'ASSET',
+    paf_id: '',
+    paf_asset_id: '',
+    payee_name: '',
+    payee_pan_last4: '',
+    entitlement_type: '',
+    sor_rate_code: '',
+    quantity: '1',
+    unit: 'unit',
+    rate_per_unit: '',
+    expert_amount: '',
+    pwd_rate_reference: '',
+    cert_file_id: '',
+  })
+
+  const addLineMutation = useMutation({
+    mutationFn: async (payload: any) => {
+      const r = await fetch(`/api/rnr-payrolls/${payroll.id}/lines`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       })
-      setForm({ beneficiary_name: '', entitlement_type: '', valuation_amount: '', pwd_rate_reference: '' })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        throw new Error(d.error ?? 'Failed to add valuation line')
+      }
+      return r.json()
+    },
+    onSuccess: (line: any) => {
+      toast.success(`Valuation line added for ${line.payee_name || line.beneficiary_name}`)
       setAddDialogOpen(false)
+      setForm({
+        line_kind: 'ASSET',
+        paf_id: '',
+        paf_asset_id: '',
+        payee_name: '',
+        payee_pan_last4: '',
+        entitlement_type: '',
+        sor_rate_code: '',
+        quantity: '1',
+        unit: 'unit',
+        rate_per_unit: '',
+        expert_amount: '',
+        pwd_rate_reference: '',
+        cert_file_id: '',
+      })
       onInvalidate()
     },
     onError: (e: Error) => toast.error('Failed to add line', { description: e.message }),
@@ -749,55 +1108,102 @@ function BuildLinesSection({
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const handlePafSelect = (paf_id: string) => {
-    const paf = pafRecords.find((r) => r.id === paf_id)
-    if (paf) {
-      setForm((f) => ({ ...f, beneficiary_name: paf.beneficiary_name }))
+  const handleRateCodeChange = (rateCode: string) => {
+    const found = dynamicRates.find((r) => r.code === rateCode)
+    if (found) {
+      setForm((f) => ({
+        ...f,
+        sor_rate_code: rateCode,
+        entitlement_type: found.label,
+        rate_per_unit: String(found.rate_per_unit),
+        unit: found.unit,
+      }))
     }
   }
 
-  const handleEntitlementChange = (value: string) => {
-    setForm((f) => ({ ...f, entitlement_type: value }))
-    // Pre-fill SOR rate
-    const sor = SOR_RATES[value]
-    if (sor) {
-      setForm((f) => ({ ...f, valuation_amount: String(sor), pwd_rate_reference: value }))
+  const handlePafSelect = (pafId: string) => {
+    const paf = pafRecords.find((r) => r.id === pafId)
+    if (paf) {
+      setForm((f) => ({
+        ...f,
+        paf_id: pafId,
+        payee_name: paf.beneficiary_name,
+        payee_pan_last4: paf.pan_last4 || f.payee_pan_last4,
+      }))
     }
   }
 
   const columns: Column<RnrLine>[] = [
     {
-      key: 'beneficiary_name',
-      header: 'Beneficiary',
-      sortable: true,
-      render: (r) => <span className="font-medium">{r.beneficiary_name}</span>,
-    },
-    {
-      key: 'entitlement_type',
-      header: 'Entitlement',
-      sortable: true,
+      key: 'line_kind',
+      header: 'Kind',
       render: (r) => (
-        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-300">
-          {SOR_LABELS[r.entitlement_type] ?? r.entitlement_type}
+        <Badge variant="outline" className="text-[10px] uppercase">
+          {r.line_kind || 'ASSET'}
         </Badge>
       ),
     },
     {
-      key: 'valuation_amount',
-      header: 'Valuation',
-      align: 'right',
-      sortable: true,
-      render: (r) => <span className="font-semibold tabular-nums">{formatINR(r.valuation_amount)}</span>,
+      key: 'paf_asset_id',
+      header: 'Asset Ref / Entitlement',
+      render: (r) => (
+        <div>
+          <p className="font-semibold text-xs text-foreground">{r.entitlement_type || r.sor_rate_code || 'Asset Line'}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">{r.paf_asset_id || r.paf_id || '—'}</p>
+        </div>
+      ),
     },
     {
-      key: 'pwd_rate_reference',
-      header: 'SOR Ref',
-      render: (r) =>
-        r.pwd_rate_reference ? (
-          <span className="font-mono text-xs text-muted-foreground">{r.pwd_rate_reference}</span>
+      key: 'quantity',
+      header: 'Qty & Unit',
+      align: 'center',
+      render: (r) => (
+        <span className="font-mono text-xs">
+          {r.quantity || 1} {r.unit || 'unit'}
+        </span>
+      ),
+    },
+    {
+      key: 'rate_per_unit',
+      header: 'Rate / Unit',
+      align: 'right',
+      render: (r) => (
+        <span className="tabular-nums text-xs font-medium">
+          {r.rate_per_unit ? formatINR(Number(r.rate_per_unit)) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'valuation_amount',
+      header: 'Valuation Amount',
+      align: 'right',
+      sortable: true,
+      render: (r) => (
+        <span className="font-bold tabular-nums text-amber-700 dark:text-amber-400">
+          {formatINR(Number(r.amount || r.valuation_amount || 0))}
+        </span>
+      ),
+    },
+    {
+      key: 'rate_snapshot',
+      header: 'Snapshot',
+      align: 'center',
+      render: (r) => {
+        const snap = r.rate_snapshot || (r.formula_snapshot ? (() => { try { return JSON.parse(r.formula_snapshot) } catch { return null } })() : null)
+        return snap ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs text-amber-600 hover:text-amber-700 gap-1"
+            onClick={() => onViewSnapshot(snap)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            View
+          </Button>
         ) : (
-          <span className="text-xs text-muted-foreground/50">—</span>
-        ),
+          <span className="text-[11px] text-muted-foreground">—</span>
+        )
+      },
     },
     {
       key: '_actions',
@@ -809,168 +1215,205 @@ function BuildLinesSection({
             size="icon"
             variant="ghost"
             className="h-7 w-7 text-muted-foreground hover:text-rose-600"
-            onClick={(e) => {
-              e.stopPropagation()
-              deleteLineMutation.mutate(r.id)
-            }}
+            onClick={() => deleteLineMutation.mutate(r.id)}
             disabled={deleteLineMutation.isPending}
           >
-            {deleteLineMutation.variables === r.id && deleteLineMutation.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <span className="text-xs text-rose-500 hover:text-rose-700">Remove</span>
-            )}
+            <span className="text-xs text-rose-500 hover:text-rose-700">Delete</span>
           </Button>
         ) : null,
     },
   ]
 
-  const lineTotal = payroll.lines.reduce((s, l) => s + Number(l.valuation_amount), 0)
-
   return (
     <>
       <SectionCard
-        title="R&R Payroll Lines"
-        icon={FileText}
-        description={`${payroll.lines.length} line${payroll.lines.length !== 1 ? 's' : ''} · batch total ${formatINR(lineTotal)}`}
+        title="Asset Valuation &amp; Statutory Evidence"
+        icon={Shield}
+        description="Line-by-line statutory math precision, rate books, and immutable audit snapshots"
         action={
           isDrafting && (
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700" onClick={() => setAddDialogOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Add Line
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={() => setAddDialogOpen(true)}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Add Valuation Line
             </Button>
           )
         }
       >
         <DataTable
           columns={columns}
-          data={payroll.lines}
+          data={payroll.lines || []}
           getRowId={(r) => r.id}
           pageSize={10}
-          emptyMessage="No lines added yet. Click 'Add Line' to begin."
+          emptyMessage="No valuation lines added yet."
         />
-        {payroll.lines.length > 0 && (
-          <div className="mt-3 flex items-center justify-between rounded-md bg-amber-50 px-3 py-2 dark:bg-amber-950/30">
-            <span className="text-xs font-medium text-amber-800 dark:text-amber-300">
-              Batch Total
-            </span>
-            <span className="text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300">
-              {formatINR(lineTotal)}
-            </span>
-          </div>
-        )}
       </SectionCard>
 
-      {/* Add Line Dialog */}
+      {/* Add Line Modal */}
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Add R&R Entitlement Line</DialogTitle>
+            <DialogTitle>Add R&amp;R Asset Valuation Line</DialogTitle>
+            <DialogDescription>
+              Assign asset or statutory entitlement lines with immutable rate snapshot capture.
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            {/* PAF lookup */}
-            {pafRecords.length > 0 && (
+          <div className="space-y-4 py-2 text-xs">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  PAF Lookup (optional — auto-fills beneficiary)
-                </Label>
-                <Select onValueChange={handlePafSelect}>
+                <Label className="text-xs font-medium text-muted-foreground">Line Kind</Label>
+                <Select value={form.line_kind} onValueChange={(v) => setForm((f) => ({ ...f, line_kind: v }))}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select PAF record…" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {pafRecords
-                      .filter((p) => p.status === 'approved')
-                      .map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.pafNumber} — {p.beneficiary_name}
-                        </SelectItem>
-                      ))}
+                    <SelectItem value="ASSET">ASSET (Structures / Trees / Wells)</SelectItem>
+                    <SelectItem value="SHIFTING">SHIFTING (Relocation Grant)</SelectItem>
+                    <SelectItem value="ANNUITY_CONVERSION">ANNUITY_CONVERSION (Lump Sum)</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">PAF Reference (optional)</Label>
+                <Select value={form.paf_id} onValueChange={handlePafSelect}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select PAF..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pafRecords.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.pafNumber} — {p.beneficiary_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Payee Name</Label>
+                <Input
+                  value={form.payee_name}
+                  onChange={(e) => setForm((f) => ({ ...f, payee_name: e.target.value }))}
+                  placeholder="e.g. Ramesh Kumar"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">PAN Last 4 Digits</Label>
+                <Input
+                  maxLength={4}
+                  value={form.payee_pan_last4}
+                  onChange={(e) => setForm((f) => ({ ...f, payee_pan_last4: e.target.value }))}
+                  placeholder="e.g. 1234"
+                />
+              </div>
+            </div>
+
+            {form.line_kind === 'ASSET' && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">PAF Asset ID</Label>
+                <Input
+                  value={form.paf_asset_id}
+                  onChange={(e) => setForm((f) => ({ ...f, paf_asset_id: e.target.value }))}
+                  placeholder="e.g. ASSET-001"
+                />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Beneficiary Name</Label>
-              <Input
-                value={form.beneficiary_name}
-                onChange={(e) => setForm((f) => ({ ...f, beneficiary_name: e.target.value }))}
-                placeholder="e.g. Ramesh Kumar Sahoo"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Entitlement Type</Label>
-              <Select value={form.entitlement_type} onValueChange={handleEntitlementChange}>
+              <Label className="text-xs font-medium text-muted-foreground">Dynamic Rate Lookup (SOR Book)</Label>
+              <Select value={form.sor_rate_code} onValueChange={handleRateCodeChange}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select entitlement category…" />
+                  <SelectValue placeholder="Select from active SOR rate catalog…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ENTITLEMENT_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label} — {formatINR(SOR_RATES[opt.value])}
+                  {dynamicRates.map((r) => (
+                    <SelectItem key={r.code} value={r.code}>
+                      {r.label} — {formatINR(r.rate_per_unit)} / {r.unit}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Valuation Amount (₹)</Label>
-              <div className="relative">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Quantity</Label>
                 <Input
                   type="number"
-                  value={form.valuation_amount}
-                  onChange={(e) => setForm((f) => ({ ...f, valuation_amount: e.target.value }))}
-                  placeholder="e.g. 350000"
-                  className="pr-20"
+                  value={form.quantity}
+                  onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))}
+                  placeholder="1"
                 />
-                {form.entitlement_type && SOR_RATES[form.entitlement_type] && (
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-amber-600">
-                    SOR: {formatINR(SOR_RATES[form.entitlement_type])}
-                  </span>
-                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Unit</Label>
+                <Input
+                  value={form.unit}
+                  onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+                  placeholder="unit / sqm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Rate / Unit (₹)</Label>
+                <Input
+                  type="number"
+                  value={form.rate_per_unit}
+                  onChange={(e) => setForm((f) => ({ ...f, rate_per_unit: e.target.value }))}
+                  placeholder="e.g. 2500.50"
+                />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">PWD Rate Reference (optional)</Label>
-              <Input
-                value={form.pwd_rate_reference}
-                onChange={(e) => setForm((f) => ({ ...f, pwd_rate_reference: e.target.value }))}
-                placeholder="e.g. homestead, shifting_allowance"
-              />
-            </div>
+            <Separator />
 
-            {/* Deviation preview */}
-            {form.valuation_amount && form.entitlement_type && SOR_RATES[form.entitlement_type] ? (
-              <DeviationPreview
-                actual={Number(form.valuation_amount)}
-                expected={SOR_RATES[form.entitlement_type]}
-              />
-            ) : null}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Or: Expert Certificate Amount (Overrides Rate Book)
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  type="number"
+                  value={form.expert_amount}
+                  onChange={(e) => setForm((f) => ({ ...f, expert_amount: e.target.value }))}
+                  placeholder="Certified ₹ amount"
+                />
+                <Input
+                  value={form.cert_file_id}
+                  onChange={(e) => setForm((f) => ({ ...f, cert_file_id: e.target.value }))}
+                  placeholder="Valuation Cert File ID"
+                />
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700"
-              disabled={
-                !form.beneficiary_name ||
-                !form.entitlement_type ||
-                !form.valuation_amount ||
-                addLineMutation.isPending
-              }
-              onClick={() => addLineMutation.mutate()}
+              className="bg-amber-600 text-white hover:bg-amber-700"
+              disabled={!form.payee_name || addLineMutation.isPending}
+              onClick={() => {
+                const payload: any = {
+                  payroll_id: payroll.id,
+                  line_kind: form.line_kind,
+                  paf_id: form.paf_id || undefined,
+                  paf_asset_id: form.paf_asset_id || undefined,
+                  payee_name: form.payee_name,
+                  payee_pan_last4: form.payee_pan_last4 || undefined,
+                  quantity: form.quantity ? Number(form.quantity) : 1,
+                  unit: form.unit || 'unit',
+                  sor_rate_code: form.sor_rate_code || undefined,
+                  rate_per_unit: form.rate_per_unit ? Number(form.rate_per_unit) : undefined,
+                  expert_amount: form.expert_amount ? Number(form.expert_amount) : undefined,
+                  valuation_cert_file_ids: form.cert_file_id ? [form.cert_file_id] : [],
+                }
+                addLineMutation.mutate(payload)
+              }}
             >
-              {addLineMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              Add Line
+              {addLineMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+              Save Line Item
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -979,282 +1422,301 @@ function BuildLinesSection({
   )
 }
 
-// ─── Verify Tab: Lines Table with Deviation ───────────────────────────────────
-function VerifyLinesTable({ payroll }: { payroll: RnrPayroll }) {
-  const qc = useQueryClient()
-  const [editedAmounts, setEditedAmounts] = React.useState<Record<string, string>>({})
-
-  const getAmount = (line: RnrLine): string => {
-    return editedAmounts[line.id] ?? String(line.valuation_amount)
-  }
-
-  const updateAmount = (lineId: string, value: string) => {
-    setEditedAmounts((prev) => ({ ...prev, [lineId]: value }))
-  }
-
-  const saveMutation = useMutation({
-    mutationFn: async (lineId: string) => {
-      const amount = Number(editedAmounts[lineId])
-      if (isNaN(amount)) throw new Error('Invalid amount')
-      const r = await fetch(`/api/rnr-payrolls/${payroll.id}/lines/${lineId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ valuation_amount: amount }),
-      })
-      if (!r.ok) throw new Error('Failed to update line')
-      return r.json()
-    },
-    onSuccess: () => {
-      toast.success('Line updated')
-      qc.invalidateQueries({ queryKey: ['rnr-payroll', payroll.id] })
-      qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  const columns: Column<RnrLine>[] = [
-    {
-      key: 'beneficiary_name',
-      header: 'Beneficiary',
-      sortable: true,
-      render: (r) => <span className="font-medium">{r.beneficiary_name}</span>,
-    },
-    {
-      key: 'entitlement_type',
-      header: 'Entitlement',
-      render: (r) => (
-        <Badge variant="outline" className="border-border text-xs">
-          {SOR_LABELS[r.entitlement_type] ?? r.entitlement_type}
-        </Badge>
-      ),
-    },
-    {
-      key: 'valuation_amount',
-      header: 'Valuation (editable)',
-      align: 'right',
-      sortable: true,
-      render: (r) => {
-        const isLocked = payroll.state !== 'Drafting'
-        return (
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              value={getAmount(r)}
-              onChange={(e) => updateAmount(r.id, e.target.value)}
-              disabled={isLocked}
-              className="h-7 w-36 text-right text-sm tabular-nums"
-            />
-            {!isLocked && editedAmounts[r.id] && Number(editedAmounts[r.id]) !== r.valuation_amount && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  saveMutation.mutate(r.id)
-                }}
-                disabled={saveMutation.isPending}
-              >
-                {saveMutation.isPending ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  'Save'
-                )}
-              </Button>
-            )}
-          </div>
-        )
-      },
-    },
-    {
-      key: '_deviation',
-      header: 'Status',
-      align: 'center',
-      render: (r) => {
-        const sor = SOR_RATES[r.entitlement_type]
-        if (sor == null) {
-          return (
-            <Badge variant="outline" className="text-xs text-muted-foreground">
-              No SOR ref
-            </Badge>
-          )
-        }
-        const actual = Number(getAmount(r)) || r.valuation_amount
-        const deviationPct = ((actual - sor) / sor) * 100
-        const isDeviation = Math.abs(deviationPct) > 10
-
-        if (!isDeviation) {
-          return (
-            <Badge className="border-emerald-300 bg-emerald-50 text-emerald-700 text-xs dark:bg-emerald-950 dark:text-emerald-300">
-              <CheckCircle2 className="h-3 w-3" />
-              Match
-            </Badge>
-          )
-        }
-
-        return (
-          <Badge className="border-amber-400 bg-amber-100 text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-300">
-            <AlertCircle className="h-3 w-3" />
-            {deviationPct > 0 ? '+' : ''}
-            {deviationPct.toFixed(1)}% deviation
-          </Badge>
-        )
-      },
-    },
-    {
-      key: '_sorRate',
-      header: 'SOR Rate',
-      align: 'right',
-      render: (r) => {
-        const sor = SOR_RATES[r.entitlement_type]
-        return sor ? (
-          <span className="text-xs tabular-nums text-muted-foreground">{formatINR(sor)}</span>
-        ) : (
-          <span className="text-xs text-muted-foreground/50">—</span>
-        )
-      },
-    },
-  ]
-
-  return (
-    <DataTable
-      columns={columns}
-      data={payroll.lines}
-      getRowId={(r) => r.id}
-      pageSize={10}
-      emptyMessage="No lines to verify."
-    />
-  )
-}
-
-// ─── Review Tab: Read-Only Lines Table ────────────────────────────────────────
-function ReviewLinesTable({ lines }: { lines: RnrLine[] }) {
-  const columns: Column<RnrLine>[] = [
-    {
-      key: 'beneficiary_name',
-      header: 'Beneficiary',
-      sortable: true,
-      render: (r) => <span className="font-medium">{r.beneficiary_name}</span>,
-    },
-    {
-      key: 'entitlement_type',
-      header: 'Entitlement',
-      render: (r) => (
-        <Badge variant="outline" className="border-border text-xs">
-          {SOR_LABELS[r.entitlement_type] ?? r.entitlement_type}
-        </Badge>
-      ),
-    },
-    {
-      key: 'valuation_amount',
-      header: 'Valuation',
-      align: 'right',
-      sortable: true,
-      render: (r) => <span className="font-semibold tabular-nums">{formatINR(r.valuation_amount)}</span>,
-    },
-    {
-      key: 'pwd_rate_reference',
-      header: 'SOR Ref',
-      render: (r) =>
-        r.pwd_rate_reference ? (
-          <span className="font-mono text-xs text-muted-foreground">{r.pwd_rate_reference}</span>
-        ) : (
-          <span className="text-xs text-muted-foreground/50">—</span>
-        ),
-    },
-    {
-      key: 'formula_snapshot',
-      header: 'Formula Snapshot',
-      render: (r) =>
-        r.formula_snapshot ? (
-          <span className="max-w-[200px] truncate font-mono text-[11px] text-muted-foreground" title={r.formula_snapshot}>
-            {r.formula_snapshot}
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground/50">—</span>
-        ),
-    },
-  ]
-
-  return (
-    <DataTable
-      columns={columns}
-      data={lines}
-      getRowId={(r) => r.id}
-      pageSize={10}
-      emptyMessage="No lines in this payroll."
-    />
-  )
-}
-
-// ─── Shared Sub-Components ────────────────────────────────────────────────────
-
-function SummaryTile({
-  label,
-  value,
-  mono,
-  accent,
+// ─── TAB 3: Vulnerability Benefits ───────────────────────────────────────────
+function VulnerabilityBenefitsTab({
+  payroll,
+  onOpenGenerateModal,
 }: {
-  label: string
-  value: string
-  mono?: boolean
-  accent?: boolean
+  payroll: RnrPayroll
+  onOpenGenerateModal: () => void
 }) {
-  return (
-    <div className="rounded-lg border border-border/60 bg-card p-3">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p
-        className={`mt-1 text-base font-semibold tabular-nums ${
-          mono ? 'font-mono text-sm' : ''
-        } ${accent ? 'text-amber-700 dark:text-amber-400' : ''}`}
-      >
-        {value}
-      </p>
-    </div>
+  const isDrafting = payroll.state === 'Drafting'
+  const vulnLines = (payroll.lines || []).filter(
+    (l) => l.line_kind === 'VULNERABLE' || l.vulnerability_flag != null
   )
-}
 
-function DeviationPreview({ actual, expected }: { actual: number; expected: number }) {
-  const deviationPct = ((actual - expected) / expected) * 100
-  const isDeviation = Math.abs(deviationPct) > 10
-  const diff = actual - expected
+  const getVulnBadge = (flag?: string | null) => {
+    switch (flag) {
+      case 'FEMALE_HEADED':
+        return <Badge className="bg-pink-100 text-pink-800 border-pink-300 dark:bg-pink-950 dark:text-pink-300">Female-Headed (₹25,000)</Badge>
+      case 'DISABLED_MEMBER':
+        return <Badge className="bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950 dark:text-blue-300">Disabled Member (₹30,000)</Badge>
+      case 'SC_ST':
+        return <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300">SC / ST Category (₹20,000)</Badge>
+      case 'BPL':
+        return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">Below Poverty Line (₹15,000)</Badge>
+      default:
+        return <Badge variant="outline">Vulnerable Family</Badge>
+    }
+  }
 
-  return (
-    <div
-      className={`rounded-lg border p-3 ${
-        isDeviation
-          ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
-          : 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30'
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        {isDeviation ? (
-          <AlertCircle className="h-4 w-4 text-amber-600" />
-        ) : (
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-        )}
-        <span className={`text-sm font-medium ${isDeviation ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
-          {isDeviation ? 'Deviation detected' : 'Within SOR tolerance'}
+  const columns: Column<RnrLine>[] = [
+    {
+      key: 'payee_name',
+      header: 'Beneficiary',
+      sortable: true,
+      render: (r) => (
+        <div>
+          <p className="font-semibold text-xs text-foreground">{r.payee_name || r.beneficiary_name}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'vulnerability_flag',
+      header: 'Vulnerability Category',
+      render: (r) => getVulnBadge(r.vulnerability_flag || r.entitlement_type),
+    },
+    {
+      key: 'valuation_amount',
+      header: 'Statutory Grant',
+      align: 'right',
+      render: (r) => (
+        <span className="font-bold tabular-nums text-foreground">
+          {formatINR(Number(r.amount || r.valuation_amount || 0))}
         </span>
+      ),
+    },
+    {
+      key: '_badge',
+      header: 'Engine Status',
+      align: 'center',
+      render: () => (
+        <Badge variant="outline" className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950">
+          Auto-Generated
+        </Badge>
+      ),
+    },
+  ]
+
+  const totalVuln = vulnLines.reduce((acc, l) => acc + Number(l.amount || l.valuation_amount || 0), 0)
+
+  return (
+    <SectionCard
+      title="Vulnerability Benefits &amp; Special Allowances"
+      icon={Sparkles}
+      description="Automated statutory additions for vulnerable households per Schedule II RFCTLARR &amp; CIL R&amp;R Policy"
+      action={
+        isDrafting && (
+          <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={onOpenGenerateModal}>
+            <Sparkles className="mr-1.5 h-4 w-4" />
+            Auto-Generate Benefits
+          </Button>
+        )
+      }
+    >
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        <div className="rounded-lg border border-pink-200 bg-pink-50/50 p-3 dark:border-pink-900 dark:bg-pink-950/20">
+          <p className="text-[11px] font-semibold text-pink-900 dark:text-pink-300">Female-Headed</p>
+          <p className="text-base font-bold text-pink-700 dark:text-pink-400">₹25,000</p>
+        </div>
+        <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900 dark:bg-blue-950/20">
+          <p className="text-[11px] font-semibold text-blue-900 dark:text-blue-300">Disabled Member</p>
+          <p className="text-base font-bold text-blue-700 dark:text-blue-400">₹30,000</p>
+        </div>
+        <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+          <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">SC / ST Household</p>
+          <p className="text-base font-bold text-amber-700 dark:text-amber-400">₹20,000</p>
+        </div>
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
+          <p className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">BPL Household</p>
+          <p className="text-base font-bold text-emerald-700 dark:text-emerald-400">₹15,000</p>
+        </div>
       </div>
-      <div className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
-        <div>
-          <p className="text-muted-foreground">SOR Rate</p>
-          <p className="font-medium tabular-nums">{formatINR(expected)}</p>
+
+      <DataTable
+        columns={columns}
+        data={vulnLines}
+        getRowId={(r) => r.id}
+        pageSize={10}
+        emptyMessage="No vulnerability benefits generated yet. Click 'Auto-Generate Benefits' to evaluate PAF records."
+      />
+
+      {vulnLines.length > 0 && (
+        <div className="mt-4 flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
+          <span className="text-xs font-medium uppercase text-muted-foreground">Total Vulnerability Grants</span>
+          <span className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+            {formatINR(totalVuln)}
+          </span>
         </div>
-        <div>
-          <p className="text-muted-foreground">Your Value</p>
-          <p className="font-medium tabular-nums">{formatINR(actual)}</p>
+      )}
+    </SectionCard>
+  )
+}
+
+// ─── TAB 5: Publication & M8 Convergence Order ────────────────────────────────
+function PublicationConvergenceTab({
+  payroll,
+  onOpenPublishModal,
+}: {
+  payroll: RnrPayroll
+  onOpenPublishModal: () => void
+}) {
+  const isAwardApproved = payroll.state === 'RnRAwardApproved' || payroll.state === 'Published'
+  const isPublished = payroll.state === 'Published'
+
+  let metaObj: any = {}
+  try {
+    metaObj = payroll.meta ? JSON.parse(payroll.meta) : {}
+  } catch {
+    metaObj = {}
+  }
+
+  const publicationRecord = metaObj.award_publication
+
+  return (
+    <div className="space-y-6">
+      {/* Statutory Award Banner */}
+      <SectionCard
+        title="Statutory R&amp;R Award Sanction"
+        icon={Award}
+        description="Official award reference allocated upon CMD statutory sanction"
+        action={
+          isAwardApproved && !isPublished && (
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={onOpenPublishModal}>
+              <Award className="mr-1.5 h-4 w-4" />
+              Publish Award
+            </Button>
+          )
+        }
+      >
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+          <div>
+            <span className="text-xs font-medium text-amber-800 dark:text-amber-300 uppercase tracking-wide">
+              Official R&amp;R Award Reference Number
+            </span>
+            <p className="mt-1 font-mono text-xl font-bold text-foreground">
+              {payroll.rr_award_no || 'Pending Final Sanction'}
+            </p>
+          </div>
+          <StateBadge state={payroll.state} meta={RNR_STATE_META[payroll.state]} size="md" />
         </div>
-        <div>
-          <p className="text-muted-foreground">Difference</p>
-          <p className={`font-medium tabular-nums ${isDeviation ? 'text-amber-700' : 'text-emerald-700'}`}>
-            {diff >= 0 ? '+' : ''}{formatINR(diff)} ({deviationPct > 0 ? '+' : ''}{deviationPct.toFixed(1)}%)
-          </p>
+
+        {/* Publication details if published */}
+        {publicationRecord && (
+          <div className="mt-4 space-y-2 rounded-lg border border-border/60 bg-card p-4 text-xs">
+            <h4 className="font-semibold text-foreground flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              Official Publication Record
+            </h4>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <span className="text-muted-foreground">Published By:</span>
+                <p className="font-medium">{publicationRecord.published_by}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Published At:</span>
+                <p className="font-mono">{new Date(publicationRecord.published_at).toLocaleString()}</p>
+              </div>
+              {publicationRecord.website_url && (
+                <div className="col-span-2">
+                  <span className="text-muted-foreground">Website Notice:</span>
+                  <a
+                    href={publicationRecord.website_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block font-mono text-amber-600 hover:underline truncate"
+                  >
+                    {publicationRecord.website_url}
+                  </a>
+                </div>
+              )}
+              {publicationRecord.newspaper_references?.length > 0 && (
+                <div className="col-span-2">
+                  <span className="text-muted-foreground">Newspaper Publications:</span>
+                  <p className="font-medium">{publicationRecord.newspaper_references.join(', ')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* M8 Convergence Order Readiness Panel */}
+      <SectionCard
+        title="M8 Convergence Order Readiness"
+        icon={FileCheck}
+        description="Gate unlock criteria for M8 final possession and joint land-asset convergence order"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+            <div className="flex items-center gap-2.5">
+              {isAwardApproved ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-amber-600" />
+              )}
+              <div>
+                <p className="text-xs font-semibold">R&amp;R Asset Award Sanctioned</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Requires CMD approval (RnRAwardApproved or Published state)
+                </p>
+              </div>
+            </div>
+            <Badge variant={isAwardApproved ? 'default' : 'secondary'} className={isAwardApproved ? 'bg-emerald-600' : ''}>
+              {isAwardApproved ? 'Satisfied' : 'Pending'}
+            </Badge>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+            <div className="flex items-center gap-2.5">
+              {payroll.rr_award_no ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-amber-600" />
+              )}
+              <div>
+                <p className="text-xs font-semibold">Statutory Award Number Allocated</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Official award identifier assigned to batch
+                </p>
+              </div>
+            </div>
+            <Badge variant={payroll.rr_award_no ? 'default' : 'secondary'} className={payroll.rr_award_no ? 'bg-emerald-600' : ''}>
+              {payroll.rr_award_no ? 'Satisfied' : 'Pending'}
+            </Badge>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
+            <div className="flex items-center gap-2.5">
+              {(payroll.lines?.length ?? 0) > 0 ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-amber-600" />
+              )}
+              <div>
+                <p className="text-xs font-semibold">Payee Schedule Reconciled</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Batch contains verified entitlement and valuation lines
+                </p>
+              </div>
+            </div>
+            <Badge variant={(payroll.lines?.length ?? 0) > 0 ? 'default' : 'secondary'} className={(payroll.lines?.length ?? 0) > 0 ? 'bg-emerald-600' : ''}>
+              {(payroll.lines?.length ?? 0) > 0 ? 'Satisfied' : 'Pending'}
+            </Badge>
+          </div>
+
+          {/* Convergence Readiness Status */}
+          <div className={`mt-4 rounded-xl border p-4 text-center ${
+            isAwardApproved
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+          }`}>
+            <p className="text-sm font-bold">
+              {isAwardApproved
+                ? '✓ Ready for M8 Convergence Order Integration'
+                : '⏳ Pending Statutory Sanctions for M8 Gate Unlock'}
+            </p>
+            <p className="mt-1 text-xs opacity-80">
+              {isAwardApproved
+                ? 'R&R asset payroll satisfies all prerequisite gates to converge with M4 Land Compensation for final possession hand-over.'
+                : 'Complete the 7-stage approval spine to unlock the joint convergence order.'}
+            </p>
+          </div>
         </div>
-      </div>
+      </SectionCard>
     </div>
   )
 }
-export default RnrAssetView
 
+export default RnrAssetView

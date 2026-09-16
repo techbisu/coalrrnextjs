@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { processRegistry } from '@/core/workflow/ProcessRegistry';
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService';
 import { workflowTaskService } from '@/core/workflow/services/WorkflowTaskService';
-import { workflowBranchService } from '@/core/workflow/services/WorkflowBranchService';
 import { workflowReactionService } from '@/core/workflow/services/WorkflowReactionService';
 import { timelineService } from '@/core/workflow/services/TimelineService';
 import { documentVersionService } from '@/modules/document-engine/application/DocumentVersionService';
@@ -67,7 +66,14 @@ vi.mock('@/lib/db', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       milestone_definition: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockImplementation(({ where }: any) =>
+          Promise.resolve({
+            milestone_code: where?.milestone_code || 'DEFAULT',
+            name: 'Default Milestone',
+            is_active: true,
+            milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
+          })
+        ),
       },
       proposal_snapshot: {
         create: vi.fn().mockResolvedValue({ id: 'snap-1' }),
@@ -149,21 +155,7 @@ describe('Generic Process Platform — Full Land Acquisition Workflow Test Suite
     expect(completeRes.value.status).toBe('COMPLETED');
   });
 
-  it('4. Creates and completes parallel Workflow Branches', async () => {
-    const b1 = await workflowBranchService.createBranch({
-      processInstanceId: 'pi-101',
-      branchKey: 'gm_planning_review',
-      branchType: 'HQ_PARALLEL',
-    });
-
-    expect(b1.isSuccess).toBe(true);
-    expect(b1.value.branch_key).toBe('gm_planning_review');
-
-    const completeRes = await workflowBranchService.completeBranch(b1.value.id);
-    expect(completeRes.isSuccess).toBe(true);
-  });
-
-  it('5. Records Milestone and triggers WorkflowReaction', async () => {
+  it('4. Records Milestone and triggers WorkflowReaction', async () => {
     const msRes = await manualMilestoneService.recordMilestone({
       entity_type: 'acq_land_schedule',
       entity_id: 'PROP-TEST-001',

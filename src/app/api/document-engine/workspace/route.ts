@@ -16,7 +16,7 @@ async function handleWorkspaceRequest(
   }
 
   // 1. Fetch document template
-  const template = await (db as any).document_template.findFirst({
+  const template = await db.document_template.findFirst({
     where: {
       template_code: {
         in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],
@@ -30,7 +30,7 @@ async function handleWorkspaceRequest(
 
   // 2. Fetch or initialize document instance
   const effectiveAppId = applicationId || scheduleId || 'default-draft-app';
-  let instance = await (db as any).document_instance.findFirst({
+  let instance = await db.document_instance.findFirst({
     where: {
       template_code: template.template_code,
       application_id: effectiveAppId,
@@ -40,7 +40,7 @@ async function handleWorkspaceRequest(
 
   if (!instance) {
     // Auto-create instance if not existing
-    instance = await (db as any).document_instance.create({
+    instance = await db.document_instance.create({
       data: {
         id: randomUUID(),
         template_code: template.template_code,
@@ -59,7 +59,7 @@ async function handleWorkspaceRequest(
   }
 
   // 3. Fetch template fields
-  const fields = await (db as any).document_template_field.findMany({
+  const fields = await db.document_template_field.findMany({
     where: { template_code: template.template_code, is_active: true },
     orderBy: { display_order: 'asc' },
   });
@@ -71,11 +71,11 @@ async function handleWorkspaceRequest(
 
   // Fetch dynamic options (collieries / areas)
   const [mines, areas] = await Promise.all([
-    (db as any).mine.findMany({
+    db.mine.findMany({
       select: { mine_cd: true, mine_en: true },
       where: { is_active: true },
     }).catch(() => []),
-    (db as any).area.findMany({
+    db.area.findMany({
       select: { area_cd: true, area_en: true },
       where: { is_active: true },
     }).catch(() => []),
@@ -95,7 +95,7 @@ async function handleWorkspaceRequest(
   });
 
   // 4. Fetch & Deduplicate signature rules for template
-  const rawSigRules = await (db as any).document_template_signature.findMany({
+  const rawSigRules = await db.document_template_signature.findMany({
     where: {
       template_code: {
         in: [template.template_code, templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],

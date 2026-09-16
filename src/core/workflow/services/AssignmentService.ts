@@ -155,7 +155,7 @@ export class AssignmentService {
    */
   async getPendingAssignmentsForUser(userId: number): Promise<Result<any[]>> {
     try {
-      const tasks = await (db as any).workflow_task.findMany({
+      const tasks = await db.workflow_task.findMany({
         where: {
           assigned_user_id: userId,
           status: 'PENDING',

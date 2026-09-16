@@ -2,6 +2,7 @@
 
 import { Container } from '@/infrastructure/di/Container'
 import { ChecklistQuerySchema, UpdateSubmissionSchema } from '@/core/validation/schemas/checklist.schema'
+import { normalizeModuleCode } from '@/core/config/module-codes.config'
 
 export async function getChecklistStatus(moduleCode: string, checkableType: string, checkableId: string) {
   console.log(`[SERVER ACTION] getChecklistStatus started for ${checkableId}`);
@@ -54,9 +55,14 @@ export async function updateChecklistSubmission(req: {
     throw new Error(`Validation failed: ${parseResult.error.message}`);
   }
 
+  // Normalize module aliases so lookups match the DB seed codes
+  // (e.g. PROJECT_MASTER -> PROJECT, same as /api/checklists/status).
+  const moduleCode = normalizeModuleCode(req.moduleCode) as string;
+
   // 3. Execute UseCase
   const result = await Container.updateChecklistSubmissionUseCase!.execute({
     ...parseResult.data,
+    moduleCode,
     userId: user.id
   });
 
@@ -67,7 +73,7 @@ export async function updateChecklistSubmission(req: {
   // 4. Check if Checklist Stage is fully satisfied to complete Workflow Task
   try {
     const statusRes = await Container.getChecklistStatusUseCase!.execute({
-      moduleCode: req.moduleCode,
+      moduleCode,
       checkableType: req.checkableType,
       checkableId: req.checkableId,
       userPermissions: user.permissions || [],

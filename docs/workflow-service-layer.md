@@ -4,6 +4,8 @@
 
 The **Task-Driven Workflow Engine & Generic Process Platform** is a module-independent, database-driven process orchestrator that manages macro-phase transitions, task assignments, compliance rules, parallel vetting, event reactions, non-destructive document versioning, and unified timeline audit histories across all COALRR modules (`LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `FORM_I_CLAIM`, and future modules).
 
+**Workflow-code resolution:** a module's `workflow_code` is produced only by `resolveWorkflowCode()` (`src/core/config/module-codes.config.ts`). For `LAND_SCHEDULE` it maps `acq_mode_id` to the canonical machines `LAND_SCHEDULE_CBA` (mode 1), `LAND_SCHEDULE_RFCTLARR` (mode 2), `LAND_SCHEDULE_DP` (modes 3–6) and **throws** on unseeded modes — never interpolate raw mode ids (`LAND_SCHEDULE_1` is retired). State machines are seeded solely by `db/migrations/M32_FINAL_m2_land_acquisition.sql`.
+
 It replaces legacy finite-state machine (FSM) catalog transitions with a dynamic **Task & Phase Orchestration Model** stored in PostgreSQL:
 - `public.process_definition` — Process templates (`process_code`, `module_code`, `name`).
 - `public.process_instance` — Active process instances tracking polymorphic entities (`entity_type`, `entity_id`, `current_phase`, `status`).
@@ -37,11 +39,14 @@ The `TaskWorkflowEngine` is the core orchestrator operating on macro-phases (e.g
 - **`canTransition()`**: Gate check querying for pending blocking tasks (`is_blocking: true`) to control UI Forward button state.
 
 ### C. Domain Service Integration ([LandAcqWorkflowService.ts](file:///d:/coalrrnextjs/src/modules/land-acquisition/services/LandAcqWorkflowService.ts))
-Domain modules connect to the workflow engine exclusively through dedicated domain workflow services:
-- **`initProposalWorkflow()`**: Triggered on proposal creation to create `process_instance` and spawn Phase 1 tasks (`CBA_INITIATION`).
+Domain modules connect to the workflow engine exclusively through dedicated domain workflow services. All workflow configuration is DB-driven — there are no hardcoded phase lists, terminal-phase arrays, or checklist-code maps in the service layer:
+- **`initProposalWorkflow()`**: Triggered on proposal creation; resolves the initial phase from `master.acqu_mode.initial_phase_cd` (seeded via `db/migrations/M33_initial_phase_flags.sql` — fails loudly if unset).
 - **`onPlotAdded()`**: Auto-completes `PLOT_ADDED` milestone task when a plot is saved.
-- **`onChecklistSatisfied()`**: Auto-completes `CHECKLIST` task when required items are satisfied.
-- **`forwardToPhase()`**: Resolves live facts via `FactResolver` and delegates phase transitions to `TaskWorkflowEngine.transitionPhase()`.
+- **`onChecklistSatisfied()`**: Auto-completes the `CHECKLIST` task whose `checklist_code` is declared in `process_step_definition.metadata_json` for the current phase. No catch-all fallback — an unmatched code is a soft no-op, never a wrong-task completion.
+- **`forwardToPhase()`**: Resolves live facts via `FactResolver`, delegates phase transitions to `TaskWorkflowEngine.transitionPhase()`, and reads terminal status from `workflow_states.is_terminal` via `ConfigCacheService.getTerminalStates()`.
+
+### D. Milestone Hook Registry (dependency inversion)
+Core's `ManualMilestoneService` must not import domain services. Domain modules register a `WorkflowMilestoneHook` (`src/core/workflow/interfaces/IWorkflowMilestoneHook.ts`) at the composition boundary (milestone API routes); core looks it up by `entity_type` and invokes it without knowing the implementing module. Milestone definitions/dependencies come exclusively from `milestone_definition` + `milestone_dependency` (seeded by `prisma/seed/milestone_definition.seed.ts`) — there is **no static fallback**: an unseeded milestone type is refused (fail-closed).
 
 ---
 

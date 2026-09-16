@@ -10,24 +10,31 @@ export class GetPayrollsUseCase implements IUseCase<void, any> {
     try {
       const payrolls = await this.repo.findAllPayrollsWithDetails()
       const allReviewTasks = await this.repo.findReviewTasksForType(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL)
-      
+
       const tasksByPayroll = new Map<string, typeof allReviewTasks>()
       for (const t of allReviewTasks) {
-        const arr = tasksByPayroll.get(t.reviewable_id) ?? []
+        const payrollId = t.entity_id ?? t.reviewable_id
+        const arr = tasksByPayroll.get(payrollId) ?? []
         arr.push(t)
-        tasksByPayroll.set(t.reviewable_id, arr)
+        tasksByPayroll.set(payrollId, arr)
       }
-      
+
       const result = payrolls.map((p: any) => ({
         id: p.id,
         payroll_code: p.payroll_code,
+        proposal_id: p.proposal_id ?? null,
         project_id: p.project_id,
-        projectName: p.project.name,
+        // Prisma Project exposes the display name as projNm (proj_nm column).
+        // `.name` kept as a defensive fallback for repository fakes/tests.
+        projectName: p.mst_project?.projNm || p.mst_project?.name || p.project_id,
         multiplication_factor: p.multiplication_factor?.toString() || '0',
         state: p.state,
         landowner_count: p.landowner_count,
         total_award: p.total_award?.toString() || '0',
-        lines: p.lines.map((l: any) => ({
+        // Repository contract: lines live on `compensation_payroll_line` (the Prisma
+        // relation name). Reading `p.lines` was undefined → TypeError → the whole
+        // list endpoint 500'd (M4 review fix C1). Null-safe for fakes/tests.
+        lines: (p.compensation_payroll_line ?? []).map((l: any) => ({
           id: l.id,
           landowner_name: l.landowner_name,
           plot_reference: l.plot_reference,
@@ -40,16 +47,16 @@ export class GetPayrollsUseCase implements IUseCase<void, any> {
           formula_snapshot: l.formula_snapshot,
         })),
         reviewTasks: (tasksByPayroll.get(p.id) ?? []).map((r: any) => ({
-          id: r.id,
+          id: r.review_task_id ?? r.id,
           role: r.role,
           status: r.status,
           decided_by: r.decided_by,
-          decided_at: r.decided_at ? r.decided_at.toISOString() : null,
+          decided_at: r.decided_at ? new Date(r.decided_at).toISOString() : null,
           comment: r.comment,
         })),
-        entry_ts: p.entry_ts.toISOString(),
+        entry_ts: p.entry_ts ? new Date(p.entry_ts).toISOString() : new Date().toISOString(),
       }))
-      
+
       return Ok(result)
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e))

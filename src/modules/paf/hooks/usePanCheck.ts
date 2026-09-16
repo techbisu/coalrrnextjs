@@ -28,14 +28,15 @@ export function usePanCheck(proposalId: string) {
       const data = await res.json()
 
       if (res.ok) {
+        const payload = data?.data || data
         setResult({
-          status: data.data.status,
-          existingPafId: data.data.existingPafId,
+          status: payload.status,
+          existingPafId: payload.existing_paf_id || payload.existingPafId,
         })
       } else {
         setResult({
           status: 'ERROR',
-          message: data.error || 'Failed to check PAN',
+          message: data?.error || 'Failed to check PAN',
         })
       }
     } catch (error) {

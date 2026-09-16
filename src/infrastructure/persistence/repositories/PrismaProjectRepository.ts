@@ -119,7 +119,7 @@ export class PrismaProjectRepository implements IProjectRepository {
       remarks: data.remarks || null,
       tenantId: data.tenantId || 'default-tenant',
       isActive: data.isActive ?? true,
-      lockedAt: (data as any).locked_at ? new Date((data as any).locked_at) : null,
+      lockedAt: data.lockedAt ?? null,
       entryTs: data.entryTs ? new Date(Number(data.entryTs) * 1000) : new Date(),
       updtTs: data.updtTs ? new Date(Number(data.updtTs) * 1000) : new Date(),
     })
@@ -699,6 +699,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         remarks: p.remarks || null,
         tenantId: p.tenantId || 'default-tenant',
         isActive: p.isActive ?? true,
+        lockedAt: p.lockedAt ?? null,
         entryTs: p.entryTs ? new Date(Number(p.entryTs) * 1000) : new Date(),
         updtTs: p.updtTs ? new Date(Number(p.updtTs) * 1000) : new Date(),
       })
@@ -809,7 +810,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         mine_cds: mineCds.length > 0 ? mineCds : [p.projCd],
         mouza_lgds: mouzaLgds,
         pr_docs: prDocs as any,
-        locked_at: p.status === 1 ? (p.updtTs ? new Date(Number(p.updtTs) * 1000) : new Date()) : null,
+        locked_at: p.lockedAt ?? null,
         statutory_clearances: p.statutoryClearances ? String(p.statutoryClearances) : null,
         total_acquired_area: totalAcquiredAreaNum,
         areaUtilization,

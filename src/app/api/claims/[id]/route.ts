@@ -3,10 +3,13 @@
 import { ok, badRequest, notFound, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { updateDraftClaimUseCase } from '@/infrastructure/di/Container'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const auth = await authorizeApi(['claim.edit', 'citizen.formA.submit'])
+  if (auth.error) return auth.error
   try {
     const { id } = await ctx.params
     const body = await readJson<{

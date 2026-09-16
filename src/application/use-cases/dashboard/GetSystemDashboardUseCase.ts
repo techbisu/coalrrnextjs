@@ -64,7 +64,7 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
 
     const totalBudget = projects.reduce((s, p) => s + Number(p.landBudget || 0) + Number(p.rrBudget || 0), 0)
     const totalSpent = ledger_entries.reduce((s, e) => s + Number(e.amount_land || 0) + Number(e.amount_rnr || 0), 0)
-    const totalAcreage = plots.reduce((s, p) => s + Number(p.area_acres || 0), 0)
+    const totalAcreage = plots.reduce((s, p) => s + Number(p.to_be_acquired_area || 0), 0)
     const totalAwardPending = payrolls
       .filter((p) => p.state !== 'Published')
       .reduce((s, p) => s + Number(p.total_award || 0), 0)
@@ -93,10 +93,10 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
           read: false,
         })),
       ...pendingReviews.slice(0, 5).map((r) => ({
-        id: `rev-${r.id}`,
+        id: r.review_task_id,
         type: 'approval' as const,
         title: `Pending review: ${r.role}`,
-        message: `${r.reviewable_type} awaiting ${r.role} decision`,
+        message: `${r.entity_type} awaiting ${r.role} decision`,
         timestamp: r.entry_ts!.toISOString(),
         read: false,
       })),
@@ -108,7 +108,10 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
     for (const a of employmentApps) stateDistribution[a.state] = (stateDistribution[a.state] ?? 0) + 1
 
     const landTypeDistribution: Record<string, number> = {}
-    for (const p of plots) landTypeDistribution[p.land_type] = (landTypeDistribution[p.land_type] ?? 0) + 1
+    for (const p of plots) {
+      const lt = p.land_plot?.land_type || 'unknown'
+      landTypeDistribution[lt] = (landTypeDistribution[lt] ?? 0) + 1
+    }
 
     const response: GetSystemDashboardResponse = {
       stats: {
@@ -139,13 +142,13 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
         payrollCount: p._count.compensation_payroll,
       })),
       plots: plots.map((p) => ({
-        id: p.id,
-        plot_number: p.plot_number,
+        id: String(p.schedule_id),
+        plot_number: p.plot_no,
         mouza: p.mouza?.mouza_en || '',
-        land_type: p.land_type,
-        area_acres: dec(p.area_acres),
-        exhausted_area_for_jobs: dec(p.exhausted_area_for_jobs),
-        remaining_job_quota: p.remaining_job_quota,
+        land_type: p.land_plot?.land_type || 'unknown',
+        area_acres: dec(p.to_be_acquired_area),
+        exhausted_area_for_jobs: dec(p.annexure_b_exhausted_area),
+        remaining_job_quota: 0,
       })),
       payrolls: payrolls.map((p) => ({
         id: p.id,
@@ -194,9 +197,12 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
         daysRemaining: Math.ceil((g.sla_due_at.getTime() - now) / 86400000),
       })),
       reviewTasks: reviewTasks.map((r) => ({
-        id: r.id,
-        reviewable_type: r.reviewable_type,
-        reviewable_id: r.reviewable_id,
+        id: r.review_task_id,
+        review_task_id: r.review_task_id,
+        entity_type: r.entity_type,
+        entity_id: r.entity_id,
+        reviewable_type: r.entity_type,
+        reviewable_id: r.entity_id,
         role: r.role,
         status: r.status,
         decided_by: r.decided_by,

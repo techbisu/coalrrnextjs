@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getCurrentUser } from '@/lib/auth'
+import { unauthorized } from '@/app/api/_lib'
 
 /**
  * GET /api/master-data/version
@@ -12,6 +14,9 @@ import { db } from '@/lib/db'
  * the DB on every app load.
  */
 export async function GET() {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+
   try {
     // Get max updt_ts from key master tables that change most often.
     // All updt_ts are BigInt epoch seconds — max gives us the latest change time.

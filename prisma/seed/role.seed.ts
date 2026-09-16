@@ -21,13 +21,28 @@ export async function seedRole(db: PrismaClient) {
     'proposal.file.workspace.upload',
 
     // ── Payroll / Compensation module ───────────────────────────────────────
-    'payroll.view', 'payroll.create', 'payroll.approve',
+    'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.approve', 'payroll.reject',
+    'payroll.sign_antidup', 'payroll.area_vet', 'payroll.hq_vet', 'payroll.award.publish',
+    'payroll.valuation.request', 'payroll.valuation.verify',
     'payroll.file.workspace.view',
     'payroll.file.workspace.upload',
 
     // ── Global File Manager module ──────────────────────────────────────────
     'file.workspace.view',    // global view & download files on any entity
     'file.workspace.upload',  // global upload / link / tag files on any entity
+
+    // ── Nominee Pool (M9) module ──────────────────────────────────────────
+    'pool.view', 'pool.view.own', 'pool.create', 'pool.contribute',
+    'pool.nominate.internal', 'pool.revoke_contribution',
+    'pool.file.workspace.view', 'pool.file.workspace.upload',
+    'citizen.formA.submit', 'citizen.pool.view.own',
+
+    // ── Employment Verification (M10) module ────────────────────────────────
+    'employment.view', 'employment.apply', 'employment.form_v.submit',
+    'employment.unit_verify', 'employment.area_verify', 'employment.hq_screen',
+    'employment.publish', 'employment.appoint', 'employment.reject', 'employment.approve',
+    'employment.pool.view', 'employment.pool.create', 'employment.serial.view',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
 
     // ── Document Signature Permissions (Form-VII, Form-XVI, Form-XXII) ─────
     'form_xvi.sign.surveyor',
@@ -52,6 +67,11 @@ export async function seedRole(db: PrismaClient) {
     'form_xxii.sign.area_land_officer',
     'form_xxii.sign.area_gm',
 
+    // ── Disbursement & Form-D Permanent Ledger module (M8) ───────────────────
+    'disbursement.view', 'disbursement.create', 'disbursement.approve_finance', 'disbursement.execute',
+    'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+    'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
+
     // ── Admin module ────────────────────────────────────────────────────────
     'admin.users.view', 'admin.users.manage',
     'admin.roles.view', 'admin.roles.manage',
@@ -72,6 +92,8 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.view', 'acquisition.file.workspace.view',
     'proposal.view', 'proposal.file.workspace.view',
     'payroll.view', 'payroll.file.workspace.view',
+    'pool.view', 'pool.file.workspace.view',
+    'employment.view', 'employment.file.workspace.view',
     'file.workspace.view',
   ]
 
@@ -82,8 +104,13 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.create', 'proposal.edit',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.create',
+    'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.sign_antidup', 'payroll.valuation.request',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'pool.view', 'pool.create', 'pool.contribute', 'pool.revoke_contribution',
+    'pool.file.workspace.view', 'pool.file.workspace.upload',
+    'employment.view', 'employment.apply', 'employment.form_v.submit', 'employment.unit_verify',
+    'employment.pool.view', 'employment.pool.create',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
   ]
 
@@ -94,8 +121,11 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.edit', 'proposal.approve',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.approve',
+    'payroll.view', 'payroll.approve', 'payroll.area_vet', 'payroll.valuation.verify',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'pool.view', 'pool.nominate.internal', 'pool.file.workspace.view',
+    'employment.view', 'employment.area_verify', 'employment.pool.view',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
   ]
 
@@ -106,13 +136,32 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.edit', 'proposal.approve',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.create', 'payroll.approve',
+    'payroll.view', 'payroll.create', 'payroll.approve', 'payroll.reject', 'payroll.hq_vet', 'payroll.award.publish',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'disbursement.view', 'disbursement.approve_finance', 'disbursement.reconcile',
+    'ledger.view', 'ledger.export',
+    'employment.view', 'employment.hq_screen', 'employment.publish', 'employment.appoint',
+    'employment.reject', 'employment.approve', 'employment.serial.view',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
   ]
 
   // 2. Role Definitions mapped directly to specifications
   const roleDefinitions: Record<string, { displayName: string; description: string; permissions: string[] }> = {
+    // ── Citizen Role ────────────────────────────────────────────────────────
+    'Citizen': {
+      displayName: 'Citizen / Landowner Nominee',
+      description: 'Citizen claimant, landowner, or nominee submitting Form-A or viewing personal pool',
+      permissions: [
+        'pool.view.own',
+        'citizen.formA.submit',
+        'citizen.pool.view.own',
+        'employment.view',
+        'employment.apply',
+        'employment.form_v.submit',
+      ],
+    },
+
     // ── 4 Unique Unit Roles ─────────────────────────────────────────────────
     'Land Clerk': {
       displayName: 'Land Clerk / Revenue Inspector',
@@ -186,6 +235,18 @@ export async function seedRole(db: PrismaClient) {
         'form_xxii.sign.area_gm',
       ],
     },
+    'Area Finance Manager': {
+      displayName: 'Area Finance Manager (AFM)',
+      description: 'Area head of Finance; reviews and approves disbursement orders, reconciles RTGS scrolls, manages annuity schedules and ledger',
+      permissions: [
+        ...baseViewPerms,
+        'payroll.view', 'payroll.approve',
+        'disbursement.view', 'disbursement.create', 'disbursement.approve_finance', 'disbursement.execute',
+        'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+        'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
+        'file.workspace.upload',
+      ],
+    },
 
     // ── 5 Unique HQ Roles ───────────────────────────────────────────────────
     'Land Officer LRE': {
@@ -210,6 +271,9 @@ export async function seedRole(db: PrismaClient) {
         ...baseViewPerms,
         'payroll.create', 'payroll.approve',
         'acquisition.approve', 'proposal.approve',
+        'disbursement.view', 'disbursement.create', 'disbursement.approve_finance', 'disbursement.execute',
+        'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+        'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
         'file.workspace.upload',
       ],
     },

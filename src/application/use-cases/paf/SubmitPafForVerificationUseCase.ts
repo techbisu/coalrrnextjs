@@ -32,11 +32,7 @@ export class SubmitPafForVerificationUseCase
     if (!detail) return Fail('paf.not_found')
 
     // Reconstitute domain entity
-    const family = PafFamily.reconstitute({
-      ...detail,
-      
-      
-    })
+    const family = PafFamily.reconstitute({ ...detail })
 
     // Domain guard
     const submitResult = family.submitForVerification(request.actor_user_id)
@@ -52,6 +48,7 @@ export class SubmitPafForVerificationUseCase
 
     // Workflow transition
     await pafWorkflowService.submitForVerification(request.paf_id, request.actor_user_id)
+    await pafWorkflowService.onPhaseTransitioned(request.paf_id)
 
     return Ok({ new_state: 'FIELDSURVEY' })
   }

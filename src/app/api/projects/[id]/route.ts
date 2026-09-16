@@ -51,11 +51,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     })
 
     if (result.isFailure) {
-      if ((result.error as any) instanceof NotFoundException || String(result.error).includes('not found')) return notFound(String(result.error))
-      if ((result.error as any) instanceof ProjectAlreadyLockedException) return badRequest(String(result.error))
-      if ((result.error as any) instanceof ValidationException) {
+      const err: any = result.error
+      const errCode = err?.code
+      const errMessage = typeof err === 'string' ? err : (err?.message ?? String(err))
+      if (err instanceof NotFoundException || errCode === 'NOT_FOUND' || errMessage.includes('not found')) return notFound(errMessage)
+      if (err instanceof ProjectAlreadyLockedException || errCode === 'PROJECT_ALREADY_LOCKED' || errMessage.includes('locked')) return badRequest(errMessage)
+      if (err instanceof ValidationException) {
         return NextResponse.json(
-          { error: String(result.error), details: (result.error as any) },
+          { error: errMessage, details: err },
           { status: 400 }
         )
       }

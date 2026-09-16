@@ -61,6 +61,7 @@ export class VerifyPafUseCase implements IUseCase<VerifyPafRequest, { new_state:
     if (updateResult.isFailure) return Fail(updateResult.error)
 
     await pafWorkflowService.verifyPaf(request.paf_id, request.actor_user_id)
+    await pafWorkflowService.onPhaseTransitioned(request.paf_id)
 
     return Ok({ new_state: 'VERIFICATION' })
   }

@@ -19,9 +19,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { MasterLookup } from '@/shared/components/coalrr/MasterLookup'
-import { Plus, Trash2, Home, TreePine, Wheat, Droplets, Box } from 'lucide-react'
+import { Plus, Trash2, Home, TreePine, Wheat, Droplets, Box, MapPin, Ruler } from 'lucide-react'
 import { toast } from 'sonner'
-import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS } from '@/core/config/paf.config'
+import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS, PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
+import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 
 
 export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => void }) {
@@ -53,7 +54,7 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
         })
         .then((data) => {
           if (!data) return
-          const payload = data.data || data
+          const payload = data?.data || data
           if (payload && payload.assets) {
             form.reset({
               assets: payload.assets.map((a: any) => ({
@@ -96,7 +97,11 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
       schedule_id: null,
       mouza_lgd: null,
       plot_no: '',
-    })
+      ...(assetClass === 'STRUCTURE' ? {
+        dimensions: { length_ft: undefined, width_ft: undefined },
+        geometry: { lat: undefined, lng: undefined },
+      } : {}),
+    } as any)
   }
 
   const renderAssetFields = (assetClass: string) => {
@@ -209,6 +214,134 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
                       </FormItem>
                     )}
                   />
+
+                  {/* STRUCTURE: Dimensions (length_ft, width_ft) & GPS Coordinates (lat, lng) */}
+                  {assetClass === 'STRUCTURE' && (
+                    <>
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name={`assets.${index}.dimensions.length_ft`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1">
+                                <Ruler className="w-3.5 h-3.5 text-primary" />
+                                {t('fields.length_ft', { defaultMessage: 'Length (ft)' })}
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  step="0.1"
+                                  placeholder="e.g. 25"
+                                  value={field.value ?? ''}
+                                  onChange={(e) => {
+                                    const len = e.target.value ? parseFloat(e.target.value) : null
+                                    field.onChange(len)
+                                    const width = form.getValues(`assets.${index}.dimensions.width_ft` as any)
+                                    if (len && width) {
+                                      form.setValue(`assets.${index}.dimensions.plinth_area_sqft` as any, Math.round(len * width * 100) / 100)
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage className="min-h-[1.25rem] text-xs" />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name={`assets.${index}.dimensions.width_ft`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1">
+                                <Ruler className="w-3.5 h-3.5 text-primary" />
+                                {t('fields.width_ft', { defaultMessage: 'Width (ft)' })}
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  step="0.1"
+                                  placeholder="e.g. 20"
+                                  value={field.value ?? ''}
+                                  onChange={(e) => {
+                                    const width = e.target.value ? parseFloat(e.target.value) : null
+                                    field.onChange(width)
+                                    const len = form.getValues(`assets.${index}.dimensions.length_ft` as any)
+                                    if (len && width) {
+                                      form.setValue(`assets.${index}.dimensions.plinth_area_sqft` as any, Math.round(len * width * 100) / 100)
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage className="min-h-[1.25rem] text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name={`assets.${index}.geometry.lat`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 text-primary" />
+                                {t('fields.latitude', { defaultMessage: 'Latitude (°N)' })}
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  step="0.000001"
+                                  placeholder="e.g. 23.7957"
+                                  value={field.value ?? ''}
+                                  onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                                />
+                              </FormControl>
+                              <FormMessage className="min-h-[1.25rem] text-xs" />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name={`assets.${index}.geometry.lng`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 text-primary" />
+                                {t('fields.longitude', { defaultMessage: 'Longitude (°E)' })}
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  step="0.000001"
+                                  placeholder="e.g. 86.4304"
+                                  value={field.value ?? ''}
+                                  onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                                />
+                              </FormControl>
+                              <FormMessage className="min-h-[1.25rem] text-xs" />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2 pt-2 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-medium text-foreground">{t('fields.structure_photos', { defaultMessage: 'Structure Photos' })}</p>
+                          <p className="text-[11px] text-muted-foreground">{t('fields.structure_photos_desc', { defaultMessage: 'Attach geo-tagged photos of the structure' })}</p>
+                        </div>
+                        <EntityFileManagerTrigger
+                          entityType={PAF_FILE_ENTITY_TYPES.ASSET}
+                          entityId={field.asset_id || `draft-asset-${index}`}
+                          label={t('fields.upload_structure_photos', { defaultMessage: 'Upload Structure Photos' })}
+                          size="sm"
+                        />
+                      </div>
+                    </>
+                  )}
 
                   <FormField
                     control={form.control}

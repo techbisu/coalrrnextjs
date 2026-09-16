@@ -18,14 +18,40 @@ export class ProposalState {
     return new ProposalState(val);
   }
 
-  canBeEdited(): boolean { return true; }
-  canBeSubmitted(): boolean { return true; }
-  canBeApproved(): boolean { return true; }
-  canBeRejected(): boolean { return true; }
-  canBeCancelled(): boolean { return true; }
-  canUpdateChecklist(): boolean { return true; }
-  canAddPlots(): boolean { return true; }
-  canRemovePlots(): boolean { return true; }
+  /** Editable only while drafting (or awaiting board decision after a limit breach) */
+  canBeEdited(): boolean {
+    return this.value === 'Drafting' || this.value === 'LimitBreached';
+  }
+
+  /** Submission is a one-way transition out of Drafting */
+  canBeSubmitted(): boolean {
+    return this.value === 'Drafting';
+  }
+
+  canBeApproved(): boolean {
+    return this.value === 'AreaVetting' || this.value === 'HqParallelVetting' || this.value === 'BoardApproved';
+  }
+
+  canBeRejected(): boolean {
+    return this.value === 'AreaVetting' || this.value === 'HqParallelVetting' || this.value === 'CrossCollieryVerification';
+  }
+
+  canBeCancelled(): boolean {
+    return this.value === 'Drafting' || this.value === 'UnitSubmitted' || this.value === 'AreaVetting';
+  }
+
+  /** Checklist and plot mutations freeze once the proposal leaves Drafting */
+  canUpdateChecklist(): boolean {
+    return this.value === 'Drafting' || this.value === 'LimitBreached';
+  }
+
+  canAddPlots(): boolean {
+    return this.value === 'Drafting' || this.value === 'LimitBreached';
+  }
+
+  canRemovePlots(): boolean {
+    return this.value === 'Drafting' || this.value === 'LimitBreached';
+  }
   isApproved(): boolean { return this.value === 'Approved'; }
   isLimitBreached(): boolean { return this.value === 'LimitBreached'; }
   isDrafting(): boolean { return this.value === 'Drafting'; }

@@ -100,7 +100,9 @@ async function fetchProjects(): Promise<ProjectData[]> {
   })
   if (!r.ok) throw new Error('Failed to load projects')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  return []
 }
 
 async function fetchProposals(): Promise<any[]> {
@@ -110,7 +112,10 @@ async function fetchProposals(): Promise<any[]> {
   })
   if (!r.ok) throw new Error('Failed to load proposals')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  if (json && Array.isArray(json.proposals)) return json.proposals
+  return []
 }
 
 // ─── Project form payload (shared by create + edit) ────────────────────────

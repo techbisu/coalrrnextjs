@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { MASTER_REGISTRY } from '@/core/config/master.config'
+import { getCurrentUser } from '@/lib/auth'
+import { unauthorized } from '@/app/api/_lib'
 
 /**
  * Master data lookup API.
@@ -13,6 +15,9 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ table: string }> }
 ) {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+
   try {
     const { table } = await params
     const { searchParams } = new URL(req.url)
