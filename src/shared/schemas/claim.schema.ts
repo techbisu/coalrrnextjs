@@ -75,27 +75,8 @@ export const submitClaimSchema = z.object({
   monetary_opt_reason: z.string().optional(),
   dispute_doc_id: z.string().optional(),
   dispute_doc_type: z.string().optional(),
-}).refine(
-  (data) => {
-    if (!Array.isArray(data.plot_entries) || data.plot_entries.length <= 1) return true
-    const mouzaMap = new Map<string, string>()
-    for (const plot of data.plot_entries) {
-      const mouzaKey = (plot.mouza_lgd || plot.mouza_name || '').trim()
-      const khatian = (plot.khatian_no || '').trim()
-      if (mouzaKey && khatian) {
-        if (mouzaMap.has(mouzaKey) && mouzaMap.get(mouzaKey) !== khatian) {
-          return false
-        }
-        mouzaMap.set(mouzaKey, khatian)
-      }
-    }
-    return true
-  },
-  {
-    message: 'Plots belonging to the same Mouza must share the same Khatian Number.',
-    path: ['plot_entries'],
-  }
-)
+})
 
 export type SubmitClaimInput = z.infer<typeof submitClaimSchema>
 export type PlotEntryInput = z.infer<typeof plotEntrySchema>
+

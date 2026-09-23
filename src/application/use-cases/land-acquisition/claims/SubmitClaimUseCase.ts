@@ -120,19 +120,6 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return Fail('At least one plot entry is required for claim submission')
       }
 
-      // Check that all plots in the same Mouza have identical Khatian Number
-      const mouzaKhatianMap = new Map<string, string>()
-      for (const entry of plotEntries) {
-        const mouzaKey = (entry.mouza_lgd || entry.mouza_name || '').trim()
-        const khatian = (entry.khatian_no || '').trim()
-        if (mouzaKey && khatian) {
-          if (mouzaKhatianMap.has(mouzaKey) && mouzaKhatianMap.get(mouzaKey) !== khatian) {
-            return Fail(`Plots belonging to the same Mouza (${mouzaKey}) must share the same Khatian Number.`)
-          }
-          mouzaKhatianMap.set(mouzaKey, khatian)
-        }
-      }
-
       // Calculate total claim share acres across all plot entries
       const totalClaimShare = plotEntries.reduce((sum, p) => sum + (Number(p.own_share_acres) || 0), 0)
       const form_v_eligible = totalClaimShare >= 2.0
