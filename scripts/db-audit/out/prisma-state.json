@@ -1,7 +1,7 @@
 {
-  "extracted_at": "2026-09-16T06:21:18.511Z",
+  "extracted_at": "2026-09-23T10:44:19.583Z",
   "schema_file": "D:\\coalrrnextjs\\prisma\\schema.prisma",
-  "schema_file_mtime": "2026-09-15T11:52:26.618Z",
+  "schema_file_mtime": "2026-09-23T10:41:20.455Z",
   "datasource_schemas": [
     "acquisition",
     "audit",
@@ -17,7 +17,7 @@
     "public",
     "rnr"
   ],
-  "model_count": 138,
+  "model_count": 140,
   "models": [
     {
       "name": "acqu_mode",
@@ -1784,10 +1784,10 @@
           "default": "false"
         },
         {
-          "name": "gis_boundary_id",
+          "name": "gis_plot_id",
           "type": "BigInt",
           "optional": true,
-          "column": "gis_boundary_id",
+          "column": "gis_plot_id",
           "is_id": false,
           "default": null
         },
@@ -1804,6 +1804,14 @@
           "type": "acq_proposal[]",
           "optional": false,
           "column": "acq_proposal",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "application",
+          "type": "application[]",
+          "optional": false,
+          "column": "application",
           "is_id": false,
           "default": null
         },
@@ -1866,7 +1874,7 @@
         {
           "name": null,
           "fields": [
-            "gis_boundary_id"
+            "gis_plot_id"
           ],
           "references": [
             "gis_plot_id"
@@ -2574,10 +2582,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "auth_session_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "auth_session_id",
           "is_id": true,
           "default": null
         },
@@ -2638,6 +2646,14 @@
           "default": null
         },
         {
+          "name": "last_activity_at",
+          "type": "DateTime",
+          "optional": false,
+          "column": "last_activity_at",
+          "is_id": false,
+          "default": "now("
+        },
+        {
           "name": "user",
           "type": "user",
           "optional": false,
@@ -2653,7 +2669,7 @@
             "user_id"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": "Cascade",
           "on_update": "NoAction",
@@ -3231,7 +3247,8 @@
       ],
       "indexes": [
         "@@index([project_id], map: \"idx_compensation_payroll_project\")",
-        "@@index([state], map: \"idx_compensation_payroll_state\")"
+        "@@index([state], map: \"idx_compensation_payroll_state\")",
+        "@@index([proposal_id], map: \"idx_compensation_payroll_proposal\", where: raw(\"(proposal_id IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -3668,10 +3685,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "document_instance_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "document_instance_id",
           "is_id": true,
           "default": null
         },
@@ -4270,135 +4287,6 @@
       "uniques": []
     },
     {
-      "name": "employment_application",
-      "table": "employment_application",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "application_code",
-          "type": "String",
-          "optional": false,
-          "column": "application_code",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "project_id",
-          "type": "String",
-          "optional": false,
-          "column": "project_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "nominee_pool_id",
-          "type": "String",
-          "optional": false,
-          "column": "nominee_pool_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "form_ix_balance_acres",
-          "type": "Decimal",
-          "optional": false,
-          "column": "form_ix_balance_acres",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "form_x_balance_jobs",
-          "type": "Int",
-          "optional": false,
-          "column": "form_x_balance_jobs",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "state",
-          "type": "String",
-          "optional": false,
-          "column": "state",
-          "is_id": false,
-          "default": "\"Drafting\""
-        },
-        {
-          "name": "exception_flags",
-          "type": "String",
-          "optional": true,
-          "column": "exception_flags",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "nominee_pool",
-          "type": "nominee_pool",
-          "optional": false,
-          "column": "nominee_pool",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [
-        {
-          "name": null,
-          "fields": [
-            "nominee_pool_id"
-          ],
-          "references": [
-            "id"
-          ],
-          "on_delete": null,
-          "on_update": null,
-          "fk_map": null,
-          "owner_model": "employment_application",
-          "target_model": "nominee_pool"
-        }
-      ],
-      "indexes": [],
-      "uniques": []
-    },
-    {
       "name": "event_registry",
       "table": "event_registry",
       "schema": "public",
@@ -4486,10 +4374,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "file_attachment_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "file_attachment_id",
           "is_id": true,
           "default": null
         },
@@ -4581,7 +4469,7 @@
             "file_id"
           ],
           "references": [
-            "id"
+            "file_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -4590,7 +4478,9 @@
           "target_model": "file_record"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "@@index([entity_type, entity_id], map: \"idx_file_attachment_entity\")"
+      ],
       "uniques": [
         "@@unique([file_id, entity_type, entity_id])"
       ]
@@ -4601,10 +4491,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "file_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "file_id",
           "is_id": true,
           "default": null
         },
@@ -4707,10 +4597,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "file_version_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "file_version_id",
           "is_id": true,
           "default": null
         },
@@ -4834,7 +4724,7 @@
             "file_id"
           ],
           "references": [
-            "id"
+            "file_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -4990,6 +4880,14 @@
           "default": null
         },
         {
+          "name": "nominee_pool_contribution",
+          "type": "employment_nominee_pool_contribution[]",
+          "optional": false,
+          "column": "nominee_pool_contribution",
+          "is_id": false,
+          "default": null
+        },
+        {
           "name": "compensation_payroll_line",
           "type": "compensation_payroll_line[]",
           "optional": false,
@@ -4998,10 +4896,10 @@
           "default": null
         },
         {
-          "name": "nominee_pool_contribution",
-          "type": "nominee_pool_contribution[]",
+          "name": "nominee_pool_contribution_legacy",
+          "type": "nominee_pool_contribution_legacy[]",
           "optional": false,
-          "column": "nominee_pool_contribution",
+          "column": "nominee_pool_contribution_legacy",
           "is_id": false,
           "default": null
         }
@@ -5132,10 +5030,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "language_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "language_id",
           "is_id": true,
           "default": null
         },
@@ -5325,7 +5223,7 @@
             "permission_id"
           ],
           "references": [
-            "id"
+            "permission_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -5416,7 +5314,7 @@
             "role_id"
           ],
           "references": [
-            "id"
+            "role_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -5429,225 +5327,6 @@
         "@@index([model_type, model_id])"
       ],
       "uniques": []
-    },
-    {
-      "name": "nominee_pool",
-      "table": "nominee_pool",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "nominee_aadhaar_hash",
-          "type": "String",
-          "optional": false,
-          "column": "nominee_aadhaar_hash",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "nominee_name",
-          "type": "String",
-          "optional": false,
-          "column": "nominee_name",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "pooled_acreage",
-          "type": "Decimal",
-          "optional": false,
-          "column": "pooled_acreage",
-          "is_id": false,
-          "default": "0.0000"
-        },
-        {
-          "name": "apply_button_unlocked",
-          "type": "Boolean",
-          "optional": false,
-          "column": "apply_button_unlocked",
-          "is_id": false,
-          "default": "false"
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "employment_application",
-          "type": "employment_application[]",
-          "optional": false,
-          "column": "employment_application",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "nominee_pool_contribution",
-          "type": "nominee_pool_contribution[]",
-          "optional": false,
-          "column": "nominee_pool_contribution",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [],
-      "indexes": [],
-      "uniques": []
-    },
-    {
-      "name": "nominee_pool_contribution",
-      "table": "nominee_pool_contribution",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "pool_id",
-          "type": "String",
-          "optional": false,
-          "column": "pool_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "form_i_claim_id",
-          "type": "String",
-          "optional": false,
-          "column": "form_i_claim_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "share_acres",
-          "type": "Decimal",
-          "optional": false,
-          "column": "share_acres",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "form_i_claim",
-          "type": "form_i_claim",
-          "optional": false,
-          "column": "form_i_claim",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "nominee_pool",
-          "type": "nominee_pool",
-          "optional": false,
-          "column": "nominee_pool",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [
-        {
-          "name": null,
-          "fields": [
-            "form_i_claim_id"
-          ],
-          "references": [
-            "id"
-          ],
-          "on_delete": null,
-          "on_update": null,
-          "fk_map": null,
-          "owner_model": "nominee_pool_contribution",
-          "target_model": "form_i_claim"
-        },
-        {
-          "name": null,
-          "fields": [
-            "pool_id"
-          ],
-          "references": [
-            "id"
-          ],
-          "on_delete": null,
-          "on_update": null,
-          "fk_map": null,
-          "owner_model": "nominee_pool_contribution",
-          "target_model": "nominee_pool"
-        }
-      ],
-      "indexes": [],
-      "uniques": [
-        "@@unique([pool_id, form_i_claim_id])"
-      ]
     },
     {
       "name": "notification_log",
@@ -6134,10 +5813,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "permission_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "permission_id",
           "is_id": true,
           "default": null
         },
@@ -6250,10 +5929,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "role_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "role_id",
           "is_id": true,
           "default": null
         },
@@ -6429,7 +6108,7 @@
             "permission_id"
           ],
           "references": [
-            "id"
+            "permission_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -6443,7 +6122,7 @@
             "role_id"
           ],
           "references": [
-            "id"
+            "role_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -6671,10 +6350,10 @@
           "default": "true"
         },
         {
-          "name": "id",
+          "name": "user_id",
           "type": "Int",
           "optional": false,
-          "column": "id",
+          "column": "user_id",
           "is_id": true,
           "default": "autoincrement("
         },
@@ -7188,7 +6867,7 @@
             "user_id"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": null,
           "on_update": "NoAction",
@@ -7199,7 +6878,8 @@
       ],
       "indexes": [
         "@@index([area_cd])",
-        "@@index([mine_cd])"
+        "@@index([mine_cd])",
+        "@@index([user_id], map: \"idx_user_org_scope_user_id\")"
       ],
       "uniques": []
     },
@@ -7328,7 +7008,7 @@
             "user_id"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -7337,7 +7017,9 @@
           "target_model": "user"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "@@index([contact_value, purpose, expires_at], map: \"idx_otp_session_lookup\")"
+      ],
       "uniques": []
     },
     {
@@ -7346,10 +7028,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "translation_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "translation_id",
           "is_id": true,
           "default": null
         },
@@ -7433,7 +7115,7 @@
             "language_id"
           ],
           "references": [
-            "id"
+            "language_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -7549,7 +7231,10 @@
           "target_model": "application_log"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "@@index([action_by, table_name], map: \"idx_activity_log_action_by\")",
+        "@@index([entry_ts(sort: Desc)], map: \"idx_activity_log_entry_ts\")"
+      ],
       "uniques": []
     },
     {
@@ -7711,7 +7396,7 @@
             "user_id"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": "Cascade",
           "on_update": null,
@@ -7925,10 +7610,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "checklist_submission_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "checklist_submission_id",
           "is_id": true,
           "default": null
         },
@@ -8013,10 +7698,10 @@
           "default": null
         },
         {
-          "name": "requirement_id",
+          "name": "chk_id",
           "type": "String",
           "optional": false,
-          "column": "requirement_id",
+          "column": "chk_id",
           "is_id": false,
           "default": null
         },
@@ -8033,7 +7718,7 @@
         {
           "name": null,
           "fields": [
-            "requirement_id"
+            "chk_id"
           ],
           "references": [
             "chk_id"
@@ -8049,7 +7734,7 @@
         "@@index([checkable_type, checkable_id], map: \"idx_checklist_submission_entity\")"
       ],
       "uniques": [
-        "@@unique([requirement_id, checkable_type, checkable_id], map: \"uq_checklist_submission_entity_rule\")"
+        "@@unique([chk_id, checkable_type, checkable_id], map: \"uq_checklist_submission_entity_rule\")"
       ]
     },
     {
@@ -8709,6 +8394,14 @@
           "default": null
         },
         {
+          "name": "mutation",
+          "type": "mutation[]",
+          "optional": false,
+          "column": "mutation",
+          "is_id": false,
+          "default": null
+        },
+        {
           "name": "record",
           "type": "record[]",
           "optional": false,
@@ -8792,7 +8485,11 @@
         }
       ],
       "indexes": [
-        "@@index([acq_mode_id, current_stage_cd, overall_status], map: \"idx_acq_proposal_mode_stage\")"
+        "@@index([acq_mode_id, current_stage_cd, overall_status], map: \"idx_acq_proposal_mode_stage\")",
+        "@@index([area_cd, mine_cd], map: \"idx_acq_proposal_area_mine\")",
+        "@@index([proj_cd], map: \"idx_acq_proposal_proj\", where: raw(\"(del_ts IS NULL)",
+        "@@index([proj_cd], map: \"idx_acq_proposal_proj_cd\")",
+        "@@index([current_stage_cd], map: \"idx_acq_proposal_stage\", where: raw(\"(del_ts IS NULL)"
       ],
       "uniques": []
     },
@@ -9058,14 +8755,6 @@
           "default": null
         },
         {
-          "name": "annexure_result",
-          "type": "String",
-          "optional": true,
-          "column": "annexure_result",
-          "is_id": false,
-          "default": null
-        },
-        {
           "name": "annexure_b_exhausted_area",
           "type": "Decimal",
           "optional": true,
@@ -9112,6 +8801,30 @@
           "column": "annexure_verified_ts",
           "is_id": false,
           "default": null
+        },
+        {
+          "name": "previously_purchased_area",
+          "type": "Decimal",
+          "optional": false,
+          "column": "previously_purchased_area",
+          "is_id": false,
+          "default": "0"
+        },
+        {
+          "name": "available_area",
+          "type": "Decimal",
+          "optional": true,
+          "column": "available_area",
+          "is_id": false,
+          "default": "dbgenerated(\"(total_ror_area - previously_purchased_area"
+        },
+        {
+          "name": "annexure_state",
+          "type": "String",
+          "optional": true,
+          "column": "annexure_state",
+          "is_id": false,
+          "default": "dbgenerated(\"\\nCASE\\n    WHEN (previously_purchased_area = (0"
         },
         {
           "name": "mouza",
@@ -9190,7 +8903,14 @@
           "target_model": "land_plot"
         }
       ],
-      "indexes": [],
+      "indexes": [
+        "@@index([district_lgd], map: \"idx_plot_schedule_district\", where: raw(\"(del_ts IS NULL)",
+        "@@index([mouza_lgd], map: \"idx_plot_schedule_mouza\", where: raw(\"(del_ts IS NULL)",
+        "@@index([poss_status], map: \"idx_plot_schedule_poss_status\", where: raw(\"(del_ts IS NULL)",
+        "@@index([proposal_id], map: \"idx_plot_schedule_proposal\", where: raw(\"(del_ts IS NULL)",
+        "@@index([state_lgd], map: \"idx_plot_schedule_state\", where: raw(\"(del_ts IS NULL)",
+        "@@index([acq_status], map: \"idx_plot_schedule_status\")"
+      ],
       "uniques": [
         "@@unique([proposal_id, plot_no], map: \"plot_schedule_uq\")"
       ]
@@ -9529,7 +9249,10 @@
         }
       ],
       "relations": [],
-      "indexes": [],
+      "indexes": [
+        "@@index([created_at], map: \"idx_outbox_events_pending\", where: raw(\"((status)",
+        "@@index([status, created_at], map: \"idx_outbox_events_status\", where: raw(\"((status)"
+      ],
       "uniques": []
     },
     {
@@ -9816,7 +9539,8 @@
       ],
       "relations": [],
       "indexes": [
-        "@@index([entity_type, entity_id], map: \"idx_deadline_entity\")"
+        "@@index([entity_type, entity_id], map: \"idx_deadline_entity\")",
+        "@@index([due_date], map: \"idx_deadline_due\", where: raw(\"(closed_at IS NULL)"
       ],
       "uniques": []
     },
@@ -10197,7 +9921,7 @@
             "user_id"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": null,
           "on_update": "NoAction",
@@ -10672,6 +10396,30 @@
           "type": "BigInt",
           "optional": true,
           "column": "annexure_verified_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "previously_purchased_area",
+          "type": "Decimal",
+          "optional": true,
+          "column": "previously_purchased_area",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "available_area",
+          "type": "Decimal",
+          "optional": true,
+          "column": "available_area",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "annexure_state",
+          "type": "String",
+          "optional": true,
+          "column": "annexure_state",
           "is_id": false,
           "default": null
         }
@@ -11507,10 +11255,10 @@
       "schema": "public",
       "fields": [
         {
-          "name": "id",
+          "name": "workflow_task_id",
           "type": "String",
           "optional": false,
-          "column": "id",
+          "column": "workflow_task_id",
           "is_id": true,
           "default": "dbgenerated(\"gen_random_uuid("
         },
@@ -12173,7 +11921,7 @@
             "completed_by"
           ],
           "references": [
-            "id"
+            "user_id"
           ],
           "on_delete": "NoAction",
           "on_update": "NoAction",
@@ -12500,14 +12248,6 @@
           "column": "other_paf_asset",
           "is_id": false,
           "default": null
-        },
-        {
-          "name": "rnr_asset_payroll_line_legacy",
-          "type": "rnr_asset_payroll_line_legacy[]",
-          "optional": false,
-          "column": "rnr_asset_payroll_line_legacy",
-          "is_id": false,
-          "default": null
         }
       ],
       "relations": [
@@ -12551,7 +12291,8 @@
         }
       ],
       "indexes": [
-        "@@index([paf_id], map: \"idx_paf_asset_family\")"
+        "@@index([paf_id], map: \"idx_paf_asset_family\")",
+        "@@index([freeze_status], map: \"idx_paf_asset_flagged\", where: raw(\"(freeze_status = 'FLAGGED'::text)"
       ],
       "uniques": []
     },
@@ -12901,7 +12642,9 @@
         "@@index([proposal_id], map: \"idx_paf_proposal\")",
         "@@index([owner_id], map: \"idx_paf_family_owner_id\")"
       ],
-      "uniques": []
+      "uniques": [
+        "@@unique([proposal_id, pan_hash], map: \"uq_paf_pan_per_proposal\", where: raw(\"(superseded_by IS NULL)"
+      ]
     },
     {
       "name": "paf_family_member",
@@ -13919,6 +13662,14 @@
           "default": null
         },
         {
+          "name": "khatian",
+          "type": "khatian[]",
+          "optional": false,
+          "column": "khatian",
+          "is_id": false,
+          "default": null
+        },
+        {
           "name": "plot_gis_mapping",
           "type": "plot_gis_mapping[]",
           "optional": false,
@@ -14193,7 +13944,8 @@
         }
       ],
       "indexes": [
-        "@@index([gis_plot_id], map: \"idx_pps_gis\")"
+        "@@index([gis_plot_id], map: \"idx_pps_gis\")",
+        "@@index([plot_id], map: \"idx_pps_plot\", where: raw(\"(plot_id IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -14363,7 +14115,8 @@
       ],
       "relations": [],
       "indexes": [
-        "@@index([user_id], map: \"idx_md_user\")"
+        "@@index([user_id], map: \"idx_md_user\")",
+        "@@index([status], map: \"idx_md_active\", where: raw(\"((status)"
       ],
       "uniques": []
     },
@@ -14727,7 +14480,10 @@
       ],
       "indexes": [
         "@@index([proposal_id], map: \"idx_pr_proposal\")",
-        "@@index([status], map: \"idx_pr_status\")"
+        "@@index([status], map: \"idx_pr_status\")",
+        "@@index([proposal_id, status], map: \"idx_pr_active\", where: raw(\"(superseded_by IS NULL)",
+        "@@index([claim_id], map: \"idx_pr_claim\", where: raw(\"(claim_id IS NOT NULL)",
+        "@@index([locked_ts], map: \"idx_pr_locked\", where: raw(\"((status)"
       ],
       "uniques": []
     },
@@ -14850,7 +14606,8 @@
         }
       ],
       "indexes": [
-        "@@index([device_id], map: \"idx_so_device\")"
+        "@@index([device_id], map: \"idx_so_device\")",
+        "@@index([server_status], map: \"idx_so_pending\", where: raw(\"((server_status)"
       ],
       "uniques": []
     },
@@ -14968,271 +14725,6 @@
         "@@index([asset_type_id, effective_from], map: \"idx_sor_asset_type\")",
         "@@index([rate_code, effective_from], map: \"idx_sor_rate_code\")"
       ],
-      "uniques": []
-    },
-    {
-      "name": "rnr_asset_payroll_legacy",
-      "table": "rnr_asset_payroll_legacy",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "project_id",
-          "type": "String",
-          "optional": false,
-          "column": "project_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "payroll_code",
-          "type": "String",
-          "optional": false,
-          "column": "payroll_code",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "state",
-          "type": "String",
-          "optional": false,
-          "column": "state",
-          "is_id": false,
-          "default": "\"Drafting\""
-        },
-        {
-          "name": "total_value",
-          "type": "Decimal",
-          "optional": false,
-          "column": "total_value",
-          "is_id": false,
-          "default": "0.00"
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "rnr_asset_payroll_line_legacy",
-          "type": "rnr_asset_payroll_line_legacy[]",
-          "optional": false,
-          "column": "rnr_asset_payroll_line_legacy",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [],
-      "indexes": [],
-      "uniques": []
-    },
-    {
-      "name": "rnr_asset_payroll_line_legacy",
-      "table": "rnr_asset_payroll_line_legacy",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "payroll_id",
-          "type": "String",
-          "optional": false,
-          "column": "payroll_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "beneficiary_name",
-          "type": "String",
-          "optional": false,
-          "column": "beneficiary_name",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entitlement_type",
-          "type": "String",
-          "optional": false,
-          "column": "entitlement_type",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "valuation_amount",
-          "type": "Decimal",
-          "optional": false,
-          "column": "valuation_amount",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "pwd_rate_reference",
-          "type": "String",
-          "optional": true,
-          "column": "pwd_rate_reference",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "formula_snapshot",
-          "type": "String",
-          "optional": false,
-          "column": "formula_snapshot",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "paf_asset_id",
-          "type": "String",
-          "optional": true,
-          "column": "paf_asset_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "quantity",
-          "type": "Decimal",
-          "optional": true,
-          "column": "quantity",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "unit",
-          "type": "String",
-          "optional": true,
-          "column": "unit",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "rate_snapshot",
-          "type": "Json",
-          "optional": true,
-          "column": "rate_snapshot",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "paf_asset",
-          "type": "paf_asset",
-          "optional": true,
-          "column": "paf_asset",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "rnr_asset_payroll_legacy",
-          "type": "rnr_asset_payroll_legacy",
-          "optional": false,
-          "column": "rnr_asset_payroll_legacy",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [
-        {
-          "name": "rnr_asset_payroll_line_paf_asset_id_fkey",
-          "fields": [
-            "paf_asset_id"
-          ],
-          "references": [
-            "asset_id"
-          ],
-          "on_delete": "NoAction",
-          "on_update": "NoAction",
-          "fk_map": "rnr_asset_payroll_line_paf_asset_id_fkey",
-          "owner_model": "rnr_asset_payroll_line_legacy",
-          "target_model": "paf_asset"
-        },
-        {
-          "name": "rnr_asset_payroll_line_payroll_id_fkey",
-          "fields": [
-            "payroll_id"
-          ],
-          "references": [
-            "id"
-          ],
-          "on_delete": null,
-          "on_update": null,
-          "fk_map": "rnr_asset_payroll_line_payroll_id_fkey",
-          "owner_model": "rnr_asset_payroll_line_legacy",
-          "target_model": "rnr_asset_payroll_legacy"
-        }
-      ],
-      "indexes": [],
       "uniques": []
     },
     {
@@ -15435,7 +14927,8 @@
       ],
       "indexes": [
         "@@index([project_id], map: \"idx_rp_project\")",
-        "@@index([state], map: \"idx_rp_state\")"
+        "@@index([state], map: \"idx_rp_state\")",
+        "@@index([proposal_id], map: \"idx_rp_proposal\", where: raw(\"(proposal_id IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -15688,7 +15181,10 @@
       "indexes": [
         "@@index([payroll_id, line_kind], map: \"idx_rnl_kind\")",
         "@@index([paf_id], map: \"idx_rnl_paf\")",
-        "@@index([payroll_id], map: \"idx_rnl_payroll\")"
+        "@@index([payroll_id], map: \"idx_rnl_payroll\")",
+        "@@index([paf_asset_id], map: \"idx_rnl_asset\", where: raw(\"(paf_asset_id IS NOT NULL)",
+        "@@index([owner_id], map: \"idx_rnl_owner\", where: raw(\"(owner_id IS NOT NULL)",
+        "@@index([payee_pan_hash], map: \"idx_rnl_pan\", where: raw(\"(payee_pan_hash IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -15859,144 +15355,6 @@
       "uniques": []
     },
     {
-      "name": "form_d_ledger_entry_legacy",
-      "table": "form_d_ledger_entry_legacy",
-      "schema": "public",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String",
-          "optional": false,
-          "column": "id",
-          "is_id": true,
-          "default": null
-        },
-        {
-          "name": "project_id",
-          "type": "String",
-          "optional": false,
-          "column": "project_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "plot_id",
-          "type": "String",
-          "optional": false,
-          "column": "plot_id",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "amount_land",
-          "type": "Decimal",
-          "optional": false,
-          "column": "amount_land",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "amount_rnr",
-          "type": "Decimal",
-          "optional": false,
-          "column": "amount_rnr",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "payee_type",
-          "type": "String",
-          "optional": false,
-          "column": "payee_type",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "payee_name",
-          "type": "String",
-          "optional": false,
-          "column": "payee_name",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "rtgs_utr_reference",
-          "type": "String",
-          "optional": true,
-          "column": "rtgs_utr_reference",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "row_hash",
-          "type": "String",
-          "optional": true,
-          "column": "row_hash",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "previous_hash",
-          "type": "String",
-          "optional": true,
-          "column": "previous_hash",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "paid_at",
-          "type": "DateTime",
-          "optional": false,
-          "column": "paid_at",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "state",
-          "type": "String",
-          "optional": false,
-          "column": "state",
-          "is_id": false,
-          "default": "\"pending\""
-        },
-        {
-          "name": "entry_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "entry_ts",
-          "is_id": false,
-          "default": "now("
-        },
-        {
-          "name": "updt_ts",
-          "type": "DateTime",
-          "optional": false,
-          "column": "updt_ts",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "entry_by",
-          "type": "String",
-          "optional": true,
-          "column": "entry_by",
-          "is_id": false,
-          "default": null
-        },
-        {
-          "name": "updt_by",
-          "type": "String",
-          "optional": true,
-          "column": "updt_by",
-          "is_id": false,
-          "default": null
-        }
-      ],
-      "relations": [],
-      "indexes": [],
-      "uniques": []
-    },
-    {
       "name": "annuity_installment",
       "table": "annuity_installment",
       "schema": "disbursement",
@@ -16097,7 +15455,8 @@
         }
       ],
       "indexes": [
-        "@@index([schedule_id], map: \"idx_ai_schedule\")"
+        "@@index([schedule_id], map: \"idx_ai_schedule\")",
+        "@@index([due_date], map: \"idx_ai_due\", where: raw(\"((status)"
       ],
       "uniques": [
         "@@unique([schedule_id, seq], map: \"uq_ai\")"
@@ -16355,7 +15714,12 @@
       ],
       "relations": [],
       "indexes": [
-        "@@index([proj_cd, delta_type], map: \"idx_el_proj\")"
+        "@@index([proj_cd, delta_type], map: \"idx_el_proj\")",
+        "@@index([form_i_claim_plot_id], map: \"idx_el_claim_plot\", where: raw(\"(form_i_claim_plot_id IS NOT NULL)",
+        "@@index([proj_cd, job_serial_no], map: \"idx_el_job_serial\", where: raw(\"(job_serial_no IS NOT NULL)",
+        "@@index([owner_id], map: \"idx_el_owner\", where: raw(\"(owner_id IS NOT NULL)",
+        "@@index([payee_pan_hash], map: \"idx_el_pan\", where: raw(\"(payee_pan_hash IS NOT NULL)",
+        "@@index([share_reg_id], map: \"idx_el_share\", where: raw(\"(share_reg_id IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -16551,7 +15915,9 @@
       ],
       "indexes": [
         "@@index([paid_at], map: \"idx_fd_paid\")",
-        "@@index([proposal_id], map: \"idx_fd_proposal\")"
+        "@@index([proposal_id], map: \"idx_fd_proposal\")",
+        "@@index([order_id], map: \"idx_fd_order\", where: raw(\"(order_id IS NOT NULL)",
+        "@@index([payee_pan_hash], map: \"idx_fd_pan\", where: raw(\"(payee_pan_hash IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -16857,7 +16223,10 @@
       ],
       "indexes": [
         "@@index([proposal_id], map: \"idx_do_proposal\")",
-        "@@index([status], map: \"idx_do_status\")"
+        "@@index([status], map: \"idx_do_status\")",
+        "@@index([executed_ts], map: \"idx_do_executed\", where: raw(\"((status)",
+        "@@index([owner_id], map: \"idx_do_owner\", where: raw(\"(owner_id IS NOT NULL)",
+        "@@index([payee_pan_hash], map: \"idx_do_payee_pan\", where: raw(\"(payee_pan_hash IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -16997,7 +16366,9 @@
       ],
       "indexes": [
         "@@index([order_id], map: \"idx_dol_order\")",
-        "@@index([payroll_line_id], map: \"idx_dol_payroll_line\")"
+        "@@index([payroll_line_id], map: \"idx_dol_payroll_line\")",
+        "@@index([paf_id], map: \"idx_dol_paf\", where: raw(\"(paf_id IS NOT NULL)",
+        "@@index([share_reg_id], map: \"idx_dol_share\", where: raw(\"(share_reg_id IS NOT NULL)"
       ],
       "uniques": []
     },
@@ -17106,7 +16477,9 @@
         }
       ],
       "relations": [],
-      "indexes": [],
+      "indexes": [
+        "@@index([entity_type, entity_id], map: \"idx_freeze_active\", where: raw(\"((status)"
+      ],
       "uniques": []
     },
     {
@@ -17299,7 +16672,8 @@
       ],
       "indexes": [
         "@@index([entity_type, entity_id], map: \"idx_edx_entity\")",
-        "@@index([exchange_type], map: \"idx_edx_type\")"
+        "@@index([exchange_type], map: \"idx_edx_type\")",
+        "@@index([due_ts], map: \"idx_edx_pending\", where: raw(\"((status)"
       ],
       "uniques": []
     },
@@ -17393,10 +16767,10 @@
           "default": null
         },
         {
-          "name": "project_id",
+          "name": "proj_cd",
           "type": "String",
           "optional": false,
-          "column": "project_id",
+          "column": "proj_cd",
           "is_id": false,
           "default": null
         },
@@ -17513,6 +16887,14 @@
           "default": null
         },
         {
+          "name": "application",
+          "type": "application[]",
+          "optional": false,
+          "column": "application",
+          "is_id": false,
+          "default": null
+        },
+        {
           "name": "project",
           "type": "Project",
           "optional": false,
@@ -17531,26 +16913,26 @@
       ],
       "relations": [
         {
-          "name": null,
+          "name": "nominee_pool_proj_cd_fkey",
           "fields": [
-            "project_id"
+            "proj_cd"
           ],
           "references": [
             "projCd"
           ],
           "on_delete": "NoAction",
           "on_update": "NoAction",
-          "fk_map": null,
+          "fk_map": "nominee_pool_proj_cd_fkey",
           "owner_model": "employment_nominee_pool",
           "target_model": "Project"
         }
       ],
       "indexes": [
         "@@index([nominee_pan_hash], map: \"idx_nominee_pool_pan\")",
-        "@@index([project_id, status], map: \"idx_nominee_pool_proj_status\")"
+        "@@index([proj_cd, status], map: \"idx_nominee_pool_proj_status\")"
       ],
       "uniques": [
-        "@@unique([nominee_pan_hash, project_id], map: \"uq_nominee_pool_pan_project\")"
+        "@@unique([nominee_pan_hash, proj_cd], map: \"uq_nominee_pool_pan_project\")"
       ]
     },
     {
@@ -17621,6 +17003,30 @@
           "column": "entry_ts",
           "is_id": false,
           "default": "dbgenerated(\"(date_part('epoch'::text, now("
+        },
+        {
+          "name": "khatian_share",
+          "type": "khatian_share[]",
+          "optional": false,
+          "column": "khatian_share",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation",
+          "type": "mutation[]",
+          "optional": false,
+          "column": "mutation",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_share",
+          "type": "mutation_share[]",
+          "optional": false,
+          "column": "mutation_share",
+          "is_id": false,
+          "default": null
         },
         {
           "name": "paf_family",
@@ -18017,7 +17423,9 @@
         "@@index([pan_last4], map: \"idx_bank_account_pan_last4\")",
         "@@index([source], map: \"idx_bank_account_source\")"
       ],
-      "uniques": []
+      "uniques": [
+        "@@unique([pan_hash, account_number_mask], map: \"uq_bank_account_pan_mask_active\", where: raw(\"(is_active = true)"
+      ]
     },
     {
       "name": "account",
@@ -18148,7 +17556,9 @@
       "relations": [],
       "indexes": [
         "@@index([pan_hash], map: \"idx_ca_pan\")",
-        "@@index([owner_id], map: \"idx_citizen_account_owner_id\")"
+        "@@index([owner_id], map: \"idx_citizen_account_owner_id\")",
+        "@@index([owner_id], map: \"idx_ca_owner\", where: raw(\"(owner_id IS NOT NULL)",
+        "@@index([status], map: \"idx_ca_status\", where: raw(\"((status)"
       ],
       "uniques": []
     },
@@ -19206,7 +18616,7 @@
           "type": "String",
           "optional": false,
           "column": "share_reg_id",
-          "is_id": false,
+          "is_id": true,
           "default": null
         },
         {
@@ -19516,6 +18926,14 @@
           "default": null
         },
         {
+          "name": "form_i_claim",
+          "type": "form_i_claim",
+          "optional": true,
+          "column": "form_i_claim",
+          "is_id": false,
+          "default": null
+        },
+        {
           "name": "share_register",
           "type": "share_register",
           "optional": false,
@@ -19533,6 +18951,20 @@
         }
       ],
       "relations": [
+        {
+          "name": "fk_contribution_form_i_claim",
+          "fields": [
+            "form_i_claim_id"
+          ],
+          "references": [
+            "id"
+          ],
+          "on_delete": null,
+          "on_update": null,
+          "fk_map": "fk_contribution_form_i_claim",
+          "owner_model": "employment_nominee_pool_contribution",
+          "target_model": "form_i_claim"
+        },
         {
           "name": "fk_contribution_share_reg",
           "fields": [
@@ -19565,7 +18997,10 @@
       "indexes": [
         "@@index([pool_id, status], map: \"idx_contribution_pool_status\")",
         "@@index([pool_id, status], map: \"npc_pool_status_idx\")",
-        "@@index([share_reg_id, status], map: \"npc_share_reg_status_idx\")"
+        "@@index([share_reg_id, status], map: \"npc_share_reg_status_idx\")",
+        "@@index([pool_id, status], map: \"idx_pool_contrib_pool\")",
+        "@@index([form_i_claim_id], map: \"idx_pool_contrib_claim\", where: raw(\"(form_i_claim_id IS NOT NULL)",
+        "@@index([share_reg_id], map: \"idx_pool_contrib_share\", where: raw(\"(share_reg_id IS NOT NULL)"
       ],
       "uniques": [
         "@@unique([pool_id, share_reg_id], map: \"uq_contribution_pool_share\")"
@@ -19599,6 +19034,1241 @@
           "column": "updt_ts",
           "is_id": false,
           "default": "dbgenerated(\"clock_timestamp("
+        }
+      ],
+      "relations": [],
+      "indexes": [],
+      "uniques": []
+    },
+    {
+      "name": "application",
+      "table": "application",
+      "schema": "employment",
+      "fields": [
+        {
+          "name": "application_id",
+          "type": "String",
+          "optional": false,
+          "column": "application_id",
+          "is_id": true,
+          "default": "dbgenerated(\"gen_random_uuid("
+        },
+        {
+          "name": "application_code",
+          "type": "String",
+          "optional": false,
+          "column": "application_code",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "String",
+          "optional": false,
+          "column": "project_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pool_id",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_pool_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pan_hash",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_pan_hash",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_owner_id",
+          "type": "String",
+          "optional": true,
+          "column": "nominee_owner_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_name",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_name",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_gender",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_gender",
+          "is_id": false,
+          "default": "\"M\""
+        },
+        {
+          "name": "nominee_category",
+          "type": "String",
+          "optional": true,
+          "column": "nominee_category",
+          "is_id": false,
+          "default": "\"General\""
+        },
+        {
+          "name": "nominee_dob",
+          "type": "DateTime",
+          "optional": true,
+          "column": "nominee_dob",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_education",
+          "type": "String",
+          "optional": true,
+          "column": "nominee_education",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_address",
+          "type": "String",
+          "optional": true,
+          "column": "nominee_address",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_phone",
+          "type": "String",
+          "optional": true,
+          "column": "nominee_phone",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "state",
+          "type": "String",
+          "optional": false,
+          "column": "state",
+          "is_id": false,
+          "default": "\"POOLING\""
+        },
+        {
+          "name": "form_v_data",
+          "type": "Json",
+          "optional": true,
+          "column": "form_v_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_vi_data",
+          "type": "Json",
+          "optional": true,
+          "column": "form_vi_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_c_data",
+          "type": "Json",
+          "optional": true,
+          "column": "form_c_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "screening_data",
+          "type": "Json",
+          "optional": true,
+          "column": "screening_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "female_counselling_data",
+          "type": "Json",
+          "optional": true,
+          "column": "female_counselling_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "publication_data",
+          "type": "Json",
+          "optional": true,
+          "column": "publication_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "publication_expires_ts",
+          "type": "BigInt",
+          "optional": true,
+          "column": "publication_expires_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "appointment_data",
+          "type": "Json",
+          "optional": true,
+          "column": "appointment_data",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "job_serial_no",
+          "type": "Int",
+          "optional": true,
+          "column": "job_serial_no",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "job_serial_code",
+          "type": "String",
+          "optional": true,
+          "column": "job_serial_code",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "quota_total_at_appointment",
+          "type": "Int",
+          "optional": true,
+          "column": "quota_total_at_appointment",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": false,
+          "column": "entry_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "updt_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "nominee_pool",
+          "type": "employment_nominee_pool",
+          "optional": false,
+          "column": "nominee_pool",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "project",
+          "type": "Project",
+          "optional": false,
+          "column": "project",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": null,
+          "fields": [
+            "nominee_pool_id"
+          ],
+          "references": [
+            "pool_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "application",
+          "target_model": "employment_nominee_pool"
+        },
+        {
+          "name": null,
+          "fields": [
+            "project_id"
+          ],
+          "references": [
+            "projCd"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "application",
+          "target_model": "Project"
+        }
+      ],
+      "indexes": [
+        "@@index([nominee_pan_hash], map: \"idx_emp_app_pan\")",
+        "@@index([nominee_pool_id], map: \"idx_emp_app_pool\")",
+        "@@index([project_id, state], map: \"idx_emp_app_proj_state\")",
+        "@@index([publication_expires_ts], map: \"idx_emp_app_pub_sweep\", where: raw(\"((state)"
+      ],
+      "uniques": [
+        "@@unique([nominee_pan_hash, project_id], map: \"uq_emp_app_pan_proj\")"
+      ]
+    },
+    {
+      "name": "khatian",
+      "table": "khatian",
+      "schema": "master",
+      "fields": [
+        {
+          "name": "khatian_id",
+          "type": "String",
+          "optional": false,
+          "column": "khatian_id",
+          "is_id": true,
+          "default": "dbgenerated(\"gen_random_uuid("
+        },
+        {
+          "name": "khatian_no",
+          "type": "String",
+          "optional": false,
+          "column": "khatian_no",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "plot_id",
+          "type": "BigInt",
+          "optional": true,
+          "column": "plot_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mouza_lgd",
+          "type": "BigInt",
+          "optional": true,
+          "column": "mouza_lgd",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "khatian_type",
+          "type": "String",
+          "optional": true,
+          "column": "khatian_type",
+          "is_id": false,
+          "default": "\"TENANCY\""
+        },
+        {
+          "name": "total_area",
+          "type": "Decimal",
+          "optional": false,
+          "column": "total_area",
+          "is_id": false,
+          "default": "0"
+        },
+        {
+          "name": "mutation_no",
+          "type": "String",
+          "optional": true,
+          "column": "mutation_no",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": false,
+          "column": "entry_by",
+          "is_id": false,
+          "default": "\"system\""
+        },
+        {
+          "name": "entry_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_ts",
+          "type": "BigInt",
+          "optional": true,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "land_plot",
+          "type": "land_plot",
+          "optional": true,
+          "column": "land_plot",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "khatian_share",
+          "type": "khatian_share[]",
+          "optional": false,
+          "column": "khatian_share",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": null,
+          "fields": [
+            "plot_id"
+          ],
+          "references": [
+            "plot_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "khatian",
+          "target_model": "land_plot"
+        }
+      ],
+      "indexes": [],
+      "uniques": []
+    },
+    {
+      "name": "khatian_share",
+      "table": "khatian_share",
+      "schema": "master",
+      "fields": [
+        {
+          "name": "share_id",
+          "type": "String",
+          "optional": false,
+          "column": "share_id",
+          "is_id": true,
+          "default": "dbgenerated(\"gen_random_uuid("
+        },
+        {
+          "name": "khatian_id",
+          "type": "String",
+          "optional": false,
+          "column": "khatian_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "owner_id",
+          "type": "String",
+          "optional": false,
+          "column": "owner_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "share_acres",
+          "type": "Decimal",
+          "optional": false,
+          "column": "share_acres",
+          "is_id": false,
+          "default": "0"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "optional": false,
+          "column": "status",
+          "is_id": false,
+          "default": "\"ACTIVE\""
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": false,
+          "column": "entry_by",
+          "is_id": false,
+          "default": "\"system\""
+        },
+        {
+          "name": "entry_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_ts",
+          "type": "BigInt",
+          "optional": true,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "khatian",
+          "type": "khatian",
+          "optional": false,
+          "column": "khatian",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "land_owner",
+          "type": "land_owner",
+          "optional": false,
+          "column": "land_owner",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_share",
+          "type": "mutation_share[]",
+          "optional": false,
+          "column": "mutation_share",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": null,
+          "fields": [
+            "khatian_id"
+          ],
+          "references": [
+            "khatian_id"
+          ],
+          "on_delete": "Cascade",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "khatian_share",
+          "target_model": "khatian"
+        },
+        {
+          "name": null,
+          "fields": [
+            "owner_id"
+          ],
+          "references": [
+            "owner_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "khatian_share",
+          "target_model": "land_owner"
+        }
+      ],
+      "indexes": [],
+      "uniques": [
+        "@@unique([khatian_id, owner_id], map: \"uq_khatian_owner_active\", where: raw(\"((status)"
+      ]
+    },
+    {
+      "name": "mutation",
+      "table": "mutation",
+      "schema": "master",
+      "fields": [
+        {
+          "name": "mutation_id",
+          "type": "String",
+          "optional": false,
+          "column": "mutation_id",
+          "is_id": true,
+          "default": "dbgenerated(\"gen_random_uuid("
+        },
+        {
+          "name": "proposal_id",
+          "type": "String",
+          "optional": true,
+          "column": "proposal_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_no",
+          "type": "String",
+          "optional": false,
+          "column": "mutation_no",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_date",
+          "type": "DateTime",
+          "optional": false,
+          "column": "mutation_date",
+          "is_id": false,
+          "default": "dbgenerated(\"CURRENT_DATE\""
+        },
+        {
+          "name": "mutation_type",
+          "type": "String",
+          "optional": false,
+          "column": "mutation_type",
+          "is_id": false,
+          "default": "\"BULK\""
+        },
+        {
+          "name": "ecl_owner_id",
+          "type": "String",
+          "optional": true,
+          "column": "ecl_owner_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "total_area_mutated",
+          "type": "Decimal",
+          "optional": false,
+          "column": "total_area_mutated",
+          "is_id": false,
+          "default": "0"
+        },
+        {
+          "name": "mutation_mode",
+          "type": "String",
+          "optional": true,
+          "column": "mutation_mode",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "optional": false,
+          "column": "status",
+          "is_id": false,
+          "default": "\"APPLIED\""
+        },
+        {
+          "name": "remarks",
+          "type": "String",
+          "optional": true,
+          "column": "remarks",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_order_file_id",
+          "type": "String",
+          "optional": true,
+          "column": "mutation_order_file_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": false,
+          "column": "entry_by",
+          "is_id": false,
+          "default": "\"system\""
+        },
+        {
+          "name": "entry_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_ts",
+          "type": "BigInt",
+          "optional": true,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "land_owner",
+          "type": "land_owner",
+          "optional": true,
+          "column": "land_owner",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "acq_proposal",
+          "type": "acq_proposal",
+          "optional": true,
+          "column": "acq_proposal",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation_share",
+          "type": "mutation_share[]",
+          "optional": false,
+          "column": "mutation_share",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": null,
+          "fields": [
+            "ecl_owner_id"
+          ],
+          "references": [
+            "owner_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "mutation",
+          "target_model": "land_owner"
+        },
+        {
+          "name": null,
+          "fields": [
+            "proposal_id"
+          ],
+          "references": [
+            "proposal_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "mutation",
+          "target_model": "acq_proposal"
+        }
+      ],
+      "indexes": [],
+      "uniques": []
+    },
+    {
+      "name": "mutation_share",
+      "table": "mutation_share",
+      "schema": "master",
+      "fields": [
+        {
+          "name": "mutation_share_id",
+          "type": "String",
+          "optional": false,
+          "column": "mutation_share_id",
+          "is_id": true,
+          "default": "dbgenerated(\"gen_random_uuid("
+        },
+        {
+          "name": "mutation_id",
+          "type": "String",
+          "optional": false,
+          "column": "mutation_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "khatian_share_id",
+          "type": "String",
+          "optional": true,
+          "column": "khatian_share_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "original_owner_id",
+          "type": "String",
+          "optional": true,
+          "column": "original_owner_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutated_acres",
+          "type": "Decimal",
+          "optional": false,
+          "column": "mutated_acres",
+          "is_id": false,
+          "default": "0"
+        },
+        {
+          "name": "share_register_id",
+          "type": "String",
+          "optional": true,
+          "column": "share_register_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": false,
+          "column": "entry_by",
+          "is_id": false,
+          "default": "\"system\""
+        },
+        {
+          "name": "entry_ts",
+          "type": "BigInt",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "dbgenerated(\"date_part('epoch'::text, now("
+        },
+        {
+          "name": "khatian_share",
+          "type": "khatian_share",
+          "optional": true,
+          "column": "khatian_share",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "mutation",
+          "type": "mutation",
+          "optional": false,
+          "column": "mutation",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "land_owner",
+          "type": "land_owner",
+          "optional": true,
+          "column": "land_owner",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": null,
+          "fields": [
+            "khatian_share_id"
+          ],
+          "references": [
+            "share_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "mutation_share",
+          "target_model": "khatian_share"
+        },
+        {
+          "name": null,
+          "fields": [
+            "mutation_id"
+          ],
+          "references": [
+            "mutation_id"
+          ],
+          "on_delete": "Cascade",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "mutation_share",
+          "target_model": "mutation"
+        },
+        {
+          "name": null,
+          "fields": [
+            "original_owner_id"
+          ],
+          "references": [
+            "owner_id"
+          ],
+          "on_delete": "NoAction",
+          "on_update": "NoAction",
+          "fk_map": null,
+          "owner_model": "mutation_share",
+          "target_model": "land_owner"
+        }
+      ],
+      "indexes": [
+        "@@index([khatian_share_id], map: \"idx_mutation_share_khatian\")",
+        "@@index([mutation_id], map: \"idx_mutation_share_mutation\")"
+      ],
+      "uniques": []
+    },
+    {
+      "name": "employment_application_legacy",
+      "table": "employment_application_legacy",
+      "schema": "public",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "optional": false,
+          "column": "id",
+          "is_id": true,
+          "default": null
+        },
+        {
+          "name": "application_code",
+          "type": "String",
+          "optional": false,
+          "column": "application_code",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "String",
+          "optional": false,
+          "column": "project_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pool_id",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_pool_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_ix_balance_acres",
+          "type": "Decimal",
+          "optional": false,
+          "column": "form_ix_balance_acres",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_x_balance_jobs",
+          "type": "Int",
+          "optional": false,
+          "column": "form_x_balance_jobs",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "state",
+          "type": "String",
+          "optional": false,
+          "column": "state",
+          "is_id": false,
+          "default": "\"Drafting\""
+        },
+        {
+          "name": "exception_flags",
+          "type": "String",
+          "optional": true,
+          "column": "exception_flags",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "now("
+        },
+        {
+          "name": "updt_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": true,
+          "column": "entry_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pool_legacy",
+          "type": "nominee_pool_legacy",
+          "optional": false,
+          "column": "nominee_pool_legacy",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": "employment_application_nominee_pool_id_fkey",
+          "fields": [
+            "nominee_pool_id"
+          ],
+          "references": [
+            "id"
+          ],
+          "on_delete": null,
+          "on_update": null,
+          "fk_map": "employment_application_nominee_pool_id_fkey",
+          "owner_model": "employment_application_legacy",
+          "target_model": "nominee_pool_legacy"
+        }
+      ],
+      "indexes": [],
+      "uniques": []
+    },
+    {
+      "name": "nominee_pool_contribution_legacy",
+      "table": "nominee_pool_contribution_legacy",
+      "schema": "public",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "optional": false,
+          "column": "id",
+          "is_id": true,
+          "default": null
+        },
+        {
+          "name": "pool_id",
+          "type": "String",
+          "optional": false,
+          "column": "pool_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_i_claim_id",
+          "type": "String",
+          "optional": false,
+          "column": "form_i_claim_id",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "share_acres",
+          "type": "Decimal",
+          "optional": false,
+          "column": "share_acres",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "now("
+        },
+        {
+          "name": "updt_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": true,
+          "column": "entry_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "form_i_claim",
+          "type": "form_i_claim",
+          "optional": false,
+          "column": "form_i_claim",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pool_legacy",
+          "type": "nominee_pool_legacy",
+          "optional": false,
+          "column": "nominee_pool_legacy",
+          "is_id": false,
+          "default": null
+        }
+      ],
+      "relations": [
+        {
+          "name": "nominee_pool_contribution_form_i_claim_id_fkey",
+          "fields": [
+            "form_i_claim_id"
+          ],
+          "references": [
+            "id"
+          ],
+          "on_delete": null,
+          "on_update": null,
+          "fk_map": "nominee_pool_contribution_form_i_claim_id_fkey",
+          "owner_model": "nominee_pool_contribution_legacy",
+          "target_model": "form_i_claim"
+        },
+        {
+          "name": "nominee_pool_contribution_pool_id_fkey",
+          "fields": [
+            "pool_id"
+          ],
+          "references": [
+            "id"
+          ],
+          "on_delete": null,
+          "on_update": null,
+          "fk_map": "nominee_pool_contribution_pool_id_fkey",
+          "owner_model": "nominee_pool_contribution_legacy",
+          "target_model": "nominee_pool_legacy"
+        }
+      ],
+      "indexes": [],
+      "uniques": [
+        "@@unique([pool_id, form_i_claim_id], map: \"nominee_pool_contribution_pool_id_form_i_claim_id_key\")"
+      ]
+    },
+    {
+      "name": "nominee_pool_legacy",
+      "table": "nominee_pool_legacy",
+      "schema": "public",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "optional": false,
+          "column": "id",
+          "is_id": true,
+          "default": null
+        },
+        {
+          "name": "nominee_aadhaar_hash",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_aadhaar_hash",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_name",
+          "type": "String",
+          "optional": false,
+          "column": "nominee_name",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "pooled_acreage",
+          "type": "Decimal",
+          "optional": false,
+          "column": "pooled_acreage",
+          "is_id": false,
+          "default": "0.0000"
+        },
+        {
+          "name": "apply_button_unlocked",
+          "type": "Boolean",
+          "optional": false,
+          "column": "apply_button_unlocked",
+          "is_id": false,
+          "default": "false"
+        },
+        {
+          "name": "entry_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "entry_ts",
+          "is_id": false,
+          "default": "now("
+        },
+        {
+          "name": "updt_ts",
+          "type": "DateTime",
+          "optional": false,
+          "column": "updt_ts",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "entry_by",
+          "type": "String",
+          "optional": true,
+          "column": "entry_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "updt_by",
+          "type": "String",
+          "optional": true,
+          "column": "updt_by",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "employment_application_legacy",
+          "type": "employment_application_legacy[]",
+          "optional": false,
+          "column": "employment_application_legacy",
+          "is_id": false,
+          "default": null
+        },
+        {
+          "name": "nominee_pool_contribution_legacy",
+          "type": "nominee_pool_contribution_legacy[]",
+          "optional": false,
+          "column": "nominee_pool_contribution_legacy",
+          "is_id": false,
+          "default": null
         }
       ],
       "relations": [],

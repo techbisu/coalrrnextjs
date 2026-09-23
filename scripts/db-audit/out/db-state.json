@@ -1,5 +1,5 @@
 {
-  "extracted_at": "2026-09-16T06:21:18.148Z",
+  "extracted_at": "2026-09-23T10:44:20.955Z",
   "connection": {
     "database": "coalrrnextjs",
     "user": "postgres"
@@ -45,6 +45,7 @@
     "disbursement.order_sequence",
     "disbursement.workflow_freeze",
     "edx.exchange",
+    "employment.application",
     "employment.application_sequence",
     "employment.job_serial_sequence",
     "employment.nominee_pool",
@@ -63,12 +64,16 @@
     "master.external_exchange_type",
     "master.external_party",
     "master.gis_plot",
+    "master.khatian",
+    "master.khatian_share",
     "master.land_owner",
     "master.land_plot",
     "master.landclass",
     "master.landtype",
     "master.mine",
     "master.mouza",
+    "master.mutation",
+    "master.mutation_share",
     "master.owner_type",
     "master.plot_gis_mapping",
     "master.plot_purchase_status",
@@ -110,13 +115,12 @@
     "public.document_template",
     "public.document_template_field",
     "public.document_template_signature",
-    "public.employment_application",
+    "public.employment_application_legacy",
     "public.entity_flag",
     "public.event_registry",
     "public.file_attachment",
     "public.file_record",
     "public.file_version",
-    "public.form_d_ledger_entry_legacy",
     "public.form_i_claim",
     "public.grievance",
     "public.language",
@@ -125,8 +129,8 @@
     "public.milestone_dependency",
     "public.model_has_permission",
     "public.model_has_role",
-    "public.nominee_pool",
-    "public.nominee_pool_contribution",
+    "public.nominee_pool_contribution_legacy",
+    "public.nominee_pool_legacy",
     "public.notification_log",
     "public.notification_preference",
     "public.notification_rule",
@@ -140,8 +144,6 @@
     "public.process_step_group",
     "public.process_step_tracking",
     "public.proposal_snapshot",
-    "public.rnr_asset_payroll_legacy",
-    "public.rnr_asset_payroll_line_legacy",
     "public.role",
     "public.role_has_permission",
     "public.signed_url_log",
@@ -1124,16 +1126,6 @@
     {
       "table_schema": "acquisition",
       "table_name": "plot_schedule",
-      "column_name": "annexure_result",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": "NULL::character varying",
-      "ordinal_position": 33
-    },
-    {
-      "table_schema": "acquisition",
-      "table_name": "plot_schedule",
       "column_name": "annexure_b_exhausted_area",
       "data_type": "numeric",
       "udt_name": "numeric",
@@ -1190,6 +1182,36 @@
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 39
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule",
+      "column_name": "previously_purchased_area",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "ordinal_position": 40
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule",
+      "column_name": "available_area",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 41
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule",
+      "column_name": "annexure_state",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 42
     },
     {
       "table_schema": "acquisition",
@@ -1610,6 +1632,36 @@
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 42
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule_history",
+      "column_name": "previously_purchased_area",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 43
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule_history",
+      "column_name": "available_area",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 44
+    },
+    {
+      "table_schema": "acquisition",
+      "table_name": "plot_schedule_history",
+      "column_name": "annexure_state",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 45
     },
     {
       "table_schema": "acquisition",
@@ -4713,6 +4765,296 @@
     },
     {
       "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "application_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "application_code",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "project_id",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_pool_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_pan_hash",
+      "data_type": "character",
+      "udt_name": "bpchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_owner_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_name",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_gender",
+      "data_type": "character",
+      "udt_name": "bpchar",
+      "is_nullable": "NO",
+      "column_default": "'M'::bpchar",
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_category",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": "'General'::character varying",
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_dob",
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_education",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_address",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 12
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "nominee_phone",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 13
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "state",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'POOLING'::character varying",
+      "ordinal_position": 14
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "form_v_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 15
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "form_vi_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 16
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "form_c_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 17
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "screening_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 18
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "female_counselling_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 19
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "publication_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 20
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "publication_expires_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 21
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "appointment_data",
+      "data_type": "jsonb",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 22
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "job_serial_no",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 23
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "job_serial_code",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 24
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "quota_total_at_appointment",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 25
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 26
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 27
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "entry_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 28
+    },
+    {
+      "table_schema": "employment",
+      "table_name": "application",
+      "column_name": "updt_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 29
+    },
+    {
+      "table_schema": "employment",
       "table_name": "application_sequence",
       "column_name": "project_id",
       "data_type": "character varying",
@@ -4794,7 +5136,7 @@
     {
       "table_schema": "employment",
       "table_name": "nominee_pool",
-      "column_name": "project_id",
+      "column_name": "proj_cd",
       "data_type": "character varying",
       "udt_name": "varchar",
       "is_nullable": "NO",
@@ -6593,6 +6935,206 @@
     },
     {
       "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "khatian_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "khatian_no",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "plot_id",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "mouza_lgd",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "khatian_type",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": "'TENANCY'::character varying",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "total_area",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "mutation_no",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'system'::character varying",
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "entry_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian",
+      "column_name": "updt_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "share_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "khatian_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "owner_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "share_acres",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "status",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'ACTIVE'::character varying",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'system'::character varying",
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "entry_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "master",
+      "table_name": "khatian_share",
+      "column_name": "updt_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "master",
       "table_name": "land_owner",
       "column_name": "owner_id",
       "data_type": "uuid",
@@ -7500,6 +8042,236 @@
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 15
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "proposal_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_no",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_date",
+      "data_type": "date",
+      "udt_name": "date",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_DATE",
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_type",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'BULK'::character varying",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "ecl_owner_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "total_area_mutated",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_mode",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "status",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'APPLIED'::character varying",
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "remarks",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "mutation_order_file_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'system'::character varying",
+      "ordinal_position": 12
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "entry_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 13
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 14
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation",
+      "column_name": "updt_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 15
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "mutation_share_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()",
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "mutation_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "khatian_share_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "original_owner_id",
+      "data_type": "uuid",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "mutated_acres",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "share_register_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "NO",
+      "column_default": "'system'::character varying",
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "master",
+      "table_name": "mutation_share",
+      "column_name": "entry_ts",
+      "data_type": "bigint",
+      "udt_name": "int8",
+      "is_nullable": "NO",
+      "column_default": "date_part('epoch'::text, now())",
+      "ordinal_position": 8
     },
     {
       "table_schema": "master",
@@ -8604,7 +9376,7 @@
     {
       "table_schema": "master",
       "table_name": "project",
-      "column_name": "gis_boundary_id",
+      "column_name": "gis_plot_id",
       "data_type": "bigint",
       "udt_name": "int8",
       "is_nullable": "YES",
@@ -9623,146 +10395,6 @@
     },
     {
       "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "card_id",
-      "data_type": "uuid",
-      "udt_name": "uuid",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "paf_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "card_no",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "card_type",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "card_status",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "issued_ts",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "issued_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "card_data",
-      "data_type": "jsonb",
-      "udt_name": "jsonb",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "qr_code_data",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "superseded_by",
-      "data_type": "uuid",
-      "udt_name": "uuid",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "entry_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "entry_ts",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "updt_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "card",
-      "column_name": "updt_ts",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "paf",
       "table_name": "family",
       "column_name": "paf_id",
       "data_type": "text",
@@ -10070,166 +10702,6 @@
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 31
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "member_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "paf_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "member_name",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "relation",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "age",
-      "data_type": "integer",
-      "udt_name": "int4",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "gender",
-      "data_type": "character",
-      "udt_name": "bpchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "aadhaar_hash",
-      "data_type": "character",
-      "udt_name": "bpchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "aadhaar_last4",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "pan_hash",
-      "data_type": "character",
-      "udt_name": "bpchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "pan_last4",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "is_dependent",
-      "data_type": "boolean",
-      "udt_name": "bool",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "entry_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "entry_ts",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "family_member",
-      "column_name": "owner_id",
-      "data_type": "uuid",
-      "udt_name": "uuid",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "id_sequence",
-      "column_name": "proposal_id",
-      "data_type": "uuid",
-      "udt_name": "uuid",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "paf",
-      "table_name": "id_sequence",
-      "column_name": "last_seq",
-      "data_type": "integer",
-      "udt_name": "int4",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
     },
     {
       "table_schema": "paf",
@@ -11252,316 +11724,6 @@
       "ordinal_position": 16
     },
     {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "payroll_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "landowner_name",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "plot_reference",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "land_value",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "asset_value",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "solatium_amount",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "escalation_amount",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "total_award",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "years_since_notification",
-      "data_type": "integer",
-      "udt_name": "int4",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "formula_snapshot",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "entry_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 15
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "share_reg_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 16
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "claim_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 17
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "form_i_claim_plot_id",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 18
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "owner_id",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 19
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "payee_pan_hash",
-      "data_type": "character",
-      "udt_name": "bpchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 20
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "payee_pan_last4",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 21
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "payee_type",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 22
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "monetary_in_lieu",
-      "data_type": "boolean",
-      "udt_name": "bool",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 23
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "plot_no",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 24
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "khatian_no",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 25
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "mouza_lgd",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 26
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "own_share_acres",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 27
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "base_market_value",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 28
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "escalation_from_ts",
-      "data_type": "bigint",
-      "udt_name": "int8",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 29
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "rate_snapshot",
-      "data_type": "jsonb",
-      "udt_name": "jsonb",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 30
-    },
-    {
-      "table_schema": "payroll",
-      "table_name": "compensation_line",
-      "column_name": "valuation_cert_file_ids",
-      "data_type": "ARRAY",
-      "udt_name": "_text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 31
-    },
-    {
       "table_schema": "possession",
       "table_name": "mobile_device",
       "column_name": "device_id",
@@ -12294,7 +12456,7 @@
     {
       "table_schema": "public",
       "table_name": "auth_session",
-      "column_name": "id",
+      "column_name": "auth_session_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -12370,6 +12532,16 @@
       "is_nullable": "NO",
       "column_default": null,
       "ordinal_position": 9
+    },
+    {
+      "table_schema": "public",
+      "table_name": "auth_session",
+      "column_name": "last_activity_at",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()",
+      "ordinal_position": 10
     },
     {
       "table_schema": "public",
@@ -13084,7 +13256,7 @@
     {
       "table_schema": "public",
       "table_name": "checklist_submission",
-      "column_name": "id",
+      "column_name": "checklist_submission_id",
       "data_type": "character varying",
       "udt_name": "varchar",
       "is_nullable": "NO",
@@ -13194,7 +13366,7 @@
     {
       "table_schema": "public",
       "table_name": "checklist_submission",
-      "column_name": "requirement_id",
+      "column_name": "chk_id",
       "data_type": "uuid",
       "udt_name": "uuid",
       "is_nullable": "NO",
@@ -13924,7 +14096,7 @@
     {
       "table_schema": "public",
       "table_name": "document_instance",
-      "column_name": "id",
+      "column_name": "document_instance_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -14517,7 +14689,7 @@
       "column_name": "id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 1
     },
@@ -14525,9 +14697,9 @@
       "table_schema": "public",
       "table_name": "employment_application",
       "column_name": "application_code",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 2
     },
@@ -14535,9 +14707,9 @@
       "table_schema": "public",
       "table_name": "employment_application",
       "column_name": "project_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 3
     },
@@ -14547,7 +14719,7 @@
       "column_name": "nominee_pool_id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 4
     },
@@ -14557,7 +14729,7 @@
       "column_name": "form_ix_balance_acres",
       "data_type": "numeric",
       "udt_name": "numeric",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 5
     },
@@ -14567,7 +14739,7 @@
       "column_name": "form_x_balance_jobs",
       "data_type": "integer",
       "udt_name": "int4",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 6
     },
@@ -14575,10 +14747,10 @@
       "table_schema": "public",
       "table_name": "employment_application",
       "column_name": "state",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": "'Drafting'::text",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
       "ordinal_position": 7
     },
     {
@@ -14595,6 +14767,126 @@
       "table_schema": "public",
       "table_name": "employment_application",
       "column_name": "entry_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application",
+      "column_name": "updt_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 12
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "application_code",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "project_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "nominee_pool_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "form_ix_balance_acres",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "form_x_balance_jobs",
+      "data_type": "integer",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "state",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'Drafting'::text",
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "exception_flags",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "public",
+      "table_name": "employment_application_legacy",
+      "column_name": "entry_ts",
       "data_type": "timestamp without time zone",
       "udt_name": "timestamp",
       "is_nullable": "NO",
@@ -14603,7 +14895,7 @@
     },
     {
       "table_schema": "public",
-      "table_name": "employment_application",
+      "table_name": "employment_application_legacy",
       "column_name": "updt_ts",
       "data_type": "timestamp without time zone",
       "udt_name": "timestamp",
@@ -14613,7 +14905,7 @@
     },
     {
       "table_schema": "public",
-      "table_name": "employment_application",
+      "table_name": "employment_application_legacy",
       "column_name": "entry_by",
       "data_type": "text",
       "udt_name": "text",
@@ -14623,7 +14915,7 @@
     },
     {
       "table_schema": "public",
-      "table_name": "employment_application",
+      "table_name": "employment_application_legacy",
       "column_name": "updt_by",
       "data_type": "text",
       "udt_name": "text",
@@ -14814,7 +15106,7 @@
     {
       "table_schema": "public",
       "table_name": "file_attachment",
-      "column_name": "id",
+      "column_name": "file_attachment_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -14914,7 +15206,7 @@
     {
       "table_schema": "public",
       "table_name": "file_record",
-      "column_name": "id",
+      "column_name": "file_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -15014,7 +15306,7 @@
     {
       "table_schema": "public",
       "table_name": "file_version",
-      "column_name": "id",
+      "column_name": "file_version_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -15150,326 +15442,6 @@
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 14
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "project_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "plot_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "amount_land",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "amount_rnr",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "payee_type",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "payee_name",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "rtgs_utr_reference",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "row_hash",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "previous_hash",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "paid_at",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "state",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "entry_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 15
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 16
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "project_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "plot_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "amount_land",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "amount_rnr",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "payee_type",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "payee_name",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "rtgs_utr_reference",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "row_hash",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "previous_hash",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "paid_at",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "state",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": "'pending'::text",
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "entry_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 15
-    },
-    {
-      "table_schema": "public",
-      "table_name": "form_d_ledger_entry_legacy",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 16
     },
     {
       "table_schema": "public",
@@ -15774,7 +15746,7 @@
     {
       "table_schema": "public",
       "table_name": "language",
-      "column_name": "id",
+      "column_name": "language_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -16487,7 +16459,7 @@
       "column_name": "id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 1
     },
@@ -16495,9 +16467,9 @@
       "table_schema": "public",
       "table_name": "nominee_pool",
       "column_name": "nominee_aadhaar_hash",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
+      "data_type": "character",
+      "udt_name": "bpchar",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 2
     },
@@ -16505,11 +16477,21 @@
       "table_schema": "public",
       "table_name": "nominee_pool",
       "column_name": "nominee_name",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 3
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "project_id",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 4
     },
     {
       "table_schema": "public",
@@ -16517,9 +16499,29 @@
       "column_name": "pooled_acreage",
       "data_type": "numeric",
       "udt_name": "numeric",
-      "is_nullable": "NO",
-      "column_default": "0.0000",
-      "ordinal_position": 4
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "status",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "threshold_met",
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 7
     },
     {
       "table_schema": "public",
@@ -16527,36 +16529,6 @@
       "column_name": "apply_button_unlocked",
       "data_type": "boolean",
       "udt_name": "bool",
-      "is_nullable": "NO",
-      "column_default": "false",
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "nominee_pool",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "nominee_pool",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "nominee_pool",
-      "column_name": "entry_by",
-      "data_type": "text",
-      "udt_name": "text",
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 8
@@ -16564,12 +16536,42 @@
     {
       "table_schema": "public",
       "table_name": "nominee_pool",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 9
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "entry_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool",
+      "column_name": "updt_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 12
     },
     {
       "table_schema": "public",
@@ -16577,7 +16579,7 @@
       "column_name": "id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 1
     },
@@ -16587,7 +16589,7 @@
       "column_name": "pool_id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 2
     },
@@ -16597,9 +16599,19 @@
       "column_name": "form_i_claim_id",
       "data_type": "text",
       "udt_name": "text",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 3
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution",
+      "column_name": "share_reg_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 4
     },
     {
       "table_schema": "public",
@@ -16607,34 +16619,24 @@
       "column_name": "share_acres",
       "data_type": "numeric",
       "udt_name": "numeric",
-      "is_nullable": "NO",
+      "is_nullable": "YES",
       "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "nominee_pool_contribution",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
       "ordinal_position": 5
     },
     {
       "table_schema": "public",
       "table_name": "nominee_pool_contribution",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
+      "column_name": "nomination_source",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 6
     },
     {
       "table_schema": "public",
       "table_name": "nominee_pool_contribution",
-      "column_name": "entry_by",
+      "column_name": "status",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "YES",
@@ -16644,12 +16646,212 @@
     {
       "table_schema": "public",
       "table_name": "nominee_pool_contribution",
+      "column_name": "entry_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution",
+      "column_name": "updt_by",
+      "data_type": "character varying",
+      "udt_name": "varchar",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 9
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution",
+      "column_name": "entry_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 10
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution",
+      "column_name": "updt_ts",
+      "data_type": "timestamp with time zone",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 11
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "pool_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "form_i_claim_id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "share_acres",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "entry_ts",
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "updt_ts",
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
+      "column_name": "entry_by",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_contribution_legacy",
       "column_name": "updt_by",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "YES",
       "column_default": null,
       "ordinal_position": 8
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "id",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 1
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "nominee_aadhaar_hash",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 2
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "nominee_name",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 3
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "pooled_acreage",
+      "data_type": "numeric",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0.0000",
+      "ordinal_position": 4
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "apply_button_unlocked",
+      "data_type": "boolean",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false",
+      "ordinal_position": 5
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "entry_ts",
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": "CURRENT_TIMESTAMP",
+      "ordinal_position": 6
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "updt_ts",
+      "data_type": "timestamp without time zone",
+      "udt_name": "timestamp",
+      "is_nullable": "NO",
+      "column_default": null,
+      "ordinal_position": 7
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "entry_by",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 8
+    },
+    {
+      "table_schema": "public",
+      "table_name": "nominee_pool_legacy",
+      "column_name": "updt_by",
+      "data_type": "text",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null,
+      "ordinal_position": 9
     },
     {
       "table_schema": "public",
@@ -17414,7 +17616,7 @@
     {
       "table_schema": "public",
       "table_name": "permission",
-      "column_name": "id",
+      "column_name": "permission_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -18283,488 +18485,8 @@
     },
     {
       "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "project_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "payroll_code",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "state",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "total_value",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "updt_ts",
-      "data_type": "timestamp with time zone",
-      "udt_name": "timestamptz",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "entry_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll",
-      "column_name": "updt_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "project_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "payroll_code",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "state",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": "'Drafting'::text",
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "total_value",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "NO",
-      "column_default": "0.00",
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "entry_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_legacy",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "payroll_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "beneficiary_name",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "entitlement_type",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "valuation_amount",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "pwd_rate_reference",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "formula_snapshot",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "updt_ts",
-      "data_type": "timestamp with time zone",
-      "udt_name": "timestamptz",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "entry_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "updt_by",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "paf_asset_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "quantity",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "unit",
-      "data_type": "character varying",
-      "udt_name": "varchar",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line",
-      "column_name": "rate_snapshot",
-      "data_type": "jsonb",
-      "udt_name": "jsonb",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 15
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 1
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "payroll_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 2
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "beneficiary_name",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 3
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "entitlement_type",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 4
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "valuation_amount",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 5
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "pwd_rate_reference",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 6
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "formula_snapshot",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 7
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "entry_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": "CURRENT_TIMESTAMP",
-      "ordinal_position": 8
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "updt_ts",
-      "data_type": "timestamp without time zone",
-      "udt_name": "timestamp",
-      "is_nullable": "NO",
-      "column_default": null,
-      "ordinal_position": 9
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "entry_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 10
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "updt_by",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 11
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "paf_asset_id",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 12
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "quantity",
-      "data_type": "numeric",
-      "udt_name": "numeric",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 13
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "unit",
-      "data_type": "text",
-      "udt_name": "text",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 14
-    },
-    {
-      "table_schema": "public",
-      "table_name": "rnr_asset_payroll_line_legacy",
-      "column_name": "rate_snapshot",
-      "data_type": "jsonb",
-      "udt_name": "jsonb",
-      "is_nullable": "YES",
-      "column_default": null,
-      "ordinal_position": 15
-    },
-    {
-      "table_schema": "public",
       "table_name": "role",
-      "column_name": "id",
+      "column_name": "role_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -19364,7 +19086,7 @@
     {
       "table_schema": "public",
       "table_name": "translation",
-      "column_name": "id",
+      "column_name": "translation_id",
       "data_type": "text",
       "udt_name": "text",
       "is_nullable": "NO",
@@ -19574,7 +19296,7 @@
     {
       "table_schema": "public",
       "table_name": "user",
-      "column_name": "id",
+      "column_name": "user_id",
       "data_type": "integer",
       "udt_name": "int4",
       "is_nullable": "NO",
@@ -20204,7 +19926,7 @@
     {
       "table_schema": "public",
       "table_name": "workflow_task",
-      "column_name": "id",
+      "column_name": "workflow_task_id",
       "data_type": "uuid",
       "udt_name": "uuid",
       "is_nullable": "NO",
@@ -21293,7 +21015,7 @@
       "from_column": "user_id",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -21304,15 +21026,15 @@
       "from_column": "user_id",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "CASCADE",
       "on_update": "NO_ACTION"
     },
     {
-      "fk_name": "checklist_submission_requirement_id_fkey",
+      "fk_name": "checklist_submission_chk_id_fkey",
       "from_schema": "public",
       "from_table": "checklist_submission",
-      "from_column": "requirement_id",
+      "from_column": "chk_id",
       "to_schema": "master",
       "to_table": "checklist_requirement_rule",
       "to_column": "chk_id",
@@ -21485,15 +21207,48 @@
       "on_update": "NO_ACTION"
     },
     {
-      "fk_name": "nominee_pool_project_id_fkey",
+      "fk_name": "application_nominee_pool_id_fkey",
       "from_schema": "employment",
-      "from_table": "nominee_pool",
+      "from_table": "application",
+      "from_column": "nominee_pool_id",
+      "to_schema": "employment",
+      "to_table": "nominee_pool",
+      "to_column": "pool_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "application_project_id_fkey",
+      "from_schema": "employment",
+      "from_table": "application",
       "from_column": "project_id",
       "to_schema": "master",
       "to_table": "project",
       "to_column": "proj_cd",
       "on_delete": "NO_ACTION",
       "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "nominee_pool_proj_cd_fkey",
+      "from_schema": "employment",
+      "from_table": "nominee_pool",
+      "from_column": "proj_cd",
+      "to_schema": "master",
+      "to_table": "project",
+      "to_column": "proj_cd",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "fk_contribution_form_i_claim",
+      "from_schema": "employment",
+      "from_table": "nominee_pool_contribution",
+      "from_column": "form_i_claim_id",
+      "to_schema": "public",
+      "to_table": "form_i_claim",
+      "to_column": "id",
+      "on_delete": "SET_NULL",
+      "on_update": "CASCADE"
     },
     {
       "fk_name": "fk_contribution_share_reg",
@@ -21520,10 +21275,10 @@
     {
       "fk_name": "employment_application_nominee_pool_id_fkey",
       "from_schema": "public",
-      "from_table": "employment_application",
+      "from_table": "employment_application_legacy",
       "from_column": "nominee_pool_id",
       "to_schema": "public",
-      "to_table": "nominee_pool",
+      "to_table": "nominee_pool_legacy",
       "to_column": "id",
       "on_delete": "RESTRICT",
       "on_update": "CASCADE"
@@ -21535,7 +21290,7 @@
       "from_column": "file_id",
       "to_schema": "public",
       "to_table": "file_record",
-      "to_column": "id",
+      "to_column": "file_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -21546,7 +21301,7 @@
       "from_column": "file_id",
       "to_schema": "public",
       "to_table": "file_record",
-      "to_column": "id",
+      "to_column": "file_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -21584,6 +21339,39 @@
       "on_update": "NO_ACTION"
     },
     {
+      "fk_name": "khatian_plot_id_fkey",
+      "from_schema": "master",
+      "from_table": "khatian",
+      "from_column": "plot_id",
+      "to_schema": "master",
+      "to_table": "land_plot",
+      "to_column": "plot_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "khatian_share_khatian_id_fkey",
+      "from_schema": "master",
+      "from_table": "khatian_share",
+      "from_column": "khatian_id",
+      "to_schema": "master",
+      "to_table": "khatian",
+      "to_column": "khatian_id",
+      "on_delete": "CASCADE",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "khatian_share_owner_id_fkey",
+      "from_schema": "master",
+      "from_table": "khatian_share",
+      "from_column": "owner_id",
+      "to_schema": "master",
+      "to_table": "land_owner",
+      "to_column": "owner_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
       "fk_name": "fk_mine_area",
       "from_schema": "master",
       "from_table": "mine",
@@ -21593,6 +21381,61 @@
       "to_column": "area_cd",
       "on_delete": "RESTRICT",
       "on_update": "CASCADE"
+    },
+    {
+      "fk_name": "mutation_ecl_owner_id_fkey",
+      "from_schema": "master",
+      "from_table": "mutation",
+      "from_column": "ecl_owner_id",
+      "to_schema": "master",
+      "to_table": "land_owner",
+      "to_column": "owner_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "mutation_proposal_id_fkey",
+      "from_schema": "master",
+      "from_table": "mutation",
+      "from_column": "proposal_id",
+      "to_schema": "acquisition",
+      "to_table": "acq_proposal",
+      "to_column": "proposal_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "mutation_share_khatian_share_id_fkey",
+      "from_schema": "master",
+      "from_table": "mutation_share",
+      "from_column": "khatian_share_id",
+      "to_schema": "master",
+      "to_table": "khatian_share",
+      "to_column": "share_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "mutation_share_mutation_id_fkey",
+      "from_schema": "master",
+      "from_table": "mutation_share",
+      "from_column": "mutation_id",
+      "to_schema": "master",
+      "to_table": "mutation",
+      "to_column": "mutation_id",
+      "on_delete": "CASCADE",
+      "on_update": "NO_ACTION"
+    },
+    {
+      "fk_name": "mutation_share_original_owner_id_fkey",
+      "from_schema": "master",
+      "from_table": "mutation_share",
+      "from_column": "original_owner_id",
+      "to_schema": "master",
+      "to_table": "land_owner",
+      "to_column": "owner_id",
+      "on_delete": "NO_ACTION",
+      "on_update": "NO_ACTION"
     },
     {
       "fk_name": "plot_gis_mapping_gis_plot_id_fkey",
@@ -21672,10 +21515,10 @@
       "on_update": "NO_ACTION"
     },
     {
-      "fk_name": "project_gis_boundary_id_fkey",
+      "fk_name": "project_gis_plot_id_fkey",
       "from_schema": "master",
       "from_table": "project",
-      "from_column": "gis_boundary_id",
+      "from_column": "gis_plot_id",
       "to_schema": "master",
       "to_table": "gis_plot",
       "to_column": "gis_plot_id",
@@ -21755,7 +21598,7 @@
       "from_column": "permission_id",
       "to_schema": "public",
       "to_table": "permission",
-      "to_column": "id",
+      "to_column": "permission_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -21766,14 +21609,14 @@
       "from_column": "role_id",
       "to_schema": "public",
       "to_table": "role",
-      "to_column": "id",
+      "to_column": "role_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
     {
       "fk_name": "nominee_pool_contribution_form_i_claim_id_fkey",
       "from_schema": "public",
-      "from_table": "nominee_pool_contribution",
+      "from_table": "nominee_pool_contribution_legacy",
       "from_column": "form_i_claim_id",
       "to_schema": "public",
       "to_table": "form_i_claim",
@@ -21784,10 +21627,10 @@
     {
       "fk_name": "nominee_pool_contribution_pool_id_fkey",
       "from_schema": "public",
-      "from_table": "nominee_pool_contribution",
+      "from_table": "nominee_pool_contribution_legacy",
       "from_column": "pool_id",
       "to_schema": "public",
-      "to_table": "nominee_pool",
+      "to_table": "nominee_pool_legacy",
       "to_column": "id",
       "on_delete": "RESTRICT",
       "on_update": "CASCADE"
@@ -21821,7 +21664,7 @@
       "from_column": "user_id",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -21986,7 +21829,7 @@
       "from_column": "completed_by",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "NO_ACTION",
       "on_update": "NO_ACTION"
     },
@@ -22024,35 +21867,13 @@
       "on_update": "NO_ACTION"
     },
     {
-      "fk_name": "rnr_asset_payroll_line_paf_asset_id_fkey",
-      "from_schema": "public",
-      "from_table": "rnr_asset_payroll_line_legacy",
-      "from_column": "paf_asset_id",
-      "to_schema": "paf",
-      "to_table": "paf_asset",
-      "to_column": "asset_id",
-      "on_delete": "NO_ACTION",
-      "on_update": "NO_ACTION"
-    },
-    {
-      "fk_name": "rnr_asset_payroll_line_payroll_id_fkey",
-      "from_schema": "public",
-      "from_table": "rnr_asset_payroll_line_legacy",
-      "from_column": "payroll_id",
-      "to_schema": "public",
-      "to_table": "rnr_asset_payroll_legacy",
-      "to_column": "id",
-      "on_delete": "RESTRICT",
-      "on_update": "CASCADE"
-    },
-    {
       "fk_name": "role_has_permission_permission_id_fkey",
       "from_schema": "public",
       "from_table": "role_has_permission",
       "from_column": "permission_id",
       "to_schema": "public",
       "to_table": "permission",
-      "to_column": "id",
+      "to_column": "permission_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -22063,7 +21884,7 @@
       "from_column": "role_id",
       "to_schema": "public",
       "to_table": "role",
-      "to_column": "id",
+      "to_column": "role_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -22074,7 +21895,7 @@
       "from_column": "language_id",
       "to_schema": "public",
       "to_table": "language",
-      "to_column": "id",
+      "to_column": "language_id",
       "on_delete": "CASCADE",
       "on_update": "CASCADE"
     },
@@ -22107,7 +21928,7 @@
       "from_column": "user_id",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "RESTRICT",
       "on_update": "NO_ACTION"
     },
@@ -22118,7 +21939,7 @@
       "from_column": "user_id",
       "to_schema": "public",
       "to_table": "\"user\"",
-      "to_column": "id",
+      "to_column": "user_id",
       "on_delete": "SET_NULL",
       "on_update": "NO_ACTION"
     }
@@ -22135,14 +21956,14 @@
       "def": "acquisition.plot_schedule CHECK (((acq_status)::text = ANY ((ARRAY['PROPOSED'::character varying, 'VERIFIED'::character varying, 'APPROVED'::character varying, 'NOTIFIED'::character varying, 'CLOSED'::character varying, 'DROPPED'::character varying])::text[])))"
     },
     {
-      "name": "chk_annexure_result",
-      "schema": "acquisition",
-      "def": "acquisition.plot_schedule CHECK (((annexure_result IS NULL) OR ((annexure_result)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying, 'C'::character varying])::text[]))))"
-    },
-    {
       "name": "chk_poss_status",
       "schema": "acquisition",
-      "def": "acquisition.plot_schedule CHECK (((poss_status)::text = ANY ((ARRAY['PENDING'::character varying, 'IN_PROGRESS'::character varying, 'TAKEN'::character varying])::text[])))"
+      "def": "acquisition.plot_schedule CHECK (((poss_status)::text = ANY ((ARRAY['PENDING'::character varying, 'IN_PROGRESS'::character varying, 'TAKEN'::character varying, 'N/A'::character varying])::text[])))"
+    },
+    {
+      "name": "chk_previously_purchased_area_range",
+      "schema": "acquisition",
+      "def": "acquisition.plot_schedule CHECK (((previously_purchased_area >= (0)::numeric) AND (previously_purchased_area <= total_ror_area)))"
     },
     {
       "name": "chk_slt_area",
@@ -22270,6 +22091,16 @@
       "def": "edx.exchange CHECK (((status)::text = ANY ((ARRAY['DISPATCHED'::character varying, 'RECORDED'::character varying, 'CANCELLED'::character varying])::text[])))"
     },
     {
+      "name": "chk_app_gender",
+      "schema": "employment",
+      "def": "employment.application CHECK ((nominee_gender = ANY (ARRAY['M'::bpchar, 'F'::bpchar, 'T'::bpchar])))"
+    },
+    {
+      "name": "chk_app_state",
+      "schema": "employment",
+      "def": "employment.application CHECK (((state)::text = ANY ((ARRAY['POOLING'::character varying, 'THRESHOLD_MET'::character varying, 'FORM_V_SUBMITTED'::character varying, 'UNIT_VERIFICATION'::character varying, 'AREA_VERIFICATION'::character varying, 'HQ_SCREENING'::character varying, 'WEBSITE_PUBLICATION'::character varying, 'APPOINTED'::character varying, 'REJECTED'::character varying])::text[])))"
+    },
+    {
       "name": "chk_pool_status",
       "schema": "employment",
       "def": "employment.nominee_pool CHECK (((status)::text = ANY ((ARRAY['FORMING'::character varying, 'THRESHOLD_MET'::character varying, 'CONSUMED'::character varying, 'CANCELLED'::character varying])::text[])))"
@@ -22290,9 +22121,24 @@
       "def": "master.comp_rate_config CHECK (((rate_type)::text = ANY ((ARRAY['PERCENT'::character varying, 'FACTOR'::character varying])::text[])))"
     },
     {
+      "name": "chk_khatian_share_status",
+      "schema": "master",
+      "def": "master.khatian_share CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'MUTATED_TO_ECL'::character varying, 'PARTIALLY_MUTATED'::character varying, 'SUPERSEDED'::character varying])::text[])))"
+    },
+    {
       "name": "chk_land_plot_area",
       "schema": "master",
       "def": "master.land_plot CHECK ((total_ror_area >= (0)::numeric))"
+    },
+    {
+      "name": "chk_mutation_status",
+      "schema": "master",
+      "def": "master.mutation CHECK (((status)::text = ANY ((ARRAY['APPLIED'::character varying, 'PROCESSED'::character varying, 'RECORDED'::character varying, 'REJECTED'::character varying])::text[])))"
+    },
+    {
+      "name": "chk_mutation_type",
+      "schema": "master",
+      "def": "master.mutation CHECK (((mutation_type)::text = ANY ((ARRAY['SINGLE_OWNER'::character varying, 'BULK'::character varying, 'PARTIAL'::character varying])::text[])))"
     },
     {
       "name": "chk_pgm_fraction",
@@ -22411,6 +22257,12 @@
     {
       "schema": "acquisition",
       "table": "acq_proposal",
+      "indexname": "idx_acq_proposal_area_mine",
+      "indexdef": "CREATE INDEX idx_acq_proposal_area_mine ON acquisition.acq_proposal USING btree (area_cd, mine_cd)"
+    },
+    {
+      "schema": "acquisition",
+      "table": "acq_proposal",
       "indexname": "idx_acq_proposal_mode_stage",
       "indexdef": "CREATE INDEX idx_acq_proposal_mode_stage ON acquisition.acq_proposal USING btree (acq_mode_id, current_stage_cd, overall_status)"
     },
@@ -22419,6 +22271,12 @@
       "table": "acq_proposal",
       "indexname": "idx_acq_proposal_proj",
       "indexdef": "CREATE INDEX idx_acq_proposal_proj ON acquisition.acq_proposal USING btree (proj_cd) WHERE (del_ts IS NULL)"
+    },
+    {
+      "schema": "acquisition",
+      "table": "acq_proposal",
+      "indexname": "idx_acq_proposal_proj_cd",
+      "indexdef": "CREATE INDEX idx_acq_proposal_proj_cd ON acquisition.acq_proposal USING btree (proj_cd)"
     },
     {
       "schema": "acquisition",
@@ -22461,6 +22319,12 @@
       "table": "plot_schedule",
       "indexname": "idx_plot_schedule_state",
       "indexdef": "CREATE INDEX idx_plot_schedule_state ON acquisition.plot_schedule USING btree (state_lgd) WHERE (del_ts IS NULL)"
+    },
+    {
+      "schema": "acquisition",
+      "table": "plot_schedule",
+      "indexname": "idx_plot_schedule_status",
+      "indexdef": "CREATE INDEX idx_plot_schedule_status ON acquisition.plot_schedule USING btree (acq_status)"
     },
     {
       "schema": "acquisition",
@@ -22515,6 +22379,18 @@
       "table": "activity_log",
       "indexname": "activity_log_pkey",
       "indexdef": "CREATE UNIQUE INDEX activity_log_pkey ON audit.activity_log USING btree (id)"
+    },
+    {
+      "schema": "audit",
+      "table": "activity_log",
+      "indexname": "idx_activity_log_action_by",
+      "indexdef": "CREATE INDEX idx_activity_log_action_by ON audit.activity_log USING btree (action_by, table_name)"
+    },
+    {
+      "schema": "audit",
+      "table": "activity_log",
+      "indexname": "idx_activity_log_entry_ts",
+      "indexdef": "CREATE INDEX idx_activity_log_entry_ts ON audit.activity_log USING btree (entry_ts DESC)"
     },
     {
       "schema": "audit",
@@ -22599,6 +22475,12 @@
       "table": "session",
       "indexname": "uq_cs_token",
       "indexdef": "CREATE UNIQUE INDEX uq_cs_token ON citizen.session USING btree (token)"
+    },
+    {
+      "schema": "claims",
+      "table": "share_register",
+      "indexname": "pk_share_register",
+      "indexdef": "CREATE UNIQUE INDEX pk_share_register ON claims.share_register USING btree (share_reg_id)"
     },
     {
       "schema": "claims",
@@ -22842,6 +22724,60 @@
     },
     {
       "schema": "employment",
+      "table": "application",
+      "indexname": "application_application_code_key",
+      "indexdef": "CREATE UNIQUE INDEX application_application_code_key ON employment.application USING btree (application_code)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_job_serial_code_key",
+      "indexdef": "CREATE UNIQUE INDEX application_job_serial_code_key ON employment.application USING btree (job_serial_code)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_job_serial_no_key",
+      "indexdef": "CREATE UNIQUE INDEX application_job_serial_no_key ON employment.application USING btree (job_serial_no)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_pkey",
+      "indexdef": "CREATE UNIQUE INDEX application_pkey ON employment.application USING btree (application_id)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "idx_emp_app_pan",
+      "indexdef": "CREATE INDEX idx_emp_app_pan ON employment.application USING btree (nominee_pan_hash)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "idx_emp_app_pool",
+      "indexdef": "CREATE INDEX idx_emp_app_pool ON employment.application USING btree (nominee_pool_id)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "idx_emp_app_proj_state",
+      "indexdef": "CREATE INDEX idx_emp_app_proj_state ON employment.application USING btree (project_id, state)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "idx_emp_app_pub_sweep",
+      "indexdef": "CREATE INDEX idx_emp_app_pub_sweep ON employment.application USING btree (publication_expires_ts) WHERE ((state)::text = 'WEBSITE_PUBLICATION'::text)"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "uq_emp_app_pan_proj",
+      "indexdef": "CREATE UNIQUE INDEX uq_emp_app_pan_proj ON employment.application USING btree (nominee_pan_hash, project_id)"
+    },
+    {
+      "schema": "employment",
       "table": "application_sequence",
       "indexname": "application_sequence_pkey",
       "indexdef": "CREATE UNIQUE INDEX application_sequence_pkey ON employment.application_sequence USING btree (project_id)"
@@ -22862,7 +22798,7 @@
       "schema": "employment",
       "table": "nominee_pool",
       "indexname": "idx_nominee_pool_proj_status",
-      "indexdef": "CREATE INDEX idx_nominee_pool_proj_status ON employment.nominee_pool USING btree (project_id, status)"
+      "indexdef": "CREATE INDEX idx_nominee_pool_proj_status ON employment.nominee_pool USING btree (proj_cd, status)"
     },
     {
       "schema": "employment",
@@ -22874,13 +22810,31 @@
       "schema": "employment",
       "table": "nominee_pool",
       "indexname": "uq_nominee_pool_pan_project",
-      "indexdef": "CREATE UNIQUE INDEX uq_nominee_pool_pan_project ON employment.nominee_pool USING btree (nominee_pan_hash, project_id)"
+      "indexdef": "CREATE UNIQUE INDEX uq_nominee_pool_pan_project ON employment.nominee_pool USING btree (nominee_pan_hash, proj_cd)"
     },
     {
       "schema": "employment",
       "table": "nominee_pool_contribution",
       "indexname": "idx_contribution_pool_status",
       "indexdef": "CREATE INDEX idx_contribution_pool_status ON employment.nominee_pool_contribution USING btree (pool_id, status)"
+    },
+    {
+      "schema": "employment",
+      "table": "nominee_pool_contribution",
+      "indexname": "idx_pool_contrib_claim",
+      "indexdef": "CREATE INDEX idx_pool_contrib_claim ON employment.nominee_pool_contribution USING btree (form_i_claim_id) WHERE (form_i_claim_id IS NOT NULL)"
+    },
+    {
+      "schema": "employment",
+      "table": "nominee_pool_contribution",
+      "indexname": "idx_pool_contrib_pool",
+      "indexdef": "CREATE INDEX idx_pool_contrib_pool ON employment.nominee_pool_contribution USING btree (pool_id, status)"
+    },
+    {
+      "schema": "employment",
+      "table": "nominee_pool_contribution",
+      "indexname": "idx_pool_contrib_share",
+      "indexdef": "CREATE INDEX idx_pool_contrib_share ON employment.nominee_pool_contribution USING btree (share_reg_id) WHERE (share_reg_id IS NOT NULL)"
     },
     {
       "schema": "employment",
@@ -23040,6 +22994,24 @@
     },
     {
       "schema": "master",
+      "table": "khatian",
+      "indexname": "khatian_pkey",
+      "indexdef": "CREATE UNIQUE INDEX khatian_pkey ON master.khatian USING btree (khatian_id)"
+    },
+    {
+      "schema": "master",
+      "table": "khatian_share",
+      "indexname": "khatian_share_pkey",
+      "indexdef": "CREATE UNIQUE INDEX khatian_share_pkey ON master.khatian_share USING btree (share_id)"
+    },
+    {
+      "schema": "master",
+      "table": "khatian_share",
+      "indexname": "uq_khatian_owner_active",
+      "indexdef": "CREATE UNIQUE INDEX uq_khatian_owner_active ON master.khatian_share USING btree (khatian_id, owner_id) WHERE ((status)::text = 'ACTIVE'::text)"
+    },
+    {
+      "schema": "master",
       "table": "land_owner",
       "indexname": "idx_land_owner_pan_hash",
       "indexdef": "CREATE INDEX idx_land_owner_pan_hash ON master.land_owner USING btree (pan_hash)"
@@ -23115,6 +23087,30 @@
       "table": "mouza",
       "indexname": "mouza_master_pkey",
       "indexdef": "CREATE UNIQUE INDEX mouza_master_pkey ON master.mouza USING btree (mouza_lgd)"
+    },
+    {
+      "schema": "master",
+      "table": "mutation",
+      "indexname": "mutation_pkey",
+      "indexdef": "CREATE UNIQUE INDEX mutation_pkey ON master.mutation USING btree (mutation_id)"
+    },
+    {
+      "schema": "master",
+      "table": "mutation_share",
+      "indexname": "idx_mutation_share_khatian",
+      "indexdef": "CREATE INDEX idx_mutation_share_khatian ON master.mutation_share USING btree (khatian_share_id)"
+    },
+    {
+      "schema": "master",
+      "table": "mutation_share",
+      "indexname": "idx_mutation_share_mutation",
+      "indexdef": "CREATE INDEX idx_mutation_share_mutation ON master.mutation_share USING btree (mutation_id)"
+    },
+    {
+      "schema": "master",
+      "table": "mutation_share",
+      "indexname": "mutation_share_pkey",
+      "indexdef": "CREATE UNIQUE INDEX mutation_share_pkey ON master.mutation_share USING btree (mutation_share_id)"
     },
     {
       "schema": "master",
@@ -23504,7 +23500,7 @@
       "schema": "public",
       "table": "auth_session",
       "indexname": "auth_session_pkey",
-      "indexdef": "CREATE UNIQUE INDEX auth_session_pkey ON public.auth_session USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX auth_session_pkey ON public.auth_session USING btree (auth_session_id)"
     },
     {
       "schema": "public",
@@ -23594,7 +23590,7 @@
       "schema": "public",
       "table": "checklist_submission",
       "indexname": "checklist_submission_pkey",
-      "indexdef": "CREATE UNIQUE INDEX checklist_submission_pkey ON public.checklist_submission USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX checklist_submission_pkey ON public.checklist_submission USING btree (checklist_submission_id)"
     },
     {
       "schema": "public",
@@ -23606,7 +23602,7 @@
       "schema": "public",
       "table": "checklist_submission",
       "indexname": "uq_checklist_submission_entity_rule",
-      "indexdef": "CREATE UNIQUE INDEX uq_checklist_submission_entity_rule ON public.checklist_submission USING btree (requirement_id, checkable_type, checkable_id)"
+      "indexdef": "CREATE UNIQUE INDEX uq_checklist_submission_entity_rule ON public.checklist_submission USING btree (chk_id, checkable_type, checkable_id)"
     },
     {
       "schema": "public",
@@ -23684,7 +23680,7 @@
       "schema": "public",
       "table": "document_instance",
       "indexname": "document_instance_pkey",
-      "indexdef": "CREATE UNIQUE INDEX document_instance_pkey ON public.document_instance USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX document_instance_pkey ON public.document_instance USING btree (document_instance_id)"
     },
     {
       "schema": "public",
@@ -23724,9 +23720,9 @@
     },
     {
       "schema": "public",
-      "table": "employment_application",
+      "table": "employment_application_legacy",
       "indexname": "employment_application_pkey",
-      "indexdef": "CREATE UNIQUE INDEX employment_application_pkey ON public.employment_application USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX employment_application_pkey ON public.employment_application_legacy USING btree (id)"
     },
     {
       "schema": "public",
@@ -23774,7 +23770,13 @@
       "schema": "public",
       "table": "file_attachment",
       "indexname": "file_attachment_pkey",
-      "indexdef": "CREATE UNIQUE INDEX file_attachment_pkey ON public.file_attachment USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX file_attachment_pkey ON public.file_attachment USING btree (file_attachment_id)"
+    },
+    {
+      "schema": "public",
+      "table": "file_attachment",
+      "indexname": "idx_file_attachment_entity",
+      "indexdef": "CREATE INDEX idx_file_attachment_entity ON public.file_attachment USING btree (entity_type, entity_id)"
     },
     {
       "schema": "public",
@@ -23786,7 +23788,7 @@
       "schema": "public",
       "table": "file_record",
       "indexname": "file_record_pkey",
-      "indexdef": "CREATE UNIQUE INDEX file_record_pkey ON public.file_record USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX file_record_pkey ON public.file_record USING btree (file_id)"
     },
     {
       "schema": "public",
@@ -23798,13 +23800,7 @@
       "schema": "public",
       "table": "file_version",
       "indexname": "file_version_pkey",
-      "indexdef": "CREATE UNIQUE INDEX file_version_pkey ON public.file_version USING btree (id)"
-    },
-    {
-      "schema": "public",
-      "table": "form_d_ledger_entry_legacy",
-      "indexname": "form_d_ledger_entry_pkey",
-      "indexdef": "CREATE UNIQUE INDEX form_d_ledger_entry_pkey ON public.form_d_ledger_entry_legacy USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX file_version_pkey ON public.file_version USING btree (file_version_id)"
     },
     {
       "schema": "public",
@@ -23834,7 +23830,7 @@
       "schema": "public",
       "table": "language",
       "indexname": "language_pkey",
-      "indexdef": "CREATE UNIQUE INDEX language_pkey ON public.language USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX language_pkey ON public.language USING btree (language_id)"
     },
     {
       "schema": "public",
@@ -23910,27 +23906,27 @@
     },
     {
       "schema": "public",
-      "table": "nominee_pool",
-      "indexname": "nominee_pool_nominee_aadhaar_hash_key",
-      "indexdef": "CREATE UNIQUE INDEX nominee_pool_nominee_aadhaar_hash_key ON public.nominee_pool USING btree (nominee_aadhaar_hash)"
-    },
-    {
-      "schema": "public",
-      "table": "nominee_pool",
-      "indexname": "nominee_pool_pkey",
-      "indexdef": "CREATE UNIQUE INDEX nominee_pool_pkey ON public.nominee_pool USING btree (id)"
-    },
-    {
-      "schema": "public",
-      "table": "nominee_pool_contribution",
+      "table": "nominee_pool_contribution_legacy",
       "indexname": "nominee_pool_contribution_pkey",
-      "indexdef": "CREATE UNIQUE INDEX nominee_pool_contribution_pkey ON public.nominee_pool_contribution USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX nominee_pool_contribution_pkey ON public.nominee_pool_contribution_legacy USING btree (id)"
     },
     {
       "schema": "public",
-      "table": "nominee_pool_contribution",
+      "table": "nominee_pool_contribution_legacy",
       "indexname": "nominee_pool_contribution_pool_id_form_i_claim_id_key",
-      "indexdef": "CREATE UNIQUE INDEX nominee_pool_contribution_pool_id_form_i_claim_id_key ON public.nominee_pool_contribution USING btree (pool_id, form_i_claim_id)"
+      "indexdef": "CREATE UNIQUE INDEX nominee_pool_contribution_pool_id_form_i_claim_id_key ON public.nominee_pool_contribution_legacy USING btree (pool_id, form_i_claim_id)"
+    },
+    {
+      "schema": "public",
+      "table": "nominee_pool_legacy",
+      "indexname": "nominee_pool_nominee_aadhaar_hash_key",
+      "indexdef": "CREATE UNIQUE INDEX nominee_pool_nominee_aadhaar_hash_key ON public.nominee_pool_legacy USING btree (nominee_aadhaar_hash)"
+    },
+    {
+      "schema": "public",
+      "table": "nominee_pool_legacy",
+      "indexname": "nominee_pool_pkey",
+      "indexdef": "CREATE UNIQUE INDEX nominee_pool_pkey ON public.nominee_pool_legacy USING btree (id)"
     },
     {
       "schema": "public",
@@ -23971,6 +23967,12 @@
     {
       "schema": "public",
       "table": "otp_session",
+      "indexname": "idx_otp_session_lookup",
+      "indexdef": "CREATE INDEX idx_otp_session_lookup ON public.otp_session USING btree (contact_value, purpose, expires_at)"
+    },
+    {
+      "schema": "public",
+      "table": "otp_session",
       "indexname": "otp_session_pkey",
       "indexdef": "CREATE UNIQUE INDEX otp_session_pkey ON public.otp_session USING btree (id)"
     },
@@ -24002,7 +24004,7 @@
       "schema": "public",
       "table": "permission",
       "indexname": "permission_pkey",
-      "indexdef": "CREATE UNIQUE INDEX permission_pkey ON public.permission USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX permission_pkey ON public.permission USING btree (permission_id)"
     },
     {
       "schema": "public",
@@ -24114,24 +24116,6 @@
     },
     {
       "schema": "public",
-      "table": "rnr_asset_payroll_legacy",
-      "indexname": "rnr_asset_payroll_pkey",
-      "indexdef": "CREATE UNIQUE INDEX rnr_asset_payroll_pkey ON public.rnr_asset_payroll_legacy USING btree (id)"
-    },
-    {
-      "schema": "public",
-      "table": "rnr_asset_payroll_line_legacy",
-      "indexname": "rnr_asset_payroll_line_pkey",
-      "indexdef": "CREATE UNIQUE INDEX rnr_asset_payroll_line_pkey ON public.rnr_asset_payroll_line_legacy USING btree (id)"
-    },
-    {
-      "schema": "public",
-      "table": "rnr_asset_payroll_line_legacy",
-      "indexname": "uq_rnr_line_asset_once",
-      "indexdef": "CREATE UNIQUE INDEX uq_rnr_line_asset_once ON public.rnr_asset_payroll_line_legacy USING btree (paf_asset_id) WHERE (paf_asset_id IS NOT NULL)"
-    },
-    {
-      "schema": "public",
       "table": "role",
       "indexname": "role_name_guard_name_key",
       "indexdef": "CREATE UNIQUE INDEX role_name_guard_name_key ON public.role USING btree (name, guard_name)"
@@ -24140,7 +24124,7 @@
       "schema": "public",
       "table": "role",
       "indexname": "role_pkey",
-      "indexdef": "CREATE UNIQUE INDEX role_pkey ON public.role USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX role_pkey ON public.role USING btree (role_id)"
     },
     {
       "schema": "public",
@@ -24194,7 +24178,7 @@
       "schema": "public",
       "table": "translation",
       "indexname": "translation_pkey",
-      "indexdef": "CREATE UNIQUE INDEX translation_pkey ON public.translation USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX translation_pkey ON public.translation USING btree (translation_id)"
     },
     {
       "schema": "public",
@@ -24224,7 +24208,13 @@
       "schema": "public",
       "table": "user",
       "indexname": "user_pkey",
-      "indexdef": "CREATE UNIQUE INDEX user_pkey ON public.\"user\" USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX user_pkey ON public.\"user\" USING btree (user_id)"
+    },
+    {
+      "schema": "public",
+      "table": "user_org_scope",
+      "indexname": "idx_user_org_scope_user_id",
+      "indexdef": "CREATE INDEX idx_user_org_scope_user_id ON public.user_org_scope USING btree (user_id)"
     },
     {
       "schema": "public",
@@ -24320,7 +24310,7 @@
       "schema": "public",
       "table": "workflow_task",
       "indexname": "workflow_task_pkey",
-      "indexdef": "CREATE UNIQUE INDEX workflow_task_pkey ON public.workflow_task USING btree (id)"
+      "indexdef": "CREATE UNIQUE INDEX workflow_task_pkey ON public.workflow_task USING btree (workflow_task_id)"
     },
     {
       "schema": "public",
@@ -24509,6 +24499,11 @@
     {
       "schema": "claims",
       "table": "share_register",
+      "indexname": "pk_share_register"
+    },
+    {
+      "schema": "claims",
+      "table": "share_register",
       "indexname": "uq_share_register_share_reg_id"
     },
     {
@@ -24575,6 +24570,31 @@
       "schema": "edx",
       "table": "exchange",
       "indexname": "exchange_pkey"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_application_code_key"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_job_serial_code_key"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_job_serial_no_key"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "application_pkey"
+    },
+    {
+      "schema": "employment",
+      "table": "application",
+      "indexname": "uq_emp_app_pan_proj"
     },
     {
       "schema": "employment",
@@ -24703,6 +24723,21 @@
     },
     {
       "schema": "master",
+      "table": "khatian",
+      "indexname": "khatian_pkey"
+    },
+    {
+      "schema": "master",
+      "table": "khatian_share",
+      "indexname": "khatian_share_pkey"
+    },
+    {
+      "schema": "master",
+      "table": "khatian_share",
+      "indexname": "uq_khatian_owner_active"
+    },
+    {
+      "schema": "master",
       "table": "land_owner",
       "indexname": "land_owner_owner_code_key"
     },
@@ -24745,6 +24780,16 @@
       "schema": "master",
       "table": "mouza",
       "indexname": "mouza_master_pkey"
+    },
+    {
+      "schema": "master",
+      "table": "mutation",
+      "indexname": "mutation_pkey"
+    },
+    {
+      "schema": "master",
+      "table": "mutation_share",
+      "indexname": "mutation_share_pkey"
     },
     {
       "schema": "master",
@@ -25023,7 +25068,7 @@
     },
     {
       "schema": "public",
-      "table": "employment_application",
+      "table": "employment_application_legacy",
       "indexname": "employment_application_pkey"
     },
     {
@@ -25075,11 +25120,6 @@
       "schema": "public",
       "table": "file_version",
       "indexname": "file_version_pkey"
-    },
-    {
-      "schema": "public",
-      "table": "form_d_ledger_entry_legacy",
-      "indexname": "form_d_ledger_entry_pkey"
     },
     {
       "schema": "public",
@@ -25143,23 +25183,23 @@
     },
     {
       "schema": "public",
-      "table": "nominee_pool",
-      "indexname": "nominee_pool_nominee_aadhaar_hash_key"
-    },
-    {
-      "schema": "public",
-      "table": "nominee_pool",
-      "indexname": "nominee_pool_pkey"
-    },
-    {
-      "schema": "public",
-      "table": "nominee_pool_contribution",
+      "table": "nominee_pool_contribution_legacy",
       "indexname": "nominee_pool_contribution_pkey"
     },
     {
       "schema": "public",
-      "table": "nominee_pool_contribution",
+      "table": "nominee_pool_contribution_legacy",
       "indexname": "nominee_pool_contribution_pool_id_form_i_claim_id_key"
+    },
+    {
+      "schema": "public",
+      "table": "nominee_pool_legacy",
+      "indexname": "nominee_pool_nominee_aadhaar_hash_key"
+    },
+    {
+      "schema": "public",
+      "table": "nominee_pool_legacy",
+      "indexname": "nominee_pool_pkey"
     },
     {
       "schema": "public",
@@ -25270,21 +25310,6 @@
       "schema": "public",
       "table": "proposal_snapshot",
       "indexname": "proposal_snapshot_proposal_id_version_key"
-    },
-    {
-      "schema": "public",
-      "table": "rnr_asset_payroll_legacy",
-      "indexname": "rnr_asset_payroll_pkey"
-    },
-    {
-      "schema": "public",
-      "table": "rnr_asset_payroll_line_legacy",
-      "indexname": "rnr_asset_payroll_line_pkey"
-    },
-    {
-      "schema": "public",
-      "table": "rnr_asset_payroll_line_legacy",
-      "indexname": "uq_rnr_line_asset_once"
     },
     {
       "schema": "public",
@@ -25457,34 +25482,6 @@
       "statement": "EXECUTE FUNCTION sync_mine_adjacency()"
     },
     {
-      "trigger_name": "trg_annexure_b",
-      "schema": "acquisition",
-      "event_object_table": "plot_schedule",
-      "event_manipulation": "INSERT",
-      "statement": "EXECUTE FUNCTION acquisition.chk_annexure_b()"
-    },
-    {
-      "trigger_name": "trg_annexure_b",
-      "schema": "acquisition",
-      "event_object_table": "plot_schedule",
-      "event_manipulation": "UPDATE",
-      "statement": "EXECUTE FUNCTION acquisition.chk_annexure_b()"
-    },
-    {
-      "trigger_name": "trg_annexure_c",
-      "schema": "acquisition",
-      "event_object_table": "plot_schedule",
-      "event_manipulation": "INSERT",
-      "statement": "EXECUTE FUNCTION acquisition.compute_annexure_c()"
-    },
-    {
-      "trigger_name": "trg_annexure_c",
-      "schema": "acquisition",
-      "event_object_table": "plot_schedule",
-      "event_manipulation": "UPDATE",
-      "statement": "EXECUTE FUNCTION acquisition.compute_annexure_c()"
-    },
-    {
       "trigger_name": "trg_plot_schedule_audit",
       "schema": "acquisition",
       "event_object_table": "plot_schedule",
@@ -25551,24 +25548,9 @@
       "def": "SELECT paf_asset.asset_id,\n    paf_asset.paf_id,\n    paf_asset.asset_class,\n    paf_asset.asset_type,\n    paf_asset.species,\n    paf_asset.schedule_id,\n    paf_asset.mouza_lgd,\n    paf_asset.plot_no,\n    paf_asset.geometry,\n    paf_asset.description,\n    paf_asset.quantity,\n    paf_asset.unit,\n    paf_asset.dimensions,\n    paf_asset.freeze_status,\n    paf_asset.freeze_diff,\n    paf_asset.justification,\n    paf_asset.asset_state,\n    paf_asset.superseded_by,\n    paf_asset.entry_by,\n    paf_asset.entry_ts,\n    paf_asset.updt_by,\n    paf_asset.updt_ts\n   FROM paf.paf_asset;"
     },
     {
-      "name": "card",
-      "schema": "paf",
-      "def": "SELECT paf_card.card_id,\n    paf_card.paf_id,\n    paf_card.card_no,\n    paf_card.card_type,\n    paf_card.card_status,\n    paf_card.issued_ts,\n    paf_card.issued_by,\n    paf_card.card_data,\n    paf_card.qr_code_data,\n    paf_card.superseded_by,\n    paf_card.entry_by,\n    paf_card.entry_ts,\n    paf_card.updt_by,\n    paf_card.updt_ts\n   FROM paf.paf_card;"
-    },
-    {
       "name": "family",
       "schema": "paf",
       "def": "SELECT paf_family.paf_id,\n    paf_family.proposal_id,\n    paf_family.proj_cd,\n    paf_family.family_head_name,\n    paf_family.pan_hash,\n    paf_family.pan_last4,\n    paf_family.pan_verified,\n    paf_family.pan_verified_by,\n    paf_family.pan_verified_ts,\n    paf_family.aadhaar_hash,\n    paf_family.aadhaar_last4,\n    paf_family.category,\n    paf_family.category_description,\n    paf_family.dependency_years,\n    paf_family.sc_st_obc,\n    paf_family.is_bpl,\n    paf_family.is_female_headed,\n    paf_family.has_disabled_member,\n    paf_family.income_source,\n    paf_family.occupation,\n    paf_family.socioeconomic,\n    paf_family.census_state,\n    paf_family.source,\n    paf_family.client_ts,\n    paf_family.sync_id,\n    paf_family.superseded_by,\n    paf_family.entry_by,\n    paf_family.entry_ts,\n    paf_family.updt_by,\n    paf_family.updt_ts,\n    paf_family.owner_id\n   FROM paf.paf_family;"
-    },
-    {
-      "name": "family_member",
-      "schema": "paf",
-      "def": "SELECT paf_family_member.member_id,\n    paf_family_member.paf_id,\n    paf_family_member.member_name,\n    paf_family_member.relation,\n    paf_family_member.age,\n    paf_family_member.gender,\n    paf_family_member.aadhaar_hash,\n    paf_family_member.aadhaar_last4,\n    paf_family_member.pan_hash,\n    paf_family_member.pan_last4,\n    paf_family_member.is_dependent,\n    paf_family_member.entry_by,\n    paf_family_member.entry_ts,\n    paf_family_member.owner_id\n   FROM paf.paf_family_member;"
-    },
-    {
-      "name": "id_sequence",
-      "schema": "paf",
-      "def": "SELECT paf_id_sequence.proposal_id,\n    paf_id_sequence.last_seq\n   FROM paf.paf_id_sequence;"
     },
     {
       "name": "compensation",
@@ -25576,37 +25558,22 @@
       "def": "SELECT compensation_payroll.id,\n    compensation_payroll.project_id,\n    compensation_payroll.payroll_code,\n    compensation_payroll.multiplication_factor,\n    compensation_payroll.state,\n    compensation_payroll.landowner_count,\n    compensation_payroll.total_award,\n    compensation_payroll.meta,\n    compensation_payroll.entry_ts,\n    compensation_payroll.updt_ts,\n    compensation_payroll.entry_by,\n    compensation_payroll.updt_by,\n    compensation_payroll.proposal_id,\n    compensation_payroll.acq_mode_id,\n    compensation_payroll.award_no,\n    compensation_payroll.is_s14_agreed\n   FROM compensation_payroll;"
     },
     {
-      "name": "compensation_line",
-      "schema": "payroll",
-      "def": "SELECT compensation_payroll_line.id,\n    compensation_payroll_line.payroll_id,\n    compensation_payroll_line.landowner_name,\n    compensation_payroll_line.plot_reference,\n    compensation_payroll_line.land_value,\n    compensation_payroll_line.asset_value,\n    compensation_payroll_line.solatium_amount,\n    compensation_payroll_line.escalation_amount,\n    compensation_payroll_line.total_award,\n    compensation_payroll_line.years_since_notification,\n    compensation_payroll_line.formula_snapshot,\n    compensation_payroll_line.entry_ts,\n    compensation_payroll_line.updt_ts,\n    compensation_payroll_line.entry_by,\n    compensation_payroll_line.updt_by,\n    compensation_payroll_line.share_reg_id,\n    compensation_payroll_line.claim_id,\n    compensation_payroll_line.form_i_claim_plot_id,\n    compensation_payroll_line.owner_id,\n    compensation_payroll_line.payee_pan_hash,\n    compensation_payroll_line.payee_pan_last4,\n    compensation_payroll_line.payee_type,\n    compensation_payroll_line.monetary_in_lieu,\n    compensation_payroll_line.plot_no,\n    compensation_payroll_line.khatian_no,\n    compensation_payroll_line.mouza_lgd,\n    compensation_payroll_line.own_share_acres,\n    compensation_payroll_line.base_market_value,\n    compensation_payroll_line.escalation_from_ts,\n    compensation_payroll_line.rate_snapshot,\n    compensation_payroll_line.valuation_cert_file_ids\n   FROM compensation_payroll_line;"
+      "name": "employment_application",
+      "schema": "public",
+      "def": "SELECT (ea.application_id)::text AS id,\n    ea.application_code,\n    ea.project_id,\n    (ea.nominee_pool_id)::text AS nominee_pool_id,\n    COALESCE(( SELECT nominee_pool.pooled_acreage\n           FROM employment.nominee_pool\n          WHERE (nominee_pool.pool_id = ea.nominee_pool_id)), 0.0000) AS form_ix_balance_acres,\n    1 AS form_x_balance_jobs,\n    ea.state,\n    (ea.screening_data)::text AS exception_flags,\n    to_timestamp((ea.entry_ts)::double precision) AS entry_ts,\n    to_timestamp((ea.updt_ts)::double precision) AS updt_ts,\n    ea.entry_by,\n    ea.updt_by\n   FROM employment.application ea;"
     },
     {
-      "name": "form_d_ledger_entry",
+      "name": "nominee_pool",
       "schema": "public",
-      "def": "SELECT fdl.id,\n    (fdl.proposal_id)::text AS project_id,\n    COALESCE((fdl.plot_id)::text, ''::text) AS plot_id,\n    fdl.amount_land,\n    fdl.amount_rnr,\n    fdl.payee_type,\n    COALESCE(fdl.payee_name, ''::character varying) AS payee_name,\n    fdl.rtgs_utr_reference,\n    fdl.row_hash,\n    fdl.previous_hash,\n    fdl.paid_at,\n    fdl.state,\n    COALESCE(fdl.entry_ts, fdl.paid_at) AS entry_ts,\n    COALESCE(fdl.entry_ts, fdl.paid_at) AS updt_ts,\n    fdl.entry_by,\n    NULL::text AS updt_by\n   FROM disbursement.form_d_ledger fdl;"
+      "def": "SELECT (nominee_pool.pool_id)::text AS id,\n    nominee_pool.nominee_pan_hash AS nominee_aadhaar_hash,\n    nominee_pool.nominee_name,\n    nominee_pool.proj_cd AS project_id,\n    nominee_pool.pooled_acreage,\n    nominee_pool.status,\n    nominee_pool.threshold_met,\n    nominee_pool.apply_button_unlocked,\n    nominee_pool.entry_by,\n    nominee_pool.updt_by,\n    to_timestamp((nominee_pool.entry_ts)::double precision) AS entry_ts,\n    to_timestamp((nominee_pool.updt_ts)::double precision) AS updt_ts\n   FROM employment.nominee_pool;"
     },
     {
-      "name": "rnr_asset_payroll",
+      "name": "nominee_pool_contribution",
       "schema": "public",
-      "def": "SELECT rp.id,\n    rp.project_id,\n    rp.payroll_code,\n    rp.state,\n    rp.total_award AS total_value,\n    rp.entry_ts,\n    COALESCE((rp.updt_ts)::timestamp with time zone, (rp.entry_ts)::timestamp with time zone, now()) AS updt_ts,\n    rp.entry_by,\n    rp.updt_by\n   FROM rnr.payroll rp;"
-    },
-    {
-      "name": "rnr_asset_payroll_line",
-      "schema": "public",
-      "def": "SELECT rnl.id,\n    rnl.payroll_id,\n    COALESCE(rnl.payee_name, (pf.family_head_name)::character varying) AS beneficiary_name,\n    COALESCE(rnl.asset_description, (rnl.line_kind)::text) AS entitlement_type,\n    rnl.amount AS valuation_amount,\n    COALESCE((rnl.rate_snapshot ->> 'rate_ref'::text), (rnl.sor_rate_code)::text) AS pwd_rate_reference,\n    COALESCE((rnl.rate_snapshot ->> 'formula'::text), (rnl.rate_snapshot)::text, '{\"calc\":\"quantity*rate\"}'::text) AS formula_snapshot,\n    rnl.entry_ts,\n    COALESCE((rnl.updt_ts)::timestamp with time zone, (rnl.entry_ts)::timestamp with time zone, now()) AS updt_ts,\n    rnl.entry_by,\n    rnl.updt_by,\n    rnl.paf_asset_id,\n    rnl.quantity,\n    rnl.unit,\n    rnl.rate_snapshot\n   FROM (rnr.payroll_line rnl\n     LEFT JOIN paf.paf_family pf ON ((rnl.paf_id = pf.paf_id)));"
+      "def": "SELECT (nominee_pool_contribution.id)::text AS id,\n    (nominee_pool_contribution.pool_id)::text AS pool_id,\n    nominee_pool_contribution.form_i_claim_id,\n    nominee_pool_contribution.share_reg_id,\n    nominee_pool_contribution.share_acres,\n    nominee_pool_contribution.nomination_source,\n    nominee_pool_contribution.status,\n    nominee_pool_contribution.entry_by,\n    nominee_pool_contribution.updt_by,\n    to_timestamp((nominee_pool_contribution.entry_ts)::double precision) AS entry_ts,\n    to_timestamp((nominee_pool_contribution.updt_ts)::double precision) AS updt_ts\n   FROM employment.nominee_pool_contribution;"
     }
   ],
   "functions": [
-    {
-      "name": "chk_annexure_b",
-      "schema": "acquisition",
-      "def": " BEGIN\n  IF NEW.annexure_result = 'B' THEN\n    IF NEW.annexure_b_fully_consumed THEN\n      IF NEW.annexure_b_exhausted_area != COALESCE(NEW.total_ror_area, 0) THEN\n        RAISE EXCEPTION\n          'ANNEXURE_B_FULL_MISMATCH: fully consumed but exhausted_area % != total_ror_area %',\n          NEW.annexure_b_exhausted_area, NEW.total_ror_area;\n      END IF;\n    ELSE\n      IF NEW.annexure_b_exhausted_area <= 0 THEN\n        RAISE EXCEPTION\n          'ANNEXURE_B_PARTIAL_ZERO: tagged B but exhausted_area is % (must be > 0 for partial)',\n          NEW.annexure_b_exhausted_area;\n      END IF;\n      IF NEW.annexure_b_exhausted_area >= COALESCE(NEW.total_ror_area, 0) THEN\n        RAISE EXCEPTION\n          'ANNEXURE_B_PARTIAL_OVERFLOW: exhausted_area % >= total_ror_area % (set fully_consumed=TRUE)',\n          NEW.annexure_b_exhausted_area, NEW.total_ror_area;\n      END IF;\n    END IF;\n    IF NEW.annexure_b_source_mine IS NULL THEN\n      RAISE EXCEPTION 'ANNEXURE_B_NO_SOURCE: source_mine required for B plots';\n    END IF;\n  END IF;\n  IF NEW.annexure_result = 'A' AND NEW.annexure_b_exhausted_area > 0 THEN\n    RAISE EXCEPTION\n      'ANNEXURE_A_WITH_EXHAUSTED: tagged A (fresh) but exhausted_area is %',\n      NEW.annexure_b_exhausted_area;\n  END IF;\n  RETURN NEW;\nEND; "
-    },
-    {
-      "name": "compute_annexure_c",
-      "schema": "acquisition",
-      "def": " BEGIN\n  IF NEW.annexure_result = 'A' THEN\n    NEW.annexure_c_available_area := NEW.to_be_acquired_area;\n  ELSIF NEW.annexure_result = 'B' THEN\n    IF NEW.annexure_b_fully_consumed THEN\n      NEW.annexure_c_available_area := 0;\n      NEW.to_be_acquired_area := 0;\n    ELSE\n      NEW.annexure_c_available_area :=\n        COALESCE(NEW.total_ror_area, 0) - NEW.annexure_b_exhausted_area;\n      IF NEW.to_be_acquired_area > NEW.annexure_c_available_area THEN\n        NEW.to_be_acquired_area := NEW.annexure_c_available_area;\n      END IF;\n    END IF;\n  ELSIF NEW.annexure_result = 'C' THEN\n    IF NEW.annexure_c_available_area > COALESCE(NEW.total_ror_area, 0) THEN\n      RAISE EXCEPTION\n        'ANNEXURE_C_OVERFLOW: available_area % > total_ror_area %',\n        NEW.annexure_c_available_area, NEW.total_ror_area;\n    END IF;\n  END IF;\n  RETURN NEW;\nEND; "
-    },
     {
       "name": "get_annexure_c_schedule",
       "schema": "acquisition",
@@ -25620,7 +25587,7 @@
     {
       "name": "plot_schedule_audit_trigger",
       "schema": "acquisition",
-      "def": "\nBEGIN\n  IF TG_OP = 'UPDATE' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      history_id,\n      sys_action,\n      sys_timestamp,\n      schedule_id,\n      proposal_id,\n      plot_no,\n      mouza_lgd,\n      jl_no,\n      to_be_acquired_area,\n      acq_status,\n      remarks,\n      entry_by,\n      updt_by,\n      entry_ts,\n      updt_ts,\n      del_ts,\n      scheme_cd,\n      plot_ty,\n      plot_number,\n      bata_no,\n      opt_plot_ty,\n      opt_plot,\n      opt_bata,\n      state_lgd,\n      district_lgd,\n      block_lgd,\n      ps_lgd,\n      poss_proposal_id,\n      poss_status,\n      poss_remarks,\n      total_poss_area,\n      to_be_acquired_area_rm,\n      total_poss_area_rm,\n      total_ror_area,\n      plot_id,\n      annexure_result,\n      annexure_b_exhausted_area,\n      annexure_b_fully_consumed,\n      annexure_b_source_mine,\n      annexure_c_available_area,\n      annexure_verified_by,\n      annexure_verified_ts\n    ) VALUES (\n      nextval('acquisition.plot_schedule_history_history_id_seq'),\n      'UPDATE',\n      NOW(),\n      OLD.schedule_id,\n      OLD.proposal_id,\n      OLD.plot_no,\n      OLD.mouza_lgd,\n      OLD.jl_no,\n      OLD.to_be_acquired_area,\n      OLD.acq_status,\n      OLD.remarks,\n      OLD.entry_by,\n      OLD.updt_by,\n      OLD.entry_ts,\n      OLD.updt_ts,\n      OLD.del_ts,\n      OLD.scheme_cd,\n      OLD.plot_ty,\n      OLD.plot_number,\n      OLD.bata_no,\n      OLD.opt_plot_ty,\n      OLD.opt_plot,\n      OLD.opt_bata,\n      OLD.state_lgd,\n      OLD.district_lgd,\n      OLD.block_lgd,\n      OLD.ps_lgd,\n      OLD.poss_proposal_id,\n      OLD.poss_status,\n      OLD.poss_remarks,\n      OLD.total_poss_area,\n      OLD.to_be_acquired_area_rm,\n      OLD.total_poss_area_rm,\n      OLD.total_ror_area,\n      OLD.plot_id,\n      OLD.annexure_result,\n      OLD.annexure_b_exhausted_area,\n      OLD.annexure_b_fully_consumed,\n      OLD.annexure_b_source_mine,\n      OLD.annexure_c_available_area,\n      OLD.annexure_verified_by,\n      OLD.annexure_verified_ts\n    );\n    RETURN NEW;\n  ELSIF TG_OP = 'DELETE' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      history_id,\n      sys_action,\n      sys_timestamp,\n      schedule_id,\n      proposal_id,\n      plot_no,\n      mouza_lgd,\n      jl_no,\n      to_be_acquired_area,\n      acq_status,\n      remarks,\n      entry_by,\n      updt_by,\n      entry_ts,\n      updt_ts,\n      del_ts,\n      scheme_cd,\n      plot_ty,\n      plot_number,\n      bata_no,\n      opt_plot_ty,\n      opt_plot,\n      opt_bata,\n      state_lgd,\n      district_lgd,\n      block_lgd,\n      ps_lgd,\n      poss_proposal_id,\n      poss_status,\n      poss_remarks,\n      total_poss_area,\n      to_be_acquired_area_rm,\n      total_poss_area_rm,\n      total_ror_area,\n      plot_id,\n      annexure_result,\n      annexure_b_exhausted_area,\n      annexure_b_fully_consumed,\n      annexure_b_source_mine,\n      annexure_c_available_area,\n      annexure_verified_by,\n      annexure_verified_ts\n    ) VALUES (\n      nextval('acquisition.plot_schedule_history_history_id_seq'),\n      'DELETE',\n      NOW(),\n      OLD.schedule_id,\n      OLD.proposal_id,\n      OLD.plot_no,\n      OLD.mouza_lgd,\n      OLD.jl_no,\n      OLD.to_be_acquired_area,\n      OLD.acq_status,\n      OLD.remarks,\n      OLD.entry_by,\n      OLD.updt_by,\n      OLD.entry_ts,\n      OLD.updt_ts,\n      OLD.del_ts,\n      OLD.scheme_cd,\n      OLD.plot_ty,\n      OLD.plot_number,\n      OLD.bata_no,\n      OLD.opt_plot_ty,\n      OLD.opt_plot,\n      OLD.opt_bata,\n      OLD.state_lgd,\n      OLD.district_lgd,\n      OLD.block_lgd,\n      OLD.ps_lgd,\n      OLD.poss_proposal_id,\n      OLD.poss_status,\n      OLD.poss_remarks,\n      OLD.total_poss_area,\n      OLD.to_be_acquired_area_rm,\n      OLD.total_poss_area_rm,\n      OLD.total_ror_area,\n      OLD.plot_id,\n      OLD.annexure_result,\n      OLD.annexure_b_exhausted_area,\n      OLD.annexure_b_fully_consumed,\n      OLD.annexure_b_source_mine,\n      OLD.annexure_c_available_area,\n      OLD.annexure_verified_by,\n      OLD.annexure_verified_ts\n    );\n    RETURN OLD;\n  ELSIF TG_OP = 'INSERT' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      history_id,\n      sys_action,\n      sys_timestamp,\n      schedule_id,\n      proposal_id,\n      plot_no,\n      mouza_lgd,\n      jl_no,\n      to_be_acquired_area,\n      acq_status,\n      remarks,\n      entry_by,\n      updt_by,\n      entry_ts,\n      updt_ts,\n      del_ts,\n      scheme_cd,\n      plot_ty,\n      plot_number,\n      bata_no,\n      opt_plot_ty,\n      opt_plot,\n      opt_bata,\n      state_lgd,\n      district_lgd,\n      block_lgd,\n      ps_lgd,\n      poss_proposal_id,\n      poss_status,\n      poss_remarks,\n      total_poss_area,\n      to_be_acquired_area_rm,\n      total_poss_area_rm,\n      total_ror_area,\n      plot_id,\n      annexure_result,\n      annexure_b_exhausted_area,\n      annexure_b_fully_consumed,\n      annexure_b_source_mine,\n      annexure_c_available_area,\n      annexure_verified_by,\n      annexure_verified_ts\n    ) VALUES (\n      nextval('acquisition.plot_schedule_history_history_id_seq'),\n      'INSERT',\n      NOW(),\n      NEW.schedule_id,\n      NEW.proposal_id,\n      NEW.plot_no,\n      NEW.mouza_lgd,\n      NEW.jl_no,\n      NEW.to_be_acquired_area,\n      NEW.acq_status,\n      NEW.remarks,\n      NEW.entry_by,\n      NEW.updt_by,\n      NEW.entry_ts,\n      NEW.updt_ts,\n      NEW.del_ts,\n      NEW.scheme_cd,\n      NEW.plot_ty,\n      NEW.plot_number,\n      NEW.bata_no,\n      NEW.opt_plot_ty,\n      NEW.opt_plot,\n      NEW.opt_bata,\n      NEW.state_lgd,\n      NEW.district_lgd,\n      NEW.block_lgd,\n      NEW.ps_lgd,\n      NEW.poss_proposal_id,\n      NEW.poss_status,\n      NEW.poss_remarks,\n      NEW.total_poss_area,\n      NEW.to_be_acquired_area_rm,\n      NEW.total_poss_area_rm,\n      NEW.total_ror_area,\n      NEW.plot_id,\n      NEW.annexure_result,\n      NEW.annexure_b_exhausted_area,\n      NEW.annexure_b_fully_consumed,\n      NEW.annexure_b_source_mine,\n      NEW.annexure_c_available_area,\n      NEW.annexure_verified_by,\n      NEW.annexure_verified_ts\n    );\n    RETURN NEW;\n  END IF;\n  RETURN NEW;\nEND;\n"
+      "def": "\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      schedule_id, proposal_id, plot_no, mouza_lgd, jl_no,\n      to_be_acquired_area, acq_status, remarks, entry_by, updt_by,\n      entry_ts, updt_ts, del_ts, scheme_cd, plot_ty, plot_number,\n      bata_no, opt_plot_ty, opt_plot, opt_bata, state_lgd,\n      district_lgd, block_lgd, ps_lgd, poss_proposal_id, poss_status,\n      poss_remarks, total_poss_area, to_be_acquired_area_rm, total_poss_area_rm,\n      total_ror_area, plot_id, annexure_b_exhausted_area,\n      annexure_b_fully_consumed, annexure_b_source_mine,\n      annexure_c_available_area, annexure_verified_by, annexure_verified_ts,\n      previously_purchased_area, available_area, annexure_state,\n      history_action, history_ts, history_user\n    ) VALUES (\n      NEW.schedule_id, NEW.proposal_id, NEW.plot_no, NEW.mouza_lgd, NEW.jl_no,\n      NEW.to_be_acquired_area, NEW.acq_status, NEW.remarks, NEW.entry_by, NEW.updt_by,\n      NEW.entry_ts, NEW.updt_ts, NEW.del_ts, NEW.scheme_cd, NEW.plot_ty, NEW.plot_number,\n      NEW.bata_no, NEW.opt_plot_ty, NEW.opt_plot, NEW.opt_bata, NEW.state_lgd,\n      NEW.district_lgd, NEW.block_lgd, NEW.ps_lgd, NEW.poss_proposal_id, NEW.poss_status,\n      NEW.poss_remarks, NEW.total_poss_area, NEW.to_be_acquired_area_rm, NEW.total_poss_area_rm,\n      NEW.total_ror_area, NEW.plot_id, NEW.annexure_b_exhausted_area,\n      NEW.annexure_b_fully_consumed, NEW.annexure_b_source_mine,\n      NEW.annexure_c_available_area, NEW.annexure_verified_by, NEW.annexure_verified_ts,\n      NEW.previously_purchased_area, NEW.available_area, NEW.annexure_state,\n      'INSERT', date_part('epoch', now())::bigint, COALESCE(NEW.entry_by, 'system')\n    );\n    RETURN NEW;\n  ELSIF TG_OP = 'UPDATE' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      schedule_id, proposal_id, plot_no, mouza_lgd, jl_no,\n      to_be_acquired_area, acq_status, remarks, entry_by, updt_by,\n      entry_ts, updt_ts, del_ts, scheme_cd, plot_ty, plot_number,\n      bata_no, opt_plot_ty, opt_plot, opt_bata, state_lgd,\n      district_lgd, block_lgd, ps_lgd, poss_proposal_id, poss_status,\n      poss_remarks, total_poss_area, to_be_acquired_area_rm, total_poss_area_rm,\n      total_ror_area, plot_id, annexure_b_exhausted_area,\n      annexure_b_fully_consumed, annexure_b_source_mine,\n      annexure_c_available_area, annexure_verified_by, annexure_verified_ts,\n      previously_purchased_area, available_area, annexure_state,\n      history_action, history_ts, history_user\n    ) VALUES (\n      NEW.schedule_id, NEW.proposal_id, NEW.plot_no, NEW.mouza_lgd, NEW.jl_no,\n      NEW.to_be_acquired_area, NEW.acq_status, NEW.remarks, NEW.entry_by, NEW.updt_by,\n      NEW.entry_ts, NEW.updt_ts, NEW.del_ts, NEW.scheme_cd, NEW.plot_ty, NEW.plot_number,\n      NEW.bata_no, NEW.opt_plot_ty, NEW.opt_plot, NEW.opt_bata, NEW.state_lgd,\n      NEW.district_lgd, NEW.block_lgd, NEW.ps_lgd, NEW.poss_proposal_id, NEW.poss_status,\n      NEW.poss_remarks, NEW.total_poss_area, NEW.to_be_acquired_area_rm, NEW.total_poss_area_rm,\n      NEW.total_ror_area, NEW.plot_id, NEW.annexure_b_exhausted_area,\n      NEW.annexure_b_fully_consumed, NEW.annexure_b_source_mine,\n      NEW.annexure_c_available_area, NEW.annexure_verified_by, NEW.annexure_verified_ts,\n      NEW.previously_purchased_area, NEW.available_area, NEW.annexure_state,\n      'UPDATE', date_part('epoch', now())::bigint, COALESCE(NEW.updt_by, 'system')\n    );\n    RETURN NEW;\n  ELSIF TG_OP = 'DELETE' THEN\n    INSERT INTO acquisition.plot_schedule_history (\n      schedule_id, proposal_id, plot_no, mouza_lgd, jl_no,\n      to_be_acquired_area, acq_status, remarks, entry_by, updt_by,\n      entry_ts, updt_ts, del_ts, scheme_cd, plot_ty, plot_number,\n      bata_no, opt_plot_ty, opt_plot, opt_bata, state_lgd,\n      district_lgd, block_lgd, ps_lgd, poss_proposal_id, poss_status,\n      poss_remarks, total_poss_area, to_be_acquired_area_rm, total_poss_area_rm,\n      total_ror_area, plot_id, annexure_b_exhausted_area,\n      annexure_b_fully_consumed, annexure_b_source_mine,\n      annexure_c_available_area, annexure_verified_by, annexure_verified_ts,\n      previously_purchased_area, available_area, annexure_state,\n      history_action, history_ts, history_user\n    ) VALUES (\n      OLD.schedule_id, OLD.proposal_id, OLD.plot_no, OLD.mouza_lgd, OLD.jl_no,\n      OLD.to_be_acquired_area, OLD.acq_status, OLD.remarks, OLD.entry_by, OLD.updt_by,\n      OLD.entry_ts, OLD.updt_ts, OLD.del_ts, OLD.scheme_cd, OLD.plot_ty, OLD.plot_number,\n      OLD.bata_no, OLD.opt_plot_ty, OLD.opt_plot, OLD.opt_bata, OLD.state_lgd,\n      OLD.district_lgd, OLD.block_lgd, OLD.ps_lgd, OLD.poss_proposal_id, OLD.poss_status,\n      OLD.poss_remarks, OLD.total_poss_area, OLD.to_be_acquired_area_rm, OLD.total_poss_area_rm,\n      OLD.total_ror_area, OLD.plot_id, OLD.annexure_b_exhausted_area,\n      OLD.annexure_b_fully_consumed, OLD.annexure_b_source_mine,\n      OLD.annexure_c_available_area, OLD.annexure_verified_by, OLD.annexure_verified_ts,\n      OLD.previously_purchased_area, OLD.available_area, OLD.annexure_state,\n      'DELETE', date_part('epoch', now())::bigint, COALESCE(OLD.updt_by, 'system')\n    );\n    RETURN OLD;\n  END IF;\nEND;\n"
     },
     {
       "name": "get_capabilities",
@@ -25658,6 +25625,21 @@
       "def": " DECLARE\n  v_entry_id TEXT;\n  v_prior BOOLEAN;\n  v_proj_cd VARCHAR(30) := 'DEFAULT';\n  v_owner_id UUID := NULL;\n  v_share_acres NUMERIC(12,4) := 0;\nBEGIN\n  -- Check if already exhausted (idempotent):\n  SELECT EXISTS (\n    SELECT 1 FROM disbursement.entitlement_ledger\n    WHERE share_reg_id = p_share_reg_id\n      AND delta_type = 'AREA_EXHAUSTED_MONETARY'\n  ) INTO v_prior;\n\n  IF v_prior THEN\n    RETURN QUERY SELECT FALSE, NULL::text, TRUE;\n    RETURN;\n  END IF;\n\n  -- Append the exhaustion entry:\n  v_entry_id := gen_random_uuid()::text;\n\n  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'claims' AND table_name = 'share_register') THEN\n    SELECT ap.proj_cd, sr.owner_id INTO v_proj_cd, v_owner_id\n    FROM acquisition.acq_proposal ap\n    JOIN claims.share_register sr ON sr.proposal_id = ap.proposal_id\n    WHERE sr.share_reg_id = p_share_reg_id;\n\n    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'master' AND table_name = 'khatian') THEN\n      SELECT kh.share_acres INTO v_share_acres\n      FROM master.khatian kh\n      JOIN claims.share_register sr ON sr.khatian_id = kh.khatian_id\n      WHERE sr.share_reg_id = p_share_reg_id;\n    END IF;\n\n    UPDATE claims.share_register\n    SET share_status = 'EXHAUSTED_MONETARY', updt_ts = date_part('epoch',now())\n    WHERE share_reg_id = p_share_reg_id;\n  END IF;\n\n  INSERT INTO disbursement.entitlement_ledger (\n    entry_id, proj_cd, delta_type,\n    owner_id, payee_pan_hash, share_reg_id, payroll_line_id,\n    area_delta_acres, reason, entry_by\n  ) VALUES (\n    v_entry_id,\n    COALESCE(v_proj_cd, 'DEFAULT'),\n    'AREA_EXHAUSTED_MONETARY',\n    v_owner_id,\n    p_payee_pan_hash,\n    p_share_reg_id,\n    p_payroll_line_id,\n    COALESCE(v_share_acres, 0),\n    'Monetary compensation in lieu of employment (Form-I Field 15) — share exhausted',\n    p_actor\n  );\n\n  RETURN QUERY SELECT TRUE, v_entry_id, FALSE;\nEND; "
     },
     {
+      "name": "allocate_application_code",
+      "schema": "employment",
+      "def": "\nDECLARE\n  v_seq INT;\nBEGIN\n  INSERT INTO employment.application_sequence (project_id, last_seq, updt_ts)\n  VALUES (p_proj_cd, 1, date_part('epoch', now()))\n  ON CONFLICT (project_id) DO UPDATE\n    SET last_seq = employment.application_sequence.last_seq + 1,\n        updt_ts  = date_part('epoch', now())\n  RETURNING last_seq INTO v_seq;\n\n  RETURN 'EMP/' || p_proj_cd || '/' || LPAD(v_seq::TEXT, 4, '0');\nEND;\n"
+    },
+    {
+      "name": "allocate_job_serial",
+      "schema": "employment",
+      "def": "\nDECLARE\n  v_serial INT;\nBEGIN\n  INSERT INTO employment.job_serial_sequence (project_id, last_serial, updt_ts)\n  VALUES (p_proj_cd, 1, date_part('epoch', now()))\n  ON CONFLICT (project_id) DO UPDATE\n    SET last_serial = employment.job_serial_sequence.last_serial + 1,\n        updt_ts     = date_part('epoch', now())\n  RETURNING last_serial INTO v_serial;\n\n  RETURN QUERY SELECT v_serial, ('JOB/' || p_proj_cd || '/' || LPAD(v_serial::TEXT, 4, '0'))::VARCHAR(40);\nEND;\n"
+    },
+    {
+      "name": "appoint_nominee",
+      "schema": "employment",
+      "def": "\nDECLARE\n  v_app           employment.application%ROWTYPE;\n  v_pool          employment.nominee_pool%ROWTYPE;\n  v_proj_sanc     INT;\n  v_proj_consumed INT;\n  v_remaining     INT;\n  v_next_serial   INT;\n  v_serial_code   VARCHAR(40);\nBEGIN\n\n  -- Fetch application\n  SELECT * INTO v_app\n  FROM employment.application\n  WHERE application_id = p_application_id;\n\n  IF NOT FOUND THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'APP_NOT_FOUND'::TEXT,\n      format('Application %s not found', p_application_id);\n    RETURN;\n  END IF;\n\n  -- Gate 3: state\n  IF v_app.state != 'WEBSITE_PUBLICATION' THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'INVALID_STATE'::TEXT,\n      format('Expected WEBSITE_PUBLICATION; actual: %s', v_app.state);\n    RETURN;\n  END IF;\n\n  -- Gate 4: 21-day publication window cleared\n  IF EXISTS (\n    SELECT 1 FROM disbursement.workflow_freeze\n    WHERE entity_type = 'employment_application'\n      AND entity_id   = p_application_id::TEXT\n      AND status      = 'ACTIVE'\n  ) THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'PUB_WINDOW_ACTIVE'::TEXT,\n      '21-day statutory publication window still active';\n    RETURN;\n  END IF;\n\n  -- Gate 5: female counselling — JSONB presence IS the check\n  IF v_app.nominee_gender = 'F' AND v_app.female_counselling_data IS NULL THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'FEMALE_COUNSELLING_MISSING'::TEXT,\n      'female_counselling_data IS NULL for female nominee — Form-XXIII required';\n    RETURN;\n  END IF;\n\n  -- Gate 6: cross-project PAN not already employed\n  IF EXISTS (\n    SELECT 1 FROM disbursement.entitlement_ledger\n    WHERE delta_type     = 'JOB_CONSUMED'\n      AND payee_pan_hash = v_app.nominee_pan_hash\n  ) THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'ENT_ALREADY_EMPLOYED'::TEXT,\n      'Nominee PAN already has JOB_CONSUMED in entitlement_ledger (cross-project)';\n    RETURN;\n  END IF;\n\n  -- Fetch pool\n  SELECT * INTO v_pool\n  FROM employment.nominee_pool\n  WHERE pool_id = v_app.nominee_pool_id;\n\n  -- Gate 1: pool threshold\n  IF v_pool.status != 'THRESHOLD_MET' THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'POOL_NOT_THRESHOLD_MET'::TEXT,\n      format('Pool status: %s', v_pool.status);\n    RETURN;\n  END IF;\n\n  -- Gate 2: no revoked contributions (ALIGNED table name)\n  IF EXISTS (\n    SELECT 1 FROM employment.nominee_pool_contribution\n    WHERE pool_id = v_app.nominee_pool_id\n      AND status  = 'REVOKED'\n  ) THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'CONTRIBUTION_REVOKED'::TEXT,\n      'One or more pool contributions are REVOKED';\n    RETURN;\n  END IF;\n\n  -- Gate 7: SERIALIZE on master.project (PK = proj_cd)\n  -- CRITICAL: NOT master.proj_aprv — that is keyed on aprv_cd and has\n  -- multiple rows per project (approval revision history). Locking by\n  -- proj_cd on proj_aprv is ambiguous and can deadlock. Lock the project row.\n  SELECT total_emp_sanctioned INTO v_proj_sanc\n  FROM master.project\n  WHERE proj_cd = v_app.project_id\n  FOR UPDATE;\n\n  -- Quota DERIVED from entitlement_ledger (no stored counter — C2)\n  SELECT COUNT(*)::INT INTO v_proj_consumed\n  FROM disbursement.entitlement_ledger\n  WHERE proj_cd    = v_app.project_id\n    AND delta_type = 'JOB_CONSUMED';\n\n  v_remaining := COALESCE(v_proj_sanc, 0) - v_proj_consumed;\n\n  IF v_remaining < 1 THEN\n    RETURN QUERY SELECT\n      FALSE, NULL::VARCHAR(40),\n      'ENT_QUOTA_EXHAUSTED'::TEXT,\n      format('Quota exhausted: sanctioned=%s consumed=%s',\n             COALESCE(v_proj_sanc,0), v_proj_consumed);\n    RETURN;\n  END IF;\n\n  -- Gate 8: patta possession (dynamic — only if possession schema exists)\n  IF EXISTS (\n    SELECT 1 FROM information_schema.tables\n    WHERE table_schema = 'possession' AND table_name = 'record'\n  ) THEN\n    IF EXISTS (\n      SELECT 1\n      FROM employment.nominee_pool_contribution pc\n      JOIN claims.share_register sr ON sr.share_reg_id = pc.share_reg_id\n      WHERE pc.pool_id = v_app.nominee_pool_id\n        AND pc.status  = 'ACTIVE'\n        AND EXISTS (\n          SELECT 1 FROM acquisition.plot_schedule ps\n          WHERE ps.plot_no      = sr.plot_no\n            AND ps.poss_status != 'TAKEN'\n        )\n    ) THEN\n      RETURN QUERY SELECT\n        FALSE, NULL::VARCHAR(40),\n        'PATTA_POSSESSION_NOT_PROVEN'::TEXT,\n        'Patta land contribution: possession not TAKEN in plot_schedule';\n      RETURN;\n    END IF;\n  END IF;\n\n  -- ALL 8 GATES PASSED — execute atomic appointment\n\n  -- Allocate serial (inside the project row-lock acquired above)\n  SELECT s.serial_no, s.serial_code\n  INTO v_next_serial, v_serial_code\n  FROM employment.allocate_job_serial(v_app.project_id) s;\n\n  -- AREA_CONSUMED entry\n  INSERT INTO disbursement.entitlement_ledger (\n    entry_id, proj_cd, delta_type,\n    owner_id, payee_pan_hash, nominee_pool_id, employment_app_id,\n    area_delta_acres, job_serial_no, job_serial_code,\n    reason, entry_by\n  ) VALUES (\n    gen_random_uuid()::TEXT,\n    v_app.project_id, 'AREA_CONSUMED',\n    v_app.nominee_owner_id, v_app.nominee_pan_hash,\n    v_app.nominee_pool_id::TEXT, v_app.application_id::TEXT,\n    v_pool.pooled_acreage, v_next_serial, v_serial_code,\n    'Pool acreage consumed for employment appointment — serial ' || v_serial_code,\n    p_actor\n  );\n\n  -- JOB_CONSUMED entry (trigger chk_no_duplicate_job is the DB backstop)\n  INSERT INTO disbursement.entitlement_ledger (\n    entry_id, proj_cd, delta_type,\n    owner_id, payee_pan_hash, nominee_pool_id, employment_app_id,\n    job_delta, job_serial_no, job_serial_code,\n    reason, entry_by\n  ) VALUES (\n    gen_random_uuid()::TEXT,\n    v_app.project_id, 'JOB_CONSUMED',\n    v_app.nominee_owner_id, v_app.nominee_pan_hash,\n    v_app.nominee_pool_id::TEXT, v_app.application_id::TEXT,\n    1, v_next_serial, v_serial_code,\n    'Job serial ' || v_serial_code || ' consumed from project quota',\n    p_actor\n  );\n\n  -- Pool -> CONSUMED (irreversible)\n  UPDATE employment.nominee_pool\n  SET status                = 'CONSUMED',\n      apply_button_unlocked = FALSE,\n      consumed_ts           = date_part('epoch', now()),\n      updt_ts               = date_part('epoch', now()),\n      updt_by               = p_actor\n  WHERE pool_id = v_app.nominee_pool_id;\n\n  -- Active contributions -> CONSUMED (ALIGNED table name)\n  UPDATE employment.nominee_pool_contribution\n  SET status      = 'CONSUMED',\n      consumed_ts = date_part('epoch', now()),\n      updt_ts     = date_part('epoch', now()),\n      updt_by     = p_actor\n  WHERE pool_id = v_app.nominee_pool_id\n    AND status  = 'ACTIVE';\n\n  -- Application -> APPOINTED\n  -- C2: master.project.total_emp_completed is NOT updated here.\n  -- Quota remaining must always be derived:\n  --   SELECT total_emp_sanctioned - COUNT(*)\n  --   FROM disbursement.entitlement_ledger\n  --   WHERE proj_cd = :proj_cd AND delta_type = 'JOB_CONSUMED'\n  UPDATE employment.application\n  SET state                      = 'APPOINTED',\n      job_serial_no              = v_next_serial,\n      job_serial_code            = v_serial_code,\n      quota_total_at_appointment = v_proj_sanc,\n      appointment_data = jsonb_build_object(\n        'appointed_ts',                    date_part('epoch', now()),\n        'appointed_by',                    p_actor,\n        'post_title',                      p_post_title,\n        'unit_cd',                         p_unit_cd,\n        'joining_date',                    p_joining_date,\n        'job_serial_no',                   v_next_serial,\n        'job_serial_code',                 v_serial_code,\n        'quota_total',                     v_proj_sanc,\n        'quota_remaining_at_appointment',  v_remaining - 1,\n        'quota_position',  v_next_serial::TEXT || ' of ' || v_proj_sanc::TEXT\n      ),\n      updt_by  = p_actor,\n      updt_ts  = date_part('epoch', now())\n  WHERE application_id = p_application_id;\n\n  RETURN QUERY SELECT TRUE, v_serial_code, NULL::TEXT, NULL::TEXT;\n\nEXCEPTION WHEN OTHERS THEN\n  RETURN QUERY SELECT FALSE, NULL::VARCHAR(40), SQLSTATE, SQLERRM;\nEND;\n"
+    },
+    {
       "name": "allocate_award_no",
       "schema": "payroll",
       "def": "\nDECLARE\n  v_seq  INTEGER;\n  v_proj VARCHAR := COALESCE(NULLIF(TRIM(p_project_id), ''), 'GEN');\nBEGIN\n  INSERT INTO payroll.award_sequence (project_id, last_seq, updt_ts)\n  VALUES (v_proj, 1, clock_timestamp())\n  ON CONFLICT (project_id)\n  DO UPDATE SET\n    last_seq = payroll.award_sequence.last_seq + 1,\n    updt_ts  = clock_timestamp()\n  RETURNING last_seq INTO v_seq;\n\n  RETURN 'AWD/' || v_proj || '/' || LPAD(v_seq::TEXT, 5, '0');\nEND;\n"
@@ -25675,7 +25657,7 @@
     {
       "name": "get_eligible_shares",
       "schema": "payroll",
-      "def": "\nDECLARE\n  v_esc_date DATE;\nBEGIN\n  -- Statutory Escalation Start Date:\n  -- Mode 1 (CBA): gazette_s9_dt\n  -- Mode 2 (RFCTLARR): s19_notified_dt\n  -- Mode 6 (Direct Purchase): NULL\n  SELECT\n    CASE\n      WHEN ap.acq_mode_id = 1 THEN ap.gazette_s9_dt\n      WHEN ap.acq_mode_id = 2 THEN ap.s19_notified_dt\n      ELSE NULL\n    END\n  INTO v_esc_date\n  FROM acquisition.acq_proposal ap\n  WHERE ap.proposal_id = p_proposal_id;\n\n  RETURN QUERY\n  SELECT\n    COALESCE(sr.share_reg_id, 'PLOT_' || ps.schedule_id::TEXT) AS share_reg_id,\n    COALESCE(sr.owner_id::TEXT, c.citizen_id_hash, 'OWNER_' || ps.schedule_id::TEXT)::VARCHAR(64) AS owner_id,\n    COALESCE(lo.full_name, c.claimant_name, 'Plot Landowner (Plot ' || ps.plot_no || ')') AS owner_name,\n    COALESCE(lo.pan_last4, '0000')::VARCHAR(4) AS pan_last4,\n    COALESCE(sr.owner_type, 'INDIVIDUAL')::VARCHAR(20) AS owner_type,\n    'INDIVIDUAL'::VARCHAR(20) AS payee_type,\n    ps.plot_no::VARCHAR(30) AS plot_no,\n    ps.mouza_lgd,\n    COALESCE(kh.khatian_no, 'KH-' || COALESCE(ps.jl_no, '1'))::VARCHAR(20) AS khatian_no,\n    COALESCE(kh.share_acres, c.own_share_acres, ps.to_be_acquired_area) AS share_acres,\n    COALESCE(sr.share_status, 'ELIGIBLE')::VARCHAR(20) AS share_status,\n    c.id AS claim_id,\n    COALESCE(c.opted_monetary_in_lieu_of_employment, FALSE) AS monetary_in_lieu,\n    EXISTS (\n      SELECT 1 FROM public.compensation_payroll_line pcl\n      JOIN public.compensation_payroll cp ON pcl.payroll_id = cp.id\n      WHERE pcl.share_reg_id = COALESCE(sr.share_reg_id, 'PLOT_' || ps.schedule_id::TEXT)\n        AND cp.state != 'Rejected'\n    ) AS already_in_payroll,\n    v_esc_date AS escalation_from\n  FROM acquisition.plot_schedule ps\n  LEFT JOIN claims.share_register sr\n    ON sr.schedule_id = ps.schedule_id AND sr.proposal_id = ps.proposal_id\n  LEFT JOIN master.khatian kh\n    ON kh.khatian_id = sr.khatian_id\n  LEFT JOIN master.land_owner lo\n    ON lo.owner_id = sr.owner_id\n  LEFT JOIN LATERAL (\n    SELECT c1.*\n    FROM public.form_i_claim c1\n    WHERE c1.plot_id = ps.schedule_id::TEXT\n    ORDER BY c1.submitted_at DESC NULLS LAST\n    LIMIT 1\n  ) c ON TRUE\n  WHERE ps.proposal_id = p_proposal_id\n  ORDER BY ps.plot_no;\nEND;\n"
+      "def": "\nBEGIN\n  RETURN QUERY SELECT * FROM public.get_eligible_shares(p_proposal_id);\nEND;\n"
     },
     {
       "name": "check_freeze_diff",
@@ -25716,11 +25698,6 @@
       "name": "calculate_award",
       "schema": "public",
       "def": "\nDECLARE\n  v_land        NUMERIC;\n  v_solatium    NUMERIC;\n  v_escalation  NUMERIC;\n  v_total       NUMERIC;\n  v_formula     TEXT;\n  v_mf          NUMERIC := COALESCE(p_multiplication_factor, 1.0);\n  v_base        NUMERIC := COALESCE(p_base_market_value, 0);\n  v_asset       NUMERIC := COALESCE(p_asset_value, 0);\n  v_acres       NUMERIC := COALESCE(p_acres, 0);\n  v_years       NUMERIC := COALESCE(p_years, 0);\nBEGIN\n  IF p_acq_mode_id = 6 THEN\n    -- Direct Purchase: 0% Solatium, 0% Escalation\n    v_land := ROUND(v_base * v_acres, 2);\n    v_solatium := 0.00;\n    v_escalation := 0.00;\n    v_total := v_land + v_asset;\n    v_formula := 'DIRECT PURCHASE: (Base * Acres) + Assets [0% Solatium, 0% Escalation]';\n\n  ELSIF p_acq_mode_id = 1 THEN\n    -- CBA Act 1957\n    IF p_is_s14_agreed THEN\n      -- S.14(1) Agreed Price: Multiplier bypassed\n      v_land := ROUND(v_base * v_acres, 2);\n      v_solatium := ROUND((v_land + v_asset) * 0.30, 2);\n      v_escalation := 0.00;\n      v_total := v_land + v_asset + v_solatium;\n      v_formula := 'CBA S.14(1) AGREED PRICE: Land + Assets + 30% Solatium [Multiplier Bypassed]';\n    ELSE\n      -- CBA Standard: 30% Solatium on Land only, 12% Escalation on Land Base\n      v_land := ROUND(v_base * v_acres, 2);\n      v_solatium := ROUND(v_land * 0.30, 2);\n      v_escalation := ROUND(v_land * 0.12 * v_years, 2);\n      v_total := v_land + v_asset + v_solatium + v_escalation;\n      v_formula := 'CBA ACT 1957: Land + Assets + 30% Solatium (Land) + 12% Escalation (Land)';\n    END IF;\n\n  ELSE\n    -- RFCTLARR 2013 (Default)\n    -- Multiplier applies to Base Circle Rate\n    v_land := ROUND(v_base * v_mf * v_acres, 2);\n    -- 100% Solatium on Land + Assets\n    v_solatium := ROUND(v_land + v_asset, 2);\n    -- 12% Escalation on Land only\n    v_escalation := ROUND(v_land * 0.12 * v_years, 2);\n    v_total := v_land + v_asset + v_solatium + v_escalation;\n    v_formula := 'RFCTLARR 2013: (Base * MF * Acres) + Assets + 100% Solatium + 12% Escalation';\n  END IF;\n\n  RETURN QUERY SELECT\n    v_land,\n    v_asset,\n    v_solatium,\n    v_escalation,\n    v_total,\n    v_formula,\n    jsonb_build_object(\n      'acq_mode_id', p_acq_mode_id,\n      'base_market_value', v_base,\n      'multiplication_factor', v_mf,\n      'acres', v_acres,\n      'years', v_years,\n      'is_s14_agreed', p_is_s14_agreed,\n      'calculated_at', clock_timestamp()\n    );\nEND;\n"
-    },
-    {
-      "name": "check_double_award",
-      "schema": "public",
-      "def": "\nBEGIN\n  RETURN QUERY SELECT * FROM public.check_double_award(p_share_reg_id);\nEND;\n"
     },
     {
       "name": "crypt",
@@ -25771,11 +25748,6 @@
       "name": "gen_salt",
       "schema": "public",
       "def": "pg_gen_salt_rounds"
-    },
-    {
-      "name": "get_eligible_shares",
-      "schema": "public",
-      "def": "\nDECLARE\n  v_esc_date DATE;\nBEGIN\n  -- Statutory Escalation Start Date:\n  -- Mode 1 (CBA): gazette_s9_dt\n  -- Mode 2 (RFCTLARR): s19_notified_dt\n  -- Mode 6 (Direct Purchase): NULL\n  SELECT\n    CASE\n      WHEN ap.acq_mode_id = 1 THEN ap.gazette_s9_dt\n      WHEN ap.acq_mode_id = 2 THEN ap.s19_notified_dt\n      ELSE NULL\n    END\n  INTO v_esc_date\n  FROM acquisition.acq_proposal ap\n  WHERE ap.proposal_id = p_proposal_id;\n\n  RETURN QUERY\n  SELECT\n    COALESCE(sr.share_reg_id, 'PLOT_' || ps.schedule_id::TEXT) AS share_reg_id,\n    COALESCE(sr.owner_id::TEXT, c.citizen_id_hash, 'OWNER_' || ps.schedule_id::TEXT)::VARCHAR(64) AS owner_id,\n    COALESCE(lo.full_name, c.claimant_name, 'Plot Landowner (Plot ' || ps.plot_no || ')') AS owner_name,\n    COALESCE(lo.pan_last4, '0000')::VARCHAR(4) AS pan_last4,\n    COALESCE(sr.owner_type, 'INDIVIDUAL')::VARCHAR(20) AS owner_type,\n    'INDIVIDUAL'::VARCHAR(20) AS payee_type,\n    ps.plot_no::VARCHAR(30) AS plot_no,\n    ps.mouza_lgd,\n    COALESCE(kh.khatian_no, 'KH-' || COALESCE(ps.jl_no, '1'))::VARCHAR(20) AS khatian_no,\n    COALESCE(kh.share_acres, c.own_share_acres, ps.to_be_acquired_area) AS share_acres,\n    COALESCE(sr.share_status, 'ELIGIBLE')::VARCHAR(20) AS share_status,\n    c.id AS claim_id,\n    COALESCE(c.opted_monetary_in_lieu_of_employment, FALSE) AS monetary_in_lieu,\n    EXISTS (\n      SELECT 1 FROM public.compensation_payroll_line pcl\n      JOIN public.compensation_payroll cp ON pcl.payroll_id = cp.id\n      WHERE pcl.share_reg_id = COALESCE(sr.share_reg_id, 'PLOT_' || ps.schedule_id::TEXT)\n        AND cp.state != 'Rejected'\n    ) AS already_in_payroll,\n    v_esc_date AS escalation_from\n  FROM acquisition.plot_schedule ps\n  LEFT JOIN claims.share_register sr\n    ON sr.schedule_id = ps.schedule_id AND sr.proposal_id = ps.proposal_id\n  LEFT JOIN master.khatian kh\n    ON kh.khatian_id = sr.khatian_id\n  LEFT JOIN master.land_owner lo\n    ON lo.owner_id = sr.owner_id\n  LEFT JOIN LATERAL (\n    SELECT c1.*\n    FROM public.form_i_claim c1\n    WHERE c1.plot_id = ps.schedule_id::TEXT\n    ORDER BY c1.submitted_at DESC NULLS LAST\n    LIMIT 1\n  ) c ON TRUE\n  WHERE ps.proposal_id = p_proposal_id\n  ORDER BY ps.plot_no;\nEND;\n"
     },
     {
       "name": "hmac",
@@ -25917,27 +25889,32 @@
     {
       "schema": "public",
       "table": "translation",
-      "n_live_tup": 1931
+      "n_live_tup": 3043
     },
     {
       "schema": "public",
       "table": "role_has_permission",
-      "n_live_tup": 466
+      "n_live_tup": 884
     },
     {
       "schema": "audit",
       "table": "activity_log",
-      "n_live_tup": 295
+      "n_live_tup": 620
     },
     {
       "schema": "audit",
       "table": "application_log",
-      "n_live_tup": 164
+      "n_live_tup": 350
     },
     {
       "schema": "public",
       "table": "permission",
-      "n_live_tup": 159
+      "n_live_tup": 197
+    },
+    {
+      "schema": "public",
+      "table": "notification_log",
+      "n_live_tup": 164
     },
     {
       "schema": "public",
@@ -25947,27 +25924,72 @@
     {
       "schema": "public",
       "table": "workflow_states",
-      "n_live_tup": 92
+      "n_live_tup": 101
     },
     {
-      "schema": "public",
-      "table": "notification_log",
-      "n_live_tup": 81
+      "schema": "master",
+      "table": "checklist_requirement_rule",
+      "n_live_tup": 99
     },
     {
       "schema": "public",
       "table": "milestone_definition",
-      "n_live_tup": 55
+      "n_live_tup": 65
+    },
+    {
+      "schema": "public",
+      "table": "captcha_audit_log",
+      "n_live_tup": 59
     },
     {
       "schema": "public",
       "table": "milestone_dependency",
-      "n_live_tup": 39
+      "n_live_tup": 48
+    },
+    {
+      "schema": "public",
+      "table": "document_template_signature",
+      "n_live_tup": 42
+    },
+    {
+      "schema": "public",
+      "table": "outbox_events",
+      "n_live_tup": 34
+    },
+    {
+      "schema": "public",
+      "table": "document_template",
+      "n_live_tup": 33
+    },
+    {
+      "schema": "public",
+      "table": "document_template_field",
+      "n_live_tup": 25
     },
     {
       "schema": "master",
       "table": "external_exchange_type",
       "n_live_tup": 24
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "n_live_tup": 22
+    },
+    {
+      "schema": "public",
+      "table": "model_has_role",
+      "n_live_tup": 22
+    },
+    {
+      "schema": "public",
+      "table": "role",
+      "n_live_tup": 20
+    },
+    {
+      "schema": "public",
+      "table": "checklist_submission",
+      "n_live_tup": 19
     },
     {
       "schema": "master",
@@ -25976,37 +25998,37 @@
     },
     {
       "schema": "public",
-      "table": "document_template_field",
-      "n_live_tup": 15
+      "table": "otp_session",
+      "n_live_tup": 11
     },
     {
       "schema": "public",
-      "table": "outbox_events",
-      "n_live_tup": 14
-    },
-    {
-      "schema": "public",
-      "table": "document_template",
-      "n_live_tup": 12
-    },
-    {
-      "schema": "public",
-      "table": "checklist_submission",
-      "n_live_tup": 8
+      "table": "entity_flag",
+      "n_live_tup": 10
     },
     {
       "schema": "acquisition",
       "table": "plot_schedule_history",
+      "n_live_tup": 10
+    },
+    {
+      "schema": "master",
+      "table": "acqu_mode",
+      "n_live_tup": 9
+    },
+    {
+      "schema": "master",
+      "table": "proj_aprv_location",
       "n_live_tup": 8
     },
     {
       "schema": "public",
-      "table": "captcha_audit_log",
+      "table": "auth_session",
       "n_live_tup": 8
     },
     {
-      "schema": "master",
-      "table": "comp_rate_config",
+      "schema": "public",
+      "table": "user_org_scope",
       "n_live_tup": 6
     },
     {
@@ -26015,8 +26037,13 @@
       "n_live_tup": 6
     },
     {
+      "schema": "master",
+      "table": "comp_rate_config",
+      "n_live_tup": 6
+    },
+    {
       "schema": "public",
-      "table": "user_org_scope",
+      "table": "workflow_task",
       "n_live_tup": 6
     },
     {
@@ -26026,18 +26053,8 @@
     },
     {
       "schema": "master",
-      "table": "proj_aprv_location",
+      "table": "proj_aprv",
       "n_live_tup": 4
-    },
-    {
-      "schema": "master",
-      "table": "checklist_requirement_rule",
-      "n_live_tup": 3
-    },
-    {
-      "schema": "public",
-      "table": "role",
-      "n_live_tup": 3
     },
     {
       "schema": "master",
@@ -26045,23 +26062,23 @@
       "n_live_tup": 3
     },
     {
-      "schema": "public",
-      "table": "auth_session",
+      "schema": "master",
+      "table": "project",
       "n_live_tup": 2
     },
     {
-      "schema": "public",
-      "table": "otp_session",
+      "schema": "acquisition",
+      "table": "plot_schedule_land_type",
       "n_live_tup": 2
     },
     {
       "schema": "master",
-      "table": "proj_aprv",
+      "table": "project_mine",
       "n_live_tup": 2
     },
     {
-      "schema": "public",
-      "table": "file_record",
+      "schema": "acquisition",
+      "table": "plot_schedule",
       "n_live_tup": 2
     },
     {
@@ -26076,7 +26093,22 @@
     },
     {
       "schema": "public",
-      "table": "model_has_role",
+      "table": "captcha_challenge",
+      "n_live_tup": 2
+    },
+    {
+      "schema": "public",
+      "table": "file_record",
+      "n_live_tup": 2
+    },
+    {
+      "schema": "public",
+      "table": "process_instance",
+      "n_live_tup": 1
+    },
+    {
+      "schema": "rnr",
+      "table": "payroll",
       "n_live_tup": 1
     },
     {
@@ -26085,8 +26117,28 @@
       "n_live_tup": 1
     },
     {
+      "schema": "payroll",
+      "table": "award_sequence",
+      "n_live_tup": 1
+    },
+    {
+      "schema": "public",
+      "table": "timeline_event",
+      "n_live_tup": 1
+    },
+    {
       "schema": "public",
       "table": "process_definition",
+      "n_live_tup": 1
+    },
+    {
+      "schema": "public",
+      "table": "workflow_action_history",
+      "n_live_tup": 1
+    },
+    {
+      "schema": "public",
+      "table": "checklist_entity_context",
       "n_live_tup": 1
     },
     {
@@ -26095,104 +26147,14 @@
       "n_live_tup": 1
     },
     {
-      "schema": "public",
-      "table": "user",
-      "n_live_tup": 1
-    },
-    {
-      "schema": "master",
-      "table": "project",
-      "n_live_tup": 1
-    },
-    {
       "schema": "master",
       "table": "tenant",
       "n_live_tup": 1
     },
     {
-      "schema": "payroll",
-      "table": "award_sequence",
+      "schema": "acquisition",
+      "table": "acq_proposal",
       "n_live_tup": 1
-    },
-    {
-      "schema": "master",
-      "table": "project_mine",
-      "n_live_tup": 1
-    },
-    {
-      "schema": "public",
-      "table": "document_template_signature",
-      "n_live_tup": 1
-    },
-    {
-      "schema": "paf",
-      "table": "paf_asset",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "master",
-      "table": "land_plot",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "entity_flag",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "master",
-      "table": "landclass",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "sys_config",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "master",
-      "table": "sor_rate",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "employment",
-      "table": "application_sequence",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "employment",
-      "table": "job_serial_sequence",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "disbursement",
-      "table": "order",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "document",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "process_instance",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "_prisma_migrations",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "rnr",
-      "table": "award_sequence",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "claims",
-      "table": "share_register",
-      "n_live_tup": 0
     },
     {
       "schema": "disbursement",
@@ -26206,22 +26168,12 @@
     },
     {
       "schema": "public",
-      "table": "rnr_asset_payroll_line_legacy",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
       "table": "workflow_review_task",
       "n_live_tup": 0
     },
     {
       "schema": "paf",
       "table": "paf_card",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "acquisition",
-      "table": "plot_schedule_land_type",
       "n_live_tup": 0
     },
     {
@@ -26280,11 +26232,6 @@
       "n_live_tup": 0
     },
     {
-      "schema": "public",
-      "table": "rnr_asset_payroll_legacy",
-      "n_live_tup": 0
-    },
-    {
       "schema": "master",
       "table": "gis_plot",
       "n_live_tup": 0
@@ -26297,11 +26244,6 @@
     {
       "schema": "master",
       "table": "owner_type",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "acquisition",
-      "table": "plot_schedule",
       "n_live_tup": 0
     },
     {
@@ -26326,12 +26268,7 @@
     },
     {
       "schema": "public",
-      "table": "captcha_challenge",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "auth_reset_token",
+      "table": "nominee_pool_legacy",
       "n_live_tup": 0
     },
     {
@@ -26345,18 +26282,8 @@
       "n_live_tup": 0
     },
     {
-      "schema": "rnr",
-      "table": "payroll",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "form_d_ledger_entry_legacy",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "acquisition",
-      "table": "acq_proposal",
+      "schema": "master",
+      "table": "khatian",
       "n_live_tup": 0
     },
     {
@@ -26396,12 +26323,7 @@
     },
     {
       "schema": "public",
-      "table": "nominee_pool",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "master",
-      "table": "acqu_mode",
+      "table": "auth_reset_token",
       "n_live_tup": 0
     },
     {
@@ -26422,6 +26344,11 @@
     {
       "schema": "master",
       "table": "plot_purchase_status",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
+      "table": "mutation",
       "n_live_tup": 0
     },
     {
@@ -26456,7 +26383,17 @@
     },
     {
       "schema": "master",
+      "table": "khatian_share",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
       "table": "court_account",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
+      "table": "mutation_share",
       "n_live_tup": 0
     },
     {
@@ -26480,13 +26417,13 @@
       "n_live_tup": 0
     },
     {
-      "schema": "citizen",
-      "table": "consent",
+      "schema": "public",
+      "table": "nominee_pool_contribution_legacy",
       "n_live_tup": 0
     },
     {
-      "schema": "public",
-      "table": "nominee_pool_contribution",
+      "schema": "citizen",
+      "table": "consent",
       "n_live_tup": 0
     },
     {
@@ -26500,8 +26437,8 @@
       "n_live_tup": 0
     },
     {
-      "schema": "public",
-      "table": "workflow_action_history",
+      "schema": "employment",
+      "table": "application",
       "n_live_tup": 0
     },
     {
@@ -26521,12 +26458,7 @@
     },
     {
       "schema": "public",
-      "table": "workflow_task",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "employment_application",
+      "table": "employment_application_legacy",
       "n_live_tup": 0
     },
     {
@@ -26542,11 +26474,6 @@
     {
       "schema": "public",
       "table": "document_instance",
-      "n_live_tup": 0
-    },
-    {
-      "schema": "public",
-      "table": "timeline_event",
       "n_live_tup": 0
     },
     {
@@ -26580,11 +26507,6 @@
       "n_live_tup": 0
     },
     {
-      "schema": "public",
-      "table": "checklist_entity_context",
-      "n_live_tup": 0
-    },
-    {
       "schema": "claims",
       "table": "form_i_claim",
       "n_live_tup": 0
@@ -26608,292 +26530,352 @@
       "schema": "employment",
       "table": "nominee_pool_contribution",
       "n_live_tup": 0
+    },
+    {
+      "schema": "paf",
+      "table": "paf_asset",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
+      "table": "land_plot",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
+      "table": "landclass",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "public",
+      "table": "sys_config",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "master",
+      "table": "sor_rate",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "employment",
+      "table": "application_sequence",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "employment",
+      "table": "job_serial_sequence",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "disbursement",
+      "table": "order",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "public",
+      "table": "document",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "public",
+      "table": "_prisma_migrations",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "rnr",
+      "table": "award_sequence",
+      "n_live_tup": 0
+    },
+    {
+      "schema": "claims",
+      "table": "share_register",
+      "n_live_tup": 0
     }
   ],
   "appliedMigrations": [
     {
       "migration_name": "20260715110000_create_schemas",
-      "finished_at": "2026-07-15T10:32:55.713Z",
+      "finished_at": "2026-07-15T16:02:55.713Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110001_create_master",
-      "finished_at": "2026-07-15T10:32:58.417Z",
+      "finished_at": "2026-07-15T16:02:58.417Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110002_create_audit_change",
-      "finished_at": "2026-07-15T10:33:00.893Z",
+      "finished_at": "2026-07-15T16:03:00.893Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110003_create_audit_download",
-      "finished_at": "2026-07-15T10:33:03.505Z",
+      "finished_at": "2026-07-15T16:03:03.505Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110004_create_audit_log",
-      "finished_at": "2026-07-15T10:33:06.224Z",
+      "finished_at": "2026-07-15T16:03:06.224Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110005_create_audit_security",
-      "finished_at": "2026-07-15T10:33:08.658Z",
+      "finished_at": "2026-07-15T16:03:08.658Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110006_create_audit_session",
-      "finished_at": "2026-07-15T10:33:11.316Z",
+      "finished_at": "2026-07-15T16:03:11.316Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110007_create_auth_session",
-      "finished_at": "2026-07-15T10:33:13.864Z",
+      "finished_at": "2026-07-15T16:03:13.864Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110008_create_background_job",
-      "finished_at": "2026-07-15T10:33:16.456Z",
+      "finished_at": "2026-07-15T16:03:16.456Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110009_create_captcha_audit_log",
-      "finished_at": "2026-07-15T10:33:19.027Z",
+      "finished_at": "2026-07-15T16:03:19.027Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110010_create_captcha_challenge",
-      "finished_at": "2026-07-15T10:33:21.617Z",
+      "finished_at": "2026-07-15T16:03:21.617Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110011_create_captcha_config",
-      "finished_at": "2026-07-15T10:33:24.088Z",
+      "finished_at": "2026-07-15T16:03:24.088Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110012_create_compensation_payroll",
-      "finished_at": "2026-07-15T10:33:26.647Z",
+      "finished_at": "2026-07-15T16:03:26.647Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110013_create_compensation_payroll_line",
-      "finished_at": "2026-07-15T10:33:29.119Z",
+      "finished_at": "2026-07-15T16:03:29.119Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110014_create_document",
-      "finished_at": "2026-07-15T10:33:31.566Z",
+      "finished_at": "2026-07-15T16:03:31.566Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110015_create_document_audit_log",
-      "finished_at": "2026-07-15T10:33:34.367Z",
+      "finished_at": "2026-07-15T16:03:34.367Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110016_create_document_instance",
-      "finished_at": "2026-07-15T10:33:37.023Z",
+      "finished_at": "2026-07-15T16:03:37.023Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110017_create_document_template",
-      "finished_at": "2026-07-15T10:33:39.785Z",
+      "finished_at": "2026-07-15T16:03:39.785Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110018_create_document_template_field",
-      "finished_at": "2026-07-15T10:33:42.604Z",
+      "finished_at": "2026-07-15T16:03:42.604Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110019_create_download_log",
-      "finished_at": "2026-07-15T10:33:45.654Z",
+      "finished_at": "2026-07-15T16:03:45.654Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110020_create_employment_application",
-      "finished_at": "2026-07-15T10:33:48.211Z",
+      "finished_at": "2026-07-15T16:03:48.211Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110021_create_event_registry",
-      "finished_at": "2026-07-15T10:33:50.598Z",
+      "finished_at": "2026-07-15T16:03:50.598Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110022_create_file_attachment",
-      "finished_at": "2026-07-15T10:33:53.255Z",
+      "finished_at": "2026-07-15T16:03:53.255Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110023_create_file_record",
-      "finished_at": "2026-07-15T10:33:55.879Z",
+      "finished_at": "2026-07-15T16:03:55.879Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110024_create_file_version",
-      "finished_at": "2026-07-15T10:33:58.476Z",
+      "finished_at": "2026-07-15T16:03:58.476Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110025_create_form_d_ledger_entry",
-      "finished_at": "2026-07-15T10:34:01.663Z",
+      "finished_at": "2026-07-15T16:04:01.663Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110026_create_form_i_claim",
-      "finished_at": "2026-07-15T10:34:05.071Z",
+      "finished_at": "2026-07-15T16:04:05.071Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110027_create_grievance",
-      "finished_at": "2026-07-15T10:34:07.654Z",
+      "finished_at": "2026-07-15T16:04:07.654Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110028_create_land_schedule",
-      "finished_at": "2026-07-15T10:34:10.219Z",
+      "finished_at": "2026-07-15T16:04:10.219Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110029_create_land_schedule_item",
-      "finished_at": "2026-07-15T10:34:12.660Z",
+      "finished_at": "2026-07-15T16:04:12.660Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110030_create_language",
-      "finished_at": "2026-07-15T10:34:15.430Z",
+      "finished_at": "2026-07-15T16:04:15.430Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110031_create_model_has_permission",
-      "finished_at": "2026-07-15T10:34:18.254Z",
+      "finished_at": "2026-07-15T16:04:18.254Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110032_create_model_has_role",
-      "finished_at": "2026-07-15T10:34:20.999Z",
+      "finished_at": "2026-07-15T16:04:20.999Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110033_create_mst_mouza",
-      "finished_at": "2026-07-15T10:34:23.472Z",
+      "finished_at": "2026-07-15T16:04:23.472Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110034_create_mst_plot",
-      "finished_at": "2026-07-15T10:34:26.154Z",
+      "finished_at": "2026-07-15T16:04:26.154Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110035_create_mst_project",
-      "finished_at": "2026-07-15T10:34:28.526Z",
+      "finished_at": "2026-07-15T16:04:28.526Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110036_create_nominee_pool",
-      "finished_at": "2026-07-15T10:34:30.812Z",
+      "finished_at": "2026-07-15T16:04:30.812Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110037_create_nominee_pool_contribution",
-      "finished_at": "2026-07-15T10:34:33.328Z",
+      "finished_at": "2026-07-15T16:04:33.328Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110038_create_notification_log",
-      "finished_at": "2026-07-15T10:34:35.630Z",
+      "finished_at": "2026-07-15T16:04:35.630Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110039_create_notification_preference",
-      "finished_at": "2026-07-15T10:34:38.011Z",
+      "finished_at": "2026-07-15T16:04:38.011Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110040_create_notification_rule",
-      "finished_at": "2026-07-15T10:34:40.405Z",
+      "finished_at": "2026-07-15T16:04:40.405Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110041_create_notification_template",
-      "finished_at": "2026-07-15T10:34:43.080Z",
+      "finished_at": "2026-07-15T16:04:43.080Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110042_create_paf_census_record",
-      "finished_at": "2026-07-15T10:34:45.736Z",
+      "finished_at": "2026-07-15T16:04:45.736Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110043_create_permission",
-      "finished_at": "2026-07-15T10:34:48.253Z",
+      "finished_at": "2026-07-15T16:04:48.253Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110044_create_rnr_asset_payroll",
-      "finished_at": "2026-07-15T10:34:50.741Z",
+      "finished_at": "2026-07-15T16:04:50.741Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110045_create_rnr_asset_payroll_line",
-      "finished_at": "2026-07-15T10:34:53.406Z",
+      "finished_at": "2026-07-15T16:04:53.406Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110046_create_role",
-      "finished_at": "2026-07-15T10:34:56.036Z",
+      "finished_at": "2026-07-15T16:04:56.036Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110047_create_role_has_permission",
-      "finished_at": "2026-07-15T10:34:58.579Z",
+      "finished_at": "2026-07-15T16:04:58.579Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110048_create_signed_url_log",
-      "finished_at": "2026-07-15T10:35:01.024Z",
+      "finished_at": "2026-07-15T16:05:01.024Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110049_create_translation_history",
-      "finished_at": "2026-07-15T10:35:03.690Z",
+      "finished_at": "2026-07-15T16:05:03.690Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110050_create_translation_key",
-      "finished_at": "2026-07-15T10:35:06.175Z",
+      "finished_at": "2026-07-15T16:05:06.175Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110051_create_translation_module",
-      "finished_at": "2026-07-15T10:35:08.782Z",
+      "finished_at": "2026-07-15T16:05:08.782Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110052_create_translation_value",
-      "finished_at": "2026-07-15T10:35:11.118Z",
+      "finished_at": "2026-07-15T16:05:11.118Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110053_create_user",
-      "finished_at": "2026-07-15T10:35:13.613Z",
+      "finished_at": "2026-07-15T16:05:13.613Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110054_create_workflow_review_task",
-      "finished_at": "2026-07-15T10:35:16.196Z",
+      "finished_at": "2026-07-15T16:05:16.196Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110055_create_sys_config",
-      "finished_at": "2026-07-15T10:35:19.344Z",
+      "finished_at": "2026-07-15T16:05:19.344Z",
       "applied_steps_count": 0
     },
     {
       "migration_name": "20260715110056_add_foreign_keys",
-      "finished_at": "2026-07-15T10:35:21.744Z",
+      "finished_at": "2026-07-15T16:05:21.744Z",
       "applied_steps_count": 0
     }
   ],
@@ -26902,16 +26884,16 @@
     "master.area": 3,
     "master.mine": 3,
     "master.acqu_mode": 5,
-    "master.project": 4,
+    "master.project": 5,
     "master.mouza": 1,
-    "acquisition.acq_proposal": 5,
-    "master.land_plot": 3,
+    "acquisition.acq_proposal": 6,
+    "master.land_plot": 4,
     "acquisition.plot_schedule": 1,
     "master.landtype": 2,
     "audit.application_log": 1,
     "public.\"user\"": 6,
     "master.checklist_requirement_rule": 1,
-    "public.form_i_claim": 2,
+    "public.form_i_claim": 3,
     "public.compensation_payroll": 1,
     "master.court_account": 1,
     "disbursement.\"order\"": 3,
@@ -26919,12 +26901,16 @@
     "public.document_template": 3,
     "master.external_exchange_type": 1,
     "master.external_party": 1,
+    "employment.nominee_pool": 2,
     "claims.share_register": 1,
-    "employment.nominee_pool": 1,
-    "public.nominee_pool": 2,
+    "public.nominee_pool_legacy": 2,
     "public.file_record": 2,
     "master.state": 1,
     "master.app_modules": 3,
+    "master.khatian": 1,
+    "master.land_owner": 5,
+    "master.khatian_share": 1,
+    "master.mutation": 1,
     "master.gis_plot": 3,
     "master.proj_aprv": 1,
     "master.asset_type": 2,
@@ -26934,14 +26920,12 @@
     "public.event_registry": 1,
     "public.notification_template": 1,
     "paf.paf_family": 4,
-    "paf.paf_asset": 2,
+    "paf.paf_asset": 1,
     "paf.paf_card": 1,
-    "master.land_owner": 2,
     "possession.record": 1,
     "possession.mobile_device": 1,
     "public.process_definition": 1,
     "public.process_step_group": 1,
-    "public.rnr_asset_payroll_legacy": 1,
     "public.language": 1
   }
 }

@@ -66,8 +66,10 @@ Parallel agents coordinate through this table (M##a/M##b sub-numbers) - never re
 | M48 | M48_nominee_pool_constraint_fix.sql | applied | M9 |
 | M49 | M49_pool_progress_trigger.sql | applied — pool progress trigger + threshold_met CHECK | M9 |
 | M50 | M50_cross_schema_fks.sql | awaiting manual execution — fk_nominee_pool_owner (owner_id text→uuid first), fk_order_line_share_reg, array-column DEFAULT '{}' ×4 | Integrity/Cross |
-| M51 | M51_unfiled_ddl_consolidation.sql | awaiting manual execution — first checked-in DDL for claims.share_register/form_i_claim_plot/notification_publication + public.user; drops 3 *_legacy residue tables + 6 dead views | Cross |
-| M52 | (available) | next | - |
+| M51 | M51_unfiled_ddl_consolidation.sql | ❌ WITHDRAWN as-written (measured 2026-09-23: would drop live-referenced views; successor owed for 6 legacy tables + 3 orphan FKs) — first checked-in DDL for claims.share_register/form_i_claim_plot/notification_publication + public.user; drops 3 *_legacy residue tables + 7 dead/bridge views (master.project_quota_status preserved per premise correction) | Cross |
+| M52 | M52_fk_name_identity_alignment.sql | ⚠️ SUPERSEDED at constraint level (measured 2026-09-23: names aligned, renames + pk_share_register live; file kept as record) — Bare id PK renames x12 (public), FK column renames (checklist_submission.chk_id, project.gis_plot_id), constraint normalization (nominee_pool_proj_cd_fkey), PK addition (claims.share_register) | Integrity/Cross |
+| M53 | M53_annexure_abc_correction.sql | ✅ APPLIED 2026-09-23 (measured part-by-part, schema-sync audit §2: all parts live incl. khatian x4, generated cols, trigger drops, CHECK, backfill; do NOT re-run - L296 CREATE TRIGGER unguarded) | M2 |
+| M54 | (available) | next | - |
 
 LESSON LEARNED (4 collisions: M41, M43, M44, M45): parallel workstreams picked numbers
 without a registry. The M41 collision also shipped an unqualified nominee_pool ALTER

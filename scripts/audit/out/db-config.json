@@ -1,0 +1,6754 @@
+{
+  "extensions": [
+    {
+      "extname": "pgcrypto",
+      "extversion": "1.3"
+    },
+    {
+      "extname": "plpgsql",
+      "extversion": "1.0"
+    },
+    {
+      "extname": "uuid-ossp",
+      "extversion": "1.1"
+    }
+  ],
+  "postgisUsage": [
+    {
+      "schema": "possession",
+      "name": "check_freeze_diff"
+    }
+  ],
+  "geofenceFns": [
+    {
+      "schema": "acquisition",
+      "name": "get_gis_purchase_status",
+      "src": "   SELECT\n    gp.gis_plot_id,\n    gp.gis_area,\n    COALESCE(pps.acquired_area, 0),\n    gp.gis_area - COALESCE(pps.acquired_area, 0),\n    CASE\n      WHEN COALESCE(pps.acquired_area, 0) = 0 THEN 'A_FRESH'\n      WHEN gp.gis_area - COALESCE(pps.acquired_area, 0) <= 0 THEN 'B_FULLY_CONSUMED'\n      ELSE 'B_PARTIALLY_PURCHASED'\n    END\n  FROM master.gis_plot gp\n  JOIN master.plot_gis_mapping pgm ON pgm.gis_plot_id = gp.gis_plot_id\n  LEFT JOIN master.plot_purchase_status pps ON pps.gis_plot_id = gp.gis_plot_id\n  WHERE pgm.plot_id = p_plot_id;\n "
+    },
+    {
+      "schema": "possession",
+      "name": "check_unlock_gate",
+      "src": " DECLARE\n  v_mode_id BIGINT;\n  v_award BOOLEAN := FALSE;\n  v_window BOOLEAN := FALSE;\n  v_deed BOOLEAN := FALSE;\n  v_payment BOOLEAN := FALSE;\n  v_s11 BOOLEAN := FALSE;\n  v_forest_stage2 BOOLEAN := FALSE;\n  v_grv_count INT := 0;\n  v_blockers TEXT[] := '{}';\nBEGIN\n  -- 1. Get the proposal's acquisition mode and dates:\n  SELECT ap.acq_mode_id,\n    (ap.gazette_s11_dt IS NOT NULL),\n    (ap.deed_reg_dt IS NOT NULL)\n  INTO v_mode_id, v_s11, v_deed\n  FROM acquisition.acq_proposal ap\n  WHERE ap.proposal_id = p_proposal_id;\n\n  -- 2. Check if M4 award is published (works for both public.compensation_payroll and payroll.compensation view):\n  SELECT EXISTS (\n    SELECT 1 FROM public.compensation_payroll pc\n    WHERE pc.proposal_id = p_proposal_id\n      AND pc.state = 'AwardPublished'\n  ) INTO v_award;\n\n  -- 3. Check 21-day public notice window:\n  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'claims' AND table_name = 'notification_publication') THEN\n    EXECUTE 'SELECT NOT EXISTS (\n      SELECT 1 FROM claims.notification_publication np\n      WHERE np.proposal_id = $1\n        AND np.is_window_clear = FALSE\n        AND np.publication_type = ''FORM_III''\n    )' INTO v_window USING p_proposal_id;\n  ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'form_i_claim') THEN\n    SELECT NOT EXISTS (\n      SELECT 1 FROM public.form_i_claim fic\n      JOIN acquisition.plot_schedule ps ON ps.proposal_id = p_proposal_id\n      WHERE fic.transparency_window_ends_at IS NOT NULL\n        AND fic.transparency_window_ends_at > now()\n    ) INTO v_window;\n  ELSE\n    v_window := TRUE;\n  END IF;\n\n  -- 4. Check ACTIVE GRIEVANCES (blocking dispatch if any disputes/objections are OPEN or IN_REVIEW):\n  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'claims' AND table_name = 'grievance') THEN\n    EXECUTE 'SELECT COUNT(*)::INT FROM claims.grievance cg\n      WHERE cg.capa_status IN (''OPEN'', ''IN_REVIEW'')\n        AND (\n          cg.claim_id IN (SELECT id FROM public.form_i_claim WHERE plot_id IN (\n            SELECT plot_id::text FROM acquisition.plot_schedule WHERE proposal_id = $1\n          ))\n        )' INTO v_grv_count USING p_proposal_id;\n  ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'grievance') THEN\n    SELECT COUNT(*)::INT INTO v_grv_count\n    FROM public.grievance g\n    WHERE g.resolved_at IS NULL\n      AND g.related_type = 'proposal'\n      AND g.related_id = p_proposal_id::text;\n  END IF;\n\n  -- 5. Finding #4: Check M8 payment strictly in disbursement.order\n  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'disbursement' AND table_name = 'order') THEN\n    SELECT EXISTS (\n      SELECT 1 FROM disbursement.order do_tbl\n      WHERE do_tbl.proposal_id = p_proposal_id\n        AND do_tbl.status IN ('EXECUTED', 'RECONCILED', 'PAID')\n    ) INTO v_payment;\n  END IF;\n\n  -- 6. Finding #5: Check Stage-II Forest Clearance in edx.exchange\n  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'edx' AND table_name = 'exchange') THEN\n    SELECT EXISTS (\n      SELECT 1 FROM edx.exchange ex\n      WHERE ex.entity_id = p_proposal_id::text\n        AND ex.exchange_type IN ('FCA_STAGE_II', 'FOREST_STAGE2')\n        AND ex.outcome_code = 'APPROVED'\n    ) INTO v_forest_stage2;\n  END IF;\n\n  -- 7. Evaluate gates per acquisition mode:\n  IF v_mode_id IN (1, 2) THEN\n    -- CBA / RFCTLARR\n    IF NOT v_award THEN\n      v_blockers := array_append(v_blockers, 'AWARD_NOT_PUBLISHED');\n    END IF;\n    IF NOT v_window THEN\n      v_blockers := array_append(v_blockers, 'PUBLIC_WINDOW_OPEN');\n    END IF;\n    IF v_grv_count > 0 THEN\n      v_blockers := array_append(v_blockers, 'ACTIVE_GRIEVANCE_PENDING');\n    END IF;\n\n  ELSIF v_mode_id = 6 THEN\n    -- Direct Purchase (Finding #4: check deed AND disbursement order paid)\n    IF NOT v_deed THEN\n      v_blockers := array_append(v_blockers, 'DEED_NOT_EXECUTED');\n    END IF;\n    IF NOT v_payment THEN\n      v_blockers := array_append(v_blockers, 'DISBURSEMENT_NOT_RECORDED');\n    END IF;\n    IF v_grv_count > 0 THEN\n      v_blockers := array_append(v_blockers, 'ACTIVE_GRIEVANCE_PENDING');\n    END IF;\n\n  ELSIF v_mode_id IN (3, 4) THEN\n    -- Govt Transfer (3) / Govt Lease (4)\n    IF NOT v_deed THEN\n      v_blockers := array_append(v_blockers, 'CONVEYANCE_NOT_EXECUTED');\n    END IF;\n    IF v_grv_count > 0 THEN\n      v_blockers := array_append(v_blockers, 'ACTIVE_GRIEVANCE_PENDING');\n    END IF;\n\n  ELSIF v_mode_id = 5 THEN\n    -- Forest Diversion (Finding #5: check conveyance deed AND Stage-II clearance)\n    IF NOT v_deed THEN\n      v_blockers := array_append(v_blockers, 'CONVEYANCE_NOT_EXECUTED');\n    END IF;\n    IF NOT v_forest_stage2 THEN\n      v_blockers := array_append(v_blockers, 'STAGE_II_FOREST_CLEARANCE_PENDING');\n    END IF;\n    IF v_grv_count > 0 THEN\n      v_blockers := array_append(v_blockers, 'ACTIVE_GRIEVANCE_PENDING');\n    END IF;\n  END IF;\n\n  RETURN QUERY SELECT\n    (array_length(v_blockers, 1) IS NULL),\n    v_mode_id,\n    CASE v_mode_id\n      WHEN 1 THEN 'CBA (A&D) Act'::VARCHAR(50)\n      WHEN 2 THEN 'RFCTLARR Act'::VARCHAR(50)\n      WHEN 6 THEN 'Direct Purchase'::VARCHAR(50)\n      WHEN 3 THEN 'Govt Transfer'::VARCHAR(50)\n      WHEN 4 THEN 'Govt Lease'::VARCHAR(50)\n      WHEN 5 THEN 'Forest Diversion'::VARCHAR(50)\n      ELSE 'Unknown'::VARCHAR(50)\n    END,\n    v_award,\n    v_window,\n    v_grv_count,\n    v_deed,\n    v_payment,\n    v_s11,\n    v_blockers;\nEND; "
+    },
+    {
+      "schema": "possession",
+      "name": "validate_geofence",
+      "src": "\n      BEGIN\n        RETURN TRUE;\n      END "
+    }
+  ],
+  "statesByMachine": [
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "states": 23,
+      "terminal_states": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "states": 19,
+      "terminal_states": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "states": 17,
+      "terminal_states": 2
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "states": 9,
+      "terminal_states": 2
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "states": 8,
+      "terminal_states": 1
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "states": 8,
+      "terminal_states": 1
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "states": 7,
+      "terminal_states": 1
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "states": 6,
+      "terminal_states": 1
+    },
+    {
+      "workflow_code": "PAF_CENSUS",
+      "states": 4,
+      "terminal_states": 1
+    }
+  ],
+  "totalStates": [
+    {
+      "n": 101
+    }
+  ],
+  "stateDegree": [
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "AreaVetting",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "AwardPublished",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "CmdSanction",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "DirectorConsent",
+      "in_degree": 2,
+      "out_degree": 3
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "Drafting",
+      "in_degree": 1,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "HqVetting",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "Rejected",
+      "in_degree": 2,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "COMPENSATION_PAYROLL",
+      "state_code": "UnitSubmitted",
+      "in_degree": 1,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "CONVERGENCE_VERIFIED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "DRAFT",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "EXECUTED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "FAILED_EXECUTION",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "FINANCE_APPROVED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "DISBURSEMENT",
+      "state_code": "RECONCILED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "APPOINTED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "AREA_VERIFICATION",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "FORM_V_SUBMITTED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "HQ_SCREENING",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "POOLING",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "REJECTED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "THRESHOLD_MET",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "UNIT_VERIFICATION",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "EMPLOYMENT_APP",
+      "state_code": "WEBSITE_PUBLICATION",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "AdministrativeApproval",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "AreaVetting",
+      "in_degree": 3,
+      "out_degree": 4
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "BoardEscalation",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "CensusInProgress",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "CmdSanctionPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "CrossCollieryVerification",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "DirectorConsentPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "Drafting",
+      "in_degree": 1,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS11Pending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS11Published",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS4Pending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS4Published",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS7Pending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS7Published",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS9Pending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "GazetteS9Published",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "HqVetting",
+      "in_degree": 2,
+      "out_degree": 3
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "MutationPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "Published",
+      "in_degree": 1,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "Reconciled",
+      "in_degree": 3,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "Rejected",
+      "in_degree": 3,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "Sec7Preparation",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_CBA",
+      "state_code": "UnitSubmitted",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "AdministrativeApproval",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "AreaVetting",
+      "in_degree": 3,
+      "out_degree": 4
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "BoardEscalation",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "CmdSanctionPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "CompensationPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "CrossCollieryVerification",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "DeedExecuted",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "DeedExecutionPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "DirectorConsentPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "DocketIssued",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "Drafting",
+      "in_degree": 1,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "HqVetting",
+      "in_degree": 2,
+      "out_degree": 3
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "MutationPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "NegotiationInProgress",
+      "in_degree": 2,
+      "out_degree": 3
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "Published",
+      "in_degree": 1,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "RateFinalized",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "Reconciled",
+      "in_degree": 3,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "Rejected",
+      "in_degree": 4,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_DP",
+      "state_code": "UnitSubmitted",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "AdministrativeApproval",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "AreaVetting",
+      "in_degree": 3,
+      "out_degree": 4
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "BoardEscalation",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "CmdSanctionPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "CostDepositPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "CrossCollieryVerification",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "DirectorConsentPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Drafting",
+      "in_degree": 1,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "HqVetting",
+      "in_degree": 2,
+      "out_degree": 3
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "MutationPending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Published",
+      "in_degree": 1,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Reconciled",
+      "in_degree": 3,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Rejected",
+      "in_degree": 3,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Sec19Pending",
+      "in_degree": 1,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "Sec19Published",
+      "in_degree": 2,
+      "out_degree": 1
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "StateLaApplicationPending",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "LAND_SCHEDULE_RFCTLARR",
+      "state_code": "UnitSubmitted",
+      "in_degree": 2,
+      "out_degree": 2
+    },
+    {
+      "workflow_code": "PAF_CENSUS",
+      "state_code": "PAF_FIELDSURVEY",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "PAF_CENSUS",
+      "state_code": "PAF_INTAKE",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "PAF_CENSUS",
+      "state_code": "PAF_LOCKED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "PAF_CENSUS",
+      "state_code": "PAF_VERIFICATION",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "AWAITING_DISPATCH",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "CAPTURED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "DISPATCHED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "GEOTAG_VERIFIED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "INCOMPLETE",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "REJECTED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "POSSESSION",
+      "state_code": "SIGNED_LOCKED",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "AreaVetting",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "CmdSanction",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "DirectorConsent",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "Drafting",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "HqVetting",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "Rejected",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "RnRAwardApproved",
+      "in_degree": 0,
+      "out_degree": 0
+    },
+    {
+      "workflow_code": "RNR_PAYROLL",
+      "state_code": "UnitSubmitted",
+      "in_degree": 0,
+      "out_degree": 0
+    }
+  ],
+  "transitionCols": [
+    {
+      "column_name": "transition_id",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "workflow_code",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "transition_name",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "label",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "from_state",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "to_state",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "required_role",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "guard_key",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "is_active",
+      "data_type": "boolean"
+    },
+    {
+      "column_name": "sort_order",
+      "data_type": "integer"
+    },
+    {
+      "column_name": "entry_by",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "entry_ts",
+      "data_type": "timestamp with time zone"
+    },
+    {
+      "column_name": "updt_ts",
+      "data_type": "timestamp with time zone"
+    },
+    {
+      "column_name": "updt_by",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "routing_type",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "target_options_source",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "required_step_group",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "target_role",
+      "data_type": "character varying"
+    },
+    {
+      "column_name": "allow_self",
+      "data_type": "boolean"
+    },
+    {
+      "column_name": "max_recipients",
+      "data_type": "integer"
+    },
+    {
+      "column_name": "require_justification",
+      "data_type": "boolean"
+    },
+    {
+      "column_name": "allow_recommendations",
+      "data_type": "boolean"
+    }
+  ],
+  "permissions": [
+    {
+      "permission_id": "e6638144-fb1c-4005-999b-b2cf942a34d0",
+      "name": "*",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "644e05cd-42a0-4616-89a7-d8c938da7e17",
+      "name": "acquisition.annexure.verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulr3006atod0i091fck9",
+      "name": "acquisition.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqz0068tod03j9k05f6",
+      "name": "acquisition.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulr10069tod0byzkeo8v",
+      "name": "acquisition.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1e81aa96-3139-4ad3-a8c9-bacbd2441bd8",
+      "name": "acquisition.file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "90a87b93-d26d-4ccb-9d0d-170fd53a94e7",
+      "name": "acquisition.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "b5aae2c1-b2b5-41ae-8bfe-be1ec4801910",
+      "name": "acquisition.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7a1656b6-d771-45bf-b18b-9a0f1222c165",
+      "name": "acquisition.gazette.record",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "48a609bd-8266-4f45-ba51-9121392a7512",
+      "name": "acquisition.mutation.record",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqx0067tod06pk47p5a",
+      "name": "acquisition.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "d5a7d6d5-ba67-441e-b399-cd157a43c4e6",
+      "name": "admin.permissions.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f4e338a5-1700-4251-a08b-a8af48903673",
+      "name": "admin.permissions.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2c42e4cb-d4f0-40dc-befe-b550a3003dae",
+      "name": "admin.roles.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "0bfd5220-6219-4895-b2f0-968e79fe7db3",
+      "name": "admin.roles.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "6ebf0a0e-61f0-47cf-9313-4a9c2cac934a",
+      "name": "admin.users.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "0c7cd825-3c23-4994-a58b-1f26df075d1c",
+      "name": "admin.users.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "fcd474e8-1295-4179-8b74-e617d5246c5c",
+      "name": "audit.export",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3a9a4121-cba3-417c-800d-e5111595e00e",
+      "name": "audit.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "011ec0b7-2a38-45cb-b4ac-8031c779e990",
+      "name": "citizen.formA.submit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "ebe211a4-190d-4d8f-abb2-b04654239d77",
+      "name": "citizen.pool.view.own",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "83f9b1a6-7d5a-418e-a534-cd98603627ee",
+      "name": "claim.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "11d3af65-bbe5-4c97-a0ad-9592361f381c",
+      "name": "claim.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f4b75008-cbf6-419f-93cf-774bbdc87f0d",
+      "name": "claim.verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c8917b9d-812f-4a72-a29f-0b5e19d992e6",
+      "name": "claim.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1c39df96-0368-49f0-977d-2bb281637032",
+      "name": "dashboard.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "d98fafd1-9643-48ed-b26b-1d445ad8f673",
+      "name": "disbursement.annuity.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7d5df151-5a72-4f8e-b69c-a0b05d789a72",
+      "name": "disbursement.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "eb4d3c1e-3be0-4fb0-8244-f12ab1acd917",
+      "name": "disbursement.approve_finance",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "200ce18f-73ef-49d7-9502-93816cd66d76",
+      "name": "disbursement.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a31fdf23-df2b-480b-8085-d0b9e89ba3f9",
+      "name": "disbursement.decrypt_bank",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "4924efa4-d7a6-4780-ace7-85e557098a70",
+      "name": "disbursement.execute",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e516e2ff-a307-4f97-ab3b-e77959a129e4",
+      "name": "disbursement.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "77b2ffc5-8702-4618-92de-42d783368f06",
+      "name": "disbursement.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "abec1b21-9742-4b40-9641-7bcb001a59cc",
+      "name": "disbursement.reconcile",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "37e097a9-19e1-4a9c-ad67-362195c12278",
+      "name": "disbursement.tribunal.record",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "60592d7b-4861-4a46-b920-689102fe54dc",
+      "name": "disbursement.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7fd47a07-025a-4a6f-b2b6-be5aa808916f",
+      "name": "document.download",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "61c529d8-985b-4132-9348-985105a22503",
+      "name": "document.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7ab359f6-ef88-408c-afc5-ebd9457a9f89",
+      "name": "document.generate",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cdd8d7ee-473b-4de6-972d-ff63daca59f7",
+      "name": "document.preview",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "ceb196a7-28fb-4a50-9955-c6aff271411f",
+      "name": "document.review",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "394d06b7-9836-4f3b-9b1a-e96042f0f430",
+      "name": "document.sign",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "aa0d03a5-5308-448b-9874-b3e41a9f1880",
+      "name": "document.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f04f527b-ea66-4395-a8a5-224851f5a434",
+      "name": "edx.dispatch",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2ba3f310-ac8c-459e-b2ba-f129061bef48",
+      "name": "edx.record",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "9353dd7c-9377-4886-8265-38a36130b7ac",
+      "name": "employment.apply",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "5698d331-f869-49a5-a702-b42602e1c9a8",
+      "name": "employment.appoint",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "9f84799a-df4e-463c-8365-d4d33524ea53",
+      "name": "employment.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e580360b-cb0d-4179-b892-238f237ad1ee",
+      "name": "employment.area_verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "9cf34725-032d-4aa1-ad66-71716dc0d3c7",
+      "name": "employment.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "6d8ff7e1-920d-4c2c-9347-8ac9d7ee5002",
+      "name": "employment.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "25817f67-3fb1-4c1e-9f16-796b5140dc01",
+      "name": "employment.form_v.submit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "6b4fa00d-35fd-4268-807a-115130cc3eb7",
+      "name": "employment.hq_screen",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "52fdd11d-7132-4b60-a94a-c4ec0a20edb0",
+      "name": "employment.pool.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c3343cfe-2239-4028-925f-9cefa497972a",
+      "name": "employment.pool.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "002cb21b-ef85-4c68-b1ee-9ecf70679f17",
+      "name": "employment.publish",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e30b0719-2539-47ef-83db-a57779d36a64",
+      "name": "employment.reject",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2b4e53f8-5bb8-499e-9f98-756f0412119b",
+      "name": "employment.serial.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c63b605a-b6e4-4477-8fe1-92a432404630",
+      "name": "employment.unit_verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "310a79a4-61df-45b9-8720-d358b57acc32",
+      "name": "employment.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "fb2e0392-6f1c-4e68-bd5c-0eacf366b966",
+      "name": "file.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e0c8fc1a-f224-450a-b281-7f3d3164dfcb",
+      "name": "file.download",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "14cf759f-f3ed-4738-91c5-d8f5f8c90099",
+      "name": "file.share",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "15f68789-c530-4b49-a249-e59a44fb56be",
+      "name": "file.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3f4cc394-1967-404f-b076-f232c208773f",
+      "name": "file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e39eb3f2-901d-4b0a-826b-5de9efad894e",
+      "name": "file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "8c33be48-16da-4d97-bf4f-50c204083dc6",
+      "name": "file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-D7AFF3A8CC60",
+      "name": "form_vii.sign.adjacent_area_gm",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-C0A7590356A7",
+      "name": "form_vii.sign.adjacent_area_land_officer",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-2E59C96EF12F",
+      "name": "form_vii.sign.adjacent_land_clerk",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-336DD8232D56",
+      "name": "form_vii.sign.adjacent_project_agent",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-82A31E88AFA0",
+      "name": "form_vii.sign.adjacent_project_manager",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-BF8E63807D8F",
+      "name": "form_vii.sign.adjacent_survey_officer",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-3A69DD62F88C",
+      "name": "form_vii.sign.purchasing_area_gm",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-ACC8C52EEA22",
+      "name": "form_vii.sign.purchasing_area_land_officer",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-434AE4BFEBC9",
+      "name": "form_vii.sign.purchasing_land_clerk",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-AE9A4B5A8729",
+      "name": "form_vii.sign.purchasing_project_agent",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-4435CA184AA8",
+      "name": "form_vii.sign.purchasing_project_manager",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-7995B21F1C3A",
+      "name": "form_vii.sign.purchasing_survey_officer",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-662AC7A078A7",
+      "name": "form_xvi.sign.agent",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-5372CEB97C94",
+      "name": "form_xvi.sign.manager",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-4F2C1D6C7FB0",
+      "name": "form_xvi.sign.surveyor",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "585e9304-0f40-4275-aa33-8d7dcbed9926",
+      "name": "form_xxii.sign.area_gm",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "fb62947a-f05a-43d5-a3b5-bcb78001cda1",
+      "name": "form_xxii.sign.area_land_cell_member",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3bfe3885-078a-4e4f-a803-900424fc25c7",
+      "name": "form_xxii.sign.area_land_officer",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c2817286-7570-4fce-be54-52b50eb2a91b",
+      "name": "ledger.export",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e587c9dc-ce4d-43e2-95e8-480518088cf3",
+      "name": "ledger.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c10c73e5-f3d3-4af3-840b-de1953e87498",
+      "name": "milestone.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a6139924-172c-454e-8b2b-3a022a97f09f",
+      "name": "mobile.device.register",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "76fb5e82-bdd6-47e5-9a51-d1515c79c06a",
+      "name": "mobile.sync.submit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "17c1fe75-e28f-4ba6-b1cc-17b8dd4373f3",
+      "name": "nomination.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "80eb4f67-2653-4935-a6b8-264c715f384a",
+      "name": "nomination.track",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "80e156d4-806e-4600-bb68-03c440855b35",
+      "name": "nomination.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a753d709-db3e-429d-8244-6f33642617ba",
+      "name": "notification.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a17e616e-0578-4060-8bbe-33bf6dffd38c",
+      "name": "notification.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "0a278932-07d6-4738-b0db-fa492d86a8c7",
+      "name": "paf.census",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "6076d856-2575-4a77-9e5a-bb3bd75c24d2",
+      "name": "paf.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "b4683409-6d2e-446d-a657-8ad52be9d3bd",
+      "name": "paf.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7b21bf2d-fc01-48e0-b929-2de462d1ed2e",
+      "name": "paf.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cc07694d-3ec3-4a78-ac41-9681195c2ed3",
+      "name": "paf.file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "4fc2c288-9a12-444a-ad5a-485d0932e93a",
+      "name": "paf.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2e0a4e9c-0abd-42a6-9653-beac3798b97d",
+      "name": "paf.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c786ebdc-1fb6-48f4-b77f-5876dd5f5cf4",
+      "name": "paf.lock",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "bdbff82e-0298-4ddc-82ad-ca6d2861b85e",
+      "name": "paf.verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "95e0f80a-b698-4bc7-bc1d-3d02e8f6a50c",
+      "name": "paf.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7105fafa-1132-498c-b9cc-9957d8683bef",
+      "name": "payment.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "33b019fd-c534-432e-ba10-7f1b9d9cba01",
+      "name": "payment.seal",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e951389b-d465-4314-9c6d-d20ba8e009ce",
+      "name": "payment.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulrh006gtod0d5gvzv1b",
+      "name": "payroll.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3e85408c-bd14-449d-a2f2-0b9044075b5b",
+      "name": "payroll.area_vet",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "b18c2c8f-f07b-412d-b300-80cfd5731d87",
+      "name": "payroll.award.publish",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulrf006ftod0dt7gwstd",
+      "name": "payroll.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a0ead4db-2a91-463b-b76c-359bd85196b6",
+      "name": "payroll.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2bf019c0-caf7-4607-b02c-24599b9c42a9",
+      "name": "payroll.file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "96756722-7b24-4e23-9bcc-5b46ad613184",
+      "name": "payroll.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "42d6ab96-0ba9-47a9-a60e-6a4f340d842f",
+      "name": "payroll.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "610ba946-09ed-4cc4-91f0-59d1d4a94815",
+      "name": "payroll.hq_vet",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1194b4d1-cf7c-494a-afa6-c35ddb0277ec",
+      "name": "payroll.reject",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "fc1db0f5-a043-4100-acd3-f94336918f4d",
+      "name": "payroll.sign_antidup",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "5f13a8ae-2f8c-4cfa-847e-445470233897",
+      "name": "payroll.valuation.request",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "00fca972-e8f0-4e2b-ae3a-836ed1b7d843",
+      "name": "payroll.valuation.verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulrd006etod0zlihjdpb",
+      "name": "payroll.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "255b7757-b993-4f58-b0a1-e578bfa73d64",
+      "name": "permission.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "b16c0723-691a-4ba5-bde8-8aa0de56bf12",
+      "name": "permission.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "653bafab-6e4c-41b1-9a8f-da813083f676",
+      "name": "pool.contribute",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "457120be-db62-4571-9320-46c1ed6640ac",
+      "name": "pool.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a44b8829-ad6e-4093-9bbf-41b598a39703",
+      "name": "pool.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "85338768-09c8-4e9a-9b9a-c81be4a66e11",
+      "name": "pool.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "90fbc49f-9e12-46db-9698-89e89ab39735",
+      "name": "pool.nominate.internal",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "699a8a8d-e825-401b-a679-9920999a53ba",
+      "name": "pool.revoke_contribution",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "62051a25-c072-49fc-b193-db493fb9b3b2",
+      "name": "pool.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "0cca081f-64b8-40a0-9348-1c26dedafc04",
+      "name": "pool.view.own",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a6c042ba-8092-45b3-a075-454e68a04edb",
+      "name": "possession.capture",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "65509e09-a457-45db-b6d7-c5fa4d4235bd",
+      "name": "possession.dispatch",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2e31fce2-976a-4a3a-b30b-f422dcfb5a3c",
+      "name": "possession.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3f187fa4-adb8-4fe6-8fe7-35d0f772da70",
+      "name": "possession.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "8fd8c5b3-5cd2-4c3d-b2fd-3edd9280df14",
+      "name": "possession.record_collector",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "4e26aa39-df40-4ac9-8b27-680503af8f50",
+      "name": "possession.sign_manager",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "8340058a-ce00-4a14-9a3a-53307d7ed1fd",
+      "name": "possession.verify_geotag",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c617c6d4-9670-4663-b2c6-47106aa859a9",
+      "name": "possession.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqp0064tod0998mp1sd",
+      "name": "project.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "aa9df220-91c6-434f-84f6-6343556aa782",
+      "name": "project.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqr0065tod0znorueii",
+      "name": "project.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "724b0b4b-51ff-439e-9a35-c9c581b36b08",
+      "name": "project.file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f9f08eeb-35ab-4330-9e5e-485cc802f68f",
+      "name": "project.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "ff1ad7a7-a5a8-4646-b991-6200687af387",
+      "name": "project.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqu0066tod07zjvwlpc",
+      "name": "project.lock",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulqi0063tod0ydjsjyqw",
+      "name": "project.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "PERM-B2D8587A65B3",
+      "name": "proposal.addplot",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulra006dtod0i4gki35g",
+      "name": "proposal.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulr7006ctod0fdushtxd",
+      "name": "proposal.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a3a3b731-afa3-4755-91b9-f33ec7c206c1",
+      "name": "proposal.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c80e22ef-9585-4f5f-b5a0-4c73eeb5c51e",
+      "name": "proposal.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "perm_proposal_escalate_001",
+      "name": "proposal.escalate",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1f239dcf-2a92-4238-890f-551a55eb6c74",
+      "name": "proposal.file.workspace.unlink",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "3b783c62-d985-4f42-902e-484124c73493",
+      "name": "proposal.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "0c3f578b-59bb-4958-999b-7cbb431d2629",
+      "name": "proposal.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "99aa6ae1-0ab1-45bc-89f0-f46e2bb2f5fe",
+      "name": "proposal.reject",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "fb1475b0-aca1-42bb-992f-235e4e243037",
+      "name": "proposal.return",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a8a77cb3-b5d2-49bf-9e55-bc88e982f256",
+      "name": "proposal.sign",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cmrlqulr5006btod0a8no9sc7",
+      "name": "proposal.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7bbc0bce-1abd-4d84-8bdd-5ecdf445c02d",
+      "name": "report.export",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "a5216f76-0307-4d32-8f0e-1f1bf632657e",
+      "name": "report.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "ffe2ec51-8c19-446e-bdce-a55716ef0a25",
+      "name": "rnr.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "32a38543-2412-4216-a35b-720292af4727",
+      "name": "rnr.area_vet",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "4a4cb2ab-83cc-4b6b-a3aa-74d680e2bca6",
+      "name": "rnr.assemble",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cbe41c65-c42f-4b19-9025-61b75e616674",
+      "name": "rnr.award.publish",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "71ac42c0-b586-484e-8a88-7754df5f2e4e",
+      "name": "rnr.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "e070e939-1a5f-4d91-b27a-8ec35612af01",
+      "name": "rnr.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "12caf149-254a-4db3-a70e-32b78676f31e",
+      "name": "rnr.file.workspace.upload",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "df778f78-3207-468e-9421-6eef4e0b83af",
+      "name": "rnr.file.workspace.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2843c02d-0ad5-48d4-b11f-ca690b606c83",
+      "name": "rnr.hq_vet",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "d0654020-e1d6-468a-b28b-8b08713c7c37",
+      "name": "rnr.reject",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1f652ed1-94d1-44fd-af0d-31365221927b",
+      "name": "rnr.valuation.request",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "c5e70199-a644-419c-be45-dbdcf90a7a71",
+      "name": "rnr.valuation.verify",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "886ea0cf-00a1-4b31-a43d-e91759cd5fec",
+      "name": "rnr.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f56e04e1-3d7e-4229-9ca2-c128f79dd09f",
+      "name": "role.assign",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "703509bb-5797-4f31-b54b-5941be89008f",
+      "name": "role.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "206de165-5847-4f27-a533-3f66f4b6dcfd",
+      "name": "role.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "d306f1c0-9c8d-4646-8857-bba6b59d0451",
+      "name": "role.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "1d8b7910-37b5-4050-84f1-766aae52ede8",
+      "name": "role.manage",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "8f0ba9f3-464a-43e4-8531-90764814b48f",
+      "name": "role.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "50858b43-fe73-481f-b94b-b28726111a03",
+      "name": "settings.update",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "cd4d46a5-04e7-46b2-933f-3be2052ff092",
+      "name": "settings.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "2ab9eb8e-b870-44b5-8676-ae831fe2abd2",
+      "name": "tier.area_office",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "4b1aad7d-ba4a-454d-ad8e-7c8b888efdd2",
+      "name": "tier.board",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f65a3287-3d53-4c2a-b7d4-31faac33f6eb",
+      "name": "tier.hq_office",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7eeb9193-23b2-4da6-91a8-6aa2ded50742",
+      "name": "tier.unit_office",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "14157c3f-dda9-4c2d-98dd-b01b32279ada",
+      "name": "user.create",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "7e09b854-32ce-4cd2-9747-0e302101c110",
+      "name": "user.delete",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "f0b87fe6-0721-4131-811e-a0bb16d7637c",
+      "name": "user.edit",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "48765e71-1a58-41f7-bf51-e608cce31052",
+      "name": "user.view",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "59efba2d-dd7d-46e7-aab6-251882bcfb66",
+      "name": "workflow.approve",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "00100a10-3ebb-450b-882d-f6995b6f6e68",
+      "name": "workflow.reject",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "9ca8283e-c9ef-4062-ae67-9810cf5c24e5",
+      "name": "workflow.return",
+      "guard_name": "web"
+    },
+    {
+      "permission_id": "8ce99272-05ba-41e9-a1db-a00b81fcda5e",
+      "name": "workflow.view",
+      "guard_name": "web"
+    }
+  ],
+  "roles": [
+    {
+      "role_id": "27d0c369-ae60-4191-9d9b-cc2c2f5c6ce5",
+      "name": "Super Administrator",
+      "display_name": "System Super Administrator",
+      "description": "Full administrative control over all modules, workflows, configurations, and user assignments",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-06T06:53:04.848Z",
+      "updt_ts": "2026-09-23T09:15:23.512Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "355467ef-d514-4d33-95c5-d9cf07360e97",
+      "name": "GM Finance",
+      "display_name": "General Manager (Finance HQ)",
+      "description": "HQ head of Finance; sanctions financial concurrence, acquisition budgets, and disbursement funds",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.323Z",
+      "updt_ts": "2026-09-23T09:15:23.077Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "41099c0c-797b-4551-9289-7deb4892dc3b",
+      "name": "GM LRE",
+      "display_name": "General Manager (Land & Revenue HQ)",
+      "description": "HQ head of Land & Revenue Estate; sanctions land proposals, Form-XXII vetting, and compensation awards",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.238Z",
+      "updt_ts": "2026-09-23T09:15:22.847Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "43ab94db-687d-47d7-a7fb-109c9644fe79",
+      "name": "Area General Manager",
+      "display_name": "Area General Manager (AGM)",
+      "description": "Head of Area Office; approves Form-VII cross-colliery reconciliation and Form-XXII area vetting",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.119Z",
+      "updt_ts": "2026-09-23T09:15:22.544Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "55c3bfc4-25ae-41f2-b0e5-5ea2dca96a44",
+      "name": "Director",
+      "display_name": "Director / CMD",
+      "description": "Apex corporate authority; approves Board Deviations, Section 11 final sanctions, and high-value awards",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-09-09T07:29:06.205Z",
+      "updt_ts": "2026-09-23T09:15:23.207Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "59b953d8-e548-4e0d-8c2b-2c57f3191db9",
+      "name": "Unit Surveyor",
+      "display_name": "Unit Surveyor",
+      "description": "Carries out physical land demarcation, boundary checks, Form-XVI & Form-VII survey certifications",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:22.877Z",
+      "updt_ts": "2026-09-01T10:38:01.044Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "6be2d977-2aa7-4c17-b2f8-46252c3c44aa",
+      "name": "GM Safety",
+      "display_name": "General Manager (Safety HQ)",
+      "description": "HQ head of Safety & Mine Conservation; provides mine boundary safety clearance and DGMS compliance",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.353Z",
+      "updt_ts": "2026-09-23T09:15:23.170Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "80e495f9-cea0-4417-ab64-50119a4ea4ba",
+      "name": "Land Clerk",
+      "display_name": "Land Clerk / Revenue Inspector",
+      "description": "Prepares & reconciles land records, tenancy certificates, and Form-VII land schedules",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:22.801Z",
+      "updt_ts": "2026-09-23T09:15:21.889Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "87f417d5-b1d9-4db3-a999-f67ca28a0e8a",
+      "name": "GM Planning",
+      "display_name": "General Manager (Planning HQ)",
+      "description": "HQ head of Project Planning; evaluates Conceptual Reports, PR Schemes, baseline limits, and GIS bounds",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-06T06:53:05.030Z",
+      "updt_ts": "2026-09-23T09:15:22.962Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "8a7b5b1c-aef9-4144-b023-7e8e0256dd30",
+      "name": "Land Officer LRE",
+      "display_name": "Land Officer (L&RE HQ)",
+      "description": "HQ Land & Revenue executive; reviews acquisition proposals, compensation files, and gazette drafts",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.170Z",
+      "updt_ts": "2026-09-23T09:15:22.736Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "93d60b2f-28f3-4788-b646-2f6360ccbee7",
+      "name": "Surveyor",
+      "display_name": "Unit Surveyor",
+      "description": "Carries out physical land demarcation, boundary checks, Form-XVI & Form-VII survey certifications",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-09-09T07:29:05.660Z",
+      "updt_ts": "2026-09-23T09:15:22.019Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "a0f03f92-c26d-41c9-9f2c-73586bfff377",
+      "name": "Area Land Cell Member",
+      "display_name": "Area Land Cell Committee Member",
+      "description": "Multi-disciplinary committee member for statutory, legal, and valuation clearance on Form-XXII",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:23.098Z",
+      "updt_ts": "2026-09-23T09:15:22.494Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "a5e212f9-62f6-4141-aebb-dabdfc2af130",
+      "name": "Area Finance Manager",
+      "display_name": "Area Finance Manager (AFM)",
+      "description": "Area head of Finance; reviews and approves disbursement orders, reconciles RTGS scrolls, manages annuity schedules and ledger",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-09-16T06:46:02.744Z",
+      "updt_ts": "2026-09-23T09:15:22.649Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "c2455d8e-89a3-428c-b2d7-a023ef613d4f",
+      "name": "Colliery Manager",
+      "display_name": "Colliery / Project Manager",
+      "description": "Certifies five-point compliance on Form-XVI and Colliery Manager reconciliation on Form-VII",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:22.929Z",
+      "updt_ts": "2026-09-23T09:15:22.145Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "c547997f-989c-442a-bd61-c93e32201391",
+      "name": "Citizen",
+      "display_name": "Citizen / Landowner Nominee",
+      "description": "Citizen claimant, landowner, or nominee submitting Form-A or viewing personal pool",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-09-16T06:46:02.071Z",
+      "updt_ts": "2026-09-23T09:15:21.852Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "cb6ed396-1e42-40fa-a3a2-f93550c1e2c4",
+      "name": "Deo",
+      "display_name": "Data Entry Operator (DEO)",
+      "description": "View-only data operator across modules",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-06T06:53:05.182Z",
+      "updt_ts": "2026-09-23T09:15:23.952Z",
+      "entry_by": null,
+      "updt_by": "1"
+    },
+    {
+      "role_id": "cfff222a-5d71-4cf6-b4d6-83a0f0e2e02b",
+      "name": "Area Land Officer",
+      "display_name": "Area Land Dealing Officer (ALDO)",
+      "description": "Area land officer; conducts 13-year search vetting, Form-VII review, and Form-XXII title clearance",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-06T06:53:05.108Z",
+      "updt_ts": "2026-09-23T09:15:22.391Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "e2068f9a-8b45-426d-9c6d-d2c256a1620c",
+      "name": "Unit Officer",
+      "display_name": "Unit Officer (Surveyor / Nodal)",
+      "description": "Legacy composite unit officer role with surveying, clerk, and submission capabilities",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-06T06:53:05.144Z",
+      "updt_ts": "2026-09-23T09:15:24.002Z",
+      "entry_by": null,
+      "updt_by": "1"
+    },
+    {
+      "role_id": "ecee110b-0502-41c0-9535-8aa79ac9b9fe",
+      "name": "Project Agent",
+      "display_name": "Project / Colliery Agent",
+      "description": "Unit-level executive authority; endorses Form-XVI and Form-VII for transmission to Area",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-08-18T11:02:22.979Z",
+      "updt_ts": "2026-09-23T09:15:22.270Z",
+      "entry_by": null,
+      "updt_by": null
+    },
+    {
+      "role_id": "f5861ebd-37a7-4c69-b486-4bad756b5ac6",
+      "name": "Area Officer",
+      "display_name": "Area Officer (ALDO / Reviewer)",
+      "description": "Legacy composite area officer role with area land vetting and recommendation permissions",
+      "guard_name": "web",
+      "is_system": false,
+      "entry_ts": "2026-09-09T07:29:06.656Z",
+      "updt_ts": "2026-09-23T09:15:24.152Z",
+      "entry_by": null,
+      "updt_by": null
+    }
+  ],
+  "roleGrants": [
+    {
+      "role_name": "Super Administrator",
+      "permission_count": 108
+    },
+    {
+      "role_name": "Director",
+      "permission_count": 106
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission_count": 59
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission_count": 56
+    },
+    {
+      "role_name": "GM Planning",
+      "permission_count": 55
+    },
+    {
+      "role_name": "Project Agent",
+      "permission_count": 48
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission_count": 48
+    },
+    {
+      "role_name": "GM LRE",
+      "permission_count": 46
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission_count": 46
+    },
+    {
+      "role_name": "Surveyor",
+      "permission_count": 44
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission_count": 43
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission_count": 40
+    },
+    {
+      "role_name": "Area Officer",
+      "permission_count": 39
+    },
+    {
+      "role_name": "GM Finance",
+      "permission_count": 35
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission_count": 29
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission_count": 24
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission_count": 20
+    },
+    {
+      "role_name": "GM Safety",
+      "permission_count": 17
+    },
+    {
+      "role_name": "Deo",
+      "permission_count": 15
+    },
+    {
+      "role_name": "Citizen",
+      "permission_count": 6
+    }
+  ],
+  "grantMatrix": [
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.annuity.manage"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.approve"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.create"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.decrypt_bank"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.execute"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.tribunal.record"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Area Finance Manager",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "employment.area_verify"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "form_vii.sign.adjacent_area_gm"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "form_vii.sign.purchasing_area_gm"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "form_xxii.sign.area_gm"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.area_vet"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.valuation.verify"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "pool.nominate.internal"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Area General Manager",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "form_xxii.sign.area_land_cell_member"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Area Land Cell Member",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "employment.area_verify"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "form_vii.sign.adjacent_area_land_officer"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "form_vii.sign.purchasing_area_land_officer"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "form_xxii.sign.area_land_officer"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.area_vet"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.valuation.verify"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "pool.nominate.internal"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Area Land Officer",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "employment.area_verify"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "form_vii.sign.purchasing_area_land_officer"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "form_xxii.sign.area_land_officer"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.area_vet"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.valuation.verify"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "pool.nominate.internal"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Area Officer",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "citizen.formA.submit"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "citizen.pool.view.own"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Citizen",
+      "permission": "pool.view.own"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "form_vii.sign.adjacent_project_manager"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "form_vii.sign.purchasing_project_manager"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "form_xvi.sign.manager"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Colliery Manager",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Deo",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.file.workspace.unlink"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.permissions.manage"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.permissions.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.roles.manage"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.roles.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.users.manage"
+    },
+    {
+      "role_name": "Director",
+      "permission": "admin.users.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "citizen.formA.submit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "citizen.pool.view.own"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.annuity.manage"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.approve"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.decrypt_bank"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.execute"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.tribunal.record"
+    },
+    {
+      "role_name": "Director",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.appoint"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.approve"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.area_verify"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.hq_screen"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.publish"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.reject"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.serial.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Director",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "file.workspace.unlink"
+    },
+    {
+      "role_name": "Director",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_area_gm"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_area_land_officer"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_land_clerk"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_project_agent"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_project_manager"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.adjacent_survey_officer"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_area_gm"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_area_land_officer"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_land_clerk"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_project_agent"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_project_manager"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_vii.sign.purchasing_survey_officer"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xvi.sign.agent"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xvi.sign.manager"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xxii.sign.area_gm"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xxii.sign.area_land_cell_member"
+    },
+    {
+      "role_name": "Director",
+      "permission": "form_xxii.sign.area_land_officer"
+    },
+    {
+      "role_name": "Director",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "Director",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.area_vet"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.award.publish"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.file.workspace.unlink"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.hq_vet"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.reject"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.valuation.verify"
+    },
+    {
+      "role_name": "Director",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.nominate.internal"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "pool.view.own"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.file.workspace.unlink"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Director",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.file.workspace.unlink"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Director",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Director",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Director",
+      "permission": "tier.board"
+    },
+    {
+      "role_name": "Director",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "Director",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.annuity.manage"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.approve"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.create"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.decrypt_bank"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.execute"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.tribunal.record"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "GM Finance",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.appoint"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.approve"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.hq_screen"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.publish"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.reject"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.serial.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.award.publish"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.hq_vet"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.reject"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "GM LRE",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.permissions.manage"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.permissions.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.roles.manage"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.roles.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.users.manage"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "admin.users.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.appoint"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.approve"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.hq_screen"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.publish"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.reject"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.serial.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.award.publish"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.hq_vet"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.reject"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "GM Planning",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "GM Safety",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "dashboard.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "document.download"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "document.preview"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "document.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.delete"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.download"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.share"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "form_vii.sign.adjacent_land_clerk"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "form_vii.sign.purchasing_land_clerk"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "paf.file.workspace.unlink"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "paf.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "paf.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "paf.lock"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "paf.verify"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.addplot"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.delete"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Land Clerk",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.appoint"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.approve"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.hq_screen"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.publish"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.reject"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.serial.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.award.publish"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.hq_vet"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.reject"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "Land Officer LRE",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "form_vii.sign.adjacent_project_agent"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "form_vii.sign.purchasing_project_agent"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "form_xvi.sign.agent"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Project Agent",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "*"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.approve"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.file.workspace.unlink"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.permissions.manage"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.permissions.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.roles.manage"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.roles.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.users.manage"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "admin.users.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "citizen.formA.submit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "citizen.pool.view.own"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.annuity.manage"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.approve"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.approve_finance"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.decrypt_bank"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.execute"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.reconcile"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.tribunal.record"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "disbursement.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "document.review"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.appoint"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.approve"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.area_verify"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.hq_screen"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.publish"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.reject"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.serial.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "file.workspace.unlink"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_area_gm"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_area_land_officer"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_land_clerk"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_project_agent"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_project_manager"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.adjacent_survey_officer"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_area_gm"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_area_land_officer"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_land_clerk"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_project_agent"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_project_manager"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_vii.sign.purchasing_survey_officer"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xvi.sign.agent"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xvi.sign.manager"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xxii.sign.area_gm"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xxii.sign.area_land_cell_member"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "form_xxii.sign.area_land_officer"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "ledger.export"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "ledger.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.approve"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.area_vet"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.award.publish"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.file.workspace.unlink"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.hq_vet"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.reject"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.valuation.verify"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.nominate.internal"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "pool.view.own"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.file.workspace.unlink"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.approve"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.file.workspace.unlink"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.sign"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "role.manage"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "tier.area_office"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "tier.board"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "tier.hq_office"
+    },
+    {
+      "role_name": "Super Administrator",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "form_vii.sign.adjacent_survey_officer"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "form_vii.sign.purchasing_survey_officer"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Surveyor",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "document.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.apply"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.form_v.submit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.pool.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.pool.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.unit_verify"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "employment.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "form_vii.sign.purchasing_land_clerk"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "form_vii.sign.purchasing_survey_officer"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "milestone.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.census"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.delete"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.file.workspace.unlink"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.lock"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.verify"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "paf.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.sign_antidup"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.valuation.request"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.contribute"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.revoke_contribution"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "pool.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.lock"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.addplot"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "proposal.view"
+    },
+    {
+      "role_name": "Unit Officer",
+      "permission": "tier.unit_office"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "acquisition.create"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "acquisition.edit"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "acquisition.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "acquisition.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "acquisition.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "file.workspace.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "form_vii.sign.adjacent_survey_officer"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "form_vii.sign.purchasing_survey_officer"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "form_xvi.sign.surveyor"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "payroll.create"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "payroll.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "payroll.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "payroll.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "project.create"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "project.edit"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "project.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "project.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "project.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "proposal.create"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "proposal.edit"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "proposal.file.workspace.upload"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "proposal.file.workspace.view"
+    },
+    {
+      "role_name": "Unit Surveyor",
+      "permission": "proposal.view"
+    }
+  ],
+  "nativeSequences": [
+    {
+      "schema": "acquisition",
+      "name": "plot_schedule_history_history_id_seq"
+    },
+    {
+      "schema": "public",
+      "name": "seq_compensation_award_no"
+    },
+    {
+      "schema": "public",
+      "name": "user_id_seq"
+    }
+  ],
+  "sequenceTableContents": [
+    {
+      "rel": "paf.paf_id_sequence",
+      "rows": 0
+    },
+    {
+      "rel": "disbursement.order_sequence",
+      "rows": 0
+    },
+    {
+      "rel": "employment.application_sequence",
+      "rows": 0
+    },
+    {
+      "rel": "employment.job_serial_sequence",
+      "rows": 0
+    },
+    {
+      "rel": "rnr.award_sequence",
+      "rows": 0
+    },
+    {
+      "rel": "payroll.award_sequence",
+      "rows": 1
+    }
+  ],
+  "duplicateRelationCounts": [
+    {
+      "relation": "public.rnr_asset_payroll_legacy",
+      "rows": 1
+    },
+    {
+      "relation": "rnr.payroll",
+      "rows": 1
+    },
+    {
+      "relation": "public.rnr_asset_payroll",
+      "rows": 1
+    },
+    {
+      "relation": "public.rnr_asset_payroll_line_legacy",
+      "rows": 4
+    },
+    {
+      "relation": "rnr.payroll_line",
+      "rows": 0
+    },
+    {
+      "relation": "public.rnr_asset_payroll_line",
+      "rows": 0
+    },
+    {
+      "relation": "public.form_d_ledger_entry_legacy",
+      "rows": 2
+    },
+    {
+      "relation": "disbursement.form_d_ledger",
+      "rows": 0
+    },
+    {
+      "relation": "public.form_d_ledger_entry",
+      "rows": 0
+    },
+    {
+      "relation": "public.compensation_payroll",
+      "rows": 0
+    },
+    {
+      "relation": "public.compensation_payroll_line",
+      "rows": 0
+    },
+    {
+      "relation": "paf.paf_family",
+      "rows": 0
+    },
+    {
+      "relation": "paf.family",
+      "rows": 0
+    },
+    {
+      "relation": "acquisition.mode_fork_reaction",
+      "rows": 6
+    },
+    {
+      "relation": "claims.mode_fork_reaction",
+      "rows": 0
+    }
+  ],
+  "languageRows": [
+    {
+      "n": 4
+    }
+  ],
+  "translationTotal": [
+    {
+      "n": 2725
+    }
+  ],
+  "translationByModule": [],
+  "templates": [
+    {
+      "template_code": "ATTESTATION_FORM",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_1A",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_1B",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_A",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_B",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_C",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_D",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_I",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_II",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_III",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_IV",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_IV_POSSESSION",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_IX",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_V",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_VI",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_VII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_VIII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_X",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XI",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XIII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XIV",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XIX",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XV",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XVA",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XVI",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XVII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XVIII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XX",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XXI",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XXII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XXIII",
+      "n": 1
+    },
+    {
+      "template_code": "FORM_XXIV",
+      "n": 1
+    }
+  ],
+  "templateFields": [],
+  "templateSignatures": [],
+  "eventRegistryCount": [
+    {
+      "n": 10
+    }
+  ],
+  "outboxCounts": [
+    {
+      "status": "DELIVERED",
+      "n": 32
+    }
+  ],
+  "notificationRuleCount": [
+    {
+      "n": 9
+    }
+  ],
+  "exchangeTypes": [
+    {
+      "exchange_type": "AGENCY_CENSUS",
+      "description": "Census agency dataset return",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "SUBMITTED"
+          ]
+        },
+        "dataset_file_id": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "BANK_RTGS_ACK",
+      "description": "Bank RTGS acknowledgment return",
+      "expected_days": 2,
+      "is_blocking": true,
+      "outcome_schema": {
+        "utr": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "EXECUTED"
+          ]
+        },
+        "value_date": {
+          "type": "date"
+        },
+        "ack_file_id": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789108585
+    },
+    {
+      "exchange_type": "BOARD_DEVIATION",
+      "description": "Board deviation resolution",
+      "expected_days": 30,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "APPROVED",
+            "REJECTED"
+          ]
+        },
+        "new_limits": {
+          "area": {
+            "type": "number"
+          },
+          "budget": {
+            "type": "number"
+          },
+          "emp_quota": {
+            "type": "number"
+          }
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "CMD_SANCTION",
+      "description": "CMD Administrative Approval on paper",
+      "expected_days": 15,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "SANCTIONED",
+            "REJECTED",
+            "RETURNED",
+            "ESCALATED_BOARD"
+          ]
+        },
+        "sanction_date": {
+          "type": "date"
+        },
+        "sanction_order_no": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "COLLECTOR_SIGNATURE",
+      "description": "District Collector signs Form-IV on paper (CBA/RFCTLARR only)",
+      "expected_days": 5,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "SIGNED"
+          ]
+        },
+        "designation": {
+          "type": "string"
+        },
+        "signed_date": {
+          "type": "date"
+        },
+        "signer_name": {
+          "type": "string"
+        },
+        "proof_file_id": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788947726
+    },
+    {
+      "exchange_type": "COURT_TRIBUNAL_DEPOSIT",
+      "description": "Deposit compensation to Legal Tribunal",
+      "expected_days": 90,
+      "is_blocking": true,
+      "outcome_schema": {
+        "amount": {
+          "type": "number"
+        },
+        "case_no": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "DEPOSITED"
+          ]
+        },
+        "receipt_file_id": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "DIRECTOR_CONSENT",
+      "description": "Functional Directors consent on paper",
+      "expected_days": 15,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "CONSENTED",
+            "DECLINED",
+            "RETURNED",
+            "ESCALATED_BOARD"
+          ]
+        },
+        "consent_date": {
+          "type": "date"
+        },
+        "consent_note_no": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "FCA_STAGE_II",
+      "description": "Forest Conservation Act Stage-II Final Clearance",
+      "expected_days": 180,
+      "is_blocking": true,
+      "outcome_schema": {
+        "type": "object",
+        "required": [
+          "order_no",
+          "approval_date"
+        ],
+        "properties": {
+          "outcome": {
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "type": "string"
+          },
+          "order_no": {
+            "type": "string"
+          },
+          "conditions": {
+            "type": "string"
+          },
+          "moefcc_ref": {
+            "type": "string"
+          },
+          "approval_date": {
+            "type": "string"
+          },
+          "cleared_area_ha": {
+            "type": "number"
+          }
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789457955
+    },
+    {
+      "exchange_type": "FOREST_STAGE2",
+      "description": "Forest Stage-II Final Clearance (MOEFCC)",
+      "expected_days": 180,
+      "is_blocking": true,
+      "outcome_schema": {
+        "type": "object",
+        "required": [
+          "order_no",
+          "approval_date"
+        ],
+        "properties": {
+          "outcome": {
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "type": "string"
+          },
+          "order_no": {
+            "type": "string"
+          },
+          "conditions": {
+            "type": "string"
+          },
+          "moefcc_ref": {
+            "type": "string"
+          },
+          "approval_date": {
+            "type": "string"
+          },
+          "cleared_area_ha": {
+            "type": "number"
+          }
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789457955
+    },
+    {
+      "exchange_type": "HQ_DEPT_CLEARANCE",
+      "description": "HQ departmental clearance (Planning/Safety/Fin)",
+      "expected_days": 15,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "CLEARANCE",
+            "RETURNED"
+          ]
+        },
+        "clearance_date": {
+          "type": "date"
+        },
+        "clearance_note_no": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "LAWYER_TITLE_SEARCH",
+      "description": "Empanelled lawyer title search",
+      "expected_days": 15,
+      "is_blocking": true,
+      "outcome_schema": {
+        "cert_no": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "CLEAR",
+            "DEFECTIVE",
+            "MORTGAGED",
+            "SUB_JUDICE"
+          ]
+        },
+        "findings": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "MOC_GAZETTE_S11",
+      "description": "Ministry of Coal S-11 vesting notification",
+      "expected_days": 90,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "NOTIFIED"
+          ]
+        },
+        "gazette_no": {
+          "type": "string"
+        },
+        "notification_date": {
+          "type": "date"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "MOC_GAZETTE_S4",
+      "description": "Ministry of Coal S-4 gazette notification",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "NOTIFIED"
+          ]
+        },
+        "gazette_no": {
+          "type": "string"
+        },
+        "notification_date": {
+          "type": "date"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "MOC_GAZETTE_S7",
+      "description": "Ministry of Coal S-7 gazette notification",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "NOTIFIED"
+          ]
+        },
+        "gazette_no": {
+          "type": "string"
+        },
+        "notification_date": {
+          "type": "date"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "MOC_GAZETTE_S9",
+      "description": "Ministry of Coal S-9 gazette declaration",
+      "expected_days": 90,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "NOTIFIED"
+          ]
+        },
+        "gazette_no": {
+          "type": "string"
+        },
+        "notification_date": {
+          "type": "date"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "MUTATION_APPLICATION",
+      "description": "Mutation application to State Revenue",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "MUTATED"
+          ]
+        },
+        "mutation_date": {
+          "type": "date"
+        },
+        "mutation_order_no": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "NEWSPAPER_PUB",
+      "description": "Newspaper publication (clippings returned)",
+      "expected_days": 3,
+      "is_blocking": true,
+      "outcome_schema": {
+        "paper1": {
+          "date": {
+            "type": "date"
+          },
+          "file_id": {
+            "type": "string"
+          }
+        },
+        "paper2": {
+          "date": {
+            "type": "date"
+          },
+          "file_id": {
+            "type": "string"
+          }
+        },
+        "outcome": {
+          "enum": [
+            "PUBLISHED"
+          ]
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "PANCHAYAT_PROCLAMATION",
+      "description": "Panchayat notice pasting + beat of drum",
+      "expected_days": 2,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "PROCLAIMED"
+          ]
+        },
+        "photo_file_ids": {
+          "type": "array"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "PWD_RATE_CHART_UPLOAD",
+      "description": "PWD rate chart upload as CL-3 evidence",
+      "expected_days": 5,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "UPLOADED"
+          ]
+        },
+        "sor_ref": {
+          "type": "string"
+        },
+        "rate_chart_file_id": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789041469
+    },
+    {
+      "exchange_type": "STATE_COST_DEPOSIT",
+      "description": "Cost of Acquisition deposit to State",
+      "expected_days": 5,
+      "is_blocking": true,
+      "outcome_schema": {
+        "amount": {
+          "type": "number"
+        },
+        "outcome": {
+          "enum": [
+            "DEPOSITED"
+          ]
+        },
+        "challan_no": {
+          "type": "string"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "STATE_LA_APPLICATION",
+      "description": "State LA Authority application",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "COST_DEMANDED"
+          ]
+        },
+        "demand_no": {
+          "type": "string"
+        },
+        "demand_amount": {
+          "type": "number"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "STATE_RFCTLARR_19",
+      "description": "State S-19 notification (RFCTLARR)",
+      "expected_days": 60,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "NOTIFIED"
+          ]
+        },
+        "notification_date": {
+          "type": "date"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1788859499
+    },
+    {
+      "exchange_type": "VALUATION_FOREST",
+      "description": "Forest / Horticulture tree, standing crops and timber valuation certificate",
+      "expected_days": 15,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "RECORDED",
+            "REJECTED"
+          ]
+        },
+        "certificate_no": {
+          "type": "string"
+        },
+        "total_valuation_inr": {
+          "type": "number"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789380574
+    },
+    {
+      "exchange_type": "VALUATION_PWD",
+      "description": "State PWD itemized structure, masonry and borewell valuation certificate",
+      "expected_days": 20,
+      "is_blocking": true,
+      "outcome_schema": {
+        "outcome": {
+          "enum": [
+            "RECORDED",
+            "REJECTED"
+          ]
+        },
+        "certificate_no": {
+          "type": "string"
+        },
+        "total_valuation_inr": {
+          "type": "number"
+        }
+      },
+      "dossier_template": null,
+      "reminder_days": null,
+      "entry_by": null,
+      "entry_ts": 1789380574
+    }
+  ],
+  "edxExchangeRows": [
+    {
+      "n": 0
+    }
+  ],
+  "workflowFreezeRows": [
+    {
+      "n": 0
+    }
+  ],
+  "workflowFreezeCols": [
+    {
+      "column_name": "freeze_id",
+      "data_type": "uuid",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "entity_type",
+      "data_type": "character varying",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "entity_id",
+      "data_type": "character varying",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "freeze_type",
+      "data_type": "character varying",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "status",
+      "data_type": "character varying",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "created_ts",
+      "data_type": "bigint",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "cleared_ts",
+      "data_type": "bigint",
+      "is_nullable": "YES"
+    },
+    {
+      "column_name": "cleared_reason",
+      "data_type": "text",
+      "is_nullable": "YES"
+    }
+  ],
+  "appliedMigrations": [
+    {
+      "migration_name": "20260715110000_create_schemas"
+    },
+    {
+      "migration_name": "20260715110001_create_master"
+    },
+    {
+      "migration_name": "20260715110002_create_audit_change"
+    },
+    {
+      "migration_name": "20260715110003_create_audit_download"
+    },
+    {
+      "migration_name": "20260715110004_create_audit_log"
+    },
+    {
+      "migration_name": "20260715110005_create_audit_security"
+    },
+    {
+      "migration_name": "20260715110006_create_audit_session"
+    },
+    {
+      "migration_name": "20260715110007_create_auth_session"
+    },
+    {
+      "migration_name": "20260715110008_create_background_job"
+    },
+    {
+      "migration_name": "20260715110009_create_captcha_audit_log"
+    },
+    {
+      "migration_name": "20260715110010_create_captcha_challenge"
+    },
+    {
+      "migration_name": "20260715110011_create_captcha_config"
+    },
+    {
+      "migration_name": "20260715110012_create_compensation_payroll"
+    },
+    {
+      "migration_name": "20260715110013_create_compensation_payroll_line"
+    },
+    {
+      "migration_name": "20260715110014_create_document"
+    },
+    {
+      "migration_name": "20260715110015_create_document_audit_log"
+    },
+    {
+      "migration_name": "20260715110016_create_document_instance"
+    },
+    {
+      "migration_name": "20260715110017_create_document_template"
+    },
+    {
+      "migration_name": "20260715110018_create_document_template_field"
+    },
+    {
+      "migration_name": "20260715110019_create_download_log"
+    },
+    {
+      "migration_name": "20260715110020_create_employment_application"
+    },
+    {
+      "migration_name": "20260715110021_create_event_registry"
+    },
+    {
+      "migration_name": "20260715110022_create_file_attachment"
+    },
+    {
+      "migration_name": "20260715110023_create_file_record"
+    },
+    {
+      "migration_name": "20260715110024_create_file_version"
+    },
+    {
+      "migration_name": "20260715110025_create_form_d_ledger_entry"
+    },
+    {
+      "migration_name": "20260715110026_create_form_i_claim"
+    },
+    {
+      "migration_name": "20260715110027_create_grievance"
+    },
+    {
+      "migration_name": "20260715110028_create_land_schedule"
+    },
+    {
+      "migration_name": "20260715110029_create_land_schedule_item"
+    },
+    {
+      "migration_name": "20260715110030_create_language"
+    },
+    {
+      "migration_name": "20260715110031_create_model_has_permission"
+    },
+    {
+      "migration_name": "20260715110032_create_model_has_role"
+    },
+    {
+      "migration_name": "20260715110033_create_mst_mouza"
+    },
+    {
+      "migration_name": "20260715110034_create_mst_plot"
+    },
+    {
+      "migration_name": "20260715110035_create_mst_project"
+    },
+    {
+      "migration_name": "20260715110036_create_nominee_pool"
+    },
+    {
+      "migration_name": "20260715110037_create_nominee_pool_contribution"
+    },
+    {
+      "migration_name": "20260715110038_create_notification_log"
+    },
+    {
+      "migration_name": "20260715110039_create_notification_preference"
+    },
+    {
+      "migration_name": "20260715110040_create_notification_rule"
+    },
+    {
+      "migration_name": "20260715110041_create_notification_template"
+    },
+    {
+      "migration_name": "20260715110042_create_paf_census_record"
+    },
+    {
+      "migration_name": "20260715110043_create_permission"
+    },
+    {
+      "migration_name": "20260715110044_create_rnr_asset_payroll"
+    },
+    {
+      "migration_name": "20260715110045_create_rnr_asset_payroll_line"
+    },
+    {
+      "migration_name": "20260715110046_create_role"
+    },
+    {
+      "migration_name": "20260715110047_create_role_has_permission"
+    },
+    {
+      "migration_name": "20260715110048_create_signed_url_log"
+    },
+    {
+      "migration_name": "20260715110049_create_translation_history"
+    },
+    {
+      "migration_name": "20260715110050_create_translation_key"
+    },
+    {
+      "migration_name": "20260715110051_create_translation_module"
+    },
+    {
+      "migration_name": "20260715110052_create_translation_value"
+    },
+    {
+      "migration_name": "20260715110053_create_user"
+    },
+    {
+      "migration_name": "20260715110054_create_workflow_review_task"
+    },
+    {
+      "migration_name": "20260715110055_create_sys_config"
+    },
+    {
+      "migration_name": "20260715110056_add_foreign_keys"
+    }
+  ]
+}
