@@ -10,14 +10,15 @@
  * Output: scripts/db-audit/out/db-state.json
  */
 import 'dotenv/config'
-import { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma } from '@/lib/generated/prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 // Run from project root: bun scripts/db-audit/extract-db-state.ts
 const OUT = join(process.cwd(), 'scripts', 'db-audit', 'out', 'db-state.json')
 
-const db = new PrismaClient({ log: ['error'] })
+const db = createRawPrismaClient()
 
 // literal IN-lists (Prisma.raw avoids parameterization, which breaks NOT IN)
 const NOT_IN_SYS = Prisma.raw(`('pg_catalog','information_schema')`)
@@ -84,7 +85,7 @@ async function main() {
            a.attname AS from_column,
            nt.nspname AS to_schema, con.confrelid::regclass::text AS to_table,
            af.attname AS to_column,
-           con.confdeltype, con.confupdtype
+           con.confdeltype::text AS confdeltype, con.confupdtype::text AS confupdtype
     FROM pg_constraint con
     JOIN pg_class cr ON cr.oid = con.conrelid
     JOIN pg_namespace ns ON ns.oid = cr.relnamespace
