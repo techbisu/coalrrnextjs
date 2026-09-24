@@ -102,3 +102,86 @@ Per `.agents/rules/security.md`, the following endpoints have been formally docu
    - Replace React-Hook-Form `zodResolver(Schema) as any` with typed `Resolver<T>` across the 7 flagged forms.
    - Replace `(record: any)` repository mapping signatures with strongly-typed `@prisma/client` types.
    - Eliminate remaining `as any` type assertions.
+
+---
+
+## 5. Phase 2 Security Controls — 2026-09-23
+
+**Scope:** Inactivity timeout, auth endpoint rate limiting, proxy-ready security stages, Redis-backed rate limiter, XSS sanitization.  
+**Status:** ✅ All implemented. `tsc --noEmit` → 0 errors. M54 migration applied and live.
+
+### 5.1 Session Inactivity Timeout (S2)
+
+**DB Migration M54** — `last_activity_at TIMESTAMPTZ NOT NULL DEFAULT now()` added to `public.auth_session`.
+
+**New:** `src/core/config/security.config.ts` — all security knobs, fully env-overridable:
+
+| Config key | Default | Env var |
+|---|---|---|
+| `inactivityTimeout.enterpriseMinutes` | 30 | `AUTH_TIMEOUT_ENTERPRISE_MIN` |
+| `inactivityTimeout.citizenMinutes` | 60 | `AUTH_TIMEOUT_CITIZEN_MIN` |
+| `sessionActivityDebounceMs` | 60 000 ms | `SESSION_DEBOUNCE_MS` |
+| `headers.hstsMaxAgeSeconds` | 31 536 000 | `HSTS_MAX_AGE` |
+| `headers.allowedHosts` | `[]` (skip in dev) | `ALLOWED_HOSTS` |
+| `rateLimiter.*` | see file | `RL_<TIER>_WINDOW_MS`, `RL_<TIER>_MAX` |
+
+**`src/lib/auth.ts` — `getCurrentUser` changes:**
+1. Hard expiry check (`expires_at`) — unchanged.
+2. **Inactivity check:** `now - last_activity_at > timeout` → destroy session, clear cookie, fire `Audit.logCustomAction('Session expired (inactivity timeout)')`, return `null`.
+3. **Debounced touch:** if idle > 60 s → fire-and-forget `UPDATE auth_session SET last_activity_at = now()`. Never blocks the response.
+4. Realm: enterprise = `user.tenant_id !== null` (30 min); citizen = no tenant (60 min).
+
+`createSession` now sets `last_activity_at: new Date()` at login time.
+
+### 5.2 Auth Endpoint Rate Limiting (Critical gap closed)
+
+`authRateLimiter` (5 req/min, fail-closed, Redis-backed) applied to all 5 auth endpoints:
+
+| Endpoint | Risk closed |
+|---|---|
+| `POST /api/auth/login` | ECL password brute-force + citizen OTP trigger |
+| `POST /api/auth/verify-otp` | OTP brute-force (10⁶ combinations) |
+| `POST /api/auth/forget-password` | User enumeration + reset-link flood |
+| `POST /api/auth/register` | Spam Aadhaar registration |
+| `POST /api/auth/resend-otp` | SMS/email OTP bombing |
+
+All return `429` with `Retry-After` and `X-RateLimit-*` headers on breach.
+
+### 5.3 `debug-auth` Production Guard
+
+`GET /api/debug-auth` returned full RBAC dump to any authenticated user. Now returns `404` when `NODE_ENV !== 'development'`. Accessible in dev; invisible in production.
+
+### 5.4 Security Pipeline Stages — Ready for `proxy.ts`
+
+`src/infrastructure/security/stages/` — three composable stages:
+
+| Stage | Contract | Config |
+|---|---|---|
+| `SecurityHeadersStage.apply(req, res, nonce?)` | Mutates response headers | `HSTS_MAX_AGE` |
+| `HostValidationStage.check(req)` | `{ ok }` or `{ ok: false, response: 400 }` | `ALLOWED_HOSTS` |
+| `CsrfValidationStage.check(req)` | `{ ok }` or `{ ok: false, response: 403 }` | `CSRF_ALLOWED_ORIGINS` |
+
+CSRF strategy: Origin header (preferred) → Referer fallback → reject if neither present on mutations. Dev defaults to `localhost` variants.
+
+### 5.5 Rate Limiter Upgrade
+
+`src/infrastructure/security/RateLimiter.ts` rewritten with Redis (`ioredis`) + in-memory fallback. Five tier exports:
+
+| Export | Limit | Fail policy |
+|---|---|---|
+| `unauthRateLimiter` | 30/min | Closed |
+| `citizenRateLimiter` | 60/min | Open |
+| `enterpriseRateLimiter` | 120/min | Open |
+| `authRateLimiter` | 5/min | **Closed** |
+| `uploadRateLimiter` | 10/min | Open |
+
+Backwards-compatible sync `check()` preserved. New async `checkAsync(id, tier)` for future call sites.
+
+### 5.6 XSS Sanitization — DOCX Preview
+
+`FilePreview.tsx` — mammoth HTML output now wrapped with `DOMPurify.sanitize()` (package: `isomorphic-dompurify` v1.x, MIT, no CVEs) before `dangerouslySetInnerHTML`. Strips `<script>`, `<iframe>`, all inline event handlers.
+
+### 5.7 Global Route Audit
+
+148 routes scanned. 131 auth-gated. 7 intentionally public (documented in source). Security headers, host validation, CSRF, and global RL deferred to `proxy.ts` (all stages coded and ready to mount).
+

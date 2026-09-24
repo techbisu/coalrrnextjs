@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export async function seedProposalChecklist(db: PrismaClient) {

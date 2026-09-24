@@ -53,28 +53,28 @@ export function ProcessActionCenter({
   let actionTitle = 'Review Details'
   let actionDescription = 'Awaiting stage action or verification.'
   let actionCta = 'Review Details'
-  let actionIcon = <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+  let actionIcon = <Clock className="h-4 w-4 text-warning dark:text-warning" />
   let isActionUrgent = false
 
   if (pendingSignatureForm) {
     actionTitle = `Signature Required: ${pendingSignatureForm}`
     actionDescription = `Official sign-off as ${userRole.replace(/_/g, ' ')} is pending.`
     actionCta = `Sign ${pendingSignatureForm}`
-    actionIcon = <FileSignature className="h-4 w-4 text-rose-600 dark:text-rose-400 animate-bounce" />
+    actionIcon = <FileSignature className="h-4 w-4 text-destructive dark:text-destructive animate-bounce" />
     isActionUrgent = true
   } else if (checklistSummary && !checklistSummary.isComplete) {
     const missing = checklistSummary.total - checklistSummary.completed
     actionTitle = `Complete Checklist (${missing} Pending)`
     actionDescription = `${checklistSummary.completed} of ${checklistSummary.total} items completed. Mandatory checklist clearance required.`
     actionCta = 'View Checklist'
-    actionIcon = <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+    actionIcon = <AlertCircle className="h-4 w-4 text-warning dark:text-warning" />
   } else if (availableTransitions.length > 0) {
     const firstAllowed = availableTransitions.find(t => !t.guardFailed)
     if (firstAllowed) {
       actionTitle = `Ready to Advance: ${firstAllowed.label}`
       actionDescription = 'All mandatory requirements satisfied. Click below to transition state.'
       actionCta = firstAllowed.label
-      actionIcon = <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+      actionIcon = <CheckCircle2 className="h-4 w-4 text-success dark:text-success" />
     }
   }
 
@@ -101,12 +101,12 @@ export function ProcessActionCenter({
       <div className="flex items-center justify-between border-b border-border pb-3 flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Action Command Center
+            <Sparkles className="h-3.5 w-3.5 text-brand" /> Action Command Center
           </span>
         </div>
         <div className="flex items-center gap-2">
           <StateBadge state={currentStage} size="sm" />
-          <Badge variant="secondary" className="text-[10px] font-mono capitalize">
+          <Badge variant="secondary" className="text-xs font-mono capitalize">
             {userRole.replace(/_/g, ' ')}
           </Badge>
         </div>
@@ -116,14 +116,14 @@ export function ProcessActionCenter({
       <div className={cn(
         'rounded-lg border p-3.5 transition-all duration-300 relative overflow-hidden',
         justCompleted 
-          ? 'border-emerald-500 bg-emerald-50/90 dark:bg-emerald-950/50 ring-2 ring-emerald-400/50 scale-[1.01]' 
+          ? 'border-success bg-success-soft/90 dark:bg-success-soft/50 ring-2 ring-success/50 scale-[1.01]' 
           : isActionUrgent 
-          ? 'border-rose-200 bg-rose-50/50 dark:bg-rose-950/20 dark:border-rose-900/50' 
-          : 'border-amber-200 bg-amber-50/40 dark:bg-amber-950/20 dark:border-amber-900/40'
+          ? 'border-destructive bg-destructive-soft/50 dark:bg-destructive-soft/20 dark:border-destructive/50' 
+          : 'border-warning bg-warning-soft/40 dark:bg-warning-soft/20 dark:border-warning/40'
       )}>
         {justCompleted && (
-          <div className="absolute top-2 right-2 flex items-center gap-1 text-emerald-700 font-bold text-xs animate-in zoom-in-50">
-            <Check className="h-4 w-4 bg-emerald-600 text-white rounded-full p-0.5" /> Action Completed!
+          <div className="absolute top-2 right-2 flex items-center gap-1 text-success-soft-foreground font-bold text-xs animate-in zoom-in-50">
+            <Check className="h-4 w-4 bg-brand text-white rounded-full p-0.5" /> Action Completed!
           </div>
         )}
 
@@ -132,7 +132,7 @@ export function ProcessActionCenter({
             {actionIcon}
             <span>{actionTitle}</span>
           </div>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">{actionDescription}</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">{actionDescription}</p>
         </div>
 
         <Button 
@@ -141,8 +141,8 @@ export function ProcessActionCenter({
           className={cn(
             'mt-3 w-full text-xs font-semibold h-8 transition-transform active:scale-95 cursor-pointer shadow-sm',
             isActionUrgent 
-              ? 'bg-rose-600 hover:bg-rose-700 text-white' 
-              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              ? 'bg-destructive-soft600 hover:bg-destructive-soft700 text-white' 
+              : 'bg-brand hover:bg-brand/90 text-white'
           )}
         >
           <span>{actionCta}</span>
@@ -154,9 +154,9 @@ export function ProcessActionCenter({
       <div className="space-y-2 pt-1 border-t border-border/60">
         <div className="flex items-center justify-between text-xs font-semibold text-foreground">
           <span className="flex items-center gap-1.5">
-            <GitBranch className="h-3.5 w-3.5 text-sky-600" /> Stage Transition Actions
+            <GitBranch className="h-3.5 w-3.5 text-info" /> Stage Transition Actions
           </span>
-          <span className="text-[10px] text-muted-foreground">({availableTransitions.length})</span>
+          <span className="text-xs text-muted-foreground">({availableTransitions.length})</span>
         </div>
 
         <div className="space-y-1.5">
@@ -183,9 +183,9 @@ export function ProcessActionCenter({
                   variant={isReturn ? 'outline' : 'default'}
                   className={cn(
                     'w-full justify-between text-xs h-8 font-medium transition-all duration-150 cursor-pointer',
-                    !blocked && !isReturn && 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs',
-                    isReturn && 'hover:bg-amber-50 text-amber-800 border-amber-300 dark:hover:bg-amber-950/40',
-                    blocked && 'opacity-60 cursor-not-allowed bg-slate-100 text-slate-500'
+                    !blocked && !isReturn && 'bg-info-solid hover:bg-info-solid/90 text-white shadow-xs',
+                    isReturn && 'hover:bg-warning-soft text-warning-soft-foreground border-warning dark:hover:bg-warning-soft950/40',
+                    blocked && 'opacity-60 cursor-not-allowed bg-muted text-muted-foreground'
                   )}
                 >
                   <span className="truncate">{t.label}</span>
@@ -198,11 +198,11 @@ export function ProcessActionCenter({
                   <TooltipProvider key={`${t.name}-${idx}`} delayDuration={100}>
                     <Tooltip>
                       <TooltipTrigger asChild><div>{btn}</div></TooltipTrigger>
-                      <TooltipContent side="left" className="max-w-xs text-xs p-2.5 shadow-lg border-rose-200">
-                        <p className="font-semibold text-rose-600 flex items-center gap-1">
+                      <TooltipContent side="left" className="max-w-xs text-xs p-2.5 shadow-lg border-destructive">
+                        <p className="font-semibold text-destructive flex items-center gap-1">
                           <ShieldAlert className="h-3.5 w-3.5 shrink-0" /> Prerequisite Blocked
                         </p>
-                        <p className="mt-1 text-slate-200 leading-tight">{t.guardFailed!.reason}</p>
+                        <p className="mt-1 text-background/90 leading-tight">{t.guardFailed!.reason}</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>

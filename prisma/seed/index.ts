@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
 import { seedSysConfig } from './sys_config.seed'
 import { seedTranslations } from './translations.seed'
 import { seedUsers } from './user.seed'
@@ -28,7 +28,7 @@ import { seedWorkflowActionHistory } from './workflow_action_history.seed'
 import { seedDocumentTemplate } from './document_template.seed'
 import { seedDocumentTemplateSignature } from './document_template_signature.seed'
 
-const db = new PrismaClient()
+const db = createRawPrismaClient()
 
 async function main() {
   console.log('🌱 COALRR Master Seed Orchestrator')

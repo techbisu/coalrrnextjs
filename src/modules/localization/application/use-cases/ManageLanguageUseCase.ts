@@ -19,7 +19,7 @@ export class ManageLanguageUseCase {
 
       await db.language.create({
         data: {
-          id: data.code.toUpperCase(), // Using code as ID for simplicity
+          language_id: data.code.toUpperCase(), // Using code as ID for simplicity
           code: data.code,
           name: data.name,
           native_name: data.native_name,
@@ -36,7 +36,7 @@ export class ManageLanguageUseCase {
 
   async toggleActive(id: string, isActive: boolean): Promise<Result<void, Error>> {
     try {
-      const language = await db.language.findUnique({ where: { id } });
+      const language = await db.language.findUnique({ where: { language_id: id } });
       if (!language) return ResultFactory.fail(new Error('Language not found.'));
 
       if (language.is_default && !isActive) {
@@ -44,7 +44,7 @@ export class ManageLanguageUseCase {
       }
 
       await db.language.update({
-        where: { id },
+        where: { language_id: id },
         data: { is_active: isActive, updt_ts: new Date() }
       });
       
@@ -57,7 +57,7 @@ export class ManageLanguageUseCase {
 
   async setDefault(id: string): Promise<Result<void, Error>> {
     try {
-      const language = await db.language.findUnique({ where: { id } });
+      const language = await db.language.findUnique({ where: { language_id: id } });
       if (!language) return ResultFactory.fail(new Error('Language not found.'));
       if (!language.is_active) return ResultFactory.fail(new Error('Cannot set an inactive language as default.'));
 
@@ -69,7 +69,7 @@ export class ManageLanguageUseCase {
         }),
         // Set new default
         db.language.update({
-          where: { id },
+          where: { language_id: id },
           data: { is_default: true, updt_ts: new Date() }
         })
       ]);

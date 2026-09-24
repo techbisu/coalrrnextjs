@@ -187,7 +187,7 @@ export function SignLockPossessionModal({
             <div>
               <DialogTitle className="text-base font-bold flex items-center gap-2">
                 Sign & Lock Physical Possession
-                <Badge variant="outline" className="text-[11px] font-mono">
+                <Badge variant="outline" className="text-xs font-mono">
                   {modeBadgeText}
                 </Badge>
               </DialogTitle>
@@ -202,10 +202,10 @@ export function SignLockPossessionModal({
           {/* Possession Record Context */}
           <div className="p-3 rounded-lg border bg-muted/20 flex items-center justify-between text-xs">
             <div>
-              <span className="text-muted-foreground block text-[11px]">Record Identifier</span>
+              <span className="text-muted-foreground block text-xs ">Record Identifier</span>
               <span className="font-mono font-semibold">{possessionId}</span>
             </div>
-            <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[11px]">
+            <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs ">
               <AlertTriangle className="h-3 w-3 mr-1" />
               Final & Immutable
             </Badge>
@@ -232,7 +232,7 @@ export function SignLockPossessionModal({
                   className="text-xs h-8"
                   aria-invalid={!!errors.managerSignature}
                 />
-                <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                <div className="min-h-[1.25rem] text-xs text-destructive">
                   {errors.managerSignature}
                 </div>
               </div>
@@ -244,12 +244,12 @@ export function SignLockPossessionModal({
             <Card className="border-border">
               <CardHeader className="py-2.5 px-3">
                 <CardTitle className="text-xs font-semibold flex items-center gap-1.5">
-                  <UserCheck className="h-3.5 w-3.5 text-blue-600" />
+                  <UserCheck className="h-3.5 w-3.5 text-info" />
                   District Collector Paper Sign-Off (EXTERNAL_OFFLINE)
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 pt-0 px-3 pb-3">
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Under statutory land acquisition (CBA / RFCTLARR), the District Collector signs Form-IV on physical paper. Enter the verified details from the returned paper copy.
                 </p>
 
@@ -266,7 +266,7 @@ export function SignLockPossessionModal({
                       className="text-xs h-8"
                       aria-invalid={!!errors.collectorName}
                     />
-                    <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                    <div className="min-h-[1.25rem] text-xs text-destructive">
                       {errors.collectorName}
                     </div>
                   </div>
@@ -311,7 +311,7 @@ export function SignLockPossessionModal({
                       className="text-xs h-8 font-mono"
                       aria-invalid={!!errors.collectorProofFileId}
                     />
-                    <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                    <div className="min-h-[1.25rem] text-xs text-destructive">
                       {errors.collectorProofFileId}
                     </div>
                   </div>
@@ -324,12 +324,12 @@ export function SignLockPossessionModal({
             <Card className="border-border">
               <CardHeader className="py-2.5 px-3">
                 <CardTitle className="text-xs font-semibold flex items-center gap-1.5">
-                  <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <UserCheck className="h-3.5 w-3.5 text-success" />
                   Direct Purchase — Seller Physical Handover
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 pt-0 px-3 pb-3">
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   For Direct Purchase plots, the seller executes a bilateral handover certificate acknowledging full payment receipt and peaceful physical surrender.
                 </p>
 
@@ -346,12 +346,12 @@ export function SignLockPossessionModal({
                     >
                       Seller Physical Surrender Acknowledged <span className="text-destructive">*</span>
                     </Label>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Seller has voluntarily handed over vacant physical possession without encumbrances.
                     </p>
                   </div>
                 </div>
-                <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                <div className="min-h-[1.25rem] text-xs text-destructive">
                   {errors.sellerAcknowledged}
                 </div>
 
@@ -368,7 +368,7 @@ export function SignLockPossessionModal({
                       className="text-xs h-8"
                       aria-invalid={!!errors.sellerName}
                     />
-                    <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                    <div className="min-h-[1.25rem] text-xs text-destructive">
                       {errors.sellerName}
                     </div>
                   </div>
@@ -404,20 +404,20 @@ export function SignLockPossessionModal({
           )}
 
           {isGovtOrForest && (
-            <div className="p-3 rounded-lg border bg-blue-50/50 border-blue-200 text-xs text-blue-900 space-y-1">
+            <div className="p-3 rounded-lg border bg-info-soft/50 border-info text-xs text-info space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-blue-700" />
+                <Building2 className="h-3.5 w-3.5 text-info-soft-foreground" />
                 Inter-Departmental Handover Certification
               </div>
-              <p className="text-[11px] text-blue-800">
+              <p className="text-xs text-info">
                 Government Transfer, Lease, and Forest Diversion acquisitions do not require District Collector paper sign-off. Mine Manager certification constitutes final statutory possession.
               </p>
             </div>
           )}
 
           {/* Immutability Notice */}
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 px-1">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 flex-shrink-0" />
+          <div className="text-xs text-muted-foreground flex items-center gap-1.5 px-1">
+            <CheckCircle2 className="h-3.5 w-3.5 text-success flex-shrink-0" />
             Upon locking, plot schedule status will automatically update to TAKEN.
           </div>
 

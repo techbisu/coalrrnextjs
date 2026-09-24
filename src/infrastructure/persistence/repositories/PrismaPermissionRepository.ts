@@ -4,7 +4,7 @@ import { IPermissionRepository } from '@/core/authorization/interfaces/IPermissi
 
 export class PrismaPermissionRepository implements IPermissionRepository {
   async findById(id: string): Promise<IPermission | null> {
-    return db.permission.findUnique({ where: { id } })
+    return db.permission.findUnique({ where: { permission_id: id } })
   }
 
   async findByName(name: string, guard_name: string = 'web'): Promise<IPermission | null> {
@@ -17,17 +17,17 @@ export class PrismaPermissionRepository implements IPermissionRepository {
     })
   }
 
-  async create(data: Omit<IPermission, 'id' | 'entry_ts' | 'updt_ts'>): Promise<IPermission> {
+  async create(data: Omit<IPermission, 'permission_id' | 'id' | 'entry_ts' | 'updt_ts'>): Promise<IPermission> {
     const { randomUUID } = require('crypto');
-    return db.permission.create({ data: { ...data, id: randomUUID(), updt_ts: new Date() } })
+    return db.permission.create({ data: { ...data, permission_id: randomUUID(), updt_ts: new Date() } })
   }
 
-  async update(id: string, data: Partial<Omit<IPermission, 'id' | 'entry_ts' | 'updt_ts'>>): Promise<IPermission> {
-    return db.permission.update({ where: { id }, data: { ...data, updt_ts: new Date() } })
+  async update(id: string, data: Partial<Omit<IPermission, 'permission_id' | 'id' | 'entry_ts' | 'updt_ts'>>): Promise<IPermission> {
+    return db.permission.update({ where: { permission_id: id }, data: { ...data, updt_ts: new Date() } })
   }
 
   async delete(id: string): Promise<IPermission> {
-    return db.permission.delete({ where: { id } })
+    return db.permission.delete({ where: { permission_id: id } })
   }
 
   async findByUser(user_id: string): Promise<IPermission[]> {

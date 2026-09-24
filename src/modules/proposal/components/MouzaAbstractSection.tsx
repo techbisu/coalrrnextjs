@@ -46,8 +46,8 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
   if (isError || !data) {
     return (
       <SectionCard title="Mouza-Wise Land Abstract" icon={FileSpreadsheet} className={className}>
-        <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200 flex items-center gap-2 text-xs">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+        <div className="p-4 rounded-lg bg-warning-soft dark:bg-warning-soft/20 text-warning-soft-foreground dark:text-warning-soft-foreground flex items-center gap-2 text-xs">
+          <AlertCircle className="h-4 w-4 shrink-0 text-warning" />
           <span>{error ? (error as Error).message : 'Unable to load Mouza-wise abstract data'}</span>
         </div>
       </SectionCard>
@@ -64,13 +64,13 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
       className={className}
       action={
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="font-mono text-xs font-bold text-sky-700 bg-sky-50 dark:bg-sky-950/40 dark:text-sky-300">
+          <Badge variant="outline" className="font-mono text-xs font-bold text-info-soft-foreground bg-info-soft dark:bg-info-soft/40 dark:text-info-soft-foreground">
             {grand_totals.total_mouzas} Mouza(s)
           </Badge>
-          <Badge variant="outline" className="font-mono text-xs font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300">
+          <Badge variant="outline" className="font-mono text-xs font-bold text-brand-foreground-strong bg-warning-soft dark:bg-warning-soft/40 dark:text-brand-soft-foreground">
             {grand_totals.total_plots} Plot(s)
           </Badge>
-          <Badge variant="outline" className="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <Badge variant="outline" className="font-mono text-xs font-bold text-success-soft-foreground bg-success-soft dark:bg-success-soft/40 dark:text-success-soft-foreground">
             {formatNumber(grand_totals.total_area_acres, 4)} Ac Total
           </Badge>
         </div>
@@ -88,7 +88,7 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                   {lt} (Ac)
                 </TableHead>
               ))}
-              <TableHead className="text-right font-bold min-w-[140px] text-emerald-700 dark:text-emerald-400">
+              <TableHead className="text-right font-bold min-w-[140px] text-success-soft-foreground dark:text-success-soft-foreground">
                 Total Area (Acres)
               </TableHead>
             </TableRow>
@@ -107,10 +107,10 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                   <TableCell>
                     <div className="flex flex-col gap-0.5">
                       <span className="font-semibold text-foreground flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-amber-600 shrink-0" />
+                        <MapPin className="h-3 w-3 text-warning shrink-0" />
                         {row.mouza_name}
                       </span>
-                      <span className="text-[11px] text-muted-foreground font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         J.L. No: <span className="font-bold text-foreground">{row.jl_no}</span> · LGD: {row.mouza_lgd}
                       </span>
                     </div>
@@ -128,7 +128,7 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                       </TableCell>
                     )
                   })}
-                  <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  <TableCell className="text-right font-mono font-bold text-success-soft-foreground dark:text-success-soft-foreground tabular-nums">
                     {formatNumber(row.total_area_acres, 4)} Ac
                   </TableCell>
                 </TableRow>
@@ -137,16 +137,16 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
           </TableBody>
 
           {/* Prominent TOTAL ROW with bold emerald styling */}
-          <TableFooter className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 font-bold border-t-2 border-emerald-500">
-            <TableRow className="hover:bg-emerald-100/60 dark:hover:bg-emerald-900/50">
+          <TableFooter className="bg-success-soft dark:bg-success-soft/40 text-success-soft-foreground950 dark:text-success-soft-foreground100 font-bold border-t-2 border-success">
+            <TableRow className="hover:bg-success-soft/60 dark:hover:bg-success-soft900/50">
               <TableCell className="text-center font-bold font-mono">TOTAL</TableCell>
               <TableCell className="font-bold">
                 <span className="flex items-center gap-1.5 text-xs">
-                  <Layers className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Layers className="h-3.5 w-3.5 text-success dark:text-success" />
                   {grand_totals.total_mouzas} Mouza(s) Total
                 </span>
               </TableCell>
-              <TableCell className="text-right font-mono font-bold text-sm text-emerald-900 dark:text-emerald-200">
+              <TableCell className="text-right font-mono font-bold text-sm text-success-soft-foreground dark:text-success-soft-foreground">
                 {grand_totals.total_plots}
               </TableCell>
               {land_types.map((lt) => {
@@ -157,7 +157,7 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
                   </TableCell>
                 )
               })}
-              <TableCell className="text-right font-mono font-bold text-sm text-emerald-800 dark:text-emerald-200 tabular-nums">
+              <TableCell className="text-right font-mono font-bold text-sm text-success-soft-foreground dark:text-success-soft-foreground tabular-nums">
                 {formatNumber(grand_totals.total_area_acres, 4)} Ac
               </TableCell>
             </TableRow>

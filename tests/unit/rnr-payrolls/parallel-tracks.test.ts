@@ -14,8 +14,11 @@ import { db } from '@/lib/db';
 vi.mock('@/lib/db', () => ({
   db: {
     $queryRaw: vi.fn(),
-    rnr_asset_payroll: {
+    payroll: {
       findUnique: vi.fn(),
+    },
+    payroll_line: {
+      findMany: vi.fn(),
     },
   },
 }));

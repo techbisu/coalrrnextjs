@@ -20,6 +20,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
     const result = await updateChecklistSubmissionUseCase.execute({
       moduleCode: MODULE_CODE,
+      chk_id: requirementId,
       requirementId,
       checkableType: CHECKABLE_TYPE,
       checkableId: id,

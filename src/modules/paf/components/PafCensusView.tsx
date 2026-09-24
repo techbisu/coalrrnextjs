@@ -46,15 +46,15 @@ export function PafCensusView() {
   const [selectedProposal, setSelectedProposal] = React.useState<string | undefined>()
 
   // 1. Fetch Proposals
-  const { data: proposalsRes, isLoading: loadingProposals } = useQuery<{ data: Proposal[] }>({
+  const { data: proposals = [], isLoading: loadingProposals } = useQuery<Proposal[]>({
     queryKey: ['proposals'],
     queryFn: async () => {
       const r = await fetch('/api/proposals')
       if (!r.ok) throw new Error('Failed to load proposals')
-      return r.json()
+      const json = await r.json()
+      return Array.isArray(json) ? json : json?.data || []
     },
   })
-  const proposals = proposalsRes?.data || []
 
   // Auto-select first proposal if none selected
   React.useEffect(() => {
@@ -67,7 +67,7 @@ export function PafCensusView() {
   const { data: recordsRes, isLoading, isError, error } = useQuery<{ items: PafFamilyListItem[]; total: number }>({
     queryKey: ['paf-census', selectedProposal],
     queryFn: async () => {
-      const r = await fetch(`/api/paf/family?proposalId=${selectedProposal}`)
+      const r = await fetch(`/api/paf/family?proposal_id=${encodeURIComponent(selectedProposal!)}`)
       if (!r.ok) {
         const text = await r.text()
         throw new Error(text || 'Failed to load PAF census records')
@@ -88,7 +88,7 @@ export function PafCensusView() {
       render: (f) => (
         <Link
           href={`/paf-census/${selectedProposal}/families/${encodeURIComponent(f.paf_id)}`}
-          className="font-mono text-xs font-semibold text-amber-800 dark:text-amber-400 hover:underline"
+          className="font-mono text-xs font-semibold text-warning dark:text-warning hover:underline"
         >
           {f.paf_id}
         </Link>
@@ -151,8 +151,8 @@ export function PafCensusView() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/40">
-            <Users className="h-5 w-5 text-amber-700 dark:text-amber-400" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning-soft dark:bg-warning-soft/40">
+            <Users className="h-5 w-5 text-warning-soft-foreground dark:text-warning-soft-foreground" />
           </div>
           <div>
             <h2 className="text-xl font-bold tracking-tight">{t('registry.title', { defaultMessage: 'PAF Census Register' })}</h2>
@@ -182,7 +182,7 @@ export function PafCensusView() {
           <Button
             onClick={() => router.push(`/paf-census/${selectedProposal}/new`)}
             disabled={!selectedProposal}
-            className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
+            className="gap-1.5 bg-brand hover:bg-brand/90 text-white"
           >
             <Plus className="h-4 w-4" />
             {t('registry.add_record', { defaultMessage: 'Add Family' })}
@@ -196,9 +196,9 @@ export function PafCensusView() {
       {isError ? (
         <SectionCard title={t('registry.overview', { defaultMessage: 'Overview' })}>
           <div className="flex flex-col items-center gap-3 py-12 text-center">
-            <AlertCircle className="h-6 w-6 text-red-600" />
+            <AlertCircle className="h-6 w-6 text-destructive600" />
             <div>
-              <p className="font-semibold text-red-700">{t('registry.load_failed', { defaultMessage: 'Failed to load records' })}</p>
+              <p className="font-semibold text-destructive-soft-foreground">{t('registry.load_failed', { defaultMessage: 'Failed to load records' })}</p>
               <p className="mt-1 text-sm text-muted-foreground">{(error as Error)?.message ?? t('registry.error', { defaultMessage: 'Unknown error' })}</p>
             </div>
           </div>

@@ -42,8 +42,10 @@
   ],
   "exclude": [
     "node_modules",
+    "src/lib/generated",
     "upload",
     "examples",
+    "scripts",
     "seed-demo.ts",
     "seed-rbac.ts",
     "seed-users.ts",

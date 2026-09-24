@@ -42,7 +42,7 @@ async function handleWorkspaceRequest(
     // Auto-create instance if not existing
     instance = await db.document_instance.create({
       data: {
-        id: randomUUID(),
+        document_instance_id: randomUUID(),
         template_code: template.template_code,
         application_id: effectiveAppId,
         status: 'DRAFT',
@@ -144,7 +144,7 @@ async function handleWorkspaceRequest(
     success: true,
     currentState,
     instance: {
-      id: instance.id,
+      id: instance.document_instance_id,
       template_code: instance.template_code,
       application_id: instance.application_id,
       generated_docx_path: instance.generated_docx_path || null,

@@ -89,12 +89,12 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       const rows = await db.$queryRaw<any[]>`
         SELECT 
           p.*,
-          COALESCE(pr.proj_nm, pr."projNm") AS "projectName",
+          pr.proj_nm AS "projectName",
           COUNT(l.id)::int AS "lineCount"
         FROM rnr.payroll p
         LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
         LEFT JOIN rnr.payroll_line l ON l.payroll_id = p.id
-        GROUP BY p.id, pr.proj_nm, pr."projNm"
+        GROUP BY p.id, pr.proj_nm
         ORDER BY p.entry_ts DESC
       `;
       if (rows && rows.length >= 0) {
@@ -132,7 +132,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       const pRows = await db.$queryRaw<any[]>`
         SELECT 
           p.*,
-          COALESCE(pr.proj_nm, pr."projNm") AS "projectName"
+          pr.proj_nm AS "projectName"
         FROM rnr.payroll p
         LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
         WHERE p.id = ${id}

@@ -10,7 +10,7 @@ export function NewProposalAction() {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
+      <Button onClick={() => setOpen(true)} className="bg-brand hover:bg-brand/90">
         <Plus className="h-4 w-4" /> New Proposal
       </Button>
       <CreateProposalDialog open={open} onOpenChange={setOpen} />

@@ -121,7 +121,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       return ok({
         exists: true,
         status: instance.status,
-        instance_id: instance.id,
+        instance_id: instance.document_instance_id,
         file: fileInfo,
         project_limits: projectLimits,
       })
@@ -131,7 +131,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       return ok({
         exists: true,
         status: instance.status,
-        instance_id: instance.id,
+        instance_id: instance.document_instance_id,
         file: null,
         project_limits: projectLimits,
       })

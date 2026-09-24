@@ -52,64 +52,64 @@ export function DocSearchModal({ isOpen, onClose, allDocs }: DocSearchModalProps
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl p-0 gap-0 overflow-hidden bg-slate-900 border-slate-800 text-slate-100 shadow-2xl">
-        <DialogHeader className="p-4 border-b border-slate-800 bg-slate-950/80 flex flex-row items-center gap-3 space-y-0">
-          <Search className="w-4 h-4 text-emerald-400 shrink-0" />
+      <DialogContent className="sm:max-w-xl p-0 gap-0 overflow-hidden bg-popover border-border text-popover-foreground shadow-2xl">
+        <DialogHeader className="p-4 border-b border-border bg-muted/50 flex flex-row items-center gap-3 space-y-0">
+          <Search className="w-4 h-4 text-brand shrink-0" />
           <Input
             type="text"
             placeholder="Search documentation by title, category, or path..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus
-            className="border-0 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus-visible:ring-0 h-9 p-0"
+            className="border-0 bg-transparent text-sm text-popover-foreground placeholder:text-muted-foreground focus-visible:ring-0 h-9 p-0"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="text-xs text-slate-500 hover:text-slate-300 p-1"
+              className="text-xs text-muted-foreground hover:text-muted-foreground p-1"
             >
               Clear
             </button>
           )}
         </DialogHeader>
 
-        <div className="p-2 max-h-[60vh] overflow-y-auto space-y-1 text-xs divide-y divide-slate-800/40">
+        <div className="p-2 max-h-[60vh] overflow-y-auto space-y-1 text-xs divide-y divide-border/60">
           {filteredDocs.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 space-y-1">
+            <div className="p-8 text-center text-muted-foreground space-y-1">
               <p>No documentation found matching &ldquo;{query}&rdquo;</p>
-              <p className="text-[11px] text-slate-600">Try searching for keywords like &ldquo;workflow&rdquo;, &ldquo;architecture&rdquo;, or &ldquo;checklist&rdquo;</p>
+              <p className="text-xs text-muted-foreground">Try searching for keywords like &ldquo;workflow&rdquo;, &ldquo;architecture&rdquo;, or &ldquo;checklist&rdquo;</p>
             </div>
           ) : (
             filteredDocs.map((doc) => (
               <button
                 key={doc.id}
                 onClick={() => handleSelect(doc.slugPath)}
-                className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-slate-800/60 text-left transition-colors group"
+                className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-muted/60 text-left transition-colors group"
               >
                 <div className="space-y-0.5 min-w-0 pr-3">
                   <div className="flex items-center gap-2">
-                    <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="font-semibold text-slate-200 group-hover:text-emerald-300 truncate">
+                    <FileText className="w-3.5 h-3.5 text-brand shrink-0" />
+                    <span className="font-semibold text-foreground group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground truncate">
                       {doc.title}
                     </span>
-                    <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-slate-800 border-slate-700 text-slate-400">
+                    <Badge variant="outline" className="text-xs py-0 px-1.5 bg-muted border-border text-muted-foreground">
                       {doc.category}
                     </Badge>
                   </div>
-                  <p className="text-[11px] font-mono text-slate-500 truncate pl-5">
+                  <p className="text-xs font-mono text-muted-foreground truncate pl-5">
                     {doc.relativePath}
                   </p>
                 </div>
 
-                <ArrowRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-brand shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
             ))
           )}
         </div>
 
-        <div className="p-2.5 bg-slate-950 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
+        <div className="p-2.5 bg-muted/50 border-t border-border/80 text-xs text-muted-foreground flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span>Press <kbd className="px-1 py-0.5 bg-slate-800 text-slate-300 rounded font-mono text-[10px]">Esc</kbd> to exit</span>
+            <span>Press <kbd className="px-1 py-0.5 bg-muted text-muted-foreground rounded font-mono text-xs ">Esc</kbd> to exit</span>
           </div>
           <span>Showing {filteredDocs.length} of {allDocs.length} docs</span>
         </div>

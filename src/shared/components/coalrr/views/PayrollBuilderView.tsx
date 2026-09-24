@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
 import { UnifiedWorkflowTimeline, type StageStep } from '@/shared/components/coalrr/UnifiedWorkflowTimeline'
@@ -11,6 +12,7 @@ import { StateBadge } from '@/shared/components/coalrr/StateBadge'
 import { SectionSkeleton } from '@/shared/components/coalrr/SectionSkeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { Button } from '@/shared/components/ui/button'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
@@ -20,7 +22,6 @@ import { routes } from '@/lib/url/UrlService'
 import { toast } from 'sonner'
 import {
   Plus,
-  ArrowLeft,
   Award,
   FileSpreadsheet,
   ShieldCheck,
@@ -164,6 +165,7 @@ async function fetchPayrolls(): Promise<Array<{ id: string; payroll_code: string
 export function PayrollBuilderView() {
   const t = useAppTranslation('payroll_builder')
   const qc = useQueryClient()
+  const router = useRouter()
   const { selectedPayrollId, selectPayroll, actorRole, setActorRole } = useUiState()
   const [isWizardOpen, setIsWizardOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
@@ -304,7 +306,7 @@ export function PayrollBuilderView() {
               {t('view_subtitle', 'Statutory batch compensation management under RFCTLARR 2013 & CBA Act 1957.')}
             </p>
           </div>
-          <Button onClick={() => setIsWizardOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => setIsWizardOpen(true)}>
             <Plus className="mr-2 h-4 w-4" />
             {t('view_init_batch', 'Initialize Payroll Batch')}
           </Button>
@@ -319,12 +321,12 @@ export function PayrollBuilderView() {
                 key={p.id}
                 onClick={() => {
                   selectPayroll(p.id)
-                  window.history.pushState(null, '', routes.payroll.details(p.payroll_code))
+                  router.push(routes.payroll.list())
                 }}
-                className="rounded-xl border border-border/70 bg-card p-5 text-left transition-all hover:border-emerald-400 hover:shadow-md group"
+                className="rounded-xl border border-border/70 bg-card p-5 text-left transition-all hover:border-brand-ring hover:shadow-md group"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-sm font-semibold text-foreground group-hover:text-emerald-700">
+                  <span className="font-mono text-sm font-semibold text-foreground group-hover:text-success-soft-foreground">
                     {p.payroll_code}
                   </span>
                   <StateBadge state={p.state} />
@@ -385,23 +387,22 @@ export function PayrollBuilderView() {
       {/* Top Breadcrumb & Selector Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Button
+          <BackButton
             variant="outline"
             size="sm"
             onClick={() => {
               selectPayroll(null)
-              window.history.pushState(null, '', routes.payroll.list())
+              router.push(routes.payroll.list())
             }}
             className="h-8 text-xs border-dashed gap-1"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
             {t('view_back_to_batches', 'Back to Batches')}
-          </Button>
+          </BackButton>
           <div className="h-4 w-[1px] bg-border mx-1" />
           <span className="font-mono text-sm font-semibold">{payroll.payroll_code}</span>
           <StateBadge state={payroll.state} size="sm" />
           {payroll.award_no && (
-            <Badge variant="outline" className="border-violet-500 bg-violet-50 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300 font-mono text-xs">
+            <Badge variant="outline" className="border-info bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground font-mono text-xs">
               {t('view_award', { award_no: payroll.award_no }, 'Award: {award_no}')}
             </Badge>
           )}
@@ -411,7 +412,7 @@ export function PayrollBuilderView() {
           <Button
             size="sm"
             onClick={() => setIsWizardOpen(true)}
-            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
+            className="h-9 text-xs"
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             {t('view_new_batch', 'New Batch')}
@@ -435,7 +436,7 @@ export function PayrollBuilderView() {
         {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
         <div className="lg:col-span-8 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-5 h-10 p-1">
+            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5 sm:h-10 p-1">
               <TabsTrigger value="overview" className="text-xs font-semibold">
                 {t('tab_overview', 'Overview')}
               </TabsTrigger>
@@ -501,19 +502,19 @@ export function PayrollBuilderView() {
 
           {/* Award Publication Banner (when in CmdSanction state) */}
           {payroll.state === 'CmdSanction' && (
-            <Card className="border-amber-400 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800 shadow-sm">
+            <Card className="border-warning bg-warning-soft/70 dark:bg-warning-soft dark:border-warning shadow-sm">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                  <Award className="h-4 w-4 text-amber-600" />
+                <CardTitle className="text-sm font-bold text-warning-soft-foreground dark:text-warning-soft-foreground flex items-center gap-1.5">
+                  <Award className="h-4 w-4 text-warning" />
                   {t('cmd_sanction_granted', 'CMD Sanction Granted')}
                 </CardTitle>
-                <CardDescription className="text-xs text-amber-800/90 dark:text-amber-300">
+                <CardDescription className="text-xs text-warning/90 dark:text-brand-soft-foreground">
                   {t('cmd_sanction_desc', 'Issue official Gazette award number and launch 60-day public objection / payout window.')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <Button
-                  className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs h-9"
+                  className="w-full bg-brand hover:bg-brand/90 text-white text-xs h-9"
                   disabled={publishAward.isPending}
                   onClick={() => publishAward.mutate()}
                 >
@@ -556,13 +557,13 @@ export function PayrollBuilderView() {
           ) : limitDetails ? (
             <LimitCheckPanel limits={limitDetails} />
           ) : (
-            <Card className="border-amber-300 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800">
+            <Card className="border-warning bg-warning-soft/70 dark:bg-warning-soft dark:border-warning">
               <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <CardTitle className="text-xs font-semibold text-warning-soft-foreground dark:text-warning-soft-foreground flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-warning" />
                   {t('limits_unavailable', 'Limit check unavailable')}
                 </CardTitle>
-                <CardDescription className="text-[11px] text-amber-800/90 dark:text-amber-300">
+                <CardDescription className="text-xs text-warning/90 dark:text-brand-soft-foreground">
                   {t('limits_unavailable_desc', 'Live project limits could not be loaded. Verify the project reference and proposal linkage — do not proceed on assumed limits.')}
                 </CardDescription>
               </CardHeader>
@@ -601,30 +602,30 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
   const unbankedCount = (payroll.lines || []).filter((l) => !l.payee_pan_last4).length
 
   return (
-    <Card className="border-emerald-500/80 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800 shadow-md">
+    <Card className="border-success bg-success-soft/70 dark:bg-success-soft dark:border-success-solid shadow-md">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs">
+          <Badge className="bg-brand hover:bg-brand/90 text-white font-mono text-xs">
             Award Published
           </Badge>
-          <span className="font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300">
+          <span className="font-mono text-xs font-bold text-success-soft-foreground dark:text-success-soft-foreground">
             {payroll.award_no || 'Permanent Award'}
           </span>
         </div>
-        <CardTitle className="text-sm font-bold text-emerald-900 dark:text-emerald-100 flex items-center gap-1.5 mt-2">
-          <Award className="h-4 w-4 text-emerald-600" />
+        <CardTitle className="text-sm font-bold text-success-soft-foreground900 dark:text-success-soft-foreground100 flex items-center gap-1.5 mt-2">
+          <Award className="h-4 w-4 text-success" />
           Statutory Award Finalized
         </CardTitle>
-        <CardDescription className="text-xs text-emerald-800/90 dark:text-emerald-300">
+        <CardDescription className="text-xs text-success-soft-foreground/90 dark:text-success-soft-foreground">
           Gazette notification published. Public claim & objection period active under Coal Bearing Areas Act / RFCTLARR.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* Countdown Clock */}
-        <div className="rounded-lg border border-emerald-300/80 bg-background/80 p-3 flex items-center gap-3">
-          <Clock className={`h-5 w-5 ${isWindowExpired ? 'text-rose-500' : 'text-emerald-600 animate-pulse'}`} />
+        <div className="rounded-lg border border-success/80 bg-background/80 p-3 flex items-center gap-3">
+          <Clock className={`h-5 w-5 ${isWindowExpired ? 'text-destructive' : 'text-success animate-pulse'}`} />
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               60-Day Statutory Claim Window
             </p>
             <p className="text-sm font-bold tabular-nums text-foreground">
@@ -637,9 +638,9 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
 
         {/* Unbanked / Missing PAN Payee Warning */}
         {unbankedCount > 0 && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50/80 dark:bg-amber-950/40 p-2.5 flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-900 dark:text-amber-200">
+          <div className="rounded-lg border border-warning bg-warning-soft/80 dark:bg-warning-soft/40 p-2.5 flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+            <p className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground">
               <span className="font-bold">{unbankedCount} payee(s)</span> have unverified PAN/bank accounts. Claims must be submitted before window expiry to prevent automatic tribunal deposit.
             </p>
           </div>
@@ -650,7 +651,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full text-xs h-8 border-emerald-400 dark:border-emerald-700 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/50"
+            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
             onClick={() => toast.success('Statutory Award Schedule exported')}
           >
             Export Award Schedule (PDF)
@@ -658,7 +659,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full text-xs h-8 border-emerald-400 dark:border-emerald-700 hover:bg-emerald-100/50 dark:hover:bg-emerald-900/50"
+            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
             onClick={() => toast.success('Village pasting notice generated')}
           >
             Print Form-XI Public Notice

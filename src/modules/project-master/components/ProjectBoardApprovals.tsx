@@ -73,9 +73,9 @@ export function ProjectBoardApprovals({ projectId }: { projectId: string }) {
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span className="font-mono text-xs font-semibold text-emerald-700">{a.schedule_code}</span>
-                    <Badge variant="outline" className="text-[10px] bg-background">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                    <span className="font-mono text-xs font-semibold text-success-soft-foreground">{a.schedule_code}</span>
+                    <Badge variant="outline" className="text-xs bg-background">
                       {a.state}
                     </Badge>
                   </div>
@@ -83,7 +83,7 @@ export function ProjectBoardApprovals({ projectId }: { projectId: string }) {
                     <p className="text-sm text-foreground truncate">{a.proposal_title}</p>
                   )}
                   {a.file && (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {t('common.uploaded', 'Uploaded')} {new Date(a.file.attached_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                       {a.file.size_bytes && (
                         <> · {(Number(a.file.size_bytes) / 1024).toFixed(1)} KB</>

@@ -27,32 +27,28 @@ export class WorkflowSnapshotQueryService {
     });
 
     if (!instance) {
-      console.warn(`[WorkflowSnapshot] No active process instance found for ${entityType}/${entityId}. Auto-spawning for testing...`);
-      if (moduleCode === 'LAND_SCHEDULE') {
-        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-        const landAcqSvc = new LandAcqWorkflowService();
-        
-        // In this fallback, we assume acqModeId is CBA (1) if it's not provided, 
-        // since this is just a dev-time fallback for un-seeded proposals.
-        const spawnResult = await landAcqSvc.initProposalWorkflow(
-           entityId,
-           1, 
-           context.userId || 1
-        );
-
-        if (!spawnResult.isSuccess) {
-           throw new Error(`Failed to auto-spawn instance: ${spawnResult.error}`);
+      console.warn(`[WorkflowSnapshot] No active process instance found for ${entityType}/${entityId}. Attempting auto-spawn/fallback...`);
+      try {
+        if (moduleCode === 'LAND_SCHEDULE') {
+          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+          const landAcqSvc = new LandAcqWorkflowService();
+          await landAcqSvc.initProposalWorkflow(entityId, 1, context.userId || 1);
+        } else if (moduleCode === 'PAF_CENSUS' || entityType === 'paf_family') {
+          const { PafWorkflowService } = await import('@/modules/paf/services/PafWorkflowService');
+          const pafSvc = new PafWorkflowService();
+          await pafSvc.initPafWorkflow(entityId, String(context.userId || 1));
         }
-      } else {
-        throw new Error(`Auto-spawn not implemented for module ${moduleCode}. No active process instance found for ${entityType}/${entityId}`);
+      } catch (spawnErr: any) {
+        console.warn(`[WorkflowSnapshot] Auto-spawn not applicable or failed for ${moduleCode}/${entityId}:`, spawnErr?.message);
       }
 
       instance = await db.process_instance.findFirst({
-         where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
       });
 
       if (!instance) {
-         throw new Error(`Still no active process instance found after auto-spawn for ${entityType}/${entityId}`);
+        // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
+        return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
       }
     }
 
@@ -184,7 +180,7 @@ export class WorkflowSnapshotQueryService {
          }
 
          return {
-           id: t.id,
+           id: t.workflow_task_id,
            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
            code,
            label,
@@ -207,11 +203,11 @@ export class WorkflowSnapshotQueryService {
     if (allUserIds.length > 0) {
       try {
         const users = await db.user.findMany({
-          where: { id: { in: allUserIds.map(Number) } },
-          select: { id: true, name: true, designation: true },
+          where: { user_id: { in: allUserIds.map(Number) } },
+          select: { user_id: true, name: true, designation: true },
         });
         for (const u of users) {
-          resolvedUsers[Number(u.id)] = { id: Number(u.id), name: u.name, designation: u.designation ?? undefined };
+          resolvedUsers[Number(u.user_id)] = { id: Number(u.user_id), name: u.name, designation: u.designation ?? undefined };
         }
       } catch { /* non-critical — leave resolvedUsers empty */ }
     }
@@ -321,7 +317,7 @@ export class WorkflowSnapshotQueryService {
         .map(t => {
           const meta = t.metadata_json as any || {};
           return {
-            id: t.id,
+            id: t.workflow_task_id,
             type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
             code: t.task_type,
             label: t.task_label || t.task_type,
@@ -352,7 +348,7 @@ export class WorkflowSnapshotQueryService {
     const actionableByMeCount = pendingActions.filter(a => a.classification === 'ACTIONABLE_BY_ME').length;
     // Count ALL blocking tasks in current phase (regardless of assignee) for the transition gate
     const currentPhaseBlockingCount = allCurrentPhasePending.filter(a => {
-      const task = tasks.find(t => t.id === a.id);
+      const task = tasks.find(t => t.workflow_task_id === a.id);
       return task?.is_blocking && a.status !== 'COMPLETED';
     }).length;
     const isTerminal = currentPhase === 'FinalApproved' || currentPhase === 'COMPLETED';
@@ -515,6 +511,220 @@ export class WorkflowSnapshotQueryService {
       },
       nextSuggestedRecipient,
       fromUser,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  private async buildEntityFallbackSnapshot(
+    moduleCode: string,
+    entityType: string,
+    entityId: string,
+    context: {
+      userId?: number;
+      userName?: string;
+      userEmail?: string;
+      role?: string;
+      user?: any;
+    }
+  ): Promise<WorkflowSnapshot> {
+    let stateCode = 'INITIATION';
+    let stateLabel = 'Initiation & Drafting';
+    let isTerminal = false;
+
+    // 1. Resolve domain state based on entityType / moduleCode
+    if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
+      try {
+        const record = await (db as any).record.findFirst({
+          where: {
+            OR: [
+              { possession_id: entityId },
+              { proposal_id: entityId }
+            ]
+          },
+          orderBy: { entry_ts: 'desc' }
+        });
+        if (record?.status) {
+          stateCode = record.status;
+          const possessionLabels: Record<string, string> = {
+            AWAITING_DISPATCH: 'Awaiting Dispatch',
+            DISPATCHED: 'Dispatched',
+            CAPTURED: 'Captured',
+            GEOTAG_VERIFIED: 'Geotag Verified',
+            SIGNED_LOCKED: 'Signed & Locked',
+            INCOMPLETE: 'Incomplete / Follow-up'
+          };
+          stateLabel = possessionLabels[stateCode] || stateCode;
+          isTerminal = stateCode === 'SIGNED_LOCKED';
+        } else {
+          stateCode = 'AWAITING_DISPATCH';
+          stateLabel = 'Awaiting Dispatch';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch possession record', err);
+      }
+    } else if (moduleCode === 'RNR_PAYROLL' || entityType === 'rnr_payroll') {
+      try {
+        const pr = await (db as any).payroll.findFirst({
+          where: {
+            OR: [
+              { id: entityId },
+              { payroll_code: entityId }
+            ]
+          }
+        });
+        if (pr?.state) {
+          stateCode = pr.state;
+          stateLabel = pr.state;
+          isTerminal = pr.state === 'RnRAwardApproved' || pr.state === 'Published';
+        } else {
+          stateCode = 'Drafting';
+          stateLabel = 'Drafting';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R payroll', err);
+      }
+    } else if (moduleCode === 'COMPENSATION_PAYROLL' || entityType === 'compensation_payroll') {
+      try {
+        const cp = await (db as any).compensation_payroll.findFirst({
+          where: {
+            OR: [
+              { payroll_id: entityId },
+              { payroll_code: entityId }
+            ]
+          }
+        });
+        if (cp?.state) {
+          stateCode = cp.state;
+          stateLabel = cp.state;
+          isTerminal = cp.state === 'AwardApproved' || cp.state === 'Disbursed';
+        } else {
+          stateCode = 'Drafting';
+          stateLabel = 'Drafting';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch compensation payroll', err);
+      }
+    } else if (moduleCode === 'EMPLOYMENT_APP' || entityType === 'employment_application') {
+      try {
+        const ea = await (db as any).employment_application.findFirst({
+          where: {
+            OR: [
+              { app_id: entityId },
+              { application_no: entityId }
+            ]
+          }
+        });
+        if (ea?.status) {
+          stateCode = ea.status;
+          stateLabel = ea.status;
+          isTerminal = ea.status === 'SANCTIONED' || ea.status === 'REJECTED';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch employment application', err);
+      }
+    } else if (moduleCode === 'PROJECT' || entityType === 'project') {
+      try {
+        const proj = await (db as any).project.findFirst({
+          where: { projCd: entityId }
+        });
+        if (proj) {
+          stateCode = proj.status === 1 ? 'ACTIVE' : 'DRAFT';
+          stateLabel = stateCode === 'ACTIVE' ? 'Active Project' : 'Draft Project';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch project', err);
+      }
+    }
+
+    // 2. Fetch history from workflow_action_history
+    let actions: WorkflowActionItem[] = [];
+    try {
+      const history = await db.workflow_action_history.findMany({
+        where: {
+          OR: [
+            { entity_type: entityType, entity_id: entityId },
+            { workflow_code: moduleCode, entity_id: entityId }
+          ]
+        },
+        orderBy: { entry_ts: 'asc' },
+        include: {
+          user: {
+            select: { user_id: true, name: true, designation: true, mobile: true, email: true }
+          }
+        }
+      });
+
+      actions = history.map((h) => ({
+        id: h.wah_id,
+        label: h.action?.replace(/_/g, ' ') || 'Action',
+        actionCode: h.action,
+        status: 'COMPLETED' as const,
+        completedAt: h.entry_ts.toISOString(),
+        completedBy: String(h.user_id || h.entry_by || ''),
+        completedUser: h.user
+          ? {
+              id: h.user.user_id,
+              name: h.user.name,
+              designation: h.user.designation ?? undefined,
+              mobile: h.user.mobile ?? undefined,
+              email: h.user.email ?? undefined,
+            }
+          : undefined,
+        targetRecipientLabel: h.target_recipient_label ?? undefined,
+        justification: h.comments ?? undefined,
+      }));
+    } catch (err) {
+      console.warn('[WorkflowSnapshot] Fallback: failed to fetch workflow_action_history', err);
+    }
+
+    const currentAssignmentNode: WorkflowAssignmentNode = {
+      id: `assignment-${stateCode}`,
+      stageName: stateLabel,
+      assignedRole: context.role || 'unit_office',
+      assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
+      status: 'CURRENT',
+      actions,
+      pendingActions: []
+    };
+
+    return {
+      context: { moduleCode, entityType, entityId },
+      currentState: {
+        stateCode,
+        label: stateLabel,
+        color: 'blue',
+        stepOrder: 1,
+        isTerminal
+      },
+      currentAssignment: {
+        assignedRole: currentAssignmentNode.assignedRole,
+        assignedUser: currentAssignmentNode.assignedUser,
+        isCurrentUserAssigned: Boolean(context.userId),
+        pendingActions: [],
+        recommendations: []
+      },
+      assignments: [currentAssignmentNode],
+      availableTransitions: [],
+      pendingWorkSummary: {
+        actionableByMeCount: 0,
+        waitingOnOthersCount: 0,
+        completedCount: actions.length,
+        blockedCount: 0
+      },
+      currentUserCapabilities: {
+        canPerformTransition: true,
+        canSignPendingDocument: false,
+        canRecordMilestone: false,
+        activeRole: context.role
+      },
+      nextSuggestedRecipient: null,
+      fromUser: context.userId ? {
+        id: context.userId,
+        name: context.userName || 'Current User',
+        role: context.role,
+        taskCount: 0,
+        completedCount: actions.filter(a => a.completedBy === String(context.userId)).length
+      } : null,
       updatedAt: new Date().toISOString()
     };
   }

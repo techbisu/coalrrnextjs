@@ -78,4 +78,9 @@ Draft → Form XXII Submitted → Form XXII Approved → Baseline Locked
 
 - **Future Project Merging**: See [`docs/project-merging-plan.md`](file:///d:/coalrrnextjs/docs/project-merging-plan.md) for the detailed technical blueprint and UseCase specification for merging two mining projects.
 
-Once **Baseline Locked**, a project becomes eligible for Land Acquisition Proposals. The lock is irreversible.
+Once **Baseline Locked** (`lockedAt != null`):
+1. **Land Acquisition Proposals (M2)**: The project becomes eligible for Land Acquisition Proposals via `<ProjectSelect lockedOnly />`.
+2. **Compensation Payroll Batches (M4)**: The project becomes eligible for compensation award batches (`CreatePayrollWizard` enforces `<ProjectSelect lockedOnly />`, and `CreatePayrollUseCase` enforces `project.lockedAt != null`). Unlocked projects are strictly rejected to prevent creating financial liabilities against unverified ceilings.
+3. **Master Data Lookup & Caching**: The lookup endpoint (`GET /api/master-data/lookup/projects?lockedOnly=true`) automatically filters via `master.config.ts`'s `projects` alias and `lockedAt: { not: null }`.
+
+The baseline lock is permanent and irreversible. Any post-lock adjustments to statutory boundaries or financial limits require the Form-XXII deviation escalation process (`POST /api/projects/[id]/form-xxii`).

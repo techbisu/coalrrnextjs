@@ -40,14 +40,14 @@ export function StatusTimeline({ nodes, className, maxheight = 380 }: StatusTime
               key={`${node.state}-${i}`}
               className={cn(
                 'relative flex gap-3 rounded-md px-1 py-2 transition',
-                node.status === 'current' && 'bg-amber-50/60 dark:bg-amber-950/20',
-                node.status === 'frozen' && 'bg-sky-50/40 dark:bg-sky-950/20',
+                node.status === 'current' && 'bg-warning-soft/60 dark:bg-warning-soft/20',
+                node.status === 'frozen' && 'bg-info-soft/40 dark:bg-info-soft/20',
               )}
             >
               <div className={cn(
                 'z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 bg-background',
                 NODE_RING[node.status],
-                node.status === 'current' && 'ring-4 ring-amber-100 dark:ring-amber-950',
+                node.status === 'current' && 'ring-4 ring-brand-ring dark:ring-brand-ring',
               )}>
                 <Icon className={cn('h-4 w-4', NODE_ICON_COLOR[node.status])} />
               </div>
@@ -63,18 +63,18 @@ export function StatusTimeline({ nodes, className, maxheight = 380 }: StatusTime
                       {node.label}
                     </span>
                     {node.isBranch && (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                      <span className="inline-flex items-center gap-0.5 rounded bg-destructive-soft px-1.5 py-0.5 text-xs font-medium text-destructive-soft-foreground dark:bg-destructive-soft dark:text-destructive-soft-foreground">
                         <AlertTriangle className="h-2.5 w-2.5" /> branch
                       </span>
                     )}
                     {node.status === 'frozen' && (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                      <span className="inline-flex items-center gap-0.5 rounded bg-info-soft px-1.5 py-0.5 text-xs font-medium text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
                         <Snowflake className="h-2.5 w-2.5" /> frozen
                       </span>
                     )}
                   </div>
                   {node.timestamp && (
-                    <span className="text-[11px] tabular-nums text-muted-foreground">{node.timestamp}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{node.timestamp}</span>
                   )}
                 </div>
                 {node.actor && (
@@ -84,7 +84,7 @@ export function StatusTimeline({ nodes, className, maxheight = 380 }: StatusTime
                   <p className="mt-0.5 text-xs italic text-muted-foreground/80">{node.note}</p>
                 )}
                 {node.status === 'current' && !isLast && (
-                  <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+                  <div className="mt-1 flex items-center gap-1 text-xs text-warning-soft-foreground dark:text-warning-soft-foreground">
                     <Clock className="h-3 w-3" /> In progress
                     <ChevronRight className="h-3 w-3" />
                   </div>
@@ -107,17 +107,17 @@ const NODE_ICON = {
 } as const
 
 const NODE_RING = {
-  done: 'border-emerald-400',
-  current: 'border-amber-500',
+  done: 'border-success',
+  current: 'border-warning',
   pending: 'border-border',
-  skipped: 'border-slate-300',
-  frozen: 'border-sky-400',
+  skipped: 'border-border',
+  frozen: 'border-info',
 } as const
 
 const NODE_ICON_COLOR = {
-  done: 'text-emerald-600',
-  current: 'text-amber-600',
+  done: 'text-success',
+  current: 'text-warning',
   pending: 'text-muted-foreground/50',
-  skipped: 'text-slate-400',
-  frozen: 'text-sky-600',
+  skipped: 'text-muted-foreground',
+  frozen: 'text-info',
 } as const

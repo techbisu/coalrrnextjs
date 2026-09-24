@@ -114,10 +114,10 @@ export function UserManagementView({
       render: (r) => (
         <div className="flex items-center gap-2">
           <div className="flex flex-col">
-            <span className="font-medium text-slate-900">{r.name}</span>
+            <span className="font-medium text-foreground">{r.name}</span>
             {r.is_online && (
-              <span className="flex items-center text-[10px] text-green-600 font-medium mt-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1.5 animate-pulse"></span>
+              <span className="flex items-center text-xs text-success font-medium mt-0.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-success mr-1.5 animate-pulse"></span>
                 Online
               </span>
             )}
@@ -133,7 +133,7 @@ export function UserManagementView({
       key: 'tenant_name',
       header: 'Tenant / Organization',
       render: (r: any) => (
-        <span className="font-medium text-xs bg-slate-100 px-2 py-0.5 rounded-full border">
+        <span className="font-medium text-xs bg-muted px-2 py-0.5 rounded-full border">
           {r.tenant_name || 'N/A'}
         </span>
       ),
@@ -144,9 +144,9 @@ export function UserManagementView({
       render: (r) => (
         <div className="flex items-center gap-2">
           {!r.verified_at ? (
-            <Badge variant="destructive" className="text-[10px]">Unverified</Badge>
+            <Badge variant="destructive" className="text-xs">Unverified</Badge>
           ) : (
-            <Badge variant={r.is_active ? 'default' : 'secondary'} className="text-[10px]">
+            <Badge variant={r.is_active ? 'default' : 'secondary'} className="text-xs">
               {r.is_active ? 'Active' : 'Disabled'}
             </Badge>
           )}
@@ -257,7 +257,7 @@ export function UserManagementView({
         <Card className="shadow-none border-border/60">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Verified / Active</CardTitle>
-            <UserCheck className="h-4 w-4 text-emerald-600" />
+            <UserCheck className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalRecords - unverifiedCount}</div>
@@ -267,7 +267,7 @@ export function UserManagementView({
         <Card className="shadow-none border-border/60">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending Verification</CardTitle>
-            <UserX className="h-4 w-4 text-amber-500" />
+            <UserX className="h-4 w-4 text-brand" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{unverifiedCount}</div>
@@ -276,9 +276,9 @@ export function UserManagementView({
         </Card>
       </div>
 
-      <div className="bg-white dark:bg-slate-950 border rounded-xl shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-card border rounded-xl shadow-sm overflow-hidden flex flex-col">
         {/* Unified Toolbar */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
+        <div className="p-4 border-b border-border dark:border-border bg-muted/50 dark:bg-muted/20">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3 w-full sm:w-auto">
               <div className="relative w-full sm:w-80">
@@ -292,19 +292,19 @@ export function UserManagementView({
                     return () => clearTimeout(timer)
                   }}
                   placeholder="Search users by name, email..."
-                  className="pl-9 h-10 bg-white dark:bg-slate-950"
+                  className="pl-9 h-10 bg-card"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end shrink-0">
               <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full sm:w-auto">
-                <TabsList className="bg-white dark:bg-slate-950 border h-10">
+                <TabsList className="bg-card border h-10">
                   <TabsTrigger value="verified" className="px-4">Verified</TabsTrigger>
                   <TabsTrigger value="unverified" className="gap-1.5 px-4">
                     Unverified
                     {unverifiedCount > 0 && (
-                      <Badge variant="secondary" className="h-4 px-1 text-[10px] bg-amber-100 text-amber-700 hover:bg-amber-100">
+                      <Badge variant="secondary" className="h-4 px-1 text-xs bg-warning-soft text-warning-soft-foreground hover:bg-brand-soft">
                         {unverifiedCount}
                       </Badge>
                     )}

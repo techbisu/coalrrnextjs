@@ -30,9 +30,18 @@ vi.mock('@/lib/db', () => {
       },
       employment_nominee_pool_contribution: {
         findMany: vi.fn(async (args) => {
-          const where = args?.where;
-          if (where?.pool_id) return contributions.filter(c => c.pool_id === where.pool_id);
-          return contributions;
+          // Respect the same filters the real repository sends
+          // (share_reg_id / status.not / pool_id) so the fake behaves like Prisma.
+          const where = args?.where ?? {};
+          let out = contributions;
+          if (where.pool_id) out = out.filter(c => c.pool_id === where.pool_id);
+          if (where.share_reg_id) out = out.filter(c => c.share_reg_id === where.share_reg_id);
+          if (where.status && typeof where.status === 'object' && 'not' in where.status) {
+            out = out.filter(c => c.status !== where.status.not);
+          } else if (typeof where.status === 'string') {
+            out = out.filter(c => c.status === where.status);
+          }
+          return out;
         }),
         update: vi.fn(async (args) => {
           const where = args?.where;

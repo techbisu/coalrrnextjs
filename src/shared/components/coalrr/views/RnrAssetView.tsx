@@ -45,61 +45,61 @@ export const RNR_ORDERED_STAGES = [
 export const RNR_STATE_META: Record<string, StateMeta> = {
   Drafting: {
     label: 'Drafting',
-    color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300',
+    color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground',
     icon: 'FileEdit',
     description: 'Unit office assembling R&R asset entitlement lines',
   },
   UnitSubmitted: {
     label: 'Unit Submitted',
-    color: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300',
+    color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',
     icon: 'Send',
     description: 'Submitted by Unit Office for Area Vetting',
   },
   AreaVetting: {
     label: 'Area Vetting',
-    color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300',
+    color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground',
     icon: 'ShieldCheck',
     description: 'Area committee line-by-line statutory verification',
   },
   HqVetting: {
     label: 'HQ Vetting',
-    color: 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950 dark:text-violet-300',
+    color: 'bg-info-soft text-info-soft-foreground border-info',
     icon: 'GitBranch',
     description: 'HQ General Management committee vetting in progress',
   },
   DirectorConsent: {
     label: 'Director Consent',
-    color: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300 dark:bg-fuchsia-950 dark:text-fuchsia-300',
+    color: 'bg-info-soft text-info-soft-foreground border-info',
     icon: 'UserCheck',
     description: 'Director technical & financial concurrence granted',
   },
   CmdSanction: {
     label: 'CMD Sanction',
-    color: 'bg-teal-100 text-teal-700 border-teal-300 dark:bg-teal-950 dark:text-teal-300',
+    color: 'bg-success-soft text-success-soft-foreground border-success',
     icon: 'Award',
     description: 'CMD statutory award sanction pending/completed',
   },
   RnRAwardApproved: {
     label: 'R&R Award Approved',
-    color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300',
+    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
     icon: 'CheckCircle2',
     description: 'Statutory R&R award sanctioned and convergence ready',
   },
   Published: {
     label: 'Published',
-    color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300',
+    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
     icon: 'CheckCircle2',
     description: 'Published in official gazette & public notice portals',
   },
   Returned: {
     label: 'Returned',
-    color: 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300',
+    color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',
     icon: 'AlertTriangle',
     description: 'Returned to previous stage for statutory rectifications',
   },
   Rejected: {
     label: 'Rejected',
-    color: 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300',
+    color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',
     icon: 'AlertTriangle',
     description: 'Proposal rejected by competent authority',
   },
@@ -255,9 +255,18 @@ async function fetchProjects(): Promise<ProjectOption[]> {
 }
 
 async function fetchPafRecords(): Promise<PafRecord[]> {
-  const r = await fetch('/api/paf')
+  const r = await fetch('/api/paf/family')
   if (!r.ok) return []
-  return r.json()
+  const json = await r.json()
+  const list: any[] = Array.isArray(json) ? json : json?.items || json?.data || []
+  return list.map((f: any) => ({
+    id: f.paf_id || f.id || '',
+    pafNumber: f.paf_id || f.pafNumber || '',
+    beneficiary_name: f.family_head_name || f.beneficiary_name || '',
+    khata_number: f.khata_number || '',
+    status: f.census_state || f.status || '',
+    pan_last4: f.pan_last4,
+  }))
 }
 
 // ─── Main Component ──────────────────────────────────────────────────────────
@@ -473,13 +482,13 @@ export function RnrAssetView() {
       {/* ── Top Header ── */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-warning/10 text-warning dark:bg-warning-soft0/20 dark:text-warning">
             <Home className="h-6 w-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight text-foreground">R&R Asset Proposal</h1>
-              <Badge variant="outline" className="border-amber-400/50 bg-amber-50/50 text-amber-800 text-xs dark:bg-amber-950/50 dark:text-amber-300">
+              <Badge variant="outline" className="border-warning bg-warning-soft/50 text-warning-soft-foreground text-xs dark:bg-warning-soft dark:text-warning-soft-foreground">
                 Module M7
               </Badge>
             </div>
@@ -503,7 +512,7 @@ export function RnrAssetView() {
       {/* ── Payroll Selector Strip ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
         <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <Building className="h-4 w-4 text-amber-600" />
+          <Building className="h-4 w-4 text-warning" />
           <span>Active Batches:</span>
         </div>
 
@@ -521,8 +530,8 @@ export function RnrAssetView() {
                 onClick={() => setSelectedId(p.id)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   p.id === selectedId
-                    ? 'border-amber-500 bg-amber-100 text-amber-900 shadow-sm dark:bg-amber-950 dark:text-amber-200'
-                    : 'border-border bg-card text-muted-foreground hover:border-amber-300 hover:text-foreground'
+                    ? 'border-warning bg-warning-soft text-warning-soft-foreground shadow-sm dark:bg-warning-soft dark:text-warning-soft-foreground'
+                    : 'border-border bg-card text-muted-foreground hover:border-warning hover:text-foreground'
                 }`}
               >
                 <span className="font-mono font-semibold">{p.payroll_code}</span>
@@ -534,7 +543,7 @@ export function RnrAssetView() {
 
         <Button
           size="sm"
-          className="bg-amber-600 text-white hover:bg-amber-700"
+          className="bg-brand text-white hover:bg-warning-soft700"
           onClick={() => setCreateDialogOpen(true)}
         >
           <Plus className="mr-1.5 h-4 w-4" />
@@ -559,7 +568,7 @@ export function RnrAssetView() {
           {/* Main 8-Column Panel */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-5 h-11 p-1 bg-muted/60">
+              <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5 sm:h-11 p-1 bg-muted/60">
                 <TabsTrigger value="payee-schedule" className="text-xs">
                   Payee Schedule
                 </TabsTrigger>
@@ -679,23 +688,23 @@ export function RnrAssetView() {
             <SectionCard title="Batch Summary" icon={Layers} description="Aggregate figures and award reference">
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border border-border/60 bg-card p-2.5">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Total Award</p>
-                  <p className="mt-1 font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+                  <p className="text-xs font-medium text-muted-foreground uppercase">Total Award</p>
+                  <p className="mt-1 font-bold text-warning-soft-foreground dark:text-warning-soft-foreground tabular-nums">
                     {formatINR(totalAwardValue)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-card p-2.5">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Award Number</p>
+                  <p className="text-xs font-medium text-muted-foreground uppercase">Award Number</p>
                   <p className="mt-1 font-mono text-xs font-semibold truncate" title={payroll.rr_award_no || 'Pending'}>
                     {payroll.rr_award_no || 'Pending Sanction'}
                   </p>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-card p-2.5">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Line Items</p>
+                  <p className="text-xs font-medium text-muted-foreground uppercase">Line Items</p>
                   <p className="mt-1 font-bold tabular-nums">{payroll.lines?.length ?? 0}</p>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-card p-2.5">
-                  <p className="text-[11px] font-medium text-muted-foreground uppercase">Families</p>
+                  <p className="text-xs font-medium text-muted-foreground uppercase">Families</p>
                   <p className="mt-1 font-bold tabular-nums">
                     {payroll.family_count ?? new Set(payroll.lines?.map((l) => l.paf_id)).size}
                   </p>
@@ -706,7 +715,7 @@ export function RnrAssetView() {
         </div>
       ) : selectedId && payrollLoading ? (
         <div className="flex items-center justify-center gap-2 py-24 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin text-amber-600" />
+          <Loader2 className="h-6 w-6 animate-spin text-warning" />
           <span>Loading R&amp;R Payroll batch…</span>
         </div>
       ) : null}
@@ -742,7 +751,7 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 hover:bg-amber-700 text-white"
+              className="bg-brand hover:bg-brand/90 text-white"
               disabled={!selectedProjectId || createMutation.isPending}
               onClick={() => createMutation.mutate(selectedProjectId)}
             >
@@ -758,7 +767,7 @@ export function RnrAssetView() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileCheck className="h-5 w-5 text-amber-600" />
+              <FileCheck className="h-5 w-5 text-warning" />
               Immutable Rate Snapshot
             </DialogTitle>
             <DialogDescription>
@@ -788,13 +797,13 @@ export function RnrAssetView() {
                   {selectedSnapshot.resolved_at && (
                     <div className="col-span-2">
                       <span className="text-muted-foreground font-medium">Resolved Timestamp:</span>
-                      <p className="font-mono text-[11px]">{new Date(selectedSnapshot.resolved_at).toLocaleString()}</p>
+                      <p className="font-mono text-xs ">{new Date(selectedSnapshot.resolved_at).toLocaleString()}</p>
                     </div>
                   )}
                 </div>
                 <div>
-                  <Label className="text-[11px] font-medium text-muted-foreground uppercase">Raw JSON Audit Record</Label>
-                  <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-950 p-3 font-mono text-[11px] text-slate-200">
+                  <Label className="text-xs font-medium text-muted-foreground uppercase">Raw JSON Audit Record</Label>
+                  <pre className="mt-1 max-h-48 overflow-auto rounded bg-foreground p-3 font-mono text-xs text-background/90">
                     {JSON.stringify(selectedSnapshot, null, 2)}
                   </pre>
                 </div>
@@ -814,7 +823,7 @@ export function RnrAssetView() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-amber-600" />
+              <Sparkles className="h-5 w-5 text-warning" />
               Auto-Generate Vulnerability Benefits
             </DialogTitle>
             <DialogDescription>
@@ -837,7 +846,7 @@ export function RnrAssetView() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200 space-y-1">
+            <div className="rounded-lg border border-warning bg-warning-soft/50 p-3 text-xs text-warning-soft-foreground dark:border-warning dark:bg-warning-soft/30 dark:text-warning-soft-foreground space-y-1">
               <p className="font-semibold">Statutory R&amp;R Grant Schedules:</p>
               <ul className="list-disc pl-4 space-y-0.5 opacity-90">
                 <li>Female-headed household: ₹25,000</li>
@@ -852,7 +861,7 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 text-white hover:bg-amber-700"
+              className="bg-brand text-white hover:bg-warning-soft700"
               disabled={!selectedPafForVuln || generateVulnMutation.isPending}
               onClick={() => {
                 if (payroll) {
@@ -872,7 +881,7 @@ export function RnrAssetView() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-amber-600" />
+              <Award className="h-5 w-5 text-warning" />
               Publish Statutory R&amp;R Award
             </DialogTitle>
             <DialogDescription>
@@ -912,7 +921,7 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 text-white hover:bg-amber-700"
+              className="bg-brand text-white hover:bg-warning-soft700"
               disabled={!publishForm.village_pasting_confirmed || publishMutation.isPending}
               onClick={handlePublishSubmit}
             >
@@ -944,7 +953,7 @@ function PayeeScheduleTab({
       render: (r) => (
         <div>
           <p className="font-semibold text-foreground">{r.payee_name || r.beneficiary_name}</p>
-          <p className="font-mono text-[11px] text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
+          <p className="font-mono text-xs text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
         </div>
       ),
     },
@@ -956,14 +965,14 @@ function PayeeScheduleTab({
         const kind = r.line_kind || 'ASSET'
         const color =
           kind === 'VULNERABLE'
-            ? 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950 dark:text-purple-300'
+            ? 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground'
             : kind === 'SHIFTING'
-            ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300'
+            ? 'bg-info-soft text-info border-info dark:bg-info-soft dark:text-info-soft-foreground'
             : kind === 'ANNUITY_CONVERSION'
-            ? 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300'
-            : 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300'
+            ? 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground'
+            : 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-brand-soft-foreground'
         return (
-          <Badge variant="outline" className={`text-[11px] font-medium ${color}`}>
+          <Badge variant="outline" className={`text-xs font-medium ${color}`}>
             {kind}
           </Badge>
         )
@@ -973,7 +982,7 @@ function PayeeScheduleTab({
       key: 'payee_pan',
       header: 'PAN (Masked)',
       render: (r) => (
-        <span className="font-mono text-xs font-medium tracking-wider text-slate-700 dark:text-slate-300">
+        <span className="font-mono text-xs font-medium tracking-wider text-foreground dark:text-muted-foreground">
           {maskPan(r.payee_pan_last4, r.payee_pan)}
         </span>
       ),
@@ -1016,7 +1025,7 @@ function PayeeScheduleTab({
       {payroll.lines?.length > 0 && (
         <div className="mt-4 flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
           <span className="text-xs font-medium uppercase text-muted-foreground">Aggregate Schedule Total</span>
-          <span className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+          <span className="text-lg font-bold text-warning-soft-foreground dark:text-warning-soft-foreground tabular-nums">
             {formatINR(total)}
           </span>
         </div>
@@ -1138,7 +1147,7 @@ function AssetValuationTab({
       key: 'line_kind',
       header: 'Kind',
       render: (r) => (
-        <Badge variant="outline" className="text-[10px] uppercase">
+        <Badge variant="outline" className="text-xs uppercase">
           {r.line_kind || 'ASSET'}
         </Badge>
       ),
@@ -1149,7 +1158,7 @@ function AssetValuationTab({
       render: (r) => (
         <div>
           <p className="font-semibold text-xs text-foreground">{r.entitlement_type || r.sor_rate_code || 'Asset Line'}</p>
-          <p className="font-mono text-[11px] text-muted-foreground">{r.paf_asset_id || r.paf_id || '—'}</p>
+          <p className="font-mono text-xs text-muted-foreground">{r.paf_asset_id || r.paf_id || '—'}</p>
         </div>
       ),
     },
@@ -1179,7 +1188,7 @@ function AssetValuationTab({
       align: 'right',
       sortable: true,
       render: (r) => (
-        <span className="font-bold tabular-nums text-amber-700 dark:text-amber-400">
+        <span className="font-bold tabular-nums text-warning-soft-foreground dark:text-warning-soft-foreground">
           {formatINR(Number(r.amount || r.valuation_amount || 0))}
         </span>
       ),
@@ -1194,14 +1203,14 @@ function AssetValuationTab({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 text-xs text-amber-600 hover:text-amber-700 gap-1"
+            className="h-7 text-xs text-warning hover:text-brand-foreground-strong gap-1"
             onClick={() => onViewSnapshot(snap)}
           >
             <Eye className="h-3.5 w-3.5" />
             View
           </Button>
         ) : (
-          <span className="text-[11px] text-muted-foreground">—</span>
+          <span className="text-xs text-muted-foreground">—</span>
         )
       },
     },
@@ -1214,11 +1223,11 @@ function AssetValuationTab({
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7 text-muted-foreground hover:text-rose-600"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive"
             onClick={() => deleteLineMutation.mutate(r.id)}
             disabled={deleteLineMutation.isPending}
           >
-            <span className="text-xs text-rose-500 hover:text-rose-700">Delete</span>
+            <span className="text-xs text-destructive hover:text-destructive-soft-foreground">Delete</span>
           </Button>
         ) : null,
     },
@@ -1232,7 +1241,7 @@ function AssetValuationTab({
         description="Line-by-line statutory math precision, rate books, and immutable audit snapshots"
         action={
           isDrafting && (
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={() => setAddDialogOpen(true)}>
+            <Button size="sm" className="bg-brand hover:bg-brand/90 text-white" onClick={() => setAddDialogOpen(true)}>
               <Plus className="mr-1.5 h-4 w-4" />
               Add Valuation Line
             </Button>
@@ -1392,7 +1401,7 @@ function AssetValuationTab({
               Cancel
             </Button>
             <Button
-              className="bg-amber-600 text-white hover:bg-amber-700"
+              className="bg-brand text-white hover:bg-warning-soft700"
               disabled={!form.payee_name || addLineMutation.isPending}
               onClick={() => {
                 const payload: any = {
@@ -1438,13 +1447,13 @@ function VulnerabilityBenefitsTab({
   const getVulnBadge = (flag?: string | null) => {
     switch (flag) {
       case 'FEMALE_HEADED':
-        return <Badge className="bg-pink-100 text-pink-800 border-pink-300 dark:bg-pink-950 dark:text-pink-300">Female-Headed (₹25,000)</Badge>
+        return <Badge className="bg-destructive-soft text-destructive-soft-foreground border-destructive">Female-Headed (₹25,000)</Badge>
       case 'DISABLED_MEMBER':
-        return <Badge className="bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950 dark:text-blue-300">Disabled Member (₹30,000)</Badge>
+        return <Badge className="bg-info-soft text-info-soft-foreground border-info">Disabled Member (₹30,000)</Badge>
       case 'SC_ST':
-        return <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300">SC / ST Category (₹20,000)</Badge>
+        return <Badge className="bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground">SC / ST Category (₹20,000)</Badge>
       case 'BPL':
-        return <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">Below Poverty Line (₹15,000)</Badge>
+        return <Badge className="bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground">Below Poverty Line (₹15,000)</Badge>
       default:
         return <Badge variant="outline">Vulnerable Family</Badge>
     }
@@ -1458,7 +1467,7 @@ function VulnerabilityBenefitsTab({
       render: (r) => (
         <div>
           <p className="font-semibold text-xs text-foreground">{r.payee_name || r.beneficiary_name}</p>
-          <p className="font-mono text-[11px] text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
+          <p className="font-mono text-xs text-muted-foreground">PAF: {r.paf_id || 'N/A'}</p>
         </div>
       ),
     },
@@ -1482,7 +1491,7 @@ function VulnerabilityBenefitsTab({
       header: 'Engine Status',
       align: 'center',
       render: () => (
-        <Badge variant="outline" className="text-[10px] border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950">
+        <Badge variant="outline" className="text-xs border-success bg-success-soft text-success-soft-foreground dark:bg-success-soft">
           Auto-Generated
         </Badge>
       ),
@@ -1498,7 +1507,7 @@ function VulnerabilityBenefitsTab({
       description="Automated statutory additions for vulnerable households per Schedule II RFCTLARR &amp; CIL R&amp;R Policy"
       action={
         isDrafting && (
-          <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={onOpenGenerateModal}>
+          <Button size="sm" className="bg-brand hover:bg-brand/90 text-white" onClick={onOpenGenerateModal}>
             <Sparkles className="mr-1.5 h-4 w-4" />
             Auto-Generate Benefits
           </Button>
@@ -1506,21 +1515,21 @@ function VulnerabilityBenefitsTab({
       }
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <div className="rounded-lg border border-pink-200 bg-pink-50/50 p-3 dark:border-pink-900 dark:bg-pink-950/20">
-          <p className="text-[11px] font-semibold text-pink-900 dark:text-pink-300">Female-Headed</p>
-          <p className="text-base font-bold text-pink-700 dark:text-pink-400">₹25,000</p>
+        <div className="rounded-lg border border-destructive bg-destructive-soft/50 p-3 dark:border-destructive dark:bg-destructive-soft/20">
+          <p className="text-xs font-semibold text-destructive-soft-foreground dark:text-destructive-soft-foreground">Female-Headed</p>
+          <p className="text-base font-bold text-destructive-soft-foreground dark:text-destructive-soft-foreground">₹25,000</p>
         </div>
-        <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900 dark:bg-blue-950/20">
-          <p className="text-[11px] font-semibold text-blue-900 dark:text-blue-300">Disabled Member</p>
-          <p className="text-base font-bold text-blue-700 dark:text-blue-400">₹30,000</p>
+        <div className="rounded-lg border border-info bg-info-soft/50 p-3 dark:border-info dark:bg-info-soft/20">
+          <p className="text-xs font-semibold text-info dark:text-info-soft-foreground">Disabled Member</p>
+          <p className="text-base font-bold text-info-soft-foreground dark:text-info">₹30,000</p>
         </div>
-        <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
-          <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">SC / ST Household</p>
-          <p className="text-base font-bold text-amber-700 dark:text-amber-400">₹20,000</p>
+        <div className="rounded-lg border border-warning bg-warning-soft/50 p-3 dark:border-warning dark:bg-warning-soft/20">
+          <p className="text-xs font-semibold text-warning-soft-foreground dark:text-brand-soft-foreground">SC / ST Household</p>
+          <p className="text-base font-bold text-warning-soft-foreground dark:text-warning-soft-foreground">₹20,000</p>
         </div>
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
-          <p className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">BPL Household</p>
-          <p className="text-base font-bold text-emerald-700 dark:text-emerald-400">₹15,000</p>
+        <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:border-success dark:bg-success-soft/20">
+          <p className="text-xs font-semibold text-success-soft-foreground900 dark:text-success-soft-foreground">BPL Household</p>
+          <p className="text-base font-bold text-success-soft-foreground dark:text-success-soft-foreground">₹15,000</p>
         </div>
       </div>
 
@@ -1535,7 +1544,7 @@ function VulnerabilityBenefitsTab({
       {vulnLines.length > 0 && (
         <div className="mt-4 flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
           <span className="text-xs font-medium uppercase text-muted-foreground">Total Vulnerability Grants</span>
-          <span className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums">
+          <span className="text-lg font-bold text-warning-soft-foreground dark:text-warning-soft-foreground tabular-nums">
             {formatINR(totalVuln)}
           </span>
         </div>
@@ -1573,16 +1582,16 @@ function PublicationConvergenceTab({
         description="Official award reference allocated upon CMD statutory sanction"
         action={
           isAwardApproved && !isPublished && (
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white" onClick={onOpenPublishModal}>
+            <Button size="sm" className="bg-brand hover:bg-brand/90 text-white" onClick={onOpenPublishModal}>
               <Award className="mr-1.5 h-4 w-4" />
               Publish Award
             </Button>
           )
         }
       >
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-warning bg-warning-soft/50 p-4 dark:border-warning dark:bg-warning-soft/30">
           <div>
-            <span className="text-xs font-medium text-amber-800 dark:text-amber-300 uppercase tracking-wide">
+            <span className="text-xs font-medium text-warning-soft-foreground dark:text-warning-soft-foreground uppercase tracking-wide">
               Official R&amp;R Award Reference Number
             </span>
             <p className="mt-1 font-mono text-xl font-bold text-foreground">
@@ -1596,7 +1605,7 @@ function PublicationConvergenceTab({
         {publicationRecord && (
           <div className="mt-4 space-y-2 rounded-lg border border-border/60 bg-card p-4 text-xs">
             <h4 className="font-semibold text-foreground flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-success" />
               Official Publication Record
             </h4>
             <div className="grid grid-cols-2 gap-3 pt-1">
@@ -1615,7 +1624,7 @@ function PublicationConvergenceTab({
                     href={publicationRecord.website_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="block font-mono text-amber-600 hover:underline truncate"
+                    className="block font-mono text-warning hover:underline truncate"
                   >
                     {publicationRecord.website_url}
                   </a>
@@ -1642,18 +1651,18 @@ function PublicationConvergenceTab({
           <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
             <div className="flex items-center gap-2.5">
               {isAwardApproved ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-success" />
               ) : (
-                <AlertCircle className="h-5 w-5 text-amber-600" />
+                <AlertCircle className="h-5 w-5 text-warning" />
               )}
               <div>
                 <p className="text-xs font-semibold">R&amp;R Asset Award Sanctioned</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Requires CMD approval (RnRAwardApproved or Published state)
                 </p>
               </div>
             </div>
-            <Badge variant={isAwardApproved ? 'default' : 'secondary'} className={isAwardApproved ? 'bg-emerald-600' : ''}>
+            <Badge variant={isAwardApproved ? 'default' : 'secondary'} className={isAwardApproved ? 'bg-brand' : ''}>
               {isAwardApproved ? 'Satisfied' : 'Pending'}
             </Badge>
           </div>
@@ -1661,18 +1670,18 @@ function PublicationConvergenceTab({
           <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
             <div className="flex items-center gap-2.5">
               {payroll.rr_award_no ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-success" />
               ) : (
-                <AlertCircle className="h-5 w-5 text-amber-600" />
+                <AlertCircle className="h-5 w-5 text-warning" />
               )}
               <div>
                 <p className="text-xs font-semibold">Statutory Award Number Allocated</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Official award identifier assigned to batch
                 </p>
               </div>
             </div>
-            <Badge variant={payroll.rr_award_no ? 'default' : 'secondary'} className={payroll.rr_award_no ? 'bg-emerald-600' : ''}>
+            <Badge variant={payroll.rr_award_no ? 'default' : 'secondary'} className={payroll.rr_award_no ? 'bg-brand' : ''}>
               {payroll.rr_award_no ? 'Satisfied' : 'Pending'}
             </Badge>
           </div>
@@ -1680,18 +1689,18 @@ function PublicationConvergenceTab({
           <div className="flex items-center justify-between rounded-lg border border-border/60 p-3">
             <div className="flex items-center gap-2.5">
               {(payroll.lines?.length ?? 0) > 0 ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <CheckCircle2 className="h-5 w-5 text-success" />
               ) : (
-                <AlertCircle className="h-5 w-5 text-amber-600" />
+                <AlertCircle className="h-5 w-5 text-warning" />
               )}
               <div>
                 <p className="text-xs font-semibold">Payee Schedule Reconciled</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Batch contains verified entitlement and valuation lines
                 </p>
               </div>
             </div>
-            <Badge variant={(payroll.lines?.length ?? 0) > 0 ? 'default' : 'secondary'} className={(payroll.lines?.length ?? 0) > 0 ? 'bg-emerald-600' : ''}>
+            <Badge variant={(payroll.lines?.length ?? 0) > 0 ? 'default' : 'secondary'} className={(payroll.lines?.length ?? 0) > 0 ? 'bg-brand' : ''}>
               {(payroll.lines?.length ?? 0) > 0 ? 'Satisfied' : 'Pending'}
             </Badge>
           </div>
@@ -1699,13 +1708,13 @@ function PublicationConvergenceTab({
           {/* Convergence Readiness Status */}
           <div className={`mt-4 rounded-xl border p-4 text-center ${
             isAwardApproved
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+              ? 'border-success bg-success-soft text-success-soft-foreground dark:border-success dark:bg-success-soft/40 dark:text-success-soft-foreground'
+              : 'border-warning bg-warning-soft text-warning-soft-foreground dark:border-warning dark:bg-warning-soft/40 dark:text-warning-soft-foreground'
           }`}>
             <p className="text-sm font-bold">
               {isAwardApproved
-                ? '✓ Ready for M8 Convergence Order Integration'
-                : '⏳ Pending Statutory Sanctions for M8 Gate Unlock'}
+                ? 'Ready for M8 Convergence Order Integration'
+                : 'Pending Statutory Sanctions for M8 Gate Unlock'}
             </p>
             <p className="mt-1 text-xs opacity-80">
               {isAwardApproved

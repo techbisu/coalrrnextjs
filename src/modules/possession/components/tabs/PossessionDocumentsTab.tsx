@@ -36,8 +36,8 @@ export function PossessionDocumentsTab({
                 Generated and certified during M3 Title Scrutiny upon legal clearance. Verified by M5 as a statutory dispatch prerequisite.
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-xs">
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+            <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+              <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
               Verified in M3 (Signed)
             </Badge>
           </div>
@@ -66,7 +66,7 @@ export function PossessionDocumentsTab({
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-muted/30 p-2 rounded border border-border/50">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/30 p-2 rounded border border-border/50">
             <Info className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>
               <strong>Statutory Boundary:</strong> M5 does not generate Form-II. It verifies certified completion by Land Clerk, Surveyor, Mine Manager, and Project Officer prior to field dispatch.
@@ -89,11 +89,11 @@ export function PossessionDocumentsTab({
               </CardDescription>
             </div>
             <div className="flex items-center gap-1.5">
-              <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-xs">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
                 21d Window Cleared
               </Badge>
-              <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-xs">
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
                 0 Active Grievances
               </Badge>
             </div>
@@ -120,7 +120,7 @@ export function PossessionDocumentsTab({
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Award className="h-4 w-4 text-emerald-600" />
+                <Award className="h-4 w-4 text-success" />
                 FORM-IV: Handing cum Taking Physical Possession Certificate (M5 Deliverable)
               </CardTitle>
               <CardDescription className="text-xs">
@@ -128,12 +128,12 @@ export function PossessionDocumentsTab({
               </CardDescription>
             </div>
             {possession?.status === 'SIGNED_LOCKED' ? (
-              <Badge variant="outline" className="border-emerald-600 bg-emerald-50 text-emerald-800 text-xs">
-                <ShieldCheck className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                <ShieldCheck className="mr-1 h-3.5 w-3.5 text-success" />
                 Signed & Locked (Immutable)
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-xs">
+              <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs">
                 M5 Generated Document
               </Badge>
             )}
@@ -146,16 +146,16 @@ export function PossessionDocumentsTab({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold">Mine Manager Digital Signature</span>
                 {possession?.manager_signed ? (
-                  <Badge variant="outline" className="text-emerald-700 border-emerald-500 bg-emerald-50 text-[11px]">
+                  <Badge variant="outline" className="text-success-soft-foreground border-success bg-success-soft text-xs ">
                     Signed
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-amber-700 border-amber-500 bg-amber-50 text-[11px]">
+                  <Badge variant="outline" className="text-brand-foreground-strong border-warning bg-warning-soft text-xs ">
                     Pending
                   </Badge>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Signatory: {possession?.manager_signed_by || 'Awaiting Mine Manager sign-off'}
               </p>
             </div>
@@ -165,16 +165,16 @@ export function PossessionDocumentsTab({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold">District Collector Physical Signature</span>
                 {possession?.collector_signed ? (
-                  <Badge variant="outline" className="text-emerald-700 border-emerald-500 bg-emerald-50 text-[11px]">
+                  <Badge variant="outline" className="text-success-soft-foreground border-success bg-success-soft text-xs ">
                     Recorded from Paper
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[11px]">
+                  <Badge variant="outline" className="text-muted-foreground text-xs ">
                     External Offline
                   </Badge>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Collector Name: {possession?.collector_signed_name || 'Recorded upon physical return'}
               </p>
             </div>

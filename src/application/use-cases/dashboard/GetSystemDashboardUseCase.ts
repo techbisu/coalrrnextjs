@@ -109,7 +109,9 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
 
     const landTypeDistribution: Record<string, number> = {}
     for (const p of plots) {
-      const lt = p.land_plot?.land_type || 'unknown'
+      const lt = p.plot_schedule_land_type?.[0]?.landtype?.land_type
+        || p.land_plot?.land_type
+        || 'unknown'
       landTypeDistribution[lt] = (landTypeDistribution[lt] ?? 0) + 1
     }
 
@@ -145,7 +147,7 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
         id: String(p.schedule_id),
         plot_number: p.plot_no,
         mouza: p.mouza?.mouza_en || '',
-        land_type: p.land_plot?.land_type || 'unknown',
+        land_type: p.plot_schedule_land_type?.[0]?.landtype?.land_type || p.land_plot?.land_type || 'unknown',
         area_acres: dec(p.to_be_acquired_area),
         exhausted_area_for_jobs: dec(p.annexure_b_exhausted_area),
         remaining_job_quota: 0,
@@ -174,17 +176,17 @@ export class GetSystemDashboardUseCase implements IUseCase<GetSystemDashboardReq
         paid_at: e.paid_at.toISOString(),
       })),
       nomineePools: nomineePools.map((np) => ({
-        id: np.id,
+        id: np.pool_id ?? np.id,
         nominee_name: np.nominee_name,
         pooled_acreage: dec(np.pooled_acreage),
         apply_button_unlocked: np.apply_button_unlocked,
         contributionCount: np.nominee_pool_contribution?.length || 0,
       })),
       employmentApps: employmentApps.map((a) => ({
-        id: a.id,
+        id: a.application_id ?? a.id,
         application_code: a.application_code,
         form_ix_balance_acres: dec(a.form_ix_balance_acres),
-        form_x_balance_jobs: a.form_x_balance_jobs,
+        form_x_balance_jobs: a.form_x_balance_jobs ?? 0,
         state: a.state,
       })),
       grievances: grievances.map((g) => ({

@@ -3,8 +3,17 @@ import { createSession } from '@/lib/auth'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { verifyOTP } from '@/lib/otp'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (OTP brute-force protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await readJson<{ sessionId?: string; otp?: string }>(req)
 
@@ -25,10 +34,10 @@ export async function POST(req: NextRequest) {
     }
 
     // OTP is valid! Log the user in.
-    const user = await db.user.findUnique({ where: { id: verification.session.user_id } })
+    const user = await db.user.findUnique({ where: { user_id: verification.session.user_id } })
     if (!user) return badRequest('User not found')
 
-    const authUser = await createSession(user.id.toString())
+    const authUser = await createSession(user.user_id.toString())
 
     if (user.tenant_id === 'ecl') {
       return ok({ 

@@ -157,7 +157,7 @@ export class AdminUser extends AggregateRoot<number> {
 
   toPersistence() {
     return {
-      id: this.id === 0 ? undefined : this.id, // For creation, id must be undefined so autoincrement works
+      user_id: this.id === 0 ? undefined : this.id, // For creation, user_id must be undefined so autoincrement works
       tenant_id: this._tenantId,
       name: this._name,
       email: this._email,

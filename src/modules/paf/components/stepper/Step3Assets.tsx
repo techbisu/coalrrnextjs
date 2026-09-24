@@ -331,7 +331,7 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
                       <div className="md:col-span-2 pt-2 border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                         <div>
                           <p className="text-xs font-medium text-foreground">{t('fields.structure_photos', { defaultMessage: 'Structure Photos' })}</p>
-                          <p className="text-[11px] text-muted-foreground">{t('fields.structure_photos_desc', { defaultMessage: 'Attach geo-tagged photos of the structure' })}</p>
+                          <p className="text-xs text-muted-foreground">{t('fields.structure_photos_desc', { defaultMessage: 'Attach geo-tagged photos of the structure' })}</p>
                         </div>
                         <EntityFileManagerTrigger
                           entityType={PAF_FILE_ENTITY_TYPES.ASSET}
@@ -377,7 +377,7 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-5">
+            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5">
               <TabsTrigger value="STRUCTURE" className="flex items-center gap-2"><Home className="w-4 h-4 hidden sm:block" /> Structure</TabsTrigger>
               <TabsTrigger value="TREE" className="flex items-center gap-2"><TreePine className="w-4 h-4 hidden sm:block" /> Tree</TabsTrigger>
               <TabsTrigger value="CROP" className="flex items-center gap-2"><Wheat className="w-4 h-4 hidden sm:block" /> Crop</TabsTrigger>

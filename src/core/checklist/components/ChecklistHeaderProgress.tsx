@@ -32,11 +32,11 @@ export function ChecklistHeaderProgress({
           <div className="flex items-center gap-2">
             <h3 className="text-base font-bold text-foreground">Compliance & Clearances Status</h3>
             {isAllMandatorySatisfied ? (
-              <Badge className="bg-emerald-500 text-white gap-1 text-xs">
+              <Badge className="bg-success-solid text-success-foreground gap-1 text-xs">
                 <CheckCircle2 className="w-3.5 h-3.5" /> All Mandatory Met
               </Badge>
             ) : (
-              <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800 gap-1 text-xs">
+              <Badge variant="outline" className="bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground dark:border-destructive gap-1 text-xs">
                 <AlertTriangle className="w-3.5 h-3.5" /> Mandatory Requirements Pending
               </Badge>
             )}
@@ -48,12 +48,12 @@ export function ChecklistHeaderProgress({
 
         <div className="flex items-center gap-2 flex-wrap">
           {generatedFormsCount > 0 && (
-            <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800 text-xs py-1 px-2.5">
+            <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-1 px-2.5">
               <Sparkles className="w-3.5 h-3.5 mr-1" />
               {generatedFormsCount} Generated Forms
             </Badge>
           )}
-          <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800 text-xs py-1 px-2.5">
+          <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-1 px-2.5">
             <FileText className="w-3.5 h-3.5 mr-1" />
             {operationalItemsCount} Operational Items
           </Badge>
@@ -65,7 +65,7 @@ export function ChecklistHeaderProgress({
           <span className="text-muted-foreground">Overall Compliance Completion</span>
           <span className="text-foreground font-mono">{overallPercentage}%</span>
         </div>
-        <Progress value={overallPercentage} className="h-2.5 bg-muted/60" indicatorClassName={overallPercentage === 100 ? 'bg-emerald-500' : 'bg-primary'} />
+        <Progress value={overallPercentage} className="h-2.5 bg-muted/60" indicatorClassName={overallPercentage === 100 ? 'bg-success/10' : 'bg-primary'} />
       </div>
     </div>
   )

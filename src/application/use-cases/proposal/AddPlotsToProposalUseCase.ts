@@ -27,6 +27,11 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         return Fail('Proposal not found');
       }
 
+      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !proposal.plots_locked;
+      if (!isDrafting) {
+        return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
+      }
+
       // Check duplicates
       const plotNos = request.plots.map(p => p.plot_no);
       const hasDuplicates = await this.proposalRepo.checkDuplicatePlots(plotNos, request.mouzaLgd);

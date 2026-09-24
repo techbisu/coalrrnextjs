@@ -266,30 +266,50 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     return detail
   }
 
-  async listByProposal(proposalId: string, page: number, pageSize: number): Promise<{
+  async listByProposal(proposalId?: string, page: number = 1, pageSize: number = 25): Promise<{
     items: PafFamilyListItem[]
     total: number
   }> {
     const offset = (page - 1) * pageSize
-    const rows = await db.$queryRaw<any[]>`
-      SELECT
-        f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
-        f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
-        COUNT(DISTINCT a.asset_id) AS asset_count,
-        COUNT(DISTINCT m.member_id) AS member_count
-      FROM paf.paf_family f
-      LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
-      LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
-      WHERE f.proposal_id = ${proposalId}::uuid
-        AND f.superseded_by IS NULL
-      GROUP BY f.paf_id
-      ORDER BY f.entry_ts DESC
-      LIMIT ${pageSize} OFFSET ${offset}
-    `
-    const totRows = await db.$queryRaw<{ cnt: bigint }[]>`
-      SELECT COUNT(*) AS cnt FROM paf.paf_family
-      WHERE proposal_id = ${proposalId}::uuid AND superseded_by IS NULL
-    `
+    const rows = proposalId
+      ? await db.$queryRaw<any[]>`
+          SELECT
+            f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
+            f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
+            COUNT(DISTINCT a.asset_id) AS asset_count,
+            COUNT(DISTINCT m.member_id) AS member_count
+          FROM paf.paf_family f
+          LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
+          LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
+          WHERE f.proposal_id = ${proposalId}::uuid
+            AND f.superseded_by IS NULL
+          GROUP BY f.paf_id
+          ORDER BY f.entry_ts DESC
+          LIMIT ${pageSize} OFFSET ${offset}
+        `
+      : await db.$queryRaw<any[]>`
+          SELECT
+            f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
+            f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
+            COUNT(DISTINCT a.asset_id) AS asset_count,
+            COUNT(DISTINCT m.member_id) AS member_count
+          FROM paf.paf_family f
+          LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
+          LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
+          WHERE f.superseded_by IS NULL
+          GROUP BY f.paf_id
+          ORDER BY f.entry_ts DESC
+          LIMIT ${pageSize} OFFSET ${offset}
+        `
+    const totRows = proposalId
+      ? await db.$queryRaw<{ cnt: bigint }[]>`
+          SELECT COUNT(*) AS cnt FROM paf.paf_family
+          WHERE proposal_id = ${proposalId}::uuid AND superseded_by IS NULL
+        `
+      : await db.$queryRaw<{ cnt: bigint }[]>`
+          SELECT COUNT(*) AS cnt FROM paf.paf_family
+          WHERE superseded_by IS NULL
+        `
     return {
       items: rows.map(r => ({
         paf_id: r.paf_id,
@@ -471,41 +491,58 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
             member_id: { notIn: incomingIds },
           },
         })
-        for (const m of members) {
-          await tx.paf_family_member.upsert({
-            where: { member_id: m.member_id },
-            create: {
-              member_id: m.member_id,
-              paf_id: m.paf_id,
-              member_name: m.member_name,
-              relation: m.relation,
-              age: m.age ?? null,
-              gender: m.gender ?? null,
-              aadhaar_hash: m.aadhaar_hash ?? null,
-              aadhaar_last4: m.aadhaar_last4 ?? null,
-              pan_hash: m.pan_hash ?? null,
-              pan_last4: m.pan_last4 ?? null,
-              is_dependent: m.is_dependent,
-              owner_id: m.owner_id ?? null,
-              entry_by: m.entry_by,
-              entry_ts: BigInt(m.entry_ts),
-            },
-            update: {
-              member_name: m.member_name,
-              relation: m.relation,
-              age: m.age ?? null,
-              gender: m.gender ?? null,
-              aadhaar_hash: m.aadhaar_hash ?? null,
-              aadhaar_last4: m.aadhaar_last4 ?? null,
-              pan_hash: m.pan_hash ?? null,
-              pan_last4: m.pan_last4 ?? null,
-              is_dependent: m.is_dependent,
-              ...(m.owner_id !== undefined ? { owner_id: m.owner_id } : {}),
-            },
+        // Preserve upsert semantics without N round-trips: update existing rows,
+      // bulk-insert only the new ones (entry_ts is set exactly once, on create).
+      const existingMemberIds = new Set(
+        (
+          await tx.paf_family_member.findMany({
+            where: { member_id: { in: members.map((m) => m.member_id) } },
+            select: { member_id: true },
           })
-        }
-      })
-      return Ok(undefined)
+        ).map((r) => r.member_id),
+      )
+
+      for (const m of members.filter((m) => existingMemberIds.has(m.member_id))) {
+        await tx.paf_family_member.updateMany({
+          where: { member_id: m.member_id },
+          data: {
+            member_name: m.member_name,
+            relation: m.relation,
+            age: m.age ?? null,
+            gender: m.gender ?? null,
+            aadhaar_hash: m.aadhaar_hash ?? null,
+            aadhaar_last4: m.aadhaar_last4 ?? null,
+            pan_hash: m.pan_hash ?? null,
+            pan_last4: m.pan_last4 ?? null,
+            is_dependent: m.is_dependent,
+            ...(m.owner_id !== undefined ? { owner_id: m.owner_id } : {}),
+          },
+        })
+      }
+
+      const newMembers = members.filter((m) => !existingMemberIds.has(m.member_id))
+      if (newMembers.length > 0) {
+        await tx.paf_family_member.createMany({
+          data: newMembers.map((m) => ({
+            member_id: m.member_id,
+            paf_id: m.paf_id,
+            member_name: m.member_name,
+            relation: m.relation,
+            age: m.age ?? null,
+            gender: m.gender ?? null,
+            aadhaar_hash: m.aadhaar_hash ?? null,
+            aadhaar_last4: m.aadhaar_last4 ?? null,
+            pan_hash: m.pan_hash ?? null,
+            pan_last4: m.pan_last4 ?? null,
+            is_dependent: m.is_dependent,
+            owner_id: m.owner_id ?? null,
+            entry_by: m.entry_by,
+            entry_ts: BigInt(m.entry_ts),
+          })),
+        })
+      }
+    })
+    return Ok(undefined)
     } catch (e: any) {
       return Fail(e.message ?? 'Failed to save members')
     }
@@ -521,48 +558,66 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
             asset_id: { notIn: incomingIds },
           },
         })
-        for (const a of assets) {
-          const freezeStatus = PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status
-          await tx.paf_asset.upsert({
-            where: { asset_id: a.asset_id },
-            create: {
-              asset_id: a.asset_id,
-              paf_id: a.paf_id,
-              asset_class: a.asset_class,
-              asset_type: a.asset_type,
-              description: a.description ?? null,
-              schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
-              mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
-              plot_no: a.plot_no ?? null,
-              geometry: (a.geometry ?? undefined) as any,
-              quantity: a.quantity as any,
-              unit: a.unit,
-              dimensions: (a.dimensions ?? undefined) as any,
-              freeze_status: freezeStatus,
-              justification: a.justification ?? null,
-              entry_by: a.entry_by,
-              entry_ts: BigInt(a.entry_ts),
-            },
-            update: {
-              asset_class: a.asset_class,
-              asset_type: a.asset_type,
-              description: a.description ?? null,
-              schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
-              mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
-              plot_no: a.plot_no ?? null,
-              geometry: (a.geometry ?? undefined) as any,
-              quantity: a.quantity as any,
-              unit: a.unit,
-              dimensions: (a.dimensions ?? undefined) as any,
-              ...(a.freeze_status ? { freeze_status: freezeStatus } : {}),
-              ...(a.justification !== undefined ? { justification: a.justification } : {}),
-              updt_by: a.entry_by,
-              updt_ts: BigInt(Date.now()),
-            },
+        // Same upsert-preserving split as saveMembers: existing rows update,
+      // new rows bulk-insert. Per-row conditional updates (freeze_status only
+      // when provided, justification only when defined) are preserved exactly.
+      const existingAssetIds = new Set(
+        (
+          await tx.paf_asset.findMany({
+            where: { asset_id: { in: assets.map((a) => a.asset_id) } },
+            select: { asset_id: true },
           })
-        }
-      })
-      return Ok(undefined)
+        ).map((r) => r.asset_id),
+      )
+
+      for (const a of assets.filter((a) => existingAssetIds.has(a.asset_id))) {
+        const freezeStatus = PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status
+        await tx.paf_asset.updateMany({
+          where: { asset_id: a.asset_id },
+          data: {
+            asset_class: a.asset_class,
+            asset_type: a.asset_type,
+            description: a.description ?? null,
+            schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+            mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+            plot_no: a.plot_no ?? null,
+            geometry: (a.geometry ?? undefined) as any,
+            quantity: a.quantity as any,
+            unit: a.unit,
+            dimensions: (a.dimensions ?? undefined) as any,
+            ...(a.freeze_status ? { freeze_status: freezeStatus } : {}),
+            ...(a.justification !== undefined ? { justification: a.justification } : {}),
+            updt_by: a.entry_by,
+            updt_ts: BigInt(Date.now()),
+          },
+        })
+      }
+
+      const newAssets = assets.filter((a) => !existingAssetIds.has(a.asset_id))
+      if (newAssets.length > 0) {
+        await tx.paf_asset.createMany({
+          data: newAssets.map((a) => ({
+            asset_id: a.asset_id,
+            paf_id: a.paf_id,
+            asset_class: a.asset_class,
+            asset_type: a.asset_type,
+            description: a.description ?? null,
+            schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+            mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+            plot_no: a.plot_no ?? null,
+            geometry: (a.geometry ?? undefined) as any,
+            quantity: a.quantity as any,
+            unit: a.unit,
+            dimensions: (a.dimensions ?? undefined) as any,
+            freeze_status: PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status,
+            justification: a.justification ?? null,
+            entry_by: a.entry_by,
+            entry_ts: BigInt(a.entry_ts),
+          })),
+        })
+      }
+    })
+    return Ok(undefined)
     } catch (e: any) {
       return Fail(e.message ?? 'Failed to save assets')
     }

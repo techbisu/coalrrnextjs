@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { PanNumber } from '../../src/domain/value-objects/PanNumber'
 
 export async function seedPafFamily(db: PrismaClient) {

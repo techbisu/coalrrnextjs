@@ -13,7 +13,7 @@ export class ImportExportService {
     if (!language) throw new Error('language not found');
 
     const values = await db.translation.findMany({
-      where: { language_id: language.id },
+      where: { language_id: language.language_id },
     });
 
     const data = values.map((v) => ({

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { routes } from '@/lib/url/UrlService'
 import { SectionCard, StateBadge, DataTable } from '@/shared/components/coalrr'
@@ -13,6 +14,7 @@ import { ContributionsTab } from '@/modules/employment/components/tabs/Contribut
 import { FormADialog } from '@/modules/employment/components/dialogs/FormADialog'
 import { RevokeContributionDialog } from '@/modules/employment/components/dialogs/RevokeContributionDialog'
 import { Button } from '@/shared/components/ui/button'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
@@ -48,7 +50,6 @@ import {
   Users,
   CheckCircle2,
   AlertCircle,
-  ArrowLeft,
   Loader2,
   Plus,
   TrendingUp,
@@ -141,15 +142,15 @@ const RELATIONSHIP_OPTIONS = [
 const POOL_STATUS_META: Record<string, { label: string; color: string }> = {
   Pooling: {
     label: 'Pooling',
-    color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300',
+    color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground',
   },
   'Threshold Met': {
     label: 'Threshold Met',
-    color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300',
+    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
   },
   'Application Submitted': {
     label: 'Application Submitted',
-    color: 'bg-teal-100 text-teal-700 border-teal-300 dark:bg-teal-950 dark:text-teal-300',
+    color: 'bg-success-soft text-success-soft-foreground border-success',
   },
 }
 
@@ -187,8 +188,8 @@ function PoolingGauge({
         <div
           className={`flex h-10 w-10 items-center justify-center rounded-lg ${
             met
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-              : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+              ? 'bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground'
+              : 'bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground'
           }`}
         >
           <TrendingUp className="h-5 w-5" />
@@ -216,7 +217,7 @@ function PoolingGauge({
       <div className="mt-4 h-4 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
-            met ? 'bg-emerald-500' : 'bg-amber-500'
+            met ? 'bg-success/10' : 'bg-warning-soft0'
           }`}
           style={{ width: `${pct}%` }}
         />
@@ -226,15 +227,15 @@ function PoolingGauge({
         <span className="flex items-center gap-1.5">
           {met ? (
             <>
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span className="font-medium text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+              <span className="font-medium text-success-soft-foreground">
                 Threshold met — eligible for employment
               </span>
             </>
           ) : (
             <>
-              <Clock className="h-3.5 w-3.5 text-amber-600" />
-              <span className="font-medium text-amber-700">
+              <Clock className="h-3.5 w-3.5 text-warning" />
+              <span className="font-medium text-brand-foreground-strong">
                 {formatNumber(remaining, 4)} acres remaining to qualify
               </span>
             </>
@@ -252,6 +253,7 @@ function PoolingGauge({
 
 function PublicListView() {
   const { user } = useAuth();
+  const router = useRouter()
   const {  setNominationView, setSelectedClaimForNomination, setSelectedPoolId,   } = useUiState()
 
   const claimsQuery = useQuery({
@@ -271,13 +273,13 @@ function PublicListView() {
   const handleNominate = (claim: Claim) => {
     setSelectedClaimForNomination(claim.id)
     setNominationView('form')
-    window.history.pushState(null, '', routes.nomination.details(claim.id))
+    router.push(routes.nomination.list())
   }
 
   const handleTrack = (pool_id: string) => {
     setSelectedPoolId(pool_id)
     setNominationView('tracking')
-    window.history.pushState(null, '', routes.nomination.details(pool_id))
+    router.push(routes.nomination.list())
   }
 
   return (
@@ -349,7 +351,7 @@ function PublicListView() {
                           {claim.nominated ? (
                             <Badge
                               variant="outline"
-                              className="border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
+                              className="border-border bg-muted text-muted-foreground dark:border-border dark:bg-muted dark:text-muted-foreground"
                             >
                               Nominated
                             </Badge>
@@ -357,7 +359,7 @@ function PublicListView() {
                             <Button
                               size="sm"
                               onClick={() => handleNominate(claim)}
-                              className="gap-1.5 bg-amber-600 text-white hover:bg-amber-700"
+                              className="gap-1.5 bg-brand text-white hover:bg-warning-soft700"
                             >
                               <UserPlus className="h-3.5 w-3.5" />
                               Nominate
@@ -395,7 +397,7 @@ function PublicListView() {
                       key={pool.id}
                       type="button"
                       onClick={() => handleTrack(pool.id)}
-                      className="group flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4 text-left transition-colors hover:border-amber-300 hover:bg-amber-50/50 dark:hover:border-amber-800 dark:hover:bg-amber-950/30"
+                      className="group flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4 text-left transition-colors hover:border-warning hover:bg-warning-soft/50 dark:hover:border-warning dark:hover:bg-warning-soft950/30"
                     >
                       <div className="flex items-start justify-between">
                         <div className="min-w-0 flex-1">
@@ -478,9 +480,9 @@ function EclListView() {
       align: 'center',
       render: (row) =>
         row.hasCrossedThreshold ? (
-          <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-600" />
+          <CheckCircle2 className="mx-auto h-4 w-4 text-success" />
         ) : (
-          <AlertCircle className="mx-auto h-4 w-4 text-amber-500" />
+          <AlertCircle className="mx-auto h-4 w-4 text-brand" />
         ),
     },
     {
@@ -557,6 +559,7 @@ function EclListView() {
 // ─── Form View (PUB-M9-01) ──────────────────────────────────────────────────
 
 function NominationFormView() {
+  const router = useRouter()
   const { user } = useAuth();
   const { 
     nominationView, setNominationView,
@@ -565,11 +568,6 @@ function NominationFormView() {
    } = useUiState()
   const queryClient = useQueryClient()
 
-  const [nominee_aadhaar_hash, setNomineeAadhaarHash] = React.useState('')
-  const [nominee_name, setNomineeName] = React.useState('')
-  const [relationship, setRelationship] = React.useState('')
-  const [formError, setFormError] = React.useState<string | null>(null)
-
   const { data: claims = [], isLoading: claimsLoading } = useQuery({
     queryKey: ['claims', 'nominatable'],
     queryFn: fetchClaims,
@@ -577,13 +575,44 @@ function NominationFormView() {
 
   const selectedClaim = claims.find((c) => c.id === selectedClaimId) ?? null
 
-  // Reset form when claim changes
-  React.useEffect(() => {
-    setNomineeAadhaarHash('')
-    setNomineeName('')
-    setRelationship('')
-    setFormError(null)
-  }, [selectedClaimId])
+  // Form state initializes from the selected claim; the `key` on the inner
+  // component (below) remounts it when the claim changes, which resets all
+  // local state — the React-recommended alternative to setState-in-effect.
+  return <NominationFormFields key={selectedClaimId ?? 'none'}
+    router={router} user={user}
+    selectedClaimId={selectedClaimId} selectedClaim={selectedClaim}
+    claims={claims} claimsLoading={claimsLoading}
+    queryClient={queryClient}
+    setNominationView={setNominationView}
+    setSelectedClaimForNomination={setSelectedClaimForNomination}
+    setSelectedPoolId={setSelectedPoolId}
+  />
+}
+
+function NominationFormFields({
+  router, user,
+  selectedClaimId, selectedClaim,
+  claims, claimsLoading,
+  queryClient,
+  setNominationView,
+  setSelectedClaimForNomination,
+  setSelectedPoolId,
+}: {
+  router: ReturnType<typeof useRouter>
+  user: ReturnType<typeof useAuth>['user']
+  selectedClaimId: string | null
+  selectedClaim: Claim | null
+  claims: Claim[]
+  claimsLoading: boolean
+  queryClient: ReturnType<typeof useQueryClient>
+  setNominationView: (v: 'list' | 'form' | 'tracking') => void
+  setSelectedClaimForNomination: (id: string | null) => void
+  setSelectedPoolId: (id: string | null) => void
+}) {
+  const [nominee_aadhaar_hash, setNomineeAadhaarHash] = React.useState('')
+  const [nominee_name, setNomineeName] = React.useState('')
+  const [relationship, setRelationship] = React.useState('')
+  const [formError, setFormError] = React.useState<string | null>(null)
 
   const nominateMutation = useMutation({
     mutationFn: async (payload: {
@@ -615,7 +644,7 @@ function NominationFormView() {
         setNominationView('tracking')
       } else {
         setSelectedClaimForNomination(null)
-        setNominationView('list'); window.history.pushState(null, '', routes.nomination.list());
+        setNominationView('list'); router.push(routes.nomination.list());
       }
     },
     onError: (err: Error) => {
@@ -653,23 +682,17 @@ function NominationFormView() {
     })
   }
 
-  if (nominationView !== 'form') return null
-
   return (
     <div className="space-y-6">
       {/* Back nav */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1.5 text-muted-foreground hover:text-foreground"
+      <BackButton
         onClick={() => {
           setSelectedClaimForNomination(null)
-          setNominationView('list'); window.history.pushState(null, '', routes.nomination.list());
+          setNominationView('list'); router.push(routes.nomination.list());
         }}
       >
-        <ArrowLeft className="h-4 w-4" />
         Back to Claims
-      </Button>
+      </BackButton>
 
       <div>
         <h2 className="text-xl font-bold tracking-tight">Form-A Nomination</h2>
@@ -729,7 +752,7 @@ function NominationFormView() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="nominee-aadhaar">
-                    Nominee Aadhaar Hash <span className="text-rose-500">*</span>
+                    Nominee Aadhaar Hash <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="nominee-aadhaar"
@@ -746,7 +769,7 @@ function NominationFormView() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="nominee-name">
-                    Nominee Full Name <span className="text-rose-500">*</span>
+                    Nominee Full Name <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="nominee-name"
@@ -761,7 +784,7 @@ function NominationFormView() {
 
               <div className="max-w-xs space-y-2">
                 <Label htmlFor="relationship">
-                  Relationship to Claimant <span className="text-rose-500">*</span>
+                  Relationship to Claimant <span className="text-destructive">*</span>
                 </Label>
                 <Select value={relationship} onValueChange={setRelationship} disabled={isSubmitting}>
                   <SelectTrigger id="relationship" className="w-full">
@@ -785,11 +808,11 @@ function NominationFormView() {
             icon={TrendingUp}
             description="Review before submitting — this action is irreversible"
           >
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/40">
+            <div className="rounded-lg border border-warning bg-warning-soft p-4 dark:border-warning dark:bg-warning-soft/40">
               <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                 <div className="space-y-1.5 text-sm">
-                  <p className="font-medium text-amber-900 dark:text-amber-200">
+                  <p className="font-medium text-warning-soft-foreground dark:text-warning-soft-foreground">
                     You are contributing{' '}
                     <span className="font-mono font-bold tabular-nums">
                       {formatNumber(selectedClaim.own_share_acres, 4)} acres
@@ -800,7 +823,7 @@ function NominationFormView() {
                     </span>
                     {'\u2019'}s employment eligibility
                   </p>
-                  <p className="text-amber-700 dark:text-amber-400">
+                  <p className="text-warning-soft-foreground dark:text-warning-soft-foreground">
                     Once submitted, this land share cannot be nominated to another person or withdrawn.
                     The share will be pooled with other contributions until the 2.00-acre threshold is met.
                   </p>
@@ -821,7 +844,7 @@ function NominationFormView() {
             <Button
               type="submit"
               disabled={!canSubmit}
-              className="gap-2 bg-amber-600 px-6 text-white hover:bg-amber-700 disabled:opacity-50"
+              className="gap-2 bg-brand px-6 text-white hover:bg-warning-soft700 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
@@ -840,7 +863,7 @@ function NominationFormView() {
               variant="outline"
               onClick={() => {
                 setSelectedClaimForNomination(null)
-                setNominationView('list'); window.history.pushState(null, '', routes.nomination.list());
+                setNominationView('list'); router.push(routes.nomination.list());
               }}
               disabled={isSubmitting}
             >
@@ -856,6 +879,7 @@ function NominationFormView() {
 // ─── Tracking View (PUB-M9-02) ──────────────────────────────────────────────
 
 function TrackingView() {
+  const router = useRouter()
   const { nominationView, setNominationView, selectedPoolId, setSelectedPoolId, setView } = useUiState()
   const queryClient = useQueryClient()
   const [isFormAOpen, setIsFormAOpen] = React.useState(false)
@@ -882,18 +906,14 @@ function TrackingView() {
   return (
     <div className="space-y-6">
       {/* Back nav */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1.5 text-muted-foreground hover:text-foreground"
+      <BackButton
         onClick={() => {
           setSelectedPoolId(null)
-          setNominationView('list'); window.history.pushState(null, '', routes.nomination.list());
+          setNominationView('list'); router.push(routes.nomination.list());
         }}
       >
-        <ArrowLeft className="h-4 w-4" />
         Back to Pools
-      </Button>
+      </BackButton>
 
       <div>
         <h2 className="text-xl font-bold tracking-tight">Nominee Tracking Dashboard</h2>
@@ -951,13 +971,13 @@ function TrackingView() {
             {thresholdMet ? (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                  <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5 text-success" />
+                  <span className="text-sm font-medium text-success-soft-foreground dark:text-success-soft-foreground">
                     {pool.nominee_name} has crossed the 2.00-acre threshold and can proceed with the employment application.
                   </span>
                 </div>
                 <Button
-                  className="gap-2 bg-emerald-600 px-6 text-white hover:bg-emerald-700"
+                  className="gap-2 bg-brand px-6 text-white hover:bg-success-solid"
                   onClick={() => setView('employment-wizard')}
                 >
                   <Plus className="h-4 w-4" />
@@ -967,8 +987,8 @@ function TrackingView() {
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-amber-600" />
-                  <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                  <Clock className="h-5 w-5 text-warning" />
+                  <span className="text-sm font-medium text-warning-soft-foreground dark:text-warning-soft-foreground">
                     {formatNumber(remaining, 4)} acres still needed before {pool.nominee_name} can apply.
                   </span>
                 </div>

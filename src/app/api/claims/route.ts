@@ -10,7 +10,9 @@ export async function GET() {
   if (auth.error) return auth.error
 
   try {
-    const result = await getClaimsUseCase.execute()
+    // A6: announced behavior change — scoped users now see only their org's
+    // claims; HQ (and scope-less) users are unchanged.
+    const result = await getClaimsUseCase.execute({ scope: auth.user.scope })
     
     if (!result.isSuccess) {
       return serverError('Failed to load claims', result.error)

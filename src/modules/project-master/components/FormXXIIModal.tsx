@@ -186,7 +186,7 @@ export function FormXXIIModal({
                 </AlertDescription>
               </Alert>
             ) : (
-              <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700">
+              <Alert className="border-success/50 bg-success/10 text-success-soft-foreground">
                 <CheckCircle2 className="h-4 w-4" color="currentColor" />
                 <AlertTitle>Within Baseline</AlertTitle>
                 <AlertDescription>
@@ -203,7 +203,7 @@ export function FormXXIIModal({
                   </div>
                   <Button 
                     variant="outline" 
-                    className="w-full bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                    className="w-full bg-warning-soft text-warning-soft-foreground border-warning hover:bg-brand-soft"
                     onClick={() => setIsWorkspaceOpen(true)}
                   >
                     <FileWarning className="mr-2 h-4 w-4" />

@@ -5,7 +5,8 @@ import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
 
 export interface UpdateChecklistSubmissionRequest {
   moduleCode: string;
-  requirementId: string;
+  chk_id?: string;
+  requirementId?: string;
   checkableType: string;
   checkableId: string;
   documentId?: string;
@@ -21,14 +22,19 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
 
   async execute(req: UpdateChecklistSubmissionRequest): Promise<Result<any>> {
     try {
+      const chkId = req.chk_id || req.requirementId;
+      if (!chkId) {
+        return Result.fail('chk_id is required');
+      }
+
       let targetType = req.checkableType;
       let targetId = req.checkableId;
 
       // Determine if we need to sync to parent (Bidirectional Inheritance)
       const rules = await this.repo.findRulesByModule(req.moduleCode);
-      console.log(`[UpdateChecklist] req.requirementId = ${req.requirementId}`);
+      console.log(`[UpdateChecklist] chkId = ${chkId}`);
       console.log(`[UpdateChecklist] rules =`, rules.map(r => ({ chk_id: (r as any).chk_id, id: (r as any).id, chk_code: r.chk_code })));
-      const rule = rules.find(r => r.id === req.requirementId || (r as any).chk_id === req.requirementId);
+      const rule = rules.find(r => r.id === chkId || (r as any).chk_id === chkId);
       
       if (!rule) {
         return Result.fail('Checklist rule not found');
@@ -47,7 +53,8 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
       }
 
       const submission = await this.repo.upsertSubmission({
-        requirement_id: req.requirementId,
+        chk_id: chkId,
+        requirement_id: chkId,
         checkable_type: targetType,
         checkable_id: targetId,
         status: 'SUBMITTED',

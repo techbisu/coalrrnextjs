@@ -2,6 +2,7 @@ import { IDocumentInstanceRepository } from '@/modules/document-engine/domain/ID
 import { IChecklistRepository } from '../interfaces/IChecklistRepository'
 import { ChecklistItemStatus } from '@/shared/components/coalrr/SmartChecklist'
 import { documentSignatureRequirementResolver, DocumentSignatureRequirement } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export interface StepDetail {
   type: 'GENERATE' | 'ADDITIONAL_INFO' | 'REVIEW' | 'SIGN'
@@ -210,9 +211,8 @@ export class GeneratedDocumentChecklistAdapter {
               : step.permission || `${templateCode.toLowerCase()}.${stepType.toLowerCase()}`;
 
           const canAct =
-            userPermissions.includes('*') ||
+            isPrivileged({ permissions: userPermissions }) ||
             userPermissions.includes(permNeeded) ||
-            userPermissions.some((p) => p.toLowerCase().includes('admin') || p.toLowerCase().includes('super')) ||
             (stepType !== 'SIGN' && (userPermissions.includes('document.sign') || userPermissions.includes('workflow.approve')));
 
           nextAction = {
@@ -251,8 +251,10 @@ export class GeneratedDocumentChecklistAdapter {
       rule.input_schema?.auto_complete_on_final !== false &&
       (!existingSubmission || existingSubmission.status !== 'SUBMITTED')
     ) {
+      const chkId = (rule as any).chk_id || rule.id
       await this.checklistRepository.upsertSubmission({
-        requirement_id: (rule as any).chk_id || rule.id,
+        chk_id: chkId,
+        requirement_id: chkId,
         checkable_type: checkableType,
         checkable_id: checkableId,
         status: 'SUBMITTED',
@@ -260,7 +262,7 @@ export class GeneratedDocumentChecklistAdapter {
         user_input: {
           autoCompleted: true,
           templateCode,
-          documentInstanceId: instance!.id,
+          documentInstanceId: instance!.document_instance_id,
           signatureState: currentStageCode,
         },
         entry_by: 'system'
@@ -286,7 +288,7 @@ export class GeneratedDocumentChecklistAdapter {
       status: checklistStatus,
       newlySubmitted,
       generatedDocInfo: {
-        instanceId: instance?.id,
+        instanceId: instance?.document_instance_id,
         templateCode,
         status: docStatus,
         generatedDocId,

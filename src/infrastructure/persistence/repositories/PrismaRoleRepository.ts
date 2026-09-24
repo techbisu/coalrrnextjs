@@ -5,7 +5,7 @@ import { PermissionCache } from '@/core/authorization/cache/PermissionCache'
 
 export class PrismaRoleRepository implements IRoleRepository {
   async findById(id: string): Promise<any | null> {
-    return db.role.findUnique({ where: { id }, include: { role_has_permission: { include: { permission: true } } } })
+    return db.role.findUnique({ where: { role_id: id }, include: { role_has_permission: { include: { permission: true } } } })
   }
 
   async findByName(name: string, guard_name: string = 'web'): Promise<IRole | null> {
@@ -19,17 +19,17 @@ export class PrismaRoleRepository implements IRoleRepository {
     })
   }
 
-  async create(data: Omit<IRole, 'id' | 'entry_ts' | 'updt_ts' | 'is_system'>): Promise<IRole> {
+  async create(data: Omit<IRole, 'role_id' | 'id' | 'entry_ts' | 'updt_ts' | 'is_system'>): Promise<IRole> {
     const { randomUUID } = require('crypto');
-    return db.role.create({ data: { ...data, id: randomUUID(), updt_ts: new Date() } })
+    return db.role.create({ data: { ...data, role_id: randomUUID(), updt_ts: new Date() } })
   }
 
-  async update(id: string, data: Partial<Omit<IRole, 'id' | 'entry_ts' | 'updt_ts' | 'is_system'>>): Promise<IRole> {
-    return db.role.update({ where: { id }, data: { ...data, updt_ts: new Date() } })
+  async update(id: string, data: Partial<Omit<IRole, 'role_id' | 'id' | 'entry_ts' | 'updt_ts' | 'is_system'>>): Promise<IRole> {
+    return db.role.update({ where: { role_id: id }, data: { ...data, updt_ts: new Date() } })
   }
 
   async delete(id: string): Promise<IRole> {
-    return db.role.delete({ where: { id } })
+    return db.role.delete({ where: { role_id: id } })
   }
 
   async findByUser(user_id: string): Promise<IRole[]> {
@@ -70,7 +70,7 @@ export class PrismaRoleRepository implements IRoleRepository {
   async syncPermissions(role_id: string, permissionIds: string[]): Promise<void> {
     const role = await db.role.findFirst({
       where: {
-        OR: [{ id: role_id }, { name: role_id }]
+        OR: [{ role_id: role_id }, { name: role_id }]
       }
     })
 
@@ -79,16 +79,16 @@ export class PrismaRoleRepository implements IRoleRepository {
       return
     }
 
-    const targetRoleId = role.id
+    const targetRoleId = role.role_id
 
     await db.role_has_permission.deleteMany({ where: { role_id: targetRoleId } })
     if (permissionIds.length > 0) {
       const now = new Date()
       const validPermissions = await db.permission.findMany({
-        where: { id: { in: permissionIds } },
-        select: { id: true }
+        where: { permission_id: { in: permissionIds } },
+        select: { permission_id: true }
       })
-      const validPermIds = validPermissions.map(p => p.id)
+      const validPermIds = validPermissions.map(p => p.permission_id)
 
       if (validPermIds.length > 0) {
         await db.role_has_permission.createMany({

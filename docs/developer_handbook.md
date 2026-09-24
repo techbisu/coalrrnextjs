@@ -343,6 +343,61 @@ Global try/catch in APIs returns `serverError(message)`. Domain errors (e.g., `V
 
 ---
 
+## 36a. Security Controls (Phase 2 — 2026-09-23)
+
+> Full remediation record: `docs/security_audit_remediation.md §5`.
+
+### Session Inactivity Timeout
+
+All sessions enforce a **sliding-window inactivity timeout** checked on every `getCurrentUser()` call (i.e. every authenticated API request):
+
+- **Enterprise (ECL):** 30 minutes idle → session destroyed, cookie cleared, audit logged.
+- **Citizen (public portal):** 60 minutes idle → same.
+- Controlled via `src/core/config/security.config.ts` → env vars `AUTH_TIMEOUT_ENTERPRISE_MIN` / `AUTH_TIMEOUT_CITIZEN_MIN`.
+- DB column: `public.auth_session.last_activity_at` (M54, applied 2026-09-23).
+- Activity touch is **debounced** (60 s) and fire-and-forget — never blocks a response.
+
+### Tiered Rate Limiting
+
+`src/infrastructure/security/RateLimiter.ts` — Redis-backed (ioredis) with in-memory fallback:
+
+```ts
+import { authRateLimiter, enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+
+const rl = authRateLimiter.check(getClientIdentifier(req))   // sync, backwards-compatible
+if (!rl.allowed) return new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } })
+```
+
+| Tier export | Limit | Fail policy | Use for |
+|---|---|---|---|
+| `unauthRateLimiter` | 30/min | Closed | Public unauthenticated reads |
+| `citizenRateLimiter` | 60/min | Open | Citizen portal |
+| `enterpriseRateLimiter` | 120/min | Open | ECL enterprise routes |
+| `authRateLimiter` | **5/min** | **Closed** | All `/api/auth/*` endpoints |
+| `uploadRateLimiter` | 10/min | Open | File upload |
+
+All 5 auth endpoints (`login`, `verify-otp`, `forget-password`, `register`, `resend-otp`) use `authRateLimiter`.
+
+### Security Pipeline Stages (proxy.ts ready)
+
+`src/infrastructure/security/stages/` — composable; mount in sequence in `proxy.ts`:
+
+| Stage | What it does |
+|---|---|
+| `SecurityHeadersStage` | CSP (nonce-based), HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy |
+| `HostValidationStage` | Validates `Host` header against `ALLOWED_HOSTS`. No-op in dev |
+| `CsrfValidationStage` | Origin → Referer check for POST/PUT/PATCH/DELETE |
+
+### XSS Sanitization
+
+DOCX preview (`FilePreview.tsx`) runs mammoth output through `DOMPurify.sanitize()` (package: `isomorphic-dompurify`) before any `dangerouslySetInnerHTML` usage.
+
+### Debug Endpoint
+
+`GET /api/debug-auth` returns `404` in production (`NODE_ENV !== 'development'`). Only accessible in local dev.
+
+---
+
 ## 37. Deployment Guide
 Deploy via Vercel or Docker. Dockerfile included in root uses multi-stage builds. Ensure `DATABASE_URL` is set to the production PgBouncer instance.
 

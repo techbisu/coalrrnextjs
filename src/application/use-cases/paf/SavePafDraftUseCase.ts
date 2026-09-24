@@ -7,13 +7,13 @@
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
-import { nanoid } from 'nanoid'
+
 import { PafFamilyPatchSchema, type PafFamilyPatchInput } from '@/shared/schemas/paf.schema'
 
 
 // Generate UUID v4 for new member/asset IDs
 function uuid(): string {
-  return nanoid(21);
+  return crypto.randomUUID();
 }
 
 export type SavePafDraftRequest = PafFamilyPatchInput & {

@@ -86,7 +86,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           sizeBytes: buf.length,
           ownerId: 'docx_engine',
           entityType: 'document_instance',
-          entityId: instance.id,
+          entityId: instance.document_instance_id,
           module: 'docxengine',
           isActive: false
       })
@@ -98,7 +98,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       const savedFileId = uploadResult.value?.id
       
       // 7. Update document_instance with new authoritative file ID
-      await this.instanceRepository.update(instance.id, {
+      await this.instanceRepository.update(instance.document_instance_id, {
           generated_docx_path: savedFileId
       })
       

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { IDocumentTemplateRepository, DocumentTemplateWithFields } from '../../domain/IDocumentTemplateRepository'
-import { document_template } from '@prisma/client'
+import { document_template } from '@/lib/generated/prisma/client'
 
 export class PrismaDocumentTemplateRepository implements IDocumentTemplateRepository {
   async findByCode(templateCode: string): Promise<DocumentTemplateWithFields | null> {

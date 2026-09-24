@@ -28,10 +28,10 @@ export interface NotificationBellProps {
 }
 
 const TYPE_META: Record<NotificationType, { icon: React.ComponentType<{ className?: string }>; color: string }> = {
-  sla:       { icon: Clock,          color: 'text-amber-600 bg-amber-100 dark:bg-amber-950' },
-  grievance: { icon: AlertTriangle,  color: 'text-rose-600 bg-rose-100 dark:bg-rose-950' },
-  approval:  { icon: CheckCircle2,   color: 'text-emerald-600 bg-emerald-100 dark:bg-emerald-950' },
-  info:      { icon: Info,           color: 'text-sky-600 bg-sky-100 dark:bg-sky-950' },
+  sla:       { icon: Clock,          color: 'text-warning bg-warning-soft dark:bg-warning-soft' },
+  grievance: { icon: AlertTriangle,  color: 'text-destructive bg-destructive-soft dark:bg-destructive-soft' },
+  approval:  { icon: CheckCircle2,   color: 'text-success bg-success-soft dark:bg-success-soft' },
+  info:      { icon: Info,           color: 'text-info bg-info-soft dark:bg-info-soft' },
 }
 
 export function NotificationBell({ notifications, onMarkAllRead, className }: NotificationBellProps) {
@@ -45,7 +45,7 @@ export function NotificationBell({ notifications, onMarkAllRead, className }: No
         <Button variant="ghost" size="icon" className={cn('relative h-9 w-9', className)} aria-label="Notifications">
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-soft600 px-1 text-xs font-bold text-white">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -55,7 +55,7 @@ export function NotificationBell({ notifications, onMarkAllRead, className }: No
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">Notifications</span>
-            {unreadCount > 0 && <Badge variant="secondary" className="text-[10px]">{unreadCount} new</Badge>}
+            {unreadCount > 0 && <Badge variant="secondary" className="text-xs">{unreadCount} new</Badge>}
           </div>
           {unreadCount > 0 && onMarkAllRead && (
             <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onMarkAllRead}>
@@ -79,7 +79,7 @@ export function NotificationBell({ notifications, onMarkAllRead, className }: No
                     key={n.id}
                     className={cn(
                       'flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40',
-                      !n.read && 'bg-amber-50/40 dark:bg-amber-950/10',
+                      !n.read && 'bg-warning-soft/40 dark:bg-warning-soft/10',
                     )}
                   >
                     <div className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', meta.color)}>
@@ -88,10 +88,10 @@ export function NotificationBell({ notifications, onMarkAllRead, className }: No
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-xs font-medium">{n.title}</p>
-                        {!n.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />}
+                        {!n.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive-soft0" />}
                       </div>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{n.message}</p>
-                      <p className="mt-0.5 text-[10px] text-muted-foreground/70">{n.timestamp}</p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.message}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground/70">{n.timestamp}</p>
                     </div>
                   </div>
                 )

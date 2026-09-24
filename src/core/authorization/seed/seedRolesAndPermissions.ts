@@ -129,7 +129,7 @@ export async function runAuthSeed() {
     await db.role.upsert({
       where: { name_guard_name: { name, guard_name: 'web' } },
       update: { updt_ts: new Date() },
-      create: { id: randomUUID(), name, is_system: true, updt_ts: new Date() },
+      create: { role_id: randomUUID(), name, is_system: true, updt_ts: new Date() },
     })
   }
 
@@ -139,7 +139,7 @@ export async function runAuthSeed() {
     const perm = await db.permission.upsert({
       where: { name_guard_name: { name: p.name, guard_name: 'web' } },
       update: { module: p.module, group: p.group, updt_ts: new Date() },
-      create: { id: randomUUID(), name: p.name, module: p.module, group: p.group, updt_ts: new Date() },
+      create: { permission_id: randomUUID(), name: p.name, module: p.module, group: p.group, updt_ts: new Date() },
     })
     createdPermissions.push(perm)
   }
@@ -154,9 +154,9 @@ export async function runAuthSeed() {
     for (const perm of createdPermissions) {
       // Don't give public portal permissions to internal staff? Actually it's fine.
       await db.role_has_permission.upsert({
-        where: { role_id_permission_id: { permission_id: perm.id, role_id: role.id } },
+        where: { role_id_permission_id: { permission_id: perm.permission_id, role_id: role.role_id } },
         update: { updt_ts: new Date() },
-        create: { permission_id: perm.id, role_id: role.id, updt_ts: new Date() }
+        create: { permission_id: perm.permission_id, role_id: role.role_id, updt_ts: new Date() }
       })
     }
   }
@@ -169,9 +169,9 @@ export async function runAuthSeed() {
       const p = createdPermissions.find(p => p.name === pName)
       if (p) {
         await db.role_has_permission.upsert({
-          where: { role_id_permission_id: { permission_id: p.id, role_id: citizenRole.id } },
+          where: { role_id_permission_id: { permission_id: p.permission_id, role_id: citizenRole.role_id } },
           update: { updt_ts: new Date() },
-          create: { permission_id: p.id, role_id: citizenRole.id, updt_ts: new Date() }
+          create: { permission_id: p.permission_id, role_id: citizenRole.role_id, updt_ts: new Date() }
         })
       }
     }

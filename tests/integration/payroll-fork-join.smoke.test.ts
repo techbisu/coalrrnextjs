@@ -49,6 +49,7 @@ const dbMock = vi.hoisted(() => ({
   compensation_payroll: { findUnique: vi.fn() },
   acq_proposal: { findUnique: vi.fn() },
   project: { findUnique: vi.fn() },
+  outbox_events: { create: vi.fn().mockResolvedValue({}) },
 }));
 
 vi.mock('@/lib/db', () => ({ db: dbMock }));
@@ -109,7 +110,9 @@ class InMemoryPayrollsRepo implements IPayrollsRepository {
   awardAllocationFails = false;
 
   async findProjectById(id: string) {
-    return id === TEST_PROJECT_ID ? { projCd: TEST_PROJECT_ID, projNm: 'Rajmahal OCP' } : null;
+    return id === TEST_PROJECT_ID
+      ? { projCd: TEST_PROJECT_ID, projNm: 'Rajmahal OCP', lockedAt: new Date('2025-01-01T00:00:00.000Z') }
+      : null;
   }
 
   async findAllPayrollsWithDetails(): Promise<PayrollHeader[]> {
@@ -121,6 +124,10 @@ class InMemoryPayrollsRepo implements IPayrollsRepository {
 
   async findReviewTasksForType(_type: string, _id?: string): Promise<any[]> {
     return [];
+  }
+
+  async findPlotSchedule(_plotNo: string, _proposalId?: string) {
+    return null;
   }
 
   async createPayroll(data: Partial<PayrollHeader>): Promise<PayrollHeader> {

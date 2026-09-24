@@ -1,13 +1,13 @@
 import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
 import { IDocumentInstanceRepository, DocumentInstanceWithTemplate, DocumentInstanceLight } from '../../domain/IDocumentInstanceRepository'
-import { document_instance, Prisma } from '@prisma/client'
+import { document_instance, Prisma } from '@/lib/generated/prisma/client'
 import { Audit } from '@/core/audit/services/AuditService'
 
 export class PrismaDocumentInstanceRepository implements IDocumentInstanceRepository {
   async findById(id: string): Promise<DocumentInstanceWithTemplate | null> {
     return db.document_instance.findUnique({
-      where: { id },
+      where: { document_instance_id: id },
       include: { document_template: true }
     })
   }
@@ -40,7 +40,7 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     return db.document_instance.findMany({
       where: { application_id: applicationId },
       select: {
-        id: true,
+        document_instance_id: true,
         template_code: true,
         signature_data_json: true,
         generated_docx_path: true,
@@ -52,18 +52,20 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     })
   }
 
-  async create(data: Omit<document_instance, 'id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
-    const createData = data as any;
-    if (!createData.id) createData.id = randomUUID();
+  async create(data: Omit<document_instance, 'document_instance_id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
+    const createData = { ...data } as any;
+    if (!createData.document_instance_id) createData.document_instance_id = createData.id || randomUUID();
+    delete createData.id;
     return db.document_instance.create({
       data: createData
     })
   }
 
   async update(id: string, data: Partial<document_instance>): Promise<document_instance> {
-    const updateData = data as any;
+    const updateData = { ...data } as any;
+    delete updateData.id;
     return db.document_instance.update({
-      where: { id },
+      where: { document_instance_id: id },
       data: updateData
     })
   }

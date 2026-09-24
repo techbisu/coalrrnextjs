@@ -38,6 +38,9 @@ yarn-error.log*
 .vercel
 
 
+# prisma — generated client is rebuilt by `prisma generate` (postinstall + build)
+/src/lib/generated/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -76,7 +76,7 @@ export function AddTranslationDialog({ modules, languages }: AddTranslationDialo
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700">
+        <Button size="sm" className="bg-brand hover:bg-brand/90">
           <Plus className="h-4 w-4 mr-2" />
           Add Translation Key
         </Button>
@@ -148,7 +148,7 @@ export function AddTranslationDialog({ modules, languages }: AddTranslationDialo
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-emerald-600 hover:bg-emerald-700">
+            <Button type="submit" disabled={isSubmitting} className="bg-brand hover:bg-brand/90">
               {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
               Save Translation
             </Button>

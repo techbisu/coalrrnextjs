@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import type { Prisma } from '@/lib/generated/prisma/client'
 import { Result, Ok, Fail } from '@/core'
 
 export interface ProcessContext {
@@ -42,7 +43,7 @@ export class ProcessInstanceService {
           entity_id: entityId,
           current_phase: initialPhase,
           status: 'ACTIVE',
-          business_context: businessContext,
+          business_context: businessContext as Prisma.InputJsonValue,
           created_by: createdBy,
         },
       })

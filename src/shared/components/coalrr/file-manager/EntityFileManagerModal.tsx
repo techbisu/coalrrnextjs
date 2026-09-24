@@ -66,10 +66,10 @@ const PRESET_TAGS = [
 ]
 
 function getMimeIcon(mime: string) {
-  if (mime.startsWith('image/'))                        return <FileImage className="h-5 w-5 text-blue-500" />
-  if (mime.includes('pdf'))                             return <FileBadge2 className="h-5 w-5 text-red-500" />
-  if (mime.includes('zip') || mime.includes('archive')) return <FileArchive className="h-5 w-5 text-amber-500" />
-  return <FileText className="h-5 w-5 text-indigo-500" />
+  if (mime.startsWith('image/'))                        return <FileImage className="h-5 w-5 text-info" />
+  if (mime.includes('pdf'))                             return <FileBadge2 className="h-5 w-5 text-destructive" />
+  if (mime.includes('zip') || mime.includes('archive')) return <FileArchive className="h-5 w-5 text-brand" />
+  return <FileText className="h-5 w-5 text-info-soft-foreground" />
 }
 
 function getExtension(mime: string): string {
@@ -88,7 +88,7 @@ function formatDate(ts: string) {
 // ─── Tag badge ────────────────────────────────────────────────────────────────
 function TagChip({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 text-[10px] font-medium px-2 py-0.5">
+    <span className="inline-flex items-center gap-1 rounded-full bg-info-soft dark:bg-info-soft/30 text-info-soft-foreground dark:text-info-soft-foreground border border-info dark:border-info/50 text-xs font-medium px-2 py-0.5">
       <Tag className="h-2.5 w-2.5 shrink-0" />{label}
     </span>
   )
@@ -342,7 +342,7 @@ export function EntityFileManagerModal({
               <TabsTrigger value="list" className="rounded-lg text-xs font-semibold gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
                 <Eye className="h-3.5 w-3.5" />Attached Files
                 {files.length > 0 && (
-                  <span className="rounded-full bg-primary/15 text-primary text-[10px] px-1.5 font-bold leading-4">{files.length}</span>
+                  <span className="rounded-full bg-primary/15 text-primary text-xs px-1.5 font-bold leading-4">{files.length}</span>
                 )}
               </TabsTrigger>
               <TabsTrigger value="upload" className="rounded-lg text-xs font-semibold gap-1.5 data-[state=active]:bg-background data-[state=active]:shadow-sm">
@@ -381,7 +381,7 @@ export function EntityFileManagerModal({
                         key={t} type="button"
                         onClick={() => setSelectedTagFilter(selectedTagFilter === t ? null : t)}
                         className={cn(
-                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-all cursor-pointer',
+                          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border transition-all cursor-pointer',
                           selectedTagFilter === t
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'bg-muted/60 text-muted-foreground border-transparent hover:border-primary/30 hover:text-primary'
@@ -390,7 +390,7 @@ export function EntityFileManagerModal({
                     ))}
                     {selectedTagFilter && (
                       <button type="button" onClick={() => setSelectedTagFilter(null)}
-                        className="text-[11px] text-muted-foreground hover:text-destructive cursor-pointer flex items-center gap-0.5">
+                        className="text-xs text-muted-foreground hover:text-destructive cursor-pointer flex items-center gap-0.5">
                         <X className="h-3 w-3" />Clear
                       </button>
                     )}
@@ -438,12 +438,12 @@ export function EntityFileManagerModal({
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="text-sm font-semibold truncate text-foreground">{file.file_name}</p>
-                            <Badge variant="outline" className="text-[10px] uppercase font-bold shrink-0 px-1.5 py-0">
+                            <Badge variant="outline" className="text-xs uppercase font-bold shrink-0 px-1.5 py-0">
                               {getExtension(file.mime_type)}
                             </Badge>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
-                            <ShieldCheck className="h-3 w-3 text-emerald-500 shrink-0" />
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
+                            <ShieldCheck className="h-3 w-3 text-success shrink-0" />
                             <span>{file.file_size_kb} KB</span>
                             <span>·</span>
                             <span className="truncate max-w-[120px]">{file.uploaded_by}</span>
@@ -455,7 +455,7 @@ export function EntityFileManagerModal({
                             {file.tags.map((t) => <TagChip key={t} label={t} />)}
                             <button
                               type="button"
-                              className="text-[10px] text-muted-foreground hover:text-primary transition-colors cursor-pointer hover:underline underline-offset-2"
+                              className="text-xs text-muted-foreground hover:text-primary transition-colors cursor-pointer hover:underline underline-offset-2"
                               onClick={() => { setEditingTagsFile(file); setEditTagsList([...file.tags]) }}
                             >
                               {file.tags.length > 0 ? 'Edit tags' : '+ Add tags'}
@@ -525,7 +525,7 @@ export function EntityFileManagerModal({
                           {getMimeIcon(f.type)}
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-xs truncate">{f.name}</p>
-                            <p className="text-[11px] text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</p>
+                            <p className="text-xs text-muted-foreground">{(f.size / 1024).toFixed(1)} KB</p>
                           </div>
                           <button type="button"
                             onClick={() => setPendingUploads((p) => p.filter((_, idx) => idx !== i))}
@@ -545,7 +545,7 @@ export function EntityFileManagerModal({
                       <Tag className="h-3.5 w-3.5 text-primary" />
                       <span className="text-xs font-bold uppercase tracking-wider">Assign Metadata Tags</span>
                     </div>
-                    {selectedTags.length > 0 && <span className="text-[11px] text-muted-foreground">{selectedTags.length} selected</span>}
+                    {selectedTags.length > 0 && <span className="text-xs text-muted-foreground">{selectedTags.length} selected</span>}
                   </div>
 
                   {/* Preset pills */}
@@ -555,7 +555,7 @@ export function EntityFileManagerModal({
                       return (
                         <button key={tag} type="button" onClick={() => toggleUploadTag(tag)}
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold border cursor-pointer transition-all select-none',
+                            'inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold border cursor-pointer transition-all select-none',
                             active ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-background text-foreground border-border hover:border-primary/50 hover:text-primary hover:bg-primary/5'
                           )}>
                           {active ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
@@ -587,7 +587,7 @@ export function EntityFileManagerModal({
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {selectedTags.map((t) => (
                         <span key={t}
-                          className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900 text-[10px] font-medium px-2.5 py-1">
+                          className="inline-flex items-center gap-1 rounded-full bg-info-soft dark:bg-info-soft/30 text-info-soft-foreground dark:text-info-soft-foreground border border-info dark:border-info text-xs font-medium px-2.5 py-1">
                           #{t}
                           <button type="button" onClick={() => toggleUploadTag(t)}
                             className="ml-0.5 cursor-pointer hover:text-destructive transition-colors">
@@ -692,11 +692,11 @@ export function EntityFileManagerModal({
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold truncate">{file.file_name}</p>
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {file.file_size_kb} KB · {formatDate(file.entry_ts)}
                             </p>
                           </div>
-                          <Badge variant="outline" className="text-[10px] shrink-0 uppercase mr-2">
+                          <Badge variant="outline" className="text-xs shrink-0 uppercase mr-2">
                             {getExtension(file.mime_type)}
                           </Badge>
                           <Button
@@ -754,7 +754,7 @@ export function EntityFileManagerModal({
               {editTagsList.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {editTagsList.map((t) => (
-                    <span key={t} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 border border-indigo-100 dark:border-indigo-900 text-[11px] font-medium px-2.5 py-1">
+                    <span key={t} className="inline-flex items-center gap-1 rounded-full bg-info-soft dark:bg-info-soft/30 text-info-soft-foreground border border-info dark:border-info text-xs font-medium px-2.5 py-1">
                       #{t}
                       <button type="button" onClick={() => setEditTagsList((p) => p.filter((x) => x !== t))}
                         className="cursor-pointer hover:text-destructive transition-colors ml-0.5">
@@ -771,7 +771,7 @@ export function EntityFileManagerModal({
               <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border/60">
                 {PRESET_TAGS.filter((t) => !editTagsList.includes(t)).map((t) => (
                   <button key={t} type="button" onClick={() => setEditTagsList((p) => [...p, t])}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border border-border hover:border-primary/40 hover:text-primary hover:bg-primary/5 transition-all cursor-pointer">
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border border-border hover:border-primary/40 hover:text-primary hover:bg-primary/5 transition-all cursor-pointer">
                     <Plus className="h-2.5 w-2.5" />{t}
                   </button>
                 ))}

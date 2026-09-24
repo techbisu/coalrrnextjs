@@ -18,9 +18,9 @@ export async function GET(
 
     if (!isNaN(numId)) {
       user = await db.user.findUnique({
-        where: { id: numId },
+        where: { user_id: numId },
         select: {
-          id: true,
+          user_id: true,
           name: true,
           email: true,
           mobile: true,
@@ -43,7 +43,7 @@ export async function GET(
           ],
         },
         select: {
-          id: true,
+          user_id: true,
           name: true,
           email: true,
           mobile: true,
@@ -59,9 +59,15 @@ export async function GET(
       })
     }
 
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    const userId = user.user_id ?? user.id
+
     // Fetch user_org_scopes ordered by created_at DESC so the latest active assignment is prioritized
     const scopeRecords = await db.user_org_scope.findMany({
-      where: { user_id: user.id },
+      where: { user_id: userId },
       orderBy: { created_at: 'desc' },
       include: {
         area: { select: { area_en: true, area_cd: true } },
@@ -112,14 +118,14 @@ export async function GET(
 
     // Fetch user's assigned RBAC role display name
     const userRoleRows = await db.model_has_role.findMany({
-      where: { model_id: user.id.toString(), model_type: 'user' },
+      where: { model_id: userId.toString(), model_type: 'user' },
       include: { role: { select: { name: true, display_name: true } } },
     }).catch(() => [])
 
     const roleName = userRoleRows[0]?.role?.display_name || userRoleRows[0]?.role?.name || undefined
 
     return NextResponse.json({
-      id: user.id,
+      id: userId,
       name: user.name,
       email: user.email || undefined,
       mobile: user.mobile || undefined,

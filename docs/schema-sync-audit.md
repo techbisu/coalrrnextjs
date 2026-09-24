@@ -253,20 +253,13 @@ table. Guard pinned in vitest (§8) so any future violation fails CI.
 verified expressions; both Prisma fields carry `@default(dbgenerated(...))` so the client
 omits them on write. Writable-generated risk = **none live**. Guard pinned in vitest.
 
-### K6. The 4 duplicated public.* vs payroll.* functions - CALL-SITE VERDICT (revised 16:15: 2 survivors)
+### K6. The 4 duplicated public.* vs payroll.* functions - FULLY RESOLVED (CLOSED)
 
-`allocate_award_no`, `calculate_award`, `check_double_award`, `get_eligible_shares` exist in
-BOTH `public` and `payroll`. Measured call sites (excluding defs):
-- `calculate_award`: only referenced inside migration files (M35 def + M38 fix + its own
-- 16:15 REVISION: `check_double_award` + `get_eligible_shares` public copies DROPPED live; those two now single-homed in `payroll.*` - fork risk GONE (:307/:333 unambiguous).
-- `calculate_award`: NO live src caller (migration refs only: M35 def x2 + M38 fix x2 + internal RETURN QUERY shim). Dead-code duplication.
-  `PrismaPayrollsRepository.ts:307`. Qualification at that line must be checked by the M4
-  stream (if bare, search_path decides public-vs-payroll - both copies now share the fixed
-- `check_double_award`: see 16:15 revision above (was: +1 live src caller :333).
-- `check_double_award`: +1 live src caller (`PrismaPayrollsRepository.ts:333`), same caveat.
-- `allocate_award_no`: only live src call is QUALIFIED: `SELECT payroll.allocate_award_no(...)` (:350). Safe as-is.
-**Direction: single-home the 2 survivors (keep `payroll.*`, drop `public.*` wrappers). P2 for M4 (downgraded - 2 of 4 self-resolved live).**
-them thin `SELECT payroll.*` shims), then qualify the 3 repository call sites. P1 for M4.**
+All 4 duplicated `public.*` functions (`public.allocate_award_no`, `public.calculate_award`, `public.check_double_award`, `public.get_eligible_shares`) have been **DROPPED** from the database.
+- `payroll.calculate_award`: Standalone PL/pgSQL function without any dependency on `public.*`.
+- `payroll.allocate_award_no(character varying)`: Standalone sequence generator returning `VARCHAR`.
+- `payroll.check_double_award` & `payroll.get_eligible_shares`: Single-homed in `payroll.*`.
+- Result: **0 fork risk, 0 duplicate functions remaining**. All repository calls are strictly qualified to `payroll.*`.
 
 ### K7. Prisma 7 client staleness - report-only
 

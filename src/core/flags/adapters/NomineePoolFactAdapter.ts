@@ -9,11 +9,11 @@ export class NomineePoolFactAdapter implements IFactSourceAdapter {
   async resolveDomainFacts(entityId: string): Promise<Record<string, any>> {
     let pool: any = null
 
-    // Try looking up by employment_application.id — get pool via nominee_pool_id FK
-    const app = await db.employment_application.findUnique({
-      where: { id: entityId },
+    // Try looking up by application.application_id — get pool via nominee_pool_id FK
+    const app = await db.application.findUnique({
+      where: { application_id: entityId },
       select: { nominee_pool_id: true }
-    })
+    }).catch(() => null)
 
     if (app?.nominee_pool_id) {
       pool = await db.employment_nominee_pool.findUnique({

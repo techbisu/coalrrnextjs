@@ -50,7 +50,7 @@ export function PafStepperForm({ proposalId, initialPafId }: { proposalId: strin
           <button
             type="button"
             onClick={() => handleStepChange(0)}
-            className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+            className="text-xs font-semibold text-warning-soft-foreground dark:text-warning-soft-foreground hover:underline"
           >
             ← Return to Step 1
           </button>

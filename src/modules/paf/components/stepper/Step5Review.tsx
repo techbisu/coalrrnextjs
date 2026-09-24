@@ -168,13 +168,13 @@ export function Step5Review({ pafId }: { pafId: string }) {
           </div>
 
           {isSubmitting ? (
-            <div className="flex items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 py-6 text-amber-800 dark:bg-amber-950/30">
+            <div className="flex items-center justify-center gap-2 rounded-lg bg-warning-soft px-3 py-6 text-warning dark:bg-warning-soft/30">
               <Loader2 className="h-5 w-5 animate-spin" />
               {t('submitting', { defaultMessage: 'Submitting — please do not close or refresh…' })}
             </div>
           ) : (
             <div className="flex justify-end">
-              <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700">
+              <Button type="submit" className="bg-brand hover:bg-brand/90">
                 {t('actions.submit_census', { defaultMessage: 'Submit Census' })}
               </Button>
             </div>

@@ -66,7 +66,7 @@ export function AddLanguageDialog() {
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="grid gap-2">
-            <Label htmlFor="code">Language Code (e.g., en, hi, bn) <span className="text-red-500">*</span></Label>
+            <Label htmlFor="code">Language Code (e.g., en, hi, bn) <span className="text-destructive">*</span></Label>
             <Input 
               id="code" 
               placeholder="e.g. bn" 
@@ -77,7 +77,7 @@ export function AddLanguageDialog() {
           </div>
           
           <div className="grid gap-2">
-            <Label htmlFor="name">English Name <span className="text-red-500">*</span></Label>
+            <Label htmlFor="name">English Name <span className="text-destructive">*</span></Label>
             <Input 
               id="name" 
               placeholder="e.g. Bengali" 
@@ -87,7 +87,7 @@ export function AddLanguageDialog() {
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="native_name">Native Name <span className="text-red-500">*</span></Label>
+            <Label htmlFor="native_name">Native Name <span className="text-destructive">*</span></Label>
             <Input 
               id="native_name" 
               placeholder="e.g. বাংলা" 

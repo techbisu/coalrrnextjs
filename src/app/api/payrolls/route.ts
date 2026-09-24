@@ -10,7 +10,8 @@ export async function GET() {
     const auth = await authorizeApi('payroll.view')
     if (auth.error) return auth.error
 
-    const result = await getPayrollsUseCase.execute()
+    // A6: announced behavior change — scoped users see only their org's payrolls.
+    const result = await getPayrollsUseCase.execute({ scope: auth.user.scope })
 
     if (result.isFailure) {
       return serverError('Failed to load payrolls', result.error)

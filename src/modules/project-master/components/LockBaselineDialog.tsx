@@ -113,7 +113,7 @@ export function LockBaselineDialog({
             />
             <p className="text-xs text-muted-foreground">
               {nameMatches
-                ? <span className="inline-flex items-center gap-1 text-emerald-600"><CheckCircle2 className="h-3 w-3" /> {t('project_master.name_matches', 'Name matches.')}</span>
+                ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 className="h-3 w-3" /> {t('project_master.name_matches', 'Name matches.')}</span>
                 : <>{t('project_master.expected', 'Expected:')} <span className="font-mono font-medium">{project.name}</span></>}
             </p>
           </div>

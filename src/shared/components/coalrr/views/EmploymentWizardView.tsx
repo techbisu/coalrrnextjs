@@ -25,6 +25,7 @@ import { formatNumber, timeAgo } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { useUiState } from '@/providers/UiStateProvider'
 import { Button } from '@/shared/components/ui/button'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
@@ -483,13 +484,19 @@ export function EmploymentWizardView() {
   }, [step, canNext, selectedPoolId, createAppMutation.isSuccess, handleStartApplication, handleBioDataNext, handleSubmit, handleStepChange, form, declarationValid, t])
 
   // ─── Countdown widget ──
-
+  // Derived active-flag (render-time, no effect needed for the "off" case).
+  const isCountdownActive = Boolean(
+    application?.transparency_window_ends_at && application.state === 'TransparencyWindow'
+  )
   const [countdown, setCountdown] = React.useState<{ d: number; h: number; m: number; s: number } | null>(null)
 
   React.useEffect(() => {
-    if (!application?.transparency_window_ends_at || application.state !== 'TransparencyWindow') {
-      setCountdown(null)
-      return
+    // Sync with an external system (the wall clock). All setState calls happen
+    // inside the interval callback or its immediate fire-and-forget timeout —
+    // never synchronously in the effect body (react-hooks/set-state-in-effect).
+    if (!isCountdownActive || !application?.transparency_window_ends_at) {
+      const t = setTimeout(() => setCountdown(null), 0)
+      return () => clearTimeout(t)
     }
     const tick = () => {
       const diff = new Date(application.transparency_window_ends_at!).getTime() - Date.now()
@@ -504,10 +511,13 @@ export function EmploymentWizardView() {
         s: Math.floor((diff % 60000) / 1000),
       })
     }
-    tick()
+    const initial = setTimeout(tick, 0)
     const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
-  }, [application?.transparency_window_ends_at, application?.state])
+    return () => {
+      clearTimeout(initial)
+      clearInterval(id)
+    }
+  }, [isCountdownActive, application?.transparency_window_ends_at])
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
@@ -541,9 +551,9 @@ export function EmploymentWizardView() {
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-semibold transition ${
                       st === 'complete'
-                        ? 'border-emerald-500 bg-emerald-500 text-white'
+                        ? 'border-success bg-success-solid text-success-foreground'
                         : st === 'active'
-                          ? 'border-amber-500 bg-amber-500 text-white ring-4 ring-amber-100 dark:ring-amber-950'
+                          ? 'border-warning bg-warning-soft0 text-white ring-4 ring-brand-ring dark:ring-brand-ring'
                           : 'border-border bg-background text-muted-foreground'
                     }`}
                   >
@@ -554,7 +564,7 @@ export function EmploymentWizardView() {
                   </span>
                 </button>
                 {i < WIZARD_STEPS.length - 1 && (
-                  <div className={`h-0.5 flex-1 rounded-full transition ${i < step ? 'bg-emerald-400' : 'bg-border'}`} />
+                  <div className={`h-0.5 flex-1 rounded-full transition ${i < step ? 'bg-success-soft400' : 'bg-border'}`} />
                 )}
               </React.Fragment>
             )
@@ -644,7 +654,7 @@ export function EmploymentWizardView() {
             type="button"
             onClick={handleSubmit}
             disabled={!allRequiredDocsUploaded || submitting || submitApplicationMutation.isPending}
-            className="bg-amber-600 hover:bg-amber-700"
+            className="bg-brand hover:bg-brand/90"
           >
             {submitting || submitApplicationMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -658,7 +668,7 @@ export function EmploymentWizardView() {
             type="button"
             onClick={handleNext}
             disabled={!canNext}
-            className="bg-amber-600 hover:bg-amber-700"
+            className="bg-brand hover:bg-brand/90"
           >
             {step === 1 && createAppMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -693,7 +703,7 @@ function PoolSelectionStep({
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
         <p className="text-sm text-muted-foreground">{t('pool.loading')}</p>
       </div>
     )
@@ -701,9 +711,9 @@ function PoolSelectionStep({
 
   if (error) {
     return (
-      <Alert variant="destructive" className="border-rose-200 bg-rose-50 dark:bg-rose-950/30">
-        <AlertCircle className="h-4 w-4 text-rose-600" />
-        <AlertDescription className="text-rose-800 dark:text-rose-300">
+      <Alert variant="destructive" className="border-destructive bg-destructive-soft dark:bg-destructive-soft">
+        <AlertCircle className="h-4 w-4 text-destructive" />
+        <AlertDescription className="text-destructive-soft-foreground dark:text-destructive-soft-foreground">
           {t('pool.load_failed')}: {error.message}
         </AlertDescription>
       </Alert>
@@ -738,7 +748,7 @@ function PoolSelectionStep({
             return (
               <div
                 key={pool.id}
-                className="rounded-lg border border-border/60 bg-muted/20 p-4 transition hover:border-amber-300 hover:bg-amber-50/30 dark:hover:bg-amber-950/20"
+                className="rounded-lg border border-border/60 bg-muted/20 p-4 transition hover:border-warning hover:bg-warning-soft/30 dark:hover:bg-warning-soft950/20"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1">
@@ -756,19 +766,19 @@ function PoolSelectionStep({
                           {t('pool.pooled')}: <span className="font-mono font-semibold tabular-nums text-foreground">{formatNumber(pool.pooled_acreage, 4)}</span>{' '}
                           / {formatNumber(EMPLOYMENT_THRESHOLD, 4)} {t('pool.acres')}
                         </span>
-                        <span className={`font-medium tabular-nums ${met ? 'text-emerald-600' : 'text-amber-600'}`}>{pct.toFixed(1)}%</span>
+                        <span className={`font-medium tabular-nums ${met ? 'text-success' : 'text-warning'}`}>{pct.toFixed(1)}%</span>
                       </div>
                       <Progress
                         value={pct}
                         className="h-2"
-                        indicatorClassName={met ? 'bg-emerald-500' : 'bg-amber-500'}
+                        indicatorClassName={met ? 'bg-success/10' : 'bg-warning-soft0'}
                       />
                     </div>
                   </div>
                   <Button
                     onClick={() => onSelect(pool.id, met)}
                     disabled={!met}
-                    className="bg-amber-600 hover:bg-amber-700 shrink-0"
+                    className="bg-brand hover:bg-brand/90 shrink-0"
                   >
                     {met ? (
                       <>
@@ -817,7 +827,7 @@ function EligibilityStep({
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
         <p className="text-sm text-muted-foreground">{t('elig.loading')}</p>
       </div>
     )
@@ -825,9 +835,9 @@ function EligibilityStep({
 
   if (!pool) {
     return (
-      <Alert variant="destructive" className="border-rose-200 bg-rose-50 dark:bg-rose-950/30">
-        <AlertCircle className="h-4 w-4 text-rose-600" />
-        <AlertDescription className="text-rose-800 dark:text-rose-300">
+      <Alert variant="destructive" className="border-destructive bg-destructive-soft dark:bg-destructive-soft">
+        <AlertCircle className="h-4 w-4 text-destructive" />
+        <AlertDescription className="text-destructive-soft-foreground dark:text-destructive-soft-foreground">
           {t('elig.pool_unavailable')}
         </AlertDescription>
       </Alert>
@@ -871,11 +881,11 @@ function EligibilityStep({
             <Progress
               value={thresholdPct}
               className="h-4"
-              indicatorClassName={thresholdMet ? 'bg-emerald-500' : 'bg-amber-500'}
+              indicatorClassName={thresholdMet ? 'bg-success/10' : 'bg-warning-soft0'}
             />
 
             <div className="flex items-center justify-between text-xs">
-              <span className={thresholdMet ? 'text-emerald-700' : 'text-amber-700'}>
+              <span className={thresholdMet ? 'text-success-soft-foreground' : 'text-brand-foreground-strong'}>
                 {thresholdMet ? (
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -892,22 +902,21 @@ function EligibilityStep({
             </div>
           </div>
 
-          <Alert className="border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-            <ShieldCheck className="h-4 w-4 text-amber-600" />
-            <AlertDescription className="text-amber-800 dark:text-amber-300">
+          <Alert className="border-warning bg-warning-soft dark:bg-warning-soft">
+            <ShieldCheck className="h-4 w-4 text-warning" />
+            <AlertDescription className="text-warning-soft-foreground dark:text-warning-soft-foreground">
               <strong>{t('elig.defense_title')}:</strong> {t('elig.defense_desc')}
             </AlertDescription>
           </Alert>
 
           <div className="flex items-center justify-between">
-            <Button variant="outline" onClick={onBack}>
-              <ArrowLeft className="h-4 w-4" />
+            <BackButton variant="outline" onClick={onBack}>
               {t('elig.back_to_pools')}
-            </Button>
+            </BackButton>
             <Button
               onClick={onStart}
               disabled={!thresholdMet || creating}
-              className="bg-amber-600 hover:bg-amber-700"
+              className="bg-brand hover:bg-brand/90"
             >
               {creating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -947,9 +956,9 @@ function FormVICaptureStep({
       >
         <Form {...form}>
           <div className="space-y-5">
-            <Alert className="border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-              <AlertCircle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-amber-800 dark:text-amber-300">
+            <Alert className="border-warning bg-warning-soft dark:bg-warning-soft">
+              <AlertCircle className="h-4 w-4 text-warning" />
+              <AlertDescription className="text-warning-soft-foreground dark:text-warning-soft-foreground">
                 {t('formvi.mandatory_notice', 'All Form-V bio-data and Form-VI declarations are legally binding under the CBA Act / CIL R&R Policy.')}
               </AlertDescription>
             </Alert>
@@ -1188,7 +1197,7 @@ function FormVICaptureStep({
                     <FormLabel className="text-xs font-medium cursor-pointer">
                       {t('formvi.medical_fitness_title', 'Declaration of Medical Fitness')} *
                     </FormLabel>
-                    <FormDescription className="text-[11px] text-muted-foreground">
+                    <FormDescription className="text-xs text-muted-foreground">
                       {t('formvi.medical_fitness_desc', 'I declare that I am physically and mentally fit to undertake employment in mining / coal operations.')}
                     </FormDescription>
                   </div>
@@ -1201,7 +1210,7 @@ function FormVICaptureStep({
             {/* ─── Form-VI: Statutory Self-Declarations ─── */}
             <div className="space-y-4">
               <h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-amber-600" />
+                <ShieldCheck className="h-4 w-4 text-warning" />
                 {t('formvi.declaration_section_title', 'Form-VI: Statutory Relationship & Exclusivity Undertaking')}
               </h4>
 
@@ -1289,9 +1298,9 @@ function DocumentUploadStep({
         description={t('docs.desc')}
       >
         <div className="space-y-4">
-          <Alert className="border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-            <ShieldCheck className="h-4 w-4 text-amber-600" />
-            <AlertDescription className="text-amber-800 dark:text-amber-300">
+          <Alert className="border-warning bg-warning-soft dark:bg-warning-soft">
+            <ShieldCheck className="h-4 w-4 text-warning" />
+            <AlertDescription className="text-warning-soft-foreground dark:text-warning-soft-foreground">
               {t('docs.validation_notice')}
             </AlertDescription>
           </Alert>
@@ -1305,15 +1314,15 @@ function DocumentUploadStep({
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-sm font-medium">
                     {t(`docs.${doc.key}`, doc.label)}
-                    {doc.required && <span className="ml-1 text-rose-500">*</span>}
+                    {doc.required && <span className="ml-1 text-destructive">*</span>}
                   </span>
                   {(uploadedDocs[doc.key]?.length ?? 0) > 0 ? (
-                    <Badge className="gap-1 border-emerald-300 bg-emerald-50 text-[10px] text-emerald-700 hover:bg-emerald-50">
+                    <Badge className="gap-1 border-success bg-success-soft text-xs text-success-soft-foreground hover:bg-success-soft">
                       <CheckCircle2 className="h-2.5 w-2.5" />
                       {t('docs.uploaded')}
                     </Badge>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                    <Badge variant="outline" className="text-xs text-muted-foreground">
                       {t('docs.pending')}
                     </Badge>
                   )}
@@ -1331,9 +1340,9 @@ function DocumentUploadStep({
           </div>
 
           {hasFemaleException && (
-            <Alert className="border-sky-200 bg-sky-50 dark:bg-sky-950/30">
-              <AlertCircle className="h-4 w-4 text-sky-600" />
-              <AlertDescription className="text-sky-800 dark:text-sky-300">
+            <Alert className="border-info bg-info-soft dark:bg-info-soft">
+              <AlertCircle className="h-4 w-4 text-info" />
+              <AlertDescription className="text-info-soft-foreground dark:text-info-soft-foreground">
                 <strong>{t('docs.conditional_title')}:</strong> {t('docs.conditional_desc')}
               </AlertDescription>
             </Alert>
@@ -1367,7 +1376,7 @@ function StatusTrackerStep({
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand" />
         <p className="text-sm text-muted-foreground">{t('status.loading')}</p>
       </div>
     )
@@ -1417,7 +1426,7 @@ function StatusTrackerStep({
             </div>
             {application.submitted_at && (
               <div className="text-right">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('status.submitted_on')}</p>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t('status.submitted_on')}</p>
                 <p className="text-sm font-medium tabular-nums">
                   {new Date(application.submitted_at).toLocaleDateString('en-IN', {
                     day: '2-digit',
@@ -1431,29 +1440,29 @@ function StatusTrackerStep({
 
           {/* Countdown widget for Transparency Window */}
           {countdown && application.state === 'TransparencyWindow' && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:bg-amber-950/30">
+            <div className="rounded-lg border border-warning bg-warning-soft p-4 dark:bg-warning-soft/30">
               <div className="flex items-center gap-2 mb-3">
-                <Clock className="h-4 w-4 text-amber-600" />
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                <Clock className="h-4 w-4 text-warning" />
+                <p className="text-sm font-semibold text-warning-soft-foreground dark:text-warning-soft-foreground">
                   {t('status.countdown_title')}
                 </p>
               </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                 {[
                   { value: countdown.d, label: t('status.unit_days') },
                   { value: countdown.h, label: t('status.unit_hours') },
                   { value: countdown.m, label: t('status.unit_minutes') },
                   { value: countdown.s, label: t('status.unit_seconds') },
                 ].map((unit) => (
-                  <div key={unit.label} className="rounded-md border border-amber-200 bg-white px-2 py-2 dark:border-amber-800 dark:bg-amber-950/50">
-                    <p className="text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                  <div key={unit.label} className="rounded-md border border-warning bg-card px-2 py-2 dark:border-warning dark:bg-warning-soft/50">
+                    <p className="text-2xl font-bold tabular-nums text-warning-soft-foreground dark:text-warning-soft-foreground">
                       {String(unit.value).padStart(2, '0')}
                     </p>
-                    <p className="text-[10px] uppercase tracking-wide text-amber-600/70">{unit.label}</p>
+                    <p className="text-xs uppercase tracking-wide text-warning/70">{unit.label}</p>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-amber-700/70">
+              <p className="mt-2 text-xs text-brand-foreground-strong/70">
                 {t('status.window_ends')}:{' '}
                 {application.transparency_window_ends_at
                   ? new Date(application.transparency_window_ends_at).toLocaleDateString('en-IN', {
@@ -1482,8 +1491,8 @@ function StatusTrackerStep({
                       variant="outline"
                       className={
                         v
-                          ? 'border-amber-300 bg-amber-100 text-amber-700'
-                          : 'border-slate-200 bg-slate-50 text-slate-600'
+                          ? 'border-warning bg-warning-soft text-warning-soft-foreground'
+                          : 'border-border bg-muted text-muted-foreground'
                       }
                     >
                       {k}: {v ? t('status.triggered') : t('status.na')}
@@ -1514,7 +1523,7 @@ function Field({
     <div className="space-y-1">
       <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
     </div>
   )
 }
@@ -1522,7 +1531,7 @@ function Field({
 function InfoTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/60 bg-muted/30 p-2.5">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-medium">{value}</p>
     </div>
   )

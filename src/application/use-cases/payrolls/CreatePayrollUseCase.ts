@@ -19,6 +19,10 @@ export class CreatePayrollUseCase implements IUseCase<CreatePayrollInput, Payrol
       const project = await this.repo.findProjectById(input.project_id);
       if (!project) return Fail('Project not found');
 
+      if (!project.lockedAt && !project.locked_at) {
+        return Fail('Project baseline is not locked. Only baseline-locked projects can initiate a compensation payroll batch.');
+      }
+
       const id = crypto.randomUUID();
       const code = `PAYROLL-${input.project_id}-${Date.now().toString().slice(-6)}`;
 

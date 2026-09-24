@@ -85,7 +85,7 @@ export function ProjectPropertiesCard({ project }: { project: any }) {
           </h4>
           <div className="flex flex-wrap gap-1 border-b pb-3">
             {mouzaNames.length > 0 ? mouzaNames.map((mz: string, i: number) => (
-              <Badge key={i} variant="secondary" className="text-[10px] font-normal">{mz}</Badge>
+              <Badge key={i} variant="secondary" className="text-xs font-normal">{mz}</Badge>
             )) : <span className="text-xs text-muted-foreground italic">No mouzas mapped.</span>}
           </div>
         </div>
@@ -104,7 +104,7 @@ export function ProjectPropertiesCard({ project }: { project: any }) {
               <div className="space-y-3">
                 {landTypes.map((lt, i) => (
                   <div key={i} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs ">
                       <span className="text-muted-foreground">{lt.label}</span>
                       <span className="tabular-nums font-medium">{formatNumber(lt.val, 4)} ac</span>
                     </div>
@@ -122,11 +122,11 @@ export function ProjectPropertiesCard({ project }: { project: any }) {
               <div className="space-y-3">
                 {landUses.map((lu, i) => (
                   <div key={i} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs ">
                       <span className="text-muted-foreground">{lu.label}</span>
                       <span className="tabular-nums font-medium">{formatNumber(lu.val, 4)} ac</span>
                     </div>
-                    <Progress value={(lu.val / totalLandLimit) * 100} className="h-1.5 bg-muted indicator-emerald-500" indicatorClassName="bg-amber-500" />
+                    <Progress value={(lu.val / totalLandLimit) * 100} className="h-1.5 bg-muted indicator-emerald-500" indicatorClassName="bg-warning-soft0" />
                   </div>
                 ))}
               </div>

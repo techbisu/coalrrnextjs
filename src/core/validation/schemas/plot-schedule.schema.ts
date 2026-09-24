@@ -84,9 +84,9 @@ export const PlotScheduleSchema = z.object({
     val => (val === '' || val === undefined || val === null ? 0 : Number(val)),
     z.number().min(0, 'Total Area to Acquire cannot be negative.').max(99999999.9999).default(0).optional()
   ),
-  ecl_acquired_area: z.preprocess(
+  previously_purchased_area: z.preprocess(
     val => (val === '' || val === undefined || val === null ? 0 : Number(val)),
-    z.number().min(0, 'ECL Acquired Area cannot be negative.').max(99999999.9999).default(0).optional()
+    z.number().min(0, 'Prior purchased area cannot be negative.').max(99999999.9999).default(0).optional()
   ),
   acq_status: z.string().default('PROPOSED'),
   entry_by: z.string(),
@@ -100,10 +100,19 @@ export const PlotScheduleSchema = z.object({
   land_types: z.array(LandTypeSchema).min(1, 'At least one Land Type must be specified.')
 }).superRefine((data, ctx) => {
   // Available to Acquire is the max area for sum of primary land types
-  const availableToAcquire = Math.max(0, data.total_ror_area - (data.ecl_acquired_area || 0));
+  const pArea = data.previously_purchased_area || 0;
+  if (pArea > data.total_ror_area) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Prior purchased area (${pArea.toFixed(4)} ac) cannot exceed Total ROR Area (${data.total_ror_area.toFixed(4)} ac).`,
+      path: ['previously_purchased_area']
+    });
+  }
+
+  const availableToAcquire = Math.max(0, data.total_ror_area - pArea);
   const totalLandTypeArea = data.land_types.reduce((sum, lt) => sum + (lt.area || 0), 0);
   
-  if (totalLandTypeArea - availableToAcquire > 0.00001) {
+  if (totalLandTypeArea - availableToAcquire > 0.0001) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: `Sum of Primary Land Type Areas (${totalLandTypeArea.toFixed(4)} ac) cannot exceed Available to Acquire (${availableToAcquire.toFixed(4)} ac).`,
@@ -114,4 +123,16 @@ export const PlotScheduleSchema = z.object({
 
 export const AddPlotsSchema = z.object({
   plots: z.array(PlotScheduleSchema).min(1, 'At least one valid plot is required.')
+});
+
+export const PriorPurchaseTaggingSchema = z.object({
+  previously_purchased_area: z.preprocess(
+    parseNumber,
+    z.number({ message: 'Prior purchased area is required.' })
+      .min(0, 'Purchased area cannot be negative.')
+      .max(99999999.9999, 'Value exceeds limit.')
+      .refine(val => /^\d+(\.\d{1,4})?$/.test(val.toString()), 'Maximum 4 decimal places allowed.')
+  ),
+  source_mine: z.string().max(50).optional(),
+  remarks: z.string().max(500).optional()
 });

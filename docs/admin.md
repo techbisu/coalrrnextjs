@@ -24,7 +24,24 @@ The module is designed using Clean Architecture principles, completely decouplin
 - `src/modules/admin/roles/application/use-cases/*`: All use cases for Roles/Permissions lifecycle.
 - `src/modules/admin/roles/presentation/actions.ts`: Presentation layer server actions for roles.
 - `src/modules/admin/users/presentation/actions.ts`: Presentation layer server actions for users.
+- [`src/app/api/users/[id]/route.ts`](file:///d:/coalrrnextjs/src/app/api/users/[id]/route.ts): API route for retrieving user details with roles and organizational scopes.
 - [`src/infrastructure/di/modules/admin.di.ts`](file:///d:/coalrrnextjs/src/infrastructure/di/modules/admin.di.ts): Dependency Injection container registration for the Admin module.
+- [`tests/unit/users/user-route.test.ts`](file:///d:/coalrrnextjs/tests/unit/users/user-route.test.ts): Unit test suite verifying `/api/users/[id]` route resolution.
+
+## API Endpoints
+
+| Method | Route | Permission | Description |
+|---|---|---|---|
+| `GET` | `/api/users/[id]` | `user.view` | Retrieves user profile, assigned roles, and organizational scopes (area/mine) |
+
+### User Lookup Resolution (`/api/users/[id]`)
+- **Primary Key Alignment**: The underlying Prisma model and Postgres table define `user_id` (`Int`) as the primary key of `public.user`.
+- **Numeric vs String Parameter Resolution**:
+  - If `id` is numeric, the route queries `where: { user_id: numId }`. (Fix: avoids invalid Prisma queries attempting to filter by `id`).
+  - If `id` is a string, it falls back to matching by email or name: `where: { OR: [{ email: id }, { name: id }] }`.
+- **Relational Scope Hydration**: The endpoint hydrates active roles from `public.model_has_role` and organizational assignments from `public.user_org_scope` (joining `area.area_en` and `mine.mine_en`).
+- **Response Format**: Formats output with normalized `id: user.user_id`, `role_name`, `area_name`, and `mine_name`.
+- **Security**: Strictly guarded by `authorizeApi('user.view')`.
 
 ## Packages Used
 - `@prisma/client`: Only inside the infrastructure/persistence layer for executing DB queries.

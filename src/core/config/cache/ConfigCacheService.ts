@@ -26,6 +26,17 @@ export class ConfigCacheService {
   private static readonly TTL_MS = 300_000 // 5 Minutes TTL
 
   /**
+   * Mode-prefix rules for the LAND_SCHEDULE machine family (mirrors the
+   * acquisition-mode filters in GetChecklistStatusUseCase): which
+   * process_step_group.group_code prefixes belong to each machine.
+   */
+  private static readonly LAND_SCHEDULE_MODE_PREFIXES: Record<string, string[]> = {
+    LAND_SCHEDULE_CBA: ['CBA_', 'Section'],
+    LAND_SCHEDULE_DP: ['DP_'],
+    LAND_SCHEDULE_RFCTLARR: ['RFCTLARR_'],
+  }
+
+  /**
    * Safe getter for Redis client in production environment
    */
   private static getRedis(): Redis | null {
@@ -58,8 +69,8 @@ export class ConfigCacheService {
   /**
    * Retrieve all checklist rule ids (chk_id) across modules, cached.
    * Used by PrismaChecklistRepository to constrain submission reads to FK-valid
-   * requirement_ids, so corrupt/non-UUID rows can never break Prisma hydration
-   * (see db/migrations/M36_checklist_submission_uuid_fix.sql).
+   * chk_ids (previously requirement_id), so corrupt/non-UUID rows can never break Prisma hydration
+   * (see db/migrations/M36_checklist_submission_uuid_fix.sql and M52_fk_name_identity_alignment.sql).
    */
   static async getAllChecklistRuleIds(): Promise<string[]> {
     const cacheKey = `config:checklist_rule_ids`
@@ -104,8 +115,21 @@ export class ConfigCacheService {
         orderBy: { display_order: 'asc' },
       })
 
-      // Fallback: if mode-specific code returns no rows, try base code.
-      // Strip only a trailing mode suffix (LAND_SCHEDULE_6 → LAND_SCHEDULE);
+      // Fallback A: mode-specific LAND_SCHEDULE machines (LAND_SCHEDULE_DP /
+      // _CBA / _RFCTLARR) are seeded as prefixed groups inside the single
+      // LAND_SCHEDULE process (M32 seed), not as their own process_code —
+      // read the base process and slice to the requested machine's prefix.
+      const modePrefixes = ConfigCacheService.LAND_SCHEDULE_MODE_PREFIXES[workflowCode]
+      if (groups.length === 0 && modePrefixes) {
+        const mixed = await db.process_step_group.findMany({
+          where: { process_code: 'LAND_SCHEDULE', is_active: true },
+          orderBy: { display_order: 'asc' },
+        })
+        const sliced = mixed.filter((g) => modePrefixes.some((p) => g.group_code.startsWith(p)))
+        if (sliced.length > 0) groups = sliced
+      }
+
+      // Fallback B: numeric mode suffix (LAND_SCHEDULE_6 → LAND_SCHEDULE);
       // substring-to-first-underscore would wrongly yield 'LAND'.
       if (groups.length === 0 && /_\d+$/.test(workflowCode)) {
         const baseCode = workflowCode.replace(/_\d+$/, '')

@@ -140,11 +140,11 @@ export function AddPlotDialog({
                     type="button"
                     onClick={() => setTag(t)}
                     className={`rounded-md border px-3 py-2 text-left transition ${
-                      selected ? meta.color + ' ring-2 ring-offset-1 ring-amber-300' : 'border-border bg-card hover:border-amber-300'
+                      selected ? meta.color + ' ring-2 ring-offset-1 ring-brand-ring' : 'border-border bg-card hover:border-warning'
                     }`}
                   >
                     <div className="font-mono text-xs font-bold">Annexure {meta.label}</div>
-                    <div className="text-[10px] opacity-80">{meta.desc}</div>
+                    <div className="text-xs opacity-80">{meta.desc}</div>
                   </button>
                 )
               })}
@@ -157,7 +157,7 @@ export function AddPlotDialog({
           <Button
             onClick={() => add.mutate()}
             disabled={!plot_id || add.isPending}
-            className="bg-emerald-600 hover:bg-emerald-700"
+            className="bg-brand hover:bg-brand/90"
           >
             {add.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Add Plot

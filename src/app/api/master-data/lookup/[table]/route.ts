@@ -22,7 +22,8 @@ export async function GET(
     const { table } = await params
     const { searchParams } = new URL(req.url)
 
-    const config = MASTER_REGISTRY[table]
+    const normalizedTable = table === 'projects' ? 'project' : table
+    const config = MASTER_REGISTRY[normalizedTable]
     if (!config) {
       return NextResponse.json({ options: [] })
     }
@@ -49,6 +50,11 @@ export async function GET(
       // Active-only filter
       if (searchParams.get('activeOnly') === 'true' && config.columns.some(c => c.key === 'is_active')) {
         filters.is_active = true
+      }
+
+      // Locked-only filter (e.g. baseline-locked projects)
+      if (searchParams.get('lockedOnly') === 'true' && config.columns.some(c => c.key === 'lockedAt' || c.key === 'locked_at')) {
+        filters.lockedAt = { not: null }
       }
 
       // Cascade dependency filters (e.g. district_lgd=704 → filter blocks by district)

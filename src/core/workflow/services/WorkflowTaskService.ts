@@ -40,7 +40,7 @@ export class WorkflowTaskService {
   async completeTask(taskId: string, userId: number): Promise<Result<any>> {
     try {
       const updated = await db.workflow_task.update({
-        where: { id: taskId },
+        where: { workflow_task_id: taskId },
         data: {
           status: 'COMPLETED',
           completed_at: new Date(),

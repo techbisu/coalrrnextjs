@@ -120,7 +120,7 @@ export class AssignmentService {
         let resolvedAreaName = userAreaCd ? areaMap.get(userAreaCd) || userAreaCd : null
 
         return {
-          userId: u.id,
+          userId: u.user_id,
           name: u.name,
           email: u.email,
           mobile: u.mobile,

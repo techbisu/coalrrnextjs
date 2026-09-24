@@ -27,7 +27,7 @@ export function MasterDataView({ config, initialData }: { config: MasterDataClie
         const val = r[col.key]
         if (col.type === 'boolean') {
           return (
-            <span className={val ? 'text-emerald-600 font-medium' : 'text-rose-500 font-medium'}>
+            <span className={val ? 'text-success font-medium' : 'text-destructive font-medium'}>
               {val ? 'Yes' : 'No'}
             </span>
           )

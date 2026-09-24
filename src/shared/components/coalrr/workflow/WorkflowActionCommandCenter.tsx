@@ -246,7 +246,7 @@ export function WorkflowActionCommandCenter({
                 {isReturn ? 'Return Back Action' : 'Forward / Advance Action'}
               </Badge>
               {transition.routingType && (
-                <Badge variant="outline" className="text-[10px] text-muted-foreground uppercase font-mono">
+                <Badge variant="outline" className="text-xs text-muted-foreground uppercase font-mono">
                   {transition.routingType}
                 </Badge>
               )}
@@ -265,12 +265,12 @@ export function WorkflowActionCommandCenter({
           <div className="space-y-4 py-4">
             {/* Blocking Reasons Alert Banner */}
             {!canExecute && blockingReasons.length > 0 && (
-              <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200 border border-rose-200 dark:border-rose-900 space-y-1">
-                <div className="flex items-center gap-2 font-semibold text-rose-900 dark:text-rose-100">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
+              <div className="rounded-lg bg-destructive-soft p-3 text-xs text-destructive-soft-foreground800 dark:bg-destructive-soft/40 dark:text-destructive-soft-foreground200 border border-destructive dark:border-destructive space-y-1">
+                <div className="flex items-center gap-2 font-semibold text-destructive-soft-foreground900 dark:text-destructive-soft-foreground100">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-destructive" />
                   <span>Workflow Transition Blocked by Prerequisites</span>
                 </div>
-                <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                <ul className="list-disc pl-5 space-y-0.5 text-xs ">
                   {blockingReasons.map((b, i) => (
                     <li key={i}>{b.label}</li>
                   ))}
@@ -280,7 +280,7 @@ export function WorkflowActionCommandCenter({
 
             {/* Error Message */}
             {error && (
-              <div className="flex items-center gap-2 rounded-md bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200 border border-amber-200 dark:border-amber-900">
+              <div className="flex items-center gap-2 rounded-md bg-warning-soft p-3 text-xs text-warning dark:bg-warning-soft/40 dark:text-warning-soft-foreground border border-warning dark:border-warning">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -288,23 +288,23 @@ export function WorkflowActionCommandCenter({
 
             {/* From → To User Banner */}
             {fromUser && (
-              <div className="rounded-lg bg-sky-50 border border-sky-200 dark:bg-sky-950/30 dark:border-sky-900 p-3 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-sky-900 dark:text-sky-200">
-                  <Send className="h-3.5 w-3.5 text-sky-600" />
+              <div className="rounded-lg bg-info-soft border border-info dark:bg-info-soft/30 dark:border-info p-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-info dark:text-info">
+                  <Send className="h-3.5 w-3.5 text-info" />
                   <span>Forwarding from you</span>
                 </div>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 rounded-md px-2.5 py-1.5 border border-sky-200 dark:border-sky-800">
+                <div className="flex items-center gap-2 text-xs ">
+                  <div className="flex items-center gap-1.5 bg-white dark:bg-muted rounded-md px-2.5 py-1.5 border border-info dark:border-info">
                     <span className="font-semibold text-foreground">{fromUser.name}</span>
                     <span className="text-muted-foreground">({fromUser.role?.replace(/_/g, ' ') || 'User'})</span>
-                    <Badge variant="secondary" className="text-[9px] ml-1">{fromUser.completedCount} done</Badge>
+                    <Badge variant="secondary" className="text-xs ml-1">{fromUser.completedCount} done</Badge>
                   </div>
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                  <div className="flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-md px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-800">
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-info shrink-0" />
+                  <div className="flex items-center gap-1.5 bg-success-soft dark:bg-success-soft/30 rounded-md px-2.5 py-1.5 border border-success dark:border-success">
                     {suggestedRecipient ? (
                       <>
-                        <span className="font-semibold text-emerald-800 dark:text-emerald-200">{suggestedRecipient.role?.replace(/_/g, ' ') || 'Next User'}</span>
-                        <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-300">{suggestedRecipient.count} task{suggestedRecipient.count !== 1 ? 's' : ''}</Badge>
+                        <span className="font-semibold text-success-soft-foreground dark:text-success-soft-foreground">{suggestedRecipient.role?.replace(/_/g, ' ') || 'Next User'}</span>
+                        <Badge variant="outline" className="text-xs text-success border-success">{suggestedRecipient.count} task{suggestedRecipient.count !== 1 ? 's' : ''}</Badge>
                       </>
                     ) : (
                       <span className="text-muted-foreground italic">Select recipient below</span>
@@ -312,7 +312,7 @@ export function WorkflowActionCommandCenter({
                   </div>
                 </div>
                 {suggestedRecipient?.reason && (
-                  <p className="text-[10px] text-sky-700 dark:text-sky-300 italic">
+                  <p className="text-xs text-info-soft-foreground dark:text-info-soft-foreground italic">
                     Suggested: {suggestedRecipient.reason}
                   </p>
                 )}
@@ -321,23 +321,23 @@ export function WorkflowActionCommandCenter({
 
             {/* Scope-Aware Cascading Destination Selector */}
             {isRecipientRequired && (
-              <div className="space-y-3 p-3 rounded-lg bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-800">
-                <Label className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <div className="space-y-3 p-3 rounded-lg bg-muted border border-border dark:bg-muted dark:border-border">
+                <Label className="text-xs font-semibold text-foreground dark:text-foreground flex items-center gap-1.5">
                   <Building2 className="h-4 w-4 text-primary" />
-                  Target Recipient Destination <span className="text-rose-500">*</span>
+                  Target Recipient Destination <span className="text-destructive">*</span>
                 </Label>
 
                 {isIntraStage ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label className="text-[11px] text-muted-foreground block mb-1">Target Official Role</Label>
+                      <Label className="text-xs text-muted-foreground block mb-1">Target Official Role</Label>
                       <select
                         value={targetRole || ''}
                         onChange={(e) => {
                           setTargetRole(e.target.value || undefined)
                           setTargetUserId(undefined)
                         }}
-                        className="w-full h-9 rounded-md border border-input bg-white dark:bg-slate-950 px-3 py-1 text-xs shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="w-full h-9 rounded-md border border-input bg-card px-3 py-1 text-xs shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
                         <option value="">{suggestedRole ? "Pre-selected: " + suggestedRole.replace(/_/g, " ") : "Select Target Role..."}</option>
                         {(waitingTasks || []).filter(w => w.classification === "WAITING_ON_ASSIGNEE").map((w) => (
@@ -364,14 +364,14 @@ export function WorkflowActionCommandCenter({
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-muted-foreground block mb-1">Assigned Official / User</Label>
+                      <Label className="text-xs text-muted-foreground block mb-1">Assigned Official / User</Label>
                       <UserSelect
                         roleFilter={targetRole}
                         ignoreScope={true}
                         value={targetUserId}
                         onChange={(val) => setTargetUserId(typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : undefined))}
                         placeholder="Select Target Official / User..."
-                        className="bg-white dark:bg-slate-950 text-xs"
+                        className="bg-card text-xs"
                       />
                     </div>
                   </div>
@@ -380,13 +380,13 @@ export function WorkflowActionCommandCenter({
                     {transition.recipient?.selectionType === 'USER' ? (
                       /* MACRO-PHASE FORWARDING: Show user picker only (skip area/mine selects) */
                       <div>
-                        <Label className="text-[11px] text-muted-foreground block mb-1">Assign To (Next Stage)</Label>
+                        <Label className="text-xs text-muted-foreground block mb-1">Assign To (Next Stage)</Label>
                         <UserSelect
                           ignoreScope={true}
                           value={targetUserId}
                           onChange={(val) => setTargetUserId(typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : undefined))}
                           placeholder="Select the official who should handle the next stage..."
-                          className="bg-white dark:bg-slate-950 text-xs"
+                          className="bg-card text-xs"
                         />
                       </div>
                     ) : (
@@ -394,24 +394,24 @@ export function WorkflowActionCommandCenter({
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div>
-                            <Label className="text-[11px] text-muted-foreground block mb-1">Area Office</Label>
+                            <Label className="text-xs text-muted-foreground block mb-1">Area Office</Label>
                             <AreaSelect
                               value={areaCd}
                               onChange={handleAreaChange}
                               placeholder="Select Target Area..."
-                              className="bg-white dark:bg-slate-950 text-xs"
+                              className="bg-card text-xs"
                             />
                           </div>
 
                           <div>
-                            <Label className="text-[11px] text-muted-foreground block mb-1">Mine / Colliery Office</Label>
+                            <Label className="text-xs text-muted-foreground block mb-1">Mine / Colliery Office</Label>
                             <MineSelect
                               areaCd={areaCd}
                               value={targetMines.length === 1 ? targetMines[0] : targetMines}
                               onChange={handleMineChange}
                               disabled={!areaCd}
                               placeholder={transition.routingType === 'MULTI_TARGET' ? "Select Target Mines..." : "Select Target Mine..."}
-                              className="bg-white dark:bg-slate-950 text-xs"
+                              className="bg-card text-xs"
                               isMulti={transition.routingType === 'MULTI_TARGET'}
                             />
                           </div>
@@ -426,7 +426,7 @@ export function WorkflowActionCommandCenter({
             {/* Justification & Review Remarks */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium flex items-center gap-1">
-                Justification / Review Remarks {isReturn && <span className="text-rose-500">*</span>}
+                Justification / Review Remarks {isReturn && <span className="text-destructive">*</span>}
               </Label>
               <Textarea
                 value={comments}
@@ -445,7 +445,7 @@ export function WorkflowActionCommandCenter({
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
                   <Upload className="h-3.5 w-3.5 text-muted-foreground" />
-                  Supporting Document {transition.supportingDocument?.required ? <span className="text-rose-500">*</span> : '(Optional)'}
+                  Supporting Document {transition.supportingDocument?.required ? <span className="text-destructive">*</span> : '(Optional)'}
                 </Label>
                 <div className="relative rounded-md border border-dashed border-border bg-muted/20 p-3 text-center transition-colors hover:bg-muted/40">
                   <input
@@ -460,7 +460,7 @@ export function WorkflowActionCommandCenter({
                         <FileText className="h-4 w-4 text-primary" />
                         {file.name}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         ({(file.size / 1024 / 1024).toFixed(2)} MB)
                       </span>
                     </div>
@@ -492,7 +492,7 @@ export function WorkflowActionCommandCenter({
               variant={isReturn ? 'destructive' : 'default'}
               disabled={isSubmitting || !canExecute}
               className={`gap-1.5 text-xs font-medium ${
-                isReturn ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                isReturn ? 'bg-brand hover:bg-brand/90' : 'bg-brand hover:bg-brand/90'
               } text-white`}
             >
               {isSubmitting ? (

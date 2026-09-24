@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
           proj_cd: id,
           overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
         },
-        acq_status: { not: 'CANCELLED' }
+        acq_status: { notIn: ['CANCELLED', 'DROPPED'] }
       },
       _sum: { to_be_acquired_area: true }
     })

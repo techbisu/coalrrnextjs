@@ -4,6 +4,7 @@ import { ok, badRequest, serverError } from '@/app/api/_lib';
 import { normalizeModuleCode, MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config';
 import { z } from 'zod';
 import { EventBus } from '@/core/notifications/EventBus';
+import { isPrivileged } from '@/core/authorization/privilege';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
@@ -94,11 +95,11 @@ export async function POST(req: NextRequest) {
                 assigned_role: target_role || undefined,
                 task_type: 'SIGNATURE'
               },
-              select: { id: true }
+              select: { workflow_task_id: true }
             });
             
             if (existingTask) {
-              console.warn(`[WorkflowTransition] Skipping duplicate task: role=${target_role}, phase=${instance.current_phase}, existingTaskId=${existingTask.id}`);
+              console.warn(`[WorkflowTransition] Skipping duplicate task: role=${target_role}, phase=${instance.current_phase}, existingTaskId=${existingTask.workflow_task_id}`);
               continue;
             }
             
@@ -237,9 +238,11 @@ export async function POST(req: NextRequest) {
        const reqRoles: string[] = Array.isArray(transition.required_roles) ? transition.required_roles : [];
        if (reqRoles.length > 0) {
          const userRolesList = [userRole.toLowerCase(), ...(auth.user.roles || []).map((r: string) => r.toLowerCase())];
-         const isAuthorized = reqRoles.some(
-           (r) => userRolesList.includes(r.toLowerCase()) || userRolesList.includes('admin')
-         );
+         // required_role is ROUTING (A8): exact role.name match, plus a
+         // VISIBLE privileged override — the task still shows its real assignee.
+         const isAuthorized =
+           isPrivileged(auth.user) ||
+           reqRoles.some((r) => userRolesList.includes(r.toLowerCase()));
          if (!isAuthorized) {
            return badRequest(
              `Transition to '${nextState}' requires one of the following roles: [${reqRoles.join(', ')}]. Current role: '${userRole}'.`

@@ -191,13 +191,13 @@ export function UserAccessDialog({
             <TabsTrigger value="roles" className="gap-2">
               <ShieldCheck className="h-4 w-4" /> Roles
               {selectedRoles.size > 0 && (
-                <Badge variant="secondary" className="h-4 px-1 text-[10px]">{selectedRoles.size}</Badge>
+                <Badge variant="secondary" className="h-4 px-1 text-xs ">{selectedRoles.size}</Badge>
               )}
             </TabsTrigger>
             <TabsTrigger value="permissions" className="gap-2">
               <KeyRound className="h-4 w-4" /> Direct Permissions
               {selectedPerms.size > 0 && (
-                <Badge variant="secondary" className="h-4 px-1 text-[10px]">{selectedPerms.size}</Badge>
+                <Badge variant="secondary" className="h-4 px-1 text-xs ">{selectedPerms.size}</Badge>
               )}
             </TabsTrigger>
           </TabsList>
@@ -221,7 +221,7 @@ export function UserAccessDialog({
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-semibold">{role.display_name || role.name}</p>
                         {role.is_system && (
-                          <Badge variant="outline" className="text-[9px] h-4 px-1">System</Badge>
+                          <Badge variant="outline" className="text-xs h-4 px-1">System</Badge>
                         )}
                       </div>
                       <p className="text-xs font-mono text-muted-foreground">{role.name}</p>
@@ -254,7 +254,7 @@ export function UserAccessDialog({
                         className={cn(!allChecked && someChecked && 'opacity-60')}
                       />
                       <span className="text-sm font-semibold">{module}</span>
-                      <Badge variant="outline" className="ml-auto text-[10px] h-5">
+                      <Badge variant="outline" className="ml-auto text-xs h-5">
                         {perms.filter(p => selectedPerms.has(p.id)).length}/{perms.length}
                       </Badge>
                     </div>

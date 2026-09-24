@@ -28,7 +28,7 @@ export async function generateAndSendOTP(
   // 3. Save to database
   const session = await db.otp_session.create({
     data: {
-      user: userId ? { connect: { id: userId } } : undefined,
+      user: userId ? { connect: { user_id: userId } } : undefined,
       contact_value: contactValue,
       purpose,
       otp_hash,

@@ -97,18 +97,25 @@ export function DataTable<T>({
   }, [filtered, sort, columns])
 
   const totalPages = serverSide ? Math.max(1, Math.ceil(totalRecords / pageSize)) : Math.max(1, Math.ceil(sorted.length / pageSize))
+  // Search/pageSize changes reset pagination using React's documented
+  // "adjusting state during render" pattern: if the stored trigger no longer
+  // matches the current one, reset the page state immediately (before commit)
+  // instead of via setState-in-effect.
+  const [prevResetTrigger, setPrevResetTrigger] = React.useState<string | null>(null)
+  const resetTrigger = serverSide ? null : `${query}\u0000${pageSize}`
+  if (!serverSide && resetTrigger !== prevResetTrigger) {
+    setPrevResetTrigger(resetTrigger)
+    if (page !== 1) setPage(1)
+  }
   const safePage = serverSide ? currentPage : Math.min(page, totalPages)
   const paged = React.useMemo(
     () => serverSide ? sorted : sorted.slice((safePage - 1) * pageSize, safePage * pageSize),
     [sorted, safePage, pageSize, serverSide],
   )
 
-  React.useEffect(() => { 
-    if (!serverSide) setPage(1) 
-  }, [query, pageSize, serverSide])
-
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value)
+    setPage(1)
     if (onSearchChange) {
       onSearchChange(e.target.value)
     }
@@ -120,6 +127,11 @@ export function DataTable<T>({
     } else {
       setPage(newPage)
     }
+  }
+
+  const handlePageSizeChange = (n: number) => {
+    setPageSize(n)
+    setPage(1)
   }
 
   const toggleSort = (key: string) => {
@@ -136,11 +148,12 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center gap-3">
           {searchable && (
             <div className="relative max-w-xs flex-1 min-w-[200px]">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 value={query}
                 onChange={handleSearchChange}
                 placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
                 className="pl-9 h-9"
               />
             </div>
@@ -183,7 +196,7 @@ export function DataTable<T>({
                     >
                       {c.header}
                       {sort?.key === c.key ? (
-                        <ChevronsUpDown className="h-3 w-3 text-amber-600" />
+                        <ChevronsUpDown className="h-3 w-3 text-warning" />
                       ) : (
                         <ArrowUpDown className="h-3 w-3 opacity-40" />
                       )}
@@ -223,7 +236,7 @@ export function DataTable<T>({
                   className={cn(
                     'transition-colors',
                     idx % 2 === 1 && 'bg-muted/20',
-                    onRowClick && 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30',
+                    onRowClick && 'cursor-pointer hover:bg-warning-soft dark:hover:bg-warning-soft950/30',
                   )}
                 >
                   {columns.map((c) => (
@@ -249,11 +262,13 @@ export function DataTable<T>({
       {!loading && (serverSide ? totalRecords > 0 : sorted.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <span>Rows per page</span>
+            <label htmlFor="datatable-page-size" className="sr-only">Rows per page</label>
+            <span aria-hidden>Rows per page</span>
             <select
+              id="datatable-page-size"
               value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className="h-7 rounded border border-border bg-background px-1.5 text-xs"
+              onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+              className="h-9 rounded border border-border bg-background px-1.5 text-xs"
             >
               {[5, 10, 25, 50].map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -268,18 +283,20 @@ export function DataTable<T>({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 w-7 p-0"
+                className="h-9 w-9 p-0"
                 onClick={() => handlePageChange(Math.max(1, safePage - 1))}
                 disabled={safePage <= 1}
+                aria-label="Previous page"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 w-7 p-0"
+                className="h-9 w-9 p-0"
                 onClick={() => handlePageChange(Math.min(totalPages, safePage + 1))}
                 disabled={safePage >= totalPages}
+                aria-label="Next page"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </Button>

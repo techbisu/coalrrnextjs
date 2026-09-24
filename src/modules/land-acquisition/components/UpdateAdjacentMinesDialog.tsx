@@ -174,14 +174,14 @@ export function UpdateAdjacentMinesDialog({
                   return (
                     <div
                       key={mineCd}
-                      className="flex items-center gap-1.5 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-xs px-2.5 py-1 rounded-md"
+                      className="flex items-center gap-1.5 bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border border-success dark:border-success text-xs px-2.5 py-1 rounded-md"
                     >
-                      <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <MapPin className="h-3.5 w-3.5 text-success shrink-0" />
                       <span>{displayName}</span>
                       <button
                         type="button"
                         onClick={() => removeMine(mineCd)}
-                        className="ml-1 text-emerald-600 hover:text-emerald-900 dark:hover:text-emerald-100"
+                        className="ml-1 text-success hover:text-success-soft-foreground900 dark:hover:text-success-soft-foreground100"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -197,7 +197,7 @@ export function UpdateAdjacentMinesDialog({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={loading} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={handleSave} disabled={loading} className="bg-brand hover:bg-brand/90">
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Changes
           </Button>

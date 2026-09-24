@@ -5,6 +5,7 @@ import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { db } from '@/lib/db';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { withRequestContext } from '@/app/api/_server';
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
 export async function POST(
   request: NextRequest,
@@ -17,6 +18,36 @@ export async function POST(
 
   try {
     const paramsData = await params;
+    const proposalId = paramsData.id;
+
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      include: { area: { select: { state_lgd: true } } }
+    });
+
+    if (!proposal) {
+      return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
+    }
+
+    const flag = await db.entity_flag.findUnique({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flag_code: 'plots_locked',
+        }
+      }
+    }).catch(() => null);
+
+    const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
+    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    if (!isDrafting) {
+      return NextResponse.json(
+        { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },
+        { status: 409 }
+      );
+    }
+
     const body = await request.json();
     
     const parseResult = AddPlotsSchema.safeParse(body);
@@ -28,7 +59,6 @@ export async function POST(
     }
 
     const validatedData = parseResult.data;
-    const proposalId = paramsData.id;
     const mouzaLgd = Number(validatedData.plots[0].mouza_lgd);
 
     const mouzaData = await db.mouza.findUnique({
@@ -45,10 +75,6 @@ export async function POST(
 
     // Fallback to proposal's area state_lgd if mouza is missing it
     if (!stateLgd) {
-      const proposal = await db.acq_proposal.findUnique({
-        where: { proposal_id: proposalId },
-        include: { area: { select: { state_lgd: true } } }
-      });
       stateLgd = proposal?.area?.state_lgd?.toString();
     }
     

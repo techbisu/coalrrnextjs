@@ -1,4 +1,3 @@
-// Force reload 1
 'use client'
 
 import * as React from 'react'
@@ -12,8 +11,9 @@ import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config'
 import type { WorkflowTransitionOption } from '@/core/workflow/types/snapshot.types'
 
-import { ProposalOverviewSection } from './sections/ProposalOverviewSection'
 import { ProposalMetaBreakdownCard } from './sections/ProposalMetaBreakdownCard'
+import { ProposalPlotsTab } from './sections/ProposalPlotsTab'
+import { resolveFocusTarget, sortPendingActions } from './sections/proposal-focus'
 import type {
   Column, AvailableTransition, TimelineNode, ChecklistItem, ChecklistItemStatus, StageStep,
 } from '@/shared/components/coalrr'
@@ -33,6 +33,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
+import { Progress } from '@/shared/components/ui/progress'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { Separator } from '@/shared/components/ui/separator'
 import {
@@ -57,7 +58,7 @@ import { toast } from 'sonner'
 import {
   ClipboardList, Plus, Loader2, ArrowLeft, ArrowRight, MapPin, Building2, Calendar, ShieldCheck,
   History, FileText, Layers, CheckCircle2, Circle, Clock, AlertCircle, Lock, ChevronRight,
-  Trash2, ListChecks, Pencil, UploadCloud
+  Trash2, ListChecks, Pencil, UploadCloud, Route
 } from 'lucide-react'
 import { getChecklistStatus, updateChecklistSubmission } from '@/app/actions/checklist.actions'
 
@@ -74,6 +75,15 @@ import { LimitCheckPanel } from '@/shared/components/coalrr/LimitCheckPanel'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function scrollToEl(el: HTMLElement | null): void {
+  if (!el) return
+  el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+}
+
 const fetchPlots = async (filter?: any): Promise<any[]> => {
   const r = await fetch('/api/plots')
   if (!r.ok) throw new Error('Failed to load plots')
@@ -85,7 +95,10 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
   const qc = useQueryClient()
   const router = useRouter()
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = React.useState<'checklist' | 'plots' | 'milestones'>('checklist')
+  const t = useAppTranslation('land_acquisition')
+  // An explicit tab choice (user click or focus-banner jump) always wins;
+  // until then the active tab derives from the top pending task (action-first).
+  const [chosenTab, setChosenTab] = React.useState<'checklist' | 'plots' | 'milestones' | null>(null)
   const [selectedTransition, setSelectedTransition] = React.useState<WorkflowTransitionOption | null>(null)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
 
@@ -112,8 +125,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
 
   const modeId = (schedule as any).acq_mode_id ? Number((schedule as any).acq_mode_id) : undefined
   const workflowCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId)
-
-  const { data: dbStatesData } = useQuery({
+  const { data: dbStatesData, isLoading: statesLoading } = useQuery({
     queryKey: ['workflow-states', workflowCode],
     queryFn: async () => {
       const res = await fetch(`/api/workflow/states?workflowCode=${workflowCode}`)
@@ -134,31 +146,37 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
     router.refresh()
   }
 
-  // Fully DB-configured dynamic stage progress steps for active acquisition mode
   const currentStateCode = snapshot?.currentState?.stateCode || schedule.state || 'Drafting'
-  const currentStepOrder = dbStatesData?.find((s) => s.state_code === currentStateCode)?.step_order ?? 1
 
-  const stages: StageStep[] = (dbStatesData && dbStatesData.length > 0)
-    ? dbStatesData.map((s) => ({
-        code: s.state_code,
-        label: s.label,
-        status: s.state_code === currentStateCode
-          ? 'current'
-          : s.step_order < currentStepOrder
-          ? 'done'
-          : 'pending',
-        order: s.step_order,
-      }))
-    : snapshot?.assignments && snapshot.assignments.length > 0
-    ? snapshot.assignments.map((a) => ({
-        code: a.id.replace('assignment-', ''),
-        label: a.stageName,
-        status: a.status === 'CURRENT' ? 'current' : a.status === 'COMPLETED' ? 'done' : 'pending',
-      }))
-    : []
+  const pendingActions = snapshot?.currentAssignment?.pendingActions ?? []
+  const incompletePending = pendingActions.filter((a) => a.status !== 'COMPLETED')
+
+  // Promote the calculation sheet to the top of the Plots tab while its
+  // submission is the pending DATA work (driven by task metadata, not state names).
+  const promoteCostSheet = incompletePending.some(
+    (a) =>
+      String(a.type) === 'COST_CALC' ||
+      (a.metadata as Record<string, unknown> | undefined)?.action_code === 'COST_CALC'
+  )
+
+  // Action-first default tab — derived during render (no effect): while the
+  // user hasn't picked a tab, the top actionable pending task decides it.
+  const focusTab = React.useMemo<'checklist' | 'plots' | 'milestones'>(() => {
+    const top = sortPendingActions(incompletePending)[0]
+    if (!top) return 'checklist'
+    return resolveFocusTarget(top).tab ?? 'checklist'
+  }, [snapshot, incompletePending])
+  const activeTab = chosenTab ?? focusTab
+
+  const chooseTab = (tab: 'checklist' | 'plots' | 'milestones') => setChosenTab(tab)
+
+  const scrollToActions = () => scrollToEl(document.getElementById('proposal-actions-panel'))
 
   return (
-    <div className="space-y-6">
+    <div className={cn('space-y-6', incompletePending.length > 0 && 'pb-20 lg:pb-0')}>
+      {/* Slim one-line stage progress (contextual info only) */}
+      <StageProgressLine states={dbStatesData ?? []} currentStateCode={currentStateCode} loading={statesLoading} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (8 cols): Unified Timeline Feed & Main Workspace Tabs */}
         <div className="lg:col-span-8 space-y-6">
@@ -171,21 +189,21 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
               const isPlot = action.code === 'ADD_PLOT_SCHEDULE'
               const isChecklist = action.type === 'CHECKLIST' || action.code.startsWith('CHECKLIST_')
               const targetTab: 'checklist' | 'plots' | 'milestones' = (action.metadata?.targetTab as any) || (isPlot ? 'plots' : 'checklist')
-              setActiveTab(targetTab)
+              chooseTab(targetTab)
             }}
-            onRecordMilestone={() => setActiveTab('milestones')}
-            onSignDocument={() => setActiveTab('checklist')}
+            onRecordMilestone={() => chooseTab('milestones')}
+            onSignDocument={() => chooseTab('checklist')}
             onExecuteTransition={(t) => {
               setSelectedTransition(t)
               setIsDialogOpen(true)
             }}
           />
 
-          <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
+          <Tabs value={activeTab} onValueChange={(val: any) => chooseTab(val)} className="w-full">
             <TabsList className="w-fit flex-wrap">
-              <TabsTrigger value="checklist"><FileText className="mr-2 h-3.5 w-3.5" /> Compliance Checklist</TabsTrigger>
-              <TabsTrigger value="plots"><Layers className="mr-2 h-3.5 w-3.5" /> Plots &amp; Annexures</TabsTrigger>
-              <TabsTrigger value="milestones"><Calendar className="mr-2 h-3.5 w-3.5" /> Statutory Milestones</TabsTrigger>
+              <TabsTrigger value="checklist"><FileText className="mr-2 h-3.5 w-3.5" /> {t('tabs.checklist')}</TabsTrigger>
+              <TabsTrigger value="plots"><Layers className="mr-2 h-3.5 w-3.5" /> {t('tabs.plots')}</TabsTrigger>
+              <TabsTrigger value="milestones"><Calendar className="mr-2 h-3.5 w-3.5" /> {t('tabs.milestones')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="checklist" className="mt-4 space-y-6">
@@ -193,7 +211,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             </TabsContent>
 
             <TabsContent value="plots" className="mt-4">
-              <PlotsTab schedule={schedule} onChanged={handleProcessUpdated} />
+              <PlotsTab schedule={schedule} onChanged={handleProcessUpdated} costSheetFirst={promoteCostSheet} />
             </TabsContent>
 
             <TabsContent value="milestones" className="mt-4">
@@ -203,12 +221,12 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         </div>
 
         {/* Right Sidebar Column (4 cols): Action Command Center, Proposal Metadata & Breakdown, Baseline Limits */}
-        <div className="lg:col-span-4 space-y-6">
+        <div id="proposal-actions-panel" className="space-y-6 lg:col-span-4">
           <PendingActionBanner
             schedule={schedule}
             actorRole={actorRole}
             snapshot={snapshot}
-            onSelectTab={(tab) => setActiveTab(tab)}
+            onSelectTab={(tab) => chooseTab(tab)}
             onActionTriggered={handleProcessUpdated}
             onSelectTransition={(t) => {
               setSelectedTransition(t)
@@ -228,6 +246,25 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         transition={selectedTransition as any}
       />
+
+      {/* Mobile: compact jump bar to the sidebar action panel — navigation only;
+          transition buttons live solely in the sidebar (ui-consistency rule). */}
+      {incompletePending.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-popover/95 px-4 py-3 backdrop-blur lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-foreground">
+                {t('focus.mobile_pending', { count: incompletePending.length })}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">{snapshot?.currentState?.label}</p>
+            </div>
+            <Button variant="outline" size="sm" className="h-9 shrink-0 bg-background text-xs font-semibold" onClick={scrollToActions}>
+              {t('focus.go_to_actions')}
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -248,6 +285,7 @@ function PendingActionBanner({
   onSelectTransition?: (transition: WorkflowTransitionOption) => void;
 }) {
   const qc = useQueryClient()
+  const t = useAppTranslation('land_acquisition')
   const pendingActions = snapshot?.currentAssignment?.pendingActions || []
   const availableTransitions = snapshot?.availableTransitions || []
 
@@ -259,6 +297,11 @@ function PendingActionBanner({
 
   const [selectedTransition, setSelectedTransition] = React.useState<WorkflowTransitionOption | null>(null)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
+
+  // Hoisted out of the transition map below, whose `t` (transition) param
+  // would otherwise shadow the translation `t`.
+  const lockTitle = t('pending_actions.lock_title')
+  const lockDesc = t('pending_actions.lock_desc', { count: incompletePendingCount })
 
   const verify = useMutation({
     mutationFn: async ({ transitionName, comments, file, targetRecipientId }: any) => {
@@ -285,7 +328,7 @@ function PendingActionBanner({
         entityId: schedule.id,
         transition: transitionName,
         role: actorRole,
-        comments: comments || `Transitioned via UI`,
+        comments: comments || t('pending_actions.default_comment'),
         document_id: uploadedDocId
       }
       if (targetRecipientId) payload.mine_cd = targetRecipientId
@@ -300,101 +343,104 @@ function PendingActionBanner({
       return data
     },
     onSuccess: (data) => {
-      toast.success(`Transitioned to ${data.newStatusLabel ?? 'next state'}`)
+      toast.success(t('pending_actions.transitioned', { state: data.newStatusLabel ?? t('pending_actions.next_state') }))
       qc.invalidateQueries({ queryKey: ['schedules'] })
       qc.invalidateQueries({ queryKey: ['workflow-snapshot', MODULE_CODES.LAND_SCHEDULE, CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, schedule.id] })
       if (onActionTriggered) onActionTriggered()
       setIsDialogOpen(false)
     },
-    onError: (e: Error) => toast.error('Transition blocked', { description: e.message }),
+    onError: (e: Error) => toast.error(t('pending_actions.transition_blocked'), { description: e.message }),
   })
 
   return (
-    <SectionCard title="My Pending Actions" icon={ShieldCheck} description="State transition actions for your active role">
+    <SectionCard title={t('pending_actions.title')} icon={ShieldCheck} description={t('pending_actions.description')}>
       <div className="space-y-4">
         {/* Status Summary Banner */}
         {isAllPendingWorkCompleted ? (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-900 space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>All Stage Tasks Completed (100%)</span>
+          <div className="p-3.5 rounded-xl bg-success-soft border border-success text-success-soft-foreground900 dark:bg-success-soft/30 dark:border-success space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-success-soft-foreground dark:text-success-soft-foreground">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+              <span>{t('pending_actions.all_done_title')}</span>
             </div>
-            <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
-              Prerequisites met. Select a transition action below to advance or return the proposal.
+            <p className="text-xs text-success-soft-foreground dark:text-success-soft-foreground">
+              {t('pending_actions.all_done_desc')}
             </p>
           </div>
         ) : isMyActionCompleted && waitingOnOthers.length > 0 ? (
-          <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 dark:bg-sky-950/30 dark:border-sky-900 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-sky-900 dark:text-sky-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-600" />
-              <span>Your Stage Actions Completed</span>
+          <div className="p-3.5 rounded-xl bg-info-soft border border-info text-info dark:bg-info-soft/30 dark:border-info space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-info dark:text-info">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-info" />
+              <span>{t('pending_actions.my_done_title')}</span>
             </div>
-            <p className="text-[11px] text-sky-800 dark:text-sky-300 leading-relaxed">
-              Your signatures & prerequisites are complete. Proposal is awaiting{' '}
-              <span className="font-semibold">{waitingOnOthers[0]?.requiredPermission?.split('.').pop()?.replace(/[-_]/g, ' ') || 'the next signatory'}</span>.
+            <p className="text-xs text-info-soft-foreground dark:text-info-soft-foreground leading-relaxed">
+              {t('pending_actions.my_done_desc', {
+                role:
+                  waitingOnOthers[0]?.requiredPermission?.split('.').pop()?.replace(/[-_]/g, ' ') ||
+                  t('pending_actions.next_signatory'),
+              })}
             </p>
           </div>
         ) : (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/90 dark:bg-amber-950/30 dark:border-amber-900 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
-              <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Pending Tasks Incomplete ({incompletePendingCount} Remaining)</span>
+          <div className="p-3.5 rounded-xl bg-warning-soft border border-warning/90 dark:bg-warning-soft/30 dark:border-warning space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-warning-soft-foreground dark:text-warning-soft-foreground">
+              <Lock className="w-4 h-4 text-warning shrink-0" />
+              <span>{t('pending_actions.incomplete_title', { count: incompletePendingCount })}</span>
             </div>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-              You must complete all mandatory checklist rules and plot schedule locks before state transition actions become available.
+            <p className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground leading-relaxed">
+              {t('pending_actions.incomplete_desc')}
             </p>
           </div>
         )}
 
         {/* Transition Action Buttons */}
         <div className="space-y-2 pt-2 border-t border-border/60">
-          <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Available Workflow Transitions
+          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            {t('pending_actions.transitions_heading')}
           </div>
 
           {availableTransitions.length === 0 ? (
             <div className="p-3 rounded-lg bg-muted/40 text-xs text-muted-foreground italic flex items-center gap-2">
               <Lock className="h-3.5 w-3.5" />
-              No transitions available from this state.
+              {t('pending_actions.no_transitions')}
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              {availableTransitions.map((t: WorkflowTransitionOption) => {
-                const isReturn = t.name.toLowerCase().includes('return') || t.name.toLowerCase().includes('reject');
+              {availableTransitions.map((transitionOption: WorkflowTransitionOption) => {
+                const isReturn = transitionOption.name.toLowerCase().includes('return') || transitionOption.name.toLowerCase().includes('reject');
 
                 const btn = (
                   <Button
-                    key={t.transitionId || t.name}
+                    key={transitionOption.transitionId || transitionOption.name}
                     size="sm"
                     disabled={!isAllPendingWorkCompleted}
                     className={cn(
                       'w-full justify-between h-9 px-3.5 text-xs font-semibold shadow-xs transition-all',
-                      isReturn
-                        ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white',
-                      !isAllPendingWorkCompleted && 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 dark:bg-slate-800 dark:text-slate-400'
+                    isReturn
+                      ? 'border border-destructive bg-card text-destructive hover:bg-destructive-soft dark:bg-transparent dark:hover:bg-destructive-soft/30'
+                      : 'bg-brand hover:bg-brand/90 text-white',
+                      !isAllPendingWorkCompleted && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
                     )}
-                    onClick={() => isAllPendingWorkCompleted && onSelectTransition && onSelectTransition(t)}
+                    onClick={() => isAllPendingWorkCompleted && onSelectTransition && onSelectTransition(transitionOption)}
                   >
-                    <span>{t.label || t.name}</span>
+                    <span>{transitionOption.label || transitionOption.name}</span>
                     <ChevronRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 );
 
                 if (!isAllPendingWorkCompleted) {
                   return (
-                    <TooltipProvider key={t.transitionId || t.name} delayDuration={150}>
+                    <TooltipProvider key={transitionOption.transitionId || transitionOption.name} delayDuration={150}>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <div>{btn}</div>
                         </TooltipTrigger>
-                        <TooltipContent side="top" sideOffset={6} className="text-xs max-w-xs font-medium bg-slate-900 text-slate-100 border border-slate-800 shadow-2xl p-3 rounded-lg">
-                          <div className="flex items-center gap-1.5 font-bold text-amber-400">
-                            <Lock className="w-3.5 h-3.5 text-amber-400" />
-                            Complete all stage tasks first
+                        <TooltipContent side="top" sideOffset={6} className="text-xs max-w-xs font-medium bg-foreground text-background border border-border shadow-2xl p-3 rounded-lg">
+                          <div className="flex items-center gap-1.5 font-bold text-warning">
+                            <Lock className="w-3.5 h-3.5 text-warning" />
+                            {lockTitle}
                           </div>
-                          <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                            All 6 current-stage signatures and prerequisites must be completed before advancing to the next workflow state.
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                            {lockDesc}
                           </p>
                         </TooltipContent>
                       </Tooltip>
@@ -431,377 +477,13 @@ function getNormalizedState(stateStr: string) {
 
 // ─── Tab 1: Plots & Annexures ────────────────────────────────────────────
 function PlotsTab({
-  schedule, onChanged,
+  schedule, onChanged, costSheetFirst,
 }: {
   schedule: ScheduleDetail
   onChanged: () => void
+  costSheetFirst?: boolean
 }) {
-  const qc = useQueryClient()
-  const { user } = useAuth()
-  const normalizedState = getNormalizedState(schedule.state)
-  const isDrafting = normalizedState === 'Drafting'
-  const isLocked = schedule.plots_locked
-  
-  // Logic: Users cannot edit while verification is running.
-  // Exception: Area GM can edit/delete disputed plots when the workflow is frozen by a grievance/overlap.
-  // For this prototype, we'll assume the presence of grievances means frozen.
-  const hasGrievances = (schedule as any).grievances?.some((g: any) => !g.resolution)
-  const isAGM = user?.roles.includes('area_gm')
-  const canEdit = (isDrafting && !isLocked) || (hasGrievances && isAGM)
-
-  const [addOpen, setAddOpen] = React.useState(false)
-  const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
-  const [activeTab, setActiveTab] = React.useState<'A' | 'B' | 'C'>('A')
-  const [partialPlot, setPartialPlot] = React.useState<ScheduleItem | null>(null)
-
-  const deleteItem = useMutation({
-    mutationFn: async (plot_id: string) => {
-      const r = await fetch(`/api/proposals/${schedule.id}/plots/${plot_id}`, { method: 'DELETE' })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error ?? 'Failed to remove plot')
-      return data
-    },
-    onSuccess: () => {
-      toast.success('Plot removed from schedule')
-      onChanged()
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  const lockSchedule = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/proposals/${schedule.id}/plots/lock`, { method: 'POST' })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error ?? 'Failed to lock schedule')
-      return data
-    },
-    onSuccess: () => {
-      toast.success('Plot schedule locked', {
-        description: 'The plot schedule has been finalised and is now part of the workflow record.',
-      })
-      onChanged()
-    },
-    onError: (e: Error) => toast.error('Lock failed', { description: e.message }),
-  })
-
-  const updateStatus = useMutation({
-    mutationFn: async ({
-      plot_no,
-      status,
-      total_poss_area,
-      to_be_acquired_area,
-      remarks,
-      landTypeAdjustments,
-    }: {
-      plot_no: string
-      status: string
-      total_poss_area?: number
-      to_be_acquired_area?: number
-      remarks?: string
-      landTypeAdjustments?: Array<{ land_type_name: string; area_to_acquire: number }>
-    }) => {
-      const r = await fetch(`/api/proposals/${schedule.id}/plots/${plot_no}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          acq_status: status,
-          total_poss_area,
-          to_be_acquired_area,
-          remarks,
-          landTypeAdjustments,
-        }),
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error ?? 'Failed to update status')
-      return data
-    },
-    onSuccess: () => {
-      toast.success('Adjacent colliery status updated')
-      setPartialPlot(null)
-      qc.invalidateQueries({ queryKey: ['mouza-abstract', schedule.id] })
-      onChanged()
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  // Summary counts (live from items)
-  const counts = React.useMemo(() => {
-    const c = { A: 0, B: 0, C: 0 }
-    for (const it of schedule.items) {
-      if (it.is_active) c[it.annexure_tag] += 1
-    }
-    return c
-  }, [schedule.items])
-
-  const baseColumns: Column<ScheduleItem>[] = [
-    { key: 'plot_number', header: 'Plot & Mouza Specs', sortable: true, render: (r) => {
-      const cleanPlot = (r.plot_number || '').replace(/^(LR\s+LR\s*)/i, 'LR ')
-      return (
-      <div className="flex flex-col gap-0.5 py-1 min-w-[140px]">
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-xs font-bold text-foreground">{cleanPlot}</span>
-          {r.opt_plot_number && (
-            <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
-              Prev: {r.opt_plot_number}
-            </Badge>
-          )}
-        </div>
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1 truncate font-medium">
-          <MapPin className="h-3 w-3 text-amber-600 shrink-0" />
-          <span>{r.mouza}{r.jl_no ? ` (JL: ${r.jl_no})` : ''}</span>
-        </p>
-      </div>
-      )
-    } },
-    { key: 'total_area', header: 'Acreage (ROR / Acq)', align: 'right', sortable: true, render: (r) => (
-      <div className="flex flex-col items-end gap-1 py-1 font-mono text-xs">
-        <span className="font-bold text-foreground">{formatNumber(r.total_ror_area || Number(r.area_acres || 0), 4)} Ac</span>
-        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-          Acq: {formatNumber(r.to_be_acquired_area || Number(r.area_acres || 0), 4)} Ac
-        </span>
-      </div>
-    ) },
-    { key: 'land_type', header: 'Land Category & Purpose', render: (r) => {
-      if (r.land_types_breakdown && r.land_types_breakdown.length > 0) {
-        return (
-          <div className="flex flex-col gap-2 py-1 min-w-[200px]">
-            {r.land_types_breakdown.map((bt, idx) => (
-              <div key={idx} className="flex flex-col gap-0.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-foreground">{bt.primary_name}</span>
-                  <span className="font-mono text-[11px] font-bold text-foreground">{formatNumber(bt.primary_area, 4)} Ac</span>
-                </div>
-                {bt.use_purpose && (
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground/90">
-                    PURPOSE: {bt.use_purpose}
-                  </span>
-                )}
-                {bt.sub_types && bt.sub_types.length > 0 && (
-                  <div className="mt-0.5 space-y-0.5 pl-2">
-                    {bt.sub_types.map((st, sIdx) => (
-                      <div key={sIdx} className="flex items-center justify-between text-[10px] text-muted-foreground">
-                        <span>{st.sub_name}</span>
-                        <span className="font-mono font-semibold text-foreground">{formatNumber(st.area_to_acquire, 4)} Ac</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )
-      }
-      return (
-        <span className="text-xs font-semibold text-foreground">
-          {r.land_type}
-        </span>
-      )
-    } },
-    { key: 'annexure_tag', header: 'Annexure Clearance', align: 'center', render: (r) => {
-      const meta = ANNEXURE_META[r.annexure_tag]
-      const currentStatus = r.annexure_tag === 'B' ? 'PURCHASED' : r.annexure_tag === 'C' ? 'PARTIALLY_PURCHASED' : 'PROPOSED';
-      
-      const isAnnexureEditable = canEdit || normalizedState === 'UnitSubmitted' || !!schedule.adjacent_colliery;
-
-      if (isAnnexureEditable) {
-        return (
-          <select
-            value={currentStatus}
-            disabled={updateStatus.isPending}
-            onChange={(e) => {
-              const newStatus = e.target.value
-              if (newStatus === 'PARTIALLY_PURCHASED') {
-                setPartialPlot(r)
-              } else {
-                updateStatus.mutate({ plot_no: r.plot_id || r.plot_number, status: newStatus })
-              }
-            }}
-            className="h-8 text-xs font-semibold rounded-md border border-input bg-background px-2 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            <option value="PROPOSED">ANX A</option>
-            <option value="PURCHASED">ANX B</option>
-            <option value="PARTIALLY_PURCHASED">ANX C</option>
-          </select>
-        )
-      }
-
-      return (
-        <span className="text-xs font-mono font-semibold text-foreground">
-          ANX {r.annexure_tag}
-        </span>
-      )
-    } },
-    ...(canEdit ? [{
-      key: 'actions' as keyof ScheduleItem,
-      header: 'Actions',
-      align: 'right' as const,
-      render: (r: ScheduleItem) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditPlotId(r.plot_id || r.id)}
-            className="h-8 w-8 p-0 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40"
-            title="Edit Plot Parameters"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                title="Remove Plot"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Remove Plot {r.plot_number}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This action removes plot {r.plot_number} from proposal schedule {schedule.schedule_code}.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => deleteItem.mutate(r.plot_id || r.id)}
-                  className="bg-rose-600 hover:bg-rose-700 text-white"
-                >
-                  Confirm Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      )
-    }] : [])
-  ]
-
-  const columns = baseColumns
-
-  return (
-    <div className="space-y-4">
-      {/* Summary cards */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(['A', 'B', 'C'] as const).map((tag) => {
-          const meta = ANNEXURE_META[tag]
-          return (
-            <div key={tag} className={`rounded-lg border p-4 ${meta.color}`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide">Annexure {meta.label}</p>
-                  <p className="text-xs opacity-80">{meta.desc}</p>
-                </div>
-                <span className="text-3xl font-bold tabular-nums">{counts[tag]}</span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-
-
-      {/* Mouza-Wise Land Abstract Section */}
-      <MouzaAbstractSection proposalId={schedule.id} />
-
-      {/* Proposal Financial Cost Calculation Sheet Section */}
-      <ProposalCostSheetSection proposalId={schedule.id} />
-
-      <div className="space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-border/40">
-          <div>
-            <h3 className="text-sm font-semibold flex items-center gap-2"><Layers className="h-4 w-4 text-sky-600 dark:text-sky-400" /> Schedule Items (Plots)</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {isDrafting && !isLocked
-                ? `${schedule.items.length} plot(s) · total ${formatNumber(schedule.total_area_acres, 4)} acres · automatically locked on workflow transition`
-                : isLocked
-                ? `Schedule locked — ${schedule.items.length} plot(s) · ${formatNumber(schedule.total_area_acres, 4)} acres`
-                : `Schedule locked in ${schedule.state} — plots cannot be added or removed`}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <PlotScheduleManager 
-              proposalId={schedule.id} 
-              isDrafting={isDrafting && !isLocked} 
-              projectStateLgd={schedule.project_state_lgd}
-              projectMouzas={schedule.projectMouzas}
-              editPlotId={editPlotId}
-              setEditPlotId={setEditPlotId}
-              onChanged={onChanged} 
-            />
-          </div>
-        </div>
-
-        {/* Locked banner */}
-        {isLocked && (
-          <div className="flex items-center gap-2.5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs dark:bg-emerald-950/30 dark:border-emerald-800 dark:text-emerald-300">
-            <Lock className="h-4 w-4 shrink-0 text-emerald-600" />
-            <div>
-              <span className="font-semibold">Plot Schedule Locked</span>
-              <span className="ml-1 text-muted-foreground">— {schedule.items.length} plot(s) · {formatNumber(schedule.total_area_acres, 4)} acres. This step is marked complete in the workflow timeline.</span>
-            </div>
-          </div>
-        )}
-
-        <DataTable
-          columns={columns}
-          data={schedule.items.filter(it => it.annexure_tag === activeTab)}
-          getRowId={(r) => r.id}
-          pageSize={5}
-          showRecordCount={false}
-          emptyMessage={`No plots in Annexure ${ANNEXURE_META[activeTab].label}.`}
-          headerAction={
-            <div className="flex gap-1 bg-muted/50 p-1 rounded-md w-fit">
-              {(['A', 'B', 'C'] as const).map((tag) => (
-                <button
-                  key={tag}
-                  onClick={() => setActiveTab(tag)}
-                  className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-sm transition-all ${
-                    activeTab === tag
-                      ? 'bg-background text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
-                  <span>Annexure {tag}</span>
-                  <Badge variant="secondary" className="px-1.5 py-0 min-w-[20px] text-[10px]">
-                    {schedule.items.filter(it => it.annexure_tag === tag).length}
-                  </Badge>
-                </button>
-              ))}
-            </div>
-          }
-        />
-      </div>
-
-      <PartialAreaInputDialog
-        isOpen={!!partialPlot}
-        onClose={() => setPartialPlot(null)}
-        plotNumber={partialPlot?.plot_number || ''}
-        totalArea={Number(partialPlot?.area_acres || 0)}
-        landTypesBreakdown={
-          partialPlot?.land_types_breakdown?.map(lt => ({
-            land_type_name: lt.primary_name,
-            total_area: lt.primary_area
-          })) || (partialPlot ? [{ land_type_name: partialPlot.land_type || 'Tenancy', total_area: Number(partialPlot.area_acres || 0) }] : [])
-        }
-        onSubmit={async ({ totalPossArea, toBeAcquiredArea, remarks, landTypeAdjustments }) => {
-          if (partialPlot) {
-            await updateStatus.mutateAsync({
-              plot_no: partialPlot.plot_id || partialPlot.plot_number,
-              status: 'PARTIALLY_PURCHASED',
-              total_poss_area: totalPossArea,
-              to_be_acquired_area: toBeAcquiredArea,
-              remarks,
-              landTypeAdjustments,
-            })
-          }
-        }}
-      />
-    </div>
-  )
+  return <ProposalPlotsTab schedule={schedule} onChanged={onChanged} costSheetFirst={costSheetFirst} />
 }
 
 function AddPlotDialog({
@@ -906,11 +588,11 @@ function AddPlotDialog({
                     type="button"
                     onClick={() => setTag(t)}
                     className={`rounded-md border px-3 py-2 text-left transition ${
-                      selected ? meta.color + ' ring-2 ring-offset-1 ring-amber-300' : 'border-border bg-card hover:border-amber-300'
+                      selected ? meta.color + ' ring-2 ring-offset-1 ring-brand-ring' : 'border-border bg-card hover:border-warning'
                     }`}
                   >
                     <div className="font-mono text-xs font-bold">Annexure {meta.label}</div>
-                    <div className="text-[10px] opacity-80">{meta.desc}</div>
+                    <div className="text-xs opacity-80">{meta.desc}</div>
                   </button>
                 )
               })}
@@ -923,7 +605,7 @@ function AddPlotDialog({
           <Button
             onClick={() => add.mutate()}
             disabled={!plot_id || add.isPending}
-            className="bg-emerald-600 hover:bg-emerald-700"
+            className="bg-brand hover:bg-brand/90"
           >
             {add.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Add Plot
@@ -943,7 +625,12 @@ function ChecklistTab({
 }) {
   const qc = useQueryClient()
   const { user } = useAuth()
-  
+  const t = useAppTranslation('land_acquisition')
+  const modeMeta = MODE_META[schedule.acq_mode_id]
+  const modeLabel = modeMeta
+    ? (modeMeta.labelKey ? t(modeMeta.labelKey, modeMeta.label) : modeMeta.label)
+    : String(schedule.acq_mode_id)
+
   return (
     <div className="space-y-4">
       <GenericChecklistWorkspace
@@ -951,8 +638,8 @@ function ChecklistTab({
         checkableType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         checkableId={schedule.id}
         userId={user?.id || 'system'}
-        title="Compliance Checklist"
-        description={`Mode-specific compliance items for ${MODE_META[schedule.acq_mode_id]?.label ?? schedule.acq_mode_id}. Completeness status is automatically validated by the Workflow Engine.`}
+        title={t('tabs.checklist')}
+        description={t('tabs.checklist_desc', { mode: modeLabel })}
         onChanged={onChanged}
       />
     </div>
@@ -960,24 +647,13 @@ function ChecklistTab({
 }
 
 function StatusGlyph({ status }: { status: ChecklistItemStatus }) {
-  if (status === 'complete') return <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-  if (status === 'in_progress') return <Clock className="h-4 w-4 text-amber-600 shrink-0" />
-  if (status === 'skipped') return <AlertCircle className="h-4 w-4 text-slate-400 shrink-0" />
+  if (status === 'complete') return <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+  if (status === 'in_progress') return <Clock className="h-4 w-4 text-warning shrink-0" />
+  if (status === 'skipped') return <AlertCircle className="h-4 w-4 text-muted-foreground shrink-0" />
   return <Circle className="h-4 w-4 text-muted-foreground/40 shrink-0" />
 }
 
-// ─── Tab 3: Verification (ApprovalPanel) ─────────────────────────────────
-function VerificationTab({
-  schedule, onChanged,
-}: {
-  schedule: ScheduleDetail
-  onChanged: () => void
-}) {
-  const qc = useQueryClient()
-  const { user } = useAuth()
 
-
-}
 
 function LimitsTab({ schedule }: { schedule: ScheduleDetail }) {
   const { data: limits, isLoading: loadingLimits } = useQuery({
@@ -1024,6 +700,7 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
 
 function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
+  const t = useAppTranslation('land_acquisition')
   // DB-driven definitions (milestone_definition table) via the definitions API —
   // no hardcoded milestone lists in the client.
   const { definitions: milestoneDefinitions, isLoading: definitionsLoading } = useMilestoneDefinitions(
@@ -1053,10 +730,10 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
       return r.json()
     },
     onSuccess: () => {
-      toast.success('Milestone recorded successfully')
+      toast.success(t('milestones.added_toast'))
       qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     },
-    onError: (e: Error) => toast.error('Failed to add milestone', { description: e.message })
+    onError: (e: Error) => toast.error(t('milestones.add_fail'), { description: e.message })
   })
 
   const deleteMilestone = useMutation({
@@ -1074,7 +751,7 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
       toast.success('Milestone deleted successfully')
       qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     },
-    onError: (e: Error) => toast.error('Failed to delete milestone', { description: e.message })
+    onError: (e: Error) => toast.error(t('milestones.delete_fail'), { description: e.message })
   })
 
   const editMilestone = useMutation({
@@ -1094,7 +771,7 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
       toast.success('Milestone updated successfully')
       qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     },
-    onError: (e: Error) => toast.error('Failed to update milestone', { description: e.message })
+    onError: (e: Error) => toast.error(t('milestones.update_fail'), { description: e.message })
   })
 
   const isDirectPurchase = schedule.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE
@@ -1108,12 +785,12 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   return (
     <div className="space-y-4">
       <SectionCard 
-        title={isDirectPurchase ? "Purchase Milestones & Registrations" : "Government Notifications & Statutory Milestones"} 
+        title={isDirectPurchase ? t('milestones.dp_title') : t('milestones.std_title')}
         icon={CheckCircle2} 
         description={
           isDirectPurchase 
-            ? "Track Sale Deed Registration, Stamp Duty Clearance, Valuation Approvals, and Land Handover milestones."
-            : "Track Section 4, 7, 9, 11 gazette notifications and statutory legal clearances."
+            ? t('milestones.dp_desc')
+            : t('milestones.std_desc')
         }
       >
         {isLoading || definitionsLoading ? (
@@ -1135,6 +812,39 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
           />
         )}
       </SectionCard>
+    </div>
+  )
+}
+
+function StageProgressLine({
+  states,
+  currentStateCode,
+  loading,
+}: {
+  states: Array<{ state_code: string; label: string; step_order: number; is_terminal: boolean }>
+  currentStateCode: string
+  loading?: boolean
+}) {
+  const t = useAppTranslation('land_acquisition')
+
+  if (loading && states.length === 0) return null
+  if (states.length === 0) return null
+
+  const currentIdx = states.findIndex((s) => s.state_code === currentStateCode)
+  if (currentIdx < 0) return null
+
+  const currentOrder = states[currentIdx].step_order
+  const done = states.filter((s) => s.step_order < currentOrder).length
+  const pct = Math.round((done / states.length) * 100)
+
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-card px-4 py-2 shadow-xs">
+      <Route className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-foreground">{t('stepper.title')}</span>
+      <Progress value={pct} className="h-1.5 flex-1" aria-label={t('stepper.title')} />
+      <Badge variant="secondary" className="shrink-0 font-mono text-xs">
+        {t('stepper.stage_of', { current: currentIdx + 1, total: states.length })}
+      </Badge>
     </div>
   )
 }

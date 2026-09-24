@@ -34,7 +34,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const { roleIds } = result.data
     const roles = await db.role.findMany({
-      where: { id: { in: roleIds } },
+      where: { role_id: { in: roleIds } },
     })
 
     await roleService.syncUserRoles(

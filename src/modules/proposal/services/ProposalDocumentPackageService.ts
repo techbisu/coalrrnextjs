@@ -83,8 +83,8 @@ export class ProposalDocumentPackageService {
       return Ok(attachments.map(att => {
         const latestVersion = att.file_record.file_version[0]
         return {
-          attachmentId: att.id,
-          fileId: att.file_record.id,
+          attachmentId: att.file_attachment_id,
+          fileId: att.file_record.file_id,
           fileName: att.file_record.original_name,
           sizeBytes: latestVersion ? Number(latestVersion.size_bytes) : 0,
           mimeType: latestVersion?.mime_type || 'application/octet-stream',
@@ -104,7 +104,7 @@ export class ProposalDocumentPackageService {
   async removeDocument(proposalId: string, attachmentId: string, userId: string): Promise<Result<boolean>> {
     try {
       const attachment = await db.file_attachment.findFirst({
-        where: { id: attachmentId, entity_id: proposalId, entity_type: 'PROPOSAL' }
+        where: { file_attachment_id: attachmentId, entity_id: proposalId, entity_type: 'PROPOSAL' }
       })
 
       if (!attachment) return Fail('Attachment not found')

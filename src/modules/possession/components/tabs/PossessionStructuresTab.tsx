@@ -55,13 +55,13 @@ export function PossessionStructuresTab({ possession }: PossessionStructuresTabP
               </CardDescription>
             </div>
             {standingCount > 0 ? (
-              <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-xs">
-                <AlertTriangle className="mr-1 h-3.5 w-3.5 text-rose-600" />
+              <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs">
+                <AlertTriangle className="mr-1 h-3.5 w-3.5 text-destructive" />
                 {standingCount} Standing Structure(s) — Blocks Lock
               </Badge>
             ) : structures.length > 0 ? (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-xs">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
                 All Structures Vacated
               </Badge>
             ) : (
@@ -99,31 +99,31 @@ export function PossessionStructuresTab({ possession }: PossessionStructuresTabP
                     </td>
                     <td className="py-2.5 px-3">
                       <span className="font-semibold">{s.paf_family_name}</span>
-                      <span className="ml-1 text-[11px] font-mono text-muted-foreground">({s.paf_code})</span>
+                      <span className="ml-1 text-xs font-mono text-muted-foreground">({s.paf_code})</span>
                     </td>
                     <td className="py-2.5 px-3">
                       {s.status === 'DEMOLISHED' && (
-                        <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-[11px]">
+                        <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
                           Demolished
                         </Badge>
                       )}
                       {s.status === 'VACATED' && (
-                        <Badge variant="outline" className="border-blue-500 text-blue-700 bg-blue-50 text-[11px]">
+                        <Badge variant="outline" className="border-info text-info-soft-foreground bg-info-soft text-xs ">
                           Vacated
                         </Badge>
                       )}
                       {s.status === 'STANDING' && (
-                        <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-[11px]">
+                        <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
                           Standing (Blocks Lock)
                         </Badge>
                       )}
                       {s.status === 'NOT_FOUND' && (
-                        <Badge variant="outline" className="border-muted text-muted-foreground text-[11px]">
+                        <Badge variant="outline" className="border-muted text-muted-foreground text-xs ">
                           Not Found
                         </Badge>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-muted-foreground text-[11px]">
+                    <td className="py-2.5 px-3 text-muted-foreground text-xs ">
                       {s.remarks || 'Verified during physical walk'}
                     </td>
                   </tr>
@@ -143,23 +143,23 @@ export function PossessionStructuresTab({ possession }: PossessionStructuresTabP
         <div className="space-y-3 pt-2 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-lg border bg-muted/20">
-              <span className="text-muted-foreground text-[11px] block">Satellite Freeze Baseline</span>
+              <span className="text-muted-foreground text-xs block">Satellite Freeze Baseline</span>
               <span className="font-semibold text-foreground font-mono">15 Jan 2026 (S-9 Date)</span>
             </div>
             <div className="p-3 rounded-lg border bg-muted/20">
-              <span className="text-muted-foreground text-[11px] block">Structures Matched</span>
-              <span className="font-semibold text-emerald-600 font-mono">
+              <span className="text-muted-foreground text-xs block">Structures Matched</span>
+              <span className="font-semibold text-success font-mono">
                 {freezeDiff.matched ?? 0} Verified ✅
               </span>
             </div>
             <div className="p-3 rounded-lg border bg-muted/20">
-              <span className="text-muted-foreground text-[11px] block">New / Flagged Post-Freeze</span>
+              <span className="text-muted-foreground text-xs block">New / Flagged Post-Freeze</span>
               <span className="font-semibold text-foreground font-mono">
                 {freezeDiff.flagged ?? 0} Flagged
               </span>
             </div>
           </div>
-          <p className="text-muted-foreground text-[11px]">
+          <p className="text-muted-foreground text-xs ">
             Server comparison validates ground structures against ortho-rectified satellite baseline captured upon acquisition notification. Zero speculative structures detected post freeze date.
           </p>
         </div>

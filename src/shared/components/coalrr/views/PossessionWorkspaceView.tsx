@@ -24,6 +24,7 @@ import {
   Lock,
   Camera,
   CheckCircle2,
+  XCircle,
   AlertTriangle,
   FileText,
   Smartphone,
@@ -252,23 +253,23 @@ export function PossessionWorkspaceView({
 
       {/* TERMINAL STATE BANNER (Screen 5) */}
       {isTerminal && (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 p-4 text-xs text-emerald-900 dark:text-emerald-200 space-y-2">
+        <div className="rounded-lg border border-success bg-success-soft dark:bg-success-soft/30 p-4 text-xs text-success-soft-foreground dark:text-success-soft-foreground space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold flex items-center gap-1.5 text-sm">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-success" />
               Physical Possession Finalised &amp; Immutable (SIGNED_LOCKED)
             </span>
-            <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-xs">
+            <Badge className="bg-brand text-white hover:bg-brand text-xs">
               Record Locked
             </Badge>
           </div>
-          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+          <p className="text-xs text-success-soft-foreground dark:text-success-soft-foreground leading-relaxed">
             Statutory possession certificate Form-IV executed on ₹10 stamp paper by Mine Manager and District Collector. Plot schedules are locked with status <strong>TAKEN</strong>. Any future boundary corrections require a new legal record referencing this record via <code>superseded_by</code>.
           </p>
-          <div className="flex flex-wrap items-center gap-4 pt-1 font-semibold text-[11px]">
-            <span className="flex items-center gap-1">✅ M8 Payment Convergence Unlocked</span>
-            <span className="flex items-center gap-1">✅ M2 CBA S-11 Vesting Gate Cleared</span>
-            <span className="flex items-center gap-1">✅ M9/M10 Employment Track Ready</span>
+          <div className="flex flex-wrap items-center gap-4 pt-1 font-semibold text-xs">
+            <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> M8 Payment Convergence Unlocked</span>
+            <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> M2 CBA S-11 Vesting Gate Cleared</span>
+            <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> M9/M10 Employment Track Ready</span>
           </div>
         </div>
       )}
@@ -278,7 +279,7 @@ export function PossessionWorkspaceView({
         {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
         <div className="lg:col-span-8 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-4 h-10 p-1">
+            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-4 sm:h-10 p-1">
               <TabsTrigger value="overview" className="text-xs font-semibold">
                 Overview &amp; Gates
               </TabsTrigger>
@@ -328,11 +329,11 @@ export function PossessionWorkspaceView({
                   <ShieldCheck className="h-4 w-4 text-primary" /> Unlock Gate Card
                 </span>
                 {gateStatus?.can_dispatch ? (
-                  <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-[10px]">
+                  <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
                     Unlocked
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-[10px]">
+                  <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
                     Blocked
                   </Badge>
                 )}
@@ -341,16 +342,25 @@ export function PossessionWorkspaceView({
             <CardContent className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">M4 Award:</span>
-                <span className="font-medium">{gateStatus?.award_published ? '✅ Published' : '❌ Pending'}</span>
+                <span className="font-medium flex items-center justify-end gap-1">
+                  {gateStatus?.award_published ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
+                  {gateStatus?.award_published ? 'Published' : 'Pending'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">21-Day Window:</span>
-                <span className="font-medium">{gateStatus?.window_cleared ? '✅ Expired (0 Obj)' : '❌ Active Window'}</span>
+                <span className="font-medium flex items-center justify-end gap-1">
+                  {gateStatus?.window_cleared ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
+                  {gateStatus?.window_cleared ? 'Expired (0 Obj)' : 'Active Window'}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Grievances:</span>
                 <span className="font-medium">
-                  {(gateStatus?.active_grievance_count ?? 0) === 0 ? '✅ 0 Open' : `❌ ${gateStatus?.active_grievance_count} Open`}
+                  <span className="flex items-center gap-1">
+                    {(gateStatus?.active_grievance_count ?? 0) === 0 ? <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden /> : <XCircle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
+                    {(gateStatus?.active_grievance_count ?? 0) === 0 ? '0 Open' : `${gateStatus?.active_grievance_count} Open`}
+                  </span>
                 </span>
               </div>
 

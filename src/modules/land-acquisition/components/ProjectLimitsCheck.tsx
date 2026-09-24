@@ -54,7 +54,7 @@ export function ProjectLimitsCheck({
       <div className="flex items-center justify-between border-b pb-2">
         <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">PR Baseline Compliance Check</h4>
         {isDraftPrStage ? (
-          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300">
+          <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground">
             DRAFT PR STAGE (CL-1.4)
           </Badge>
         ) : isExceeded ? (
@@ -62,7 +62,7 @@ export function ProjectLimitsCheck({
             <ShieldAlert className="h-3 w-3" /> ECL BOARD APPROVAL ROUTE
           </Badge>
         ) : (
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
+          <Badge variant="outline" className="bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground flex items-center gap-1">
             <CheckCircle className="h-3 w-3" /> CMD APPROVAL ROUTE
           </Badge>
         )}
@@ -76,34 +76,34 @@ export function ProjectLimitsCheck({
         </div>
         <Progress 
           value={overallPercent} 
-          className={`h-2 ${overallPercent > 100 ? '[&>div]:bg-red-500' : overallPercent >= 80 ? '[&>div]:bg-amber-500' : '[&>div]:bg-emerald-500'}`} 
+          className={`h-2 ${overallPercent > 100 ? '[&>div]:bg-destructive' : overallPercent >= 80 ? '[&>div]:bg-warning-soft0' : '[&>div]:bg-success/10'}`} 
         />
-        <div className="text-[10px] text-muted-foreground flex justify-between">
+        <div className="text-xs text-muted-foreground flex justify-between">
           <span>{overallPercent}% of PR Baseline</span>
-          {overallPercent > 100 && <span className="text-red-500 font-semibold">Exceeds PR Limit</span>}
+          {overallPercent > 100 && <span className="text-destructive font-semibold">Exceeds PR Limit</span>}
         </div>
       </div>
 
       {/* Breakdown Progress Bars */}
       <div className="grid gap-2 border-t pt-3 text-xs">
-        <div className="flex justify-between items-center text-[11px]">
+        <div className="flex justify-between items-center text-xs ">
           <span className="text-muted-foreground">Tenancy Land</span>
           <span className="font-mono">{formatNumber(tenancyAreaProposed, 2)} ac (Limit: {formatNumber(tenancyAreaLimit, 2)})</span>
         </div>
 
-        <div className="flex justify-between items-center text-[11px]">
+        <div className="flex justify-between items-center text-xs ">
           <span className="text-muted-foreground">Government Land</span>
           <span className="font-mono">{formatNumber(govtAreaProposed, 2)} ac (Limit: {formatNumber(govtAreaLimit, 2)})</span>
         </div>
 
-        <div className="flex justify-between items-center text-[11px]">
+        <div className="flex justify-between items-center text-xs ">
           <span className="text-muted-foreground">Forest Land</span>
           <span className="font-mono">{formatNumber(forestAreaProposed, 2)} ac (Limit: {formatNumber(forestAreaLimit, 2)})</span>
         </div>
       </div>
 
       {/* Financial & Job Quota Summary */}
-      <div className="grid grid-cols-2 gap-2 border-t pt-3 text-[11px]">
+      <div className="grid grid-cols-2 gap-2 border-t pt-3 text-xs ">
         <div className="p-2 rounded bg-muted/40">
           <div className="text-muted-foreground">Total Land Cost</div>
           <div className="font-mono font-bold text-foreground">₹{formatNumber(totalLandCostEst, 0)}</div>

@@ -10,8 +10,9 @@ import {
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
 export class PrismaPayrollsRepository implements IPayrollsRepository {
-  async findAllPayrollsWithDetails(): Promise<PayrollHeader[]> {
+  async findAllPayrollsWithDetails(where?: Record<string, unknown>): Promise<PayrollHeader[]> {
     const payrolls = await db.compensation_payroll.findMany({
+      where,
       include: { compensation_payroll_line: true },
       orderBy: { entry_ts: 'desc' },
     });
@@ -432,5 +433,43 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
         ${entryBy}
       )
     `;
+  }
+
+  async findPlotSchedule(plotNo: string, proposalId?: string): Promise<{
+    annexure_state?: string;
+    acq_status?: string;
+    previously_purchased_area?: number;
+    total_ror_area?: number;
+  } | null> {
+    const rawPlot = plotNo.trim();
+    const cleanPlot = rawPlot.replace(/^(LR|RS|CS)\s+/i, '');
+
+    const plot = await db.plot_schedule.findFirst({
+      where: {
+        del_ts: null,
+        ...(proposalId ? { proposal_id: proposalId } : {}),
+        OR: [
+          { plot_no: rawPlot },
+          { plot_number: rawPlot },
+          { plot_no: cleanPlot },
+          { plot_number: cleanPlot },
+        ],
+      },
+      select: {
+        annexure_state: true,
+        acq_status: true,
+        previously_purchased_area: true,
+        total_ror_area: true,
+      },
+    });
+
+    if (!plot) return null;
+
+    return {
+      annexure_state: (plot as any).annexure_state ?? undefined,
+      acq_status: plot.acq_status ?? undefined,
+      previously_purchased_area: Number(plot.previously_purchased_area || 0),
+      total_ror_area: Number(plot.total_ror_area || 0),
+    };
   }
 }

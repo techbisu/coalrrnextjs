@@ -97,7 +97,8 @@ export interface CompRateConfigMap {
 }
 
 export interface IPayrollsRepository {
-  findAllPayrollsWithDetails(): Promise<PayrollHeader[]>;
+  /** Optional Prisma `where` (e.g. org-scope fragment from ScopeEnforcement). */
+  findAllPayrollsWithDetails(where?: Record<string, unknown>): Promise<PayrollHeader[]>;
   findReviewTasksForType(type: string, id?: string): Promise<any[]>;
   findProjectById(id: string): Promise<any | null>;
   createPayroll(data: Partial<PayrollHeader>): Promise<PayrollHeader>;
@@ -114,4 +115,10 @@ export interface IPayrollsRepository {
   allocateAwardNo(project_id: string): Promise<string>;
   findRateConfig(acqModeId: number, asOfDate?: Date): Promise<CompRateConfigMap>;
   createClaimWindowDeadline(payrollId: string, dueDate: Date, entryBy: string): Promise<void>;
+  findPlotSchedule(plotNo: string, proposalId?: string): Promise<{
+    annexure_state?: string;
+    acq_status?: string;
+    previously_purchased_area?: number;
+    total_ror_area?: number;
+  } | null>;
 }

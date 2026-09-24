@@ -13,29 +13,29 @@ export interface StateMeta {
 }
 
 export const DEFAULT_STATE_META: Record<string, StateMeta> = {
-  Drafting:             { label: 'Drafting',             color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300', icon: 'FileEdit' },
-  UnitSubmitted:        { label: 'Unit Submitted',       color: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300',         icon: 'Send' },
-  AreaVetting:          { label: 'Area Vetting',         color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300', icon: 'ShieldCheck' },
-  HqParallelVetting:    { label: 'HQ Parallel Vetting',  color: 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950 dark:text-violet-300', icon: 'GitBranch' },
-  DirectorConsent:      { label: 'Director Consent',     color: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300 dark:bg-fuchsia-950 dark:text-fuchsia-300', icon: 'UserCheck' },
-  CmdApproved:          { label: 'CMD Approved',         color: 'bg-teal-100 text-teal-700 border-teal-300 dark:bg-teal-950 dark:text-teal-300',     icon: 'Award' },
-  Published:            { label: 'Published',            color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300', icon: 'CheckCircle2' },
-  BoardEscalation:      { label: 'Board Escalation',     color: 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950 dark:text-rose-300',     icon: 'AlertTriangle' },
-  TitleScrutiny:        { label: 'Title Scrutiny',       color: 'bg-amber-100 text-amber-700 border-amber-300', icon: 'ShieldCheck' },
-  TransparencyWindow:   { label: 'Transparency Window',  color: 'bg-sky-100 text-sky-700 border-sky-300', icon: 'Clock' },
-  Cl4Checklist:         { label: 'CL-4 Checklist',       color: 'bg-amber-100 text-amber-700 border-amber-300', icon: 'ListChecks' },
-  pending:              { label: 'Pending',              color: 'bg-slate-100 text-slate-700 border-slate-300', icon: 'Circle' },
-  approved:             { label: 'Approved',             color: 'bg-emerald-100 text-emerald-700 border-emerald-300', icon: 'CheckCircle2' },
-  rejected:             { label: 'Rejected',             color: 'bg-rose-100 text-rose-700 border-rose-300', icon: 'X' },
+  Drafting:             { label: 'Drafting',             color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground', icon: 'FileEdit' },
+  UnitSubmitted:        { label: 'Unit Submitted',       color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',         icon: 'Send' },
+  AreaVetting:          { label: 'Area Vetting',         color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', icon: 'ShieldCheck' },
+  HqParallelVetting:    { label: 'HQ Parallel Vetting',  color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'GitBranch' },
+  DirectorConsent:      { label: 'Director Consent',     color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'UserCheck' },
+  CmdApproved:          { label: 'CMD Approved',         color: 'bg-success-soft text-success-soft-foreground border-success',     icon: 'Award' },
+  Published:            { label: 'Published',            color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground', icon: 'CheckCircle2' },
+  BoardEscalation:      { label: 'Board Escalation',     color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',     icon: 'AlertTriangle' },
+  TitleScrutiny:        { label: 'Title Scrutiny',       color: 'bg-warning-soft text-warning-soft-foreground border-warning', icon: 'ShieldCheck' },
+  TransparencyWindow:   { label: 'Transparency Window',  color: 'bg-info-soft text-info-soft-foreground border-info', icon: 'Clock' },
+  Cl4Checklist:         { label: 'CL-4 Checklist',       color: 'bg-warning-soft text-warning-soft-foreground border-warning', icon: 'ListChecks' },
+  pending:              { label: 'Pending',              color: 'bg-muted text-foreground border-border', icon: 'Circle' },
+  approved:             { label: 'Approved',             color: 'bg-success-soft text-success-soft-foreground border-success', icon: 'CheckCircle2' },
+  rejected:             { label: 'Rejected',             color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive', icon: 'X' },
   // PAF Census states
-  INTAKE:               { label: 'Intake (Draft)',       color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300',  icon: 'ClipboardList' },
-  FIELDSURVEY:          { label: 'Field Survey',         color: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300',           icon: 'ClipboardCheck' },
-  VERIFICATION:         { label: 'Verification',         color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300', icon: 'SearchCheck' },
-  LOCKED:               { label: 'Locked',               color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300', icon: 'Lock' },
-  PAF_INTAKE:           { label: 'PAF Intake',           color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300',  icon: 'ClipboardList' },
-  PAF_FIELDSURVEY:      { label: 'PAF Field Survey',     color: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950 dark:text-sky-300',           icon: 'ClipboardCheck' },
-  PAF_VERIFICATION:     { label: 'PAF Verification',     color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300', icon: 'SearchCheck' },
-  PAF_LOCKED:           { label: 'PAF Locked',           color: 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300', icon: 'Lock' },
+  INTAKE:               { label: 'Intake (Draft)',       color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground',  icon: 'ClipboardList' },
+  FIELDSURVEY:          { label: 'Field Survey',         color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',           icon: 'ClipboardCheck' },
+  VERIFICATION:         { label: 'Verification',         color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', icon: 'SearchCheck' },
+  LOCKED:               { label: 'Locked',               color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground', icon: 'Lock' },
+  PAF_INTAKE:           { label: 'PAF Intake',           color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground',  icon: 'ClipboardList' },
+  PAF_FIELDSURVEY:      { label: 'PAF Field Survey',     color: 'bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground',           icon: 'ClipboardCheck' },
+  PAF_VERIFICATION:     { label: 'PAF Verification',     color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground', icon: 'SearchCheck' },
+  PAF_LOCKED:           { label: 'PAF Locked',           color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground', icon: 'Lock' },
 }
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -62,7 +62,7 @@ function formatStateLabel(str: string): string {
 
 export function StateBadge({ state, meta, size = 'sm', className }: StateBadgeProps) {
   const fallbackLabel = formatStateLabel(state)
-  const m = meta ?? DEFAULT_STATE_META[state] ?? { label: fallbackLabel, color: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300' }
+  const m = meta ?? DEFAULT_STATE_META[state] ?? { label: fallbackLabel, color: 'bg-muted text-foreground border-border dark:bg-muted dark:text-foreground' }
   const Icon = ICONS[m.icon ?? ''] ?? Circle
   return (
     <Badge

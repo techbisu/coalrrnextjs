@@ -37,8 +37,27 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
         const duplicateCheck = await this.repo.checkDoubleAward(input.share_reg_id);
         if (duplicateCheck && duplicateCheck.is_duplicated) {
           return Fail(
-            `PAY-ALREADY-AWARDED: Share ${input.share_reg_id} is already awarded in payroll ${duplicateCheck.prior_payroll_id} (${duplicateCheck.prior_award_no ?? duplicateCheck.prior_payroll_state})`
+            `PAY-ALREADY-AWARDED: Anti-Double-Award Violation: Share ${input.share_reg_id} is already awarded in payroll ${duplicateCheck.prior_payroll_id} (${duplicateCheck.prior_award_no ?? duplicateCheck.prior_payroll_state})`
           );
+        }
+      }
+
+      // M4 Guard: PAY-ALREADY-PURCHASED — Refuse compensation for plots already purchased/vested by ECL (Annexure B)
+      if (input.plot_no && this.repo.findPlotSchedule) {
+        const plotSchedule = await this.repo.findPlotSchedule(input.plot_no, payroll.proposal_id ?? undefined);
+
+        if (plotSchedule) {
+          const P = Number(plotSchedule.previously_purchased_area || 0);
+          const T = Number(plotSchedule.total_ror_area || 0);
+          const isFullyPurchased = plotSchedule.annexure_state === 'B' ||
+            plotSchedule.acq_status === 'DROPPED' ||
+            (T > 0 && P >= T);
+
+          if (isFullyPurchased) {
+            return Fail(
+              `PAY-ALREADY-PURCHASED: Cannot compensate plot ${input.plot_no} — plot is fully purchased/vested by ECL (Annexure B)`
+            );
+          }
         }
       }
 

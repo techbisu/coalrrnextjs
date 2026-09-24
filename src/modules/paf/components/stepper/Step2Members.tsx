@@ -250,7 +250,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                                   />
                                 </FormControl>
                                 {isChild && (
-                                  <p className="text-[10px] text-muted-foreground">{t('fields.child_exempt', { defaultMessage: 'Child exempt' })}</p>
+                                  <p className="text-xs text-muted-foreground">{t('fields.child_exempt', { defaultMessage: 'Child exempt' })}</p>
                                 )}
                                 <FormMessage className="min-h-[1.25rem] text-xs" />
                               </FormItem>

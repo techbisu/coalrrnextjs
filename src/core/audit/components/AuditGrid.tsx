@@ -48,8 +48,8 @@ function DiffViewer({ oldData, newData }: { oldData: any, newData: any }) {
               {diff.map((d) => (
                 <TableRow key={d.field}>
                   <TableCell className="font-medium text-xs">{d.field}</TableCell>
-                  <TableCell className="text-xs text-red-600/90 bg-red-50/50 dark:bg-red-950/20">{JSON.stringify(d.old) ?? 'null'}</TableCell>
-                  <TableCell className="text-xs text-green-600/90 bg-green-50/50 dark:bg-green-950/20">{JSON.stringify(d.new) ?? 'null'}</TableCell>
+                  <TableCell className="text-xs text-destructive/90 bg-destructive-soft/50 dark:bg-destructive-soft">{JSON.stringify(d.old) ?? 'null'}</TableCell>
+                  <TableCell className="text-xs text-success/90 bg-success-soft/50 dark:bg-success-soft">{JSON.stringify(d.new) ?? 'null'}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

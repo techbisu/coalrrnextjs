@@ -206,7 +206,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       // 3. Fetch active rules & submissions
       const rules = await this.repo.findRulesByModule(req.moduleCode);
       const submissions = await this.repo.findSubmissions(req.checkableType, req.checkableId);
-      const submissionsByReqId = new Map(submissions.map(s => [s.requirement_id, s]));
+      const submissionsByReqId = new Map(submissions.map(s => [(s as any).chk_id || (s as any).requirement_id, s]));
 
       const items: any[] = [];
       let isComplete = true;

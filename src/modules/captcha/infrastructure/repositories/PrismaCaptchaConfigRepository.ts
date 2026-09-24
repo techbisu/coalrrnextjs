@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { captcha_config } from '@prisma/client';
+import { captcha_config } from '@/lib/generated/prisma/client';
 import { ICaptchaConfigRepository } from '../../domain/repositories/ICaptchaConfigRepository';
 
 export class PrismaCaptchaConfigRepository implements ICaptchaConfigRepository {

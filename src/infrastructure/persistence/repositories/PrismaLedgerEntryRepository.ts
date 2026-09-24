@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma } from '@/lib/generated/prisma/client';
 import { UserScopeService } from "@/core/authorization/services/UserScopeService";
 import { db } from '@/lib/db'
-import { ILedgerEntryRepository, FormDLedgerEntryWithPlotAndMouza, form_d_ledger_entry } from '@/modules/ledger/interfaces/ILedgerEntryRepository'
+import { ILedgerEntryRepository, FormDLedgerEntryWithPlotAndMouza, FormDLedgerEntry } from '@/modules/ledger/interfaces/ILedgerEntryRepository'
 
 /**
  * Repository over the permanent ledger base table `disbursement.form_d_ledger`
@@ -25,7 +25,7 @@ export class PrismaLedgerEntryRepository implements ILedgerEntryRepository {
     return rows.map(mapBaseToView)
   }
 
-  async findLastEntryByProject(project_id: string): Promise<form_d_ledger_entry | null> {
+  async findLastEntryByProject(project_id: string): Promise<FormDLedgerEntry | null> {
     const row = await db.form_d_ledger.findFirst({
       where: { proposal_id: project_id },
       orderBy: { paid_at: 'desc' },
@@ -33,7 +33,7 @@ export class PrismaLedgerEntryRepository implements ILedgerEntryRepository {
     return row ? mapBaseToView(row) : null
   }
 
-  async create(data: Omit<form_d_ledger_entry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<form_d_ledger_entry> {
+  async create(data: Omit<FormDLedgerEntry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<FormDLedgerEntry> {
     const row = await db.form_d_ledger.create({
       data: {
         id: randomUUID(),
@@ -76,7 +76,7 @@ function mapBaseToView(row: {
   state: string
   entry_ts: Date | null
   entry_by: string
-}): form_d_ledger_entry {
+}): FormDLedgerEntry {
   return {
     id: row.id,
     project_id: row.proposal_id,

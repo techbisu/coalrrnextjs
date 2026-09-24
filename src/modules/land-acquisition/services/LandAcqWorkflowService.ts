@@ -159,7 +159,7 @@ export class LandAcqWorkflowService {
 
       // Auto-complete the task
       return await taskWorkflowEngine.completeTask({
-        taskId: task.id,
+        taskId: task.workflow_task_id,
         completedBy: actorUserId,
         justification: `Auto-completed: ${plotCount} plot(s) added to schedule`,
       })
@@ -225,7 +225,7 @@ export class LandAcqWorkflowService {
                 metadata_json: { path: ['checklist_code'], equals: code },
               })),
             },
-            select: { id: true, metadata_json: true },
+            select: { workflow_task_id: true, metadata_json: true },
           })
         : null
       const matchedCode =
@@ -233,29 +233,40 @@ export class LandAcqWorkflowService {
 
       if (!task) {
         console.log(
-          '[LandAcqWorkflowService] No pending CHECKLIST task matched for proposal',
-          proposalId,
-          '— phase-declared codes:',
-          checklistCodes.join(', ') || '(none declared)'
-        );
+          '[LandAcqWorkflowService] No pending CHECKLIST task found matching codes:',
+          checklistCodes,
+          'in proposal',
+          proposalId
+        )
         return Ok(undefined)
       }
 
+      console.log(
+        '[LandAcqWorkflowService] Auto-completing task for checklist:',
+        matchedCode || checklistCodes.join(', '),
+        'taskId:',
+        task.workflow_task_id
+      )
+
       return await taskWorkflowEngine.completeTask({
-        taskId: task.id,
+        taskId: task.workflow_task_id ?? (task as any).id,
         completedBy: actorUserId,
-        justification: `Auto-completed: Checklist ${matchedCode} fully satisfied`,
+        justification: `Auto-completed: Checklist ${matchedCode || checklistCodes.join(', ')} submitted`,
       })
     } catch (e: any) {
-      console.error('[LandAcqWorkflowService] onChecklistSatisfied error:', e)
+      console.error('[LandAcqWorkflowService] onChecklistSubmitted error:', e)
       return Fail(e.message ?? 'Failed to auto-complete checklist task')
     }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 4. Auto-Complete: COST_CALC_SUBMITTED → complete cost calc task
+  // 4. Auto-Complete: COST_CALC_SUBMITTED → complete cost calculation task
   // ══════════════════════════════════════════════════════════════════════════
 
+  /**
+   * Called when compensation/cost calculation is calculated and saved.
+   * Auto-completes the COST_CALC task so the workflow can progress to review.
+   */
   async onCostCalcSubmitted(proposalId: string, actorUserId: number): Promise<Result<void>> {
     try {
       const instance = await db.process_instance.findFirst({
@@ -267,25 +278,19 @@ export class LandAcqWorkflowService {
       })
       if (!instance) return Ok(undefined)
 
-      // Try exact metadata match first
+      // Find pending cost calculation task
       let task = await db.workflow_task.findFirst({
         where: {
           process_instance_id: instance.id,
           status: 'PENDING',
-          task_type: 'DATA_ENTRY',
-          metadata_json: { path: ['action_code'], equals: 'COST_CALC_SUBMITTED' },
+          task_type: 'COST_CALC',
         },
       })
-      // Fallback: match any pending DATA_ENTRY/CHECKLIST task whose label mentions cost calculation
       if (!task) {
         task = await db.workflow_task.findFirst({
           where: {
             process_instance_id: instance.id,
             status: 'PENDING',
-            OR: [
-              { task_type: 'DATA_ENTRY' },
-              { task_type: 'CHECKLIST' },
-            ],
             task_label: { contains: 'Cost', mode: 'insensitive' },
           },
         })
@@ -293,7 +298,7 @@ export class LandAcqWorkflowService {
       if (!task) return Ok(undefined)
 
       return await taskWorkflowEngine.completeTask({
-        taskId: task.id,
+        taskId: task.workflow_task_id ?? (task as any).id,
         completedBy: actorUserId,
         justification: `Auto-completed: Cost Calculation Sheet updated`,
       })
@@ -363,7 +368,7 @@ export class LandAcqWorkflowService {
       }
 
       return await taskWorkflowEngine.completeTask({
-        taskId: task.id,
+        taskId: task.workflow_task_id ?? (task as any).id,
         completedBy: actorUserId,
         justification: `Auto-completed: Milestone ${milestoneCode} recorded`,
       })

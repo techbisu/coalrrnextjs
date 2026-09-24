@@ -37,6 +37,7 @@ export interface ProposalDTO {
   has_tribal_land?: boolean;
   is_disputed_land?: boolean;
   has_formal_negotiation?: boolean;
+  plots_locked?: boolean;
   entry_by: string;
 }
 
@@ -61,6 +62,9 @@ export interface PlotScheduleDTO {
   state_lgd?: number;
   block_lgd?: number;
   ps_lgd?: number;
+  previously_purchased_area?: number;
+  available_area?: number;
+  annexure_state?: 'A' | 'B' | 'C' | string;
 }
 
 export interface PlotScheduleLandTypeDTO {

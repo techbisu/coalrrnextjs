@@ -1,4 +1,4 @@
-import { mine } from '@prisma/client';
+import { mine } from '@/lib/generated/prisma/client';
 import { db } from '@/lib/db';
 
 export interface IMineRepository {

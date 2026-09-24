@@ -53,7 +53,7 @@ export function FormIWizardView() {
           <h2 className="text-xl font-bold tracking-tight">{t('registry_title')}</h2>
           <p className="text-sm text-muted-foreground">{t('registry_subtitle')}</p>
         </div>
-        <Button onClick={() => setMode('wizard')} className="bg-emerald-600 hover:bg-emerald-700">
+        <Button onClick={() => setMode('wizard')} className="bg-brand hover:bg-brand/90">
           <FileText className="h-4 w-4" /> {t('new_claim')}
         </Button>
       </div>
@@ -71,7 +71,7 @@ export function FormIWizardView() {
               if (!r.transparency_window_ends_at) return <span className="text-xs text-muted-foreground">—</span>
               const days = r.daysRemaining ?? 0
               return (
-                <Badge variant="outline" className={days < 0 ? 'border-rose-300 bg-rose-100 text-rose-700' : days < 5 ? 'border-amber-300 bg-amber-100 text-amber-700' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}>
+                <Badge variant="outline" className={days < 0 ? 'border-destructive bg-destructive-soft text-destructive-soft-foreground' : days < 5 ? 'border-warning bg-warning-soft text-warning-soft-foreground' : 'border-success bg-success-soft text-success-soft-foreground'}>
                   <Clock className="mr-1 h-2.5 w-2.5" />
                   {days < 0 ? t('expired_ago', { days: -days }) : t('days_left', { days })}
                 </Badge>
@@ -169,9 +169,9 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
       >
         {step === 0 && (
           <div className="space-y-4">
-            <Alert className="border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-              <AlertCircle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-amber-800 dark:text-amber-300">
+            <Alert className="border-warning bg-warning-soft dark:bg-warning-soft">
+              <AlertCircle className="h-4 w-4 text-warning" />
+              <AlertDescription className="text-warning-soft-foreground dark:text-warning-soft-foreground">
                 <strong>{t('defense_title')}:</strong> {t('defense_desc')}
               </AlertDescription>
             </Alert>
@@ -207,7 +207,7 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
                     {otpRequested ? t('resend_30s') : t('request_otp')}
                   </Button>
                 ) : (
-                  <Badge className="gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
+                  <Badge className="gap-1 bg-success-soft text-success-soft-foreground hover:bg-success-soft">
                     <CheckCircle2 className="h-3 w-3" /> {t('verified')}
                   </Badge>
                 )}
@@ -222,7 +222,7 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
               )}
             </div>
             {!otpVerified && (
-              <p className="flex items-center gap-1.5 text-xs text-amber-700">
+              <p className="flex items-center gap-1.5 text-xs text-brand-foreground-strong">
                 <AlertCircle className="h-3 w-3" /> {t('otp_required')}
               </p>
             )}
@@ -290,9 +290,9 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
 
         {step === 3 && (
           <div className="space-y-4">
-            <Alert className="border-sky-200 bg-sky-50 dark:bg-sky-950/30">
-              <ShieldCheck className="h-4 w-4 text-sky-600" />
-              <AlertDescription className="text-sky-800 dark:text-sky-300">
+            <Alert className="border-info bg-info-soft dark:bg-info-soft">
+              <ShieldCheck className="h-4 w-4 text-info" />
+              <AlertDescription className="text-info-soft-foreground dark:text-info-soft-foreground">
                 {t('layer_notice')}
               </AlertDescription>
             </Alert>
@@ -330,9 +330,9 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
 
         {step === 5 - 1 && (
           <div className="space-y-4">
-            <Alert className="border-rose-200 bg-rose-50 dark:bg-rose-950/30">
-              <AlertCircle className="h-4 w-4 text-rose-600" />
-              <AlertDescription className="text-rose-800 dark:text-rose-300">
+            <Alert className="border-destructive bg-destructive-soft dark:bg-destructive-soft">
+              <AlertCircle className="h-4 w-4 text-destructive" />
+              <AlertDescription className="text-destructive-soft-foreground dark:text-destructive-soft-foreground">
                 <strong>{t('final_submit_title')}</strong> {t('final_submit_desc')}
               </AlertDescription>
             </Alert>
@@ -348,7 +348,7 @@ function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: str
               </dl>
             </div>
             {submitting && (
-              <div className="flex items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 py-6 text-amber-800 dark:bg-amber-950/30">
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-warning-soft px-3 py-6 text-warning dark:bg-warning-soft/30">
                 <Loader2 className="h-5 w-5 animate-spin" />
                 {t('submitting_msg')}
               </div>
@@ -365,7 +365,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div className="space-y-1">
       <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
     </div>
   )
 }
@@ -373,7 +373,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 function InfoTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border/60 bg-muted/30 p-2.5">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-medium">{value}</p>
     </div>
   )

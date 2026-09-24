@@ -28,10 +28,10 @@ export function PoolHeaderSection({ pool, onAddContribution }: PoolHeaderSection
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'THRESHOLD_MET': return 'bg-emerald-500 hover:bg-emerald-600';
-      case 'CONSUMED': return 'bg-blue-500 hover:bg-blue-600';
-      case 'FORMING': return 'bg-amber-500 hover:bg-amber-600';
-      default: return 'bg-gray-500 hover:bg-gray-600';
+      case 'THRESHOLD_MET': return 'bg-success/10 hover:bg-brand';
+      case 'CONSUMED': return 'bg-info-solid hover:bg-info';
+      case 'FORMING': return 'bg-warning-soft0 hover:bg-brand';
+      default: return 'bg-muted-foreground hover:bg-muted-foreground/90';
     }
   };
 

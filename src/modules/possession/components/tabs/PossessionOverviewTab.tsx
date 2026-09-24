@@ -52,7 +52,7 @@ export function PossessionOverviewTab({
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Plots Possessed
             </CardDescription>
-            <CardTitle className="text-2xl font-bold tracking-tight text-emerald-600">
+            <CardTitle className="text-2xl font-bold tracking-tight text-success">
               {statusSummary?.plots_possessed ?? 0}
             </CardTitle>
           </CardHeader>
@@ -70,7 +70,7 @@ export function PossessionOverviewTab({
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Plots Pending
             </CardDescription>
-            <CardTitle className="text-2xl font-bold tracking-tight text-amber-600">
+            <CardTitle className="text-2xl font-bold tracking-tight text-warning">
               {statusSummary?.plots_pending ?? 0}
             </CardTitle>
           </CardHeader>
@@ -86,11 +86,11 @@ export function PossessionOverviewTab({
             </CardDescription>
             <CardTitle className="text-lg font-bold tracking-tight flex items-center gap-1.5 pt-1">
               {gateStatus?.can_dispatch ? (
-                <span className="text-emerald-600 flex items-center gap-1">
+                <span className="text-success flex items-center gap-1">
                   <CheckCircle2 className="h-5 w-5" /> Unlocked
                 </span>
               ) : (
-                <span className="text-rose-600 flex items-center gap-1">
+                <span className="text-destructive flex items-center gap-1">
                   <ShieldAlert className="h-5 w-5" /> Blocked
                 </span>
               )}
@@ -120,14 +120,14 @@ export function PossessionOverviewTab({
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold">Compensation Award</span>
-                <p className="text-[11px] text-muted-foreground">M4 Award published by CMD</p>
+                <p className="text-xs text-muted-foreground">M4 Award published by CMD</p>
               </div>
               {gateStatus?.award_published ? (
-                <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-[11px]">
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
                   Published
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-[11px]">
+                <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
                   Pending
                 </Badge>
               )}
@@ -136,14 +136,14 @@ export function PossessionOverviewTab({
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold">21-Day Public Window</span>
-                <p className="text-[11px] text-muted-foreground">Form-III website & notice board</p>
+                <p className="text-xs text-muted-foreground">Form-III website & notice board</p>
               </div>
               {gateStatus?.window_cleared ? (
-                <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-[11px]">
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
                   Cleared
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[11px]">
+                <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs ">
                   Active Window
                 </Badge>
               )}
@@ -152,14 +152,14 @@ export function PossessionOverviewTab({
             <div className="flex items-center justify-between p-3 rounded-lg border border-border/70 bg-muted/30">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold">Active Grievances</span>
-                <p className="text-[11px] text-muted-foreground">Claims dispute & objection count</p>
+                <p className="text-xs text-muted-foreground">Claims dispute & objection count</p>
               </div>
               {(gateStatus?.active_grievance_count ?? 0) === 0 ? (
-                <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-[11px]">
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs ">
                   0 Disputes
                 </Badge>
               ) : (
-                <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-[11px]">
+                <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs ">
                   {gateStatus?.active_grievance_count} Open Disputes
                 </Badge>
               )}
@@ -167,12 +167,12 @@ export function PossessionOverviewTab({
           </div>
 
           {gateStatus?.blockers && gateStatus.blockers.length > 0 && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:bg-rose-950/30 dark:border-rose-900">
-              <div className="flex items-center gap-2 text-rose-800 dark:text-rose-300 font-semibold text-xs">
+            <div className="rounded-lg border border-destructive bg-destructive-soft p-3 dark:bg-destructive-soft/30 dark:border-destructive">
+              <div className="flex items-center gap-2 text-destructive-soft-foreground dark:text-destructive-soft-foreground font-semibold text-xs">
                 <AlertCircle className="h-4 w-4" />
                 Dispatch Blockers Detected:
               </div>
-              <ul className="mt-1 list-disc list-inside text-xs text-rose-700 dark:text-rose-400 space-y-0.5">
+              <ul className="mt-1 list-disc list-inside text-xs text-destructive-soft-foreground dark:text-destructive space-y-0.5">
                 {gateStatus.blockers.map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}

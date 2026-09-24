@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useCallback, useRef } from 'react'
-import { debounce } from 'lodash'
+import { debounce } from '@/shared/utils/debounce'
 
 export function usePafDraft(pafId?: string) {
   const [isSaving, setIsSaving] = useState(false)

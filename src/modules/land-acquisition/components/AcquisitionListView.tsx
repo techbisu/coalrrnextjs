@@ -31,7 +31,7 @@ export function AcquisitionListView({
           </p>
         </div>
         <Can permission="acquisition.create">
-          <Button onClick={() => setCreateOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => setCreateOpen(true)} className="bg-brand hover:bg-brand/90">
             <Plus className="h-4 w-4" /> New Proposal
           </Button>
         </Can>
@@ -56,13 +56,13 @@ export function AcquisitionListView({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {schedules.map((s) => {
             const mode = MODE_META[s.acq_mode_id] ?? {
-              label: s.acq_mode_id.toString(), checklistCode: 'CL-1', color: 'border-slate-300 bg-slate-50 text-slate-700',
+              label: s.acq_mode_id.toString(), checklistCode: 'CL-1', color: 'border-border bg-muted text-foreground',
             }
             return (
               <button
                 key={s.id}
                 onClick={() => onSelect(s.id, s.schedule_code)}
-                className="group flex flex-col rounded-lg border border-border/60 bg-card p-4 text-left transition hover:border-amber-300 hover:shadow-md"
+                className="group flex flex-col rounded-lg border border-border/60 bg-card p-4 text-left transition hover:border-warning hover:shadow-md"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-medium">{s.schedule_code}</span>
@@ -73,10 +73,10 @@ export function AcquisitionListView({
                 {s.description && (
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
                 )}
-                <p className="mt-1.5 text-xs font-medium text-slate-600">{s.projectName}</p>
+                <p className="mt-1.5 text-xs font-medium text-muted-foreground">{s.projectName}</p>
 
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline" className={`font-mono text-[10px] ${mode.color}`}>
+                  <Badge variant="outline" className={`font-mono text-xs ${mode.color}`}>
                     {mode.checklistCode} · {mode.label}
                   </Badge>
                 </div>
@@ -109,7 +109,7 @@ function AnnexurePill({ tag, count }: { tag: 'A' | 'B' | 'C'; count: number }) {
   const meta = ANNEXURE_META[tag]
   return (
     <div className={`rounded-md border px-2 py-1 ${meta.color}`}>
-      <div className="text-[10px] font-semibold uppercase">{meta.label}</div>
+      <div className="text-xs font-semibold uppercase">{meta.label}</div>
       <div className="text-sm font-bold tabular-nums">{count}</div>
     </div>
   )

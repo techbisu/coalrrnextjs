@@ -37,7 +37,8 @@ import { getCurrentUser } from '@/lib/auth'
 
 export async function updateChecklistSubmission(req: {
   moduleCode: string;
-  requirementId: string;
+  chk_id?: string;
+  requirementId?: string;
   checkableType: string;
   checkableId: string;
   documentId?: string;

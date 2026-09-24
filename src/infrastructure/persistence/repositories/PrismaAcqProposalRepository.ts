@@ -1,5 +1,6 @@
 import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandTypeDTO, MouzaAbstractResultDTO, MouzaAbstractRowDTO, ProposalCostSheetData } from '@/domain/entities/proposal';
 import { db } from '@/lib/db';
+import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 import { Area } from '@/domain/value-objects/Area';
@@ -432,45 +433,49 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         }).catch(() => null);
       }
 
-      const scheduleMap = new Map<string, string>(); 
-      
-      for (const plot of data.plots) {
-        const createdPlot = await tx.plot_schedule.create({
-          data: {
-            proposal_id: createdProposal.proposal_id,
-            plot_no: plot.plot_no,
-            plot_ty: plot.plot_ty,
-            plot_number: plot.plot_number,
-            bata_no: plot.bata_no,
-            opt_plot_ty: plot.opt_plot_ty,
-            opt_plot: plot.opt_plot,
-            opt_bata: plot.opt_bata,
-            mouza_lgd: BigInt(plot.mouza_lgd),
-            total_ror_area: plot.total_ror_area,
-            to_be_acquired_area: plot.to_be_acquired_area,
-            acq_status: plot.acq_status,
-            entry_by: plot.entry_by,
-            district_lgd: plot.district_lgd ? BigInt(plot.district_lgd) : undefined,
-            state_lgd: plot.state_lgd ? BigInt(plot.state_lgd) : undefined,
-            block_lgd: plot.block_lgd ? BigInt(plot.block_lgd) : undefined,
-            ps_lgd: plot.ps_lgd ? BigInt(plot.ps_lgd) : undefined,
-          }
-        });
-        scheduleMap.set(plot.plot_no, createdPlot.schedule_id.toString());
-      }
+      // Bulk-insert plots, then resolve generated schedule ids with ONE follow-up
+      // query. Sequential per-row creates inside this interactive transaction
+      // pinned a pooled connection for seconds on large land-schedule imports.
+      await tx.plot_schedule.createMany({
+        data: data.plots.map((plot) => ({
+          proposal_id: createdProposal.proposal_id,
+          plot_no: plot.plot_no,
+          plot_ty: plot.plot_ty,
+          plot_number: plot.plot_number,
+          bata_no: plot.bata_no,
+          opt_plot_ty: plot.opt_plot_ty,
+          opt_plot: plot.opt_plot,
+          opt_bata: plot.opt_bata,
+          mouza_lgd: BigInt(plot.mouza_lgd),
+          total_ror_area: plot.total_ror_area,
+          to_be_acquired_area: plot.to_be_acquired_area,
+          acq_status: plot.acq_status,
+          entry_by: plot.entry_by,
+          district_lgd: plot.district_lgd ? BigInt(plot.district_lgd) : undefined,
+          state_lgd: plot.state_lgd ? BigInt(plot.state_lgd) : undefined,
+          block_lgd: plot.block_lgd ? BigInt(plot.block_lgd) : undefined,
+          ps_lgd: plot.ps_lgd ? BigInt(plot.ps_lgd) : undefined,
+        })),
+      });
 
-      for (const lt of data.landTypes) {
-        const actualScheduleId = scheduleMap.get(lt.schedule_id) || lt.schedule_id;
-        
-        await tx.plot_schedule_land_type.create({
-          data: {
-            schedule_id: BigInt(actualScheduleId),
+      const createdPlots = await tx.plot_schedule.findMany({
+        where: { proposal_id: createdProposal.proposal_id },
+        select: { schedule_id: true, plot_no: true },
+      });
+      const scheduleMap = new Map<string, string>(
+        createdPlots.map((p) => [p.plot_no, p.schedule_id.toString()]),
+      );
+
+      if (data.landTypes.length > 0) {
+        await tx.plot_schedule_land_type.createMany({
+          data: data.landTypes.map((lt) => ({
+            schedule_id: BigInt(scheduleMap.get(lt.schedule_id) || lt.schedule_id),
             landt_id: BigInt(lt.landt_id),
             sub_landt_id: lt.sub_landt_id ? BigInt(lt.sub_landt_id) : null,
             area: lt.area,
             area_to_acquire: lt.area_to_acquire,
-            use_purpose: (lt as any).use_purpose || 'EXCAVATION'
-          }
+            use_purpose: (lt as any).use_purpose || 'EXCAVATION',
+          })),
         });
       }
 
@@ -529,6 +534,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       has_tribal_land: flagMap['has_tribal_land'] ?? false,
       is_disputed_land: flagMap['is_disputed_land'] ?? false,
       has_formal_negotiation: flagMap['has_formal_negotiation'] ?? false,
+      plots_locked: flagMap['plots_locked'] ?? (prop as any).plots_locked ?? false,
       current_stage_cd: prop.current_stage_cd,
       overall_status: prop.overall_status,
       entry_by: prop.entry_by
@@ -708,19 +714,40 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
   async getPlotsByProposalId(proposalId: string): Promise<PlotScheduleDTO[]> {
     const plots = await db.plot_schedule.findMany({
-      where: { proposal_id: proposalId }
+      where: {
+        proposal_id: proposalId,
+        del_ts: null
+      },
+      orderBy: { plot_no: 'asc' }
     });
     
-    return plots.map(p => ({
-      schedule_id: p.schedule_id.toString(),
-      proposal_id: p.proposal_id,
-      plot_no: p.plot_no,
-      mouza_lgd: Number(p.mouza_lgd),
-      to_be_acquired_area: Number(p.to_be_acquired_area),
-      total_ror_area: Number((p as any).total_ror_area || 0),
-      acq_status: p.acq_status,
-      entry_by: p.entry_by || ''
-    }));
+    return plots.map(p => {
+      const totalRor = Number(p.total_ror_area || 0);
+      const prevPurchased = Number((p as any).previously_purchased_area || 0);
+      const avail = Number((p as any).available_area ?? Math.max(0, totalRor - prevPurchased));
+      const state = ((p as any).annexure_state as 'A' | 'B' | 'C') || PriorPurchaseResolutionService.deriveAnnexureState(prevPurchased, totalRor);
+
+      return {
+        schedule_id: p.schedule_id.toString(),
+        proposal_id: p.proposal_id,
+        plot_no: p.plot_no,
+        plot_ty: p.plot_ty || undefined,
+        plot_number: p.plot_number || undefined,
+        bata_no: p.bata_no,
+        opt_plot_ty: p.opt_plot_ty,
+        opt_plot: p.opt_plot,
+        opt_bata: p.opt_bata,
+        mouza_lgd: Number(p.mouza_lgd),
+        jl_no: p.jl_no || undefined,
+        total_ror_area: totalRor,
+        previously_purchased_area: prevPurchased,
+        available_area: avail,
+        annexure_state: state,
+        to_be_acquired_area: Number(p.to_be_acquired_area || 0),
+        acq_status: p.acq_status,
+        entry_by: p.entry_by || ''
+      };
+    });
   }
 
   async getLandTypesByScheduleId(scheduleId: string): Promise<PlotScheduleLandTypeDTO[]> {
@@ -772,11 +799,58 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
   async addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void> {
     await db.$transaction(async (tx) => {
-      const scheduleMap = new Map<string, string>();
-      
-      for (const plot of plots) {
-        const createdPlot = await tx.plot_schedule.create({
-          data: {
+      if (plots.length > 0) {
+        // Resolve P, derive to_be_acquired_area (A3), and verify cross-proposal guard under advisory lock (A7)
+        const enrichedPlots: any[] = [];
+
+        for (const plot of plots) {
+          // Advisory lock keyed on plot_no to eliminate TOCTOU race conditions
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${plot.plot_no}))`;
+
+          const T = Number(plot.total_ror_area || 0);
+          let P = plot.previously_purchased_area !== undefined ? Number(plot.previously_purchased_area) : -1;
+          if (P < 0) {
+            P = await priorPurchaseResolutionService.resolvePurchasedAcres({
+              mouzaLgd: plot.mouza_lgd,
+              plotNo: plot.plot_no
+            });
+          }
+          P = Math.min(Math.max(0, P), T);
+
+          const avail = Math.max(0, T - P);
+          const state = PriorPurchaseResolutionService.deriveAnnexureState(P, T);
+
+          let finalToAcquire = Number(plot.to_be_acquired_area || 0);
+          let finalAcqStatus = plot.acq_status || 'PROPOSED';
+          let finalPossStatus: string | undefined = undefined;
+
+          if (state === 'A') {
+            finalToAcquire = finalToAcquire > 0 ? Math.min(finalToAcquire, T) : T;
+          } else if (state === 'B') {
+            finalToAcquire = 0;
+            finalAcqStatus = 'DROPPED';
+            finalPossStatus = 'N/A';
+          } else if (state === 'C') {
+            finalToAcquire = finalToAcquire > 0 ? Math.min(finalToAcquire, avail) : avail;
+          }
+
+          // A7: Cross-proposal guard: sum of to_be_acquired_area across active proposals <= available_area
+          const otherSum = await tx.plot_schedule.aggregate({
+            where: {
+              plot_no: plot.plot_no,
+              mouza_lgd: BigInt(plot.mouza_lgd),
+              proposal_id: { not: proposalId },
+              del_ts: null,
+              acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'DROPPED'] }
+            },
+            _sum: { to_be_acquired_area: true }
+          });
+          const alreadyAcquiring = Number(otherSum._sum.to_be_acquired_area || 0);
+          if (alreadyAcquiring + finalToAcquire > avail + 0.0001) {
+            throw new Error(`Cross-proposal over-acquisition on plot ${plot.plot_no}: already scheduled ${alreadyAcquiring} ac across active proposals; available balance is only ${avail} ac (requested ${finalToAcquire} ac).`);
+          }
+
+          enrichedPlots.push({
             proposal_id: proposalId,
             plot_no: plot.plot_no,
             plot_ty: plot.plot_ty,
@@ -791,28 +865,44 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
             district_lgd: plot.district_lgd ? BigInt(plot.district_lgd) : undefined,
             block_lgd: plot.block_lgd ? BigInt(plot.block_lgd) : undefined,
             ps_lgd: plot.ps_lgd ? BigInt(plot.ps_lgd) : undefined,
-            total_ror_area: plot.total_ror_area ?? 0,
-            to_be_acquired_area: plot.to_be_acquired_area ?? (null as any),
-            acq_status: plot.acq_status,
-            entry_by: plot.entry_by
-          }
+            total_ror_area: T,
+            previously_purchased_area: P,
+            to_be_acquired_area: finalToAcquire,
+            acq_status: finalAcqStatus,
+            poss_status: finalPossStatus,
+            entry_by: plot.entry_by,
+          });
+        }
+
+        await tx.plot_schedule.createMany({
+          data: enrichedPlots,
         });
-        scheduleMap.set(plot.plot_no, createdPlot.schedule_id.toString());
       }
 
-      for (const lt of landTypes) {
-        const schedule_id = scheduleMap.get(lt.schedule_id); 
-        if (!schedule_id) continue;
-        
-        await tx.plot_schedule_land_type.create({
-          data: {
-            schedule_id: BigInt(schedule_id),
-            landt_id: BigInt(lt.landt_id),
-            sub_landt_id: lt.sub_landt_id ? BigInt(lt.sub_landt_id) : undefined,
-            area: lt.area ?? (null as any),
-            area_to_acquire: lt.area_to_acquire ?? (null as any),
-            use_purpose: lt.use_purpose || 'EXCAVATION'
-          }
+      const createdPlots = await tx.plot_schedule.findMany({
+        where: { proposal_id: proposalId },
+        select: { schedule_id: true, plot_no: true },
+      });
+      const scheduleMap = new Map<string, string>(
+        createdPlots.map((p) => [p.plot_no, p.schedule_id.toString()]),
+      );
+
+      if (landTypes.length > 0) {
+        await tx.plot_schedule_land_type.createMany({
+          data: landTypes
+            .map((lt) => {
+              const schedule_id = scheduleMap.get(lt.schedule_id);
+              if (!schedule_id) return null;
+              return {
+                schedule_id: BigInt(schedule_id),
+                landt_id: BigInt(lt.landt_id),
+                sub_landt_id: lt.sub_landt_id ? BigInt(lt.sub_landt_id) : undefined,
+                area: lt.area ?? (null as any),
+                area_to_acquire: lt.area_to_acquire ?? (null as any),
+                use_purpose: lt.use_purpose || 'EXCAVATION',
+              };
+            })
+            .filter((row): row is NonNullable<typeof row> => row !== null),
         });
       }
     });
@@ -825,6 +915,46 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       });
 
       if (!plot) throw new Error('Plot not found in this proposal.');
+
+      // Advisory lock keyed on plot_no to eliminate race conditions
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${plotData.plot_no}))`;
+
+      const T = Number(plotData.total_ror_area ?? plot.total_ror_area ?? 0);
+      let P = plotData.previously_purchased_area !== undefined ? Number(plotData.previously_purchased_area) : Number((plot as any).previously_purchased_area || 0);
+      P = Math.min(Math.max(0, P), T);
+
+      const avail = Math.max(0, T - P);
+      const state = PriorPurchaseResolutionService.deriveAnnexureState(P, T);
+
+      let finalToAcquire = Number(plotData.to_be_acquired_area || 0);
+      let finalAcqStatus = plotData.acq_status || plot.acq_status || 'PROPOSED';
+      let finalPossStatus = plot.poss_status;
+
+      if (state === 'A') {
+        finalToAcquire = finalToAcquire > 0 ? Math.min(finalToAcquire, T) : T;
+      } else if (state === 'B') {
+        finalToAcquire = 0;
+        finalAcqStatus = 'DROPPED';
+        finalPossStatus = 'N/A';
+      } else if (state === 'C') {
+        finalToAcquire = finalToAcquire > 0 ? Math.min(finalToAcquire, avail) : avail;
+      }
+
+      // A7: Cross-proposal guard: sum of to_be_acquired_area across active proposals <= available_area
+      const otherSum = await tx.plot_schedule.aggregate({
+        where: {
+          plot_no: plotData.plot_no,
+          mouza_lgd: BigInt(plotData.mouza_lgd),
+          proposal_id: { not: proposalId },
+          del_ts: null,
+          acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'DROPPED'] }
+        },
+        _sum: { to_be_acquired_area: true }
+      });
+      const alreadyAcquiring = Number(otherSum._sum.to_be_acquired_area || 0);
+      if (alreadyAcquiring + finalToAcquire > avail + 0.0001) {
+        throw new Error(`Cross-proposal over-acquisition on plot ${plotData.plot_no}: already scheduled ${alreadyAcquiring} ac across active proposals; available balance is only ${avail} ac (requested ${finalToAcquire} ac).`);
+      }
 
       await tx.plot_schedule_land_type.deleteMany({
         where: { schedule_id: plot.schedule_id }
@@ -846,24 +976,26 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           district_lgd: plotData.district_lgd ? BigInt(plotData.district_lgd) : undefined,
           block_lgd: plotData.block_lgd ? BigInt(plotData.block_lgd) : undefined,
           ps_lgd: plotData.ps_lgd ? BigInt(plotData.ps_lgd) : undefined,
-          total_ror_area: plotData.total_ror_area ?? 0,
-          to_be_acquired_area: plotData.to_be_acquired_area ?? (null as any),
-          acq_status: plotData.acq_status,
+          total_ror_area: T,
+          previously_purchased_area: P,
+          to_be_acquired_area: finalToAcquire,
+          acq_status: finalAcqStatus,
+          poss_status: finalPossStatus,
           entry_by: plotData.entry_by,
           updt_by: plotData.entry_by
         }
       });
 
-      for (const lt of landTypesData) {
-        await tx.plot_schedule_land_type.create({
-          data: {
+      if (landTypesData.length > 0) {
+        await tx.plot_schedule_land_type.createMany({
+          data: landTypesData.map((lt) => ({
             schedule_id: updatedPlot.schedule_id,
             landt_id: BigInt(lt.landt_id),
             sub_landt_id: lt.sub_landt_id ? BigInt(lt.sub_landt_id) : undefined,
             area: lt.area ?? (null as any),
             area_to_acquire: lt.area_to_acquire ?? (null as any),
-            use_purpose: lt.use_purpose || 'EXCAVATION'
-          }
+            use_purpose: lt.use_purpose || 'EXCAVATION',
+          })),
         });
       }
     });
@@ -1068,7 +1200,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     await db.file_attachment.createMany({
       skipDuplicates: true,
       data: attachments.map(a => ({
-        id: randomUUID(),
+        file_attachment_id: randomUUID(),
         file_id: a.file_id,
         entity_type: a.entity_type,
         entity_id: a.entity_id,

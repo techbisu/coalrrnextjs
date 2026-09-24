@@ -46,18 +46,14 @@ vi.mock('@/lib/db', () => {
         update: vi.fn().mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, status: 'COMPLETED' })),
         findMany: vi.fn().mockResolvedValue([]),
       },
-      workflow_reaction: {
+      event_registry: {
+        // WorkflowReactionService now sources reaction rules from the canonical
+        // event_registry (workflow_reaction was never created in the schema).
         findMany: vi.fn().mockResolvedValue([
           {
             id: 'react-1',
-            module_code: 'LAND_SCHEDULE',
-            process_code: 'LAND_ACQ_PROPOSAL',
-            trigger_event: 'milestone_recorded',
-            condition_json: { milestone_code: 'SECTION_4_NOTIFICATION' },
-            rule_type: 'TRIGGER',
-            action_code: 'advance_to_sec7_prep',
-            priority: 1,
-            is_active: true,
+            module: 'LAND_SCHEDULE',
+            event_name: 'milestone_recorded',
           },
         ]),
       },

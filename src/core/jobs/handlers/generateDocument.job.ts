@@ -15,7 +15,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
 
   // 1. Fetch document_instance
   const instance = await db.document_instance.findUnique({
-    where: { id: instanceId },
+    where: { document_instance_id: instanceId },
   })
 
   if (!instance) {
@@ -32,7 +32,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
   // 3. Atomically transition state from QUEUED -> GENERATING
   if (instance.status === 'QUEUED') {
     await db.document_instance.update({
-      where: { id: instanceId },
+      where: { document_instance_id: instanceId },
       data: { status: 'GENERATING' },
     })
   }
@@ -45,7 +45,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
     if (result.isFailure) {
       console.error(`[generateDocumentJob] Generation failed for ${instanceId}:`, result.error)
       await db.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: 'FAILED' },
       })
       return
@@ -57,7 +57,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
 
     await db.$transaction(async (tx) => {
       await tx.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: finalStatus },
       })
 
@@ -104,7 +104,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
           if (matchingTask) {
             const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
             await new TaskWorkflowEngine().completeTask({
-              taskId: matchingTask.id,
+              taskId: matchingTask.workflow_task_id,
               completedBy: 0, // system
               justification: `Document generated (no signature required)`
             })
@@ -120,7 +120,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
     console.error(`[generateDocumentJob] Execution error for ${instanceId}:`, err)
     try {
       await db.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: 'FAILED' },
       })
     } catch (dbErr) {

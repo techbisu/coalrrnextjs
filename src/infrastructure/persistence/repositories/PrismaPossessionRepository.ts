@@ -419,12 +419,12 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         template_code: { in: ['FORM_II', 'CLAIM_FORM_II'] },
       },
       orderBy: { entry_ts: 'desc' },
-      select: { id: true, status: true, form_data: true },
+      select: { document_instance_id: true, status: true, form_data: true },
     });
 
     if (!doc) return null;
     return {
-      id: doc.id,
+      id: doc.document_instance_id,
       status: doc.status,
       form_data: doc.form_data,
     };
@@ -507,7 +507,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
   }): Promise<void> {
     await db.document_instance.create({
       data: {
-        id: params.id,
+        document_instance_id: params.id,
         template_code: params.template_code || 'FORM_IV_POSSESSION',
         application_id: params.proposal_id,
         status: 'GENERATED',

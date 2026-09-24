@@ -23,7 +23,7 @@ export class GetLanguagesUseCase {
     });
 
     return languages.map(lang => ({
-      id: lang.id,
+      id: lang.language_id,
       code: lang.code,
       name: lang.name,
       native_name: lang.native_name,

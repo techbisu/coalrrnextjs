@@ -259,23 +259,23 @@ export function ProjectWizardForm({
     >
       {/* Stepper Progress Header */}
       <div className="flex items-center justify-between border-b pb-3 text-xs font-medium text-muted-foreground">
-        <div className={`flex items-center gap-1 ${step >= 1 ? 'font-bold text-amber-600' : ''}`}>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800">1</span>
+        <div className={`flex items-center gap-1 ${step >= 1 ? 'font-bold text-warning' : ''}`}>
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning">1</span>
           Area & Mine
         </div>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-        <div className={`flex items-center gap-1 ${step >= 2 ? 'font-bold text-amber-600' : ''}`}>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800">2</span>
+        <div className={`flex items-center gap-1 ${step >= 2 ? 'font-bold text-warning' : ''}`}>
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning">2</span>
           Type-Wise Baseline
         </div>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-        <div className={`flex items-center gap-1 ${step >= 3 ? 'font-bold text-amber-600' : ''}`}>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800">3</span>
+        <div className={`flex items-center gap-1 ${step >= 3 ? 'font-bold text-warning' : ''}`}>
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning">3</span>
           Use-Wise Baseline
         </div>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-        <div className={`flex items-center gap-1 ${step >= 4 ? 'font-bold text-amber-600' : ''}`}>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800">4</span>
+        <div className={`flex items-center gap-1 ${step >= 4 ? 'font-bold text-warning' : ''}`}>
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning">4</span>
           Financials & Quota
         </div>
       </div>
@@ -302,7 +302,7 @@ export function ProjectWizardForm({
                 />
               )}
             />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.area_cd?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.area_cd?.message}</div>
           </div>
 
           {/* Mine Master Dropdown (Dependent on Area) */}
@@ -323,14 +323,14 @@ export function ProjectWizardForm({
                 />
               )}
             />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.mine_cd?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.mine_cd?.message}</div>
           </div>
 
           {/* Project Name */}
           <div className="sm:col-span-2 space-y-1">
             <Label className="text-xs font-medium text-foreground">Project Name *</Label>
             <Input {...register('proj_nm')} placeholder="e.g. Bhubaneswari OCP Phase-III 3.0 MTY" />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.proj_nm?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.proj_nm?.message}</div>
           </div>
 
           {/* ECL Project Code (Readonly Mode) */}
@@ -347,7 +347,7 @@ export function ProjectWizardForm({
           {/* Cascading Revenue Location Section (District -> Multi-Select Block -> Multi-Select Mouza) */}
           <div className="sm:col-span-2 rounded-lg border p-3 bg-muted/20 space-y-3 border-border">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <MapPin className="h-3.5 w-3.5 text-amber-600" /> Revenue Administrative Location (State Auto-Detected)
+              <MapPin className="h-3.5 w-3.5 text-warning" /> Revenue Administrative Location (State Auto-Detected)
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -416,7 +416,7 @@ export function ProjectWizardForm({
                     />
                   )}
                 />
-                <p className="text-[10px] text-muted-foreground">Select revenue villages/mouzas under which plot schedules for this project are located.</p>
+                <p className="text-xs text-muted-foreground">Select revenue villages/mouzas under which plot schedules for this project are located.</p>
               </div>
             </div>
           </div>
@@ -431,7 +431,7 @@ export function ProjectWizardForm({
                 className="h-4 w-4 rounded border-border"
               />
               <span className="flex items-center gap-1">
-                <Layers className="h-3.5 w-3.5 text-blue-600" />
+                <Layers className="h-3.5 w-3.5 text-info" />
                 <strong>Combined / Combo Mines Project</strong> (Spans multiple colliery units under 1 PR Report)
               </span>
             </label>
@@ -454,7 +454,7 @@ export function ProjectWizardForm({
                     />
                   )}
                 />
-                <p className="text-[10px] text-muted-foreground">Plot schedules and baseline limits will be merged across all selected colliery units.</p>
+                <p className="text-xs text-muted-foreground">Plot schedules and baseline limits will be merged across all selected colliery units.</p>
               </div>
             )}
           </div>
@@ -466,40 +466,40 @@ export function ProjectWizardForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <h4 className="text-xs font-semibold text-foreground">Table 6: Type-Wise Approved PR Land Baseline (Acres)</h4>
-            <p className="text-[11px] text-muted-foreground">Enter statutory land category limits as approved in the Project Report.</p>
+            <p className="text-xs text-muted-foreground">Enter statutory land category limits as approved in the Project Report.</p>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Tenancy Land Limit (Acres)</Label>
             <Input type="number" step="0.0001" {...register('approved_tenancy_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_tenancy_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_tenancy_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Government Land Limit (Acres)</Label>
             <Input type="number" step="0.0001" {...register('approved_govt_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_govt_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_govt_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Forest Land Limit (Acres)</Label>
             <Input type="number" step="0.0001" {...register('approved_forest_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_forest_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_forest_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Patta Land Limit (Acres)</Label>
             <Input type="number" step="0.0001" {...register('approved_patta_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_patta_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_patta_area?.message}</div>
           </div>
 
           {/* Type-Wise Total Summary Card */}
-          <div className="sm:col-span-2 rounded-lg border bg-amber-50/50 p-3 border-amber-200/80 dark:bg-amber-950/20 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 text-xs">
-              <MapPin className="h-4 w-4 text-amber-600" />
+          <div className="sm:col-span-2 rounded-lg border bg-warning-soft/50 p-3 border-warning/80 dark:bg-warning-soft/20 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-warning-soft-foreground dark:text-warning-soft-foreground text-xs">
+              <MapPin className="h-4 w-4 text-warning" />
               <span><strong>Total Approved PR Land Area:</strong></span>
             </div>
-            <div className="font-mono text-base font-bold text-amber-900 dark:text-amber-200">
+            <div className="font-mono text-base font-bold text-warning-soft-foreground dark:text-warning-soft-foreground">
               {totalTypeWiseArea.toFixed(4)} Acres
             </div>
           </div>
@@ -512,12 +512,12 @@ export function ProjectWizardForm({
           {/* Informational Summary Badge of Total Land Area from Step 2 */}
           <div className="sm:col-span-2 rounded-lg border p-3 bg-muted/40 flex items-center justify-between text-xs">
             <div>
-              <span className="text-[10px] uppercase font-bold text-muted-foreground">Total Approved PR Land Limit (from Step 2)</span>
+              <span className="text-xs uppercase font-bold text-muted-foreground">Total Approved PR Land Limit (from Step 2)</span>
               <div className="font-mono text-sm font-extrabold text-foreground">{totalTypeWiseArea.toFixed(4)} Acres</div>
             </div>
             <div className="text-right">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground">Use-Wise Operational Sum</span>
-              <div className={`font-mono text-sm font-extrabold ${totalUseWiseArea > totalTypeWiseArea ? 'text-destructive' : 'text-emerald-600'}`}>
+              <span className="text-xs uppercase font-bold text-muted-foreground">Use-Wise Operational Sum</span>
+              <div className={`font-mono text-sm font-extrabold ${totalUseWiseArea > totalTypeWiseArea ? 'text-destructive' : 'text-success'}`}>
                 {totalUseWiseArea.toFixed(4)} Acres
               </div>
             </div>
@@ -535,43 +535,43 @@ export function ProjectWizardForm({
 
           <div className="sm:col-span-2">
             <h4 className="text-xs font-semibold text-foreground">Table 7: Use-Wise Approved PR Land Baseline (Acres)</h4>
-            <p className="text-[11px] text-muted-foreground">Enter mine operational land usage limits from approved PR Report (Sum must be ≤ {totalTypeWiseArea.toFixed(2)} ac).</p>
+            <p className="text-xs text-muted-foreground">Enter mine operational land usage limits from approved PR Report (Sum must be ≤ {totalTypeWiseArea.toFixed(2)} ac).</p>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Excavating Area (Quarry) [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_excavation_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_excavation_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_excavation_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Safety Zone / Barrier [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_safety_zone_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_safety_zone_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_safety_zone_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Overburden (OB) Dump [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_ob_dump_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_ob_dump_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_ob_dump_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Infrastructure & Colony [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_infra_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_infra_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_infra_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Diversions (Road/River/HT) [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_diversion_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_diversion_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_diversion_area?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Rehabilitation Site for PAFs [Acres]</Label>
             <Input type="number" step="0.0001" {...register('approved_rehab_area', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.approved_rehab_area?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.approved_rehab_area?.message}</div>
           </div>
         </div>
       )}
@@ -586,19 +586,19 @@ export function ProjectWizardForm({
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Total Land Acquisition Budget [₹]</Label>
             <Input type="number" {...register('land_budget', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.land_budget?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.land_budget?.message}</div>
           </div>
 
           <div className="space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Total R&R Rehabilitation Budget [₹]</Label>
             <Input type="number" {...register('rr_budget', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.rr_budget?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.rr_budget?.message}</div>
           </div>
 
           <div className="sm:col-span-2 space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Sanctioned Employment Quota (Jobs)</Label>
             <Input type="number" {...register('sanctioned_employment_count', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-[11px] text-destructive">{errors.sanctioned_employment_count?.message}</div>
+            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.sanctioned_employment_count?.message}</div>
           </div>
         </div>
       )}
@@ -618,7 +618,7 @@ export function ProjectWizardForm({
             Next <ChevronRight className="h-4 w-4 ml-1" />
           </Button>
         ) : (
-          <Button type="submit" disabled={isSubmitting || totalUseWiseArea > totalTypeWiseArea} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Button type="submit" disabled={isSubmitting || totalUseWiseArea > totalTypeWiseArea} className="bg-brand hover:bg-brand/90 text-white">
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
             {mode === 'edit' ? 'Save Changes' : 'Register Project Baseline'}
           </Button>

@@ -24,7 +24,7 @@ export default async function MasterDataPage({ params }: { params: Promise<{ tab
 
   const result = await getMasterDataUseCase.execute(config.modelName)
   if (!result.isSuccess) {
-    return <div className="p-8 text-red-500">{t('errors.load_master_table')} {config.title}: {result.error}</div>
+    return <div className="p-8 text-destructive">{t('errors.load_master_table')} {config.title}: {result.error}</div>
   }
 
   return <MasterDataView config={toClientConfig(config)} initialData={result.value!} />

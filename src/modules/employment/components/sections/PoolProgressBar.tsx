@@ -13,20 +13,20 @@ interface PoolProgressBarProps {
 
 const STATUS_CONFIG: Record<string, { bar: string; badge: string; icon: React.ReactNode; label: string }> = {
   FORMING: {
-    bar: '[&>div]:bg-yellow-400',
-    badge: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+    bar: '[&>div]:bg-warning',
+    badge: 'bg-warning-soft text-warning-soft-foreground border-warning',
     icon: <Loader2 className="w-3 h-3 mr-1 animate-spin" />,
     label: 'Accumulating',
   },
   THRESHOLD_MET: {
-    bar: '[&>div]:bg-emerald-500',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    bar: '[&>div]:bg-success/10',
+    badge: 'bg-success-soft text-success-soft-foreground border-success',
     icon: <CheckCircle2 className="w-3 h-3 mr-1" />,
     label: 'Threshold Met',
   },
   CONSUMED: {
-    bar: '[&>div]:bg-slate-400',
-    badge: 'bg-slate-100 text-slate-600 border-slate-300',
+    bar: '[&>div]:bg-muted400',
+    badge: 'bg-muted text-muted-foreground border-border',
     icon: <Archive className="w-3 h-3 mr-1" />,
     label: 'Consumed',
   },

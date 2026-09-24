@@ -46,37 +46,37 @@ export default async function DocsIndexPage() {
   return (
     <div className="flex-1 p-4 md:p-8 max-w-6xl mx-auto space-y-8">
       {/* Hero Banner */}
-      <div className="relative rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-slate-850 to-slate-950 text-white border border-slate-800 shadow-xl overflow-hidden">
+      <div className="relative rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-brand-soft via-background to-brand-soft/60 text-foreground border border-border shadow-xl overflow-hidden">
         <div className="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
-          <BookOpen className="w-80 h-80 text-emerald-400" />
+          <BookOpen className="w-80 h-80 text-brand" />
         </div>
 
         <div className="relative space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-soft border border-brand/40 text-brand-soft-foreground dark:text-brand-soft-foreground text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
             Developer Knowledge Base
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-brand-foreground-strong dark:text-brand-soft-foreground leading-tight">
             COALRR Framework Documentation
           </h1>
 
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Welcome to the official developer documentation hub. Access technical specifications, architecture patterns, standard operating procedures, and setup guides.
           </p>
 
-          <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono text-slate-400">
+          <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <FileText className="w-4 h-4 text-emerald-400" />
+              <FileText className="w-4 h-4 text-brand" />
               {allDocs.length} Documents Available
             </span>
             <span>•</span>
             <span className="flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-sky-400" />
+              <Layers className="w-4 h-4 text-info" />
               {tree.subfolders.length} Main Categories
             </span>
             <span>•</span>
-            <span className="text-emerald-400 font-semibold">Press Ctrl + K to Search</span>
+            <span className="text-brand-foreground-strong dark:text-brand-soft-foreground font-semibold">Press Ctrl + K to Search</span>
           </div>
         </div>
       </div>
@@ -84,11 +84,11 @@ export default async function DocsIndexPage() {
       {/* Featured Quick Start Cards */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500" />
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground dark:text-foreground flex items-center gap-2">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-brand" />
             Featured Technical Guides
           </h2>
-          <span className="text-xs text-slate-500">Most requested by developers</span>
+          <span className="text-xs text-muted-foreground">Most requested by developers</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -96,20 +96,20 @@ export default async function DocsIndexPage() {
             const Icon = item.icon;
             return (
               <Link key={item.slug} href={`/docs/${item.slug}`} className="group">
-                <Card className="h-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-emerald-500/50 hover:shadow-md transition-all">
+                <Card className="h-full border border-border dark:border-border bg-card hover:border-brand/50 hover:shadow-md transition-all">
                   <CardHeader className="pb-2 space-y-2 p-4">
                     <div className="flex items-center justify-between">
-                      <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 group-hover:scale-105 transition-transform">
+                      <div className="p-1.5 rounded-lg bg-brand-soft text-brand dark:text-brand border border-brand/30 group-hover:scale-105 transition-transform">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                     </div>
-                    <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                    <CardTitle className="text-sm font-bold text-foreground dark:text-foreground group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground transition-colors">
                       {item.title}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-4 pt-0">
-                    <CardDescription className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                    <CardDescription className="text-xs text-muted-foreground dark:text-muted-foreground line-clamp-2 leading-relaxed">
                       {item.desc}
                     </CardDescription>
                   </CardContent>
@@ -122,12 +122,12 @@ export default async function DocsIndexPage() {
 
       {/* 1. General Documentation Section (Shown First) */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-          <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500" />
+        <div className="flex items-center justify-between border-b border-border dark:border-border pb-2">
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground dark:text-foreground flex items-center gap-2">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-brand" />
             General Documentation & Core Guides ({generalDocs.length})
           </h2>
-          <span className="text-xs text-slate-500">Root developer specifications</span>
+          <span className="text-xs text-muted-foreground">Root developer specifications</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
@@ -135,15 +135,15 @@ export default async function DocsIndexPage() {
             <Link
               key={doc.id}
               href={`/docs/${doc.slugPath}`}
-              className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-emerald-500/50 hover:bg-slate-50 dark:hover:bg-slate-850 transition-all group shadow-xs"
+              className="flex items-center justify-between p-3 rounded-xl border border-border dark:border-border bg-card hover:border-brand/50 hover:bg-muted/50 transition-all group shadow-xs"
             >
               <div className="flex items-center gap-2.5 truncate min-w-0 pr-2">
-                <FileText className="w-4 h-4 text-emerald-500 shrink-0 group-hover:scale-110 transition-transform" />
-                <span className="font-semibold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">
+                <FileText className="w-4 h-4 text-brand shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="font-semibold text-foreground dark:text-foreground group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground truncate">
                   {doc.title}
                 </span>
               </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+              <ArrowRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
             </Link>
           ))}
         </div>
@@ -151,24 +151,24 @@ export default async function DocsIndexPage() {
 
       {/* 2. Main Categories Section (Folders) */}
       <div className="space-y-4 pt-2">
-        <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
-          <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-sky-500" />
+        <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground dark:text-foreground flex items-center gap-2 border-b border-border dark:border-border pb-2">
+          <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-info" />
           Documentation Categories
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Category: Architecture */}
-          <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+          <Card className="border border-border dark:border-border bg-card">
+            <CardHeader className="pb-3 border-b border-border dark:border-border/80">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-sky-500/10 text-sky-500 border border-sky-500/20">
+                <div className="p-2 rounded-lg bg-info-solid/10 text-info border border-info/20">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <CardTitle className="text-sm font-bold text-foreground dark:text-foreground">
                     Architecture & Layering
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-muted-foreground">
                     Clean Architecture pattern, domain entities, use cases & services
                   </CardDescription>
                 </div>
@@ -182,14 +182,14 @@ export default async function DocsIndexPage() {
                   <Link
                     key={doc.id}
                     href={`/docs/${doc.slugPath}`}
-                    className="flex items-center justify-between p-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors group"
+                    className="flex items-center justify-between p-2 rounded-md hover:bg-muted dark:hover:bg-muted text-foreground dark:text-muted-foreground hover:text-brand-foreground-strong dark:hover:text-brand-soft-foreground transition-colors group"
                   >
                     <span className="font-medium truncate">{doc.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2" />
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2" />
                   </Link>
                 ))}
               <div className="pt-2 text-right">
-                <Link href="/docs/architecture/application" className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline">
+                <Link href="/docs/architecture/application" className="text-xs font-bold text-info-soft-foreground hover:underline">
                   View all architecture files →
                 </Link>
               </div>
@@ -197,17 +197,17 @@ export default async function DocsIndexPage() {
           </Card>
 
           {/* Category: Standard Operating Procedures (SOP) */}
-          <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40">
-            <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+          <Card className="border border-border dark:border-border bg-card">
+            <CardHeader className="pb-3 border-b border-border dark:border-border/80">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                <div className="p-2 rounded-lg bg-warning/10 text-brand border border-warning/20">
                   <Compass className="w-4 h-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <CardTitle className="text-sm font-bold text-foreground dark:text-foreground">
                     Standard Operating Procedures (SOP)
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-muted-foreground">
                     Legal circulars, process flows, checklists & statutory guidelines
                   </CardDescription>
                 </div>
@@ -221,14 +221,14 @@ export default async function DocsIndexPage() {
                   <Link
                     key={doc.id}
                     href={`/docs/${doc.slugPath}`}
-                    className="flex items-center justify-between p-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors group"
+                    className="flex items-center justify-between p-2 rounded-md hover:bg-muted dark:hover:bg-muted text-foreground dark:text-muted-foreground hover:text-brand-foreground-strong dark:hover:text-brand-soft-foreground transition-colors group"
                   >
                     <span className="font-medium truncate">{doc.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2" />
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2" />
                   </Link>
                 ))}
               <div className="pt-2 text-right">
-                <Link href="/docs/sop/PART%20A-%20ALL%20STEPS%20FOR%20PRINT" className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline">
+                <Link href="/docs/sop/PART%20A-%20ALL%20STEPS%20FOR%20PRINT" className="text-xs font-bold text-brand-foreground-strong dark:text-brand-soft-foreground hover:underline">
                   View all SOP guidelines →
                 </Link>
               </div>

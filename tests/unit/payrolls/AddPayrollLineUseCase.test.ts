@@ -79,6 +79,7 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
       allocateAwardNo: vi.fn().mockResolvedValue('AWD/TEST/00001'),
       findRateConfig: vi.fn().mockResolvedValue(sampleRates),
       createClaimWindowDeadline: vi.fn().mockResolvedValue(undefined),
+      findPlotSchedule: vi.fn().mockResolvedValue(null),
     };
     useCase = new AddPayrollLineUseCase(mockRepo);
   });

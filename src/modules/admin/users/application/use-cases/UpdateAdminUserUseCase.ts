@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IAdminUserRepository } from '../../domain/repositories/IAdminUserRepository'
-import { user } from '@prisma/client'
+import { user } from '@/lib/generated/prisma/client'
 import { Container } from '@/infrastructure/di/modules/core.di'
 
 export interface UpdateAdminUserRequest {

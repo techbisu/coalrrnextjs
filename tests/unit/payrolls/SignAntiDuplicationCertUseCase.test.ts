@@ -46,6 +46,7 @@ describe('SignAntiDuplicationCertUseCase Unit Tests', () => {
       allocateAwardNo: vi.fn(),
       findRateConfig: vi.fn(),
       createClaimWindowDeadline: vi.fn(),
+      findPlotSchedule: vi.fn(),
     };
     useCase = new SignAntiDuplicationCertUseCase(mockRepo);
   });

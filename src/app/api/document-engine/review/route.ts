@@ -4,6 +4,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { Container } from '@/infrastructure/di/Container'
 import { Audit } from '@/core/audit/services/AuditService'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,19 +29,18 @@ export async function POST(req: NextRequest) {
     const reqPerm = `${instance.template_code.toLowerCase()}.review`
     const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view'])
     if ('error' in auth) {
-      return NextResponse.json({ error: auth.error }, { status: 403 })
+      // auth.error is already a typed Response (401 no-session / 403 no-permission)
+      return auth.error
     }
 
     const userPerms = auth.user.permissions || []
+    // Exact semantics — authorizeApi already granted wildcard privilege via
+    // canAny; this recheck is exact-permission only, never role names.
     const hasPermission =
       userPerms.includes(reqPerm) ||
       userPerms.includes('document.review') ||
       userPerms.includes('workflow.approve') ||
-      userPerms.includes('*') ||
-      (auth.user.roles || []).some(r => {
-        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-        return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('manager') || rl.includes('gm')
-      })
+      isPrivileged({ permissions: userPerms })
 
     if (!hasPermission) {
       return NextResponse.json({ error: `Forbidden: Requires permission ${reqPerm}` }, { status: 403 })
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
     await db.$transaction(async (tx) => {
       try {
         await tx.document_instance.update({
-          where: { id: instanceId },
+          where: { document_instance_id: instanceId },
           data: {
             review_data_json: updatedReviews
           } as any
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       } catch (updateErr: any) {
         if (updateErr.message?.includes('Unknown argument') || updateErr.message?.includes('review_data_json')) {
           await tx.$executeRawUnsafe(
-            `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE id = $2`,
+            `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE document_instance_id = $2`,
             JSON.stringify(updatedReviews),
             instanceId
           )

@@ -28,8 +28,7 @@ export class ResolverRegistry {
   getResolver(templateCode: string): IDocumentResolver {
     const resolver = this.resolvers.get(templateCode)
     if (!resolver) {
-      // Fallback resolver for custom / unknown template codes
-      return this.resolvers.get('FORM_VII') || (this.queryService ? new FormVIIResolver(this.queryService) : new FormVIIResolver())
+      throw new Error(`Resolver not found for template code: ${templateCode}`)
     }
     return resolver
   }

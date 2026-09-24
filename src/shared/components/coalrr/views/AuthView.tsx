@@ -145,7 +145,7 @@ export function AuthView() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-amber-50/30 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-brand-soft/30 p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl overflow-hidden shrink-0">
@@ -174,8 +174,8 @@ export function AuthView() {
                 </div>
                 {portal === 'public' && (
                   <div className="mb-4 flex items-center gap-2 text-xs">
-                    <button onClick={() => setMode('login')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'login' ? 'bg-amber-100 text-amber-800' : 'text-muted-foreground')}>{t('login.login')}</button>
-                    <button onClick={() => setMode('register')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'register' ? 'bg-amber-100 text-amber-800' : 'text-muted-foreground')}>{t('login.register')}</button>
+                    <button onClick={() => setMode('login')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'login' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.login')}</button>
+                    <button onClick={() => setMode('register')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'register' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.register')}</button>
                   </div>
                 )}
                 {portal === 'ecl' && (
@@ -190,22 +190,22 @@ export function AuthView() {
                     <div>
                       <div className="flex items-center justify-between">
                         <Label className="text-xs">{t('login.password')}</Label>
-                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-amber-700 hover:underline">{t('login.forgot_password')}</button>
+                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-xs text-brand-foreground-strong hover:underline">{t('login.forgot_password')}</button>
                       </div>
                       <div className="relative mt-1">
                         <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="password" value={eclForm.password} onChange={(e) => setEclForm({ ...eclForm, password: e.target.value })} placeholder="••••••••" className="pl-9" onKeyDown={(e) => e.key === 'Enter' && submitCredentials()} />
                       </div>
                     </div>
-                    <Alert className="border-sky-200 bg-sky-50">
-                      <ShieldCheck className="h-4 w-4 text-sky-600" />
-                      <AlertDescription className="text-xs text-sky-800"><strong>{t('login.demo_credentials')}:</strong> {t('login.demo_password_for', { code: 'demo1234' })}</AlertDescription>
+                    <Alert className="border-info bg-info-soft">
+                      <ShieldCheck className="h-4 w-4 text-info" />
+                      <AlertDescription className="text-xs text-info"><strong>{t('login.demo_credentials')}:</strong> {t('login.demo_password_for', { code: 'demo1234' })}</AlertDescription>
                     </Alert>
                     <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.sign_in_ecl')}
                     </Button>
-                    <div className="rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                    <div className="rounded-md bg-muted/40 p-2.5 text-xs text-muted-foreground">
                       <p className="mb-1 font-medium">{t('login.demo_accounts')}:</p>
                       <ul className="space-y-0.5 font-mono">
                         <li>{t('login.super_admin_demo')}</li>
@@ -215,9 +215,9 @@ export function AuthView() {
                 )}
                 {portal === 'public' && mode === 'register' && (
                   <div className="space-y-3">
-                    <Alert className="border-amber-200 bg-amber-50">
-                      <Fingerprint className="h-4 w-4 text-amber-600" />
-                      <AlertDescription className="text-xs text-amber-800">{t('login.aadhaar_register_desc')}</AlertDescription>
+                    <Alert className="border-warning bg-warning-soft">
+                      <Fingerprint className="h-4 w-4 text-warning" />
+                      <AlertDescription className="text-xs text-warning">{t('login.aadhaar_register_desc')}</AlertDescription>
                     </Alert>
                     <div><Label className="text-xs">{t('login.full_name')}</Label><Input value={regForm.name} onChange={(e) => setRegForm({ ...regForm, name: e.target.value })} placeholder={t('login.full_name_ph')} /></div>
                     <div className="grid grid-cols-2 gap-2">
@@ -231,10 +231,10 @@ export function AuthView() {
                       </div>
                     </div>
                     <Captcha purpose="public-register" onVerified={() => setRegCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || !regForm.name || !regForm.aadhaarNumber || regForm.mobile.length !== 10 || regForm.otp.length !== 6 || !regCaptchaVerified} className="w-full bg-emerald-600 hover:bg-emerald-700">
+                    <Button onClick={submitCredentials} disabled={loading || !regForm.name || !regForm.aadhaarNumber || regForm.mobile.length !== 10 || regForm.otp.length !== 6 || !regCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t('login.register_continue')}
                     </Button>
-                    <p className="text-center text-[11px] text-muted-foreground">{t('login.already_registered')} <button onClick={() => setMode('login')} className="font-medium text-amber-700 hover:underline">{t('login.login_instead')}</button></p>
+                    <p className="text-center text-xs text-muted-foreground">{t('login.already_registered')} <button onClick={() => setMode('login')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.login_instead')}</button></p>
                   </div>
                 )}
                 {portal === 'public' && mode === 'login' && (
@@ -246,10 +246,10 @@ export function AuthView() {
                       </div>
                     </div>
                     <Captcha purpose="public-login" onVerified={() => setPubCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified} className="w-full bg-emerald-600 hover:bg-emerald-700">
+                    <Button onClick={submitCredentials} disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
                       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />} {t('login.continue_to_otp')}
                     </Button>
-                    <p className="text-center text-[11px] text-muted-foreground">{t('login.new_user')} <button onClick={() => setMode('register')} className="font-medium text-amber-700 hover:underline">{t('login.register_here')}</button></p>
+                    <p className="text-center text-xs text-muted-foreground">{t('login.new_user')} <button onClick={() => setMode('register')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.register_here')}</button></p>
                   </div>
                 )}
               </motion.div>
@@ -277,7 +277,7 @@ export function AuthView() {
                     </div>
                   </div>
                   <Captcha purpose="ecl-forget-password" onVerified={() => setEclCaptchaVerified(true)} />
-                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} {t('login.send_reset_link')}
                   </Button>
                   <Button variant="ghost" onClick={() => setAuthStep('credentials')} className="w-full text-xs">
@@ -300,9 +300,9 @@ export function AuthView() {
                   <h3 className="text-lg font-medium text-foreground">{t('login.verification_required')}</h3>
                   <p className="text-xs text-muted-foreground">{t('login.otp_enter_desc')}</p>
                   {expiresIn > 0 ? (
-                    <p className="text-[11px] text-amber-600 font-medium">{t('login.code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` })}</p>
+                    <p className="text-xs text-warning font-medium">{t('login.code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` })}</p>
                   ) : (
-                    <p className="text-[11px] text-destructive font-medium">{t('login.code_expired')}</p>
+                    <p className="text-xs text-destructive font-medium">{t('login.code_expired')}</p>
                   )}
                 </div>
                 <div className="flex justify-center py-2">
@@ -318,7 +318,7 @@ export function AuthView() {
                   </InputOTP>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all">
+                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-foreground hover:bg-muted text-white shadow-sm transition-all">
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.verify_sign_in')}
                   </Button>
                   <Button variant="ghost" onClick={handleResendOTP} disabled={resending || resendCooldown > 0 || expiresIn === 0} className="w-full text-xs text-muted-foreground hover:text-foreground">
@@ -333,7 +333,7 @@ export function AuthView() {
             )}
           </AnimatePresence>
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted-foreground">{t('login.footer_two_portals')} <strong>{t('login.ecl_internal')}</strong> ({t('login.ecl_internal_desc')}) &amp; <strong>{t('login.public_citizen')}</strong> ({t('login.public_citizen_desc')}).</p>
+        <p className="mt-4 text-center text-xs text-muted-foreground">{t('login.footer_two_portals')} <strong>{t('login.ecl_internal')}</strong> ({t('login.ecl_internal_desc')}) &amp; <strong>{t('login.public_citizen')}</strong> ({t('login.public_citizen_desc')}).</p>
       </div>
     </div>
   )

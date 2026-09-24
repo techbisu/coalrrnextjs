@@ -66,6 +66,8 @@ The module defines the following permissions:
 - **Register Routing:** When `RegisterPafFamilyUseCase` encounters duplicate PAN in the proposal that originated from `FORM_I_VERIFIED` in `AWAITING_CENSUS`, it routes directly into `MergeCensusIntoPafUseCase`.
 - **Persistence Hardening:**
   - `allocatePafId`: uses `PafId.fromParts(projCd, seq)` value object format.
+  - Member & Asset ID generation: uses Node.js standard `crypto.randomUUID()` (zero-dependency).
+  - Draft autosaving: uses shared typed utility `@/shared/utils/debounce.ts`.
   - `saveMembers` and `saveAssets`: replaced bulk wipe-and-reinsert with keyed upsert reconciliation (pruning only IDs not in the incoming set) preserving freeze status and officer justifications.
   - `supersede`: does not reset superseded records back to `INTAKE`.
 

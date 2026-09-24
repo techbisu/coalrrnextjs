@@ -4,7 +4,7 @@
  */
 export const dynamic = 'force-dynamic'
 
-// Force recompile to clear stale Next.js cache after DI container updates
+// Force recompile after M53 annexure column alignment: 2026-09-23T13:24:00
 import { NextResponse } from 'next/server'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { serverError, ok } from '../_lib'

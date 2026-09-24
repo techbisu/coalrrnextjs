@@ -17,9 +17,9 @@ export default async function ProfilePage() {
   if (!user) redirect('/api/auth/login')
 
   const fullUser = await db.user.findUnique({
-    where: { id: parseInt(user.id, 10) },
+    where: { user_id: parseInt(user.id, 10) },
     select: {
-      id: true, name: true, email: true, mobile: true,
+      user_id: true, name: true, email: true, mobile: true,
       designation: true,
       entry_ts: true,
       tenant: true,
@@ -38,7 +38,7 @@ export default async function ProfilePage() {
 
   const assignedRoles = await db.model_has_role.findMany({
     where: { model_id: user.id.toString(), model_type: 'user' },
-    include: { role: { select: { id: true, name: true, display_name: true } } }
+    include: { role: { select: { role_id: true, name: true, display_name: true } } }
   })
 
   const notificationPrefs = await db.notification_preference.findMany({
@@ -48,9 +48,9 @@ export default async function ProfilePage() {
 
   return (
     <ProfileView
-      initialUser={{ ...fullUser!, id: fullUser!.id.toString(), isOnline: true, tenant_name: fullUser!.tenant?.tenantName || null } as any}
+      initialUser={{ ...fullUser!, id: fullUser!.user_id.toString(), isOnline: true, tenant_name: fullUser!.tenant?.tenantName || null } as any}
       scope={activeScope as any}
-      roles={assignedRoles.map(r => r.role)}
+      roles={assignedRoles.map(r => ({ ...r.role, id: r.role.role_id }))}
       notificationPrefs={notificationPrefs}
       initialOtpEnabled={fullUser?.otp_enabled ?? true}
       globalOtpEnabled={authConfig.globalOtpEnabled}

@@ -1,6 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/shared/components/ui/toaster";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
   title: "COALRR | ECL Land Department",
@@ -22,10 +33,21 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // respect notched-device safe areas
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+};
+
 import { getMessages, getLocale } from "next-intl/server";
 import { LanguageProvider } from "@/localization/providers/LanguageProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
-import { AuthProvider } from "@/authorization/providers/AuthProvider";
+import { ThemeProvider } from "@/providers/ThemeProvider";
+import { AuthProvider } from "@/core/authorization/providers/AuthProvider";
 import { UiStateProvider } from "@/providers/UiStateProvider";
 import { NetworkStatus } from "@/providers/NetworkStatus";
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -41,12 +63,13 @@ export default async function RootLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <body
-        className="font-sans antialiased bg-background text-foreground"
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-background text-foreground`}
       >
         <QueryProvider>
-          <MasterDataPrefetcher />
-          <AuthProvider>
-            <UiStateProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <MasterDataPrefetcher />
+              <UiStateProvider>
               <LanguageProvider messages={messages} locale={locale}>
                 <NuqsAdapter>
                   {children}
@@ -57,6 +80,7 @@ export default async function RootLayout({
               </LanguageProvider>
             </UiStateProvider>
           </AuthProvider>
+          </ThemeProvider>
         </QueryProvider>
       </body>
     </html>

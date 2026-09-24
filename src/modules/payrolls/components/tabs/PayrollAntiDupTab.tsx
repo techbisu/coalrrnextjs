@@ -113,11 +113,11 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
   return (
     <div className="space-y-6">
       {/* Overview Status Card */}
-      <Card className={`border ${isAllSigned ? 'border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-800' : 'border-border bg-card'}`}>
+      <Card className={`border ${isAllSigned ? 'border-success bg-success-soft/50 dark:bg-success-soft/20 dark:border-success' : 'border-border bg-card'}`}>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-full ${isAllSigned ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900' : 'bg-primary/10 text-primary'}`}>
+              <div className={`flex h-8 w-8 items-center justify-center rounded-full ${isAllSigned ? 'bg-success-soft text-success dark:bg-success-soft900' : 'bg-primary/10 text-primary'}`}>
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div>
@@ -133,7 +133,7 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
             <div className="flex items-center gap-2">
               <Badge
                 variant="outline"
-                className={`font-mono text-xs ${isAllSigned ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'border-amber-400 bg-amber-50 text-amber-800'}`}
+                className={`font-mono text-xs ${isAllSigned ? 'border-success bg-success-soft text-success-soft-foreground dark:bg-success-soft/50 dark:text-success-soft-foreground' : 'border-warning bg-warning-soft text-warning-soft-foreground'}`}
               >
                 {t('antidup_count', { count: signatures.length }, '{count} of 4 Signatures')}
               </Badge>
@@ -166,7 +166,7 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
               key={item.role}
               className={`rounded-xl border p-4 transition-all duration-200 ${
                 signed
-                  ? 'border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/60 dark:bg-emerald-950/10'
+                  ? 'border-success bg-success-soft/30 dark:border-success/60 dark:bg-success-soft/40'
                   : canSign
                   ? 'border-border bg-card hover:border-border/80 shadow-sm'
                   : 'border-border/40 bg-muted/20 opacity-60'
@@ -177,7 +177,7 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
                   <div
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                       signed
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-brand text-white'
                         : canSign
                         ? 'bg-primary/20 text-primary'
                         : 'bg-muted text-muted-foreground'
@@ -194,11 +194,11 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{t(item.labelKey, item.label)}</span>
-                      <span className="font-mono text-[10px] text-muted-foreground">({item.role})</span>
+                      <span className="font-mono text-xs text-muted-foreground">({item.role})</span>
                     </div>
                     <p className="text-xs text-muted-foreground max-w-xl">{t(item.descKey, item.description)}</p>
                     {signed && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium pt-1">
+                      <p className="text-xs text-success-soft-foreground dark:text-success-soft-foreground font-medium pt-1">
                         {t('antidup_signed_by', { name: signed.signed_by, date: new Date(signed.signed_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) }, 'Digitally signed by {name} on {date}')}
                       </p>
                     )}
@@ -207,15 +207,15 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
 
                 <div>
                   {signed ? (
-                    <Badge variant="outline" className="border-emerald-500 bg-emerald-50 text-emerald-700 text-xs gap-1 py-1">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs gap-1 py-1">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                       {t('antidup_certified', 'Certified')}
                     </Badge>
                   ) : (
                     <Button
                       size="sm"
                       disabled={!canSign || signMutation.isPending}
-                      className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="h-8 text-xs bg-brand hover:bg-brand/90 text-white"
                       title={!isDrafting ? 'Signatures are strictly restricted to Drafting phase' : undefined}
                       onClick={() => signMutation.mutate(item.role)}
                     >

@@ -309,5 +309,51 @@ describe('Phase 4: API & Security Corrections', () => {
       expect(json.items[0].pan_hash).toBeUndefined()
       expect(json.items[0].aadhaar_hash).toBeUndefined()
     })
+
+    it('handles GET /api/paf/family without proposalId gracefully (optional proposal_id)', async () => {
+      vi.mocked(listPafFamiliesUseCase.execute).mockResolvedValue(
+        Ok({
+          items: [],
+          total: 0,
+          page: 1,
+          page_size: 25,
+        })
+      )
+
+      const req = new Request('http://localhost/api/paf/family')
+      const res = await getFamilyList(req)
+
+      expect(res.status).toBe(200)
+      expect(listPafFamiliesUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposal_id: undefined,
+          page: 1,
+          page_size: 25,
+        })
+      )
+    })
+
+    it('accepts snake_case proposal_id in GET /api/paf/family', async () => {
+      vi.mocked(listPafFamiliesUseCase.execute).mockResolvedValue(
+        Ok({
+          items: [],
+          total: 0,
+          page: 1,
+          page_size: 25,
+        })
+      )
+
+      const req = new Request('http://localhost/api/paf/family?proposal_id=123e4567-e89b-42d3-a456-426614174000')
+      const res = await getFamilyList(req)
+
+      expect(res.status).toBe(200)
+      expect(listPafFamiliesUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          proposal_id: '123e4567-e89b-42d3-a456-426614174000',
+          page: 1,
+          page_size: 25,
+        })
+      )
+    })
   })
 })

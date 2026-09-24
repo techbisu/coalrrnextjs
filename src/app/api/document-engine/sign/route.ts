@@ -5,6 +5,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { Container } from '@/infrastructure/di/Container'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi([
@@ -15,7 +16,8 @@ export async function POST(req: NextRequest) {
     'project.view',
   ])
   if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
+    // auth.error is already a typed Response (401 no-session / 403 no-permission)
+    return auth.error
   }
 
   try {
@@ -39,16 +41,13 @@ export async function POST(req: NextRequest) {
 
     // 1. Server-side Permission Validation (Strict Security Guard)
     const userPerms = auth.user.permissions || []
-    const userRoles = auth.user.roles || []
 
     const isAuthorized =
-      // SECURITY: wildcard '*' removed — only explicit permission or admin role grants access
+      // Exact semantics: the specific signature permission, the generic sign
+      // permission, or wildcard privilege — never a role-name heuristic.
       userPerms.includes(targetPerm) ||
       userPerms.includes('document.sign') ||
-      userRoles.some((r: string) => {
-        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-        return rl.includes('admin') || rl.includes('super')
-      })
+      isPrivileged({ permissions: userPerms })
 
     if (!isAuthorized) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })
@@ -154,7 +153,7 @@ export async function POST(req: NextRequest) {
 
           if (matchingTask) {
             await taskWorkflowEngine.completeTask({
-              taskId: matchingTask.id,
+              taskId: matchingTask.workflow_task_id,
               completedBy: Number(auth.user.id),
               justification: `${instance.template_code || 'Document'} digitally signed by ${userName}`
             });

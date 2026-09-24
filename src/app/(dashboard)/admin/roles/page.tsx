@@ -18,7 +18,7 @@ export default async function AdminRolesPermissionsPage() {
   ])
 
   if (!rolesResult.isSuccess || !permissionsResult.isSuccess) {
-    return <div className="p-8 text-red-500">{t('errors.load_roles')}</div>
+    return <div className="p-8 text-destructive">{t('errors.load_roles')}</div>
   }
 
   return (

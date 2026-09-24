@@ -133,8 +133,8 @@ export interface IPafFamilyRepository {
   /** Auto-link land_owner by pan_hash */
   findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>
 
-  /** Org-scoped list by proposal */
-  listByProposal(proposalId: string, page: number, pageSize: number): Promise<{
+  /** Org-scoped list by proposal (or all active families if proposalId is omitted) */
+  listByProposal(proposalId?: string, page?: number, pageSize?: number): Promise<{
     items: PafFamilyListItem[]
     total: number
   }>

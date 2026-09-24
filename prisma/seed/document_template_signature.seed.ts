@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedDocumentTemplateSignature(db: PrismaClient) {
   console.log('🌱 Seeding document_template_signature (Form-VII 6+6 = 12 Signature Flow)...')

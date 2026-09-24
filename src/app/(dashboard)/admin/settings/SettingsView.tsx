@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { useToast } from '@/shared/hooks/use-toast'
 import { updateSettings } from './actions'
 
@@ -49,9 +50,12 @@ export function SettingsView({ initialConfigs }: { initialConfigs: ConfigItem[] 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">System Settings</h2>
-          <p className="text-sm text-muted-foreground">Manage enterprise configuration, security, and integration parameters.</p>
+        <div className="flex items-center gap-2">
+          <BackButton iconOnly />
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">System Settings</h2>
+            <p className="text-sm text-muted-foreground">Manage enterprise configuration, security, and integration parameters.</p>
+          </div>
         </div>
       </div>
       {Object.entries(grouped).map(([category, items]) => (

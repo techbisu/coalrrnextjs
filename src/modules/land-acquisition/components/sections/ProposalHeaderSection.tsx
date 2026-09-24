@@ -27,7 +27,7 @@ export function ProposalHeaderSection({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4 flex-wrap bg-card p-3 border rounded-xl shadow-sm">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-sm text-slate-800">Proposal Document Repository</span>
+          <span className="font-semibold text-sm text-foreground">Proposal Document Repository</span>
         </div>
         <EntityFileManagerTrigger
           entityType={ACQ_LAND_SCHEDULE}

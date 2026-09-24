@@ -9,7 +9,7 @@ import { Label } from '@/shared/components/ui/label'
 import { Badge } from '@/shared/components/ui/badge'
 import { Separator } from '@/shared/components/ui/separator'
 import { Checkbox } from '@/shared/components/ui/checkbox'
-import { MasterLookup } from '@/shared/components/coalrr/MasterLookup'
+import { ProjectSelect } from '@/shared/components/coalrr/selects/ProjectSelect'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
 import { LimitCheckPanel, type LimitDetails } from '@/shared/components/coalrr/LimitCheckPanel'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
@@ -237,7 +237,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
           <div className="flex items-center justify-between">
             <div>
               <DialogTitle className="text-lg font-bold flex items-center gap-2">
-                <Calculator className="h-5 w-5 text-emerald-600" />
+                <Calculator className="h-5 w-5 text-success" />
                 {t('wizard_title', 'Initialize Compensation Payroll Batch')}
               </DialogTitle>
               <DialogDescription className="text-xs">
@@ -268,17 +268,18 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
           <div className="space-y-4 py-2">
             <div className="space-y-1">
               <Label className="text-xs font-semibold">{t('wizard_field_project', 'Select Project Master')}</Label>
-              <MasterLookup
-                masterName="projects"
+              <ProjectSelect
+                lockedOnly
                 value={projectId}
                 onChange={(val) => {
-                  setProjectId(String(val))
+                  const id = typeof val === 'string' ? val : (Array.isArray(val) ? val[0] : '')
+                  setProjectId(id)
                   setStepErrors((prev) => ({ ...prev, project_id: '' }))
                 }}
                 placeholder={t('select_project_ph', 'Select a project...')}
               />
               {stepErrors.project_id && (
-                <p className="text-[11px] font-medium text-destructive">{t('wizard_err_project', 'Please select a project')}</p>
+                <p className="text-xs font-medium text-destructive">{t('wizard_err_project', 'Please select a project')}</p>
               )}
             </div>
 
@@ -294,7 +295,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                 className="h-9 font-mono text-xs"
               />
               {stepErrors.proposal_id && (
-                <p className="text-[11px] font-medium text-destructive">{t('wizard_err_proposal', 'Proposal reference must be a valid UUID')}</p>
+                <p className="text-xs font-medium text-destructive">{t('wizard_err_proposal', 'Proposal reference must be a valid UUID')}</p>
               )}
             </div>
 
@@ -310,7 +311,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   <option value={ACQ_MODE_ID.CBA}>{t('mode_cba', 'Coal Bearing Areas (CBA) Act 1957')}</option>
                   <option value={ACQ_MODE_ID.DIRECT_PURCHASE}>{t('mode_direct', 'Direct Purchase / Consent')}</option>
                 </select>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {acqModeId === ACQ_MODE_ID.RFCTLARR
                     ? t('wizard_mode_hint_rfctlarr', '100% Solatium on (Land + Assets), 12% statutory escalation on Land. MF 1.0–2.0 applies.')
                     : acqModeId === ACQ_MODE_ID.CBA
@@ -335,11 +336,11 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   className={`h-9 font-mono text-xs ${stepErrors.multiplication_factor ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                 />
                 {stepErrors.multiplication_factor ? (
-                  <p className="text-[11px] font-medium text-destructive">
+                  <p className="text-xs font-medium text-destructive">
                     {t('wizard_err_mf', { min: MULTIPLICATION_FACTOR_MIN, max: MULTIPLICATION_FACTOR_MAX }, 'Multiplication factor must be between {min} and {max} per RFCTLARR 2013 First Schedule')}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t('wizard_mf_hint', 'Per RFCTLARR First Sched: 1.0 (Urban) to 2.0 (Rural distance factor).')}
                   </p>
                 )}
@@ -358,7 +359,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                   <Label htmlFor="s14-consent" className="text-xs font-semibold cursor-pointer">
                     {t('wizard_s14_label', 'Section 14(1) Agreed Price Consent')}
                   </Label>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t('wizard_s14_hint', 'Check if compensation was determined by formal agreement without statutory multiplier escalation.')}
                   </p>
                 </div>
@@ -375,7 +376,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                 <span className="text-xs font-semibold text-foreground">
                   {t('wizard_share_reg_title', 'Eligible Share Register (M28)')}
                 </span>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t('wizard_share_reg_desc', 'Authenticated landowners ready for compensation payout.')}
                 </p>
               </div>
@@ -409,7 +410,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
                       />
                       <div>
                         <span className="font-semibold">{s.owner_name}</span>
-                        <div className="text-[11px] text-muted-foreground font-mono">
+                        <div className="text-xs text-muted-foreground font-mono">
                           Plot {s.plot_no} | Share: {s.share_acres} ac
                         </div>
                       </div>
@@ -417,11 +418,11 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
 
                     <div className="flex items-center gap-2">
                       {s.already_in_payroll ? (
-                        <Badge variant="destructive" className="text-[10px]">
+                        <Badge variant="destructive" className="text-xs">
                           {t('wizard_already_in_batch', 'Already in Batch')}
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] text-emerald-700 bg-emerald-50">
+                        <Badge variant="outline" className="text-xs text-success-soft-foreground bg-success-soft">
                           {t('wizard_eligible', 'Eligible')}
                         </Badge>
                       )}
@@ -433,7 +434,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
               <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground space-y-2">
                 <Users className="h-6 w-6 mx-auto text-muted-foreground/60" />
                 <p>{t('wizard_no_shares', 'No pre-registered shares found for this proposal reference.')}</p>
-                <p className="text-[11px]">
+                <p className="text-xs">
                   {t('wizard_no_shares_hint', 'You can proceed to initialize the batch and add payees individually in the workspace.')}
                 </p>
               </div>
@@ -480,11 +481,11 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
             ) : limitDetails ? (
               <LimitCheckPanel limits={limitDetails} />
             ) : (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 flex items-start gap-3">
-                <AlertTriangle className="h-4 w-4 mt-0.5 text-amber-600" />
+              <div className="rounded-lg border border-warning bg-warning-soft p-4 flex items-start gap-3">
+                <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" />
                 <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-amber-800">{t('limits_unavailable', 'Limit check unavailable')}</p>
-                  <p className="text-[11px] text-amber-700">
+                  <p className="text-xs font-semibold text-warning">{t('limits_unavailable', 'Limit check unavailable')}</p>
+                  <p className="text-xs text-brand-foreground-strong">
                     {t('limits_unavailable_desc_wizard', 'Live project limits could not be loaded. Verify the project reference and proposal linkage before creating the batch — do not proceed on assumed limits.')}
                   </p>
                 </div>
@@ -513,7 +514,7 @@ export function CreatePayrollWizard({ open, onOpenChange, onSuccess }: CreatePay
               size="sm"
               onClick={handleCreate}
               disabled={isSubmitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-brand hover:bg-brand/90 text-white"
             >
               {isSubmitting ? t('wizard_initializing', 'Initializing Batch...') : t('wizard_create', 'Create Compensation Batch')}
             </Button>

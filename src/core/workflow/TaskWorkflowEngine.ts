@@ -13,6 +13,7 @@
  */
 
 import { db } from '@/lib/db'
+import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
@@ -263,7 +264,7 @@ export class TaskWorkflowEngine {
             assigned_role: step.required_role,
             assigned_user_id: assignedUserId,
             is_blocking: step.is_mandatory,
-            metadata_json: (step as StepDefinition).metadata_json ?? {},
+            metadata_json: ((step as StepDefinition).metadata_json ?? {}) as Prisma.InputJsonValue,
             status: 'PENDING',
             entry_ts: now,
             updt_ts: now,
@@ -297,7 +298,7 @@ export class TaskWorkflowEngine {
 
       // 1. Update the task
       const task = await db.workflow_task.update({
-        where: { id: payload.taskId },
+        where: { workflow_task_id: payload.taskId },
         data: {
           status: 'COMPLETED',
           completed_by: completedByNum,
@@ -305,7 +306,7 @@ export class TaskWorkflowEngine {
           completed_at: now,
           justification: payload.justification ?? null,
           metadata_json: payload.metadataJson
-            ? { ...(payload.metadataJson) }
+            ? ({ ...payload.metadataJson } as Prisma.InputJsonValue)
             : undefined,
           updt_ts: now,
         },
@@ -316,7 +317,7 @@ export class TaskWorkflowEngine {
         processInstanceId: task.process_instance_id,
         eventType: 'TASK_COMPLETED',
         eventCategory: task.task_type,
-        taskId: task.id,
+        taskId: task.workflow_task_id,
         actorUserId: payload.completedBy,
         actorRole: task.assigned_role ?? undefined,
         message: payload.justification,
@@ -331,7 +332,7 @@ export class TaskWorkflowEngine {
         module: 'LAND_SCHEDULE',
         entity_id: pi?.entity_id,
         user_id: String(payload.completedBy),
-        data: { action: 'task_completed', task_id: task.id, task_label: task.task_label, phase: task.phase_code }
+        data: { action: 'task_completed', task_id: task.workflow_task_id, task_label: task.task_label, phase: task.phase_code }
       }).catch(() => {});
 
       return Ok(undefined)
@@ -485,7 +486,7 @@ export class TaskWorkflowEngine {
           assigned_user_id: assignedUserIdNum,
           assigned_role: payload.assignedRole ?? null,
           is_blocking: payload.isBlocking ?? true,
-          metadata_json: payload.metadataJson ?? {},
+          metadata_json: (payload.metadataJson ?? {}) as Prisma.InputJsonValue,
           status: 'PENDING',
           due_at: payload.dueAt ?? null,
           entry_ts: now,
@@ -500,13 +501,13 @@ export class TaskWorkflowEngine {
         eventCategory: 'WORKFLOW',
         actorUserId: payload.actorUserId,
         actorRole: payload.actorRole,
-        taskId: task.id,
+        taskId: task.workflow_task_id,
         targetUserId: payload.assignedUserId,
         message: `Task assigned: ${payload.taskLabel}`,
         metadataJson: { task_type: payload.taskType, phase_code: payload.phaseCode },
       })
 
-      return Ok({ taskId: task.id })
+      return Ok({ taskId: task.workflow_task_id })
     } catch (e: any) {
       console.error('[TaskWorkflowEngine] spawnAdHocTask error:', e)
       return Fail(e.message ?? 'Failed to spawn ad-hoc task')

@@ -190,13 +190,13 @@ export function CreateProposalDialog({
 
           {/* Stepper Progress Bar */}
           <div className="mt-2 flex items-center justify-between border-b pb-3 text-xs font-medium text-muted-foreground">
-            <div className={`flex items-center gap-1.5 ${step >= 1 ? 'font-bold text-amber-600' : ''}`}>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800 font-bold">1</span>
+            <div className={`flex items-center gap-1.5 ${step >= 1 ? 'font-bold text-warning' : ''}`}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning font-bold">1</span>
               Mode & Basic Info
             </div>
             <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-            <div className={`flex items-center gap-1.5 ${step >= 2 ? 'font-bold text-amber-600' : ''}`}>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] text-amber-800 font-bold">2</span>
+            <div className={`flex items-center gap-1.5 ${step >= 2 ? 'font-bold text-warning' : ''}`}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-warning-soft text-xs text-warning font-bold">2</span>
               Per-Acre Rates & Justification
             </div>
           </div>
@@ -214,22 +214,22 @@ export function CreateProposalDialog({
                     type="button"
                     onClick={() => setForm({ ...form, proposal_type: 'STANDARD_LAP' })}
                     className={`rounded-md border p-2 text-left text-xs transition ${
-                      form.proposal_type === 'STANDARD_LAP' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-border'
+                      form.proposal_type === 'STANDARD_LAP' ? 'border-warning bg-warning-soft dark:bg-warning-soft/30' : 'border-border'
                     }`}
                   >
                     <div className="font-semibold text-foreground">Standard Acquisition Proposal</div>
-                    <div className="text-[11px] text-muted-foreground">Against approved Project Report baseline</div>
+                    <div className="text-xs text-muted-foreground">Against approved Project Report baseline</div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, proposal_type: 'DRAFT_PR_CHECKLIST_1_4' })}
                     className={`rounded-md border p-2 text-left text-xs transition ${
-                      form.proposal_type === 'DRAFT_PR_CHECKLIST_1_4' ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-border'
+                      form.proposal_type === 'DRAFT_PR_CHECKLIST_1_4' ? 'border-warning bg-warning-soft dark:bg-warning-soft/30' : 'border-border'
                     }`}
                   >
-                    <div className="font-semibold text-amber-700 dark:text-amber-400">Draft PR Stage (Checklist 1.4)</div>
-                    <div className="text-[11px] text-muted-foreground">Incorporates land into Draft Project Report before Board sanction</div>
+                    <div className="font-semibold text-warning-soft-foreground dark:text-warning-soft-foreground">Draft PR Stage (Checklist 1.4)</div>
+                    <div className="text-xs text-muted-foreground">Incorporates land into Draft Project Report before Board sanction</div>
                   </button>
                 </div>
               </div>
@@ -282,10 +282,10 @@ export function CreateProposalDialog({
                           type="button"
                           onClick={() => setForm({ ...form, acq_mode_id: m })}
                           className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition ${
-                            selected ? meta.color + ' ring-2 ring-offset-1 ring-amber-400' : 'border-border bg-card hover:border-amber-300'
+                            selected ? meta.color + ' ring-2 ring-offset-1 ring-brand-ring' : 'border-border bg-card hover:border-warning'
                           }`}
                         >
-                          <span className="font-mono text-[10px] font-bold uppercase">{meta.checklistCode}</span>
+                          <span className="font-mono text-xs font-bold uppercase">{meta.checklistCode}</span>
                           <span className="mt-0.5 text-xs font-medium leading-tight">{meta.label}</span>
                         </button>
                       )
@@ -302,7 +302,7 @@ export function CreateProposalDialog({
                     onChange={(e) => setForm({ ...form, proposal_no: e.target.value })}
                     placeholder="e.g. PROP/2026/001"
                   />
-                  <div className="min-h-[1.25rem] text-[11px] text-destructive">
+                  <div className="min-h-[1.25rem] text-xs text-destructive">
                     {!form.proposal_no && 'Proposal reference number is required'}
                   </div>
                 </div>
@@ -321,10 +321,10 @@ export function CreateProposalDialog({
           {/* STEP 2: Per-Acre Compensation Rates & Justification */}
           {step === 2 && (
             <div className="grid gap-4">
-              <Alert className="bg-amber-50/50 border-amber-200">
-                <AlertCircle className="h-4 w-4 text-amber-600" />
-                <AlertTitle className="text-xs font-semibold text-amber-900">Techno-Economic Parameters (Form-XXII)</AlertTitle>
-                <AlertDescription className="text-xs text-amber-800">
+              <Alert className="bg-warning-soft/50 border-warning">
+                <AlertCircle className="h-4 w-4 text-warning" />
+                <AlertTitle className="text-xs font-semibold text-warning-soft-foreground">Techno-Economic Parameters (Form-XXII)</AlertTitle>
+                <AlertDescription className="text-xs text-warning">
                   Enter proposed per-acre compensation rates for land valuation estimates. Exceptional case flags (Debottar, Tribal) are configured inside the proposal workspace later if applicable.
                 </AlertDescription>
               </Alert>
@@ -397,7 +397,7 @@ export function CreateProposalDialog({
             <Button
               onClick={() => create.mutate()}
               disabled={create.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="bg-brand hover:bg-brand/90 text-white font-semibold"
             >
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
               Initiate Land Proposal

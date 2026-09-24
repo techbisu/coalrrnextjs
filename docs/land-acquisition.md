@@ -31,11 +31,13 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 | PATCH | `/api/schedules/[id]` | `acquisition.edit` | Update proposal |
 | POST | `/api/proposals` | `PROPOSAL_CREATE` | Initiate enterprise proposal |
 | POST | `/api/proposals/generate-ref` | `proposal.create` | Generate statutory reference numbers |
-| POST | `/api/proposals/[id]/plots` | `acquisition.edit` | Add plots to proposal |
+| POST | `/api/proposals/[id]/plots` | `acquisition.edit` | Add plots to proposal (returns 409 Conflict if locked/not Drafting) |
 | GET | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.view` | Get plot details |
-| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot (Validated via `PlotScheduleSchema.safeParse()`) |
-| PATCH | `/api/proposals/[id]/plots/[plot_no]/status` | `proposal.edit` | Update acquisition status and net area balances |
-| DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot |
+| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot (returns 409 Conflict if locked/not Drafting) |
+| PATCH | `/api/proposals/[id]/plots/[plot_no]/status` | `proposal.edit` | Update acquisition status and net area balances (returns 409 Conflict if locked/not Drafting) |
+| DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot (returns 409 Conflict if locked/not Drafting) |
+| PUT | `/api/proposals/[id]/cost-sheet` | `proposal.edit` | Update calculation cost sheet (returns 409 Conflict if locked/not Drafting) |
+| POST | `/api/proposals/[id]/plots/[plot_no]/prior-purchase` | `proposal.edit` | Attest prior purchase; derives Annexure A/B/C and marks plot DROPPED if P >= T |
 | GET | `/api/proposals/[id]/limits` | `proposal.view` | Project limit compliance check |
 | GET | `/api/proposals/[id]/milestones` | `proposal.view` | Fetch proposal milestones |
 | POST | `/api/proposals/[id]/milestones` | `proposal.view` | Record a new proposal milestone |
@@ -74,7 +76,7 @@ The proposal workspace page is structured into focused, single-responsibility ch
 
 - **Database Model Mapping & Standard Constants**:
   - `master.checklist_requirement_rule`: Primary key is `chk_id` (`UUID`), unique requirement code is `chk_code` (`VarChar(50)`).
-  - `public.checklist_submission`: `requirement_id` FK references `checklist_requirement_rule.chk_id`. `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
+  - `public.checklist_submission`: `chk_id` FK references `checklist_requirement_rule.chk_id` (aligned from `requirement_id` in M52). `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
   - **Multi-Tier Caching**: Checklist rules are cached via `ConfigCacheService` (L1 Process RAM + L2 Redis) to avoid DB load.
   - **Single Source of Truth Validation**: Rule metadata is validated with `ChecklistRequirementRuleSchema` in `src/shared/schemas/checklist-rule.schema.ts`.
 - **Mode-Wise Filtering (`show_if`)**:
@@ -185,6 +187,26 @@ Land classification is driven dynamically by `master.landtype_master` hierarchy 
 
 ---
 
+## 3-Layer Lock Points Enforcement (See `docs/m2.md` §6 for Full Details)
+
+Plot schedule additions, edits, deletions, status transitions, and calculation cost sheet modifications are strictly restricted to the `Drafting` state (`overall_status === 'Drafting' && !flags.plots_locked`).
+
+1. **Layer 1: API Route Guards (HTTP 409 Conflict)**:
+   - `POST/PUT/DELETE /api/proposals/[id]/plots...` and `PUT /api/proposals/[id]/cost-sheet` immediately return `409 Conflict` with `{ error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' }` or `{ error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' }`.
+2. **Layer 2: Domain Layer & Use Case Enforcement (Result<T, E> Fail)**:
+   - `AddPlotsToProposalUseCase`, `UpdatePlotUseCase`, `DeletePlotUseCase`, and `UpdateProposalCostSheetUseCase` return typed `Fail` results without throwing uncaught exceptions.
+3. **Layer 3: UI Presentation & Tooltips**:
+   - `PlotScheduleManager.tsx` renders a disabled "Add Plot" button with tooltip *"Plot schedule is locked after forward from Drafting."* when `!isDrafting`. Inline table actions are disabled/hidden.
+   - `ProposalCostSheetSection.tsx` numerical inputs are disabled and read-only once forwarded past Drafting (`UnitSubmitted` onward).
+4. **Plot `DROPPED` Status**:
+   - When prior purchases $P \ge T$ (or `annexure_state === 'B'`), `acq_status` transitions to `'DROPPED'`, `to_be_acquired_area = 0.00`, and `possession_status = 'N/A'`.
+   - `ProjectLimitService` filters out `DROPPED` plots (`acq_status: { notIn: ['CANCELLED', 'DROPPED'] }`), consuming 0 acres and ₹0 budget.
+   - Downstream M4 compensation payroll `AddPayrollLineUseCase` blocks award lines on `DROPPED` plots via the `PAY-ALREADY-PURCHASED` guard.
+5. **Automated Test Coverage**:
+   - `tests/unit/proposal/plot-locks.test.ts` (API 409 + UseCase failures), `tests/unit/modules/land-acquisition/AnnexureClassification.test.ts` (A, B, C derivation), and `tests/unit/payrolls/AddPayrollLineUseCase.test.ts` (`PAY-ALREADY-PURCHASED` on `DROPPED` plots).
+
+---
+
 ## Database Schema & Audit Standards
 
 - `acq_proposal` — master proposal record (schema: `acquisition`)
@@ -194,6 +216,55 @@ Land classification is driven dynamically by `master.landtype_master` hierarchy 
 - `file_record` & `file_attachment` — central File Manager polymorphic file linking (`public.file_attachment` with `entity_type = 'workflow_action_history'` or `'acq_proposal'`).
 - `manual_milestone` — manual legal and government milestone entries
 - **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt.
+
+## Annexure A/B/C Classification & Golden Invariant (M53 / Binding Specification §3)
+
+### Core Classification Definitions
+Let $T$ be the plot's gross RoR area (`total_ror_area`), and $P$ be ECL's prior purchases on that plot (`previously_purchased_area`).
+
+- **Annexure A — Fresh / Unencumbered ($P = 0$)**:
+  Plots completely clear of prior ECL purchases. Available for 100% acquisition.
+  - Acreage in Statement A: $T$.
+  - Plot also appears in Annexure C for net acquisition.
+
+- **Annexure B — Prior Purchases Excluded ($P > 0$)**:
+  All land already owned/vested by ECL or adjacent collieries. Strictly excluded from acquisition.
+  - Includes fully purchased plots ($P = T$, state 'B', `acq_status = 'DROPPED'`, `to_be_acquired_area = 0`).
+  - Includes purchased portions $P$ of partially purchased plots ($0 < P < T$).
+  - Acreage in Statement B: $P$.
+
+- **Annexure C — Operative Net Acquisition Schedule ($T - P > 0$)**:
+  The actual operative schedule for legal notifications, gazette publications, and compensation awards.
+  - Includes fully clear plots ($T$).
+  - Includes unencumbered balance ($T - P$) of partially purchased plots.
+  - Acreage in Statement C: Available Net Area ($T - P$).
+
+### Dual-Listing Rule
+- Partially purchased plots ($0 < P < T$) appear in **both** Annexure B (for portion $P$) and Annexure C (for balance $T - P$).
+- Fully clear plots ($P = 0$) appear in **both** Annexure A and Annexure C.
+
+### Statutory Golden Invariant
+$$\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T)$$
+This invariant is enforced and displayed fail-visible in real-time across the platform with 0.0000 Δ tolerance.
+
+### Prior Purchase Resolution & Two Server-Mediated Write Paths
+$P$ has exactly two server-mediated write paths — it is never arbitrary user input:
+1. **Automated Land-Records Resolution**: Precedence-based query via `PriorPurchaseResolutionService.resolvePurchasedAcres`:
+   - Precedence 1: Active ECL khatian shares + pending mutations (`status IN ('APPLIED', 'PROCESSED')`, strictly excluding `'RECORDED'` to eliminate double-counting).
+   - Precedence 2: Attested `master.plot_purchase_status` records.
+   - Precedence 3: Existing proposal schedule data.
+2. **Adjacent Colliery Tagging Attestation (SOP Phase 3)**:
+   - Route: `PATCH /api/proposals/[id]/plots/[plot_no]/prior-purchase`.
+   - Authorized role: Adjacent colliery surveyor / Area land officer during `CrossCollieryVerification` (or `Drafting`).
+   - Validated: $0 < P \le T$. Writes attested $P$ to `master.plot_purchase_status` and `plot_schedule`, triggering instantaneous reclassification.
+
+### Database Architecture & Ownership
+- `available_area` (`NUMERIC(12,4)`): `GENERATED ALWAYS AS (total_ror_area - previously_purchased_area) STORED`.
+- `annexure_state` (`VARCHAR(1)`): `GENERATED ALWAYS AS (CASE WHEN previously_purchased_area = 0 THEN 'A' WHEN previously_purchased_area = total_ror_area THEN 'B' ELSE 'C' END) STORED`.
+- Database ownership of `to_be_acquired_area`: Assigned by repository as $T$ for A, $T - P$ for C, and $0$ (+ `DROPPED`) for B.
+- Downstream Guards:
+  - **M4 Compensation**: `PAY-ALREADY-PURCHASED` blocks creating compensation lines for Annexure B plots.
+  - **M1 Project Limits**: Only Annexure C net area ($T - P$) is considered in land limit checks and employment quota calculation (`floor((net_tenancy + net_patta) / 2)`).
 
 ## Translations
 

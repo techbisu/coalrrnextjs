@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     // Try to transition status to QUEUED only if not already QUEUED or GENERATING
     const claimResult = await db.document_instance.updateMany({
       where: {
-        id: instanceId,
+        document_instance_id: instanceId,
         status: { notIn: ['QUEUED', 'GENERATING'] }
       },
       data: { status: 'QUEUED' }
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     if (claimResult.count === 0) {
       // Instance was already claimed or does not exist
-      const existing = await db.document_instance.findUnique({ where: { id: instanceId } })
+      const existing = await db.document_instance.findUnique({ where: { document_instance_id: instanceId } })
       if (!existing) {
         return badRequest('Document instance not found')
       }
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       // Rollback ONLY if still QUEUED (do not overwrite if worker already moved to GENERATING)
       await db.document_instance.updateMany({
         where: {
-          id: instanceId,
+          document_instance_id: instanceId,
           status: 'QUEUED',
         },
         data: {

@@ -8,7 +8,7 @@ import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, PafFamilyListItem } from '@/modules/paf/interfaces/IPafFamilyRepository'
 
 export interface ListPafFamiliesRequest {
-  proposal_id: string
+  proposal_id?: string
   page?: number
   page_size?: number
 }
@@ -24,8 +24,6 @@ export class ListPafFamiliesUseCase implements IUseCase<ListPafFamiliesRequest, 
   constructor(private readonly repo: IPafFamilyRepository) {}
 
   async execute(request: ListPafFamiliesRequest): Promise<Result<ListPafFamiliesResponse>> {
-    if (!request.proposal_id) return Fail('validation.required')
-
     const page = Math.max(1, request.page ?? 1)
     const pageSize = Math.min(100, Math.max(10, request.page_size ?? 25))
 

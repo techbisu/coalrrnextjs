@@ -5,9 +5,8 @@
  * and maintains installment sequence states.
  */
 
-import { processMonthlyAnnuitiesUseCase } from '@/infrastructure/di/Container'
-import { Result, Ok, Fail } from '@/core/result/Result'
-import { ProcessMonthlyAnnuitiesResult } from '@/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase'
+import { Result, Fail } from '@/core/result/Result'
+import type { ProcessMonthlyAnnuitiesResult } from '@/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase'
 
 export interface MonthlyAnnuitySweepPayload {
   proposal_id?: string
@@ -19,6 +18,10 @@ export async function monthlyAnnuitySweepJob(
   payload?: MonthlyAnnuitySweepPayload
 ): Promise<Result<ProcessMonthlyAnnuitiesResult>> {
   try {
+    // Lazy-import to break the module-evaluation cycle:
+    // CreateProjectUseCase → AuditService → JobDispatcherService → this file →
+    // Container → project.di → CreateProjectUseCase (TDZ "not a constructor").
+    const { processMonthlyAnnuitiesUseCase } = await import('@/infrastructure/di/Container')
     const result = await processMonthlyAnnuitiesUseCase.execute({
       proposal_id: payload?.proposal_id,
       cutoff_date: payload?.cutoff_date,

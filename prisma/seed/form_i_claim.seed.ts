@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { createHash, randomUUID } from 'crypto'
 
 export async function seedFormIClaim(db: PrismaClient) {

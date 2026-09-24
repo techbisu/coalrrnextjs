@@ -19,12 +19,13 @@ export async function GET(
     ];
 
     const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
+    const userPerms = authUser?.permissions || [];
     const matchingRole = userRoleCandidates.find((r) =>
-      RoleHierarchyResolver.matches(r, 'gm_lre') ||
-      RoleHierarchyResolver.matches(r, 'area_office') ||
-      RoleHierarchyResolver.matches(r, 'gm_planning') ||
-      RoleHierarchyResolver.matches(r, 'gm_finance') ||
-      RoleHierarchyResolver.matches(r, 'board')
+      RoleHierarchyResolver.matches(r, 'gm_lre', userPerms) ||
+      RoleHierarchyResolver.matches(r, 'area_office', userPerms) ||
+      RoleHierarchyResolver.matches(r, 'gm_planning', userPerms) ||
+      RoleHierarchyResolver.matches(r, 'gm_finance', userPerms) ||
+      RoleHierarchyResolver.matches(r, 'board', userPerms)
     );
 
     const userRole = matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';

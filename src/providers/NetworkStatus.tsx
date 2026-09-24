@@ -48,7 +48,7 @@ export function NetworkStatus() {
       <div 
         className={`fixed top-0 left-0 right-0 z-[100] flex items-center justify-center gap-2 py-2 px-4 text-sm font-medium shadow-md transition-all duration-500 ease-in-out ${
           isOnline 
-            ? 'bg-emerald-600 text-white translate-y-0 opacity-100' 
+            ? 'bg-success-solid text-white translate-y-0 opacity-100' 
             : 'bg-destructive text-destructive-foreground translate-y-0 opacity-100'
         } animate-in slide-in-from-top-full`}
       >

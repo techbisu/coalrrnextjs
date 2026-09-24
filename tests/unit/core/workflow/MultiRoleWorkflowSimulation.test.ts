@@ -30,6 +30,7 @@ vi.mock('@/lib/db', () => ({
     workflow_task: {
       findMany: vi.fn(async () => [
         {
+          workflow_task_id: 'task-form-xvi',
           id: 'task-form-xvi',
           process_instance_id: 'inst-sim-1',
           phase_code: mockCurrentPhase,
@@ -42,6 +43,7 @@ vi.mock('@/lib/db', () => ({
           entry_ts: new Date(),
         },
         {
+          workflow_task_id: 'task-form-xxii',
           id: 'task-form-xxii',
           process_instance_id: 'inst-sim-1',
           phase_code: mockCurrentPhase,
@@ -54,6 +56,7 @@ vi.mock('@/lib/db', () => ({
           entry_ts: new Date(),
         },
         {
+          workflow_task_id: 'task-completed-1',
           id: 'task-completed-1',
           process_instance_id: 'inst-sim-1',
           phase_code: mockCurrentPhase,
@@ -66,8 +69,8 @@ vi.mock('@/lib/db', () => ({
           entry_ts: new Date(),
         },
       ]),
-      create: vi.fn(async ({ data }) => ({ id: 'task-1', ...data })),
-      update: vi.fn(async ({ where, data }) => ({ id: where?.id, ...data })),
+      create: vi.fn(async ({ data }) => ({ workflow_task_id: 'task-1', id: 'task-1', ...data })),
+      update: vi.fn(async ({ where, data }) => ({ workflow_task_id: where?.workflow_task_id ?? where?.id, id: where?.workflow_task_id ?? where?.id, ...data })),
     },
     acq_proposal: {
       findUnique: vi.fn(async ({ where }) => mockProposalDb.get(where?.proposal_id) ?? null),

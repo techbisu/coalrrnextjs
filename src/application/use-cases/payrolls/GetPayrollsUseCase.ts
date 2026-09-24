@@ -1,14 +1,27 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IPayrollsRepository } from '@/modules/payrolls/interfaces/IPayrollsRepository'
+import { ScopeEnforcement, type EffectiveScope } from '@/core/authorization/services/ScopeEnforcement'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
-export class GetPayrollsUseCase implements IUseCase<void, any> {
+export interface GetPayrollsContext {
+  /** Org scope of the requesting user (from auth.user.scope). Omitted = unrestricted. */
+  scope?: EffectiveScope | null
+}
+
+export class GetPayrollsUseCase implements IUseCase<GetPayrollsContext | void, any> {
   constructor(private repo: IPayrollsRepository) {}
 
-  async execute(): Promise<Result<any>> {
+  async execute(ctx?: GetPayrollsContext): Promise<Result<any>> {
     try {
-      const payrolls = await this.repo.findAllPayrollsWithDetails()
+      // Org-scope filtering INSIDE the query (A3) — compensation_payroll has no
+      // direct geo columns, so scope runs through its proposal relation.
+      const where = ScopeEnforcement.scopedWhere(
+        ctx?.scope ?? null,
+        'acq_proposal.area_cd',
+        'acq_proposal.mine_cd'
+      )
+      const payrolls = await this.repo.findAllPayrollsWithDetails(where)
       const allReviewTasks = await this.repo.findReviewTasksForType(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL)
 
       const tasksByPayroll = new Map<string, typeof allReviewTasks>()

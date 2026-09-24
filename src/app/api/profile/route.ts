@@ -1,4 +1,4 @@
-import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
 import { getCurrentUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { z } from 'zod'
@@ -22,13 +22,13 @@ async function hashPassword(password: string): Promise<string> {
 
 export async function GET() {
   const user = await getCurrentUser()
-  if (!user) return ok({ error: 'Unauthorized' })
+  if (!user) return unauthorized()
 
   try {
     const fullUser = await db.user.findUnique({
-      where: { id: parseInt(user.id, 10) },
+      where: { user_id: parseInt(user.id, 10) },
       select: {
-        id: true, name: true, email: true, mobile: true,
+        user_id: true, name: true, email: true, mobile: true,
         designation: true, tenant_id: true,
         entry_ts: true,
       }
@@ -47,7 +47,7 @@ export async function GET() {
     // Load assigned roles
     const assignedRoles = await db.model_has_role.findMany({
       where: { model_id: user.id.toString(), model_type: 'user' },
-      include: { role: { select: { id: true, name: true, display_name: true } } }
+      include: { role: { select: { role_id: true, name: true, display_name: true } } }
     })
 
     return ok({
@@ -70,7 +70,7 @@ export async function PATCH(req: Request) {
     if (!result.success) return badRequest('Validation failed', result.error.format())
 
     const updated = await db.user.update({
-      where: { id: parseInt(user.id, 10) },
+      where: { user_id: parseInt(user.id, 10) },
       data: {
         name: result.data.name,
         designation: result.data.designation || null,
@@ -78,7 +78,7 @@ export async function PATCH(req: Request) {
         email: result.data.email || null,
         updt_ts: new Date(),
       },
-      select: { id: true, name: true, email: true, mobile: true, designation: true }
+      select: { user_id: true, name: true, email: true, mobile: true, designation: true }
     })
 
     return ok({ user: updated })
@@ -97,7 +97,7 @@ export async function PUT(req: Request) {
     if (!result.success) return badRequest('Validation failed', result.error.format())
 
     // Verify current password
-    const dbUser = await db.user.findUnique({ where: { id: parseInt(user.id, 10) }, select: { password_hash: true } })
+    const dbUser = await db.user.findUnique({ where: { user_id: parseInt(user.id, 10) }, select: { password_hash: true } })
     if (!dbUser || !dbUser.password_hash) return badRequest('User not found or password not set')
 
     const isValid = await bcrypt.compare(result.data.current_password, dbUser.password_hash)
@@ -107,7 +107,7 @@ export async function PUT(req: Request) {
 
     const newPasswordHash = await hashPassword(result.data.new_password)
     await db.user.update({
-      where: { id: parseInt(user.id, 10) },
+      where: { user_id: parseInt(user.id, 10) },
       data: { password_hash: newPasswordHash, updt_ts: new Date() }
     })
 

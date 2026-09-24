@@ -6,7 +6,7 @@ import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { CHECKABLE_ENTITY_TYPES, ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
 
 /**
- * UUID shape guard for requirement_id (FK → master.checklist_requirement_rule.chk_id, a UUID column).
+ * UUID shape guard for chk_id (FK → master.checklist_requirement_rule.chk_id, a UUID column).
  * Defensive only: with a healthy FK this never rejects a legitimate value. It exists so that a
  * single corrupt row or a malformed id can never crash checklist hydration with Prisma's
  * "Inconsistent column data: Error creating UUID" (see db/migrations/M36_checklist_submission_uuid_fix.sql).
@@ -28,7 +28,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
   }
 
   /**
-   * FK-valid requirement_id set (all checklist_requirement_rule.chk_id values, cached).
+   * FK-valid chk_id set (all checklist_requirement_rule.chk_id values, cached).
    * Constraining submission reads to this set guarantees every returned row hydrates
    * safely, even if a corrupt/non-UUID row somehow exists in checklist_submission.
    */
@@ -45,23 +45,23 @@ export class PrismaChecklistRepository implements IChecklistRepository {
       where: {
         checkable_type: { in: types },
         checkable_id: checkableId,
-        // FK-valid requirement_ids only — corrupt rows are excluded, never hydrated
-        requirement_id: { in: ruleIds }
+        // FK-valid chk_ids only — corrupt rows are excluded, never hydrated
+        chk_id: { in: ruleIds }
       }
     })
   }
 
-  async findSubmission(requirementId: string, checkableType: string, checkableId: string) {
-    // A non-UUID requirement_id can never match the uuid FK column — fail soft (null)
+  async findSubmission(chkId: string, checkableType: string, checkableId: string) {
+    // A non-UUID chk_id can never match the uuid FK column — fail soft (null)
     // instead of crashing Prisma hydration with "Error creating UUID".
-    if (!isUuid(requirementId)) {
-      console.warn(`[PrismaChecklistRepository] findSubmission: non-UUID requirement_id '${requirementId}' — returning null`);
+    if (!isUuid(chkId)) {
+      console.warn(`[PrismaChecklistRepository] findSubmission: non-UUID chk_id '${chkId}' — returning null`);
       return null;
     }
     const types = this.normalizeTypes(checkableType);
     return db.checklist_submission.findFirst({
       where: {
-        requirement_id: requirementId,
+        chk_id: chkId,
         checkable_type: { in: types },
         checkable_id: checkableId
       }
@@ -69,7 +69,8 @@ export class PrismaChecklistRepository implements IChecklistRepository {
   }
 
   async upsertSubmission(data: {
-    requirement_id: string;
+    chk_id?: string;
+    requirement_id?: string;
     checkable_type: string;
     checkable_id: string;
     status: string;
@@ -78,14 +79,15 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     respondent_context?: any;
     entry_by?: string;
   }) {
+    const chkId = data.chk_id || data.requirement_id;
     // Fail loud on write: refuse to persist a row the uuid FK could never accept.
-    if (!isUuid(data.requirement_id)) {
-      throw new Error(`Invalid requirement_id '${data.requirement_id}': must be a UUID (master.checklist_requirement_rule.chk_id)`);
+    if (!chkId || !isUuid(chkId)) {
+      throw new Error(`Invalid chk_id '${chkId}': must be a UUID (master.checklist_requirement_rule.chk_id)`);
     }
-    const existing = await this.findSubmission(data.requirement_id, data.checkable_type, data.checkable_id);
+    const existing = await this.findSubmission(chkId, data.checkable_type, data.checkable_id);
     if (existing) {
       return db.checklist_submission.update({
-        where: { id: existing.id },
+        where: { checklist_submission_id: existing.checklist_submission_id },
         data: {
           status: data.status,
           document_id: data.document_id ?? existing.document_id,
@@ -96,8 +98,15 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     } else {
       return db.checklist_submission.create({
         data: {
-          id: uuidv4(),
-          ...data
+          checklist_submission_id: uuidv4(),
+          chk_id: chkId,
+          checkable_type: data.checkable_type,
+          checkable_id: data.checkable_id,
+          status: data.status,
+          document_id: data.document_id,
+          user_input: data.user_input,
+          respondent_context: data.respondent_context,
+          entry_by: data.entry_by
         }
       })
     }

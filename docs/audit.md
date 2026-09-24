@@ -22,7 +22,11 @@ Located in the `audit` schema in PostgreSQL:
 - **`AuditService`**: The facade used to dispatch jobs to the `JobDispatcherService`. Exposes `logCustomAction(payload)` for modules to manually record business-specific audit events.
 
 ### 5. Integration (Prisma Extension)
-- **`PrismaAuditExtension`**: Intercepts `create`, `update`, and `delete` queries globally. It automatically captures the client's `x-forwarded-for` and `user-agent` using Next.js `headers()`, extracts the logged-in user, and pushes the raw payload to the `JobDispatcherService`. To securely and reliably fetch `oldData` during an `update`, the extension dynamically imports the database client (`db`) inside the operation callback, guaranteeing it has access to the correct state before the update completes.
+- **`PrismaAuditExtension`**: Intercepts `create`, `update`, and `delete` queries globally:
+  - **Audit Field & Timestamp Injection**: Automatically injects `entry_by`, `entry_ts`, `updt_by`, and `updt_ts` based on runtime schema introspection (`AuditFieldResolver`).
+  - **Primary Key & Argument Safety**: For entities whose primary keys diverge from a standard `id` field (e.g. `document_instance` with `document_instance_id`), the extension auto-assigns the proper identifier (`document_instance_id = args.data.id || args.data.document_instance_id || crypto.randomUUID()`) and strictly strips any stray `args.data.id` properties to prevent Prisma ORM runtime errors (`Unknown argument id`).
+  - **Regression Prevention & Unit Tests**: Verified by dedicated unit test `tests/unit/core/audit/document-instance-audit.test.ts` (covering explicit key pass-through, fallback UUID generation, and deletion of stray `id` keys).
+  - **Diff & Context Extraction**: Automatically captures client IP and User Agent using Next.js `headers()`, extracts the logged-in user, and pushes raw diffs to the `JobDispatcherService`. To securely and reliably fetch `oldData` during an `update`, the extension dynamically imports `db` inside the callback to inspect state prior to commit.
 
 ### 6. Diffing & Data Storage Optimization
 To minimize database bloat, the audit system intelligently filters data before storing it in `application_log`:

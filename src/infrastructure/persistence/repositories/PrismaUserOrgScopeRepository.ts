@@ -1,4 +1,4 @@
-import { user_org_scope } from '@prisma/client';
+import { user_org_scope } from '@/lib/generated/prisma/client';
 import { db } from '@/lib/db';
 import { IUserOrgScopeRepository } from '@/domain/interfaces/IUserOrgScopeRepository';
 

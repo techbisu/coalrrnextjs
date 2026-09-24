@@ -98,8 +98,8 @@ All screens and workspaces are assembled from the platform's reusable component 
   Visual stage stepper and historical audit feed tracking all payroll actions.
 - **`<LimitCheckPanel />`** (`src/shared/components/coalrr/LimitCheckPanel.tsx`):
   Monitors project-level land and budget ceilings to prevent over-allocation.
-- **`<MasterLookup />`** (`src/shared/components/coalrr/MasterLookup.tsx`):
-  Asynchronous combobox for Project Master lookup in the 3-step creation wizard.
+- **`<ProjectSelect lockedOnly />`** (`src/shared/components/coalrr/selects/ProjectSelect.tsx`):
+  Asynchronous combobox for Project Master lookup in the creation wizard. Strictly enforces `lockedOnly=true`, querying `/api/master-data/lookup/projects?lockedOnly=true` so that only baseline-locked projects (`lockedAt != null`) can be selected.
 - **`<EntityFileManagerTrigger />`** (`src/shared/components/coalrr/file-manager/EntityFileManagerTrigger.tsx`):
   Direct modal trigger for uploading and reviewing valuation certificates.
 - **`<DocumentWorkspaceModal />`** (`src/shared/components/coalrr/DocumentWorkspaceModal.tsx`):
@@ -193,6 +193,8 @@ Result of the full module review — every item is enforced in code or delivered
 | 29 | **Workflow Transition Engine**: Direct state updating removed from `/api/workflow/transition`; transitions strictly checked against `public.workflow_transitions`, role authorizations, anti-dup gates, valuation reconciliation guards, and EDX paper-world consent/sanction guards | `src/app/api/workflow/transition/route.ts` |
 | 30 | **Statutory Window Sweep Background Job**: `compensationWindowSweepJob` sweeps published payrolls past 60-day deadline, marks `CLAIM_WINDOW_60_DAYS` closed, routes unclaimed lines to `disbursement.tribunal_deposit`, and emits `COMPENSATION_WINDOW_EXPIRED` | `src/core/jobs/handlers/compensationWindowSweep.job.ts`, `JobDispatcherService.ts` |
 | 31 | **UI/UX Optimization**: Lazy-loaded tabs with `next/dynamic` and `SectionSkeleton`, `AwardPublishedTerminalCard` with live countdown clock and unbanked payee warnings, formatted mathematical audit dialog in Payee Lines tab, and lock icons in sequential stepper | `PayrollBuilderView.tsx`, `PayrollPayeeLinesTab.tsx`, `PayrollAntiDupTab.tsx`, `PayrollOverviewTab.tsx` |
+| 32 | **Baseline-Locked Project Initialization**: `CreatePayrollUseCase` requires `project.lockedAt != null`; `CreatePayrollWizard` enforces `lockedOnly=true` via `ProjectSelect` | `CreatePayrollUseCase.ts`, `CreatePayrollWizard.tsx`, `master.config.ts` |
+| 33 | **Annexure B & DROPPED Plot Gating**: `AddPayrollLineUseCase` enforces `PAY-ALREADY-PURCHASED`, blocking compensation lines for plots with `acq_status === 'DROPPED'` or `annexure_state === 'B'` | `AddPayrollLineUseCase.ts` |
 
 ---
 
@@ -201,3 +203,77 @@ Result of the full module review — every item is enforced in code or delivered
 | Job Name | Handler | Dev Behavior | Prod Behavior | Description |
 |---|---|---|---|---|
 | `compensationWindowSweep` | `src/core/jobs/handlers/compensationWindowSweep.job.ts` | Immediate in-process execution | Enqueued to BullMQ / Redis | Sweeps published awards whose statutory 60-day claim window has expired, records tribunal deposit routing metadata, closes the deadline tracker, and logs audit events |
+
+---
+
+## 9. Compensation Payroll Batch Initialization (Baseline-Locked Requirement)
+
+To ensure that public funds and statutory compensation awards are never allocated against in-flux project baselines, the platform strictly mandates that compensation payroll batches can only be initiated against **Baseline-Locked Projects**.
+
+### 9.1 The Baseline-Locked Invariant
+A project in CoalRR progresses through:
+```
+Draft → Form XXII Submitted → Form XXII Approved → Baseline Locked (lockedAt != null)
+```
+Only after baseline locking are the project's land ceilings (Tenancy, Govt, Forest), financial budgets, and GIS boundaries frozen. Initiating compensation batches prior to this baseline would risk financial over-allocation and invalid statutory references.
+
+### 9.2 Technical Implementation Across Layers
+
+1. **UI Dropdown Filtering (`<ProjectSelect lockedOnly />`)**:
+   - `CreatePayrollWizard.tsx` mounts `<ProjectSelect lockedOnly />`.
+   - The component passes `lockedOnly=true` to the Master Lookup API:
+     ```
+     GET /api/master-data/lookup/projects?lockedOnly=true
+     ```
+   - Only projects with an existing `lockedAt` timestamp appear in the combobox. Unlocked projects are omitted from the options list.
+
+2. **Master Lookup Configuration (`master.config.ts`)**:
+   - `master.config.ts` exports the `'project'` master configuration including:
+     ```ts
+     { key: 'lockedAt', label: 'Locked At', type: 'date' }
+     ```
+   - A dedicated getter alias `'projects'` mirrors the `'project'` configuration:
+     ```ts
+     get 'projects'() {
+       return this['project']
+     }
+     ```
+   - The lookup route handler (`src/app/api/master-data/lookup/[table]/route.ts`) checks:
+     ```ts
+     if (searchParams.get('lockedOnly') === 'true' && config.columns.some(c => c.key === 'lockedAt' || c.key === 'locked_at')) {
+       filters.lockedAt = { not: null }
+     }
+     ```
+
+3. **Domain Layer & Use Case Gate (`CreatePayrollUseCase.ts`)**:
+   - `CreatePayrollUseCase` retrieves the target project from `IPayrollsRepository.findProjectById(input.project_id)`.
+   - It performs an explicit fail-closed validation:
+     ```ts
+     if (!project.lockedAt) {
+       return Fail('Project baseline is not locked. Compensation payroll batches can only be initiated against baseline-locked projects.');
+     }
+     ```
+   - If the project baseline is unlocked or does not exist, the use case aborts immediately without persisting any payroll records or audit events.
+
+### 9.3 In-Batch Plot Protection: `PAY-ALREADY-PURCHASED` Gate
+Once a batch is created, `AddPayrollLineUseCase` prevents compensation awards on plots that are already owned or acquired by CIL/ECL:
+- Plots categorized under **Annexure B** or marked with statutory acquisition status **`DROPPED`** ($P \ge T$) are rejected:
+  ```ts
+  const isFullyPurchased = plotSchedule.annexure_state === 'B' ||
+    plotSchedule.acq_status === 'DROPPED' ||
+    (T > 0 && P >= T);
+
+  if (isFullyPurchased) {
+    return Fail(
+      `PAY-ALREADY-PURCHASED: Cannot compensate plot ${input.plot_no} — plot is fully purchased/vested by ECL (Annexure B)`
+    );
+  }
+  ```
+
+### 9.4 Test Suite Verification
+- **`tests/unit/payrolls/CreatePayrollUseCase.test.ts`**:
+  - `should successfully create a compensation payroll batch for a locked project`: Verifies batch creation when `lockedAt` is populated.
+  - `should fail when project is not locked`: Verifies `Result.isFailure` and checks error string contains `'Project baseline is not locked'`.
+  - `should fail when project does not exist`: Verifies failure on non-existent project code.
+- **`tests/unit/payrolls/AddPayrollLineUseCase.test.ts`**:
+  - Verifies rejection of compensation lines targeting `DROPPED` plots and Annexure B holdings.

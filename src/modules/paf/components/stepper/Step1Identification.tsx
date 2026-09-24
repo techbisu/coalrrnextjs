@@ -22,8 +22,9 @@ import { PAF_CATEGORIES, PAF_SC_ST_OBC_CATEGORIES, PAF_DRAFT_AUTOSAVE_DEBOUNCE_M
 import { usePafDraft } from '@/modules/paf/hooks/usePafDraft'
 import { usePanCheck } from '@/modules/paf/hooks/usePanCheck'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
+import { debounce } from '@/shared/utils/debounce'
 import { toast } from 'sonner'
-import { debounce } from 'lodash'
+
 import { Loader2, CheckCircle2, AlertTriangle, Landmark, ShieldAlert } from 'lucide-react'
 
 export function Step1Identification({
@@ -268,7 +269,7 @@ export function Step1Identification({
                   {!pafId && panCheckResult && (
                     <div className="mt-1">
                       {panCheckResult.status === 'ok' && (
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                        <span className="text-xs text-success dark:text-success flex items-center gap-1 font-medium">
                           <CheckCircle2 className="w-3.5 h-3.5" /> {t('pan.available', { defaultMessage: 'PAN is valid & available' })}
                         </span>
                       )}
@@ -282,7 +283,7 @@ export function Step1Identification({
                         </span>
                       )}
                       {panCheckResult.status === 'WARNING_CROSS_PROJECT' && (
-                        <span className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 font-medium">
+                        <span className="text-xs text-warning dark:text-warning flex items-center gap-1 font-medium">
                           <AlertTriangle className="w-3.5 h-3.5" />
                           {t('pan.cross_project_warning', { 
                             defaultMessage: 'Warning: PAN is associated with another project.' 

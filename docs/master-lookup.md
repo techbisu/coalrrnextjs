@@ -57,3 +57,13 @@ Pass the `dependsOn` prop to `MasterLookup`.
 />
 ```
 The query waits for `district_lgd` to be non-null before fetching, and the cache key incorporates the dependencies to store each subset separately in IndexedDB.
+
+## Query Parameters & Special Filters (`/api/master-data/lookup/[table]`)
+
+The lookup route supports server-side query filters to restrict selectable records:
+- **`activeOnly=true`**: Restricts records to active entries (`is_active = true`).
+- **`lockedOnly=true`**: Restricts records to baseline-locked entities where `lockedAt` is not null (`lockedAt: { not: null }`). Used by:
+  - Land Acquisition Proposal Creation (`CreateProposalDialog.tsx`)
+  - Compensation Payroll Batch Initialization (`CreatePayrollWizard.tsx`)
+- **Table Registry Aliases**:
+  `MASTER_REGISTRY` in `master.config.ts` supports alias getters (e.g., `projects` returning `project`) ensuring client components requesting pluralized or alternative resource names map smoothly to the canonical model schema.

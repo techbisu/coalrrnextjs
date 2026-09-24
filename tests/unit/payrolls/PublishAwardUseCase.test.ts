@@ -54,6 +54,7 @@ describe('PublishAwardUseCase Unit Tests', () => {
       allocateAwardNo: vi.fn().mockResolvedValue('AWD/TEST/00001'),
       findRateConfig: vi.fn(),
       createClaimWindowDeadline: vi.fn().mockResolvedValue(undefined),
+      findPlotSchedule: vi.fn(),
     };
     useCase = new PublishAwardUseCase(mockRepo);
   });

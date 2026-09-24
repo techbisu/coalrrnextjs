@@ -1,14 +1,26 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
+import { ScopeEnforcement, type EffectiveScope } from '@/core/authorization/services/ScopeEnforcement'
 import { dec, iso } from '@/app/api/_lib'
 
-export class GetClaimsUseCase implements IUseCase<void, any[]> {
+export interface GetClaimsContext {
+  /** Org scope of the requesting user (from auth.user.scope). Omitted = unrestricted. */
+  scope?: EffectiveScope | null
+}
+
+export class GetClaimsUseCase implements IUseCase<GetClaimsContext | void, any[]> {
   constructor(private claimRepository: IClaimRepository) {}
 
-  async execute(): Promise<Result<any[]>> {
+  async execute(ctx?: GetClaimsContext): Promise<Result<any[]>> {
     try {
-      const claims = await this.claimRepository.findAll()
+      // Org-scope filtering happens INSIDE the query (A3) — no N+1 post-filter.
+      const where = ScopeEnforcement.scopedWhere(
+        ctx?.scope ?? null,
+        'plot.mouza.area_cd',
+        'plot.mouza.mine_cd'
+      )
+      const claims = await this.claimRepository.findAll(where)
       const now = Date.now()
 
       const result = claims.map((c) => {

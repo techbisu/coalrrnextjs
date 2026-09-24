@@ -32,10 +32,10 @@ export function WorkflowActionBar({
   );
 
   return (
-    <Card className={`border shadow-xs bg-slate-900 text-white overflow-hidden ${className}`}>
+    <Card className={`border shadow-xs bg-foreground text-white overflow-hidden ${className}`}>
       <CardContent className="p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-          <ArrowLeftRight className="w-4 h-4 text-emerald-400" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <ArrowLeftRight className="w-4 h-4 text-success" />
           <span>Workflow Stage Transitions:</span>
         </div>
 
@@ -48,10 +48,10 @@ export function WorkflowActionBar({
               size="sm"
               disabled={isSubmitting || !t.isAllowed}
               onClick={() => onSelectTransition(t)}
-              className="bg-transparent hover:bg-slate-800 text-amber-300 border-amber-500/40 hover:border-amber-400 text-xs font-medium h-8"
+              className="bg-transparent hover:bg-muted text-brand-soft-foreground border-warning/40 hover:border-warning text-xs font-medium h-9"
               title={t.disabledReason}
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1 text-amber-400" />
+              <RotateCcw className="w-3.5 h-3.5 mr-1 text-warning" />
               {t.label}
             </Button>
           ))}
@@ -63,7 +63,7 @@ export function WorkflowActionBar({
               size="sm"
               disabled={isSubmitting || !t.isAllowed}
               onClick={() => onSelectTransition(t)}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium h-8 shadow-xs"
+              className="bg-brand hover:bg-brand/90 text-white text-xs font-medium h-9 shadow-xs"
               title={t.disabledReason}
             >
               <CheckCircle className="w-3.5 h-3.5 mr-1" />

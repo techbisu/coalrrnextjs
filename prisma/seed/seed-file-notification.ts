@@ -1,6 +1,7 @@
-import { PrismaClient } from '@prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import crypto from 'crypto'
-const db = new PrismaClient()
+const db = createRawPrismaClient()
 
 export async function seedFileNotification(db: PrismaClient) {
   console.log('Seeding FILE_UPLOADED & FILE_ASSIGNED notification rules...')

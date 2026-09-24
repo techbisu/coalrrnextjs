@@ -148,10 +148,10 @@ export function ProposalMasterView() {
                        setProposal({ ...proposal, acq_mode_id: m })
                     }}
                     className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition ${
-                      selected ? meta.color + ' ring-2 ring-offset-1 ring-amber-300' : 'border-border bg-card hover:border-amber-300'
+                      selected ? meta.color + ' ring-2 ring-offset-1 ring-brand-ring' : 'border-border bg-card hover:border-warning'
                     }`}
                   >
-                    <span className="font-mono text-[10px] font-bold uppercase">{meta.checklistCode}</span>
+                    <span className="font-mono text-xs font-bold uppercase">{meta.checklistCode}</span>
                     <span className="mt-0.5 text-xs font-medium leading-tight">{meta.label}</span>
                   </button>
                 )
@@ -304,7 +304,7 @@ export function ProposalMasterView() {
       <div className="flex justify-end pt-4 gap-3 border-t mt-8">
         <Button variant="outline" onClick={() => router.push('/proposals')}>Cancel</Button>
         <Button 
-          className="bg-emerald-600 hover:bg-emerald-700" 
+          className="bg-brand hover:bg-brand/90" 
           size="lg" 
           onClick={handleSubmit} 
           disabled={loading || !proposal.acq_mode_id || !proposal.proj_cd}

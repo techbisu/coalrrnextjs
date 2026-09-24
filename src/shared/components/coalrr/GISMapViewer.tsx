@@ -106,7 +106,7 @@ export function GISMapViewer({
             {boundaryPath && boundary && (
               <>
                 <path d={boundaryPath} fill={boundary.color ?? '#16a34a'} fillOpacity={0.08} stroke={boundary.color ?? '#16a34a'} strokeWidth={2.5} strokeDasharray="6 3" />
-                <text x={VIEW_W / 2} y={20} textAnchor="middle" className="fill-foreground text-[11px] font-medium">
+                <text x={VIEW_W / 2} y={20} textAnchor="middle" className="fill-foreground text-xs font-medium">
                   Project Boundary
                 </text>
               </>
@@ -136,7 +136,7 @@ export function GISMapViewer({
                     strokeWidth={isSelected ? 3 : 1.5}
                     className="transition-all hover:fill-opacity-90"
                   />
-                  <text x={cx} y={cy} textAnchor="middle" className="fill-foreground text-[10px] font-semibold pointer-events-none">
+                  <text x={cx} y={cy} textAnchor="middle" className="fill-foreground text-xs font-semibold pointer-events-none">
                     {plot.plot_number}
                   </text>
                 </g>
@@ -153,7 +153,7 @@ export function GISMapViewer({
 
           {/* Legend */}
           <div className="absolute bottom-2 left-2 rounded-md border border-border/60 bg-background/95 px-2 py-1.5 backdrop-blur">
-            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs ">
               {Object.entries(LAND_TYPE_META).map(([k, m]) => (
                 <div key={k} className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: m.color }} />

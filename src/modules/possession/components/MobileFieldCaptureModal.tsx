@@ -133,11 +133,11 @@ export function MobileFieldCaptureModal({
               className="flex items-center gap-1 text-xs px-2 py-1 rounded-full border bg-muted/30 hover:bg-muted font-medium"
             >
               {isOnline ? (
-                <span className="flex items-center text-emerald-600 gap-1">
+                <span className="flex items-center text-success gap-1">
                   <Wifi className="h-3 w-3" /> Online
                 </span>
               ) : (
-                <span className="flex items-center text-rose-600 gap-1">
+                <span className="flex items-center text-destructive gap-1">
                   <WifiOff className="h-3 w-3" /> Offline Mode
                 </span>
               )}
@@ -157,11 +157,11 @@ export function MobileFieldCaptureModal({
                   <MapPin className="h-3.5 w-3.5 text-primary" /> GPS Boundary Perimeter Walking
                 </span>
                 {isWalking ? (
-                  <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-[10px] animate-pulse">
+                  <Badge variant="outline" className="border-warning text-brand-foreground-strong bg-warning-soft text-xs animate-pulse">
                     ● Recording
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-xs">
                     Saved ({pointsCount} pts)
                   </Badge>
                 )}
@@ -170,15 +170,15 @@ export function MobileFieldCaptureModal({
             <CardContent className="space-y-3">
               <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg border bg-muted/20 text-center font-mono">
                 <div>
-                  <span className="text-[10px] text-muted-foreground block font-sans">Points</span>
+                  <span className="text-xs text-muted-foreground block font-sans">Points</span>
                   <span className="font-bold">{pointsCount}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground block font-sans">Accuracy</span>
-                  <span className="font-bold text-emerald-600">±3.8m</span>
+                  <span className="text-xs text-muted-foreground block font-sans">Accuracy</span>
+                  <span className="font-bold text-success">±3.8m</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-muted-foreground block font-sans">Est. Area</span>
+                  <span className="text-xs text-muted-foreground block font-sans">Est. Area</span>
                   <span className="font-bold">5.32 ac</span>
                 </div>
               </div>
@@ -194,14 +194,14 @@ export function MobileFieldCaptureModal({
                     }}
                     className="h-8 text-xs gap-1.5 flex-1"
                   >
-                    <Play className="h-3 w-3 text-emerald-600" /> Start Walking Boundary
+                    <Play className="h-3 w-3 text-success" /> Start Walking Boundary
                   </Button>
                 ) : (
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => setIsWalking(false)}
-                    className="h-8 text-xs gap-1.5 flex-1 border-rose-300 text-rose-700"
+                    className="h-8 text-xs gap-1.5 flex-1 border-destructive text-destructive-soft-foreground"
                   >
                     <Square className="h-3 w-3" /> Stop &amp; Save Perimeter
                   </Button>
@@ -217,13 +217,13 @@ export function MobileFieldCaptureModal({
                 <span className="flex items-center gap-1.5">
                   <Camera className="h-3.5 w-3.5 text-primary" /> Boundary &amp; Structure Photos
                 </span>
-                <span className="font-mono text-[11px]">{capturedPhotos.length} Attached</span>
+                <span className="font-mono text-xs ">{capturedPhotos.length} Attached</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="flex flex-wrap gap-2">
                 {capturedPhotos.map((photo, i) => (
-                  <Badge key={i} variant="secondary" className="font-mono text-[11px] py-1 px-2">
+                  <Badge key={i} variant="secondary" className="font-mono text-xs py-1 px-2">
                     📷 {photo}
                   </Badge>
                 ))}
@@ -261,7 +261,7 @@ export function MobileFieldCaptureModal({
                       onChange={(e) =>
                         setStructureStatuses((prev) => ({ ...prev, [s.id]: e.target.value }))
                       }
-                      className="h-7 rounded border bg-background px-2 text-[11px]"
+                      className="h-7 rounded border bg-background px-2 text-xs "
                     >
                       <option value="DEMOLISHED">DEMOLISHED</option>
                       <option value="VACATED">VACATED</option>
@@ -278,7 +278,7 @@ export function MobileFieldCaptureModal({
           <div className="rounded-lg border border-border p-3 bg-muted/20 flex items-center justify-between">
             <div className="space-y-0.5">
               <span className="font-semibold block">Local Outbox Queue</span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 1 sync package ready ({capturedPhotos.length} photos, {pointsCount} GPS coordinates)
               </span>
             </div>
@@ -297,7 +297,7 @@ export function MobileFieldCaptureModal({
             size="sm"
             onClick={() => syncMutation.mutate()}
             disabled={!isOnline || syncMutation.isPending}
-            className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="gap-1.5 text-xs bg-brand hover:bg-brand/90 text-white"
           >
             {syncMutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

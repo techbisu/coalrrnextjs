@@ -17,6 +17,7 @@ export function UsersView() {
     <div className="p-4">
       <h2 className="text-2xl font-bold mb-4">User Organization Scopes</h2>
       
+      <div className="overflow-x-auto">
       <table className="min-w-full border-collapse">
         <thead>
           <tr className="border-b text-left">
@@ -41,6 +42,7 @@ export function UsersView() {
           ))}
         </tbody>
       </table>
+      </div>
 
       <TransferUserDialog 
         open={!!transferUserId} 

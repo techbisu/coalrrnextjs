@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
           schedule_code: p.proposal_no,
           proposal_title: p.purpose_justification,
           state: p.overall_status,
-          instance_id: instance?.id ?? null,
+          instance_id: instance?.document_instance_id ?? null,
           instance_status: instance?.status ?? null,
           file: attachment ? {
             file_id: attachment.file_id,

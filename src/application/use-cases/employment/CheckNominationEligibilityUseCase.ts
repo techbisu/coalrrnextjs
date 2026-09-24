@@ -24,15 +24,15 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
     if (!nomineePan && request.pool_id) {
       const pool = await this.poolRepository.findPoolById(request.pool_id);
       if (pool) {
-        nomineePan = pool.nominee_aadhaar_hash;
+        nomineePan = pool.nominee_pan_hash || pool.nominee_aadhaar_hash;
       }
     }
 
     if (nomineePan) {
-      const application = await db.employment_application.findFirst({
+      const application = await db.application.findFirst({
         where: {
-          nominee_pool: { nominee_aadhaar_hash: nomineePan },
-          state: { in: ['APPROVED', 'COMPLETED'] }
+          nominee_pan_hash: nomineePan,
+          state: { in: ['APPROVED', 'COMPLETED', 'APPOINTED'] }
         }
       });
       if (application) {

@@ -57,20 +57,20 @@ export function NotificationControlProfile({
   }
 
   return (
-    <div className="space-y-6 p-6 bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
+    <div className="space-y-6 p-6 bg-card rounded-xl shadow-sm border border-border">
       <div>
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Security & Notifications</h3>
-        <p className="text-sm text-gray-500 mt-1">Manage how you receive alerts and login.</p>
+        <h3 className="text-lg font-semibold text-foreground">Security & Notifications</h3>
+        <p className="text-sm text-muted-foreground mt-1">Manage how you receive alerts and login.</p>
       </div>
 
       <div className="space-y-4">
         {/* OTP Toggle */}
-        <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-between p-4 bg-muted/50 dark:bg-muted/50 rounded-lg">
           <div>
-            <p className="font-medium text-gray-900 dark:text-gray-100">Two-Factor Authentication (OTP)</p>
-            <p className="text-sm text-gray-500">Require an SMS OTP when logging in.</p>
+            <p className="font-medium text-foreground">Two-Factor Authentication (OTP)</p>
+            <p className="text-sm text-muted-foreground">Require an SMS OTP when logging in.</p>
             {!globalOtpEnabled && (
-              <p className="text-xs text-amber-600 mt-1">Note: OTP is currently disabled globally by administrators.</p>
+              <p className="text-xs text-warning mt-1">Note: OTP is currently disabled globally by administrators.</p>
             )}
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
@@ -81,15 +81,15 @@ export function NotificationControlProfile({
               onChange={handleOtpToggle}
               disabled={isPending}
             />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+            <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
           </label>
         </div>
 
         {/* SMS Toggle */}
-        <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-between p-4 bg-muted/50 dark:bg-muted/50 rounded-lg">
           <div>
-            <p className="font-medium text-gray-900 dark:text-gray-100">SMS Alerts</p>
-            <p className="text-sm text-gray-500">Receive important updates via SMS.</p>
+            <p className="font-medium text-foreground">SMS Alerts</p>
+            <p className="text-sm text-muted-foreground">Receive important updates via SMS.</p>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
             <input 
@@ -99,15 +99,15 @@ export function NotificationControlProfile({
               onChange={() => handleToggle('SMS')}
               disabled={isPending}
             />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+            <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
           </label>
         </div>
 
         {/* Email Toggle */}
-        <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="flex items-center justify-between p-4 bg-muted/50 dark:bg-muted/50 rounded-lg">
           <div>
-            <p className="font-medium text-gray-900 dark:text-gray-100">Email Alerts</p>
-            <p className="text-sm text-gray-500">Receive reports and summaries via Email.</p>
+            <p className="font-medium text-foreground">Email Alerts</p>
+            <p className="text-sm text-muted-foreground">Receive reports and summaries via Email.</p>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
             <input 
@@ -117,7 +117,7 @@ export function NotificationControlProfile({
               onChange={() => handleToggle('EMAIL')}
               disabled={isPending}
             />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+            <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-info/30 dark:peer-focus:ring-info rounded-full peer dark:bg-muted peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-border peer-checked:bg-brand"></div>
           </label>
         </div>
 

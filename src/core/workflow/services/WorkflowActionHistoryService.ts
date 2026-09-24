@@ -67,7 +67,7 @@ export class WorkflowActionHistoryService {
           }
         },
         create: {
-          id: `att_${history.wah_id}`,
+          file_attachment_id: `att_${history.wah_id}`,
           file_id: input.documentId,
           entity_type: 'workflow_action_history',
           entity_id: history.wah_id,
@@ -103,7 +103,7 @@ export class WorkflowActionHistoryService {
       orderBy: { entry_ts: 'desc' },
       include: {
         user: {
-          select: { id: true, name: true, designation: true, mobile: true, email: true }
+          select: { user_id: true, name: true, designation: true, mobile: true, email: true }
         }
       }
     })
@@ -117,7 +117,7 @@ export class WorkflowActionHistoryService {
       },
       include: {
         file_record: {
-          select: { id: true, original_name: true }
+          select: { file_id: true, original_name: true }
         }
       }
     })

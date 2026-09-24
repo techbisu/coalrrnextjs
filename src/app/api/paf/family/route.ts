@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { registerPafFamilyUseCase, listPafFamiliesUseCase } from '@/infrastructure/di/Container'
 import { PAF_PERMISSIONS } from '@/core/config/paf.config'
+import { ListPafFamiliesQuerySchema } from '@/shared/schemas/paf.schema'
 
 export async function POST(req: Request) {
   try {
@@ -31,19 +32,16 @@ export async function GET(req: Request) {
     if (auth.error) return auth.error
 
     const { searchParams } = new URL(req.url)
-    const proposalId = searchParams.get('proposalId')
-    const page = parseInt(searchParams.get('page') || '1', 10)
-    const pageSize = parseInt(searchParams.get('pageSize') || '25', 10)
-
-    if (!proposalId) {
-      return NextResponse.json({ error: 'proposalId is required' }, { status: 400 })
+    const rawParams = Object.fromEntries(searchParams.entries())
+    const parseResult = ListPafFamiliesQuerySchema.safeParse(rawParams)
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: 'Validation failed', details: parseResult.error.format() },
+        { status: 400 }
+      )
     }
 
-    const result = await listPafFamiliesUseCase.execute({
-      proposal_id: proposalId,
-      page,
-      page_size: pageSize,
-    })
+    const result = await listPafFamiliesUseCase.execute(parseResult.data)
 
     if (result.isFailure) {
       return NextResponse.json({ error: result.error }, { status: 400 })

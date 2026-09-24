@@ -29,7 +29,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         const resolver = this.resolverRegistry.getResolver(templateCode)
         const resolvedData = await resolver.resolve(applicationId, { form_data: existingDraft.form_data || extraData })
         
-        await this.instanceRepository.update(existingDraft.id, {
+        await this.instanceRepository.update(existingDraft.document_instance_id, {
           resolver_fields_json: resolvedData.fields as any,
           resolver_tables_json: resolvedData.tables as any,
           form_data: { ...(existingDraft.form_data as any), ...extraData }
@@ -37,10 +37,10 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
         // Dispatch background docx generation via JobDispatcherService
         const { jobDispatcher } = await import('@/infrastructure/di/Container')
-        await this.instanceRepository.update(existingDraft.id, { status: 'QUEUED' })
-        await jobDispatcher.dispatch('generateDocument', { instanceId: existingDraft.id })
+        await this.instanceRepository.update(existingDraft.document_instance_id, { status: 'QUEUED' })
+        await jobDispatcher.dispatch('generateDocument', { instanceId: existingDraft.document_instance_id })
         
-        const refreshedDraft = await this.instanceRepository.findById(existingDraft.id)
+        const refreshedDraft = await this.instanceRepository.findById(existingDraft.document_instance_id)
         return Ok(refreshedDraft || existingDraft)
       }
 
@@ -90,7 +90,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
       // 6. Audit Log
       await this.instanceRepository.addAuditLog({
-        document_instance_id: instance.id,
+        document_instance_id: instance.document_instance_id,
         action: 'WORKSPACE_CREATED',
         user_id: userId,
         user_name: 'System',
@@ -106,16 +106,16 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         
         await Container.jobDispatcher.dispatch('createReviewTasks', {
           reviewableType: 'document_signature',
-          reviewableId: instance.id,
+          reviewableId: instance.document_instance_id,
           roles: rolesToSign
         })
       }
 
       // Auto-generate docx on new instance creation so preview is immediately ready
       const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-      await generateDocumentUseCase.execute({ instanceId: instance.id })
+      await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id })
       
-      const refreshedInstance = await this.instanceRepository.findById(instance.id)
+      const refreshedInstance = await this.instanceRepository.findById(instance.document_instance_id)
 
       return Ok(refreshedInstance || instance)
     } catch (error: any) {

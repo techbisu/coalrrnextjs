@@ -24,7 +24,7 @@ export class ResetPasswordUseCase implements IUseCase<{ token: string; newPasswo
 
     await db.$transaction([
       db.user.update({
-        where: { id: resetRecord.user_id },
+        where: { user_id: resetRecord.user_id },
         data: { password_hash: newPasswordHash },
       }),
       db.auth_reset_token.update({

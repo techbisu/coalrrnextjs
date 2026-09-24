@@ -83,9 +83,9 @@ export function WizardShell({
                   <span
                     className={cn(
                       'flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-semibold transition',
-                      st === 'complete' && 'border-emerald-500 bg-emerald-500 text-white',
-                      st === 'active' && 'border-amber-500 bg-amber-500 text-white ring-4 ring-amber-100 dark:ring-amber-950',
-                      st === 'error' && 'border-rose-500 bg-rose-500 text-white',
+                      st === 'complete' && 'border-success bg-success-solid text-success-foreground',
+                      st === 'active' && 'border-warning bg-warning-soft0 text-white ring-4 ring-brand-ring dark:ring-brand-ring',
+                      st === 'error' && 'border-destructive bg-destructive-soft0 text-white',
                       st === 'pending' && 'border-border bg-background text-muted-foreground',
                     )}
                   >
@@ -101,7 +101,7 @@ export function WizardShell({
                 {i < steps.length - 1 && (
                   <div className={cn(
                     'h-0.5 flex-1 rounded-full transition',
-                    i < safeCurrent ? 'bg-emerald-400' : 'bg-border',
+                    i < safeCurrent ? 'bg-success-soft400' : 'bg-border',
                   )} />
                 )}
               </React.Fragment>
@@ -113,7 +113,7 @@ export function WizardShell({
           Step {safeCurrent + 1} of {steps.length}: <span className="font-medium text-foreground">{steps[safeCurrent].title}</span>
         </div>
         {autoSaved && (
-          <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-emerald-600">
+          <div className="mt-3 flex items-center justify-end gap-1.5 text-xs text-success">
             <Check className="h-3 w-3" /> Step auto-saved
           </div>
         )}
@@ -138,7 +138,7 @@ export function WizardShell({
             {safeCurrent + 1} / {steps.length}
           </div>
           {isLast ? (
-            <Button type="button" onClick={onSubmit} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700">
+            <Button type="button" onClick={onSubmit} disabled={submitting} className="bg-brand hover:bg-brand/90">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitLabel}
             </Button>

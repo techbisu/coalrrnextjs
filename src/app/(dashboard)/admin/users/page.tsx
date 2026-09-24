@@ -20,7 +20,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
 
   const result = await getAdminUsersUseCase.execute({ page, limit, search, status })
   if (!result.isSuccess) {
-    return <div className="p-8 text-red-500">{t('errors.load_users')}: {result.error}</div>
+    return <div className="p-8 text-destructive">{t('errors.load_users')}: {result.error}</div>
   }
 
   return (

@@ -11,13 +11,13 @@ let claimPlots: any[] = [];
 vi.mock('@/lib/db', () => {
   return {
     db: {
-      employment_application: {
+      application: {
         findFirst: vi.fn(async (args) => {
           const where = args?.where;
           if (!where) return null;
-          const targetHash = where.nominee_pool?.nominee_aadhaar_hash || where.nominee_aadhaar_hash;
+          const targetHash = where.nominee_pan_hash || where.nominee_aadhaar_hash;
           return applications.find(a => 
-            a.nominee_aadhaar_hash === targetHash && 
+            (a.nominee_pan_hash === targetHash || a.nominee_aadhaar_hash === targetHash) && 
             (where.state?.in?.includes(a.state) || where.status?.in?.includes(a.status))
           ) || null;
         })

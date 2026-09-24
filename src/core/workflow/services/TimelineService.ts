@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import type { Prisma } from '@/lib/generated/prisma/client'
 import { Result, Ok, Fail } from '@/core'
 
 export interface RecordTimelineEventDTO {
@@ -49,9 +50,9 @@ export class TimelineService {
           document_id: dto.documentId ?? null,
           milestone_id: dto.milestoneId ?? null,
           target_user_id: targetUserIdNum,
-          target_scope: dto.targetScope ?? {},
+          target_scope: (dto.targetScope ?? {}) as Prisma.InputJsonValue,
           message: dto.message ?? null,
-          metadata_json: dto.metadataJson ?? {},
+          metadata_json: (dto.metadataJson ?? {}) as Prisma.InputJsonValue,
           entry_by: entryBy,
         },
       })

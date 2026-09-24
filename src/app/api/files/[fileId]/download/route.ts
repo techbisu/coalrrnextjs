@@ -5,6 +5,7 @@ import { downloadFileUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { uploadConfig } from '@/core/config/upload.config';
+import { isPrivileged } from '@/core/authorization/privilege';
 
 export async function GET(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const file_id = (await params).fileId;
@@ -18,7 +19,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     let user_id = 'anonymous';
     let user_name = 'Anonymous User';
     let userPermissions: string[] = [];
-    let userRoles: string[] = [];
 
     if (token) {
       // Validate token (mocked logic for Signed URLs)
@@ -35,7 +35,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       user_id = user.id;
       user_name = user.name;
       userPermissions = user.permissions || [];
-      userRoles = user.roles || [];
     }
 
     // 2. Fetch File
@@ -54,11 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         userPermissions.includes('document.download_docx') ||
         userPermissions.includes('document.edit') ||
         userPermissions.includes('document.generate') ||
-        userPermissions.includes('*') ||
-        userRoles.some((r: string) => {
-          const rl = r.toLowerCase();
-          return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell');
-        });
+        isPrivileged({ permissions: userPermissions });
 
       if (!canDownloadDocx) {
         return new NextResponse('Forbidden: Requires permission (document.download_docx or document.edit) to download editable DOCX files.', { status: 403 });

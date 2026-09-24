@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   SectionCard,
@@ -54,7 +55,20 @@ import { disbursementConfig } from '@/core/config/disbursement.config'
 
 /* ─── API Fetchers ────────────────────────────────────────────────────────── */
 
-async function fetchProposals(): Promise<Array<{ proposal_id: string; title?: string; proposal_code?: string }>> {
+interface ProposalOption {
+  proposal_id?: string
+  id?: string
+  title?: string
+  proposal_title?: string
+  proposal_code?: string
+  proposal_no?: string
+  schedule_code?: string
+  projectName?: string
+  name?: string
+  [key: string]: any
+}
+
+async function fetchProposals(): Promise<ProposalOption[]> {
   const res = await fetch('/api/proposals')
   if (!res.ok) return []
   const data = await res.json()
@@ -100,6 +114,7 @@ async function fetchAnnuities(proposalId?: string): Promise<any[]> {
 /* ─── Component ───────────────────────────────────────────────────────────── */
 
 export function DisbursementWorkspaceView() {
+  const router = useRouter()
   const queryClient = useQueryClient()
 
   // State
@@ -140,7 +155,11 @@ export function DisbursementWorkspaceView() {
   // Auto-select first proposal
   React.useEffect(() => {
     if (proposals.length > 0 && !selectedProposalId) {
-      setSelectedProposalId(proposals[0].proposal_id)
+      const first = proposals[0]
+      const firstId = first.proposal_id || first.id || ''
+      if (firstId) {
+        setSelectedProposalId(firstId)
+      }
     }
   }, [proposals, selectedProposalId])
 
@@ -400,11 +419,24 @@ export function DisbursementWorkspaceView() {
             onChange={(e) => setSelectedProposalId(e.target.value)}
             className="h-9 px-3 rounded-md border border-input bg-background text-sm focus-visible:ring-1 focus-visible:ring-ring"
           >
-            {proposals.map((p) => (
-              <option key={p.proposal_id} value={p.proposal_id}>
-                {p.proposal_code || p.title || p.proposal_id.slice(0, 8)}
-              </option>
-            ))}
+            {proposals.map((p, idx) => {
+              const pId = p.proposal_id || p.id || `proposal-${idx}`
+              const label =
+                p.name ||
+                p.title ||
+                p.proposal_code ||
+                p.schedule_code ||
+                p.proposal_title ||
+                p.projectName ||
+                p.proposal_id?.slice(0, 8) ||
+                p.id?.slice(0, 8) ||
+                'Untitled Proposal'
+              return (
+                <option key={pId} value={p.proposal_id || p.id || ''}>
+                  {label}
+                </option>
+              )
+            })}
           </select>
 
           <Button
@@ -428,7 +460,7 @@ export function DisbursementWorkspaceView() {
         {/* Left 8 Columns: 5 Functional Workspace Tabs */}
         <div className="col-span-12 lg:col-span-8 space-y-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-5 w-full">
+            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5">
               <TabsTrigger value="orders">Orders & Conv</TabsTrigger>
               <TabsTrigger value="rtgs">RTGS Execution</TabsTrigger>
               <TabsTrigger value="ledger">Form-D Ledger</TabsTrigger>
@@ -479,7 +511,7 @@ export function DisbursementWorkspaceView() {
                             onClick={() => setSelectedOrder(ord)}
                           >
                             <td className="py-3 px-3 font-mono text-xs">
-                              {ord.order_no || ord.order_id.slice(0, 8)}
+                              {ord.order_no || ord.order_id?.slice(0, 8) || ord.id?.slice(0, 8) || '—'}
                             </td>
                             <td className="py-3 px-3">
                               <Badge variant="secondary" className="text-xs">
@@ -521,7 +553,7 @@ export function DisbursementWorkspaceView() {
                               {ord.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
                                 <Button
                                   size="sm"
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  className="bg-brand hover:bg-brand/90 text-white"
                                   onClick={() => {
                                     setSelectedOrder(ord)
                                     setExecuteModalOpen(true)
@@ -572,7 +604,7 @@ export function DisbursementWorkspaceView() {
 
                         <div className="flex items-center gap-4">
                           <div className="text-right">
-                            <div className="font-mono font-bold text-base text-emerald-600 dark:text-emerald-400">
+                            <div className="font-mono font-bold text-base text-success dark:text-success">
                               {formatINR(Number(ord.total_amount || 0))}
                             </div>
                             <div className="text-xs text-muted-foreground">Ready for UTR seal</div>
@@ -580,7 +612,7 @@ export function DisbursementWorkspaceView() {
 
                           <Button
                             size="sm"
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="bg-brand hover:bg-brand/90 text-white"
                             onClick={() => {
                               setSelectedOrder(ord)
                               setExecuteModalOpen(true)
@@ -607,6 +639,16 @@ export function DisbursementWorkspaceView() {
                     <Badge variant="outline" className="font-mono">
                       {ledgerResp.total} entries
                     </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs gap-1.5 border-border/80 hover:bg-muted"
+                      onClick={() => router.push('/payment-ledger')}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-success" />
+                      <span>Audit & Hash Verification</span>
+                      <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                    </Button>
                   </div>
                 }
               >
@@ -643,20 +685,20 @@ export function DisbursementWorkspaceView() {
                             }`}
                             onClick={() => setSelectedLedgerEntry(row)}
                           >
-                            <td className="py-2.5 px-2 text-primary">{row.id.slice(0, 8)}...</td>
+                            <td className="py-2.5 px-2 text-primary">{row.id ? `${row.id.slice(0, 8)}...` : '—'}</td>
                             <td className="py-2.5 px-2 font-sans font-medium">{row.payee_name || '—'}</td>
                             <td className="py-2.5 px-2 text-right">{formatINR(Number(row.amount_land || 0))}</td>
                             <td className="py-2.5 px-2 text-right">{formatINR(Number(row.amount_rnr || 0))}</td>
                             <td className="py-2.5 px-2 text-muted-foreground">
                               {row.rtgs_utr_reference || '—'}
                             </td>
-                            <td className="py-2.5 px-2 text-muted-foreground text-[10px]">
+                            <td className="py-2.5 px-2 text-muted-foreground text-xs ">
                               {row.row_hash ? `${row.row_hash.slice(0, 10)}...` : '—'}
                             </td>
                             <td className="py-2.5 px-2 font-sans">
                               <Badge
                                 variant={row.state === 'reversed' ? 'destructive' : 'outline'}
-                                className="text-[10px]"
+                                className="text-xs"
                               >
                                 {row.state}
                               </Badge>
@@ -725,7 +767,7 @@ export function DisbursementWorkspaceView() {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-sm font-semibold">
-                              Schedule {sch.schedule_id.slice(0, 8)}
+                              Schedule {sch.schedule_id ? sch.schedule_id.slice(0, 8) : (sch.id ? sch.id.slice(0, 8) : '—')}
                             </span>
                             <Badge
                               variant={
@@ -837,7 +879,7 @@ export function DisbursementWorkspaceView() {
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between pb-2 border-b">
                 <span className="text-muted-foreground">Fail-Closed Mode:</span>
-                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                <Badge variant="outline" className="bg-success-soft text-success-soft-foreground border-success/20">
                   ENFORCED
                 </Badge>
               </div>
@@ -845,7 +887,7 @@ export function DisbursementWorkspaceView() {
               <div className="flex items-center justify-between pb-2 border-b">
                 <span className="text-muted-foreground">Selected Order:</span>
                 <span className="font-mono font-medium">
-                  {selectedOrder ? (selectedOrder.order_no || selectedOrder.order_id.slice(0, 8)) : 'None selected'}
+                  {selectedOrder ? (selectedOrder.order_no || selectedOrder.order_id?.slice(0, 8) || selectedOrder.id?.slice(0, 8) || 'Order') : 'None selected'}
                 </span>
               </div>
 
@@ -889,7 +931,7 @@ export function DisbursementWorkspaceView() {
               <div className="grid grid-cols-2 gap-2 pt-2 border-t text-xs">
                 <div>
                   <span className="text-muted-foreground">Executed:</span>
-                  <div className="font-semibold font-mono text-emerald-600">
+                  <div className="font-semibold font-mono text-success">
                     {formatINR(executedOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0))}
                   </div>
                 </div>
@@ -923,7 +965,7 @@ export function DisbursementWorkspaceView() {
               <div className="flex items-center gap-2">
                 <ShieldCheck
                   className={`size-5 ${
-                    chainInfo?.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+                    chainInfo?.valid ? 'text-success dark:text-success' : 'text-destructive'
                   }`}
                 />
                 <span className="font-semibold text-sm">
@@ -947,7 +989,7 @@ export function DisbursementWorkspaceView() {
               </div>
 
               <Alert className="bg-muted/50 border-muted p-2.5">
-                <AlertDescription className="text-[11px] text-muted-foreground">
+                <AlertDescription className="text-xs text-muted-foreground">
                   Each row hash incorporates the previous row hash. No historical row can be altered or removed.
                 </AlertDescription>
               </Alert>
@@ -958,35 +1000,35 @@ export function DisbursementWorkspaceView() {
           <SectionCard title="Workflow Transitions" description="6-state disbursement lifecycle">
             <div className="space-y-2 text-xs">
               <div className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="px-1.5 py-0.5 rounded bg-muted font-mono text-[11px]">DRAFT</span>
+                <span className="px-1.5 py-0.5 rounded bg-muted font-mono text-xs ">DRAFT</span>
                 <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 font-mono text-[11px]">
+                <span className="px-1.5 py-0.5 rounded bg-info-solid/10 text-info font-mono text-xs ">
                   CONVERGENCE_VERIFIED
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-muted-foreground pl-4">
                 <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 font-mono text-[11px]">
+                <span className="px-1.5 py-0.5 rounded bg-info-soft0/10 text-info-soft-foreground font-mono text-xs ">
                   FINANCE_APPROVED
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-muted-foreground pl-8">
                 <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 font-mono text-[11px]">
+                <span className="px-1.5 py-0.5 rounded bg-success/10 text-success font-mono text-xs ">
                   EXECUTED
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-muted-foreground pl-12">
                 <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono text-[11px]">
+                <span className="px-1.5 py-0.5 rounded bg-brand text-white font-mono text-xs ">
                   RECONCILED
                 </span>
               </div>
 
-              <div className="pt-2 text-[11px] text-muted-foreground border-t">
+              <div className="pt-2 text-xs text-muted-foreground border-t">
                 Retry path: <span className="font-mono">FAILED_EXECUTION → FINANCE_APPROVED</span>
               </div>
             </div>
@@ -1034,7 +1076,7 @@ export function DisbursementWorkspaceView() {
               Cancel
             </Button>
             <Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-brand hover:bg-brand/90 text-white"
               onClick={() => {
                 if (selectedOrder && rtgsUrn) {
                   executeRtgsMutation.mutate({ orderId: selectedOrder.order_id, urn: rtgsUrn })

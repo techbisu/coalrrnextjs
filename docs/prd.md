@@ -290,13 +290,28 @@ The **ACQUISITION_NOTIFIED** event fires on:
 
 **Fork reactions:** satellite freeze, claim intake opens, PAF census spawns, deadlines scheduled.
 
-### 6.5 Annexure Logic
+### 6.5 Annexure A/B/C Classification & Golden Invariant (Binding Spec §3)
 
-| Annexure | Meaning | Action |
-|---|---|--- |
-| A | Fresh (never purchased) | Include fully |
-| B | Already fully purchased | Drop from schedule |
-| C | Partially purchased | Include balance only (total - exhausted) |
+Let $T$ be the plot's gross RoR area (`total_ror_area`), and $P$ be ECL's prior purchases on that plot (`previously_purchased_area`).
+
+| Annexure | Meaning | Area Included | Action / Rules |
+|---|---|---|---|
+| **A** | Fresh / Unencumbered ($P = 0$) | Full RoR area $T$ | Included in Statement A; also appears in Statement C for 100% net acquisition. |
+| **B** | Prior ECL Purchases Excluded ($P > 0$) | Prior purchased area $P$ | Strictly excluded from acquisition. Includes fully purchased plots ($P = T$, state 'B', `to_be_acquired_area = 0`, `acq_status = 'DROPPED'`) AND purchased portions $P$ of partial plots ($0 < P < T$). |
+| **C** | Operative Net Acquisition Schedule ($T - P > 0$) | Available balance $T - P$ | The operative acquisition schedule. Includes fresh plots ($T$) and unencumbered balance ($T - P$) of partial plots. Forms basis for legal notices, limit checks, and awards. |
+
+#### Dual-Listing Rule
+- **Partially purchased plots** ($0 < P < T$) appear in **both** Annexure B (for excluded portion $P$) and Annexure C (for net balance $T - P$).
+- **Fully clear plots** ($P = 0$) appear in **both** Annexure A and Annexure C.
+
+#### Golden Invariant
+$$\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T)$$
+Enforced and displayed with 0.0000 Δ tolerance across statement cards and API responses.
+
+#### Server-Mediated Write Paths for $P$
+1. **Automated Land Records Resolution**: `PriorPurchaseResolutionService` uses precedence-based resolution (active ECL khatian share + pending mutations in `APPLIED`/`PROCESSED`, excluding `RECORDED` $\to$ legacy `plot_purchase_status` $\to$ `plot_schedule`).
+2. **Adjacent Colliery Tagging Attestation (SOP Phase 3)**:
+   `PATCH /api/proposals/[id]/plots/[plot_no]/prior-purchase` allows adjacent colliery surveyors during `CrossCollieryVerification` (or `Drafting`) to attest exhausted acreage ($0 < P \le T$), writing to `master.plot_purchase_status` and updating `plot_schedule`.
 
 ### 6.6 Form-VII Cross-Colliery Verification
 
@@ -1011,7 +1026,7 @@ Right 4 cols: ApprovalPanel + WorkflowTimeline + ModuleKPI
 | XOR | Exclusive OR (job vs money) |
 | Idempotency key | Unique constraint preventing duplicate payments |
 | Supersession | Append-only correction chain |
-| Annexure A/B/C | Plot classification (fresh/fully purchased/partially purchased) |
+| Annexure A/B/C | Plot schedule classification: Annexure A (Fresh/Unencumbered, P = 0), Annexure B (Prior ECL Purchases Excluded, P > 0), Annexure C (Operative Net Schedule, T - P). Golden Invariant: Total B + Total C ≡ Gross RoR (T). Partial plots appear in both B and C. |
 | Fork event | ACQUISITION_NOTIFIED splits the system into two tracks |
 | Per-payee convergence | Each order's lines checked independently |
 | PAN-keyed | PAN hash as universal person identity across all tables |

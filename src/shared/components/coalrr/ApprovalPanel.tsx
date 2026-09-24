@@ -49,9 +49,9 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 const REVIEW_STATUS = {
-  approved: { label: 'Approved', icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30' },
-  pending:  { label: 'Pending',  icon: Clock,        color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/30' },
-  rejected: { label: 'Rejected', icon: XCircle,      color: 'text-rose-600 bg-rose-50 dark:bg-rose-950/30' },
+  approved: { label: 'Approved', icon: CheckCircle2, color: 'text-success bg-success-soft dark:bg-success-soft/30' },
+  pending:  { label: 'Pending',  icon: Clock,        color: 'text-warning bg-warning-soft dark:bg-warning-soft/30' },
+  rejected: { label: 'Rejected', icon: XCircle,      color: 'text-destructive bg-destructive-soft dark:bg-destructive-soft/30' },
 } as const
 
 export function ApprovalPanel({
@@ -88,17 +88,17 @@ export function ApprovalPanel({
       <CardContent className="space-y-4 pt-0">
         {/* Parallel review fan-out */}
         {isParallel && reviewTasks.length > 0 && (
-          <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/20">
+          <div className="rounded-lg border border-info bg-info-soft/50 p-3 dark:border-info dark:bg-info-soft/20">
             <div className="mb-2 flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-violet-600" />
-              <span className="text-sm font-medium text-violet-900 dark:text-violet-200">Parallel Vetting &mdash; {approvedCount}/{reviewTasks.length} approved</span>
+              <GitBranch className="h-4 w-4 text-info-soft-foreground" />
+              <span className="text-sm font-medium text-info-soft-foreground dark:text-info-soft-foreground">Parallel Vetting &mdash; {approvedCount}/{reviewTasks.length} approved</span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {reviewTasks.map((task) => {
                 const st = REVIEW_STATUS[task.status]
                 const Icon = st.icon
                 return (
-                  <div key={task.role} className="flex items-start gap-2 rounded-md border border-violet-200/60 bg-background p-2 dark:border-violet-900/60">
+                  <div key={task.role} className="flex items-start gap-2 rounded-md border border-info/60 bg-background p-2 dark:border-info/60">
                     <div className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', st.color)}>
                       <Icon className="h-4 w-4" />
                     </div>
@@ -107,17 +107,17 @@ export function ApprovalPanel({
                         <span className="text-xs font-medium">{ROLE_LABELS[task.role] ?? task.role}</span>
                       </div>
                       {task.decidedBy && (
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           by {task.decidedBy}{task.decidedAt ? ` &bull; ${task.decidedAt}` : ''}
                         </p>
                       )}
-                      {task.comment && <p className="mt-0.5 text-[11px] italic text-muted-foreground">&ldquo;{task.comment}&rdquo;</p>}
+                      {task.comment && <p className="mt-0.5 text-xs italic text-muted-foreground">&ldquo;{task.comment}&rdquo;</p>}
                     </div>
                   </div>
                 )
               })}
             </div>
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-violet-700 dark:text-violet-300">
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-info-soft-foreground dark:text-info-soft-foreground">
               <AlertTriangle className="h-3 w-3" />
               Advances only when all required reviews complete.
             </p>
@@ -166,8 +166,8 @@ export function ApprovalPanel({
                     variant={variant}
                     size="sm"
                     className={cn(
-                      variant === 'default' && !blocked && 'bg-emerald-600 hover:bg-emerald-700',
-                      variant === 'outline' && 'border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950',
+                      variant === 'default' && !blocked && 'bg-brand hover:bg-brand/90',
+                      variant === 'outline' && 'border-warning text-brand-foreground-strong hover:bg-warning-soft dark:hover:bg-warning-soft950',
                     )}
                   >
                     {t.label}
@@ -182,7 +182,7 @@ export function ApprovalPanel({
                         <TooltipContent side="bottom" className="max-w-xs">
                           {blocked ? (
                             <>
-                              <p className="flex items-center gap-1.5 font-medium text-rose-600">
+                              <p className="flex items-center gap-1.5 font-medium text-destructive">
                                 <ShieldAlert className="h-3.5 w-3.5" /> Guard failed
                               </p>
                               <p className="mt-1 text-xs">{t.guardFailed!.reason}</p>

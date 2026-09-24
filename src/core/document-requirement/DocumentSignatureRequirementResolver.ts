@@ -21,6 +21,7 @@
  * infrastructure or @prisma/client directly.
  */
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export interface SignatureRule {
   sig_permission: string
@@ -68,14 +69,16 @@ function normalizePerm(p: string | undefined | null): string {
 }
 
 /** Check if a user has a specific permission */
-function userHasPerm(userPermissions: string[], userRoles: string[], perm: string): boolean {
+function userHasPerm(userPermissions: string[], _userRoles: string[], perm: string): boolean {
   const normalized = normalizePerm(perm)
   return (
     userPermissions.includes(perm) ||
-    userPermissions.includes('*') ||
-    userRoles.some(r => r.toLowerCase().includes('admin') || r.toLowerCase().includes('super')) ||
+    isPrivileged({ permissions: userPermissions }) ||
     userPermissions.some(p => normalizePerm(p) === normalized)
   )
+  // userRoles intentionally unused: privilege is NEVER granted by role name;
+  // last-segment normalization above is the resolver's domain semantic (it
+  // compares against DB-driven template rules), not substring matching.
 }
 
 export class DocumentSignatureRequirementResolver {

@@ -11,6 +11,9 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
+    const auth = await authorizeApi(['acquisition.view', 'proposal.view'])
+    if (auth.error) return auth.error
+
     const { id } = await ctx.params
     const mandatoryRules = await db.checklist_requirement_rule.findMany({
       where: { module_code: { in: [MODULE_CODES.LAND_SCHEDULE] }, is_mandatory: true, is_active: true }
@@ -23,7 +26,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
     })
 
-    const completedReqIds = new Set(submissions.map(s => s.requirement_id))
+    const completedReqIds = new Set(submissions.map(s => (s as any).chk_id || (s as any).requirement_id))
     const missingRules = mandatoryRules.filter(r => !completedReqIds.has((r as any).chk_id || (r as any).id))
     const isComplete = missingRules.length === 0
 

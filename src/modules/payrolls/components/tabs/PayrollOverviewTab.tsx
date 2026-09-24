@@ -125,10 +125,10 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t('ov_total_award', 'Total Award')}
             </CardTitle>
-            <Landmark className="h-4 w-4 text-emerald-600" />
+            <Landmark className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <div className="text-2xl font-bold tabular-nums text-success-soft-foreground dark:text-success-soft-foreground">
               {formatINR(payroll.total_award)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t('ov_total_award_desc', 'Sum of all approved payee claims')}</p>
@@ -155,7 +155,7 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t('ov_acq_mode', 'Acquisition Mode')}
             </CardTitle>
-            <Scale className="h-4 w-4 text-amber-600" />
+            <Scale className="h-4 w-4 text-warning" />
           </CardHeader>
           <CardContent>
             <div className="text-base font-bold text-foreground truncate">{modeLabel}</div>
@@ -170,15 +170,15 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t('ov_award_status', 'Award Status')}
             </CardTitle>
-            <Award className="h-4 w-4 text-violet-600" />
+            <Award className="h-4 w-4 text-info-soft-foreground" />
           </CardHeader>
           <CardContent>
             {payroll.award_no ? (
               <div>
-                <Badge variant="outline" className="border-violet-500 bg-violet-50 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300 font-mono text-xs">
+                <Badge variant="outline" className="border-info bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground font-mono text-xs">
                   {payroll.award_no}
                 </Badge>
-                <p className="mt-1 text-[11px] text-emerald-600 flex items-center gap-1 font-medium">
+                <p className="mt-1 text-xs text-success flex items-center gap-1 font-medium">
                   <CheckCircle2 className="h-3 w-3" /> {t('ov_published', 'Published & Active')}
                 </p>
               </div>
@@ -208,25 +208,25 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
           <div className="rounded-lg border bg-muted/20 p-3 space-y-1">
             <span className="text-xs text-muted-foreground font-medium">{t('field_factor', 'Multiplication Factor')}</span>
             <p className="text-base font-bold font-mono">×{formatNumber(payroll.multiplication_factor, 4)}</p>
-            <p className="text-[11px] text-muted-foreground">{t('ov_mf_desc', 'Applies to Base Circle Rate')}</p>
+            <p className="text-xs text-muted-foreground">{t('ov_mf_desc', 'Applies to Base Circle Rate')}</p>
           </div>
 
           <div className="rounded-lg border bg-muted/20 p-3 space-y-1">
             <span className="text-xs text-muted-foreground font-medium">{t('ov_solatium_rate', 'Solatium Rate')}</span>
-            <p className="text-base font-bold font-mono text-violet-600">
+            <p className="text-base font-bold font-mono text-info-soft-foreground">
               {isRfctlarr ? t('ov_solatium_sec100', '100% (Sec 30(1))') : isCba ? t('ov_solatium_sec30', '30% (Sec 13(2))') : t('ov_solatium_sec0', '0% (Direct)')}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {isRfctlarr ? t('ov_solatium_on100', '100% on (Land + Assets)') : isCba ? t('ov_solatium_on30', '30% on (Land + Assets)') : t('ov_solatium_on0', 'Consensual transfer')}
             </p>
           </div>
 
           <div className="rounded-lg border bg-muted/20 p-3 space-y-1">
             <span className="text-xs text-muted-foreground font-medium">{t('ov_escalation', 'Statutory Escalation')}</span>
-            <p className="text-base font-bold font-mono text-amber-600">
+            <p className="text-base font-bold font-mono text-warning">
               {isDirectPurchase ? t('ov_esc_0', '0%') : t('ov_esc_12', '12.00% p.a.')}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {isCba ? t('ov_esc_desc_cba', 'Calculated from S.9 date') : t('ov_esc_desc', 'Sec 30(3) simple interest')}
             </p>
           </div>
@@ -236,7 +236,7 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
             <p className="text-base font-bold">
               {payroll.is_s14_agreed ? t('ov_s14_agreed', 'Agreed Price') : t('ov_s14_standard', 'Standard Formula')}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {payroll.is_s14_agreed ? t('ov_s14_agreed_desc', 'Multiplier bypassed per CBA') : t('ov_s14_standard_desc', 'Standard multipliers enforced')}
             </p>
           </div>
@@ -260,11 +260,11 @@ export function PayrollOverviewTab({ payroll }: PayrollOverviewProps) {
                 </div>
                 <div className="p-2.5 rounded border bg-card">
                   <span className="text-muted-foreground">{t('ov_total_solatium', 'Total Solatium:')}</span>
-                  <div className="font-semibold font-mono text-sm mt-0.5 text-violet-600">{formatINR(totalSolatium)}</div>
+                  <div className="font-semibold font-mono text-sm mt-0.5 text-info-soft-foreground">{formatINR(totalSolatium)}</div>
                 </div>
                 <div className="p-2.5 rounded border bg-card">
                   <span className="text-muted-foreground">{t('ov_total_escalation', 'Total Escalation:')}</span>
-                  <div className="font-semibold font-mono text-sm mt-0.5 text-amber-600">{formatINR(totalEscalation)}</div>
+                  <div className="font-semibold font-mono text-sm mt-0.5 text-warning">{formatINR(totalEscalation)}</div>
                 </div>
               </div>
             </div>

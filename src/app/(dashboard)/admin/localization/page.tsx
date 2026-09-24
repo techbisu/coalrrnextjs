@@ -36,7 +36,7 @@ export default async function AdminLocalizationPage({ searchParams }: Localizati
           </div>
         </div>
 
-        <TabsList className="bg-slate-100/50 dark:bg-slate-900/50 border shrink-0">
+        <TabsList className="bg-muted/50 dark:bg-muted/50 border shrink-0">
           <TabsTrigger value="translations" className="gap-2">
             <Globe className="h-4 w-4" />
             {t('localization.tab_translations')}

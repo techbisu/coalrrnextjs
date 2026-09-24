@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   CreditCard,
   Landmark,
-  ArrowLeft,
   Edit,
   FileCheck,
   Lock,
@@ -29,6 +28,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '@/shared/components/ui/button'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
 import {
   Dialog,
@@ -175,11 +175,9 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   if (isError || !family) {
     return (
       <div className="container py-12 max-w-7xl mx-auto space-y-6">
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/paf-census" className="gap-2">
-            <ArrowLeft className="w-4 h-4" /> {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
-          </Link>
-        </Button>
+        <BackButton onClick={() => router.push('/paf-census')}>
+          {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
+        </BackButton>
         <div className="border border-destructive/20 bg-destructive/5 rounded-xl p-8 text-center space-y-3">
           <AlertTriangle className="w-8 h-8 text-destructive mx-auto" />
           <h2 className="text-lg font-semibold text-destructive">{t('pages.error_loading', { defaultMessage: 'Failed to load record' })}</h2>
@@ -231,11 +229,9 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
       {/* 1. Header with Breadcrumb, Family Head, PAN, Category, StateBadge */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" asChild className="gap-2 text-muted-foreground">
-            <Link href="/paf-census">
-              <ArrowLeft className="w-4 h-4" /> {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
-            </Link>
-          </Button>
+          <BackButton onClick={() => router.push('/paf-census')}>
+            {t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}
+          </BackButton>
 
           {family.census_state !== 'LOCKED' && (
             <Button variant="outline" size="sm" asChild className="gap-1.5">
@@ -255,11 +251,11 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                 {t(`categories.${family.category}`, { defaultMessage: family.category })}
               </Badge>
               {family.pan_verified ? (
-                <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 gap-1">
+                <Badge className="bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border-success gap-1">
                   <CheckCircle2 className="w-3 h-3" /> {t('pan.verified', { defaultMessage: 'PAN Verified' })}
                 </Badge>
               ) : (
-                <Badge variant="outline" className="bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 gap-1">
+                <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground border-warning gap-1">
                   <Clock className="w-3 h-3" /> {t('pan.unverified', { defaultMessage: 'PAN Unverified' })}
                 </Badge>
               )}
@@ -294,17 +290,17 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
           {/* Demographic Badges */}
           <div className="flex items-center gap-2 flex-wrap">
             {family.is_bpl && (
-              <Badge variant="secondary" className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+              <Badge variant="secondary" className="text-xs bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft/40 dark:text-brand-soft-foreground">
                 BPL Family
               </Badge>
             )}
             {family.is_female_headed && (
-              <Badge variant="secondary" className="text-xs bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
+              <Badge variant="secondary" className="text-xs bg-info-soft text-info-soft-foreground dark:bg-info-soft/40 dark:text-info-soft-foreground">
                 Female-Headed
               </Badge>
             )}
             {family.has_disabled_member && (
-              <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+              <Badge variant="secondary" className="text-xs bg-info-soft text-info dark:bg-info/40 dark:text-info-soft-foreground">
                 Disabled Member
               </Badge>
             )}
@@ -386,21 +382,21 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             {qrDataUrl ? (
               <div className="flex flex-col items-center space-y-1 bg-white dark:bg-card p-2 rounded-lg border shadow-sm">
                 <img src={qrDataUrl} alt="PAF QR Code" className="w-24 h-24" />
-                <span className="text-[10px] font-mono text-muted-foreground">QR Verification</span>
+                <span className="text-xs font-mono text-muted-foreground">QR Verification</span>
               </div>
             ) : (
               <div className="w-24 h-24 border border-dashed rounded-lg flex flex-col items-center justify-center text-muted-foreground">
                 <QrCodeIcon className="w-6 h-6 opacity-40" />
-                <span className="text-[9px] mt-1">Pending</span>
+                <span className="text-xs mt-1">Pending</span>
               </div>
             )}
 
             <div className="space-y-1 text-xs">
               <div className="flex items-center gap-1.5 text-foreground font-medium">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-success" />
                 <span>Coal India Statutory Register</span>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Sec 3(c) CBA Act 1957 & RFCTLARR 2013 Resettlement & Rehabilitation.
               </p>
             </div>
@@ -439,7 +435,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                     <td className="py-2.5 px-3 font-mono text-muted-foreground">{idx + 1}</td>
                     <td className="py-2.5 px-3 font-medium text-foreground">{m.member_name}</td>
                     <td className="py-2.5 px-3">
-                      <Badge variant="outline" className="text-[11px] font-normal">
+                      <Badge variant="outline" className="text-xs font-normal">
                         {t(`relations.${m.relation}`, { defaultMessage: m.relation })}
                       </Badge>
                     </td>
@@ -447,11 +443,11 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                     <td className="py-2.5 px-3">{m.gender || '—'}</td>
                     <td className="py-2.5 px-3">
                       {m.is_dependent ? (
-                        <Badge className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 text-[10px]">
+                        <Badge className="bg-info-soft text-info dark:bg-info-soft dark:text-info-soft-foreground border-info text-xs ">
                           Dependent
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           Independent
                         </Badge>
                       )}
@@ -505,13 +501,13 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                     return (
                       <tr key={a.asset_id} className={`hover:bg-muted/20 transition-colors ${isFlagged && !hasJustification ? 'bg-destructive/5' : ''}`}>
                         <td className="py-2.5 px-3 font-semibold text-foreground">
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-xs">
                             {a.asset_class}
                           </Badge>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="font-medium">{a.asset_type}</div>
-                          {a.description && <div className="text-[11px] text-muted-foreground truncate max-w-xs">{a.description}</div>}
+                          {a.description && <div className="text-xs text-muted-foreground truncate max-w-xs">{a.description}</div>}
                         </td>
                         <td className="py-2.5 px-3 font-mono">
                           {a.quantity} {a.unit}
@@ -524,19 +520,19 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                           {a.asset_class === 'STRUCTURE' ? (
                             <div className="space-y-1">
                               {(dims.length_ft || dims.width_ft) && (
-                                <div className="flex items-center gap-1 font-mono text-[11px]">
+                                <div className="flex items-center gap-1 font-mono text-xs ">
                                   <Ruler className="w-3 h-3 text-primary" />
                                   <span>{dims.length_ft || '—'} × {dims.width_ft || '—'} ft</span>
                                   {dims.plinth_area_sqft && <span className="text-muted-foreground">({dims.plinth_area_sqft} sqft)</span>}
                                 </div>
                               )}
                               {(geo.lat != null && geo.lng != null) ? (
-                                <div className="flex items-center gap-1 font-mono text-[11px] text-primary">
-                                  <MapPin className="w-3 h-3 text-red-500" />
+                                <div className="flex items-center gap-1 font-mono text-xs text-primary">
+                                  <MapPin className="w-3 h-3 text-destructive" />
                                   <span>{Number(geo.lat).toFixed(4)}°N, {Number(geo.lng).toFixed(4)}°E</span>
                                 </div>
                               ) : (
-                                <span className="text-muted-foreground italic text-[11px]">No GPS recorded</span>
+                                <span className="text-muted-foreground italic text-xs ">No GPS recorded</span>
                               )}
                             </div>
                           ) : (
@@ -546,29 +542,29 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                         <td className="py-2.5 px-3">
                           <div className="space-y-1">
                             {a.freeze_status === 'MATCH' && (
-                              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 text-[10px]">
+                              <Badge className="bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground border-success text-xs ">
                                 MATCH
                               </Badge>
                             )}
                             {a.freeze_status === 'FLAGGED' && (
-                              <Badge className="bg-destructive/10 text-destructive border-destructive/30 text-[10px] gap-1">
+                              <Badge className="bg-destructive/10 text-destructive border-destructive/30 text-xs gap-1">
                                 <AlertTriangle className="w-3 h-3" /> FLAGGED
                               </Badge>
                             )}
                             {a.freeze_status === 'EXEMPT' && (
-                              <Badge className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 text-[10px]">
+                              <Badge className="bg-info-soft text-info dark:bg-info-soft dark:text-info-soft-foreground border-info text-xs ">
                                 EXEMPT
                               </Badge>
                             )}
                             {(!a.freeze_status || a.freeze_status === 'PENDING') && (
-                              <Badge variant="outline" className="bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 text-[10px]">
+                              <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground border-warning text-xs ">
                                 PENDING
                               </Badge>
                             )}
 
                             {/* Show justification snippet if exists */}
                             {a.justification && (
-                              <p className="text-[10px] text-muted-foreground italic truncate max-w-xs" title={a.justification}>
+                              <p className="text-xs text-muted-foreground italic truncate max-w-xs" title={a.justification}>
                                 &ldquo;{a.justification}&rdquo;
                               </p>
                             )}
@@ -605,7 +601,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
             </div>
 
             {unresolvedFlagged && (
-              <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs">
+              <div className="flex items-center gap-2 p-3 rounded-lg border border-warning bg-warning-soft dark:bg-warning-soft/40 text-warning-soft-foreground dark:text-warning-soft-foreground text-xs">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>
                   {t('warnings.flagged_assets_block_lock', {
@@ -672,7 +668,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-amber-600" />
+              <AlertTriangle className="w-5 h-5 text-warning" />
               {t('modals.justification_title', { defaultMessage: 'Officer Asset Justification' })}
             </DialogTitle>
             <DialogDescription>

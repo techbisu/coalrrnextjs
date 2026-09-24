@@ -1,4 +1,4 @@
-export interface form_d_ledger_entry {
+export interface FormDLedgerEntry {
   id: string;
   project_id: string;
   paid_at?: Date | null;
@@ -10,10 +10,11 @@ export interface form_d_ledger_entry {
   [key: string]: any;
 }
 
-export type FormDLedgerEntryWithPlotAndMouza = form_d_ledger_entry
+export type FormDLedgerEntryWithPlotAndMouza = FormDLedgerEntry
+export type form_d_ledger_entry = FormDLedgerEntry
 
 export interface ILedgerEntryRepository {
   findManyOrderedByPaidAtDesc(): Promise<FormDLedgerEntryWithPlotAndMouza[]>
-  findLastEntryByProject(project_id: string): Promise<form_d_ledger_entry | null>
-  create(data: Omit<form_d_ledger_entry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<form_d_ledger_entry>
+  findLastEntryByProject(project_id: string): Promise<FormDLedgerEntry | null>
+  create(data: Omit<FormDLedgerEntry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<FormDLedgerEntry>
 }

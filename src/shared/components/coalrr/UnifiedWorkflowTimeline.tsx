@@ -153,7 +153,7 @@ export function UnifiedWorkflowTimeline({
 
   if (isError || !data) {
     return (
-      <div className="p-4 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm dark:bg-red-950/40 dark:text-red-300">
+      <div className="p-4 rounded-xl bg-destructive-soft50 text-destructive-soft-foreground border border-destructive200 text-sm dark:bg-destructive-soft950/40 dark:text-destructive-soft-foreground">
         Failed to load workflow timeline feed.
       </div>
     )
@@ -180,16 +180,16 @@ export function UnifiedWorkflowTimeline({
       {/* Header Bar */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center justify-between p-3.5 bg-slate-50/70 hover:bg-slate-100/80 dark:bg-slate-900/60 dark:hover:bg-slate-900 cursor-pointer transition-colors select-none border-b border-border/60"
+        className="flex items-center justify-between p-3.5 bg-muted/70 hover:bg-muted/80 dark:bg-muted/60 dark:hover:bg-muted cursor-pointer transition-colors select-none border-b border-border/60"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
             <Clock className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-bold text-foreground truncate">Workflow Stage Progress &amp; Audit Timeline</span>
-              <Badge variant="outline" className="text-[10px] font-mono bg-background">
+              <Badge variant="outline" className="text-xs font-mono bg-background">
                 {moduleCode}
               </Badge>
             </div>
@@ -212,10 +212,10 @@ export function UnifiedWorkflowTimeline({
             <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-br from-card via-muted/10 to-card shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  <Sparkles className="h-4 w-4 text-info dark:text-info" />
                   <span className="text-xs font-bold text-foreground">Pipeline Stage Progress</span>
                 </div>
-                <Badge variant="secondary" className="font-mono text-[10px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                <Badge variant="secondary" className="font-mono text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
                   Stage {currentIndex + 1} of {stages.length}: {currentStageObj?.label || 'Drafting'}
                 </Badge>
               </div>
@@ -224,7 +224,7 @@ export function UnifiedWorkflowTimeline({
               <div className="relative flex items-center justify-between px-2 pt-1 pb-2">
                 <div className="absolute left-6 right-6 top-4 h-1 bg-muted rounded-full -z-0" />
                 <div
-                  className="absolute left-6 top-4 h-1 bg-gradient-to-r from-emerald-500 to-sky-500 rounded-full transition-all duration-500 -z-0"
+                  className="absolute left-6 top-4 h-1 bg-gradient-to-r from-success to-info rounded-full transition-all duration-500 -z-0"
                   style={{
                     width: `${(currentIndex / Math.max(stages.length - 1, 1)) * 88}%`,
                   }}
@@ -240,8 +240,8 @@ export function UnifiedWorkflowTimeline({
                       <div
                         className={cn(
                           'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 shadow-xs cursor-pointer',
-                          isDone && 'bg-emerald-600 text-white ring-2 ring-emerald-200 dark:ring-emerald-900',
-                          isCurrent && 'bg-sky-600 text-white ring-4 ring-sky-200 dark:ring-sky-900 scale-110 shadow-md',
+                          isDone && 'bg-brand text-white ring-2 ring-success dark:ring-success',
+                          isCurrent && 'bg-info-solid text-info-foreground ring-4 ring-info/30 dark:ring-info/30 scale-110 shadow-md',
                           !isDone && !isCurrent && 'bg-card text-muted-foreground border border-border/80'
                         )}
                       >
@@ -250,8 +250,8 @@ export function UnifiedWorkflowTimeline({
 
                       <span
                         className={cn(
-                          'mt-2 text-[11px] font-semibold text-center truncate max-w-[65px] sm:max-w-[85px] transition-colors',
-                          isCurrent && 'text-sky-700 dark:text-sky-400 font-bold',
+                          'mt-2 text-xs font-semibold text-center truncate max-w-[65px] sm:max-w-[85px] transition-colors',
+                          isCurrent && 'text-info-soft-foreground dark:text-info font-bold',
                           isDone && 'text-foreground font-medium',
                           !isDone && !isCurrent && 'text-muted-foreground'
                         )}
@@ -267,21 +267,21 @@ export function UnifiedWorkflowTimeline({
 
           {/* HQ Parallel Review Clearance Status */}
           {parallelTasks.length > 0 && (
-            <div className="p-3 rounded-lg bg-violet-50/70 border border-violet-200 dark:bg-violet-950/30 dark:border-violet-900 text-xs space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-violet-900 dark:text-violet-200">
-                <GitBranch className="w-3.5 h-3.5 text-violet-600" />
+            <div className="p-3 rounded-lg bg-info-soft/70 border border-info dark:bg-info-soft/30 dark:border-info text-xs space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
+                <GitBranch className="w-3.5 h-3.5 text-info-soft-foreground" />
                 HQ Parallel Vetting Clearance Status:
               </div>
               <div className="flex flex-wrap gap-2">
                 {parallelTasks.map((task) => (
                   <span
                     key={task.review_task_id}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium ${
                       task.status === 'approved'
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300'
+                        ? 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground'
                         : task.status === 'rejected'
-                        ? 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300'
-                        : 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300'
+                        ? 'bg-destructive-soft100 text-destructive800 border-destructive300 dark:bg-destructive-soft950 dark:text-destructive-soft-foreground'
+                        : 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground'
                     }`}
                   >
                     <span className="font-semibold">{task.role.replace(/_/g, ' ')}:</span>
@@ -297,14 +297,14 @@ export function UnifiedWorkflowTimeline({
             {/* CURRENT ACTIVE STAGE NODE */}
             <div className="space-y-3">
               {/* Date Header */}
-              <div className="flex items-center gap-2 text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider font-mono">
-                <Clock className="w-3.5 h-3.5 text-sky-600" />
+              <div className="flex items-center gap-2 text-xs font-bold text-info-soft-foreground dark:text-info uppercase tracking-wider font-mono">
+                <Clock className="w-3.5 h-3.5 text-info" />
                 <span>{currentDateHeader}</span>
-                <span className="text-muted-foreground text-[10px]">&bull; Active Stage</span>
+                <span className="text-muted-foreground text-xs ">&bull; Active Stage</span>
               </div>
 
-              <div className="relative pl-6 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-sky-300 dark:before:bg-sky-800">
-                <div className="absolute -left-[3px] top-1.5 w-3 h-3 rounded-full bg-sky-600 ring-4 ring-sky-100 dark:ring-sky-950" />
+              <div className="relative pl-6 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-info dark:before:bg-info">
+                <div className="absolute -left-[3px] top-1.5 w-3 h-3 rounded-full bg-info ring-4 ring-info/20 dark:ring-info/20" />
 
                 {/* Stage Title & Description */}
                 <div className="space-y-0.5">
@@ -312,7 +312,7 @@ export function UnifiedWorkflowTimeline({
                     <span className="text-sm font-extrabold text-foreground">
                       Stage {currentIndex + 1}: {currentStageObj?.label || 'Active Stage'}
                     </span>
-                    <Badge variant="default" className="bg-sky-600 text-white text-[10px] uppercase font-bold px-2 py-0.5">
+                    <Badge variant="default" className="bg-info-solid text-info-foreground text-xs uppercase font-bold px-2 py-0.5">
                       Current Stage
                     </Badge>
                   </div>
@@ -322,7 +322,7 @@ export function UnifiedWorkflowTimeline({
                 </div>
 
                 {/* Assigned Official Profile */}
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 dark:bg-slate-900/80 dark:border-slate-800 text-xs flex items-center gap-2.5">
+                <div className="p-2.5 rounded-lg bg-muted border border-border dark:bg-muted/80 dark:border-border text-xs flex items-center gap-2.5">
                   <span className="text-muted-foreground font-medium">Assigned Official / Role: </span>
                   <UserInfoBadge
                     user={snapshot?.assignments?.[currentIndex]?.assignedUser || snapshot?.assignments?.[0]?.assignedUser}
@@ -333,13 +333,13 @@ export function UnifiedWorkflowTimeline({
                 {/* Simple Pending / Completed Work List */}
                 <div className="space-y-2 pt-1">
                   <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <Sparkles className="w-3.5 h-3.5 text-brand" />
                     <span>Pending Work &amp; Action Items ({pendingActions.length})</span>
                   </div>
 
                   {pendingActions.length === 0 ? (
-                    <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="p-3 rounded-lg bg-success-soft text-success-soft-foreground border border-success text-xs flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                       <span>All active stage prerequisites complete! You may execute available workflow transitions.</span>
                     </div>
                   ) : (
@@ -356,25 +356,25 @@ export function UnifiedWorkflowTimeline({
                             className={cn(
                               'p-3 rounded-lg border flex items-center justify-between gap-3 text-xs transition-colors',
                               isDone
-                                ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                                ? 'bg-success-soft/60 border-success text-success-soft-foreground950'
                                 : 'bg-card border-border hover:border-muted-foreground/40'
                             )}
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="font-semibold text-foreground flex items-center gap-2">
                                 {isDone ? (
-                                  <Badge className="bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.2">
+                                  <Badge className="bg-brand text-white text-xs font-bold px-1.5 py-0.2">
                                     ✓ COMPLETED
                                   </Badge>
                                 ) : (
-                                  <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[10px] font-bold px-1.5 py-0.2">
+                                  <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground border-warning text-xs font-bold px-1.5 py-0.2">
                                     PENDING
                                   </Badge>
                                 )}
                                 <span className="truncate">{pending.label}</span>
                               </div>
                               {pending.description && (
-                                <p className="text-[11px] text-muted-foreground line-clamp-1">{pending.description}</p>
+                                <p className="text-xs text-muted-foreground line-clamp-1">{pending.description}</p>
                               )}
                             </div>
 
@@ -399,7 +399,7 @@ export function UnifiedWorkflowTimeline({
                 {availableTransitions.length > 0 && (
                   <div className="pt-2">
                     <div className="text-xs font-bold text-foreground mb-2 flex items-center gap-1.5">
-                      <ArrowRight className="w-3.5 h-3.5 text-emerald-600" />
+                      <ArrowRight className="w-3.5 h-3.5 text-success" />
                       Available Workflow Transition Actions
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -407,7 +407,7 @@ export function UnifiedWorkflowTimeline({
                         <Button
                           key={t.transitionId || t.name}
                           size="sm"
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-8 px-3 shadow-xs gap-1.5"
+                          className="bg-brand hover:bg-brand/90 text-white font-semibold text-xs h-9 px-3 shadow-xs gap-1.5"
                           onClick={() => onExecuteTransition && onExecuteTransition(t)}
                         >
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -426,12 +426,12 @@ export function UnifiedWorkflowTimeline({
                 {Object.entries(groupedHistory).map(([dateGroup, items]) => (
                   <div key={dateGroup} className="space-y-3">
                     {/* Date Header */}
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider font-mono">
-                      <Clock className="w-3.5 h-3.5 text-slate-500" />
+                    <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider font-mono">
+                      <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                       <span>{dateGroup}</span>
                     </div>
 
-                    <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-emerald-300 dark:before:bg-emerald-800">
+                    <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-success-soft300 dark:before:bg-success-soft800">
                       {items.map((item) => {
                         const actorName = item.user?.name || item.user_name_label || 'Authorized Officer'
                         const actorDesignation = item.user?.designation || item.user_role_label || 'Officer'
@@ -441,15 +441,15 @@ export function UnifiedWorkflowTimeline({
 
                         return (
                           <div key={item.wah_id} className="relative space-y-2">
-                            <div className="absolute -left-[3px] top-1.5 w-3 h-3 rounded-full bg-emerald-600 ring-4 ring-emerald-100 dark:ring-emerald-950" />
+                            <div className="absolute -left-[3px] top-1.5 w-3 h-3 rounded-full bg-brand ring-4 ring-success dark:ring-success" />
 
                             {/* Action Header & Officer */}
                             <div className="flex items-center justify-between flex-wrap gap-1">
                               <div className="flex items-center gap-2">
-                                <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                <span className={`px-2 py-0.5 rounded text-xs font-bold border ${
                                   isReturn
-                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                    : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    ? 'bg-warning-soft text-warning-soft-foreground border-warning'
+                                    : 'bg-success-soft text-success-soft-foreground border-success'
                                 }`}>
                                   {item.action.replace(/_/g, ' ')}
                                 </span>
@@ -459,23 +459,23 @@ export function UnifiedWorkflowTimeline({
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] font-mono text-muted-foreground">{formattedTime}</span>
+                              <span className="text-xs font-mono text-muted-foreground">{formattedTime}</span>
                             </div>
 
                             {/* Officer Profile */}
                             <div className="p-2 rounded bg-muted/20 border border-border/50 text-xs flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <Avatar className="h-6 w-6">
-                                  <AvatarFallback className="text-[10px] font-bold bg-sky-100 text-sky-900">
+                                  <AvatarFallback className="text-xs font-bold bg-info-soft text-info">
                                     {initials}
                                   </AvatarFallback>
                                 </Avatar>
                                 <div>
                                   <span className="font-semibold text-foreground">{actorName}</span>
-                                  <span className="text-muted-foreground text-[11px]"> ({actorDesignation})</span>
+                                  <span className="text-muted-foreground text-xs "> ({actorDesignation})</span>
                                 </div>
                               </div>
-                              <Badge variant="outline" className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border-emerald-200">
+                              <Badge variant="outline" className="text-xs font-semibold text-success-soft-foreground bg-success-soft border-success">
                                 ✓ COMPLETED
                               </Badge>
                             </div>
@@ -483,12 +483,12 @@ export function UnifiedWorkflowTimeline({
                             {/* FORWARD ACTION DETAILS */}
                             {/* 1. Justification / Remarks */}
                             {item.comments && (
-                              <div className="p-2.5 rounded bg-slate-50 border border-slate-200 dark:bg-slate-900/60 dark:border-slate-800 text-xs space-y-1">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                                  <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                              <div className="p-2.5 rounded bg-muted border border-border dark:bg-muted/60 dark:border-border text-xs space-y-1">
+                                <div className="font-semibold text-foreground dark:text-foreground flex items-center gap-1.5">
+                                  <MessageSquare className="w-3.5 h-3.5 text-info" />
                                   <span>Justification / Review Remarks</span>
                                 </div>
-                                <p className="text-slate-700 dark:text-slate-300 italic pl-5">
+                                <p className="text-foreground dark:text-muted-foreground italic pl-5">
                                   &ldquo;{item.comments}&rdquo;
                                 </p>
                               </div>
@@ -501,11 +501,11 @@ export function UnifiedWorkflowTimeline({
                                   href={`/api/documents/${item.attachment.id}/download`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-300 hover:bg-sky-100 transition-colors font-medium text-xs dark:bg-sky-950/40 dark:text-sky-300"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-info-soft text-info border border-info hover:bg-info-soft transition-colors font-medium text-xs dark:bg-info-soft/40 dark:text-info-soft-foreground"
                                 >
-                                  <Paperclip className="w-3.5 h-3.5 text-sky-600" />
+                                  <Paperclip className="w-3.5 h-3.5 text-info" />
                                   <span>Attached Document: [{item.attachment.original_name}]</span>
-                                  <Download className="w-3.5 h-3.5 ml-1 text-sky-600" />
+                                  <Download className="w-3.5 h-3.5 ml-1 text-info" />
                                 </a>
                               </div>
                             )}

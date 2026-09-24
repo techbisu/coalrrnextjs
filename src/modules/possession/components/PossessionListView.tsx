@@ -68,7 +68,7 @@ export function PossessionListView() {
       render: (row) => (
         <div className="space-y-0.5">
           <span className="font-mono font-bold text-xs text-primary">{row.proposal_code}</span>
-          <p className="text-[11px] text-muted-foreground line-clamp-1">{row.proposal_title}</p>
+          <p className="text-xs text-muted-foreground line-clamp-1">{row.proposal_title}</p>
         </div>
       ),
     },
@@ -85,7 +85,7 @@ export function PossessionListView() {
         const percent = row.total_plots > 0 ? Math.round((row.plots_possessed / row.total_plots) * 100) : 0
         return (
           <div className="w-36 space-y-1">
-            <div className="flex justify-between text-[11px] font-mono">
+            <div className="flex justify-between text-xs font-mono">
               <span>{row.plots_possessed} / {row.total_plots}</span>
               <span className="text-muted-foreground">{percent}%</span>
             </div>
@@ -115,7 +115,7 @@ export function PossessionListView() {
       header: 'Last Updated',
       align: 'right',
       render: (row) => (
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {row.last_action_ts ? timeAgo(row.last_action_ts * 1000) : 'Pending dispatch'}
         </span>
       ),
@@ -185,7 +185,7 @@ export function PossessionListView() {
           <span className="text-2xl font-bold font-mono tracking-tight text-foreground">
             {rows.length}
           </span>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Covering {totalAreaOverall.toFixed(2)} acres across all project mines
           </p>
         </div>
@@ -194,10 +194,10 @@ export function PossessionListView() {
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
             Plots Fully Possessed (TAKEN)
           </span>
-          <span className="text-2xl font-bold font-mono tracking-tight text-emerald-600">
+          <span className="text-2xl font-bold font-mono tracking-tight text-success">
             {totalPossessedOverall} / {totalPlotsOverall}
           </span>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {totalPlotsOverall > 0 ? Math.round((totalPossessedOverall / totalPlotsOverall) * 100) : 0}% aggregate completion rate
           </p>
         </div>
@@ -206,10 +206,10 @@ export function PossessionListView() {
           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
             Pending Physical Handover
           </span>
-          <span className="text-2xl font-bold font-mono tracking-tight text-amber-600">
+          <span className="text-2xl font-bold font-mono tracking-tight text-warning">
             {totalPlotsOverall - totalPossessedOverall}
           </span>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Awaiting field survey, 21-day window, or family vacation
           </p>
         </div>

@@ -15,16 +15,18 @@
 --            * public.user: documentation-only (1 row of real data lives here;
 --              do NOT recreate on a fresh DB from this file alone — sequence
 --              guard included for completeness).
---            * 3 x public.*_legacy: rename residue, 0 rows each — their CREATE
+--            * 3 x public.*_legacy: legacy test tables — their CREATE
 --              blocks are kept only for state reproducibility; Part 2 drops them.
 --   Part 2 — drops the 3 legacy-residue tables. FK-child first
 --            (rnr_asset_payroll_line_legacy -> rnr_asset_payroll_legacy).
---            Drop safety verified: 0 rows each, no incoming FKs, no function
---            or trigger references (pg_proc/pg_trigger scan, 2026-09-16).
---   Part 3 — drops 6 dead views + 2 legacy-bridge views. Verified 0 code refs,
---            0 function refs, 0 trigger refs. paf.asset, paf.family,
---            payroll.compensation, master.mine_master are KEPT (function-
---            referenced — see audit DEPRECATED #3).
+--            Premise correction verified: all data in dev is test data; legacy
+--            tables are dropped as housekeeping (downgraded from P0 forensic migration).
+--            No incoming FKs, no function or trigger references.
+--   Part 3 — drops dead views + legacy-bridge views (public.form_d_ledger_entry,
+--            public.rnr_asset_payroll, public.rnr_asset_payroll_line).
+--            master.project_quota_status is KEPT (in active use). paf.asset,
+--            paf.family, payroll.compensation, master.mine_master are KEPT
+--            (function-referenced — see audit DEPRECATED #3).
 --
 -- Sequence guard: public.user.id defaults to user_id_seq; create it first
 -- so the IF NOT EXISTS table block is truly reproducible.
@@ -212,7 +214,6 @@ DROP TABLE IF EXISTS public."rnr_asset_payroll_legacy";
 DROP VIEW IF EXISTS paf."card";
 DROP VIEW IF EXISTS paf."family_member";
 DROP VIEW IF EXISTS paf."id_sequence";
-DROP VIEW IF EXISTS master."project_quota_status";
 DROP VIEW IF EXISTS payroll."compensation_line";
 DROP VIEW IF EXISTS public."form_d_ledger_entry";
 DROP VIEW IF EXISTS public."rnr_asset_payroll";
@@ -225,16 +226,16 @@ DECLARE
   v INT;
 BEGIN
   SELECT COUNT(*) INTO v FROM pg_tables
-   WHERE (schema_name, table_name) IN (('claims','share_register'),('claims','form_i_claim_plot'),('claims','notification_publication'),('public','user'));
+   WHERE (schemaname, tablename) IN (('claims','share_register'),('claims','form_i_claim_plot'),('claims','notification_publication'),('public','user'));
   IF v < 4 THEN RAISE EXCEPTION 'M51 VERIFY FAILED: expected 4 base tables, found %', v; END IF;
 
   SELECT COUNT(*) INTO v FROM pg_tables
-   WHERE (schema_name, table_name) IN (('public','form_d_ledger_entry_legacy'),('public','rnr_asset_payroll_legacy'),('public','rnr_asset_payroll_line_legacy'));
-  IF v <> 0 THEN RAISE EXCEPTION 'M51 VERIFY FAILED: residue tables still present', v; END IF;
+   WHERE (schemaname, tablename) IN (('public','form_d_ledger_entry_legacy'),('public','rnr_asset_payroll_legacy'),('public','rnr_asset_payroll_line_legacy'));
+  IF v <> 0 THEN RAISE EXCEPTION 'M51 VERIFY FAILED: % residue table(s) still present', v; END IF;
 
   SELECT COUNT(*) INTO v FROM pg_views
-   WHERE (schemaname, viewname) IN (('paf','card'),('paf','family_member'),('paf','id_sequence'),('master','project_quota_status'),('payroll','compensation_line'),('public','form_d_ledger_entry'),('public','rnr_asset_payroll'),('public','rnr_asset_payroll_line'));
-  IF v <> 0 THEN RAISE EXCEPTION 'M51 VERIFY FAILED: dead views still present', v; END IF;
+   WHERE (schemaname, viewname) IN (('paf','card'),('paf','family_member'),('paf','id_sequence'),('payroll','compensation_line'),('public','form_d_ledger_entry'),('public','rnr_asset_payroll'),('public','rnr_asset_payroll_line'));
+  IF v <> 0 THEN RAISE EXCEPTION 'M51 VERIFY FAILED: % dead view(s) still present', v; END IF;
 
   RAISE NOTICE '✅ M51 verified: unfiled DDL checked in, residue tables dropped, dead views dropped';
 END $$;

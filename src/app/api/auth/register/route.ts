@@ -4,8 +4,17 @@ import { createSession } from '@/lib/auth'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import { createHash } from 'crypto'
 import type { NextRequest } from 'next/server'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (spam registration protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
+    })
+  }
   try {
     const body = await readJson<{ aadhaarNumber?: string; name?: string; mobile?: string; plot_id?: string; otp?: string }>(req)
     if (!body?.aadhaarNumber || !body.name || !body.mobile) return badRequest('aadhaarNumber, name, mobile required')
@@ -27,15 +36,15 @@ export async function POST(req: NextRequest) {
     if (role) {
       await db.model_has_role.create({
         data: {
-          role_id: role.id,
+          role_id: role.role_id,
           model_type: 'user',
-          model_id: user.id.toString(),
+          model_id: user.user_id.toString(),
           updt_ts: new Date()
         }
       });
     }
 
-    const authUser = await createSession(user.id.toString())
+    const authUser = await createSession(user.user_id.toString())
     return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, mobile: authUser.mobile }, message: 'Registration successful.' }, { status: 201 })
   } catch (e) {
     return serverError('Registration failed', e instanceof Error ? e.message : String(e))

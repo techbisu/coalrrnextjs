@@ -9,11 +9,14 @@ import { Alert, AlertTitle, AlertDescription } from '@/shared/components/ui/aler
 import { Badge } from '@/shared/components/ui/badge'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ScheduleDetail } from '../types'
 import { AcquisitionDetailTabs } from './AcquisitionDetailTabs'
 import { ProposalHeaderBar } from './sections/ProposalHeaderBar'
+import { ProposalKpiStrip } from './sections/ProposalKpiStrip'
 
 export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
+  const t = useAppTranslation('land_acquisition')
   const router = useRouter()
   const [formXXIIStatus, setFormXXIIStatus] = useState<{
     exists: boolean
@@ -56,34 +59,37 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
       {/* Hero Header & Collapsible Metadata */}
       <ProposalHeaderBar schedule={schedule} />
 
+      {/* KPI strip: gross RoR, net Annexure-C acres + invariant, plots, cost, quota */}
+      <ProposalKpiStrip schedule={schedule} />
+
       {/* Collapsible Board Deviation Status */}
       {(formXXIIStatus?.exists && (formXXIIStatus?.status === 'APPROVED' || formXXIIStatus?.file)) && (
         <CollapsibleSectionCard
-          title="Board Deviation Approved (Form-XXII Legal Clearances)"
-          subtitle="Revised Land Limit, Budget Ceiling, & Employment Quota"
+          title={t('detail.board_deviation_title')}
+          subtitle={t('detail.board_deviation_desc')}
           icon={CheckCircle2}
           defaultOpen={false}
-          badge={<Badge className="bg-emerald-600 text-white font-semibold">Approved</Badge>}
+          badge={<Badge className="bg-brand text-white font-semibold">{t('detail.approved')}</Badge>}
         >
           <div className="space-y-4">
             {formXXIIStatus.project_limits && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:bg-emerald-950/20 dark:border-emerald-900">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Revised Land Limit</p>
-                  <p className="mt-1 text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
+                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_land_limit')}</p>
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
                     {Number(formXXIIStatus.project_limits.total_land_limit_acres).toLocaleString('en-IN', { maximumFractionDigits: 4 })} Ac
                   </p>
                 </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:bg-emerald-950/20 dark:border-emerald-900">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Revised Budget Ceiling</p>
-                  <p className="mt-1 text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
+                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_budget_ceiling')}</p>
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
                     ₹ {Number(formXXIIStatus.project_limits.total_budget_ceiling).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                   </p>
                 </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 dark:bg-emerald-950/20 dark:border-emerald-900">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Revised Employment Quota</p>
-                  <p className="mt-1 text-sm font-semibold text-emerald-950 dark:text-emerald-200">
-                    {formXXIIStatus.project_limits.total_employment_quota.toLocaleString('en-IN')} persons
+                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
+                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_employment_quota')}</p>
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
+                    {t('detail.persons', { count: formXXIIStatus.project_limits.total_employment_quota.toLocaleString('en-IN') })}
                   </p>
                 </div>
               </div>
@@ -92,19 +98,19 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
             {formXXIIStatus.file && (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-muted/20 flex-wrap">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Layers className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <Layers className="h-4 w-4 shrink-0 text-success" />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-foreground truncate">{formXXIIStatus.file.original_name}</p>
                     {formXXIIStatus.file.attached_at && (
-                      <p className="text-[11px] text-muted-foreground">
-                        Uploaded {new Date(formXXIIStatus.file.attached_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                      <p className="text-xs text-muted-foreground">
+                        {t('detail.uploaded_at', { date: new Date(formXXIIStatus.file.attached_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) })}
                       </p>
                     )}
                   </div>
                 </div>
                 <Button variant="outline" size="sm" asChild className="shrink-0 bg-background text-xs">
                   <a href={`/api/files/${formXXIIStatus.file.file_id}/download`} target="_blank" rel="noreferrer">
-                    Download Signed PDF
+                    {t('detail.download_pdf')}
                   </a>
                 </Button>
               </div>
@@ -114,13 +120,12 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
       )}
 
       {schedule.state === 'LimitBreached' && (
-        <Alert variant="destructive" className="bg-rose-50/70 border-rose-200 dark:bg-rose-950/30 dark:border-rose-900">
-          <AlertCircle className="h-4 w-4 text-rose-600" />
-          <AlertTitle className="text-rose-900 dark:text-rose-200 font-bold">Project Baseline Limits Breached</AlertTitle>
-          <AlertDescription className="mt-2 text-rose-800 dark:text-rose-300 space-y-3">
+        <Alert variant="destructive" className="bg-destructive-soft/70 border-destructive dark:bg-destructive-soft/30 dark:border-destructive">
+          <AlertCircle className="h-4 w-4 text-destructive" />
+          <AlertTitle className="text-destructive-soft-foreground900 dark:text-destructive-soft-foreground200 font-bold">{t('detail.limit_breached_title')}</AlertTitle>
+          <AlertDescription className="mt-2 text-destructive-soft-foreground dark:text-destructive-soft-foreground space-y-3">
             <p className="text-xs leading-relaxed">
-              This proposal exceeds pre-authorized Project Limits (Land Area, Budget, or Employment Quota). 
-              A <strong>Form-XXII (Deviation Justification)</strong> legal document must be generated and escalated for manual Board Approval before standard acquisition can resume.
+              {t('detail.limit_breached_desc')}
             </p>
             <div className="flex items-center gap-3 flex-wrap">
               <Button 
@@ -130,7 +135,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
                 className="shadow-xs text-xs font-semibold"
               >
                 <Layers className="mr-1.5 h-3.5 w-3.5" />
-                {formXXIIStatus?.exists ? 'View / Update Form-XXII Workspace' : 'Generate Form-XXII'}
+                {formXXIIStatus?.exists ? t('detail.view_xxii') : t('detail.generate_xxii')}
               </Button>
             </div>
           </AlertDescription>

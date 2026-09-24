@@ -33,7 +33,7 @@ export function SectionCard({
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-4">
         <div className="flex items-start gap-3">
           {Icon && (
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground">
               <Icon className="h-5 w-5" />
             </div>
           )}

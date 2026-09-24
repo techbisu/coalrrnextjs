@@ -24,13 +24,13 @@ export async function processLocalizationCsvJob(type: string, payload: { languag
     if (!row.Module || !row.Key || !row.Value) continue;
 
     const existing = await db.translation.findUnique({
-      where: { module_key_language_id: { module: row.Module, key: row.Key, language_id: language.id } },
+      where: { module_key_language_id: { module: row.Module, key: row.Key, language_id: language.language_id } },
     });
 
     if (existing) {
       if (existing.value !== row.Value) {
         await db.translation.update({
-          where: { id: existing.id },
+          where: { translation_id: existing.translation_id },
           data: {
             value: row.Value,
             updt_by: userId,
@@ -41,10 +41,10 @@ export async function processLocalizationCsvJob(type: string, payload: { languag
     } else {
       await db.translation.create({
         data: {
-          id: randomUUID(),
+          translation_id: randomUUID(),
           module: row.Module,
           key: row.Key,
-          language_id: language.id,
+          language_id: language.language_id,
           value: row.Value,
           entry_by: userId,
           updt_ts: new Date(),

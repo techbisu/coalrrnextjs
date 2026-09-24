@@ -1,10 +1,12 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client"
+  output          = "../src/lib/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+  moduleFormat    = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
   schemas  = ["acquisition", "audit", "citizen", "claims", "disbursement", "edx", "employment", "master", "paf", "payroll", "possession", "public", "rnr"]
 }
 
@@ -275,14 +277,14 @@ model Project {
   approved_diversion_area   Decimal?                  @default(0) @db.Decimal(12, 4)
   approved_rehab_area       Decimal?                  @default(0) @db.Decimal(12, 4)
   is_combo_project          Boolean?                  @default(false)
-  gis_boundary_id           BigInt?
+  gis_plot_id               BigInt?
   boundary_source           String?                   @default("MANUAL") @db.VarChar(20)
   acq_proposal              acq_proposal[]
   application               application[]
   nominee_pool              employment_nominee_pool[]
   approvals                 ProjAprv[]
   tenant                    Tenant?                   @relation(fields: [tenantId], references: [tenantId], onDelete: NoAction, onUpdate: NoAction, map: "fk_project_tenant")
-  gis_plot                  gis_plot?                 @relation(fields: [gis_boundary_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
+  gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
 
   @@index([isActive], map: "idx_project_is_active")
@@ -395,15 +397,16 @@ model Tenant {
 }
 
 model auth_session {
-  id         String   @id
-  token      String   @unique
-  expires_at DateTime
-  entry_ts   DateTime @default(now())
-  updt_ts    DateTime
-  entry_by   String?
-  updt_by    String?
-  user_id    Int
-  user       user     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  auth_session_id  String   @id
+  token            String   @unique
+  expires_at       DateTime
+  entry_ts         DateTime @default(now())
+  updt_ts          DateTime
+  entry_by         String?
+  updt_by          String?
+  user_id          Int
+  last_activity_at DateTime @default(now()) @db.Timestamptz(6)
+  user             user     @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("public")
 }
@@ -485,7 +488,7 @@ model compensation_payroll {
   updt_by                   String?
   proposal_id               String?                     @db.Uuid
   acq_mode_id               BigInt?
-  award_no                  String?                     @db.VarChar(50)
+  award_no                  String?                     @unique(map: "uq_compensation_payroll_award_no", where: raw("(award_no IS NOT NULL)")) @db.VarChar(50)
   is_s14_agreed             Boolean                     @default(false)
   acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
   acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
@@ -493,6 +496,7 @@ model compensation_payroll {
 
   @@index([project_id], map: "idx_compensation_payroll_project")
   @@index([state], map: "idx_compensation_payroll_state")
+  @@index([proposal_id], map: "idx_compensation_payroll_proposal", where: raw("(proposal_id IS NOT NULL)"))
   @@schema("public")
 }
 
@@ -512,7 +516,7 @@ model compensation_payroll_line {
   updt_ts                  DateTime
   entry_by                 String?
   updt_by                  String?
-  share_reg_id             String?
+  share_reg_id             String?              @unique(map: "uq_compensation_payroll_line_share", where: raw("(share_reg_id IS NOT NULL)"))
   claim_id                 String?
   form_i_claim_plot_id     String?              @db.VarChar(36)
   owner_id                 String?              @db.VarChar(64)
@@ -556,7 +560,7 @@ model document {
 
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model document_instance {
-  id                       String            @id
+  document_instance_id     String            @id
   template_code            String
   application_id           String
   document_id              String?
@@ -656,24 +660,25 @@ model event_registry {
 }
 
 model file_attachment {
-  id          String      @id
-  file_id     String
-  entity_type String
-  entity_id   String
-  module      String?
-  attached_by String?
-  entry_ts    DateTime    @default(now())
-  updt_ts     DateTime
-  entry_by    String?
-  updt_by     String?
-  file_record file_record @relation(fields: [file_id], references: [id], onDelete: Cascade)
+  file_attachment_id String      @id
+  file_id            String
+  entity_type        String
+  entity_id          String
+  module             String?
+  attached_by        String?
+  entry_ts           DateTime    @default(now())
+  updt_ts            DateTime
+  entry_by           String?
+  updt_by            String?
+  file_record        file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade)
 
   @@unique([file_id, entity_type, entity_id])
+  @@index([entity_type, entity_id], map: "idx_file_attachment_entity")
   @@schema("public")
 }
 
 model file_record {
-  id              String            @id
+  file_id         String            @id
   original_name   String
   owner_id        String?
   tags            String?
@@ -690,7 +695,7 @@ model file_record {
 }
 
 model file_version {
-  id               String      @id
+  file_version_id  String      @id
   file_id          String
   version_number   Int         @default(1)
   storage_provider String
@@ -704,7 +709,7 @@ model file_version {
   entry_ts         DateTime    @default(now())
   updt_ts          DateTime
   updt_by          String?
-  file_record      file_record @relation(fields: [file_id], references: [id], onDelete: Cascade)
+  file_record      file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade)
 
   @@unique([file_id, version_number])
   @@schema("public")
@@ -755,7 +760,7 @@ model grievance {
 }
 
 model language {
-  id          String        @id
+  language_id String        @id
   code        String        @unique
   name        String
   native_name String
@@ -781,7 +786,7 @@ model model_has_permission {
   updt_ts       DateTime
   entry_by      String?
   updt_by       String?
-  permission    permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade)
 
   @@id([permission_id, model_type, model_id])
   @@index([model_type, model_id])
@@ -796,7 +801,7 @@ model model_has_role {
   updt_ts    DateTime
   entry_by   String?
   updt_by    String?
-  role       role     @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  role       role     @relation(fields: [role_id], references: [role_id], onDelete: Cascade)
 
   @@id([role_id, model_type, model_id])
   @@index([model_type, model_id])
@@ -876,7 +881,7 @@ model notification_template {
 }
 
 model permission {
-  id                   String                 @id
+  permission_id        String                 @id
   name                 String
   display_name         String?
   description          String?
@@ -895,7 +900,7 @@ model permission {
 }
 
 model role {
-  id                  String                @id
+  role_id             String                @id
   name                String
   display_name        String?
   description         String?
@@ -919,8 +924,8 @@ model role_has_permission {
   updt_ts       DateTime
   entry_by      String?
   updt_by       String?
-  permission    permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
-  role          role       @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade)
+  role          role       @relation(fields: [role_id], references: [role_id], onDelete: Cascade)
 
   @@id([role_id, permission_id])
   @@schema("public")
@@ -957,7 +962,7 @@ model user {
   entry_by                String?
   updt_by                 String?
   is_active               Boolean                   @default(true)
-  id                      Int                       @id @default(autoincrement())
+  user_id                 Int                       @id @default(autoincrement())
   otp_enabled             Boolean                   @default(true)
   tenant_id               String?                   @db.VarChar(50)
   entryby                 String?                   @default("system") @db.VarChar(64)
@@ -1028,10 +1033,11 @@ model user_org_scope {
   updt_by           String?    @db.VarChar(64)
   area              area?      @relation(fields: [area_cd], references: [area_cd])
   mine              mine?      @relation(fields: [mine_cd], references: [mine_cd])
-  user              user       @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  user              user       @relation(fields: [user_id], references: [user_id], onUpdate: NoAction)
 
   @@index([area_cd])
   @@index([mine_cd])
+  @@index([user_id], map: "idx_user_org_scope_user_id")
   @@map("user_org_scope")
   @@schema("public")
 }
@@ -1050,23 +1056,24 @@ model otp_session {
   updt_ts       DateTime @default(now())
   entry_by      String?
   updt_by       String?
-  user          user?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user          user?    @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 
+  @@index([contact_value, purpose, expires_at], map: "idx_otp_session_lookup")
   @@map("otp_session")
   @@schema("public")
 }
 
 model translation {
-  id          String   @id
-  module      String
-  key         String
-  value       String
-  language_id String
-  entry_by    String?
-  entry_ts    DateTime @default(now())
-  updt_by     String?
-  updt_ts     DateTime @default(now())
-  language    language @relation(fields: [language_id], references: [id], onDelete: Cascade)
+  translation_id String   @id
+  module         String
+  key            String
+  value          String
+  language_id    String
+  entry_by       String?
+  entry_ts       DateTime @default(now())
+  updt_by        String?
+  updt_ts        DateTime @default(now())
+  language       language @relation(fields: [language_id], references: [language_id], onDelete: Cascade)
 
   @@unique([module, key, language_id])
   @@schema("public")
@@ -1084,6 +1091,8 @@ model activity_log {
   updt_ts            DateTime?        @default(now()) @db.Timestamptz(6)
   application_log    application_log? @relation(fields: [application_log_id], references: [id], onUpdate: NoAction, map: "fk_activity_application_log")
 
+  @@index([action_by, table_name], map: "idx_activity_log_action_by")
+  @@index([entry_ts(sort: Desc)], map: "idx_activity_log_entry_ts")
   @@schema("audit")
 }
 
@@ -1109,7 +1118,7 @@ model auth_reset_token {
   entry_by   String?   @default("system") @db.VarChar(64)
   updt_by    String?   @db.VarChar(64)
   updt_ts    DateTime? @default(now()) @db.Timestamptz(6)
-  user       user      @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "fk_reset_token_user")
+  user       user      @relation(fields: [user_id], references: [user_id], onDelete: Cascade, map: "fk_reset_token_user")
 
   @@schema("public")
 }
@@ -1143,7 +1152,7 @@ model checklist_requirement_rule {
 }
 
 model checklist_submission {
-  id                         String                     @id @db.VarChar(50)
+  checklist_submission_id    String                     @id @db.VarChar(50)
   checkable_type             String                     @db.VarChar(50)
   checkable_id               String                     @db.VarChar(50)
   status                     String                     @db.VarChar(20)
@@ -1154,10 +1163,10 @@ model checklist_submission {
   updt_ts                    DateTime                   @default(now())
   entry_by                   String?                    @db.VarChar(50)
   updt_by                    String?                    @db.VarChar(50)
-  requirement_id             String                     @db.Uuid
-  checklist_requirement_rule checklist_requirement_rule @relation(fields: [requirement_id], references: [chk_id], onDelete: Cascade, onUpdate: NoAction)
+  chk_id                     String                     @db.Uuid
+  checklist_requirement_rule checklist_requirement_rule @relation(fields: [chk_id], references: [chk_id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@unique([requirement_id, checkable_type, checkable_id], map: "uq_checklist_submission_entity_rule")
+  @@unique([chk_id, checkable_type, checkable_id], map: "uq_checklist_submission_entity_rule")
   @@index([checkable_type, checkable_id], map: "idx_checklist_submission_entity")
   @@schema("public")
 }
@@ -1256,18 +1265,23 @@ model acq_proposal {
   project                    Project                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "acq_proposal_fk_proj")
   plot_schedule              plot_schedule[]
   order                      order[]
+  mutation                   mutation[]
   record                     record[]
   compensation_payroll       compensation_payroll[]
   payroll                    payroll[]
 
   @@index([acq_mode_id, current_stage_cd, overall_status], map: "idx_acq_proposal_mode_stage")
+  @@index([area_cd, mine_cd], map: "idx_acq_proposal_area_mine")
+  @@index([proj_cd], map: "idx_acq_proposal_proj", where: raw("(del_ts IS NULL)"))
+  @@index([proj_cd], map: "idx_acq_proposal_proj_cd")
+  @@index([current_stage_cd], map: "idx_acq_proposal_stage", where: raw("(del_ts IS NULL)"))
   @@schema("acquisition")
 }
 
 model plot_schedule {
   schedule_id               BigInt                    @id(map: "plot_schedule_pk") @default(autoincrement())
   proposal_id               String                    @db.Uuid
-  plot_no                   String                    @db.VarChar(30)
+  plot_no                   String                    @unique(map: "uq_plot_schedule_active_plot", where: raw("((del_ts IS NULL) AND ((acq_status)::text <> ALL (ARRAY[('CANCELLED'::character varying)::text, ('WITHDRAWN'::character varying)::text, ('CLOSED'::character varying)::text])))")) @db.VarChar(30)
   mouza_lgd                 BigInt
   jl_no                     String?                   @db.VarChar(10)
   to_be_acquired_area       Decimal                   @db.Decimal(12, 4)
@@ -1297,19 +1311,27 @@ model plot_schedule {
   total_poss_area_rm        Decimal?                  @db.Decimal(12, 4)
   total_ror_area            Decimal                   @default(0) @db.Decimal(12, 4)
   plot_id                   BigInt?
-  annexure_result           String?                   @db.VarChar(1)
   annexure_b_exhausted_area Decimal?                  @default(0) @db.Decimal(12, 4)
   annexure_b_fully_consumed Boolean?                  @default(false)
   annexure_b_source_mine    String?                   @db.VarChar(30)
   annexure_c_available_area Decimal?                  @db.Decimal(12, 4)
   annexure_verified_by      String?                   @db.VarChar(64)
   annexure_verified_ts      BigInt?
+  previously_purchased_area Decimal                   @default(0) @db.Decimal(12, 4)
+  available_area            Decimal?                  @default(dbgenerated("(total_ror_area - previously_purchased_area)")) @db.Decimal(12, 4)
+  annexure_state            String?                   @default(dbgenerated("\nCASE\n    WHEN (previously_purchased_area = (0)::numeric) THEN 'A'::text\n    WHEN (previously_purchased_area = total_ror_area) THEN 'B'::text\n    ELSE 'C'::text\nEND")) @db.VarChar(1)
   mouza                     mouza                     @relation(fields: [mouza_lgd], references: [mouza_lgd], onDelete: NoAction, onUpdate: NoAction, map: "fk_schedule_mouza")
   acq_proposal              acq_proposal              @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_schedule_proposal")
   land_plot                 land_plot?                @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
   plot_schedule_land_type   plot_schedule_land_type[]
 
   @@unique([proposal_id, plot_no], map: "plot_schedule_uq")
+  @@index([district_lgd], map: "idx_plot_schedule_district", where: raw("(del_ts IS NULL)"))
+  @@index([mouza_lgd], map: "idx_plot_schedule_mouza", where: raw("(del_ts IS NULL)"))
+  @@index([poss_status], map: "idx_plot_schedule_poss_status", where: raw("(del_ts IS NULL)"))
+  @@index([proposal_id], map: "idx_plot_schedule_proposal", where: raw("(del_ts IS NULL)"))
+  @@index([state_lgd], map: "idx_plot_schedule_state", where: raw("(del_ts IS NULL)"))
+  @@index([acq_status], map: "idx_plot_schedule_status")
   @@schema("acquisition")
 }
 
@@ -1356,6 +1378,8 @@ model outbox_events {
   updt_by      String?   @db.VarChar(64)
   updt_ts      DateTime? @default(now()) @db.Timestamptz(6)
 
+  @@index([created_at], map: "idx_outbox_events_pending", where: raw("((status)::text = 'PENDING'::text)"))
+  @@index([status, created_at], map: "idx_outbox_events_status", where: raw("((status)::text = 'PENDING'::text)"))
   @@schema("public")
 }
 
@@ -1401,6 +1425,7 @@ model deadline_tracker {
   updt_by       String?   @db.VarChar(64)
 
   @@index([entity_type, entity_id], map: "idx_deadline_entity")
+  @@index([due_date], map: "idx_deadline_due", where: raw("(closed_at IS NULL)"))
   @@schema("public")
 }
 
@@ -1461,7 +1486,7 @@ model workflow_action_history {
   target_recipient_label String?  @db.VarChar(160)
   recommendations_json   Json?
   annexure_notes         String?
-  user                   user?    @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "fk_wah_user")
+  user                   user?    @relation(fields: [user_id], references: [user_id], onUpdate: NoAction, map: "fk_wah_user")
 
   @@index([entity_type, entity_id, entry_ts(sort: Desc)], map: "idx_wah_polymorphic")
   @@index([user_id], map: "idx_wah_user_id")
@@ -1530,6 +1555,9 @@ model plot_schedule_history {
   annexure_c_available_area Decimal? @db.Decimal(12, 4)
   annexure_verified_by      String?  @db.VarChar(64)
   annexure_verified_ts      BigInt?
+  previously_purchased_area Decimal? @db.Decimal(12, 4)
+  available_area            Decimal? @db.Decimal(12, 4)
+  annexure_state            String?  @db.VarChar(1)
 
   @@index([proposal_id], map: "idx_plot_schedule_hist_proposal")
   @@index([sys_timestamp], map: "idx_plot_schedule_hist_time")
@@ -1650,7 +1678,7 @@ model timeline_event {
 }
 
 model workflow_task {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workflow_task_id    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   process_instance_id String    @db.Uuid
   task_type           String    @default("REVIEW") @db.VarChar(40)
   assigned_user_id    Int?
@@ -1750,7 +1778,7 @@ model process_step_tracking {
   entry_ts     DateTime  @default(now()) @db.Timestamptz(6)
   updt_by      String?   @db.VarChar(64)
   updt_ts      DateTime  @default(now()) @db.Timestamptz(6)
-  user         user?     @relation(fields: [completed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user         user?     @relation(fields: [completed_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([entity_type, entity_id, step_group, step_key], map: "uq_process_step_tracking")
   @@index([entity_type, entity_id, status], map: "idx_pst_entity")
@@ -1776,34 +1804,34 @@ model asset_type {
 }
 
 model paf_asset {
-  asset_id                      String                          @id
-  paf_id                        String
-  asset_class                   String
-  asset_type                    String
-  species                       String?
-  schedule_id                   BigInt?
-  mouza_lgd                     BigInt?
-  plot_no                       String?
-  geometry                      Json?
-  description                   String?
-  quantity                      Decimal                         @db.Decimal(12, 2)
-  unit                          String
-  dimensions                    Json?
-  freeze_status                 String                          @default("PENDING")
-  freeze_diff                   Json?
-  justification                 String?
-  asset_state                   String                          @default("ACTIVE")
-  superseded_by                 String?
-  entry_by                      String                          @db.VarChar(64)
-  entry_ts                      BigInt
-  updt_by                       String?                         @db.VarChar(64)
-  updt_ts                       BigInt?
-  paf_family                    paf_family                      @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
-  paf_asset                     paf_asset?                      @relation("paf_assetTopaf_asset", fields: [superseded_by], references: [asset_id], onDelete: NoAction, onUpdate: NoAction)
-  other_paf_asset               paf_asset[]                     @relation("paf_assetTopaf_asset")
-  rnr_asset_payroll_line_legacy rnr_asset_payroll_line_legacy[]
+  asset_id        String      @id
+  paf_id          String
+  asset_class     String
+  asset_type      String
+  species         String?
+  schedule_id     BigInt?
+  mouza_lgd       BigInt?
+  plot_no         String?
+  geometry        Json?
+  description     String?
+  quantity        Decimal     @db.Decimal(12, 2)
+  unit            String
+  dimensions      Json?
+  freeze_status   String      @default("PENDING")
+  freeze_diff     Json?
+  justification   String?
+  asset_state     String      @default("ACTIVE")
+  superseded_by   String?
+  entry_by        String      @db.VarChar(64)
+  entry_ts        BigInt
+  updt_by         String?     @db.VarChar(64)
+  updt_ts         BigInt?
+  paf_family      paf_family  @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+  paf_asset       paf_asset?  @relation("paf_assetTopaf_asset", fields: [superseded_by], references: [asset_id], onDelete: NoAction, onUpdate: NoAction)
+  other_paf_asset paf_asset[] @relation("paf_assetTopaf_asset")
 
   @@index([paf_id], map: "idx_paf_asset_family")
+  @@index([freeze_status], map: "idx_paf_asset_flagged", where: raw("(freeze_status = 'FLAGGED'::text)"))
   @@schema("paf")
 }
 
@@ -1847,6 +1875,7 @@ model paf_family {
   other_paf_family     paf_family[]        @relation("paf_familyTopaf_family")
   paf_family_member    paf_family_member[]
 
+  @@unique([proposal_id, pan_hash], map: "uq_paf_pan_per_proposal", where: raw("(superseded_by IS NULL)"))
   @@index([proposal_id], map: "idx_paf_proposal")
   @@index([owner_id], map: "idx_paf_family_owner_id")
   @@schema("paf")
@@ -2010,6 +2039,7 @@ model land_plot {
   updt_ts              BigInt?
   del_ts               BigInt?
   plot_schedule        plot_schedule[]
+  khatian              khatian[]
   plot_gis_mapping     plot_gis_mapping[]
   plot_purchase_status plot_purchase_status[]
 
@@ -2053,6 +2083,7 @@ model plot_purchase_status {
   land_plot          land_plot? @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([gis_plot_id], map: "idx_pps_gis")
+  @@index([plot_id], map: "idx_pps_plot", where: raw("(plot_id IS NOT NULL)"))
   @@schema("master")
 }
 
@@ -2085,6 +2116,7 @@ model mobile_device {
   sync_outbox   sync_outbox[]
 
   @@index([user_id], map: "idx_md_user")
+  @@index([status], map: "idx_md_active", where: raw("((status)::text = 'ACTIVE'::text)"))
   @@schema("possession")
 }
 
@@ -2133,6 +2165,9 @@ model record {
 
   @@index([proposal_id], map: "idx_pr_proposal")
   @@index([status], map: "idx_pr_status")
+  @@index([proposal_id, status], map: "idx_pr_active", where: raw("(superseded_by IS NULL)"))
+  @@index([claim_id], map: "idx_pr_claim", where: raw("(claim_id IS NOT NULL)"))
+  @@index([locked_ts], map: "idx_pr_locked", where: raw("((status)::text = 'SIGNED_LOCKED'::text)"))
   @@schema("possession")
 }
 
@@ -2151,6 +2186,7 @@ model sync_outbox {
   mobile_device mobile_device @relation(fields: [device_id], references: [device_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([device_id], map: "idx_so_device")
+  @@index([server_status], map: "idx_so_pending", where: raw("((server_status)::text = 'PENDING'::text)"))
   @@schema("possession")
 }
 
@@ -2170,43 +2206,6 @@ model sor_rate {
   @@index([asset_type_id, effective_from], map: "idx_sor_asset_type")
   @@index([rate_code, effective_from], map: "idx_sor_rate_code")
   @@schema("master")
-}
-
-model rnr_asset_payroll_legacy {
-  id                            String                          @id(map: "rnr_asset_payroll_pkey")
-  project_id                    String
-  payroll_code                  String
-  state                         String                          @default("Drafting")
-  total_value                   Decimal                         @default(0.00) @db.Decimal(15, 2)
-  entry_ts                      DateTime                        @default(now())
-  updt_ts                       DateTime
-  entry_by                      String?
-  updt_by                       String?
-  rnr_asset_payroll_line_legacy rnr_asset_payroll_line_legacy[]
-
-  @@schema("public")
-}
-
-model rnr_asset_payroll_line_legacy {
-  id                       String                   @id(map: "rnr_asset_payroll_line_pkey")
-  payroll_id               String
-  beneficiary_name         String
-  entitlement_type         String
-  valuation_amount         Decimal                  @db.Decimal(15, 2)
-  pwd_rate_reference       String?
-  formula_snapshot         String
-  entry_ts                 DateTime                 @default(now())
-  updt_ts                  DateTime
-  entry_by                 String?
-  updt_by                  String?
-  paf_asset_id             String?
-  quantity                 Decimal?                 @db.Decimal(12, 2)
-  unit                     String?
-  rate_snapshot            Json?
-  paf_asset                paf_asset?               @relation(fields: [paf_asset_id], references: [asset_id], onDelete: NoAction, onUpdate: NoAction, map: "rnr_asset_payroll_line_paf_asset_id_fkey")
-  rnr_asset_payroll_legacy rnr_asset_payroll_legacy @relation(fields: [payroll_id], references: [id], map: "rnr_asset_payroll_line_payroll_id_fkey")
-
-  @@schema("public")
 }
 
 model award_sequence {
@@ -2239,6 +2238,7 @@ model payroll {
 
   @@index([project_id], map: "idx_rp_project")
   @@index([state], map: "idx_rp_state")
+  @@index([proposal_id], map: "idx_rp_proposal", where: raw("(proposal_id IS NOT NULL)"))
   @@schema("rnr")
 }
 
@@ -2277,6 +2277,9 @@ model payroll_line {
   @@index([payroll_id, line_kind], map: "idx_rnl_kind")
   @@index([paf_id], map: "idx_rnl_paf")
   @@index([payroll_id], map: "idx_rnl_payroll")
+  @@index([paf_asset_id], map: "idx_rnl_asset", where: raw("(paf_asset_id IS NOT NULL)"))
+  @@index([owner_id], map: "idx_rnl_owner", where: raw("(owner_id IS NOT NULL)"))
+  @@index([payee_pan_hash], map: "idx_rnl_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("rnr")
 }
 
@@ -2310,27 +2313,6 @@ model court_account {
   @@schema("master")
 }
 
-model form_d_ledger_entry_legacy {
-  id                 String   @id(map: "form_d_ledger_entry_pkey")
-  project_id         String
-  plot_id            String
-  amount_land        Decimal  @db.Decimal(15, 2)
-  amount_rnr         Decimal  @db.Decimal(15, 2)
-  payee_type         String
-  payee_name         String
-  rtgs_utr_reference String?
-  row_hash           String?
-  previous_hash      String?
-  paid_at            DateTime @default(now())
-  state              String   @default("pending")
-  entry_ts           DateTime @default(now())
-  updt_ts            DateTime
-  entry_by           String?
-  updt_by            String?
-
-  @@schema("public")
-}
-
 model annuity_installment {
   installment_id   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   schedule_id      String           @db.Uuid
@@ -2343,6 +2325,7 @@ model annuity_installment {
 
   @@unique([schedule_id, seq], map: "uq_ai")
   @@index([schedule_id], map: "idx_ai_schedule")
+  @@index([due_date], map: "idx_ai_due", where: raw("((status)::text = 'PENDING'::text)"))
   @@schema("disbursement")
 }
 
@@ -2386,6 +2369,11 @@ model entitlement_ledger {
   job_serial_code      String?  @db.VarChar(40)
 
   @@index([proj_cd, delta_type], map: "idx_el_proj")
+  @@index([form_i_claim_plot_id], map: "idx_el_claim_plot", where: raw("(form_i_claim_plot_id IS NOT NULL)"))
+  @@index([proj_cd, job_serial_no], map: "idx_el_job_serial", where: raw("(job_serial_no IS NOT NULL)"))
+  @@index([owner_id], map: "idx_el_owner", where: raw("(owner_id IS NOT NULL)"))
+  @@index([payee_pan_hash], map: "idx_el_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
+  @@index([share_reg_id], map: "idx_el_share", where: raw("(share_reg_id IS NOT NULL)"))
   @@schema("disbursement")
 }
 
@@ -2405,7 +2393,7 @@ model form_d_ledger {
   row_hash            String?
   previous_hash       String?
   rate_snapshot       Json?
-  idempotency_key     String?
+  idempotency_key     String?   @unique(map: "uq_formd_once", where: raw("(idempotency_key IS NOT NULL)"))
   annuity_schedule_id String?   @db.Uuid
   paid_at             DateTime  @db.Timestamp(6)
   state               String    @default("executed") @db.VarChar(10)
@@ -2415,6 +2403,8 @@ model form_d_ledger {
 
   @@index([paid_at], map: "idx_fd_paid")
   @@index([proposal_id], map: "idx_fd_proposal")
+  @@index([order_id], map: "idx_fd_order", where: raw("(order_id IS NOT NULL)"))
+  @@index([payee_pan_hash], map: "idx_fd_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("disbursement")
 }
 
@@ -2457,6 +2447,9 @@ model order {
 
   @@index([proposal_id], map: "idx_do_proposal")
   @@index([status], map: "idx_do_status")
+  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY ((ARRAY['EXECUTED'::character varying, 'RECONCILED'::character varying])::text[]))"))
+  @@index([owner_id], map: "idx_do_owner", where: raw("(owner_id IS NOT NULL)"))
+  @@index([payee_pan_hash], map: "idx_do_payee_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("disbursement")
 }
 
@@ -2480,6 +2473,8 @@ model order_line {
 
   @@index([order_id], map: "idx_dol_order")
   @@index([payroll_line_id], map: "idx_dol_payroll_line")
+  @@index([paf_id], map: "idx_dol_paf", where: raw("(paf_id IS NOT NULL)"))
+  @@index([share_reg_id], map: "idx_dol_share", where: raw("(share_reg_id IS NOT NULL)"))
   @@schema("disbursement")
 }
 
@@ -2502,6 +2497,7 @@ model workflow_freeze {
   cleared_ts     BigInt?
   cleared_reason String?
 
+  @@index([entity_type, entity_id], map: "idx_freeze_active", where: raw("((status)::text = 'ACTIVE'::text)"))
   @@schema("disbursement")
 }
 
@@ -2529,6 +2525,7 @@ model exchange {
 
   @@index([entity_type, entity_id], map: "idx_edx_entity")
   @@index([exchange_type], map: "idx_edx_type")
+  @@index([due_ts], map: "idx_edx_pending", where: raw("((status)::text = 'DISPATCHED'::text)"))
   @@schema("edx")
 }
 
@@ -2569,7 +2566,7 @@ model employment_nominee_pool {
   relationship_with_landloser String?
   owner_id                    String?
   application                 application[]
-  project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_project_id_fkey")
+  project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
 
   @@unique([nominee_pan_hash, proj_cd], map: "uq_nominee_pool_pan_project")
@@ -2588,6 +2585,9 @@ model land_owner {
   owner_code        String?             @unique @db.VarChar(30)
   entry_by          String              @db.VarChar(64)
   entry_ts          BigInt              @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+  khatian_share     khatian_share[]
+  mutation          mutation[]
+  mutation_share    mutation_share[]
   paf_family        paf_family[]
   paf_family_member paf_family_member[]
 
@@ -2645,6 +2645,7 @@ model bank_account {
   updt_by              String? @db.VarChar(64)
   updt_ts              BigInt? @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
 
+  @@unique([pan_hash, account_number_mask], map: "uq_bank_account_pan_mask_active", where: raw("(is_active = true)"))
   @@index([is_active], map: "idx_bank_account_active")
   @@index([ifsc_code], map: "idx_bank_account_ifsc")
   @@index([pan_hash], map: "idx_bank_account_pan_hash")
@@ -2673,6 +2674,8 @@ model account {
 
   @@index([pan_hash], map: "idx_ca_pan")
   @@index([owner_id], map: "idx_citizen_account_owner_id")
+  @@index([owner_id], map: "idx_ca_owner", where: raw("(owner_id IS NOT NULL)"))
+  @@index([status], map: "idx_ca_status", where: raw("((status)::text = 'ACTIVE'::text)"))
   @@schema("citizen")
 }
 
@@ -2908,6 +2911,8 @@ model employment_nominee_pool_contribution {
   @@index([pool_id, status], map: "npc_pool_status_idx")
   @@index([share_reg_id, status], map: "npc_share_reg_status_idx")
   @@index([pool_id, status], map: "idx_pool_contrib_pool")
+  @@index([form_i_claim_id], map: "idx_pool_contrib_claim", where: raw("(form_i_claim_id IS NOT NULL)"))
+  @@index([share_reg_id], map: "idx_pool_contrib_share", where: raw("(share_reg_id IS NOT NULL)"))
   @@map("nominee_pool_contribution")
   @@schema("employment")
 }
@@ -2960,7 +2965,87 @@ model application {
   @@index([nominee_pan_hash], map: "idx_emp_app_pan")
   @@index([nominee_pool_id], map: "idx_emp_app_pool")
   @@index([project_id, state], map: "idx_emp_app_proj_state")
+  @@index([publication_expires_ts], map: "idx_emp_app_pub_sweep", where: raw("((state)::text = 'WEBSITE_PUBLICATION'::text)"))
   @@schema("employment")
+}
+
+model khatian {
+  khatian_id    String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  khatian_no    String          @db.VarChar(50)
+  plot_id       BigInt?
+  mouza_lgd     BigInt?
+  khatian_type  String?         @default("TENANCY") @db.VarChar(30)
+  total_area    Decimal         @default(0) @db.Decimal(12, 4)
+  mutation_no   String?         @db.VarChar(50)
+  entry_by      String          @default("system") @db.VarChar(64)
+  entry_ts      BigInt          @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_by       String?         @db.VarChar(64)
+  updt_ts       BigInt?
+  land_plot     land_plot?      @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
+  khatian_share khatian_share[]
+
+  @@schema("master")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model khatian_share {
+  share_id       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  khatian_id     String           @db.Uuid
+  owner_id       String           @db.Uuid
+  share_acres    Decimal          @default(0) @db.Decimal(12, 4)
+  status         String           @default("ACTIVE") @db.VarChar(20)
+  entry_by       String           @default("system") @db.VarChar(64)
+  entry_ts       BigInt           @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_by        String?          @db.VarChar(64)
+  updt_ts        BigInt?
+  khatian        khatian          @relation(fields: [khatian_id], references: [khatian_id], onDelete: Cascade, onUpdate: NoAction)
+  land_owner     land_owner       @relation(fields: [owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction)
+  mutation_share mutation_share[]
+
+  @@unique([khatian_id, owner_id], map: "uq_khatian_owner_active", where: raw("((status)::text = 'ACTIVE'::text)"))
+  @@schema("master")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model mutation {
+  mutation_id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id            String?          @db.Uuid
+  mutation_no            String           @db.VarChar(50)
+  mutation_date          DateTime         @default(dbgenerated("CURRENT_DATE")) @db.Date
+  mutation_type          String           @default("BULK") @db.VarChar(20)
+  ecl_owner_id           String?          @db.Uuid
+  total_area_mutated     Decimal          @default(0) @db.Decimal(12, 4)
+  mutation_mode          String?          @db.VarChar(20)
+  status                 String           @default("APPLIED") @db.VarChar(15)
+  remarks                String?
+  mutation_order_file_id String?
+  entry_by               String           @default("system") @db.VarChar(64)
+  entry_ts               BigInt           @default(dbgenerated("date_part('epoch'::text, now())"))
+  updt_by                String?          @db.VarChar(64)
+  updt_ts                BigInt?
+  land_owner             land_owner?      @relation(fields: [ecl_owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction)
+  acq_proposal           acq_proposal?    @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
+  mutation_share         mutation_share[]
+
+  @@schema("master")
+}
+
+model mutation_share {
+  mutation_share_id String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  mutation_id       String         @db.Uuid
+  khatian_share_id  String?        @db.Uuid
+  original_owner_id String?        @db.Uuid
+  mutated_acres     Decimal        @default(0) @db.Decimal(12, 4)
+  share_register_id String?
+  entry_by          String         @default("system") @db.VarChar(64)
+  entry_ts          BigInt         @default(dbgenerated("date_part('epoch'::text, now())"))
+  khatian_share     khatian_share? @relation(fields: [khatian_share_id], references: [share_id], onDelete: NoAction, onUpdate: NoAction)
+  mutation          mutation       @relation(fields: [mutation_id], references: [mutation_id], onDelete: Cascade, onUpdate: NoAction)
+  land_owner        land_owner?    @relation(fields: [original_owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([khatian_share_id], map: "idx_mutation_share_khatian")
+  @@index([mutation_id], map: "idx_mutation_share_mutation")
+  @@schema("master")
 }
 
 model employment_application_legacy {

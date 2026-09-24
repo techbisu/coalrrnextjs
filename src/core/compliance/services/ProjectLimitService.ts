@@ -45,7 +45,7 @@ export class ProjectLimitService {
             proposal_id: { not: proposal.id },
             overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
           },
-          acq_status: { not: 'CANCELLED' }
+          acq_status: { notIn: ['CANCELLED', 'DROPPED'] }
         },
         _sum: {
           to_be_acquired_area: true
@@ -70,24 +70,29 @@ export class ProjectLimitService {
         buildLandCategoryMap()
       ]);
 
-      const parsePositiveArea = (...vals: any[]): number => {
-        for (const v of vals) {
-          if (v !== null && v !== undefined) {
-            const n = parseFloat(v.toString());
-            if (!isNaN(n) && n > 0) return n;
-          }
-        }
-        return 0;
-      };
-
       let tenancyLand = 0, govtLand = 0, pattaLand = 0, forestLand = 0;
       (propDb?.plot_schedule || []).forEach(plot => {
-        const pArea = parsePositiveArea(plot.to_be_acquired_area, plot.total_ror_area);
+        // Exclude fully purchased (Annexure B) or dropped plots
+        if (plot.acq_status === 'DROPPED' || (plot as any).annexure_state === 'B') {
+          return;
+        }
+
+        const T = Number(plot.total_ror_area || 0);
+        const P = Number((plot as any).previously_purchased_area || 0);
+        const netArea = (plot.to_be_acquired_area !== null && plot.to_be_acquired_area !== undefined)
+          ? Number(plot.to_be_acquired_area)
+          : Math.max(0, T - P);
+
+        if (netArea <= 0) return;
+
         const ltList = plot.plot_schedule_land_type || [];
         if (ltList.length > 0) {
+          const totalLtArea = ltList.reduce((acc, lt) => acc + Number(lt.area_to_acquire || lt.area || 0), 0);
+          const ratio = (totalLtArea > 0 && totalLtArea !== netArea) ? (netArea / totalLtArea) : 1;
+
           ltList.forEach(lt => {
-            const areaToAcq = parsePositiveArea(lt.area_to_acquire, lt.area, pArea);
-            // Use landt_id to look up category from the dynamic landtype map
+            const rawArea = Number(lt.area_to_acquire || lt.area || 0);
+            const areaToAcq = rawArea * ratio;
             const category = landCategoryMap.get(Number(lt.landt_id)) || 'TENANCY';
 
             if (category === 'GOVT') govtLand += areaToAcq;
@@ -96,7 +101,7 @@ export class ProjectLimitService {
             else tenancyLand += areaToAcq;
           });
         } else {
-          tenancyLand += pArea;
+          tenancyLand += netArea;
         }
       });
 

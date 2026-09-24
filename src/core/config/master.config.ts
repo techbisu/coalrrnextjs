@@ -275,10 +275,14 @@ export const MASTER_REGISTRY: Record<string, MasterDataConfig> = {
       { key: 'projCd', label: 'Project Code', type: 'string', required: true },
       { key: 'projNm', label: 'Project Name', type: 'string', required: true },
       { key: 'eclProjCd', label: 'ECL Project Code', type: 'string' },
-      { key: 'isActive', label: 'Is Active', type: 'boolean' }
+      { key: 'isActive', label: 'Is Active', type: 'boolean' },
+      { key: 'lockedAt', label: 'Locked At', type: 'date' },
     ],
     labelFormat: (r) => [r.projNm, r.eclProjCd, r.projCd].filter(Boolean).join(' | '),
     searchKeys: ['projNm', 'eclProjCd', 'projCd'],
+  },
+  get 'projects'() {
+    return this['project']
   },
   'user_master': {
     title: 'User Master',

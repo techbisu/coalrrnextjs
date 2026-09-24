@@ -33,13 +33,13 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
               Server-Side Geofence Verification (PostGIS ST_Contains)
             </CardTitle>
             {possession?.geofence_valid ? (
-              <Badge variant="outline" className="border-emerald-500 text-emerald-700 bg-emerald-50 text-xs">
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs">
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-success" />
                 Valid Project Boundary
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-rose-500 text-rose-700 bg-rose-50 text-xs">
-                <XCircle className="mr-1 h-3.5 w-3.5 text-rose-600" />
+              <Badge variant="outline" className="border-destructive bg-destructive-soft text-destructive-soft-foreground text-xs">
+                <XCircle className="mr-1 h-3.5 w-3.5 text-destructive" />
                 Unverified / Outside Boundary
               </Badge>
             )}
@@ -62,7 +62,7 @@ export function PossessionEvidenceTab({ possession }: PossessionEvidenceTabProps
                     <Compass className="h-3.5 w-3.5 text-primary" />
                     Boundary Perimeter Map Visualizer (GIS Vector)
                   </span>
-                  <Badge variant="outline" className="text-[10px] font-mono">
+                  <Badge variant="outline" className="text-xs font-mono">
                     {gpsPoints.length} Waypoints Plotted
                   </Badge>
                 </div>

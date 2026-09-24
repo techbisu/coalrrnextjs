@@ -29,10 +29,10 @@ export default async function MasterDataLandingPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {Object.entries(MASTER_REGISTRY).map(([key, config]) => (
           <Link href={`/admin/master-data/${key}`} key={key}>
-            <div className="group rounded-xl border bg-card hover:border-amber-500/50 hover:bg-amber-50/50 transition-all cursor-pointer h-full">
+            <div className="group rounded-xl border bg-card hover:border-brand-ring/50 hover:bg-brand-soft/50 transition-all cursor-pointer h-full">
               <div className="p-5 flex flex-col space-y-1.5">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-amber-100 rounded-lg text-amber-700 group-hover:scale-110 transition-transform">
+                  <div className="p-2 bg-brand-soft rounded-lg text-brand-foreground-strong group-hover:scale-110 transition-transform">
                     <Database className="w-5 h-5" />
                   </div>
                   <div>

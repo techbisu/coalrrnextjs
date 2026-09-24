@@ -96,7 +96,7 @@ export function SignaturePad({
       <div className="flex items-center justify-between">
         <Label className="text-sm">
           {label}
-          {required && <span className="ml-1 text-rose-500">*</span>}
+          {required && <span className="ml-1 text-destructive">*</span>}
         </Label>
         <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={clear} disabled={!hasInk}>
           <Eraser className="h-3 w-3" /> Clear
@@ -120,10 +120,10 @@ export function SignaturePad({
         )}
       </div>
       {signedAt && (
-        <p className="text-[11px] text-emerald-600">✓ Signed at {signedAt}</p>
+        <p className="text-xs text-success">✓ Signed at {signedAt}</p>
       )}
       {required && !hasInk && (
-        <p className="flex items-center gap-1 text-[11px] text-rose-600">
+        <p className="flex items-center gap-1 text-xs text-destructive">
           <AlertCircle className="h-3 w-3" /> Signature required to proceed
         </p>
       )}

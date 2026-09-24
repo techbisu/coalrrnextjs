@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { BackButton } from '@/shared/components/ui/back-button'
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 
@@ -100,9 +101,12 @@ export function PaymentLedgerView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">{t('title')}</h2>
-        <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
+      <div className="flex items-start gap-2">
+        <BackButton iconOnly />
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">{t('title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
+        </div>
       </div>
 
       {/* ── Stats + Integrity + Add ────────────────────────── */}
@@ -110,7 +114,7 @@ export function PaymentLedgerView() {
         <SectionCard title={t('stats_title')} icon={Lock}>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-muted-foreground">{t('stat_total_entries')}</dt><dd className="font-semibold tabular-nums">{total}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">{t('stat_immutable')}</dt><dd className="font-semibold tabular-nums text-emerald-600">{chain?.verified_count ?? 0}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">{t('stat_immutable')}</dt><dd className="font-semibold tabular-nums text-success">{chain?.verified_count ?? 0}</dd></div>
             <div className="flex justify-between"><dt className="text-muted-foreground">{t('stat_disbursed')}</dt><dd className="font-semibold tabular-nums">{formatINR(String(totalDisbursed))}</dd></div>
           </dl>
         </SectionCard>
@@ -145,10 +149,10 @@ export function PaymentLedgerView() {
                     { key: 'plot_number', header: t('col_plot'), render: (r) => <span className="font-mono text-xs">{r.plot_number ?? '—'}</span> },
                     { key: 'amount_land', header: t('col_land'), align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{formatINR(r.amount_land)}</span> },
                     { key: 'amount_rnr', header: t('col_rnr'), align: 'right', render: (r) => <span className="tabular-nums">{formatINR(r.amount_rnr)}</span> },
-                    { key: 'total', header: t('col_total'), align: 'right', sortable: true, render: (r) => <span className="font-semibold tabular-nums text-emerald-700">{formatINR(String(Number(r.amount_land) + Number(r.amount_rnr)))}</span> },
+                    { key: 'total', header: t('col_total'), align: 'right', sortable: true, render: (r) => <span className="font-semibold tabular-nums text-success-soft-foreground">{formatINR(String(Number(r.amount_land) + Number(r.amount_rnr)))}</span> },
                     { key: 'paid_at', header: t('col_paid'), render: (r) => <span className="text-xs text-muted-foreground">{timeAgo(r.paid_at)}</span> },
                     { key: 'isImmutable', header: t('col_status'), align: 'center', render: (r) => r.isImmutable ? (
-                      <Badge className="gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-100"><Lock className="h-2.5 w-2.5" /> {t('sealed')}</Badge>
+                      <Badge className="gap-1 bg-success-soft text-success-soft-foreground hover:bg-success-soft"><Lock className="h-2.5 w-2.5" /> {t('sealed')}</Badge>
                     ) : (
                       <Badge variant="outline" className="text-xs">{t('pending')}</Badge>
                     ) },
@@ -198,14 +202,14 @@ export function PaymentLedgerView() {
               <HashRow label="row_hash (current)" value={selectedEntry.row_hash} color="emerald" />
               <HashRow label="previous_hash" value={selectedEntry.previous_hash} color="slate" />
               <div className="rounded-md border border-border/60 bg-muted/30 p-2.5">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('canonical_input')}</p>
-                <p className="mt-1 break-all font-mono text-[10px] text-muted-foreground">
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t('canonical_input')}</p>
+                <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                   {selectedEntry.plot_id}|{selectedEntry.amount_land}|{selectedEntry.amount_rnr}|{selectedEntry.payee_type}|{selectedEntry.payee_name}|{selectedEntry.rtgs_utr_reference ?? ''}|{selectedEntry.previous_hash ?? 'GENESIS'}
                 </p>
               </div>
               {selectedEntry.rtgs_utr_reference && (
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <ShieldCheck className="h-3 w-3 text-emerald-600" /> RTGS UTR: <span className="font-mono">{selectedEntry.rtgs_utr_reference}</span>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-3 w-3 text-success" /> RTGS UTR: <span className="font-mono">{selectedEntry.rtgs_utr_reference}</span>
                 </div>
               )}
             </div>
@@ -242,9 +246,9 @@ function ChainIntegrityCard({
 
   if (error) {
     return (
-      <Alert variant="destructive" className="border-red-200 bg-red-50 dark:bg-red-950/30">
-        <ShieldAlert className="h-4 w-4 text-red-600" />
-        <AlertDescription className="flex items-center justify-between text-red-800 dark:text-red-300">
+      <Alert variant="destructive" className="border-destructive200 bg-destructive-soft50 dark:bg-destructive-soft950/30">
+        <ShieldAlert className="h-4 w-4 text-destructive600" />
+        <AlertDescription className="flex items-center justify-between text-destructive800 dark:text-destructive-soft-foreground">
           <span>{t('chain_verify_error')}</span>
           <Button variant="ghost" size="sm" className="h-6 px-2" onClick={onRetry}>
             <RefreshCw className="h-3 w-3" />
@@ -257,9 +261,9 @@ function ChainIntegrityCard({
   if (chain?.valid) {
     return (
       <>
-        <Alert className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <AlertDescription className="text-emerald-800 dark:text-emerald-300">
+        <Alert className="border-success bg-success-soft dark:bg-success-soft/30">
+          <ShieldCheck className="h-4 w-4 text-success" />
+          <AlertDescription className="text-success-soft-foreground dark:text-success-soft-foreground">
             <strong>{t('chain_verified')}</strong> {t('chain_verified_detail', { count: chain.verified_count })}
           </AlertDescription>
         </Alert>
@@ -272,16 +276,16 @@ function ChainIntegrityCard({
 
   // Chain is broken
   return (
-    <Alert variant="destructive" className="border-red-200 bg-red-50 dark:bg-red-950/30">
-      <ShieldAlert className="h-4 w-4 text-red-600" />
-      <AlertDescription className="text-red-800 dark:text-red-300">
+    <Alert variant="destructive" className="border-destructive200 bg-destructive-soft50 dark:bg-destructive-soft950/30">
+      <ShieldAlert className="h-4 w-4 text-destructive600" />
+      <AlertDescription className="text-destructive800 dark:text-destructive-soft-foreground">
         <strong>{t('chain_broken')}</strong>{' '}
         {t('chain_broken_detail', {
           verified: chain?.verified_count ?? 0,
           total: chain?.total_entries ?? 0,
         })}
         {chain?.broken_at_entry_id && (
-          <span className="mt-1 block font-mono text-[10px]">
+          <span className="mt-1 block font-mono text-xs ">
             {t('chain_broken_at')}: {chain.broken_at_entry_id.slice(0, 8)}…
           </span>
         )}
@@ -297,19 +301,19 @@ function HashRow({ label, value, color }: { label: string; value: string | null;
   if (!value) {
     return (
       <div>
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
         <p className="mt-1 text-xs text-muted-foreground/60">{t('genesis_pending')}</p>
       </div>
     )
   }
   const colors = {
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300',
+    emerald: 'border-success bg-success-soft text-success-soft-foreground dark:bg-success-soft/30 dark:text-success-soft-foreground',
     slate: 'border-border bg-muted/30 text-muted-foreground',
   }
   return (
     <div className={`rounded-md border p-2.5 ${colors[color]}`}>
-      <p className="text-[10px] uppercase tracking-wide opacity-70">{label}</p>
-      <p className="mt-1 break-all font-mono text-[10px]">{value}</p>
+      <p className="text-xs uppercase tracking-wide opacity-70">{label}</p>
+      <p className="mt-1 break-all font-mono text-xs ">{value}</p>
     </div>
   )
 }
@@ -367,11 +371,11 @@ function AppendForm({ project, onDone }: { project: { id: string; name: string; 
         <Label className="text-xs">RTGS UTR</Label>
         <Input value={form.rtgs_utr_reference} onChange={(e) => setForm({ ...form, rtgs_utr_reference: e.target.value.toUpperCase() })} className="h-8 text-xs font-mono" placeholder="UTRXXXXXXXXXX" />
       </div>
-      <Button onClick={() => append.mutate()} disabled={append.isPending || !form.plot_id || !form.amount_land || !form.payee_name} className="w-full bg-emerald-600 hover:bg-emerald-700" size="sm">
+      <Button onClick={() => append.mutate()} disabled={append.isPending || !form.plot_id || !form.amount_land || !form.payee_name} className="w-full bg-brand hover:bg-brand/90" size="sm">
         {append.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
         {t('seal_append')}
       </Button>
-      <p className="flex items-center gap-1 text-[10px] text-amber-700">
+      <p className="flex items-center gap-1 text-xs text-brand-foreground-strong">
         <AlertCircle className="h-2.5 w-2.5" /> {t('once_sealed_note')}
       </p>
     </div>

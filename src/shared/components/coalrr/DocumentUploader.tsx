@@ -273,7 +273,7 @@ export function DocumentUploader({
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">{label || t('title', 'Upload Documents')}</span>
-        <Badge variant="outline" className="font-mono text-[10px]">{checklist_item_key}</Badge>
+        <Badge variant="outline" className="font-mono text-xs ">{checklist_item_key}</Badge>
       </div>
 
       <Dialog open={open} onOpenChange={(v) => {
@@ -339,7 +339,7 @@ export function DocumentUploader({
                           </div>
                           {pf.status === 'pending' && <span className="text-xs text-muted-foreground shrink-0">{t('pending', 'Pending')}</span>}
                           {pf.status === 'uploading' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
-                          {pf.status === 'success' && <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />}
+                          {pf.status === 'success' && <CheckCircle2 className="h-4 w-4 text-success500 shrink-0" />}
                           {pf.status === 'error' && (
                             <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleRemovePending(pf.id)}>
                               <X className="h-4 w-4" />
@@ -459,11 +459,11 @@ export function DocumentUploader({
               </div>
               <div className="flex items-center space-x-2 shrink-0">
                 {doc.virus_scan_status === 'clean' ? (
-                  <ShieldCheck className="h-4 w-4 text-green-500" />
+                  <ShieldCheck className="h-4 w-4 text-success500" />
                 ) : doc.virus_scan_status === 'scanning' ? (
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 ) : (
-                  <Badge variant="destructive" className="text-[10px]">{t('infected', 'Infected')}</Badge>
+                  <Badge variant="destructive" className="text-xs">{t('infected', 'Infected')}</Badge>
                 )}
                 {!disabled && (
                   <Button

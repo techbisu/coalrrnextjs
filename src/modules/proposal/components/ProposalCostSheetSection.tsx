@@ -20,7 +20,8 @@ import {
   Landmark,
   Users,
   ShieldAlert,
-  Info
+  Info,
+  Lock
 } from 'lucide-react'
 
 export interface ProposalCostSheetSectionProps {
@@ -187,7 +188,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
   if (isLoadingCost) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground space-y-3">
-        <RefreshCw className="h-6 w-6 animate-spin text-emerald-600" />
+        <RefreshCw className="h-6 w-6 animate-spin text-success" />
         <p className="text-sm font-medium">Loading Land Acquisition Cost Calculation Sheet...</p>
       </div>
     )
@@ -195,9 +196,9 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
 
   if (isErrorCost) {
     return (
-      <div className="p-6 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-950/30 dark:border-rose-800 text-xs">
+      <div className="p-6 rounded-lg bg-destructive-soft border border-destructive text-destructive-soft-foreground800 dark:bg-destructive-soft/30 dark:border-destructive text-xs">
         <div className="flex items-center gap-2 font-semibold">
-          <ShieldAlert className="h-4 w-4 text-rose-600" />
+          <ShieldAlert className="h-4 w-4 text-destructive" />
           <span>Error loading cost sheet</span>
         </div>
         <p className="mt-1 text-muted-foreground">Unable to fetch cost calculation data for proposal '{proposalId}'.</p>
@@ -208,12 +209,12 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
   return (
     <div className="space-y-6">
       {/* Header Card */}
-      <Card className="border-border/60 bg-gradient-to-r from-emerald-900/10 via-background to-background shadow-sm">
+      <Card className="border-border/60 bg-gradient-to-r from-success/10 via-background to-background shadow-sm">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="border-emerald-400 bg-emerald-50 text-emerald-800 text-xs px-2.5 py-0.5 dark:bg-emerald-950 dark:text-emerald-300">
+                <Badge variant="outline" className="border-success bg-success-soft text-success-soft-foreground text-xs px-2.5 py-0.5 dark:bg-success-soft dark:text-success-soft-foreground">
                   CIL / ECL Land SOP § 4
                 </Badge>
                 <Badge variant="secondary" className="text-xs font-mono">
@@ -221,7 +222,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                 </Badge>
               </div>
               <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground mt-1">
-                <Calculator className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <Calculator className="h-5 w-5 text-success dark:text-success" />
                 Land Acquisition Financial Cost Calculation Sheet
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
@@ -230,38 +231,54 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
             </div>
 
             <div className="flex items-center gap-2">
-              {!readOnly && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAutoCalculateNormative}
-                  className="text-xs gap-1.5 border-emerald-300 hover:bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:hover:bg-emerald-950/40 dark:text-emerald-300"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                  Auto-Calculate Normative
-                </Button>
-              )}
-              {!readOnly && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => saveMutation.mutate()}
-                  disabled={saveMutation.isPending}
-                  className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
-                >
-                  {saveMutation.isPending ? (
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  Save Cost Sheet
-                </Button>
+              {readOnly ? (
+                <Badge variant="outline" className="border-warning bg-warning-soft text-warning-soft-foreground text-xs px-2.5 py-1 flex items-center gap-1.5 font-semibold dark:bg-warning-soft/30 dark:border-warning">
+                  <Lock className="h-3.5 w-3.5" />
+                  Calculation sheet locked (Drafting only)
+                </Badge>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAutoCalculateNormative}
+                    className="text-xs gap-1.5 border-success hover:bg-success-soft text-success-soft-foreground dark:border-success dark:hover:bg-success-soft950/40 dark:text-success-soft-foreground"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-success" />
+                    Auto-Calculate Normative
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => saveMutation.mutate()}
+                    disabled={saveMutation.isPending}
+                    className="text-xs gap-1.5 bg-brand hover:bg-brand/90 text-white font-semibold shadow-sm"
+                  >
+                    {saveMutation.isPending ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" />
+                    )}
+                    Save Cost Sheet
+                  </Button>
+                </>
               )}
             </div>
           </div>
         </CardHeader>
       </Card>
+
+      {/* Locked Calculation Sheet Informative Banner */}
+      {readOnly && (
+        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-warning-soft border border-warning text-warning-soft-foreground text-xs dark:bg-warning-soft/30 dark:border-warning">
+          <Lock className="h-4 w-4 shrink-0 text-warning" />
+          <div>
+            <span className="font-semibold">Calculation Sheet Locked</span>
+            <span className="ml-1 text-muted-foreground">— Cost calculations can only be edited during the Drafting state. All financial figures are read-only.</span>
+          </div>
+        </div>
+      )}
 
       {/* Baseline Rates & Mouza Readout Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -269,7 +286,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
         <Card className="lg:col-span-2 border-border/60 shadow-sm">
           <CardHeader className="py-3 bg-muted/30 border-b">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Landmark className="h-4 w-4 text-emerald-600" />
+              <Landmark className="h-4 w-4 text-success" />
               1. Land Category Baseline Rates (₹ / Acre)
             </CardTitle>
           </CardHeader>
@@ -277,7 +294,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <Building2 className="h-3.5 w-3.5 text-success" />
                   Tenancy Rate (With Employment)
                 </Label>
                 <div className="relative">
@@ -291,12 +308,12 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_with_emp)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_with_emp)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                  <Building2 className="h-3.5 w-3.5 text-warning" />
                   Tenancy Rate (Monetary / No Emp)
                 </Label>
                 <div className="relative">
@@ -310,12 +327,12 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_no_emp)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_no_emp)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
-                  <Landmark className="h-3.5 w-3.5 text-teal-600" />
+                  <Landmark className="h-3.5 w-3.5 text-success-soft-foreground" />
                   Govt Land Rate (Transfer Fee)
                 </Label>
                 <div className="relative">
@@ -329,12 +346,12 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground font-mono">{formatLakhsCrores(form.rate_govt_land)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_govt_land)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
-                  <TreePine className="h-3.5 w-3.5 text-emerald-700" />
+                  <TreePine className="h-3.5 w-3.5 text-success-soft-foreground" />
                   Forest Land Rate (NPV & CA)
                 </Label>
                 <div className="relative">
@@ -348,7 +365,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground font-mono">{formatLakhsCrores(form.rate_forest_land)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_forest_land)} / Ac</span>
               </div>
             </div>
           </CardContent>
@@ -358,7 +375,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
         <Card className="border-border/60 shadow-sm bg-muted/20">
           <CardHeader className="py-3 bg-muted/30 border-b">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <FileCheck2 className="h-4 w-4 text-emerald-600" />
+              <FileCheck2 className="h-4 w-4 text-success" />
               Mouza Plot Schedule Summary
             </CardTitle>
           </CardHeader>
@@ -373,16 +390,16 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
             </div>
             <div className="flex justify-between items-center pb-1.5 border-b">
               <span className="text-muted-foreground">Net Acquired Acreage:</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+              <span className="font-bold text-success dark:text-success font-mono">
                 {abstractData?.grand_totals?.total_area_acres?.toFixed(4) || '0.0000'} Acres
               </span>
             </div>
 
             <div className="pt-1">
-              <span className="text-[11px] font-semibold text-muted-foreground block mb-1.5">Category Acreage Breakdown:</span>
+              <span className="text-xs font-semibold text-muted-foreground block mb-1.5">Category Acreage Breakdown:</span>
               <div className="space-y-1">
                 {Object.entries(abstractData?.grand_totals?.land_type_areas || {}).map(([cat, area]: any) => (
-                  <div key={cat} className="flex justify-between text-[11px] font-mono">
+                  <div key={cat} className="flex justify-between text-xs font-mono">
                     <span className="text-muted-foreground">{cat}:</span>
                     <span className="font-semibold">{Number(area).toFixed(4)} Ac</span>
                   </div>
@@ -397,7 +414,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
       <Card className="border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="py-3 bg-muted/40 border-b">
           <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <IndianRupee className="h-4 w-4 text-emerald-600" />
+            <IndianRupee className="h-4 w-4 text-success" />
             2. Detailed Financial Cost Calculation Sheet
           </CardTitle>
         </CardHeader>
@@ -405,7 +422,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-muted/60 text-muted-foreground border-b text-[11px] uppercase tracking-wider font-semibold">
+                <tr className="bg-muted/60 text-muted-foreground border-b text-xs uppercase tracking-wider font-semibold">
                   <th className="py-2.5 px-4">Sl No.</th>
                   <th className="py-2.5 px-4">Financial Cost Head / Line Item</th>
                   <th className="py-2.5 px-4">Normative / Estimation Basis</th>
@@ -419,14 +436,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">01</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                      <Landmark className="h-3.5 w-3.5 text-success" />
                       Land Acquisition Cost (total_land_cost_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Base land valuation across Rayati, Govt, and Forest categories.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Sum (Category Area × Rate per Acre)
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -438,7 +455,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-success dark:text-success">
                     {formatRupee(form.total_land_cost_est)}
                   </td>
                 </tr>
@@ -448,14 +465,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">02</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <FileCheck2 className="h-3.5 w-3.5 text-teal-600" />
+                      <FileCheck2 className="h-3.5 w-3.5 text-success-soft-foreground" />
                       Registration & Stamp Duty Cost (registration_cost_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       State Government stamp duty, deed registration & court fee provision.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Approx. 6% of base land acquisition cost
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -467,7 +484,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-teal-600 dark:text-teal-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-success-soft-foreground dark:text-success-soft-foreground">
                     {formatRupee(form.registration_cost_est)}
                   </td>
                 </tr>
@@ -477,14 +494,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">03</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                      <Building2 className="h-3.5 w-3.5 text-warning" />
                       Mutation Fee & Record Processing (mutation_cost_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Revenue record mutation, demarcation, & BL&LRO processing fee.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Approx. 1% of land cost or statutory per-plot mutation fee
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -496,7 +513,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-warning dark:text-warning">
                     {formatRupee(form.mutation_cost_est)}
                   </td>
                 </tr>
@@ -506,14 +523,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">04</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5 text-indigo-600" />
+                      <Users className="h-3.5 w-3.5 text-info-soft-foreground" />
                       R&R / Rehabilitation Package (total_rehab_cost_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Resettlement grant, shifting allowance, house structure provision, & PAF package.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Normative provision (₹ 2.00 Lakhs / Tenancy Acre)
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -525,7 +542,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
                     {formatRupee(form.total_rehab_cost_est)}
                   </td>
                 </tr>
@@ -535,14 +552,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">05</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5 text-violet-600" />
+                      <Users className="h-3.5 w-3.5 text-info-soft-foreground" />
                       Employment Package Financial Liability (total_employment_cost_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Financial reserve for direct employment nominees or monetary compensation in lieu.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Floor(Tenancy Ac / 2.00) × Package Rate
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -554,7 +571,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-violet-600 dark:text-violet-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
                     {formatRupee(form.total_employment_cost_est)}
                   </td>
                 </tr>
@@ -564,14 +581,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                   <td className="py-3 px-4 font-mono font-medium">06</td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                      <ShieldAlert className="h-3.5 w-3.5 text-destructive" />
                       Other Statutory Fees & Contingency (other_costs_est)
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Solatium premium, statutory interest, administrative charges to State Govt, & contingencies.
                     </p>
                   </td>
-                  <td className="py-3 px-4 text-[11px] text-muted-foreground font-mono">
+                  <td className="py-3 px-4 text-xs text-muted-foreground font-mono">
                     Approx. 10% of land acquisition cost
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -583,7 +600,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                       className="h-8 w-44 ml-auto text-right font-mono text-xs font-semibold"
                     />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
+                  <td className="py-3 px-4 text-right font-mono font-semibold text-destructive dark:text-destructive">
                     {formatRupee(form.other_costs_est)}
                   </td>
                 </tr>
@@ -594,14 +611,14 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
       </Card>
 
       {/* Prominent Grand Total Financial Summary Banner */}
-      <div className="rounded-xl border-2 border-emerald-500/80 bg-gradient-to-r from-emerald-950/90 via-emerald-900/80 to-emerald-950/90 p-5 text-emerald-50 shadow-md">
+      <div className="rounded-xl border-2 border-success/80 bg-gradient-to-r from-success/20 via-success/10 to-success/20 p-5 text-success-soft-foreground shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Badge className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400 font-bold text-xs">
+              <Badge className="bg-success-solid text-success-foreground hover:bg-success-solid/90 font-bold text-xs">
                 GRAND TOTAL ESTIMATION
               </Badge>
-              <span className="text-xs text-emerald-300/80 font-mono">
+              <span className="text-xs text-success-soft-foreground/80 font-mono">
                 Sum of Line Items 01 through 06
               </span>
             </div>
@@ -611,10 +628,10 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
           </div>
 
           <div className="text-right">
-            <p className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-300 drop-shadow-sm">
+            <p className="text-2xl sm:text-3xl font-extrabold font-mono text-success-soft-foreground drop-shadow-sm">
               {formatRupee(grandTotal)}
             </p>
-            <p className="text-xs text-emerald-200/80 font-semibold font-mono mt-0.5">
+            <p className="text-xs text-success-soft-foreground200/80 font-semibold font-mono mt-0.5">
               ({formatLakhsCrores(grandTotal)})
             </p>
           </div>

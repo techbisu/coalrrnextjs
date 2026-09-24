@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { SectionCard, StateBadge, DataTable } from '@/shared/components/coalrr'
 import type { Column } from '@/shared/components/coalrr'
@@ -33,6 +34,7 @@ export function WorkflowInboxView() {
   const t = useAppTranslation('workflow_inbox')
   const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: fetchDashboard })
   const { selectPayroll, setView } = useUiState()
+  const router = useRouter()
 
   const pendingReviews = data?.reviewTasks.filter((r) => r.status === 'pending') ?? []
   const completedReviews = data?.reviewTasks.filter((r) => r.status !== 'pending') ?? []
@@ -60,27 +62,27 @@ export function WorkflowInboxView() {
           {pendingReviews.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               <CheckCircle2 className="mx-auto mb-2 h-6 w-6 opacity-40" />
-              {t('empty_inbox')} 🎉
+              {t('empty_inbox')}
             </p>
           ) : (
             <ul className="space-y-2">
               {pendingReviews.map((r) => (
-                <li key={r.id} className="rounded-md border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-900 dark:bg-amber-950/20">
+                <li key={r.id} className="rounded-md border border-warning bg-warning-soft/50 p-3 dark:border-warning dark:bg-warning-soft/20">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Badge className="gap-1 bg-amber-100 text-amber-700 hover:bg-amber-100">
+                      <Badge className="gap-1 bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft">
                         <Clock className="h-2.5 w-2.5" /> {t(`role_labels.${r.role}`, r.role)}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{r.entity_type ?? r.reviewable_type}</span>
                     </div>
-                    <span className="text-[11px] text-muted-foreground">{timeAgo(r.entry_ts)}</span>
+                    <span className="text-xs text-muted-foreground">{timeAgo(r.entry_ts)}</span>
                   </div>
                   {((r.entity_type ?? r.reviewable_type) === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) && (
                     <Button
                       variant="link"
                       size="sm"
-                      className="mt-1 h-auto p-0 text-xs text-amber-700"
-                      onClick={() => { const targetId = r.entity_id ?? r.reviewable_id ?? ''; selectPayroll(targetId); setView('payroll-builder'); window.history.pushState(null, '', routes.payroll.details(targetId)); }}
+                      className="mt-1 h-auto p-0 text-xs text-brand-foreground-strong"
+                      onClick={() => { const targetId = r.entity_id ?? r.reviewable_id ?? ''; selectPayroll(targetId); setView('payroll-builder'); router.push(routes.payroll.list()); }}
                     >
                       {t('open_payroll')} <ArrowRight className="h-3 w-3" />
                     </Button>
@@ -101,7 +103,7 @@ export function WorkflowInboxView() {
               columns={[
                 { key: 'role', header: t('col_role'), render: (r) => <Badge variant="outline" className="text-xs">{t(`role_labels.${r.role}`, r.role)}</Badge> },
                 { key: 'status', header: t('col_decision'), render: (r) => r.status === 'approved' ? (
-                  <Badge className="gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-100"><CheckCircle2 className="h-2.5 w-2.5" /> {t('approved')}</Badge>
+                  <Badge className="gap-1 bg-success-soft text-success-soft-foreground hover:bg-success-soft"><CheckCircle2 className="h-2.5 w-2.5" /> {t('approved')}</Badge>
                 ) : (
                   <Badge variant="destructive" className="gap-1">{t('rejected')}</Badge>
                 ) },
@@ -125,10 +127,10 @@ export function WorkflowInboxView() {
           ) : (
             <ul className="space-y-2">
               {openGrievances.map((g) => (
-                <li key={g.id} className="rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900 dark:bg-rose-950/20">
+                <li key={g.id} className="rounded-md border border-destructive bg-destructive-soft/50 p-3 dark:border-destructive dark:bg-destructive-soft/20">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-medium text-rose-700 dark:text-rose-300">{g.grievance_code}</span>
-                    <Badge variant="outline" className={g.daysRemaining < 3 ? 'border-rose-300 bg-rose-100 text-rose-700' : 'border-amber-300 bg-amber-100 text-amber-700'}>
+                    <span className="font-mono text-xs font-medium text-destructive-soft-foreground dark:text-destructive-soft-foreground">{g.grievance_code}</span>
+                    <Badge variant="outline" className={g.daysRemaining < 3 ? 'border-destructive bg-destructive-soft text-destructive-soft-foreground' : 'border-warning bg-warning-soft text-warning-soft-foreground'}>
                       <Clock className="mr-1 h-2.5 w-2.5" /> {t('days_left', { days: g.daysRemaining })}
                     </Badge>
                   </div>
@@ -148,8 +150,8 @@ export function WorkflowInboxView() {
               {slaNotifications.map((n) => {
                 const days = Math.ceil((new Date(n.timestamp).getTime() + 21 * 86400000 - Date.now()) / 86400000)
                 return (
-                  <li key={n.id} className="flex items-start gap-2 rounded-md border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/20">
-                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                  <li key={n.id} className="flex items-start gap-2 rounded-md border border-info bg-info-soft/50 p-3 dark:border-info dark:bg-info-soft/20">
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-info-soft-foreground" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{n.title}</p>
                       <p className="text-xs text-muted-foreground">{n.message}</p>
@@ -176,7 +178,7 @@ export function WorkflowInboxView() {
           ] as Column<DashboardData['payrolls'][0]>[]}
           data={data?.payrolls ?? []}
           getRowId={(r) => r.id}
-          onRowClick={(r) => { selectPayroll(r.id); setView('payroll-builder'); window.history.pushState(null, '', routes.payroll.details(r.id)); }}
+          onRowClick={(r) => { selectPayroll(r.id); setView('payroll-builder'); router.push(routes.payroll.list()); }}
           pageSize={10}
         />
       </SectionCard>
@@ -191,10 +193,10 @@ function StatCard({ label, value, icon: Icon, color }: {
   color: 'amber' | 'emerald' | 'rose' | 'violet'
 }) {
   const colors = {
-    amber: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-    emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-    rose: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
-    violet: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+    amber: 'bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground',
+    emerald: 'bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground',
+    rose: 'bg-destructive-soft text-destructive-soft-foreground',
+    violet: 'bg-info-soft text-info-soft-foreground',
   }
   return (
     <div className="rounded-lg border border-border/60 bg-card p-4">

@@ -13,7 +13,7 @@ export default async function SettingsPage() {
 
   const result = await getSystemConfigsUseCase.execute()
   if (!result.isSuccess) {
-    return <div className="p-8 text-red-500">{t('errors.load_settings')}: {result.error}</div>
+    return <div className="p-8 text-destructive">{t('errors.load_settings')}: {result.error}</div>
   }
 
   return (

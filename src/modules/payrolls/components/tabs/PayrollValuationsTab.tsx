@@ -66,11 +66,11 @@ interface EntityFileRow {
 
 function CertificateStatusBadge({ uploads, fallbackLabel, t }: { uploads: EntityFileRow[]; fallbackLabel: string; t: (key: string, ...args: any[]) => string }) {
   if (uploads.length === 0) {
-    return <Badge variant="outline" className="text-[10px] text-muted-foreground">{fallbackLabel}</Badge>
+    return <Badge variant="outline" className="text-xs text-muted-foreground">{fallbackLabel}</Badge>
   }
   const latest = uploads.reduce((a, b) => (a.entry_ts > b.entry_ts ? a : b))
   return (
-    <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-300 gap-1">
+    <Badge variant="outline" className="text-xs bg-success-soft text-success-soft-foreground border-success gap-1">
       <CheckCircle2 className="h-3 w-3" />
       {t('val_uploaded', { count: uploads.length, date: new Date(latest.entry_ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) }, '{count} uploaded · {date}')}
     </Badge>
@@ -108,16 +108,16 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
   return (
     <div className="space-y-6">
       {/* Reconciliation Banner */}
-      <Card className={`border ${isReconciled ? 'border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-800' : 'border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 dark:border-amber-800'}`}>
+      <Card className={`border ${isReconciled ? 'border-success bg-success-soft/50 dark:bg-success-soft/20 dark:border-success' : 'border-warning bg-warning-soft/50 dark:bg-warning-soft/20 dark:border-warning'}`}>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {isReconciled ? (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success-soft dark:bg-success-soft900 text-success dark:text-success-soft-foreground">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
               ) : (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900 text-amber-600 dark:text-amber-300">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-warning-soft dark:bg-warning-soft text-warning dark:text-brand-soft-foreground">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
               )}
@@ -137,7 +137,7 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
 
             <div className="text-right">
               <span className="text-xs text-muted-foreground block font-mono">{t('val_delta', 'Reconciliation Delta:')}</span>
-              <span className={`font-mono text-base font-bold ${isReconciled ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+              <span className={`font-mono text-base font-bold ${isReconciled ? 'text-success-soft-foreground dark:text-success-soft-foreground' : 'text-warning-soft-foreground dark:text-warning-soft-foreground'}`}>
                 ₹{diff.toFixed(2)}
               </span>
             </div>
@@ -179,12 +179,12 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg border bg-card p-3 flex items-start gap-3">
-            <div className="p-2 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+            <div className="p-2 rounded-md bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
               <Scale className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-semibold">{t('val_cert_gazette', 'Competent Authority Circle Rate Gazette')}</span>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {t('val_cert_gazette_desc', 'Official Circle / Stamp Valuation notification issued by the District Collector.')}
               </p>
               <div className="mt-2 flex items-center justify-between">
@@ -198,12 +198,12 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
           </div>
 
           <div className="rounded-lg border bg-card p-3 flex items-start gap-3">
-            <div className="p-2 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <div className="p-2 rounded-md bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground">
               <Building className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-semibold">{t('val_cert_structure', 'PWD / State Structure Valuation Report')}</span>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {t('val_cert_structure_desc', 'Itemized assessment of houses, wells, tube-wells, borewells, and masonry.')}
               </p>
               <div className="mt-2 flex items-center justify-between">
@@ -217,12 +217,12 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
           </div>
 
           <div className="rounded-lg border bg-card p-3 flex items-start gap-3">
-            <div className="p-2 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <div className="p-2 rounded-md bg-success-soft text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground">
               <TreeDeciduous className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-semibold">{t('val_cert_crop', 'Forest & Horticulture Crop Valuation')}</span>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {t('val_cert_crop_desc', 'Valuation certificate for timber, fruit-bearing trees, and standing crops.')}
               </p>
               <div className="mt-2 flex items-center justify-between">
@@ -236,12 +236,12 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
           </div>
 
           <div className="rounded-lg border bg-card p-3 flex items-start gap-3">
-            <div className="p-2 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+            <div className="p-2 rounded-md bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
               <FileSignature className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <span className="text-xs font-semibold">{t('val_cert_joint', 'Surveyor & Land Officer Joint Statement')}</span>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {t('val_cert_joint_desc', 'Joint ground inspection statement confirming boundaries, possession, and tree count.')}
               </p>
               <div className="mt-2 flex items-center justify-between">

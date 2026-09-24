@@ -1,4 +1,4 @@
-import { document_template, document_template_field, document_template_signature } from '@prisma/client'
+import { document_template, document_template_field, document_template_signature } from '@/lib/generated/prisma/client'
 
 export type DocumentTemplateWithFields = document_template & {
   fields: document_template_field[]

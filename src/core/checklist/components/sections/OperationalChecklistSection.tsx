@@ -171,7 +171,7 @@ export function OperationalChecklistSection({
       <CardHeader className="border-b border-border/60 pb-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+            <div className="p-2 rounded-lg bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
               <FileText className="w-5 h-5" />
             </div>
             <div>

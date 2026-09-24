@@ -1,5 +1,6 @@
-﻿export interface IRole {
-  id: string
+export interface IRole {
+  role_id: string
+  id?: string
   name: string
   display_name: string | null
   description: string | null
@@ -10,7 +11,8 @@
 }
 
 export interface IPermission {
-  id: string
+  permission_id: string
+  id?: string
   name: string
   display_name: string | null
   description: string | null

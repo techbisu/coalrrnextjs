@@ -172,12 +172,12 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
           <div className="font-semibold text-foreground flex items-center gap-1.5">
             {r.landowner_name || t('unnamed_payee', 'Unnamed Payee')}
             {r.payee_pan_last4 && (
-              <Badge variant="secondary" className="font-mono text-[10px] px-1 py-0">
+              <Badge variant="secondary" className="font-mono text-xs px-1 py-0">
                 {t('pan_badge', { last4: r.payee_pan_last4 }, 'PAN: ••••{last4}')}
               </Badge>
             )}
           </div>
-          <span className="text-[11px] text-muted-foreground font-mono">
+          <span className="text-xs text-muted-foreground font-mono">
             {r.plot_reference || (r.plot_no ? t('plot_kh_ref', { plot: r.plot_no, khatian: r.khatian_no ?? '-' }, 'Plot {plot} (Kh {khatian})') : t('no_plot_ref', 'No plot ref'))}
           </span>
         </div>
@@ -213,7 +213,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
       header: t('col_solatium', 'Solatium'),
       align: 'right',
       render: (r) => (
-        <span className="tabular-nums font-mono text-xs text-violet-600 font-medium">
+        <span className="tabular-nums font-mono text-xs text-info-soft-foreground font-medium">
           {formatINR(r.solatium_amount)}
         </span>
       ),
@@ -223,7 +223,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
       header: t('col_escalation', 'Escalation'),
       align: 'right',
       render: (r) => (
-        <span className="tabular-nums font-mono text-xs text-amber-600 font-medium">
+        <span className="tabular-nums font-mono text-xs text-warning font-medium">
           {formatINR(r.escalation_amount)}
         </span>
       ),
@@ -234,7 +234,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
       align: 'right',
       sortable: true,
       render: (r) => (
-        <span className="tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400">
+        <span className="tabular-nums font-bold text-sm text-success-soft-foreground dark:text-success-soft-foreground">
           {formatINR(r.total_award)}
         </span>
       ),
@@ -292,7 +292,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 setPickerOpen(true)
                 setFieldErrors({})
               }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-xs h-8"
+              className="bg-brand hover:bg-brand/90 text-xs h-8"
             >
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               {t('payees_add_claim', 'Add Payee Claim')}
@@ -313,16 +313,16 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         />
 
         {lines.length > 0 && (
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-emerald-50/70 p-3 border border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900">
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-success-soft/70 p-3 border border-success dark:bg-success-soft/30 dark:border-success">
             <div>
-              <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300">
+              <span className="text-xs font-semibold text-success-soft-foreground900 dark:text-success-soft-foreground">
                 {t('payees_grand_total', 'Audited Batch Grand Total')}
               </span>
-              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400">
+              <p className="text-xs text-success-soft-foreground/80 dark:text-success">
                 {t('payees_grand_total_desc', 'Guaranteed zero double-compensation verified via Share Register (M28)')}
               </p>
             </div>
-            <span className="text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+            <span className="text-xl font-bold tabular-nums text-success-soft-foreground dark:text-success-soft-foreground">
               {formatINR(payroll.total_award)}
             </span>
           </div>
@@ -334,7 +334,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" />
+              <ShieldCheck className="h-5 w-5 text-success" />
               {t('inspect_title', 'Statutory Calculation Audit')}
             </DialogTitle>
             <DialogDescription>
@@ -354,7 +354,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 </div>
                 <div className="flex justify-between font-medium">
                   <span>{t('inspect_total_award', 'Total Award:')}</span>
-                  <span className="font-mono font-bold text-emerald-600 text-sm">
+                  <span className="font-mono font-bold text-success text-sm">
                     {formatINR(inspectLine.total_award)}
                   </span>
                 </div>
@@ -363,19 +363,19 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
               {/* Financial Component Breakdown Grid */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded border bg-card p-2">
-                  <span className="text-muted-foreground block text-[11px]">Land Base Value:</span>
+                  <span className="text-muted-foreground block text-xs ">Land Base Value:</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(inspectLine.land_value)}</span>
                 </div>
                 <div className="rounded border bg-card p-2">
-                  <span className="text-muted-foreground block text-[11px]">Asset Valuation:</span>
+                  <span className="text-muted-foreground block text-xs ">Asset Valuation:</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(inspectLine.asset_value)}</span>
                 </div>
                 <div className="rounded border bg-card p-2">
-                  <span className="text-muted-foreground block text-[11px]">Solatium Component:</span>
+                  <span className="text-muted-foreground block text-xs ">Solatium Component:</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(inspectLine.solatium_amount)}</span>
                 </div>
                 <div className="rounded border bg-card p-2">
-                  <span className="text-muted-foreground block text-[11px]">Escalation Interest:</span>
+                  <span className="text-muted-foreground block text-xs ">Escalation Interest:</span>
                   <span className="font-mono font-bold text-foreground">{formatINR(inspectLine.escalation_amount)}</span>
                 </div>
               </div>
@@ -472,7 +472,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5 text-emerald-600" />
+              <Plus className="h-5 w-5 text-success" />
               {t('picker_title', 'Add Payee Claim to Batch')}
             </DialogTitle>
             <DialogDescription>
@@ -507,22 +507,22 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                       s.already_in_payroll
                         ? 'opacity-50 cursor-not-allowed border-border/50 bg-muted/20' // disabled affordance: unselectable already-awarded share
                         : selectedShare?.share_reg_id === s.share_reg_id
-                        ? 'cursor-pointer border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30'
+                        ? 'cursor-pointer border-success bg-success-soft/60 dark:bg-success-soft/30'
                         : 'cursor-pointer border-border hover:bg-muted/30'
                     }`}
                   >
                     <div>
                       <span className="font-semibold text-foreground">{s.owner_name}</span>
-                      <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                      <span className="ml-2 font-mono text-xs text-muted-foreground">
                         Plot: {s.plot_no} ({s.share_acres} ac)
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-xs">
                         {s.payee_type || 'OWNER'}
                       </Badge>
                       {s.already_in_payroll && (
-                        <Badge variant="destructive" className="text-[10px]">
+                        <Badge variant="destructive" className="text-xs">
                           {t('picker_already_added', 'Already Added')}
                         </Badge>
                       )}
@@ -569,9 +569,9 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.owner_id ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.owner_id ? (
-                <p className="text-[11px] font-medium text-destructive">{t('err_owner_ref', 'Owner reference is required (register ID or owner code)')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_owner_ref', 'Owner reference is required (register ID or owner code)')}</p>
               ) : (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {selectedShare?.owner_id
                     ? t('from_share_register', 'From Share Register')
                     : payroll.proposal_id
@@ -595,9 +595,9 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.payee_pan_last4 ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.payee_pan_last4 ? (
-                <p className="text-[11px] font-medium text-destructive">{t('err_pan', { count: PAN_LAST4_LENGTH }, 'PAN last-4 must be exactly {count} digits')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_pan', { count: PAN_LAST4_LENGTH }, 'PAN last-4 must be exactly {count} digits')}</p>
               ) : (
-                <p className="text-[10px] text-muted-foreground">{selectedShare?.pan_last4 ? t('from_share_register', 'From Share Register') : t('pan_hint', 'Optional — auto-filled from the Share Register when a share is selected')}</p>
+                <p className="text-xs text-muted-foreground">{selectedShare?.pan_last4 ? t('from_share_register', 'From Share Register') : t('pan_hint', 'Optional — auto-filled from the Share Register when a share is selected')}</p>
               )}
             </div>
             <div className="space-y-1">
@@ -614,7 +614,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.base_market_value ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.base_market_value && (
-                <p className="text-[11px] font-medium text-destructive">{t('err_base_land', 'Base land value must be a non-negative number')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_base_land', 'Base land value must be a non-negative number')}</p>
               )}
             </div>
             <div className="space-y-1">
@@ -631,7 +631,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.asset_value ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.asset_value && (
-                <p className="text-[11px] font-medium text-destructive">{t('err_asset', 'Asset value must be a non-negative number')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_asset', 'Asset value must be a non-negative number')}</p>
               )}
             </div>
             <div className="space-y-1">
@@ -650,7 +650,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.own_share_acres ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.own_share_acres && (
-                <p className="text-[11px] font-medium text-destructive">{t('err_share_acres', 'Share acres must be a positive number')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_share_acres', 'Share acres must be a positive number')}</p>
               )}
             </div>
             <div className="space-y-1">
@@ -669,9 +669,9 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
                 className={`h-8 text-xs font-mono ${fieldErrors.years_since_notification ? 'border-destructive focus-visible:ring-destructive' : ''}`}
               />
               {fieldErrors.years_since_notification ? (
-                <p className="text-[11px] font-medium text-destructive">{t('err_years', 'Years must be a whole number (0 or more)')}</p>
+                <p className="text-xs font-medium text-destructive">{t('err_years', 'Years must be a whole number (0 or more)')}</p>
               ) : (
-                <p className="text-[10px] text-muted-foreground">{t('years_hint', 'Whole statutory years — escalation is 12% p.a. on the land base')}</p>
+                <p className="text-xs text-muted-foreground">{t('years_hint', 'Whole statutory years — escalation is 12% p.a. on the land base')}</p>
               )}
             </div>
           </div>
@@ -682,7 +682,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
             </Button>
             <Button
               size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700"
+              className="bg-brand hover:bg-brand/90"
               disabled={
                 !customForm.landowner_name ||
                 !customForm.plot_reference ||

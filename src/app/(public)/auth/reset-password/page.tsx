@@ -68,7 +68,7 @@ function ResetPasswordForm() {
   if (success) {
     return (
       <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center space-y-3 py-4">
-        <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+        <CheckCircle2 className="w-12 h-12 text-success mx-auto" />
         <h3 className="text-lg font-medium text-foreground">{t('reset.password_reset_success')}</h3>
         <p className="text-sm text-muted-foreground">{t('reset.password_reset_success_desc')}</p>
         <p className="text-xs text-muted-foreground animate-pulse">{t('reset.redirecting')}</p>
@@ -115,7 +115,7 @@ function ResetPasswordForm() {
         </div>
       </div>
 
-      <Button type="submit" disabled={loading || !password || !confirmPassword} className="w-full bg-emerald-600 hover:bg-emerald-700 mt-6">
+      <Button type="submit" disabled={loading || !password || !confirmPassword} className="w-full bg-brand hover:bg-brand/90 mt-6">
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />} {t('reset.update_password')}
       </Button>
     </form>
@@ -124,7 +124,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-amber-50/30 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-brand-soft/30 p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl overflow-hidden shrink-0">

@@ -67,7 +67,17 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   plugins: { boundaries },
   settings: {
     "boundaries/elements": [
-      { type: "shared", pattern: "src/shared/**/*" },
+      // App-level view compositions live under shared/ for path-alias convenience,
+      // but they orchestrate modules + core by design (Clean Architecture: views
+      // are the composition root of each screen). Declared FIRST with stopMatching:
+      // true and a bare ** (no /* suffix): the matcher resolves elements level by
+      // level from the root, so "src/shared/**/*" would otherwise claim these files
+      // at the "src/shared/components" level before "views" is ever reached.
+      { type: "view", pattern: "src/shared/components/coalrr/views/**", stopMatching: true },
+      // Layout shells are the app chrome (nav, topbar): they wire auth guards
+      // and module navigation by design, same composition-root role as views.
+      { type: "layout", pattern: "src/shared/components/layout/**", stopMatching: true },
+      { type: "shared", pattern: "src/shared/**/*" },,
       { type: "core", pattern: "src/core/**/*" },
       { type: "module", pattern: "src/modules/*/**/*", capture: ["moduleName"] }
     ]
@@ -82,6 +92,19 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
             from: ["shared"],
             disallow: ["module", "core"],
             message: "Shared components/hooks cannot import from business modules or core layer."
+          },
+          {
+            // Views are the composition root of each screen: they orchestrate
+            // modules (M1-M10 components) and core providers by design.
+            from: ["view"],
+            allow: ["shared", "core", "module", "view"],
+            message: "Views may compose shared, core and module elements only."
+          },
+          {
+            // Layout shells compose the app chrome: auth guards + navigation.
+            from: ["layout"],
+            allow: ["shared", "core", "module", "layout"],
+            message: "Layout shells may compose shared, core and module elements only."
           },
           {
             from: ["module"],
@@ -105,7 +128,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   ],
   rules: { "no-restricted-syntax": "off" },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "src/lib/generated/**"]
 }];
 
 export default eslintConfig;

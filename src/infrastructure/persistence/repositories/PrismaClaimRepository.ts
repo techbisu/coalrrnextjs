@@ -1,10 +1,10 @@
-import { UserScopeService } from "@/core/authorization/services/UserScopeService";
 import { db } from '@/lib/db'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 
 export class PrismaClaimRepository implements IClaimRepository {
-  async findAll(): Promise<any[]> {
+  async findAll(where?: Record<string, unknown>): Promise<any[]> {
     return db.form_i_claim.findMany({
+      where,
       include: { nominee_pool_contribution: true },
       orderBy: { entry_ts: 'desc' },
     })

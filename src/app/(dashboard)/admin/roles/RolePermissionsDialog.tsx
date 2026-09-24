@@ -160,7 +160,7 @@ export function RolePermissionsDialog({
                       className={cn(!allChecked && someChecked && 'opacity-60')}
                     />
                     <span className="text-sm font-semibold capitalize">{module}</span>
-                    <Badge variant="secondary" className="ml-auto text-[10px] h-5">
+                    <Badge variant="secondary" className="ml-auto text-xs h-5">
                       {perms.filter(p => selected.has(p.id)).length}/{perms.length}
                     </Badge>
                   </div>

@@ -1,6 +1,7 @@
 import { authService } from '@/infrastructure/di/Container'
 import { getCurrentUser } from '@/lib/auth'
 import { unauthorized, forbidden } from '@/app/api/_lib'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 /**
  * Route protection middleware for API route handlers and Server Actions.
@@ -51,14 +52,9 @@ export async function authorizeModuleApi(moduleCode: string, action: string = 'v
     return { error: unauthorized() }
   }
 
-  // Super admin override
-  if (
-    user.permissions?.includes('*') ||
-    user.roles?.some(r => {
-      const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-      return rl.includes('admin') || rl.includes('super')
-    })
-  ) {
+  // Privilege override = holding the wildcard permission (exact — never a
+  // role-name heuristic; see docs/authorization.md).
+  if (isPrivileged(user)) {
     return { user }
   }
 

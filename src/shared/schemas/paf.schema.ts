@@ -365,3 +365,31 @@ export const ReturnPafSchema = z.object({
 export const LockPafSchema = z.object({
   comments: z.string().max(500).optional(),
 })
+
+// ============================================================
+// LIST PAF FAMILIES QUERY
+// ============================================================
+
+export const ListPafFamiliesQuerySchema = z.preprocess((arg: any) => {
+  if (arg && typeof arg === 'object') {
+    const rawProposal = arg.proposal_id ?? arg.proposalId
+    const proposal_id =
+      rawProposal && rawProposal !== 'undefined' && rawProposal !== 'null' && String(rawProposal).trim() !== ''
+        ? String(rawProposal).trim()
+        : undefined
+    const rawPageSize = arg.page_size ?? arg.pageSize
+    return {
+      ...arg,
+      proposal_id,
+      page: arg.page,
+      page_size: rawPageSize,
+    }
+  }
+  return arg
+}, z.object({
+  proposal_id: z.string().uuid({ message: 'validation.invalid_uuid' }).optional(),
+  page: z.coerce.number().int().positive().default(1),
+  page_size: z.coerce.number().int().positive().max(100).default(25),
+}))
+
+export type ListPafFamiliesQueryInput = z.infer<typeof ListPafFamiliesQuerySchema>

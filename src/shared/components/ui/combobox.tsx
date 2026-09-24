@@ -76,12 +76,16 @@ export function Combobox({
     onSearch?.(q)
   }
 
-  React.useEffect(() => {
-    if (!open) {
+  // Reset search when the popover closes — handled in the open-change event
+  // (not an effect) so state updates stay in user-event scope and onSearch
+  // is not spuriously invoked on mount.
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (!next) {
       setSearchQuery("")
       onSearch?.("")
     }
-  }, [open, onSearch])
+  }
 
   // ── Client-side filter (when no onSearch delegate) ───────────────────────
   const filteredOptions = React.useMemo(() => {
@@ -146,7 +150,7 @@ export function Combobox({
             <Badge
               key={o.value}
               variant="secondary"
-              className="max-w-[140px] truncate text-[11px] font-normal h-5 px-1.5 rounded-md"
+              className="max-w-[140px] truncate text-xs font-normal h-5 px-1.5 rounded-md"
             >
               {o.label}
             </Badge>
@@ -154,7 +158,7 @@ export function Combobox({
           {overflow > 0 && (
             <Badge
               variant="outline"
-              className="text-[11px] font-medium h-5 px-1.5 rounded-md shrink-0"
+              className="text-xs font-medium h-5 px-1.5 rounded-md shrink-0"
             >
               +{overflow}
             </Badge>
@@ -170,7 +174,7 @@ export function Combobox({
   }, [hasValue, isMulti, selectedOptions, maxBadges, placeholder])
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={true}>
+    <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
       <PopoverTrigger asChild>
         <Button
           ref={triggerRef}
@@ -240,8 +244,8 @@ export function Combobox({
       </PopoverTrigger>
 
       <PopoverContent
-        className="p-0 shadow-lg border"
-        style={{ width: "var(--radix-popover-trigger-width)", minWidth: "220px" }}
+        className="p-0 shadow-lg border w-auto min-w-(--radix-popover-trigger-width)"
+        style={{ width: "max(240px, var(--radix-popover-trigger-width))" , maxWidth: "min(420px, calc(100vw - 2rem))" }}
         align="start"
         sideOffset={4}
       >
@@ -267,7 +271,7 @@ export function Combobox({
 
           {/* Option count hint */}
           {filteredOptions.length > 0 && (
-            <div className="px-3 py-1.5 text-[10px] text-muted-foreground border-b bg-muted/30">
+            <div className="px-3 py-1.5 text-xs text-muted-foreground border-b bg-muted/30">
               {filteredOptions.length} option{filteredOptions.length !== 1 ? "s" : ""}
               {searchQuery && ` matching "${searchQuery}"`}
             </div>
@@ -293,7 +297,7 @@ export function Combobox({
                 <CommandGroup
                   key={group}
                   heading={group !== "__default__" ? group : undefined}
-                  className="[&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground/70 [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2"
+                  className="[&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground/70 [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2"
                 >
                   {groupOpts.map((option) => {
                     const isSelected = selectedValues.includes(String(option.value))
@@ -328,15 +332,15 @@ export function Combobox({
                         <span className="flex-1 min-w-0">
                           {parts.length > 1 ? (
                             <span className="flex flex-col gap-0.5">
-                              <span className="text-sm font-medium leading-tight truncate">
+                              <span className="text-sm font-medium leading-tight break-words whitespace-normal">
                                 {parts[0]}
                               </span>
-                              <span className="text-[11px] text-muted-foreground truncate">
+                              <span className="text-xs text-muted-foreground break-words whitespace-normal">
                                 {parts.slice(1).join(" · ")}
                               </span>
                             </span>
                           ) : (
-                            <span className="text-sm truncate">{option.label}</span>
+                            <span className="text-sm break-words whitespace-normal">{option.label}</span>
                           )}
                         </span>
                       </CommandItem>
@@ -349,12 +353,12 @@ export function Combobox({
           {/* Multi-select footer */}
           {isMulti && hasValue && (
             <div className="border-t px-3 py-2 flex items-center justify-between bg-muted/30">
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {selectedValues.length} selected
               </span>
               <button
                 onClick={handleClear}
-                className="text-[11px] text-destructive hover:underline font-medium transition-colors"
+                className="text-xs text-destructive hover:underline font-medium transition-colors"
               >
                 Clear all
               </button>

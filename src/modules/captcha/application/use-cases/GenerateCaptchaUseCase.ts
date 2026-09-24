@@ -4,7 +4,7 @@ import { ICaptchaConfigRepository } from '../../domain/repositories/ICaptchaConf
 import { ICaptchaAuditRepository } from '../../domain/repositories/ICaptchaAuditRepository';
 import { ICaptchaProvider, MathProvider } from '@/lib/captcha/providers/MathProvider';
 import { Container } from '@/infrastructure/di/Container';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/lib/generated/prisma/client';
 
 export class GenerateCaptchaUseCase {
   constructor(

@@ -157,7 +157,7 @@ export function ForwardDialog({
                       onClick={() => setSelectedUserId(r.userId)}
                       className={`flex items-center justify-between p-2.5 rounded-md cursor-pointer text-xs transition-colors ${
                         selectedUserId === r.userId
-                          ? 'bg-emerald-50 border border-emerald-300 dark:bg-emerald-950 dark:border-emerald-700 font-medium'
+                          ? 'bg-success-soft border border-success dark:bg-success-soft dark:border-success font-medium'
                           : 'hover:bg-muted border border-transparent'
                       }`}
                     >
@@ -165,18 +165,18 @@ export function ForwardDialog({
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-foreground">{r.name}</span>
                           {r.isAdjacentRecipient && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200 rounded">
+                            <span className="px-1.5 py-0.5 text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground rounded">
                               Adjacent Officer
                             </span>
                           )}
                         </div>
-                        <div className="text-muted-foreground text-[11px]">
+                        <div className="text-muted-foreground text-xs ">
                           {r.designation ?? r.role}
                           {locationText ? <span className="text-foreground/75 font-medium ml-1">({locationText})</span> : null}
                         </div>
                       </div>
                       {selectedUserId === r.userId && (
-                        <UserCheck className="w-4 h-4 text-emerald-600 shrink-0 ml-2" />
+                        <UserCheck className="w-4 h-4 text-success shrink-0 ml-2" />
                       )}
                     </div>
                   )

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 

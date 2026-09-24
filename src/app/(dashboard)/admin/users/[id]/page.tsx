@@ -23,15 +23,15 @@ export default async function AdminUserProfilePage({ params }: { params: Promise
 
   // Load full profile data server-side
   const fullUser = await db.user.findUnique({
-    where: { id: numericId },
+    where: { user_id: numericId },
     select: {
-      id: true, name: true, email: true, mobile: true,
+      user_id: true, name: true, email: true, mobile: true,
       designation: true,
       entry_ts: true,
       tenant: true,
       auth_session: {
         where: { expires_at: { gt: new Date() } },
-        select: { id: true }
+        select: { auth_session_id: true }
       }
     }
   })
@@ -49,14 +49,14 @@ export default async function AdminUserProfilePage({ params }: { params: Promise
 
   const assignedRoles = await db.model_has_role.findMany({
     where: { model_id: id, model_type: 'user' },
-    include: { role: { select: { id: true, name: true, display_name: true } } }
+    include: { role: { select: { role_id: true, name: true, display_name: true } } }
   })
 
   return (
     <ProfileView
-      initialUser={{ ...fullUser, id: fullUser.id.toString(), isOnline: fullUser.auth_session && fullUser.auth_session.length > 0, tenant_name: fullUser.tenant?.tenantName || null } as any}
+      initialUser={{ ...fullUser, id: fullUser.user_id.toString(), isOnline: fullUser.auth_session && fullUser.auth_session.length > 0, tenant_name: fullUser.tenant?.tenantName || null } as any}
       scope={activeScope ? { ...activeScope, user_id: activeScope.user_id.toString() } as any : null}
-      roles={assignedRoles.map(r => r.role)}
+      roles={assignedRoles.map(r => ({ ...r.role, id: r.role.role_id }))}
       readOnly={true}
     />
   )

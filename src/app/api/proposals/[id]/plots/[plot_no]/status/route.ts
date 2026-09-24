@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export async function PATCH(
   request: NextRequest,
@@ -11,10 +12,38 @@ export async function PATCH(
 
   try {
     const { id, plot_no } = await params
+
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: id },
+      select: { overall_status: true }
+    });
+    if (!proposal) {
+      return NextResponse.json({ error: `Proposal '${id}' not found` }, { status: 404 });
+    }
+
+    const flag = await db.entity_flag.findUnique({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: id,
+          flag_code: 'plots_locked',
+        }
+      }
+    }).catch(() => null);
+
+    const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
+    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    if (!isDrafting) {
+      return NextResponse.json(
+        { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },
+        { status: 409 }
+      );
+    }
+
     const body = await request.json()
     const { acq_status } = body
 
-    if (!acq_status || !['PROPOSED', 'PURCHASED', 'PARTIALLY_PURCHASED'].includes(acq_status)) {
+    if (!acq_status || !['PROPOSED', 'PURCHASED', 'PARTIALLY_PURCHASED', 'DROPPED'].includes(acq_status)) {
       return NextResponse.json({ error: 'Invalid acq_status' }, { status: 400 })
     }
 
@@ -42,7 +71,7 @@ export async function PATCH(
 
     const dataToUpdate: any = { acq_status }
     if (total_poss_area !== undefined) dataToUpdate.total_poss_area = Number(total_poss_area)
-    if (to_be_acquired_area !== undefined) dataToUpdate.to_be_acquired_area = Number(to_be_acquired_area)
+    // A3: Net-area edits rejected here; to_be_acquired_area is strictly derived from P vs T
     if (remarks !== undefined) dataToUpdate.remarks = remarks
 
     const updated = await db.plot_schedule.update({
