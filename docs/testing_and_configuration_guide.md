@@ -32,28 +32,32 @@ Every module configured in the Process Platform follows 3 declarative configurat
 
 ## Part 2: Step-by-Step Multi-Role UI Testing Walkthrough
 
-### 1. User Roles in Land Acquisition Workflow
+### 1. Hierarchy Tier Permissions vs User Roles in Land Acquisition Workflow
 
-| Role Code | User Role | Primary Responsibilities & UI View |
+> [!IMPORTANT]
+> **Hierarchy Tier Permissions vs User Roles**:
+> In COALRR, `tier.unit_office`, `tier.area_office`, `tier.hq_office`, and `tier.board` are **hierarchy tier permissions** granted via transitive closure (`unit ⊂ area ⊂ hq ⊂ board`), controlling organizational visibility and geographic scoping.
+> They are distinct from **statutory user roles** (`'Land Clerk'`, `'Surveyor'`, `'Area Land Officer'`, etc.) which hold functional action permissions.
+
+| Canonical Role Name | Hierarchy Tier Permission | Primary Responsibilities & UI View |
 |---|---|---|
-| `unit_office` | Unit Office / Colliery Surveyor | Drafts proposal, attaches plots, satisfies CL-1 checklist, submits for verification. |
-| `area_office` | Area Land Officer / Area GM | Reviews plot limits against project baseline (`LimitCheckPanel`), approves/returns proposal. |
-| `gm_planning` | HQ GM Planning | Conducts parallel technical vetting (part of `HqParallelVetting` stage). |
-| `gm_finance` | HQ GM Finance | Conducts parallel financial/budget clearance. |
-| `gm_safety` | HQ GM Safety | Conducts parallel safety clearance. |
-| `hod_legal` | HQ HOD Legal | Conducts parallel legal scrutiny and Form-VII/XXII document verification. |
-| `gm_lre` | GM Land & Estate | Consolidates parallel clearances, issues docket, completes final publication approval. |
+| `'Land Clerk'` / `'Surveyor'` | `tier.unit_office` | Drafts proposal, attaches plots, satisfies CL-1 checklist, submits for verification. |
+| `'Area Land Officer'` / `'Area General Manager'` | `tier.area_office` | Reviews plot limits against project baseline (`LimitCheckPanel`), Form-VII reconciliation, approves/returns proposal. |
+| `'GM Planning'` | `tier.hq_office` | Conducts parallel technical vetting (part of `HqParallelVetting` stage). |
+| `'GM Finance'` | `tier.hq_office` | Conducts parallel financial/budget clearance (Form-XXIII). |
+| `'GM Safety'` | `tier.hq_office` | Conducts parallel mine safety clearance. |
+| `'GM LRE'` | `tier.hq_office` | Consolidates parallel clearances, issues docket, completes final publication recommendation. |
 
 ---
 
 ### 2. Multi-Role Testing Scenario (Step-by-Step)
 
-#### Step 1: Login as `Unit Office` (`unit_office`)
+#### Step 1: Login as Unit Officer (e.g. `'Land Clerk'` or `'Surveyor'`, with `tier.unit_office`)
 1. Open application at `http://localhost:3000/proposals`.
 2. Click **Create New Proposal** (or open an existing draft proposal).
 3. **Inspect `<ProcessActionCenter />`**:
    - Current stage: **`Drafting`**.
-   - Active Role Scope: `unit_office`.
+   - Active Tier Scope: `tier.unit_office`.
    - Action Required: *Complete Compliance Checklist (Mandatory Pending)*.
 4. **Complete Checklist**:
    - Switch to **Compliance Checklist** tab.
@@ -66,7 +70,7 @@ Every module configured in the Process Platform follows 3 declarative configurat
 
 ---
 
-#### Step 2: Switch Role to `Area Office` (`area_office`)
+#### Step 2: Switch Role to Area Officer (e.g. `'Area Land Officer'`, with `tier.area_office`)
 1. Open the proposal detail view as an **Area Land Officer**.
 2. **Inspect `<ProcessActionCenter />`**:
    - Current stage: **`AreaVetting`**.
@@ -79,15 +83,14 @@ Every module configured in the Process Platform follows 3 declarative configurat
 
 ---
 
-#### Step 3: Test HQ Parallel Vetting (`gm_planning`, `gm_finance`, `gm_safety`, `hod_legal`)
+#### Step 3: Test HQ Parallel Vetting (`'GM Planning'`, `'GM Finance'`, `'GM Safety'`)
 1. Open proposal as **GM Planning** $\rightarrow$ Click **Recommend Approval**.
 2. Notice in `<UnifiedWorkflowTimeline />` under **Parallel Review Branches Status**:
    - `GM Planning: Recommended` (Green)
    - `GM Finance: Awaiting` (Yellow)
    - `GM Safety: Awaiting` (Yellow)
-   - `HOD Legal: Awaiting` (Yellow)
-3. Open as **GM Finance**, **GM Safety**, and **HOD Legal** $\rightarrow$ Recommend Approval for each.
-4. Once all 4 branches complete, the workflow engine automatically advances the stage to **`GmLreReview`**.
+3. Open as **GM Finance** and **GM Safety** $\rightarrow$ Recommend Approval for each branch.
+4. Once all 3 branches complete, the workflow engine automatically advances the stage to **`GmLreReview`**.
 
 ---
 

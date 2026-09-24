@@ -1,0 +1,255 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { NextRequest } from 'next/server'
+import { middleware, config } from '@/middleware'
+import { edgeRateLimiter } from '@/infrastructure/security/EdgeRateLimiter'
+import { authConfig } from '@/core/config/auth.config'
+
+function createRequest(
+  url: string,
+  options?: {
+    headers?: Record<string, string>
+    cookies?: Record<string, string>
+    method?: string
+  }
+): NextRequest {
+  const reqUrl = new URL(url)
+  const reqHeaders = new Headers(options?.headers || {})
+  
+  if (!reqHeaders.has('host')) {
+    reqHeaders.set('host', reqUrl.host || 'localhost:3000')
+  }
+
+  const req = new NextRequest(reqUrl, {
+    method: options?.method || 'GET',
+    headers: reqHeaders,
+  })
+
+  if (options?.cookies) {
+    for (const [name, val] of Object.entries(options.cookies)) {
+      req.cookies.set(name, val)
+    }
+  }
+
+  return req
+}
+
+describe('Next.js Edge Middleware (src/middleware.ts)', () => {
+  beforeEach(() => {
+    edgeRateLimiter.reset()
+  })
+
+  describe('1. Security Headers', () => {
+    it('applies all mandatory enterprise security headers to responses', () => {
+      const req = createRequest('http://localhost:3000/dashboard')
+      const res = middleware(req)
+
+      expect(res.status).toBe(200)
+
+      // Content-Security-Policy
+      const csp = res.headers.get('Content-Security-Policy')
+      expect(csp).toBeDefined()
+      expect(csp).toContain("default-src 'self'")
+      expect(csp).toContain("base-uri 'self'")
+      expect(csp).toContain("object-src 'none'")
+      expect(csp).toContain("frame-ancestors 'none'")
+      expect(csp).toContain("script-src 'self' 'unsafe-eval' 'unsafe-inline'")
+      expect(csp).toContain("style-src 'self' 'unsafe-inline'")
+      expect(csp).toContain("img-src 'self' data: blob:")
+      expect(csp).toContain("font-src 'self' data:")
+      expect(csp).toContain("connect-src 'self'")
+
+      // Standard framing and sniffing protection
+      expect(res.headers.get('X-Frame-Options')).toBe('DENY')
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+      expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
+      expect(res.headers.get('Permissions-Policy')).toBe(
+        'camera=(), microphone=(), geolocation=(self)'
+      )
+
+      // HSTS
+      const hsts = res.headers.get('Strict-Transport-Security')
+      expect(hsts).toBeDefined()
+      expect(hsts).toContain('max-age=31536000')
+      expect(hsts).toContain('includeSubDomains')
+
+      // Fingerprinting headers stripped
+      expect(res.headers.get('X-Powered-By')).toBeNull()
+      expect(res.headers.get('Server')).toBeNull()
+    })
+  })
+
+  describe('2. Host Header Validation', () => {
+    it('accepts legitimate configured hostnames (e.g. localhost:3000)', () => {
+      const req = createRequest('http://localhost:3000/api/health', {
+        headers: { host: 'localhost:3000' },
+      })
+      const res = middleware(req)
+      expect(res.status).toBe(200)
+    })
+
+    it('accepts 127.0.0.1 host', () => {
+      const req = createRequest('http://127.0.0.1:3000/api/health', {
+        headers: { host: '127.0.0.1:3000' },
+      })
+      const res = middleware(req)
+      expect(res.status).toBe(200)
+    })
+
+    it('rejects spoofed or unrecognised Host header with 400 Bad Request', async () => {
+      const req = createRequest('http://localhost:3000/api/health', {
+        headers: { host: 'attacker-controlled-site.com' },
+      })
+      const res = middleware(req)
+      expect(res.status).toBe(400)
+      const text = await res.text()
+      expect(text).toContain('Invalid Host header')
+    })
+  })
+
+  describe('3. Edge Rate Limiting', () => {
+    it('allows requests within threshold and blocks with 429 when breached on auth route', async () => {
+      const ip = '192.168.1.50'
+      const authUrl = 'http://localhost:3000/api/auth/login'
+
+      // Auth limit is 5 requests per window
+      for (let i = 0; i < 5; i++) {
+        const req = createRequest(authUrl, {
+          method: 'POST',
+          headers: { 'x-forwarded-for': ip },
+        })
+        const res = middleware(req)
+        expect(res.status).toBe(200)
+      }
+
+      // 6th request breaches the limit
+      const blockedReq = createRequest(authUrl, {
+        method: 'POST',
+        headers: { 'x-forwarded-for': ip },
+      })
+      const blockedRes = middleware(blockedReq)
+
+      expect(blockedRes.status).toBe(429)
+      expect(blockedRes.headers.get('Retry-After')).toBeDefined()
+      expect(blockedRes.headers.get('X-RateLimit-Remaining')).toBe('0')
+
+      const body = await blockedRes.json()
+      expect(body.error).toBe('Too Many Requests')
+      expect(body.message).toContain('Rate limit exceeded')
+    })
+
+    it('isolates rate-limiting by client IP', () => {
+      const ip1 = '10.0.0.1'
+      const ip2 = '10.0.0.2'
+      const authUrl = 'http://localhost:3000/api/auth/verify-otp'
+
+      // Exhaust limit for IP 1
+      for (let i = 0; i < 5; i++) {
+        middleware(createRequest(authUrl, { headers: { 'x-forwarded-for': ip1 } }))
+      }
+
+      // IP 1 blocked
+      const blockedRes = middleware(
+        createRequest(authUrl, { headers: { 'x-forwarded-for': ip1 } })
+      )
+      expect(blockedRes.status).toBe(429)
+
+      // IP 2 still allowed
+      const allowedRes = middleware(
+        createRequest(authUrl, { headers: { 'x-forwarded-for': ip2 } })
+      )
+      expect(allowedRes.status).toBe(200)
+    })
+  })
+
+  describe('4. Session Inactivity Tracking', () => {
+    it('passes through active session and sets updated timestamp cookie', () => {
+      const req = createRequest('http://localhost:3000/dashboard', {
+        cookies: {
+          [authConfig.cookies.session]: 'valid-session-uuid',
+          [authConfig.cookies.sessionTimestamp]: Date.now().toString(),
+        },
+      })
+
+      const res = middleware(req)
+      expect(res.status).toBe(200)
+      const setCookie = res.headers.get('set-cookie')
+      expect(setCookie).toContain(authConfig.cookies.sessionTimestamp)
+    })
+
+    it('returns 401 and deletes session cookies for expired API requests', async () => {
+      // 31 minutes ago (enterprise timeout is 30 mins)
+      const expiredTimestamp = Date.now() - 31 * 60 * 1000
+
+      const req = createRequest('http://localhost:3000/api/proposals', {
+        cookies: {
+          [authConfig.cookies.session]: 'expired-session-uuid',
+          [authConfig.cookies.sessionTimestamp]: expiredTimestamp.toString(),
+        },
+      })
+
+      const res = middleware(req)
+      expect(res.status).toBe(401)
+
+      const body = await res.json()
+      expect(body.error).toBe('Unauthorized')
+      expect(body.message).toContain('Session expired due to inactivity')
+
+      // Assert cookies are deleted
+      const cookiesHeader = res.headers.get('set-cookie') || ''
+      expect(cookiesHeader).toContain(authConfig.cookies.session)
+      expect(cookiesHeader).toContain('Max-Age=0')
+    })
+
+    it('redirects to login with expired query param and deletes cookies for expired page requests', () => {
+      const expiredTimestamp = Date.now() - 35 * 60 * 1000
+
+      const req = createRequest('http://localhost:3000/proposals/manage', {
+        cookies: {
+          [authConfig.cookies.session]: 'expired-session-uuid',
+          [authConfig.cookies.sessionTimestamp]: expiredTimestamp.toString(),
+        },
+      })
+
+      const res = middleware(req)
+      expect(res.status).toBe(307) // NextResponse.redirect default
+      expect(res.headers.get('location')).toContain('/auth/login?expired=1')
+
+      const cookiesHeader = res.headers.get('set-cookie') || ''
+      expect(cookiesHeader).toContain(authConfig.cookies.session)
+      expect(cookiesHeader).toContain('Max-Age=0')
+    })
+  })
+
+  describe('5. Route Matcher & Static Asset Bypass', () => {
+    it('bypasses static files matching extensions directly', () => {
+      const staticFiles = [
+        'http://localhost:3000/assets/logo.svg',
+        'http://localhost:3000/images/banner.png',
+        'http://localhost:3000/favicon.ico',
+        'http://localhost:3000/_next/static/chunks/app.js',
+        'http://localhost:3000/_next/image?url=test.png',
+      ]
+
+      for (const url of staticFiles) {
+        // Even if spoofed host, static assets bypass early
+        const req = createRequest(url, { headers: { host: 'malicious-host.com' } })
+        const res = middleware(req)
+        expect(res.status).toBe(200)
+      }
+    })
+
+    it('verifies matcher pattern excludes static patterns', () => {
+      const matcherRegex = new RegExp(`^${config.matcher[0]}$`)
+      expect(matcherRegex.test('/_next/static/css/main.css')).toBe(false)
+      expect(matcherRegex.test('/_next/image')).toBe(false)
+      expect(matcherRegex.test('/favicon.ico')).toBe(false)
+      expect(matcherRegex.test('/logo.svg')).toBe(false)
+      expect(matcherRegex.test('/image.png')).toBe(false)
+
+      // Application paths should match
+      expect(matcherRegex.test('/dashboard')).toBe(true)
+      expect(matcherRegex.test('/api/proposals')).toBe(true)
+      expect(matcherRegex.test('/api/auth/login')).toBe(true)
+    })
+  })
+})

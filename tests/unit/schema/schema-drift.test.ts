@@ -112,12 +112,8 @@ describe('schema-drift static invariants (docs/schema-sync-audit.md §3)', () =>
     expect(bad).toEqual([])
   })
 
-  it('legacy-residue tables: exactly the 3 employment models stay (rnr/form_d models deleted 16:11, K2)', () => {
-    // 2026-09-23 15:25: employment x3 models deleted (tables persist). 16:11: the
-    // rnr/form_d x3 models were deleted too - cross-checked against the M51-successor
-    // drop plan. This test fails if any of the 3 returns OR if all 6 vanish without
-    // the tables being dropped (doc + table drops must land together).
+  it('legacy-residue tables: exactly 0 legacy models remain after drop', () => {
     const present = models.filter((m) => /_legacy$/.test(m.table)).map((m) => m.name).sort()
-    expect(present).toEqual(['employment_application_legacy', 'nominee_pool_contribution_legacy', 'nominee_pool_legacy'])
+    expect(present).toEqual([])
   })
 })

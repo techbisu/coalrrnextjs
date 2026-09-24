@@ -1,3 +1,9 @@
+> [!WARNING]
+> **DEPRECATED & ARCHIVED (September 2026)**
+> This document contains historical prototypes, pre-M51 legacy database schemas (e.g., dropped `*_legacy` tables and compatibility views), and outdated instructions.
+> **Do not use as an active architectural or operational reference.**
+> Refer to canonical documentation in `docs/` and `prisma/schema.prisma`.
+
 # COALRR Phase II - Comprehensive Database Analysis
 
 This document outlines the complete structure of the `disputedb` database, describing the schema, tables, columns, and relationships across all modules (Acquisition, Compensation, Employment, R&R, and Public).

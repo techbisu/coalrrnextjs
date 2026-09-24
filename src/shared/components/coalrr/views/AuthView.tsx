@@ -105,9 +105,8 @@ export function AuthView() {
         setCitizenStep(2)
         toast.success('Mobile verified! Proceed with PAN & DOB')
       } else {
-        await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
         toast.success('Welcome back!')
-        setView('form-i-wizard')
+        window.location.href = '/citizen'
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Invalid OTP')
@@ -170,27 +169,25 @@ export function AuthView() {
     }
     setLoading(true)
     try {
-      const r = await fetch('/api/auth/register', {
+      const r = await fetch('/api/citizen/auth/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          mobile: citMobile,
+          sessionId: citSessionId,
+          otp: citOtp,
           pan_number: citPan,
           dob: citDob,
-          name: citLegalName.trim(),
+          full_name: citLegalName.trim(),
           father_husband_name: citFatherHusband.trim() || undefined,
           gender: citGender || undefined,
-          otp: citOtp,
-          sessionId: citSessionId,
           consent_text: 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
         }),
       })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Registration failed')
 
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       toast.success(data.message || 'Registration successful!')
-      setView('form-i-wizard')
+      window.location.href = '/citizen'
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Registration failed')
     } finally {
@@ -236,7 +233,8 @@ export function AuthView() {
         await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
         toast.success(data.message); setView('form-i-wizard')
       } else {
-        const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ portal: 'public', mobile: pubForm.mobile }) })
+        // Citizen login (public portal, mode='login') — use citizen auth endpoint
+        const r = await fetch('/api/citizen/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: pubForm.mobile }) })
         const data = await r.json()
         if (!r.ok) throw new Error(data.error)
 
@@ -244,7 +242,7 @@ export function AuthView() {
         setExpiresIn(600)
         setResendCooldown(30)
         setAuthStep('otp')
-        toast.success(data.message, data.devOtp ? { description: `[DEV ONLY] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+        toast.success(data.message || 'OTP sent', data.devOtp ? { description: `[DEV ONLY] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Authentication failed')
@@ -255,13 +253,22 @@ export function AuthView() {
     if (!sessionId) return
     setLoading(true)
     try {
-      const r = await fetch('/api/auth/verify-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, otp: otpValue }) })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error)
-
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
-      toast.success(data.message)
-      setView(portal === 'ecl' ? 'dashboard' : 'form-i-wizard')
+      if (portal === 'public') {
+        // Citizen OTP — use citizen verify endpoint, set cookie on response, hard-navigate
+        const r = await fetch('/api/citizen/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, otp: otpValue }) })
+        const data = await r.json()
+        if (!r.ok) throw new Error(data.error)
+        toast.success('Welcome!')
+        window.location.href = '/citizen'
+      } else {
+        // Enterprise ECL OTP
+        const r = await fetch('/api/auth/verify-otp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, otp: otpValue }) })
+        const data = await r.json()
+        if (!r.ok) throw new Error(data.error)
+        await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+        toast.success(data.message)
+        setView('dashboard')
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'OTP Verification failed')
     } finally { setLoading(false) }

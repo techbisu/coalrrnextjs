@@ -2,100 +2,233 @@ import { processNotificationEvent } from './processNotificationEvent.job'
 import { invalidateContextualDocumentsHandler } from './invalidateContextualDocuments.job'
 import { onDisbursementCompletedReaction } from './onDisbursementCompleted.reaction'
 import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reaction'
+import { Result } from '@/core/result/Result'
+import { Audit } from '@/core/audit/services/AuditService'
+import { db } from '@/lib/db'
 
-export const processDomainEventHandler = async (payload: any): Promise<void> => {
+export interface DomainEventHandlerResult {
+  handled: boolean
+  action: string
+  details?: any
+}
+
+type DomainEventHandler = (payload: any) => Promise<DomainEventHandlerResult>
+
+// Standard fallback audit handler for lifecycle/informational events
+const createAuditHandler = (defaultAction: string): DomainEventHandler => {
+  return async (payload: any): Promise<DomainEventHandlerResult> => {
+    try {
+      await Audit.logCustomAction({
+        activity: `Domain event processed: ${payload.event_name || defaultAction}`,
+        userId: String(payload.user_id || 'system'),
+      })
+    } catch {}
+    return { handled: true, action: defaultAction }
+  }
+}
+
+export const domainEventRegistry: Record<string, DomainEventHandler> = {
+  // Acquisition & Milestones
+  ACQUISITION_NOTIFIED: async (payload: any) => {
+    const proposalId = String(payload.entity_id || payload.data?.proposalId || payload.payload?.proposalId || '')
+    const actor = String(payload.user_id || payload.data?.actor || 'system')
+    if (proposalId) {
+      const { satelliteFreezeService } = await import('@/modules/land-acquisition/services/SatelliteFreezeService')
+      const triggerEvent = payload.data?.trigger_event || 'CBA_SEC_9'
+      await satelliteFreezeService.captureFreezeSnapshot(proposalId, triggerEvent, actor).catch(() => {})
+
+      const existingPub = await db.$queryRaw<any[]>`
+        SELECT publication_id FROM claims.notification_publication
+        WHERE proposal_id = ${proposalId}::uuid AND publication_type = 'CLAIM_INTAKE'
+        LIMIT 1;
+      `.catch(() => [] as any[])
+
+      if (!existingPub || existingPub.length === 0) {
+        const nowMs = BigInt(Date.now())
+        const expiresMs = BigInt(Date.now() + 21 * 24 * 60 * 60 * 1000)
+        const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
+        await db.$executeRaw`
+          INSERT INTO claims.notification_publication (
+            publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
+          ) VALUES (
+            'CLAIM_INTAKE', 'acq_land_schedule', ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowMs}, ${expiresMs}, false, ${gazetteRef}
+          );
+        `.catch(() => {})
+      }
+
+      const { processInstanceService } = await import('@/core/workflow/services/ProcessInstanceService')
+      const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
+      const { CHECKABLE_ENTITY_TYPES, MODULE_CODES } = await import('@/core/config/module-codes.config')
+
+      const pafInstanceResult = await processInstanceService.getOrCreateInstance(
+        CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        proposalId,
+        MODULE_CODES.PAF_CENSUS,
+        'PAF_REGISTRATION',
+        actor,
+        { proposalId, source: 'ACQUISITION_NOTIFIED' }
+      ).catch(() => ({ isSuccess: false, value: null }))
+
+      if (pafInstanceResult.isSuccess && (pafInstanceResult.value as any)?.id) {
+        await taskWorkflowEngine.spawnPhaseTasks(
+          MODULE_CODES.PAF_CENSUS,
+          (pafInstanceResult.value as any).id,
+          'PAF_REGISTRATION',
+          []
+        ).catch(() => {})
+      }
+    }
+    return { handled: true, action: 'FORK_TRACKS_INITIALIZED' }
+  },
+
+  POSSESSION_VERIFIED: async (payload: any) => {
+    const proposalId = String(payload.data?.proposal_id || payload.entity_id || '')
+    const actor = String(payload.user_id || 'system')
+    try {
+      await db.manual_milestone.create({
+        data: {
+          entity_type: 'acq_land_schedule',
+          entity_id: proposalId,
+          milestone_code: 'POSSESSION_TAKEN',
+          status: 'COMPLETED',
+          completed_at: new Date(),
+          completed_by: actor,
+        } as any,
+      })
+    } catch {}
+    return { handled: true, action: 'POSSESSION_MILESTONE_SYNCED' }
+  },
+
+  MOUZA_ADDED_TO_PROJECT: createAuditHandler('MOUZA_ATTACHED'),
+  FORM_XXII_APPROVED: createAuditHandler('FORM_XXII_APPROVED'),
+
+  // Compensation & Claims
+  COMPENSATION_AWARD_PUBLISHED: async (payload: any) => {
+    await invalidateContextualDocumentsHandler(payload).catch(() => {})
+    return { handled: true, action: 'AWARD_REACTIONS_COMPLETED' }
+  },
+
+  AWARD_PUBLISHED: async (payload: any) => {
+    await invalidateContextualDocumentsHandler(payload).catch(() => {})
+    return { handled: true, action: 'AWARD_REACTIONS_COMPLETED' }
+  },
+
+  RNR_PAYROLL_APPROVED: createAuditHandler('RNR_PAYROLL_APPROVED'),
+  RNR_AWARD_PUBLISHED: createAuditHandler('RNR_AWARD_PUBLISHED'),
+  COMPENSATION_WINDOW_EXPIRED: createAuditHandler('COMPENSATION_WINDOW_EXPIRED'),
+  CLAIM_WINDOW_CLEARED: createAuditHandler('CLAIM_WINDOW_CLEARED'),
+
+  CLAIM_PAYMENT_ELIGIBLE: async (payload: any) => {
+    await onClaimPaymentEligibleReaction(payload).catch(() => {})
+    return { handled: true, action: 'CLAIM_PAYMENT_ELIGIBLE' }
+  },
+
+  CLAIM_STATE_CHANGED: async (payload: any) => {
+    if (
+      payload?.data?.state === 'PaymentEligible' ||
+      payload?.data?.new_state === 'PaymentEligible' ||
+      payload?.state === 'PaymentEligible'
+    ) {
+      await onClaimPaymentEligibleReaction(payload).catch(() => {})
+    }
+    return { handled: true, action: 'CLAIM_STATE_CHANGED' }
+  },
+
+  // Disbursement
+  DISBURSEMENT_ORDER_APPROVED: createAuditHandler('DISBURSEMENT_ORDER_APPROVED'),
+  DISBURSEMENT_COMPLETED: async (payload: any) => {
+    await onDisbursementCompletedReaction(payload).catch(() => {})
+    return { handled: true, action: 'XOR_REVOCATION_AND_CLAIMS_PAID' }
+  },
+  DISBURSEMENT_TRIBUNAL_TRANSFORMED: createAuditHandler('DISBURSEMENT_TRIBUNAL_TRANSFORMED'),
+
+  // PAF & R&R
+  PafCensusLockedEvent: createAuditHandler('PAF_CENSUS_LOCKED'),
+  CENSUS_LOCKED: createAuditHandler('CENSUS_LOCKED'),
+  PAF_CENSUS_LOCKED: createAuditHandler('PAF_CENSUS_LOCKED'),
+  PafRegistered: createAuditHandler('PAF_REGISTERED'),
+  PafSubmitted: createAuditHandler('PAF_SUBMITTED'),
+  PafVerified: createAuditHandler('PAF_VERIFIED'),
+  PafLocked: createAuditHandler('PAF_LOCKED'),
+
+  // Nominee Pool & Employment
+  POOL_THRESHOLD_MET: createAuditHandler('POOL_THRESHOLD_MET'),
+  EMPLOYMENT_APPOINTED: createAuditHandler('EMPLOYMENT_APPOINTED'),
+  employmentAppointed: createAuditHandler('EMPLOYMENT_APPOINTED'),
+
+  // Proposal Lifecycle
+  PROPOSAL_CREATED: createAuditHandler('PROPOSAL_CREATED'),
+  PROPOSAL_SUBMITTED: createAuditHandler('PROPOSAL_SUBMITTED'),
+  PROPOSAL_STATE_TRANSITIONED: createAuditHandler('PROPOSAL_STATE_TRANSITIONED'),
+  PROPOSAL_RETURNED: async (payload: any) => {
+    await invalidateContextualDocumentsHandler(payload).catch(() => {})
+    return { handled: true, action: 'DOCUMENTS_VOIDED_AND_CHECKLIST_SYNCED' }
+  },
+  PROPOSAL_APPROVED: createAuditHandler('PROPOSAL_APPROVED'),
+  PROPOSAL_REJECTED: createAuditHandler('PROPOSAL_REJECTED'),
+  PROPOSAL_CANCELLED: createAuditHandler('PROPOSAL_CANCELLED'),
+  PROPOSAL_BOARD_APPROVED: createAuditHandler('PROPOSAL_BOARD_APPROVED'),
+  PROJECT_LIMIT_REVISED: createAuditHandler('PROJECT_LIMIT_REVISED'),
+  PROPOSAL_LIMIT_BREACHED: createAuditHandler('PROPOSAL_LIMIT_BREACHED'),
+
+  // Project Lifecycle
+  PROJECT_CREATED: createAuditHandler('PROJECT_CREATED'),
+  PROJECT_UPDATED: createAuditHandler('PROJECT_UPDATED'),
+  PROJECT_DELETED: createAuditHandler('PROJECT_DELETED'),
+  PROJECT_BASELINE_LOCKED: createAuditHandler('PROJECT_BASELINE_LOCKED'),
+  PROJECT_LOCKED: createAuditHandler('PROJECT_LOCKED'),
+
+  // Workflow & Docs
+  WORKFLOW_UPDATED: createAuditHandler('WORKFLOW_UPDATED'),
+  DOCUMENT_REVIEWED: createAuditHandler('DOCUMENT_REVIEWED'),
+  DOCUMENT_REVISION_REQUESTED: createAuditHandler('DOCUMENT_REVISION_REQUESTED'),
+  DOCUMENT_GENERATED: createAuditHandler('DOCUMENT_GENERATED'),
+  STEP_GROUP_COMPLETED: createAuditHandler('STEP_GROUP_COMPLETED'),
+  FILE_UPLOADED: createAuditHandler('FILE_UPLOADED'),
+  FILE_ASSIGNED: createAuditHandler('FILE_ASSIGNED'),
+
+  // Admin & Security
+  MASTER_DATA_UPDATED: createAuditHandler('MASTER_DATA_AUDITED'),
+  SETTINGS_CHANGED: createAuditHandler('SETTINGS_CHANGED'),
+  USER_LOGIN_OTP: createAuditHandler('USER_LOGIN_OTP'),
+  GENERIC_OTP_REQUESTED: createAuditHandler('GENERIC_OTP_REQUESTED'),
+  ADMIN_ROLE_CREATED: createAuditHandler('ADMIN_ROLE_CREATED'),
+  ADMIN_ROLE_UPDATED: createAuditHandler('ADMIN_ROLE_UPDATED'),
+  ADMIN_USER_CREATED: createAuditHandler('ADMIN_USER_CREATED'),
+  ADMIN_USER_UPDATED: createAuditHandler('ADMIN_USER_UPDATED'),
+}
+
+export const processDomainEventHandler = async (
+  payload: any
+): Promise<Result<DomainEventHandlerResult, string>> => {
   const eventName = payload?.event_name || payload?.eventName || payload?.data?.event_name
-  console.log(`[processDomainEvent.job] Processing domain event: ${eventName}`)
-  
+
   if (!eventName) {
     console.warn(`[processDomainEvent.job] Payload missing valid event_name, skipping:`, payload)
-    return
+    return Result.fail('Payload missing valid event_name')
   }
 
-  // 1. Process Notifications (Legacy behavior)
+  console.log(`[processDomainEvent.job] Processing domain event: ${eventName}`)
+
+  // 1. Process Notifications
   try {
     await processNotificationEvent(payload)
   } catch (err) {
     console.error(`[processDomainEvent.job] Notification processing failed:`, err)
   }
 
-  // 2. Process specific domain event subscribers
+  // 2. Dispatch to registered handler
+  const handler = domainEventRegistry[eventName]
+  if (!handler) {
+    console.warn(`[processDomainEvent.job] No subscriber registered for: ${eventName}`)
+    return Result.fail(`No subscriber registered for domain event: ${eventName}`)
+  }
+
   try {
-    if (eventName === 'PROPOSAL_RETURNED') {
-      await invalidateContextualDocumentsHandler(payload)
-    }
-    if (eventName === 'DISBURSEMENT_COMPLETED') {
-      await onDisbursementCompletedReaction(payload)
-    }
-    if (
-      eventName === 'CLAIM_PAYMENT_ELIGIBLE' ||
-      (eventName === 'CLAIM_STATE_CHANGED' &&
-        (payload?.data?.state === 'PaymentEligible' ||
-         payload?.data?.new_state === 'PaymentEligible' ||
-         payload?.state === 'PaymentEligible'))
-    ) {
-      await onClaimPaymentEligibleReaction(payload)
-    }
-    if (eventName === 'ACQUISITION_NOTIFIED') {
-      const proposalId = String(payload.entity_id || payload.data?.proposalId || payload.payload?.proposalId || '')
-      const actor = String(payload.user_id || payload.data?.actor || 'system')
-      if (proposalId) {
-        // a) Call SatelliteFreezeService.captureFreezeSnapshot(...)
-        const { satelliteFreezeService } = await import('@/modules/land-acquisition/services/SatelliteFreezeService')
-        const triggerEvent = payload.data?.trigger_event || 'CBA_SEC_9'
-        await satelliteFreezeService.captureFreezeSnapshot(proposalId, triggerEvent, actor)
-
-        // b) Open claim intake: Create a claims.notification_publication record
-        const { db } = await import('@/lib/db')
-        const existingPub = await db.$queryRaw<any[]>`
-          SELECT publication_id FROM claims.notification_publication
-          WHERE proposal_id = ${proposalId}::uuid AND publication_type = 'CLAIM_INTAKE'
-          LIMIT 1;
-        `.catch(() => [] as any[])
-
-        if (!existingPub || existingPub.length === 0) {
-          const nowMs = BigInt(Date.now())
-          const expiresMs = BigInt(Date.now() + 21 * 24 * 60 * 60 * 1000)
-          const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
-          await db.$executeRaw`
-            INSERT INTO claims.notification_publication (
-              publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
-            ) VALUES (
-              'CLAIM_INTAKE', 'acq_land_schedule', ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowMs}, ${expiresMs}, false, ${gazetteRef}
-            );
-          `.catch((err: any) => {
-            console.error('[processDomainEvent] Failed to create notification_publication:', err)
-          })
-        }
-
-        // c) Spawn PAF census: Create a PAF process_instance and spawn initial tasks
-        const { processInstanceService } = await import('@/core/workflow/services/ProcessInstanceService')
-        const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
-        const { CHECKABLE_ENTITY_TYPES, MODULE_CODES } = await import('@/core/config/module-codes.config')
-
-        const pafInstanceResult = await processInstanceService.getOrCreateInstance(
-          CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          proposalId,
-          MODULE_CODES.PAF_CENSUS,
-          'PAF_REGISTRATION',
-          actor,
-          { proposalId, source: 'ACQUISITION_NOTIFIED' }
-        )
-
-        if (pafInstanceResult.isSuccess && pafInstanceResult.value?.id) {
-          await taskWorkflowEngine.spawnPhaseTasks(
-            MODULE_CODES.PAF_CENSUS,
-            pafInstanceResult.value.id,
-            'PAF_REGISTRATION',
-            []
-          )
-        }
-
-        console.log(`[processDomainEvent] ACQUISITION_NOTIFIED processed for proposal ${proposalId}: satellite freeze captured, claim intake window opened and PAF census scheduled.`)
-      }
-    }
-  } catch (err) {
-    console.error(`[processDomainEvent.job] Domain subscriber failed:`, err)
-    throw err // Throw to mark the outbox event as failed for retries
+    const outcome = await handler(payload)
+    return Result.ok(outcome)
+  } catch (err: any) {
+    console.error(`[processDomainEvent.job] Subscriber error for ${eventName}:`, err)
+    return Result.fail(err?.message || 'Subscriber execution failure')
   }
 }

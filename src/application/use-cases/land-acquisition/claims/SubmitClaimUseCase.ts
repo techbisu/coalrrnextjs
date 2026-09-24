@@ -142,62 +142,25 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       const pan_number_enc = pan_no ? IdentityCryptoService.encrypt(pan_no) : null
       const epic_no_enc = epic_no ? IdentityCryptoService.encrypt(epic_no) : null
 
-      // Upsert Land Loser Master Profile for returning citizen detection
-      await db.land_loser_master.upsert({
-        where: { citizen_id_hash },
-        update: {
-          pan_number_enc: pan_number_enc || undefined,
-          epic_no_enc: epic_no_enc || undefined,
-          full_name: parseResult.data.claimant_name,
-          father_husband_name: parseResult.data.father_husband_name,
-          present_address: parseResult.data.present_address,
-          permanent_address: parseResult.data.permanent_address,
-          occupation: parseResult.data.occupation,
-          gender: parseResult.data.gender,
-          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || undefined,
-          state_lgd: req.state_lgd || parseResult.data.state_lgd || undefined,
-          district_lgd: req.district_lgd || parseResult.data.district_lgd || undefined,
-          block_lgd: req.block_lgd || parseResult.data.block_lgd || undefined,
-          village_lgd: req.village_lgd || parseResult.data.village_lgd || undefined,
-          pincode: req.pincode || parseResult.data.pincode || undefined,
-          nationality: parseResult.data.nationality || 'Indian',
-          religion: parseResult.data.religion,
-          caste_category: parseResult.data.caste_category,
-          primary_mobile_no: parseResult.data.primary_mobile_no,
-          bank_name: req.bank_name,
-          bank_branch: req.bank_branch,
-          bank_account_number: req.bank_account_number,
-          bank_ifsc: req.bank_ifsc,
-          photo_doc_id: parseResult.data.photo_doc_id,
-          updt_ts: new Date(),
-        },
-        create: {
-          citizen_id_hash,
-          pan_number_enc,
-          epic_no_enc,
-          full_name: parseResult.data.claimant_name,
-          father_husband_name: parseResult.data.father_husband_name,
-          present_address: parseResult.data.present_address,
-          permanent_address: parseResult.data.permanent_address,
-          occupation: parseResult.data.occupation,
-          gender: parseResult.data.gender,
-          date_of_birth: req.date_of_birth || parseResult.data.date_of_birth || null,
-          state_lgd: req.state_lgd || parseResult.data.state_lgd || null,
-          district_lgd: req.district_lgd || parseResult.data.district_lgd || null,
-          block_lgd: req.block_lgd || parseResult.data.block_lgd || null,
-          village_lgd: req.village_lgd || parseResult.data.village_lgd || null,
-          pincode: req.pincode || parseResult.data.pincode || null,
-          nationality: parseResult.data.nationality || 'Indian',
-          religion: parseResult.data.religion,
-          caste_category: parseResult.data.caste_category,
-          primary_mobile_no: parseResult.data.primary_mobile_no,
-          bank_name: req.bank_name,
-          bank_branch: req.bank_branch,
-          bank_account_number: req.bank_account_number,
-          bank_ifsc: req.bank_ifsc,
-          photo_doc_id: parseResult.data.photo_doc_id,
-        },
-      })
+      // Upsert master.land_owner for returning title-holder detection
+      const pan_last4 = pan_no ? pan_no.slice(-4).toUpperCase() : (citizen_id_hash.length >= 4 ? citizen_id_hash.slice(-4).toUpperCase() : '0000')
+      try {
+        await db.land_owner.upsert({
+          where: { pan_hash: citizen_id_hash },
+          update: {
+            full_name: parseResult.data.claimant_name,
+          },
+          create: {
+            pan_hash: citizen_id_hash,
+            pan_last4,
+            full_name: parseResult.data.claimant_name,
+            owner_type: 'PERSON',
+            entry_by: req.entry_by || req.user_id || 'system',
+          },
+        })
+      } catch (err: any) {
+        console.warn('[SubmitClaimUseCase] Warning on land_owner upsert:', err?.message)
+      }
 
       const claim_code = `FORM1-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`
       const submitted_at = new Date()

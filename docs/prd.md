@@ -9,12 +9,12 @@
 | | |
 |---|---|
 | **Product Name** | COALRR (Coal Rehabilitation & Resettlement) |
-| **Version** | 2.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 2.1 |
+| **Date** | 2026-09-24 |
 | **Owner** | Eastern Coalfields Limited (ECL) |
 | **Status** | Approved |
 | **Classification** | Internal |
-| **Supersedes** | Phase-I Process Flow v1.0 |
+| **Supersedes** | Phase-I Process Flow v1.0, PRD v2.0 |
 
 ---
 
@@ -105,26 +105,35 @@ The **fork** occurs at acquisition notification (S-9/S-19/Deed execution), spawn
 
 ## 3. Stakeholders & User Personas
 
-### 3.1 Enterprise Roles (14 across 4 tiers)
+### 3.1 Enterprise Roles (20 Canonical Roles across 4 Tiers & External)
 
-| Tier | Role | Responsibilities |
-|---|---|---|
-| Unit | Land Clerk | Plot entry, Form-VII initial signatures |
-| Unit | Surveyor | Plot scheduling, Form-XVI |
-| Unit | Colliery Manager | Form-XVI/Form-VII signing, possession signing |
-| Unit | Project Agent | Form-VII signing, forward to Area |
-| Area | Area Land Officer | Form-XXII, Form-VII |
-| Area | Land Cell Member | Form-XXII |
-| Area | Area GM | Form-XXII approval, forward to HQ |
-| HQ | Land Officer (L&RE) | Technical verification |
-| HQ | GM (L&RE) | Consolidation, forwarding |
-| HQ | GM Planning | Production programme check |
-| HQ | GM Finance | Financial vetting (Form-XXIII) |
-| HQ | GM Safety | Safety zone compliance |
-| HQ | HQ Screening Committee | Employment eligibility |
-| Finance | Finance Officer | Payment execution, bank interaction |
-| Citizen | Landowner/Nominee | Portal access for Form-I, Form-A, Form-V |
-| System | Super Admin | Configuration, user management |
+The system defines 20 canonical statutory roles configured in `prisma/seed/role.seed.ts` across 4 organizational tiers and external claimants:
+
+| Tier | Role (Title Case) | Identity Key | Primary Responsibilities |
+|---|---|---|---|
+| **Unit** | Land Clerk | `'Land Clerk'` | Plot entry, tenancy certificates, Form-VII initial preparation & signing |
+| **Unit** | Surveyor | `'Surveyor'` | Demarcation, boundary checks, Form-XVI & Form-VII survey certifications |
+| **Unit** | Colliery Manager | `'Colliery Manager'` | Form-XVI 5-point compliance, Form-VII colliery reconciliation, possession signing |
+| **Unit** | Project Agent | `'Project Agent'` | Unit-level executive authority; endorses Form-XVI/Form-VII for transmission to Area |
+| **Unit** | Unit Officer | `'Unit Officer'` | Legacy composite unit officer role (surveyor/clerk/submission capabilities) |
+| **Unit** | Deo | `'Deo'` | Data Entry Operator; view-only operational access across modules |
+| **Area** | Area Land Officer | `'Area Land Officer'` | 13-year title search vetting, Form-VII review, Form-XXII title clearance |
+| **Area** | Area Land Cell Member | `'Area Land Cell Member'` | Multi-disciplinary committee clearance on Form-XXII (statutory/valuation) |
+| **Area** | Area General Manager | `'Area General Manager'` | Area head; approves Form-VII cross-colliery reconciliation and Form-XXII vetting |
+| **Area** | Area Finance Manager | `'Area Finance Manager'` | Reviews/approves disbursement orders, reconciles RTGS scrolls, manages annuity/ledger |
+| **Area** | Area Officer | `'Area Officer'` | Legacy composite area officer role (area land vetting & recommendation) |
+| **HQ** | Land Officer LRE | `'Land Officer LRE'` | HQ technical verification of acquisition proposals, compensation, gazette drafts |
+| **HQ** | GM LRE | `'GM LRE'` | HQ head of Land & Revenue; sanctions land proposals, Form-XXII, and compensation |
+| **HQ** | GM Planning | `'GM Planning'` | Production programme check, PR schemes, baseline limits, GIS bounds |
+| **HQ** | GM Finance | `'GM Finance'` | Financial concurrence (Form-XXIII), budget ceilings, disbursement sanction |
+| **HQ** | GM Safety | `'GM Safety'` | Safety zone compliance, mine boundary clearances, DGMS compliance |
+| **Board / Apex** | Director | `'Director'` | Apex corporate authority (CMD / Director); sanctions board deviations & S.11 gazettes |
+| **Board / Apex** | Super Administrator | `'Super Administrator'` | Full system administrative control over users, roles, workflows, and configurations |
+| **External** | Citizen | `'Citizen'` | Public portal access for Form-I claims, Form-A pooling, Form-V employment tracking |
+
+> [!IMPORTANT]
+> **RBAC Invariant A2 (Wildcard Privilege Separation)**:
+> `Super Administrator` is the **SOLE** role in the entire platform holding the `'*'` wildcard permission. `Director` holds comprehensive operational and executive authority across all business modules, but does NOT hold the `'*'` wildcard or `'role.manage'` administrative permissions, strictly preserving the separation of duty between business governance and system RBAC security administration.
 
 ### 3.2 External Actors (Never Log In)
 
@@ -156,14 +165,14 @@ The **fork** occurs at acquisition notification (S-9/S-19/Deed execution), spawn
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, TanStack Table |
+| Frontend | Next.js 16.1.1 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, TanStack Table |
 | Backend | Node.js, Clean Architecture (Domain → Application → Infrastructure) |
 | Database | PostgreSQL 15+ with 13 schemas (acquisition, audit, claims, citizen, disbursement, edx, employment, master, paf, payroll, possession, public, rnr) |
-| ORM | Prisma 6 with multi-schema support |
+| ORM | Prisma 7.10.0 with multi-schema support (using `@prisma/adapter-pg` driver adapter, no Rust engine) |
 | Caching | Redis + L1 in-process (ConfigCacheService) |
 | Background Jobs | BullMQ (prod) / in-process (dev) via JobDispatcherService |
 | Authentication | Session cookies (enterprise) + OTP (citizen) with separate realms |
-| GIS | PostGIS (optional) with JS ray-casting fallback |
+| GIS | PostGIS is NOT installed in PostgreSQL; in-memory TypeScript / Turf.js ray-casting in `PrismaPossessionRepository` and spatial services is canonical |
 | Document Generation | Custom DocxEngine (28+ templates) |
 | Encryption | AES-256-GCM for bank details, HMAC-SHA256 for PAN |
 
@@ -210,8 +219,8 @@ Draft → Form-XXII Submitted → Form-XXII Approved → Baseline Locked (irreve
 | Form-XXII | Land cell → ALDO → Area GM signatures (3 digital) |
 | Real-time consumption | `project_quota_status` view queries live data |
 | Deviation path | Limit breach → Board escalation → paper resolution → new limits via new `proj_aprv` record |
-| Department registry | Maps state/district/block → department handles that jurisdiction |
-| State config | Per-state officer titles, forms, language |
+| Department registry | Maps state/district/block → department handles that jurisdiction (Unbuilt roadmap item — Phase 2) |
+| State config | Per-state officer titles, forms, language (Unbuilt roadmap item — Phase 2) |
 | Project merging | Append-only merge records (future) |
 
 ### 5.4 Business Rules
@@ -249,7 +258,11 @@ Draft → Form-XXII Submitted → Form-XXII Approved → Baseline Locked (irreve
 
 Manage the complete land acquisition lifecycle from drafting to publication, with mode-aware workflows and four mode-specific endings.
 
-### 6.2 Workflow Machines (3 mode-specific)
+### 6.2 Workflow Machines (9 State Machines / 101 States in DB)
+
+The platform's unified state engine manages **9 discrete workflow state machines** encompassing **101 states** seeded in `public.workflow_states` and governed by `public.workflow_transitions` across modules (Project Master, Land Acquisition Proposals, Citizen Claims, Land Compensation, Physical Possession, PAF Census, Disbursement Orders, Nominee Pooling, and Employment Verification).
+
+Within Module M2 (Land Acquisition Proposal), 3 mode-specific workflow state machines (comprising 59 states) govern proposal progression:
 
 #### LAND_SCHEDULE_CBA (23 states)
 
@@ -305,8 +318,17 @@ Let $T$ be the plot's gross RoR area (`total_ror_area`), and $P$ be ECL's prior 
 - **Fully clear plots** ($P = 0$) appear in **both** Annexure A and Annexure C.
 
 #### Golden Invariant
-$$\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T)$$
+$$\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T) \quad (B + C \equiv T)$$
 Enforced and displayed with 0.0000 Δ tolerance across statement cards and API responses.
+
+#### PostgreSQL M53 Generated Columns
+Under Migration **M53**, database-level consistency is permanently guaranteed via `GENERATED ALWAYS AS (...) STORED` columns on `acquisition.plot_schedule`:
+- **`available_area`**: Defined as `GREATEST(0, total_ror_area - previously_purchased_area)`, eliminating drift between gross area and unencumbered balance.
+- **`annexure_state`**: Evaluated directly in PostgreSQL storage:
+  - `'A'` when $P = 0$ (Fresh / 100% unencumbered)
+  - `'B'` when $P \ge T$ (Fully acquired / Dropped)
+  - `'C'` when $0 < P < T$ (Partial prior purchase with operative net balance)
+This database-level invariant ensures that no application bug or stale cache can violate $B + C \equiv T$.
 
 #### Server-Mediated Write Paths for $P$
 1. **Automated Land Records Resolution**: `PriorPurchaseResolutionService` uses precedence-based resolution (active ECL khatian share + pending mutations in `APPLIED`/`PROCESSED`, excluding `RECORDED` $\to$ legacy `plot_purchase_status` $\to$ `plot_schedule`).
@@ -715,6 +737,10 @@ Temporal queries against entitlement_ledger (not stored snapshots).
 ## 15. Cross-Module Requirements
 
 ### 15.1 Event Bus (EventBus)
+
+> [!NOTE]
+> **Event Bus Resolution (Step 4)**:
+> Cross-module domain event wiring and asynchronous event reactions are fully resolved via `EventBus` (`src/core/notifications/EventBus.ts`) and background job handlers in `src/core/jobs/handlers/` executed through `JobDispatcherService`. See canonical architecture documentation in [`docs/event-bus.md`](./event-bus.md).
 
 | Event | Publisher | Consumers |
 |---|---|---|

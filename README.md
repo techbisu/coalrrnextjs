@@ -1,8 +1,9 @@
 # 🏛️ COALRR Platform - Enterprise Architecture
 
-**Version:** 0.2.0  
+**Version:** 2.1.0  
+**Stack:** Next.js 16 + Prisma 7 + PostgreSQL  
 **Architecture:** Clean Architecture + DDD  
-**Last Updated:** 2026-07-09
+**Last Updated:** 2026-09-24
 
 ---
 
@@ -102,18 +103,17 @@ npm run test:ui
 
 ### Essential Reading
 
-1. **[ARCHITECTURE_REFACTORING_SUMMARY.md](./ARCHITECTURE_REFACTORING_SUMMARY.md)**
-   - Complete refactoring summary
-   - What was fixed and why
-   - Architecture scores and improvements
-   - Migration strategy
-   - Next steps
+1. **[Product Requirements Document (PRD)](./docs/prd.md)**
+   - Complete product requirements and business logic
+   - Fork-join lifecycle, invariants, and module interactions
+   - Architecture standards and multi-schema registry
+   - Core functional requirements M1–M10
 
-2. **[IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md)**
-   - Step-by-step implementation patterns
-   - Code examples
-   - Common tasks
-   - Troubleshooting
+2. **[Developer Handbook](./docs/developer_handbook.md)**
+   - Developer environment setup and startup instructions
+   - Step-by-step implementation patterns and Clean Architecture guidelines
+   - Layer rules, repository contracts, and DI Container wiring
+   - Troubleshooting and operational workflows
 
 ### Architecture Layers
 
@@ -174,7 +174,7 @@ External dependencies and implementations.
 export class PrismaProjectRepository implements IProjectRepository {
   async save(project: Project): Promise<void> {
     const data = project.toPersistence()
-    await db.mstProject.upsert({ /* ... */ })
+    await db.project.upsert({ /* ... */ })
   }
 }
 ```
@@ -292,7 +292,7 @@ Automatic audit trails for all operations:
 ```typescript
 AuditQueue.push({
   action: 'CREATE_PROJECT',
-  entityType: 'MstProject',
+  entityType: 'Project',
   entityId: project.id,
   userId: request.userId,
 })
@@ -512,8 +512,8 @@ npm run test:coverage  # Coverage check
 
 ### Internal Documentation
 
-- [Architecture Refactoring Summary](./ARCHITECTURE_REFACTORING_SUMMARY.md)
-- [Implementation Guide](./IMPLEMENTATION_GUIDE.md)
+- [Product Requirements Document (PRD)](./docs/prd.md)
+- [Developer Handbook](./docs/developer_handbook.md)
 - [API Documentation](./docs/api/README.md)
 - [Database Schema](./prisma/schema.prisma)
 
@@ -583,7 +583,7 @@ npm run test:coverage  # Coverage check
 
 ---
 
-**Status:** Production Ready (Project Module)  
-**Next Release:** v0.3.0 (Proposal Module Migration)  
+**Status:** Production Ready  
+**Version:** 2.1.0  
 **Maintained By:** Architecture Team  
-**Last Updated:** 2026-07-09
+**Last Updated:** 2026-09-24

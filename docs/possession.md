@@ -150,9 +150,9 @@ Each acquisition mode has a distinct set of statutory prerequisites before field
 ### 5.4 GPS Geofence Validation (`possession.validate_geofence`)
 
 - Reads `master.project.boundary` via `proj_cd` join (corrected from erroneous `project_id`).
-- **PostGIS path**: Uses `ST_SetSRID(ST_GeomFromGeoJSON(...), 4326)` and `ST_Contains` for every GPS point.
-- **TypeScript fallback**: Ray-casting point-in-polygon algorithm in `PrismaPossessionRepository.validateGeofence` when PostGIS is unavailable.
-- **Fail-closed**: If project boundary is `null`, geofence validation rejects immediately (no default-valid bypass).
+- **Canonical Architecture**: **PostGIS is NOT installed in the PostgreSQL database.** All point-in-polygon spatial calculations are executed canonically via **in-memory TypeScript / Turf.js ray-casting** in `PrismaPossessionRepository.validateGeofence`.
+- **Zero Spatial SQL Dependency**: The application does not rely on PostgreSQL spatial extensions (`ST_Contains`, `ST_GeomFromGeoJSON`).
+- **Fail-closed**: If the project boundary is `null` or invalid GeoJSON, geofence validation rejects immediately (no default-valid bypass).
 
 ---
 
@@ -167,7 +167,7 @@ Compares PAF census structures against the pre-notification satellite imagery ba
 | `EXEMPT` | Seasonal/crop or no satellite freeze record | Not subject to comparison |
 
 - Uses `COALESCE(built_ts, entry_ts, paf.asset.entry_ts)` to resolve the structure timestamp.
-- Falls back to spatial geometry `ST_Contains` against `master.satellite_freeze` polygon when PostGIS is available.
+- Evaluates spatial geometry containment canonically using **in-memory TypeScript / Turf.js ray-casting** against `master.satellite_freeze` polygon coordinates (PostGIS is NOT installed in PostgreSQL).
 - Flagged structures require officer justification before locking.
 
 ---

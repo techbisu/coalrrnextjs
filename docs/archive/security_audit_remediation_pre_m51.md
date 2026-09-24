@@ -1,3 +1,9 @@
+> [!WARNING]
+> **DEPRECATED & ARCHIVED (September 2026)**
+> This document contains historical prototypes, pre-M51 legacy database schemas (e.g., dropped `*_legacy` tables and compatibility views), and outdated instructions.
+> **Do not use as an active architectural or operational reference.**
+> Refer to canonical documentation in `docs/` and `prisma/schema.prisma`.
+
 # COALRR Architecture & Security Audit: Remediation Record
 
 **Date Executed:** 2026-09-11  

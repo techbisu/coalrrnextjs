@@ -8,8 +8,9 @@ The Land Compensation Payroll Module manages the end-to-end statutory lifecycle 
 
 ```
 [PostgreSQL Database]
-   public.compensation_payroll / public.compensation_payroll_line (payroll views)
-   public.payroll_award_sequence (generates permanent AWD/<PROJ>/<YYYY>/<SEQ:5> sequences)
+   payroll.compensation / payroll.compensation_line
+   payroll.award_sequence (generates permanent AWD/<PROJ>/<YYYY>/<SEQ:5> sequences)
+   payroll.* SQL functions: payroll.calculate_award, payroll.get_eligible_shares, payroll.allocate_award_no, payroll.check_double_award (public.* duplicates dropped)
           ▲
           │ Prisma ORM / Parameterized Raw SQL
           ▼
@@ -75,7 +76,7 @@ Calculations are executed with arbitrary precision using `decimal.js` and `Money
 Every payee line produces an immutable `rate_snapshot` (JSONB) capturing statutory coefficients, base rates, multiplier, acres, and timestamp for legal audit defense.
 
 > [!IMPORTANT]
-> **SQL/TypeScript parity (Migration M38)**: `public.calculate_award` in `db/migrations/M38_payroll_sql_function_fixes.sql` re-aligns the CBA **standard** branch to 30% on (Land + Assets) — M35 had it land-only, contradicting this table, the M32 comp-rate config, and `CompensationCalculationService`. The Multiplication Factor is likewise scoped to **RFCTLARR only** in the TypeScript engine (CBA/Direct Purchase ignore it by statute).
+> **SQL/TypeScript parity (Migration M38 & Schema Normalization)**: `payroll.calculate_award` (single-homed in `payroll.*`; legacy `public.*` duplicate dropped) re-aligns the CBA **standard** branch to 30% on (Land + Assets) — M35 had it land-only, contradicting this table, the M32 comp-rate config, and `CompensationCalculationService`. The Multiplication Factor is likewise scoped to **RFCTLARR only** in the TypeScript engine (CBA/Direct Purchase ignore it by statute).
 
 > [!NOTE]
 > **Award Number Format Deviation**: The statutory award number format deliberately uses `AWD/<PROJ>/<YYYY>/<SEQ:5>` (e.g., `AWD/NK/2026/00042`). The addition of the 4-digit year `<YYYY>` and the expansion to a 5-digit sequence `<SEQ:5>` prevents cross-year ambiguity, provides a higher volume limit for sequence space, and makes the statutory identifiers easier to audit chronologically, improving over the initial specification of `AWD/<PROJ>/<SEQ:4>`.
@@ -169,7 +170,7 @@ Result of the full module review — every item is enforced in code or delivered
 | 5 | Arbitrary-precision batch totals via Decimal.js (was: IEEE-754 `reduce` drift breaking ₹0.00 reconciliation) | `AddPayrollLineUseCase`, `DeletePayrollLineUseCase` |
 | 6 | MF applied to RFCTLARR only (was: applied to CBA standard too) + CBA-standard solatium (Land + Assets) | `CompensationCalculationService`, **M38 SQL** |
 | 7 | `get_eligible_shares` joins `form_i_claim.plot_id = plot_schedule.schedule_id` via `LEFT JOIN LATERAL` (was: `plot_no` — wrong key, non-unique, row fan-out) | **M38 SQL** |
-| 8 | Fail-closed SQL functions: missing `payroll.*` functions now surface errors instead of silently returning `[]`/`null`/timestamp award numbers | `PrismaPayrollsRepository` |
+| 8 | Fail-closed SQL functions: single-homed to `payroll.*` (`payroll.calculate_award`, `payroll.get_eligible_shares`, `payroll.allocate_award_no`, `payroll.check_double_award`); legacy `public.*` duplicates dropped | `PrismaPayrollsRepository` |
 | 9 | Nil-UUID sentinel removed — `proposal_id` is a nullable FK; standalone batches omit it (was: injecting `00000000-…` violating the FK) | `src/app/api/payrolls/route.ts` |
 | 10 | Line-add UI contract fixed: API returns the line directly (`data.total_award`, not `data.line.total_award`) | `PayrollPayeeLinesTab` |
 | 11 | Live project-limit check in the creation wizard (was: hardcoded simulated limits); explicit fail-visible state when limits are unavailable | `CreatePayrollWizard` |

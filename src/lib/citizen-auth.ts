@@ -5,11 +5,12 @@
 import { cookies, headers } from 'next/headers'
 import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
+import { authConfig } from '@/core/config/auth.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 
-export const CITIZEN_SESSION_COOKIE = 'coalrr_citizen_session'
+export const CITIZEN_SESSION_COOKIE = authConfig.cookies.citizenSession
 const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
 
 export interface CitizenAuthUser {
@@ -37,7 +38,14 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
   const account = await db.account.findUnique({ where: { id: session.citizen_id } })
   if (!account || account.status !== 'ACTIVE') return null
 
-  const plainPan = account.pan_number_enc ? IdentityCryptoService.decrypt(account.pan_number_enc) : null
+  let plainPan: string | null = null
+  if (account.pan_number_enc) {
+    try {
+      plainPan = IdentityCryptoService.decrypt(account.pan_number_enc)
+    } catch {
+      plainPan = null
+    }
+  }
   const pan_last4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ''
 
   return {
@@ -55,24 +63,31 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
 }
 
 /**
- * Create a citizen session + set the cookie.
- * Deliberately does NOT touch employee auth_session or the coalrr_session cookie.
+ * Create a citizen session DB record and return the token + cookie options
+ * so the caller (Route Handler) can set them on NextResponse directly.
+ *
+ * NOTE: In Next.js Route Handlers, cookies() from next/headers cannot be used
+ * to set cookies on the outgoing response — they must be applied to NextResponse.
+ * This function handles ONLY the DB side; use applySessionCookies() on the response.
  */
-export async function createCitizenSession(citizen_id: string): Promise<void> {
+export async function createCitizenSessionToken(citizen_id: string): Promise<{
+  token: string
+  expires_at: Date
+  cookieName: string
+  timestampCookieName: string
+  cookieOpts: {
+    httpOnly: true
+    sameSite: 'lax'
+    path: '/'
+    expires: Date
+    secure: boolean
+  }
+}> {
   const token = randomUUID() + randomUUID().replace(/-/g, '')
   const expires_at = new Date(Date.now() + CITIZEN_SESSION_TTL_MS)
 
   await db.session.create({
     data: { id: randomUUID(), citizen_id, token, expires_at },
-  })
-
-  const cookieStore = await cookies()
-  cookieStore.set(CITIZEN_SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    expires: expires_at,
-    secure: process.env.NODE_ENV === 'production',
   })
 
   try {
@@ -85,6 +100,34 @@ export async function createCitizenSession(citizen_id: string): Promise<void> {
       userAgent: h.get('user-agent') ?? undefined,
     }).catch(() => {})
   } catch {}
+
+  const cookieOpts = {
+    httpOnly: true as const,
+    sameSite: 'lax' as const,
+    path: '/' as const,
+    expires: expires_at,
+    secure: process.env.NODE_ENV === 'production',
+  }
+
+  return {
+    token,
+    expires_at,
+    cookieName: CITIZEN_SESSION_COOKIE,
+    timestampCookieName: authConfig.cookies.citizenSessionTimestamp,
+    cookieOpts,
+  }
+}
+
+/**
+ * Create a citizen session + set the cookie via next/headers cookies() store.
+ * Use ONLY in Server Actions or Page components — NOT in Route Handlers.
+ * For Route Handlers, use createCitizenSessionToken() + applySessionCookies().
+ */
+export async function createCitizenSession(citizen_id: string): Promise<void> {
+  const sess = await createCitizenSessionToken(citizen_id)
+  const cookieStore = await cookies()
+  cookieStore.set(sess.cookieName, sess.token, sess.cookieOpts)
+  cookieStore.set(sess.timestampCookieName, Date.now().toString(), sess.cookieOpts)
 }
 
 /** Destroy the current citizen session (token row + cookie). */
@@ -95,6 +138,7 @@ export async function destroyCitizenSession(): Promise<void> {
     await db.session.deleteMany({ where: { token } }).catch(() => {})
   }
   cookieStore.delete(CITIZEN_SESSION_COOKIE)
+  cookieStore.delete(authConfig.cookies.citizenSessionTimestamp)
 }
 
 /**

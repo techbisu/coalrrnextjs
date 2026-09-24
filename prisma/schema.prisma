@@ -718,49 +718,88 @@ model file_version {
 model form_i_claim {
   id                                   String                                 @id
   claim_code                           String
-  plot_id                              String
-  citizen_id_hash                      String
-  claimant_name                        String
-  own_share_acres                      Decimal                                @db.Decimal(10, 4)
-  opted_monetary_in_lieu_of_employment Boolean                                @default(false)
-  bank_account_number                  String?
-  bank_ifsc                            String?
-  statutory_declarations               Json?
-  state                                String                                 @default("Drafting")
-  submitted_at                         DateTime?
-  transparency_window_ends_at          DateTime?
+  proposal_id                          String?                                @db.Uuid
+  share_reg_id                         String?
+  owner_id                             String?                                @db.Uuid
+  citizen_id                           String?                                @db.Uuid
+  acq_mode_id                          BigInt?
+  intake_mode                          String?                                @default("PORTAL") @db.VarChar(12)
+  claim_source                         String?                                @default("CITIZEN") @db.VarChar(10)
+  payee_type                           String?                                @default("INDIVIDUAL") @db.VarChar(20)
+  ownership_source                     String?                                @default("RECORDED_OWNER") @db.VarChar(24)
+  status                               String?                                @default("Drafting") @db.VarChar(25)
+  state                                String?                                @default("Drafting") @db.VarChar(50)
+  submitted_at                         DateTime?                              @db.Timestamp(6)
+  transparency_window_ends_at          DateTime?                              @db.Timestamp(6)
+  form_v_eligible                      Boolean?                               @default(false)
+  ecl_approval_status                  String?                                @default("PENDING") @db.VarChar(50)
+  ecl_approved_at                      DateTime?                              @db.Timestamp(6)
+  ecl_approved_by                      String?                                @db.VarChar(64)
+  statutory_declarations               Json?                                  @default("{}")
+  photo_doc_id                         String?                                @db.VarChar(255)
+  passbook_doc_id                      String?                                @db.VarChar(255)
+  magistrate_affidavit_doc_id          String?                                @db.VarChar(255)
+  title_deed_doc_id                    String?                                @db.VarChar(255)
+  entry_by                             String?                                @db.VarChar(64)
+  entry_ts                             DateTime?                              @default(now()) @db.Timestamp(6)
+  updt_ts                              DateTime?                              @default(now()) @db.Timestamp(6)
+  updt_by                              String?                                @db.VarChar(64)
+  nationality                          String?                                @default("Indian") @db.VarChar(50)
+  religion                             String?                                @db.VarChar(50)
+  caste_category                       String?                                @db.VarChar(50)
+  occupation                           String?                                @db.VarChar(100)
+  epic_no_enc                          String?                                @db.VarChar(500)
+  present_address                      String?
+  permanent_address                    String?
+  state_lgd                            String?                                @db.VarChar(20)
+  district_lgd                         String?                                @db.VarChar(20)
+  block_lgd                            String?                                @db.VarChar(20)
+  village_lgd                          String?                                @db.VarChar(20)
+  pincode                              String?                                @db.VarChar(10)
+  bank_name                            String?                                @db.VarChar(100)
+  bank_branch                          String?                                @db.VarChar(100)
+  bank_account_number                  String?                                @db.VarChar(50)
+  bank_ifsc                            String?                                @db.VarChar(20)
+  signed_form_i_doc_id                 String?
+  dispute_doc_id                       String?
+  dispute_doc_type                     String?                                @db.VarChar(100)
+  citizen_id_hash                      String?
+  claimant_name                        String?
+  plot_id                              String?
+  own_share_acres                      Decimal?                               @default(0.0000) @db.Decimal(10, 4)
+  opted_monetary_in_lieu_of_employment Boolean?                               @default(false)
   meta                                 String?
-  entry_ts                             DateTime                               @default(now())
-  updt_ts                              DateTime
-  entry_by                             String?
-  updt_by                              String?
   nominee_pool_contribution            employment_nominee_pool_contribution[]
   compensation_payroll_line            compensation_payroll_line[]
-  nominee_pool_contribution_legacy     nominee_pool_contribution_legacy[]
-  land_loser                           land_loser_master?                     @relation(map: "fk_form_i_claim_land_loser", fields: [citizen_id_hash], references: [citizen_id_hash])
   form_i_claim_plot                    form_i_claim_plot[]
-  form_ii_claim                        form_ii_claim[]
 
-  @@unique([citizen_id_hash, plot_id])
-  @@schema("public")
+  @@schema("claims")
 }
 
 model grievance {
-  id               String    @id
-  grievance_code   String
-  related_type     String
-  related_id       String
-  complainant_name String
-  description      String
-  sla_due_at       DateTime
-  resolution       String?
-  resolved_at      DateTime?
-  entry_ts         DateTime  @default(now())
-  updt_ts          DateTime
-  entry_by         String?
-  updt_by          String?
+  id                     String    @id
+  grievance_code         String
+  publication_id         String?   @db.Uuid
+  claim_id               String?
+  form_i_claim_plot_id   String?   @db.VarChar(36)
+  complainant_citizen_id String?   @db.Uuid
+  complainant_name       String    @db.VarChar(200)
+  description            String
+  sla_due_at             DateTime  @db.Timestamp(6)
+  capa_status            String?   @default("OPEN") @db.VarChar(12)
+  resolution_type        String?   @db.VarChar(12)
+  resolution_note        String?
+  resolution             String?
+  resolved_at            DateTime? @db.Timestamp(6)
+  resolved_by            String?   @db.VarChar(64)
+  related_type           String?
+  related_id             String?
+  entry_by               String?   @db.VarChar(64)
+  entry_ts               DateTime? @default(now()) @db.Timestamp(6)
+  updt_ts                DateTime? @default(now()) @db.Timestamp(6)
+  updt_by                String?
 
-  @@schema("public")
+  @@schema("claims")
 }
 
 model language {
@@ -2212,12 +2251,6 @@ model sor_rate {
   @@schema("master")
 }
 
-model award_sequence {
-  project_id String @id
-  last_seq   Int    @default(0)
-
-  @@schema("rnr")
-}
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -2572,7 +2605,6 @@ model employment_nominee_pool {
   application                 application[]
   project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
-  nomineePlotContributions    nominee_plot_contribution[]
 
   @@unique([nominee_pan_hash, proj_cd], map: "uq_nominee_pool_pan_project")
   @@index([nominee_pan_hash], map: "idx_nominee_pool_pan")
@@ -2663,7 +2695,6 @@ model bank_account {
   nominee_pan_no              String?
   signed_form_a_doc_id        String?
   educational_qualification   String?
-  nominee_plot_contribution   nominee_plot_contribution[]
 
   @@unique([pan_hash, account_number_mask], map: "uq_bank_account_pan_mask_active", where: raw("(is_active = true)"))
   @@index([is_active], map: "idx_bank_account_active")
@@ -2726,60 +2757,7 @@ model session {
   @@schema("citizen")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
-model claims_form_i_claim {
-  id                          String
-  claim_code                  String
-  proposal_id                 String?   @db.Uuid
-  share_reg_id                String?
-  owner_id                    String?   @db.Uuid
-  citizen_id                  String?   @db.Uuid
-  acq_mode_id                 BigInt?
-  intake_mode                 String    @default("PORTAL") @db.VarChar(12)
-  claim_source                String    @default("CITIZEN") @db.VarChar(10)
-  payee_type                  String    @default("INDIVIDUAL") @db.VarChar(20)
-  ownership_source            String    @default("RECORDED_OWNER") @db.VarChar(24)
-  status                      String    @default("Drafting") @db.VarChar(25)
-  submitted_at                DateTime? @db.Timestamp(6)
-  transparency_window_ends_at DateTime? @db.Timestamp(6)
-  form_v_eligible             Boolean   @default(false)
-  ecl_approval_status         String?   @default("PENDING") @db.VarChar(50)
-  ecl_approved_at             DateTime? @db.Timestamp(6)
-  ecl_approved_by             String?   @db.VarChar(64)
-  statutory_declarations      Json?     @default("{}")
-  photo_doc_id                String?   @db.VarChar(255)
-  passbook_doc_id             String?   @db.VarChar(255)
-  magistrate_affidavit_doc_id String?   @db.VarChar(255)
-  title_deed_doc_id           String?   @db.VarChar(255)
-  entry_by                    String    @db.VarChar(64)
-  entry_ts                    DateTime? @default(now()) @db.Timestamp(6)
-  updt_ts                     DateTime? @db.Timestamp(6)
-  updt_by                     String?   @db.VarChar(64)
-  nationality                 String?   @default("Indian") @db.VarChar(50)
-  religion                    String?   @db.VarChar(50)
-  caste_category              String?   @db.VarChar(50)
-  occupation                  String?   @db.VarChar(100)
-  epic_no_enc                 String?   @db.VarChar(500)
-  present_address             String?
-  permanent_address           String?
-  state_lgd                   String?   @db.VarChar(20)
-  district_lgd                String?   @db.VarChar(20)
-  block_lgd                   String?   @db.VarChar(20)
-  village_lgd                 String?   @db.VarChar(20)
-  pincode                     String?   @db.VarChar(10)
-  bank_name                   String?   @db.VarChar(100)
-  bank_branch                 String?   @db.VarChar(100)
-  bank_account_number         String?   @db.VarChar(50)
-  bank_ifsc                   String?   @db.VarChar(20)
-  signed_form_i_doc_id        String?
-  dispute_doc_id              String?
-  dispute_doc_type            String?   @db.VarChar(100)
 
-  @@map("form_i_claim")
-  @@ignore
-  @@schema("claims")
-}
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
@@ -2804,48 +2782,6 @@ model form_i_claim_plot {
 
   @@index([form_i_claim_id], map: "idx_form_i_claim_plot_claim_id")
   @@index([plot_schedule_id], map: "idx_form_i_claim_plot_schedule_id")
-  @@schema("public")
-}
-
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
-model claims_grievance {
-  id                     String
-  grievance_code         String
-  publication_id         String?   @db.Uuid
-  claim_id               String?
-  form_i_claim_plot_id   String?   @db.VarChar(36)
-  complainant_citizen_id String?   @db.Uuid
-  complainant_name       String    @db.VarChar(200)
-  description            String
-  sla_due_at             DateTime  @db.Timestamp(6)
-  capa_status            String    @default("OPEN") @db.VarChar(12)
-  resolution_type        String?   @db.VarChar(12)
-  resolution_note        String?
-  resolved_at            DateTime? @db.Timestamp(6)
-  resolved_by            String?   @db.VarChar(64)
-  entry_by               String    @db.VarChar(64)
-  entry_ts               DateTime? @default(now()) @db.Timestamp(6)
-
-  @@map("grievance")
-  @@ignore
-  @@schema("claims")
-}
-
-/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
-model claims_mode_fork_reaction {
-  acq_mode_id             BigInt
-  intake_event            String   @db.VarChar(30)
-  register_source         String   @db.VarChar(30)
-  auto_claim_types        String[] @default([])
-  title_scrutiny_level    String   @default("FULL") @db.VarChar(15)
-  public_window_days      Int      @default(21)
-  public_window_statutory Boolean  @default(true)
-  path_a_source           String   @default("STATE_ROR") @db.VarChar(30)
-  path_b_search_key       String   @default("GAZETTE_REF") @db.VarChar(30)
-
-  @@map("mode_fork_reaction")
-  @@ignore
   @@schema("claims")
 }
 
@@ -3064,55 +3000,7 @@ model mutation_share {
   @@schema("master")
 }
 
-model employment_application_legacy {
-  id                    String              @id(map: "employment_application_pkey")
-  application_code      String
-  project_id            String
-  nominee_pool_id       String
-  form_ix_balance_acres Decimal             @db.Decimal(10, 4)
-  form_x_balance_jobs   Int
-  state                 String              @default("Drafting")
-  exception_flags       String?
-  entry_ts              DateTime            @default(now())
-  updt_ts               DateTime
-  entry_by              String?
-  updt_by               String?
-  nominee_pool_legacy   nominee_pool_legacy @relation(fields: [nominee_pool_id], references: [id], map: "employment_application_nominee_pool_id_fkey")
 
-  @@schema("public")
-}
-
-model nominee_pool_contribution_legacy {
-  id                  String              @id(map: "nominee_pool_contribution_pkey")
-  pool_id             String
-  form_i_claim_id     String
-  share_acres         Decimal             @db.Decimal(10, 4)
-  entry_ts            DateTime            @default(now())
-  updt_ts             DateTime
-  entry_by            String?
-  updt_by             String?
-  form_i_claim        form_i_claim        @relation(fields: [form_i_claim_id], references: [id], map: "nominee_pool_contribution_form_i_claim_id_fkey")
-  nominee_pool_legacy nominee_pool_legacy @relation(fields: [pool_id], references: [id], map: "nominee_pool_contribution_pool_id_fkey")
-
-  @@unique([pool_id, form_i_claim_id], map: "nominee_pool_contribution_pool_id_form_i_claim_id_key")
-  @@schema("public")
-}
-
-model nominee_pool_legacy {
-  id                               String                             @id(map: "nominee_pool_pkey")
-  nominee_aadhaar_hash             String                             @unique(map: "nominee_pool_nominee_aadhaar_hash_key")
-  nominee_name                     String
-  pooled_acreage                   Decimal                            @default(0.0000) @db.Decimal(10, 4)
-  apply_button_unlocked            Boolean                            @default(false)
-  entry_ts                         DateTime                           @default(now())
-  updt_ts                          DateTime
-  entry_by                         String?
-  updt_by                          String?
-  employment_application_legacy    employment_application_legacy[]
-  nominee_pool_contribution_legacy nominee_pool_contribution_legacy[]
-
-  @@schema("public")
-}
 
 enum ScopeLevel {
   HQ
@@ -3122,64 +3010,6 @@ enum ScopeLevel {
   @@schema("public")
 }
 
-model land_loser_master {
-  citizen_id_hash     String         @id
-  pan_number_enc      String?
-  epic_no_enc         String?
-  full_name           String
-  father_husband_name String
-  present_address     String
-  permanent_address   String
-  occupation          String?
-  gender              String?
-  date_of_birth       String?
-  nationality         String         @default("Indian")
-  religion            String?
-  caste_category      String?
-  primary_mobile_no   String?
-  state_lgd           String?
-  district_lgd        String?
-  block_lgd           String?
-  village_lgd         String?
-  pincode             String?
-  bank_name           String?
-  bank_branch         String?
-  bank_account_number String?
-  bank_ifsc           String?
-  photo_doc_id        String?
-  entry_ts            DateTime       @default(now())
-  updt_ts             DateTime       @default(now())
-  claims              form_i_claim[]
 
-  @@schema("public")
-}
 
-model form_ii_claim {
-  id              String       @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar
-  form_i_claim_id String       @db.VarChar
-  claim_code      String       @db.VarChar
-  inquiry_status  String?      @default("REGISTERED") @db.VarChar
-  entry_ts        DateTime?    @default(now()) @db.Timestamp(6)
-  updt_ts         DateTime?    @default(now()) @db.Timestamp(6)
-  entry_by        String?      @default("system") @db.VarChar
-  form_i_claim    form_i_claim @relation(map: "fk_form_ii_claim_form_i_claim", fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([form_i_claim_id], map: "idx_form_ii_claim_form_i_id")
-  @@schema("public")
-}
-
-model nominee_plot_contribution {
-  id                      String                  @id
-  pool_id                 String                  @db.Uuid
-  form_i_claim_id         String
-  form_i_claim_plot_id    String?
-  plot_number             String?
-  nominated_share_acres   Decimal                 @default(0.0000) @db.Decimal(10, 4)
-  entry_ts                DateTime                @default(now())
-  updt_ts                 DateTime                @default(now())
-  employment_nominee_pool employment_nominee_pool @relation(map: "fk_nominee_plot_contribution_pool", fields: [pool_id], references: [pool_id])
-  bankAccount             bank_account?           @relation(map: "fk_nominee_plot_contribution_bank", fields: [bank_accountAccount_id], references: [account_id])
-  bank_accountAccount_id  String?                 @db.Uuid
-
-  @@schema("public")
-}

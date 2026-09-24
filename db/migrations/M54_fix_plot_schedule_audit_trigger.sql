@@ -119,23 +119,40 @@ $$;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- FAIL-VISIBLE VERIFICATION
+-- Probe values respect the live column widths: entry_by varchar(10),
+-- plot_no varchar(30), acq_status varchar(20), sys_action varchar(10).
+-- (First delivery used entry_by 'm54-verification' → 22001 rollback; fixed.)
 -- ═══════════════════════════════════════════════════════════════════════════
 DO $$
 DECLARE
   v_test_proposal UUID;
+  v_test_mouza BIGINT;
   v_test_schedule BIGINT;
   v_hist_count BIGINT;
 BEGIN
   SELECT p.proposal_id INTO v_test_proposal
   FROM acquisition.acq_proposal p LIMIT 1;
+  IF v_test_proposal IS NULL THEN
+    RAISE EXCEPTION 'M54 VERIFICATION FAILED: no acq_proposal row available to probe against';
+  END IF;
+
+  SELECT m.mouza_lgd INTO v_test_mouza
+  FROM master.mouza m WHERE m.is_active LIMIT 1;
+  IF v_test_mouza IS NULL THEN
+    RAISE EXCEPTION 'M54 VERIFICATION FAILED: no active master.mouza row available to probe against';
+  END IF;
+
+  -- Idempotency: clear residue from any prior probe run (plot_no is the
+  -- reserved probe key; nothing else writes it).
+  DELETE FROM acquisition.plot_schedule WHERE plot_no = 'M54-TRIGGER-PROBE';
 
   INSERT INTO acquisition.plot_schedule (
     proposal_id, plot_no, mouza_lgd, to_be_acquired_area, acq_status, entry_by
   ) VALUES (
     v_test_proposal,
     'M54-TRIGGER-PROBE',
-    (SELECT mouza_lgd FROM master.mouza WHERE is_active LIMIT 1),
-    0.0001, 'CANCELLED', 'm54-verification'
+    v_test_mouza,
+    0.0001, 'CANCELLED', 'm54probe'
   ) RETURNING schedule_id INTO v_test_schedule;
 
   SELECT COUNT(*) INTO v_hist_count

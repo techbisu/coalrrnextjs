@@ -18,12 +18,10 @@ export async function POST(req: NextRequest) {
       return badRequest('A valid mobile number is required')
     }
 
-    // When logging in, verify that the mobile number is registered
-    if (body?.mode !== 'register') {
-      const registered = await findCitizenByMobile(digits)
-      if (!registered) {
-        return badRequest('Mobile number is not registered. Please register your account first.')
-      }
+    // Check if the mobile number is already registered
+    const registered = await findCitizenByMobile(digits)
+    if (body?.mode === 'login' && !registered) {
+      return badRequest('Mobile number is not registered. Please register your account first.')
     }
 
     const h = await headers()
@@ -39,7 +37,10 @@ export async function POST(req: NextRequest) {
       success: true,
       sessionId: result.sessionId,
       devOtp: result.devOtp,
-      message: 'OTP sent to your mobile number.',
+      isRegistered: Boolean(registered),
+      message: registered
+        ? 'OTP sent to your registered mobile number.'
+        : 'OTP sent to your mobile number. Proceed to verify and register.',
     })
   } catch (e) {
     return serverError('Failed to send OTP', e instanceof Error ? e.message : String(e))

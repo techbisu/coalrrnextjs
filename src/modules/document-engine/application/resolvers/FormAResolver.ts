@@ -36,13 +36,11 @@ export class FormAResolver implements IDocumentResolver {
             include: {
               form_i_claim: {
                 include: {
-                  land_loser: true,
                   form_i_claim_plot: true,
                 },
               },
             },
           },
-          nomineePlotContributions: true,
           application: true,
         },
       })
@@ -73,28 +71,28 @@ export class FormAResolver implements IDocumentResolver {
       const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
       const primaryClaim = (claims[0] || {}) as any
 
-      // Land Loser profile via land_loser relation or direct lookup
-      const masterProfile = primaryClaim.land_loser || (primaryClaim.citizen_id_hash
-        ? await db.land_loser_master.findUnique({
-            where: { citizen_id_hash: primaryClaim.citizen_id_hash },
+      // Land Owner profile via direct lookup by pan_hash (citizen_id_hash)
+      const landOwner = primaryClaim.citizen_id_hash
+        ? await db.land_owner.findUnique({
+            where: { pan_hash: primaryClaim.citizen_id_hash },
           })
-        : null)
+        : null
 
-      // Land Loser Demographics (Strictly from form_i_claim & masterProfile with 'N/A' fallback)
-      const landloserName = masterProfile?.full_name || primaryClaim.claimant_name || 'N/A'
-      const landloserFatherName = masterProfile?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
-      const landloserPresentAddr = masterProfile?.present_address || primaryClaim.present_address || 'N/A'
-      const landloserPermAddr = masterProfile?.permanent_address || primaryClaim.permanent_address || landloserPresentAddr
-      const landloserEpicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || (masterProfile as any)?.epic_no || primaryClaim.epic_no || 'N/A'
-      const landloserOccupation = masterProfile?.occupation || primaryClaim.occupation || 'N/A'
+      // Land Owner Demographics (Strictly from form_i_claim & landOwner with 'N/A' fallback)
+      const landloserName = landOwner?.full_name || primaryClaim.claimant_name || 'N/A'
+      const landloserFatherName = primaryClaim.father_husband_name || (landOwner as any)?.father_husband_name || 'N/A'
+      const landloserPresentAddr = primaryClaim.present_address || (landOwner as any)?.present_address || 'N/A'
+      const landloserPermAddr = primaryClaim.permanent_address || (landOwner as any)?.permanent_address || landloserPresentAddr
+      const landloserEpicNo = IdentityCryptoService.decrypt((landOwner as any)?.epic_no_enc) || IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || primaryClaim.epic_no || 'N/A'
+      const landloserOccupation = (landOwner as any)?.occupation || primaryClaim.occupation || 'N/A'
 
-      const rawLandloserAadhaar = primaryClaim.citizen_id_hash || masterProfile?.pan_hash || ''
+      const rawLandloserAadhaar = primaryClaim.citizen_id_hash || landOwner?.pan_hash || ''
       const landloserAadhaarNo = rawLandloserAadhaar && rawLandloserAadhaar.length >= 4
         ? `XXXX-XXXX-${rawLandloserAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
       // Land Loser Passport Photo File Resolution (Right-side photo tag)
-      const photoDocId = primaryClaim.photo_doc_id || masterProfile?.photo_doc_id || ''
+      const photoDocId = primaryClaim.photo_doc_id || (landOwner as any)?.photo_doc_id || ''
       let photoPath = ''
       if (photoDocId) {
         const fileRec = await db.file_record.findFirst({

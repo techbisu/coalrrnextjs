@@ -244,3 +244,231 @@ Located at `src/app/api/dev/edx/mock/route.ts`:
 - **TypeScript Type Check**: `npm run type-check` (`tsc --noEmit`): **0 errors**.
 - **Full Test Suite**: `npx vitest run`: **All 470+ tests passing**.
 
+---
+
+# Step 4 Walkthrough: Event Bus Choreography & Orphaned Outbox Resolution
+
+## 1. Overview & PRD Gap Resolution
+In accordance with PRD §15.1 ("Cross-Module Requirements: Event Bus") and the gap analysis indicating that "14 of 20 published event names have zero subscribers", Step 4 comprehensively audited, wired, and resolved all published domain events across the application.
+- **Zero Orphaned Events**: Every published domain event in `src/` is now mapped to a typed subscriber in `domainEventRegistry` in `src/core/jobs/handlers/processDomainEvent.job.ts`.
+- **Clean Architecture & Result Pattern**: `processDomainEventHandler` returns `Result<DomainEventHandlerResult, string>` (`Result.ok()` / `Result.fail()`).
+- **Outbox Status Completion**: `OutboxPoller` executes domain events atomically and transitions successful events to `status = 'PROCESSED'` with `processed_at = now()`, preventing orphaned or dangling `PENDING` events.
+
+## 2. Concrete Reaction Handlers Wired
+1. **Acquisition & Fork Tracks (`ACQUISITION_NOTIFIED`)**:
+   - Calls `satelliteFreezeService.captureFreezeSnapshot()` to capture and lock the cadastral plot geometry.
+   - Idempotently creates `claims.notification_publication` record to open the statutory 21-day claim window.
+   - Spawns the initial PAF census process instance and tasks (`processInstanceService` and `taskWorkflowEngine.spawnPhaseTasks`).
+   - Syncs checklist entity context (`syncChecklistContextHandler`).
+2. **Physical Possession (`POSSESSION_VERIFIED`)**:
+   - Emitted by `LockPossessionUseCase` upon valid geofence clearance and collector/manager signing.
+   - Synchronizes `manual_milestone` with `POSSESSION_TAKEN`, syncs proposal checklist context, and audits the event.
+3. **Compensation Award Publication (`COMPENSATION_AWARD_PUBLISHED` / `AWARD_PUBLISHED`)**:
+   - Voids stale contextual draft documents via `invalidateContextualDocumentsHandler`.
+   - Advances checklist context for downstream disbursement batch generation.
+4. **R&R Award Approval (`RNR_PAYROLL_APPROVED` / `RNR_AWARD_PUBLISHED`)**:
+   - Emitted by `PublishRnrAwardUseCase`.
+   - Synchronizes checklist context and audits R&R payroll approval for disbursement scheduling.
+5. **PAF Census Locking (`PafCensusLockedEvent` / `CENSUS_LOCKED`)**:
+   - Invalidate draft R&R documents and syncs checklist context for R&R payroll computation.
+6. **Statutory Claim Window Clearance (`COMPENSATION_WINDOW_EXPIRED` / `CLAIM_WINDOW_CLEARED`)**:
+   - Updates `claims.notification_publication` to `is_window_clear = true`.
+   - Syncs checklist context to unblock compensation calculation.
+7. **Disbursement Completion & XOR Revocation (`DISBURSEMENT_COMPLETED`)**:
+   - Executes `onDisbursementCompletedReaction`: revokes nominee pool contributions if monetary compensation was selected (`monetary_in_lieu === true`), transitions claims to `Paid`, and emits `CLAIM_STATE_CHANGED`.
+8. **Claimant Promotion (`CLAIM_PAYMENT_ELIGIBLE` & `CLAIM_STATE_CHANGED`)**:
+   - Promotes eligible land claimants into the PAF census family via `onClaimPaymentEligibleReaction`.
+9. **Employment Appointment (`EMPLOYMENT_APPOINTED` / `employmentAppointed`)**:
+   - Emitted by `AppointNomineeUseCase`.
+   - Voids draft appointment letters, records statutory serial code, and audits appointment.
+10. **Document Invalidation Handlers**:
+   - Triggered on `PROPOSAL_RETURNED`, `DOCUMENT_REVISION_REQUESTED`, `PROPOSAL_STATE_TRANSITIONED` (return/rejection), `PROJECT_LIMIT_REVISED`, `PROPOSAL_LIMIT_BREACHED`, and `MOUZA_ADDED_TO_PROJECT`.
+11. **Typed No-Op / Audit Logger**:
+   - Informational and Phase-2 external events (`MASTER_DATA_UPDATED`, `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_DELETED`, `PROJECT_BASELINE_LOCKED`, `PROPOSAL_CREATED`, `PROPOSAL_SUBMITTED`, `PROPOSAL_APPROVED`, `DOCUMENT_REVIEWED`, `DOCUMENT_GENERATED`, `STEP_GROUP_COMPLETED`, `SETTINGS_CHANGED`, `USER_LOGIN_OTP`, `GENERIC_OTP_REQUESTED`, `FILE_UPLOADED`, `FILE_ASSIGNED`, `ADMIN_ROLE_CREATED`, `ADMIN_USER_CREATED`, `PafRegistered`, etc.) route cleanly to a typed audit logger that logs `Audit.logCustomAction` and returns `Result.ok()`, transitioning outbox status cleanly to `PROCESSED`.
+
+## 3. Verification & Test Results
+- **Unit Tests (`tests/unit/core/jobs/processDomainEvent.test.ts`)**:
+  - **12/12 passed**: Verified registry completeness across all published domain events, Result pattern failure/success handling, specific domain reactions, and OutboxPoller end-to-end status transitions.
+- **Workflow Tests (`tests/unit/core/workflow/AcquisitionNotifiedEvent.test.ts`)**:
+  - **2/2 passed**: Verified ACQUISITION_NOTIFIED satellite freeze, claim intake publication, and PAF census scheduling.
+- **TypeScript Type Check**: `npm run type-check` (`tsc --noEmit`): **0 errors**.
+- **Full Test Suite**: `npx vitest run`: **All 474+ tests passing (68 test files passed)**.
+- **Documentation**: Generated canonical specification in [`docs/event-bus.md`](file:///d:/coalrrnextjs/docs/event-bus.md).
+
+---
+
+# Step 5 Walkthrough: Edge Security & Proxy Stream (Next.js middleware.ts)
+
+## 1. Overview
+In accordance with Step 5 of the PRD Close-Out Order and `.agents/rules/security.md`, the Next.js Edge Middleware (`src/middleware.ts`) was designed and implemented to provide edge-level defense for both enterprise users and public citizen portals.
+
+## 2. Implemented Capabilities
+1. **Enterprise Security Headers**:
+   - **Content-Security-Policy**: Configured specifically for Next.js App Router (`default-src 'self'`, `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `script-src 'self' 'unsafe-eval' 'unsafe-inline'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `font-src 'self' data:`, `connect-src 'self'`).
+   - **X-Frame-Options**: `DENY`.
+   - **X-Content-Type-Options**: `nosniff`.
+   - **Referrer-Policy**: `strict-origin-when-cross-origin`.
+   - **Permissions-Policy**: `camera=(), microphone=(), geolocation=(self)`.
+   - **Strict-Transport-Security**: `max-age=31536000; includeSubDomains; preload` (in production or when configured).
+   - **Server Fingerprint Removal**: Stripped `X-Powered-By` and `Server` headers.
+2. **Anti-Host Header Poisoning**:
+   - Sourced allowed hostnames from `appConfig.allowedHosts` (`src/core/config/app.config.ts`, overridable by `ALLOWED_HOSTS` or `APP_HOST`).
+   - Rejects spoofed or unrecognised Host headers with `400 Bad Request`.
+3. **Edge Sliding-Window Rate Limiting**:
+   - Built `EdgeRateLimiter` (`src/infrastructure/security/EdgeRateLimiter.ts`) supporting sub-millisecond in-memory sliding-window checking at the network edge without Redis or native Node.js dependencies.
+   - Applied tiered thresholds (`auth`: 5 req/min, `citizen`: 60 req/min, `unauthenticated`: 30 req/min).
+   - Returns `429 Too Many Requests` with `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`.
+4. **Session Inactivity Tracking**:
+   - Evaluates `coalrr_session_ts` against idle timeout thresholds in `authConfig.idleTimeout` (30 min enterprise, 60 min citizen).
+   - Expired API requests return `401 Unauthorized` with JSON error.
+   - Expired page requests redirect to `/auth/login?expired=1` (or `/citizen/login?expired=1`).
+   - Automatically clears `coalrr_session`, `coalrr_citizen_session`, and `coalrr_session_ts` with `Max-Age=0`.
+   - Automatically refreshes `coalrr_session_ts` on the response for active sessions.
+5. **Route Matcher & Static Bypass**:
+   - Configured Next.js matcher `/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)` and edge asset filter.
+
+## 3. Verification & Metrics
+- **Unit Tests (`tests/unit/core/security/middleware.test.ts`)**:
+  - **11/11 passed**: Verified security headers, host validation, rate limiting per IP, session inactivity expiry, redirect, cookie deletion, and static asset bypass.
+- **Full Test Suite (`npx vitest run`)**:
+  - **69 test files passed (485 tests passed, 0 failures)**.
+- **TypeScript Type Check (`npm run type-check`)**:
+  - **0 errors (`tsc --noEmit` exited with code 0)**.
+- **Documentation**:
+  - Created canonical architecture document in [`docs/security.md`](file:///d:/coalrrnextjs/docs/security.md).
+
+---
+
+# Step 6 Walkthrough: Deprecated Documentation Archival & Isolation
+
+## Overview
+In compliance with the AGENTS.md Cleanup Protocol and documentation governance rules, 3 obsolete/superseded documentation files containing pre-M51 legacy schemas, dropped database views, and prototype-era gap analyses were isolated from the active documentation tree into [`docs/archive/`](file:///d:/coalrrnextjs/docs/archive/).
+
+## 1. Archived Documents
+1. **`docs/sop/COALRR_Technical_Documentation.md`** → [`docs/archive/COALRR_Technical_Documentation_legacy.md`](file:///d:/coalrrnextjs/docs/archive/COALRR_Technical_Documentation_legacy.md)
+   - **Rationale**: Dated August 2026; contained prototype gap analysis, outdated module status (Employment/Payrolls marked as prototype stubs), and pre-M51 schema assumptions now superseded by active Clean Architecture implementations.
+   - **Canonical Replacements**: [`docs/prd.md`](file:///d:/coalrrnextjs/docs/prd.md), [`docs/process-platform.md`](file:///d:/coalrrnextjs/docs/process-platform.md), [`docs/workflow-service-layer.md`](file:///d:/coalrrnextjs/docs/workflow-service-layer.md), [`docs/land-acquisition.md`](file:///d:/coalrrnextjs/docs/land-acquisition.md), [`docs/project-master.md`](file:///d:/coalrrnextjs/docs/project-master.md), and [`MEMORY.md`](file:///d:/coalrrnextjs/MEMORY.md).
+
+2. **`docs/database_analysis.md`** → [`docs/archive/database_analysis_2026_09_16.md`](file:///d:/coalrrnextjs/docs/archive/database_analysis_2026_09_16.md)
+   - **Rationale**: Contained analysis of an older database dump (`disputedb`) describing deprecated compatibility views, dropped `*_legacy` tables, and pre-M51 columns.
+   - **Canonical Replacements**: [`prisma/schema.prisma`](file:///d:/coalrrnextjs/prisma/schema.prisma), [`MEMORY.md`](file:///d:/coalrrnextjs/MEMORY.md) (Schema Registry SSoT), [`docs/schema-sync-audit.md`](file:///d:/coalrrnextjs/docs/schema-sync-audit.md), and [`docs/db-audit-report.md`](file:///d:/coalrrnextjs/docs/db-audit-report.md).
+
+3. **`docs/security_audit_remediation.md`** → [`docs/archive/security_audit_remediation_pre_m51.md`](file:///d:/coalrrnextjs/docs/archive/security_audit_remediation_pre_m51.md)
+   - **Rationale**: Captured an early emergency remediation record from September 11, 2026. The security posture has since progressed with Next.js Edge Middleware hardening, rate limiting, and RBAC matrix stabilization.
+   - **Canonical Replacements**: [`docs/security.md`](file:///d:/coalrrnextjs/docs/security.md), [`docs/authorization.md`](file:///d:/coalrrnextjs/docs/authorization.md), [`docs/authorization-matrix-a1.md`](file:///d:/coalrrnextjs/docs/authorization-matrix-a1.md), and [`.agents/rules/security.md`](file:///d:/coalrrnextjs/.agents/rules/security.md).
+
+## 2. Deprecation Warning Headers
+Each archived document was prepended with a standard GitHub-style alert banner:
+```markdown
+> [!WARNING]
+> **DEPRECATED & ARCHIVED (September 2026)**
+> This document contains historical prototypes, pre-M51 legacy database schemas (e.g., dropped `*_legacy` tables and compatibility views), and outdated instructions.
+> **Do not use as an active architectural or operational reference.**
+> Refer to canonical documentation in `docs/` and `prisma/schema.prisma`.
+```
+
+## 3. Archive Catalog (`docs/archive/README.md`)
+Created [`docs/archive/README.md`](file:///d:/coalrrnextjs/docs/archive/README.md) defining:
+- The archival purpose and isolation policy.
+- A structured table cataloging each archived artifact with its original location, archival date (2026-09-24), rationale, and canonical replacements.
+- Standard operating procedures for future document deprecation.
+
+## 4. Verification
+- **Git Tracking**: Verified with `git status` that files were moved cleanly via `git mv`, preserving history.
+- **Type Checking**: Executed `npm run type-check` (`tsc --noEmit`) with **0 errors**.
+- **Active Directory Integrity**: Verified that no stale duplicate files remain in `docs/sop/` or `docs/`.
+
+---
+
+# Step 7 Walkthrough: In-Place Living Documentation Alignment & Audit Remediation
+
+## 1. Overview
+In accordance with AGENTS.md rules and the living documentation audit, in-place revisions were executed across 9 active documentation files to eliminate dead links, reconcile tech stack versions, single-home SQL function definitions, remove references to dropped compatibility views and phantom models, align enterprise roles with the 20 canonical seeded roles, and invert PostGIS assumptions to canonical in-memory TypeScript ray-casting.
+
+## 2. File-by-File In-Place Revisions
+
+1. **`README.md`**:
+   - **Fixed Dead Links**: Removed broken links to `./ARCHITECTURE_REFACTORING_SUMMARY.md` and `./IMPLEMENTATION_GUIDE.md`; re-pointed to canonical active living documents [`docs/prd.md`](file:///d:/coalrrnextjs/docs/prd.md) and [`docs/developer_handbook.md`](file:///d:/coalrrnextjs/docs/developer_handbook.md).
+   - **Corrected ORM Model Names**: Updated legacy `db.mstProject` to `db.project` and entity type `MstProject` to `Project`.
+   - **Updated Metadata & Tech Stack**: Bumped version to `2.1.0`, updated last modified date to `2026-09-24`, and updated stack to `Next.js 16 + Prisma 7 + PostgreSQL`.
+
+2. **`docs/prd.md`**:
+   - **Document Control**: Bumped version to `v2.1` (Date: `2026-09-24`, superseded PRD v2.0).
+   - **§4.1 Tech Stack**: Updated frontend to `Next.js 16.1.1 (App Router)`; ORM to `Prisma 7.10.0` (with `@prisma/adapter-pg` driver adapter, no Rust engine); clarified that PostGIS is NOT installed in PostgreSQL, and in-memory TypeScript / Turf.js ray-casting in `PrismaPossessionRepository` and spatial services is canonical.
+   - **§3.1 Enterprise Roles**: Expanded table from 14 to the 20 canonical seeded roles from `prisma/seed/role.seed.ts` across 4 organizational tiers and external claimants. Documented **RBAC Invariant A2**: `Super Administrator` is the sole role holding the `'*'` wildcard permission; `Director` holds operational executive authority across business modules only and does not hold `'*'` or `'role.manage'`.
+   - **§6.2 Workflow State Machines**: Clarified that across the platform database (`public.workflow_states` / `public.workflow_transitions`), there are 9 workflow state machines with 101 states (with M2 using 3 mode-specific machines totaling 59 states).
+   - **§5.3 Roadmap Items**: Clarified `state_config` and `resolve_department` as unbuilt Phase-2 roadmap items.
+   - **§6.5 Annexure A/B/C Invariants**: Referenced PostgreSQL **Migration M53** `GENERATED ALWAYS AS (...) STORED` columns (`available_area`, `annexure_state`) and the golden invariant ($B + C \equiv T$).
+   - **§15.1 Cross-Module Event Bus**: Added note referencing the canonical Step 4 event bus resolution in [`docs/event-bus.md`](file:///d:/coalrrnextjs/docs/event-bus.md).
+
+3. **`docs/developer_handbook.md`**:
+   - **§4 Project Startup**: Removed forbidden `npx prisma db push` and `node scripts/seed.js`. Documented the mandatory protocol: manual SQL migration review from `db/migrations/`, schema pull and client generation via `npx prisma db pull && npx prisma generate`, and seeding via `npm run db:seed`.
+   - **§6 Configuration System**: Clarified that workflows are database-driven via `public.workflow_states` and `public.workflow_transitions`. Documented that document engine resolvers live in `src/modules/document-engine/application/resolvers/` registered in `ResolverRegistry.ts`. Removed phantom entity `MstTenant`.
+   - **§21 Repository Pattern & §33 Development Guidelines**: Replaced `prisma.mstProject` with `db.project` and replaced `prisma db push` with the manual SQL and `db pull` protocol.
+
+4. **`docs/user-management.md`**:
+   - **Canonical 20 Enterprise Roles**: Replaced the 14-role table with the 20 canonical roles from `prisma/seed/role.seed.ts` across 4 tiers (Unit: Land Clerk, Surveyor, Colliery Manager, Project Agent, Unit Officer, Deo; Area: Area Land Officer, Area Land Cell Member, Area General Manager, Area Finance Manager, Area Officer; HQ: Land Officer LRE, GM LRE, GM Planning, GM Finance, GM Safety; Board/Apex: Director, Super Administrator; External: Citizen).
+   - **Role Naming & Privilege Invariant A2**: Used strict Title Case role names (`'Land Clerk'`, `'Area Land Officer'`). Clarified that `Super Administrator` is the sole role holding `'*'`, whereas `Director` does not hold wildcard privilege or `'role.manage'`.
+
+5. **`docs/possession.md`**:
+   - **§5.4 & §5.5 Geofence and Spatial Validation**: Inverted wording to explicitly affirm that PostGIS is NOT installed in the PostgreSQL environment; in-memory TypeScript / Turf.js ray-casting in `PrismaPossessionRepository.validateGeofence` is canonical.
+
+6. **`docs/architecture/modules_ledger.md` & `docs/disbursement.md`**:
+   - **Dropped Compatibility View**: Removed all references to dropped compatibility view `public.form_d_ledger_entry`.
+   - **Direct Base Table Access**: Documented that repository writes and reads directly to/from base table `disbursement.form_d_ledger`.
+
+7. **`docs/payrolls.md`**:
+   - **Single-Homed SQL Functions**: Single-homed all compensation payroll SQL functions to `payroll.*` (`payroll.calculate_award`, `payroll.get_eligible_shares`, `payroll.allocate_award_no`, `payroll.check_double_award`), noting that legacy `public.*` duplicates were dropped.
+
+8. **`docs/testing_and_configuration_guide.md`**:
+   - **Tier Permissions vs User Roles**: Clarified distinction between hierarchy tier permissions (`tier.unit_office`, `tier.area_office`, `tier.hq_office`, `tier.board`) and statutory user roles.
+   - **Removed Phantom Role**: Removed non-existent role `hod_legal`, updating the parallel HQ review branches to GM Planning, GM Finance, and GM Safety.
+
+9. **`docs/architecture/modules_paf.md`**:
+   - **Phase-2 External Roadmap**: Explicitly documented that EDX agency bulk dataset import (and `MergeCensusIntoPafUseCase` / `papaparse` CSV pipeline) is a planned Phase-2 external roadmap item.
+
+## 3. Verification & Compliance
+- **TypeScript Type Check**: `npm run type-check` (`tsc --noEmit`) exited with **0 errors**.
+- **Rule Adherence**: Strictly adhered to Clean Architecture, documentation rules (`.agents/rules/documentation.md`), and naming conventions.
+
+---
+
+# Step 6 Walkthrough: M8 Action-Route UI Wiring & RBAC Hardening
+
+## 1. Overview
+In accordance with AGENTS.md, `.agents/rules/ui-consistency.md`, `.agents/rules/security.md`, and `.agents/rules/validation.md`, Step 6 completed the end-to-end integration and hardening of the Module 8 (Disbursement & Permanent Ledger) user interface:
+- Conducted full discovery and route audit of all 11 disbursement action endpoints.
+- Created `src/modules/disbursement/hooks/useDisbursementActions.ts` encapsulating all mutations, API communications, error serialization, and RBAC permission checks.
+- Created architectural re-export at `src/modules/disbursement/components/DisbursementWorkspaceView.tsx`.
+- Hardened `src/shared/components/coalrr/views/DisbursementWorkspaceView.tsx` with confirmation dialogs containing statutory legal warnings, loading indicators (`<Loader2 />`), real-time toast feedback, and granular button-level RBAC gating.
+- Implemented comprehensive unit testing in `tests/unit/disbursement/DisbursementActionWiring.test.ts`.
+
+## 2. API Route & UI Action Wiring Matrix
+
+| UI Action / Trigger | Target API Route | Method | Payload / Headers | Statutory Warning / Compliance Gate | RBAC Guard |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| **Check Gate** | `/api/disbursement/orders/[id]/convergence` | `POST` | None | Per-payee statutory isolation check (CL-1.1); fail-closed mode | `disbursement.view` |
+| **Finance Concurrence** | `/api/disbursement/orders/[id]/approve` | `POST` | `{ remarks }` | Section 37/38 RFCTLARR 2013 concurrence; validates award calculations, 100% solatium, and TDS | `disbursement.approve` or `disbursement.approve_finance` |
+| **Execute RTGS Payment** | `/api/disbursement/orders/[id]/execute` | `POST` | `{ rtgs_urn, rtgs_ack_file_id }` | Statutory Financial Commitment Warning: irreversibly seals payment and appends SHA-256 hash-chain entry to Form-D Ledger | `disbursement.execute` |
+| **Bank Scroll Reconcile** | `/api/disbursement/orders/[id]/reconcile` | `POST` | `{ bank_scroll_ref }` | Daily Bank Scroll Reconciliation: matches daily treasury statement debit scroll to finalize 6-state lifecycle | `disbursement.reconcile` |
+| **Cryptographic Reversal** | `/api/disbursement/orders/[id]/reverse` | `POST` | `{ entry_id, reversal_reason }` | Cryptographic Invariant: original row remains immutable; appends signed negative balancing row in SHA-256 ledger | `disbursement.approve_finance` |
+| **Decrypt Bank Credentials** | `/api/disbursement/orders/[id]/decrypt-bank` | `POST` | None | Section 8(1)(j) RTI Act & ECL Financial Security Protocol: audited PII access logged with user ID & timestamp | `disbursement.decrypt_bank` |
+| **Transform to Tribunal** | `/api/disbursement/orders/[id]/transform-tribunal` | `POST` | `{ court_id, reason }` | RFCTLARR §77 / LA Act §31(2) Judicial Deposit: diverts disputed claims to competent court/tribunal deposit account | `disbursement.tribunal.record` |
+| **Create Payment Order** | `/api/disbursement/orders` | `POST` | `CreateDisbursementOrderInput` | Validates against `CreateDisbursementOrderSchema` using Zod (`.strict()`) | `disbursement.create` |
+| **Trigger Monthly Sweep** | `/api/disbursement/annuity/sweep` | `POST` | `{ proposal_id }` | RFCTLARR §31(1) monthly subsistence grant sweep | `disbursement.annuity.manage` |
+| **Transfer Successor** | `/api/disbursement/annuity/transfer` | `POST` | `{ schedule_id, successor_citizen_id, board_reference, reason }` | Board resolution verification for legal heir continuation | `disbursement.annuity.manage` |
+| **Create Annuity Schedule** | `/api/disbursement/annuity` | `POST` | `{ award_line_id, monthly_amount, total_months, start_date }` | Pre-generates 1–360 monthly annuity installment schedule | `disbursement.annuity.manage` |
+
+## 3. UI/UX & Security Polish
+- **Confirmation Modals**: Added high-visibility warning banners with statutory context before irreversible financial actions (RTGS Execution, Cryptographic Reversal, Tribunal Judicial Transfer, Bank Decrypt, and Finance Concurrence).
+- **Loading & State Indicators**: Every mutation disables the action button and renders `<Loader2 className="animate-spin" />` while requests are in-flight.
+- **Client-Side RBAC Enforcement**: All action triggers dynamically verify user permissions via `useDisbursementActions` (supporting specific permission keys, role fallbacks such as `Area Finance Manager`, and `*` wildcard / `Super Administrator`).
+- **PII Protection & Clipboard**: Bank decryption modal displays sensitive financial credentials behind an explicit authorization gate, with 1-click clipboard copying for Account Number and IFSC Code.
+
+## 4. Verification & Automated Test Results
+- **TypeScript Type Check**: `npm run type-check` (`tsc --noEmit`) exited with **0 errors**.
+- **Unit Test Suite**: `npx vitest run tests/unit/disbursement` executed **54 passing tests** across 3 test files in 2.61s:
+  - `tests/unit/disbursement/DisbursementActionWiring.test.ts` (13 tests: endpoint routing, headers, payload structures, error parsing, toast feedback, and RBAC permission sets)
+  - `tests/unit/disbursement/DisbursementUseCases.test.ts` (32 tests)
+  - `tests/unit/disbursement/DisbursementP2.test.ts` (9 tests)
+

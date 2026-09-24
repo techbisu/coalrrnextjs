@@ -101,8 +101,7 @@ export default function CitizenLoginPage() {
         toast.success('Mobile verified successfully! Proceed to KYC.')
       } else {
         toast.success('Welcome back! Logging you in...')
-        router.push('/citizen')
-        router.refresh()
+        window.location.href = '/citizen'
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Invalid OTP')
@@ -189,8 +188,7 @@ export default function CitizenLoginPage() {
       if (!r.ok) throw new Error(data.error || 'Registration failed')
 
       toast.success('Account successfully registered! Logging you in...')
-      router.push('/citizen')
-      router.refresh()
+      window.location.href = '/citizen'
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Registration failed')
     } finally {
@@ -323,8 +321,12 @@ export default function CitizenLoginPage() {
               </div>
 
               {devOtp && (
-                <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between">
-                  <span>Demo OTP for testing:</span>
+                <div
+                  onClick={() => setOtp(devOtp)}
+                  className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between cursor-pointer hover:bg-emerald-900/50 transition-colors"
+                  title="Click to auto-fill OTP"
+                >
+                  <span>Demo OTP (click to autofill):</span>
                   <span className="font-mono font-bold text-sm bg-emerald-500/20 px-2 py-0.5 rounded">{devOtp}</span>
                 </div>
               )}

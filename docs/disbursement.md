@@ -83,8 +83,8 @@ Bank account details (`account_number`, `ifsc`, `bank_name`, `branch`) are prote
 | `/api/disbursement/orders/[id]/execute` | `POST` | `disbursement.execute` | Seal payment with RTGS UTR (audit logged) |
 | `/api/disbursement/orders/[id]/transform-tribunal` | `POST` | `disbursement.tribunal.record` | Transform disputed order to court deposit (audit logged) |
 | `/api/disbursement/orders/[id]/decrypt-bank` | `POST` | `disbursement.view` | Decrypt bank PII for authorized view (audit logged) |
-| `/api/ledger` | `GET` | — | List Form-D ledger entries (paginated, from M8 schema) |
-| `/api/ledger` | `POST` | — | Append legacy ledger entry (compat) |
+| `/api/ledger` | `GET` | — | List Form-D ledger entries (paginated, from base table `disbursement.form_d_ledger`) |
+| `/api/ledger` | `POST` | — | Append ledger entry directly to `disbursement.form_d_ledger` |
 | `/api/ledger/verify` | `GET` | `disbursement.view` | Verify hash chain integrity (per-proposal) |
 
 ### 3.3 UI Pages
@@ -96,7 +96,7 @@ Bank account details (`account_number`, `ifsc`, `bank_name`, `branch`) are prote
 The `PaymentLedgerView` displays:
 - **Stats card**: Total entries, immutable count, total disbursed
 - **Integrity card**: Live hash chain verification via `/api/ledger/verify` — shows green "All N entries verified" or red "Hash chain BROKEN!" with the broken entry ID
-- **Add entry form**: Legacy append (writes to `form_d_ledger_entry`)
+- **Add entry form**: Form-D ledger append (writes directly to base table `disbursement.form_d_ledger`)
 - **Ledger table**: Paginated, with `plot_number` via JOIN to `master.land_plot`
 - **Hash detail panel**: Click any row to inspect `row_hash`, `previous_hash`, and canonical input
 

@@ -142,43 +142,36 @@ export async function GET() {
                 id: true,
                 claim_code: true,
                 citizen_id_hash: true,
+                form_i_claim_plot: true,
               },
             },
           },
         },
-        nomineePlotContributions: true,
         application: true,
       },
       orderBy: { updt_ts: 'desc' },
     })
 
-    const losers = await db.land_loser_master.findMany()
-    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
+    const owners = await db.land_owner.findMany()
+    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
 
     const submittedNominations = submittedPools.map((pool) => {
       const contributions = pool.nominee_pool_contribution || []
-      const plotContribs = pool.nomineePlotContributions || []
       const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
+      const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
 
       const claimantNames = Array.from(new Set(claims.map((c: any) => {
-        const l: any = loserMap.get(c.citizen_id_hash)
-        return l?.full_name || c.claimant_name
+        const o: any = ownerMap.get(c.citizen_id_hash)
+        return o?.full_name || c.claimant_name
       }).filter(Boolean))).join(', ') || 'N/A'
       const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
-      const plotNumbers = Array.from(new Set(plotContribs.map((p) => getDisplayPlotNo(p.plot_number)).filter(Boolean))).join(', ') || 'N/A'
+      const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
 
       return {
         id: pool.pool_id,
         nominee_name: pool.nominee_name,
         relationship_with_landloser: pool.relationship_with_landloser || 'Son',
-        
-        
-        
         signed_form_a_doc_id: (pool as any).signed_form_a_doc_id || null,
-        
-        
-        
-        
         pooled_acreage: Number(pool.pooled_acreage ?? 0),
         apply_button_unlocked: pool.apply_button_unlocked,
         claimant_name: claimantNames,
@@ -187,7 +180,7 @@ export async function GET() {
         entry_ts: pool.entry_ts,
         updt_ts: pool.updt_ts,
         has_application: Array.isArray(pool.application) && pool.application.length > 0,
-        plots_count: plotContribs.length,
+        plots_count: allPlots.length,
       }
     })
 
@@ -368,31 +361,7 @@ export async function POST(req: NextRequest) {
     
     }
 
-    // Clean up old plot contributions for this pool if re-nominating
-    if (resolvedPlotContribs.length > 0) {
-      await db.nominee_plot_contribution.deleteMany({
-        where: {
-          pool_id: pool.pool_id,
-          form_i_claim_plot_id: { in: resolvedPlotContribs.map((r) => r.form_i_claim_plot_id) },
-        },
-      })
 
-      // Create plot linking table entries (nominee_plot_contribution) with exact individual plot share
-      for (const rpc of resolvedPlotContribs) {
-        await db.nominee_plot_contribution.create({
-          data: {
-            id: randomUUID(),
-            pool_id: pool.pool_id,
-            form_i_claim_id: rpc.form_i_claim_id,
-            form_i_claim_plot_id: rpc.form_i_claim_plot_id,
-            plot_number: rpc.plot_number,
-            nominated_share_acres: rpc.nominated_share_acres,
-            entry_ts: new Date(),
-            updt_ts: new Date(),
-          },
-        })
-      }
-    }
 
     return ok({
       success: true,

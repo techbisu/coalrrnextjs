@@ -149,20 +149,18 @@ successor): drop FKs with the tables; until then ledgered.**
 
 PK_MISMATCH x0. FK_NAME_MISMATCH x0 (M52 alignment complete at constraint level).
 
-### 3.3 DB-ONLY (19)
+### 3.3 DB-ONLY (16)
 
 - `public._prisma_migrations` (57 rows) - migration-registry, ledgered.
-- 3 legacy-residue tables with FK parents partially intact: `nominee_pool_legacy`
-  (2 FK parents - the contribution FKs above), other two 0 parents. All 0 rows,
-  all 0 hand-written src refs. **Deletion-pending, park as intentional-divergence; the
-  successor to M51 drops tables + their 3 FKs.**
+- The 3 legacy-residue tables (`employment_application_legacy`, `nominee_pool_contribution_legacy`, `nominee_pool_legacy`) were **DROPPED** with CASCADE on 2026-09-24 via `db/migrations/drop_legacy_tables.sql` (verified 0 rows, 0 code references).
 - 15 VIEW_UNMODELLED (all views, §4 K1).
 
 ### 3.4 PRISMA-ONLY (0) / MODEL_ON_VIEW (0)
 
-The P2021 crash class is **empty**. The audit-history D1 phantoms (`khatian/mutation` x4)
-resolved live via M53 (§2). `document_version` phantom accessors in code (C-category) are a
-code bug, not a schema class - tracked in §6 top-10.
+The P2021 crash class is **empty**.
+- The audit-history D1 phantoms (`khatian/mutation` x4) resolved live via M53 (§2).
+- `land_loser_master` phantom model was removed from `prisma/schema.prisma` and all callers (resolvers, repository, use cases) re-pointed to `master.land_owner` (SSoT).
+- `document_version` phantom accessors in code (C-category) are a code bug, not a schema class - tracked in §6 top-10.
 
 ### 3.5 Models without `@@map` (E2 classic drift source)
 

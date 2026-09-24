@@ -27,7 +27,6 @@ export class FormIResolver implements IDocumentResolver {
           ],
         },
         include: {
-          land_loser: true,
           form_i_claim_plot: true,
         },
       })
@@ -45,34 +44,34 @@ export class FormIResolver implements IDocumentResolver {
         }
       }
 
-      // Land Loser profile via land_loser relation or direct lookup by citizen_id_hash
-      const masterProfile = (claim as any).land_loser || (claim.citizen_id_hash
-        ? await db.land_loser_master.findUnique({
-            where: { citizen_id_hash: claim.citizen_id_hash },
+      // Land Owner profile via direct lookup by pan_hash (citizen_id_hash)
+      const landOwner = claim.citizen_id_hash
+        ? await db.land_owner.findUnique({
+            where: { pan_hash: claim.citizen_id_hash },
           })
-        : null)
+        : null
       const c = claim as any
 
-      const ownerName = masterProfile?.full_name || c.claimant_name || 'N/A'
-      const fatherName = masterProfile?.father_husband_name || c.father_husband_name || 'N/A'
-      const presentAddr = masterProfile?.present_address || c.present_address || 'N/A'
-      const permAddr = masterProfile?.permanent_address || c.permanent_address || presentAddr || 'N/A'
+      const ownerName = landOwner?.full_name || c.claimant_name || 'N/A'
+      const fatherName = c.father_husband_name || (landOwner as any)?.father_husband_name || 'N/A'
+      const presentAddr = c.present_address || (landOwner as any)?.present_address || 'N/A'
+      const permAddr = c.permanent_address || (landOwner as any)?.permanent_address || presentAddr || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
       
-      const epicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || IdentityCryptoService.decrypt(c.epic_no_enc) || (masterProfile as any)?.epic_no || c.epic_no || 'N/A'
-      const panNo = IdentityCryptoService.decrypt(masterProfile?.pan_number_enc) || (masterProfile as any)?.pan_number || c.pan_number || c.pan_hash || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt((landOwner as any)?.epic_no_enc) || IdentityCryptoService.decrypt(c.epic_no_enc) || c.epic_no || 'N/A'
+      const panNo = IdentityCryptoService.decrypt((landOwner as any)?.pan_number_enc) || c.pan_number || landOwner?.pan_hash || c.pan_hash || c.citizen_id_hash || 'N/A'
 
-      const occupation = masterProfile?.occupation || c.occupation || 'N/A'
-      const gender = c.gender || masterProfile?.gender || 'N/A'
-      const nationality = c.nationality || masterProfile?.nationality || 'Indian'
-      const religion = c.religion || masterProfile?.religion || 'N/A'
-      const caste = c.caste_category || masterProfile?.caste_category || 'N/A'
+      const occupation = (landOwner as any)?.occupation || c.occupation || 'N/A'
+      const gender = c.gender || (landOwner as any)?.gender || 'N/A'
+      const nationality = c.nationality || (landOwner as any)?.nationality || 'Indian'
+      const religion = c.religion || (landOwner as any)?.religion || 'N/A'
+      const caste = c.caste_category || (landOwner as any)?.caste_category || 'N/A'
 
-      const bankName = masterProfile?.bank_name || c.bank_name || 'N/A'
-      const bankBranch = masterProfile?.bank_branch || c.bank_branch || 'N/A'
-      const bankAcc = masterProfile?.bank_account_number || c.bank_account_number || 'N/A'
-      const ifsc = masterProfile?.bank_ifsc || c.bank_ifsc || 'N/A'
-      const photoDocId = c.photo_doc_id || masterProfile?.photo_doc_id || ''
+      const bankName = (landOwner as any)?.bank_name || c.bank_name || 'N/A'
+      const bankBranch = (landOwner as any)?.bank_branch || c.bank_branch || 'N/A'
+      const bankAcc = (landOwner as any)?.bank_account_number || c.bank_account_number || 'N/A'
+      const ifsc = (landOwner as any)?.bank_ifsc || c.bank_ifsc || 'N/A'
+      const photoDocId = c.photo_doc_id || (landOwner as any)?.photo_doc_id || ''
 
       let photoPath = ''
       if (photoDocId) {

@@ -1,7 +1,7 @@
 # modules/paf Module Architecture
 
 ## Purpose
-The `modules/paf` module is the domain and presentation module for Project Affected Families (PAF Census Register). It encapsulates the Clean Architecture interfaces, domain services, custom hooks, and UI components governing the census registration lifecycle, area verification, satellite freeze-diff anti-fraud checking, PAF identity cards, and EDX agency bulk import.
+The `modules/paf` module is the domain and presentation module for Project Affected Families (PAF Census Register). It encapsulates the Clean Architecture interfaces, domain services, custom hooks, and UI components governing the census registration lifecycle, area verification, satellite freeze-diff anti-fraud checking, PAF identity cards, and EDX agency bulk import (planned Phase-2 external roadmap item).
 
 ## Component and File Breakdown
 
@@ -41,10 +41,10 @@ The `modules/paf` module is the domain and presentation module for Project Affec
 - `src/core/config/paf.config.ts`: State definitions (`AWAITING_CENSUS`, `FIELDSURVEY`, `VERIFICATION`, `LOCKED`), asset classes, categories, and debounce constants.
 - `src/core/workflow/TaskWorkflowEngine.ts`: Central statutory workflow engine.
 - `src/core/jobs/JobDispatcherService.ts`: Background job dispatcher (BullMQ in prod, immediate in dev).
-- `src/application/use-cases/paf/`: Clean architecture use cases (`PromoteVerifiedClaimantUseCase`, `MergeCensusIntoPafUseCase`, `GeneratePafCardUseCase`, `LockPafCensusUseCase`, etc.).
+- `src/application/use-cases/paf/`: Clean architecture use cases (`PromoteVerifiedClaimantUseCase`, `MergeCensusIntoPafUseCase` [Phase-2 external roadmap item], `GeneratePafCardUseCase`, `LockPafCensusUseCase`, etc.).
 
 **External Packages:**
-- `papaparse`: High-performance streaming parser for CSV agency datasets.
+- `papaparse`: High-performance streaming parser for CSV agency datasets (Phase-2 agency bulk import pipeline).
 - `zod`: Shared entity validation schemas.
 - `react-hook-form` / `@hookform/resolvers`: Client form state orchestration.
 

@@ -55,3 +55,110 @@ Stack: Next.js + Prisma + Postgres. Architecture: Clean Architecture/DDD in src/
 
 ## Package hygiene
 *   stable, secure, maintained, enterprise-fit deps only — package-hygiene.md
+
+---
+
+# AGENT DEVELOPMENT PROTOCOL
+
+This protocol is a mandatory governing instruction set for all AI agents operating within this repository. To eliminate architectural drift, eliminate phantom models, and maintain strict consistency across sessions, the AI must maintain `MEMORY.md` as the authoritative Single Source of Truth (SSoT) for system state, database topology, and business invariants.
+
+---
+
+## 1. Schema Registry Requirements
+
+Every database table across all schemas in **[DATABASE_NAME]** must be documented in `MEMORY.md` within a structured **Schema Registry**.
+
+### Mandatory Table Entry Format
+Every table entry must strictly follow this structure:
+```markdown
+### [SCHEMA_NAME].[TABLE_NAME]
+- **Description**: [Clear 1-sentence statement of entity domain purpose]
+- **Primary Key (PK)**: `[COLUMN_NAME]` ([DATA_TYPE])
+- **Foreign Keys (FK)**:
+  - `[FK_COLUMN]` -> `[TARGET_SCHEMA].[TARGET_TABLE]([TARGET_COLUMN])` [ON DELETE: CASCADE|SET NULL|RESTRICT]
+- **Unique Invariants**: `[UNIQUE_CONSTRAINT_OR_INDEX_COLUMNS]`
+- **Active State / Consumers**: [List of core repositories/use-cases consuming this table]
+```
+
+### Constraints:
+- **Zero Phantom Tables**: Never retain a model in the ORM schema or data access layer if the corresponding physical table does not exist in **[DATABASE_NAME]**.
+- **Bidirectional FK Auditing**: Every foreign key declared in the application layer must have its physical constraint status in **[DATABASE_NAME]** verified and recorded.
+- **No Unmapped Tables**: Any table added to a migration or seed script must be immediately cataloged in `MEMORY.md`.
+
+---
+
+## 2. Business Logic Documentation Standards
+
+Core business rules, state machines, and calculations must be formally captured in `MEMORY.md` under a dedicated **Business Rules Engine** section before or during feature execution.
+
+### Documentation Requirements:
+1. **State Machine Invariants**:
+   - Document all legal state transitions for lifecycle-bearing entities (e.g., `Drafting -> UnderReview -> Approved -> Locked`).
+   - Explicitly list lock conditions (e.g., fields made immutable upon transition).
+2. **Formulae & Calculation Precision**:
+   - Record mathematical definitions, rounding algorithms, monetary units, and fractional area precision thresholds.
+3. **Authorization & Boundary Gates**:
+   - Document permission keys, multi-tenant boundaries, and role-based action filters governing the domain logic.
+4. **Integration Reactions & Jobs**:
+   - Document asynchronous side effects (e.g., domain events, audit trail dispatches, background jobs) triggered by mutations.
+
+---
+
+## 3. The Cleanup Protocol
+
+Before commencing any new development, refactoring, or schema modification, the AI MUST execute a **Mandatory Deprecation & Cleanup Audit**.
+
+### Imperative Cleanup Directives:
+1. **Deprecation Identification**:
+   - Scan schemas and source code for deprecated markers: `_legacy`, `_old`, `_bak`, `_temp`, or obsolete prototype endpoints.
+2. **Strict Ban on Redundant/Dead Code**:
+   - The AI is strictly **PROHIBITED** from keeping dormant, commented-out, or superseded code "for reference."
+   - If a table, column, use-case, or endpoint is replaced by a newer standard (e.g., consolidated into an SSoT entity), the superseded entity must be explicitly scheduled for deletion.
+3. **Safe Removal Execution**:
+   - Verify that target tables have zero live rows or that existing data is non-production/migrated.
+   - Generate standalone drop DDL (e.g., `DROP TABLE IF EXISTS [SCHEMA_NAME].[TABLE_NAME] CASCADE;`).
+   - Remove dead ORM models, relations, resolvers, and repositories.
+   - Run typechecking and tests to confirm zero regressions before proceeding with new feature work.
+
+---
+
+## 4. Memory Maintenance Workflow
+
+The AI must strictly adhere to the following sequence for every task involving architectural, database, or domain logic changes.
+
+```
++-----------------------------------------------------------------------------------+
+|  STEP 1: PRE-EDIT MEMORY INSPECTION                                               |
+|  - Read MEMORY.md to understand active topology, rules, and deprecated items.     |
++-----------------------------------------------------------------------------------+
+                                         │
+                                         ▼
++-----------------------------------------------------------------------------------+
+|  STEP 2: RUN CLEANUP PROTOCOL                                                     |
+|  - Check for obsolete or superseded tables, columns, or logic in scope.           |
+|  - Flag/remove dead components; confirm zero phantom models.                      |
++-----------------------------------------------------------------------------------+
+                                         │
+                                         ▼
++-----------------------------------------------------------------------------------+
+|  STEP 3: ATOMIC MEMORY UPDATE (MANDATORY BEFORE CODE FINALIZATION)                |
+|  - Update MEMORY.md with new tables, PKs, FKs, constraints, and business rules.   |
+|  - Explicitly mark deprecated elements as [DEPRECATED / SCHEDULED FOR REMOVAL].   |
++-----------------------------------------------------------------------------------+
+                                         │
+                                         ▼
++-----------------------------------------------------------------------------------+
+|  STEP 4: EXECUTE CODE & DDL CHANGES                                               |
+|  - Apply schema adjustments and implement domain use-cases following clean arch.  |
+|  - Sync ORM client and repository delegates.                                      |
++-----------------------------------------------------------------------------------+
+                                         │
+                                         ▼
++-----------------------------------------------------------------------------------+
+|  STEP 5: VERIFICATION & SYNCHRONIZATION AUDIT                                     |
+|  - Execute full test suite and type check (npx tsc --noEmit).                     |
+|  - Confirm physical DB, ORM schema, code repositories, and MEMORY.md are synced. |
++-----------------------------------------------------------------------------------+
+```
+
+> **CRITICAL DIRECTIVE**: `MEMORY.md` must be updated **before** finalizing any commit, pull request, or user task handoff. A code change without corresponding synchronization in `MEMORY.md` is considered incomplete and rejected.

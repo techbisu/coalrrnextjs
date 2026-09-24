@@ -186,7 +186,7 @@ export function FormIStatutoryDocumentView({
                 2. Name of the Father/Husband:
               </span>
               <span className="underline">
-                {claim.father_husband_name || (claim as any).land_loser_master?.father_husband_name || "N/A"}
+                {claim.father_husband_name || (claim as any).land_owner?.father_husband_name || (claim as any).land_loser_master?.father_husband_name || "N/A"}
               </span>
             </div>
 
@@ -195,8 +195,8 @@ export function FormIStatutoryDocumentView({
                 3. Present & Permanent Address:
               </span>
               <span className="underline leading-tight">
-                Present: {claim.present_address || (claim as any).land_loser_master?.present_address || "N/A"} | Permanent:{" "}
-                {claim.permanent_address || (claim as any).land_loser_master?.permanent_address || "N/A"}
+                Present: {claim.present_address || (claim as any).land_owner?.present_address || (claim as any).land_loser_master?.present_address || "N/A"} | Permanent:{" "}
+                {claim.permanent_address || (claim as any).land_owner?.permanent_address || (claim as any).land_loser_master?.permanent_address || "N/A"}
               </span>
             </div>
 
@@ -206,8 +206,8 @@ export function FormIStatutoryDocumentView({
               </span>
               <span className="font-mono">
                 {(() => {
-                  const epic = claim.epic_no || (claim as any).land_loser_master?.epic_no || "N/A";
-                  const rawAadhaar = claim.aadhaar_number || (claim as any).land_loser_master?.citizen_id_hash || claim.citizen_id_hash || "";
+                  const epic = claim.epic_no || (claim as any).land_owner?.epic_no || (claim as any).land_loser_master?.epic_no || "N/A";
+                  const rawAadhaar = claim.aadhaar_number || (claim as any).land_owner?.pan_hash || (claim as any).land_loser_master?.citizen_id_hash || claim.citizen_id_hash || "";
                   const masked = rawAadhaar && rawAadhaar.length >= 4 ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}` : "XXXX-XXXX-LOCKED";
                   return `${epic} & ${masked}`;
                 })()}

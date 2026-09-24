@@ -2,13 +2,12 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   SectionCard,
   DataTable,
   StateBadge,
 } from '@/shared/components/coalrr'
-import type { Column } from '@/shared/components/coalrr'
 import { formatINR, timeAgo } from '@/lib/utils/formatters'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -50,8 +49,17 @@ import {
   Coins,
   Send,
   UserCheck,
+  Key,
+  Scale,
+  Plus,
+  Copy,
+  Check,
+  Eye,
+  ShieldAlert,
 } from 'lucide-react'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { useDisbursementActions } from '@/modules/disbursement/hooks/useDisbursementActions'
+import type { BankDetails } from '@/modules/disbursement/services/DisbursementSecurityService'
 
 /* ─── API Fetchers ────────────────────────────────────────────────────────── */
 
@@ -115,7 +123,6 @@ async function fetchAnnuities(proposalId?: string): Promise<any[]> {
 
 export function DisbursementWorkspaceView() {
   const router = useRouter()
-  const queryClient = useQueryClient()
 
   // State
   const [activeTab, setActiveTab] = React.useState<string>('orders')
@@ -125,10 +132,33 @@ export function DisbursementWorkspaceView() {
 
   // Dialog States
   const [executeModalOpen, setExecuteModalOpen] = React.useState(false)
+  const [approveModalOpen, setApproveModalOpen] = React.useState(false)
+  const [selectedOrderToApprove, setSelectedOrderToApprove] = React.useState<any | null>(null)
+  const [approvalRemarks, setApprovalRemarks] = React.useState('Finance concurrence granted per verified award schedule')
+
   const [reconcileModalOpen, setReconcileModalOpen] = React.useState(false)
   const [reverseModalOpen, setReverseModalOpen] = React.useState(false)
   const [successorModalOpen, setSuccessorModalOpen] = React.useState(false)
   const [createAnnuityModalOpen, setCreateAnnuityModalOpen] = React.useState(false)
+
+  // Decrypt Bank Details Modal
+  const [decryptModalOpen, setDecryptModalOpen] = React.useState(false)
+  const [orderToDecrypt, setOrderToDecrypt] = React.useState<any | null>(null)
+  const [decryptedBank, setDecryptedBank] = React.useState<BankDetails | null>(null)
+  const [copiedField, setCopiedField] = React.useState<string | null>(null)
+
+  // Tribunal Modal State
+  const [tribunalModalOpen, setTribunalModalOpen] = React.useState(false)
+  const [orderToTribunal, setOrderToTribunal] = React.useState<any | null>(null)
+  const [tribunalCourtId, setTribunalCourtId] = React.useState('00000000-0000-0000-0000-000000000001')
+  const [tribunalReason, setTribunalReason] = React.useState('Disputed land title under RFCTLARR §77 / Section 64')
+
+  // Create Order Modal State
+  const [createOrderModalOpen, setCreateOrderModalOpen] = React.useState(false)
+  const [newOrderType, setNewOrderType] = React.useState<string>(disbursementConfig.orderTypes.LAND)
+  const [newPayeeType, setNewPayeeType] = React.useState<string>(disbursementConfig.payeeTypes.INDIVIDUAL)
+  const [newOrderAmount, setNewOrderAmount] = React.useState<string>('100000')
+  const [newCitizenUuid, setNewCitizenUuid] = React.useState<string>('')
 
   // Form Inputs
   const [rtgsUrn, setRtgsUrn] = React.useState('')
@@ -184,212 +214,43 @@ export function DisbursementWorkspaceView() {
     queryFn: () => fetchAnnuities(selectedProposalId),
   })
 
-  // Mutations
-  const verifyConvergenceMutation = useMutation({
-    mutationFn: async (orderId: string) => {
-      const res = await fetch(`/api/disbursement/orders/${orderId}/convergence`, { method: 'POST' })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Convergence check failed')
-      }
-      return res.json()
-    },
-    onSuccess: (data) => {
-      toast.success(
-        data.can_proceed
-          ? 'Convergence verified successfully! Order is ready for Finance approval.'
-          : 'Convergence gate flagged issues. Check failures.'
-      )
-      refetchOrders()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
+  // ─── Custom Action Hook with RBAC & Mutations ──────────────────────────────
+  const {
+    canView,
+    canCreateOrder,
+    canApprove,
+    canExecute,
+    canReconcile,
+    canReverse,
+    canDecryptBank,
+    canManageAnnuity,
+    canTransformTribunal,
+    verifyConvergenceMutation,
+    approveFinanceMutation,
+    executeRtgsMutation,
+    reconcileMutation,
+    reverseLedgerMutation,
+    decryptBankMutation,
+    transformTribunalMutation,
+    createOrderMutation,
+    sweepAnnuitiesMutation,
+    transferSuccessorMutation,
+    createAnnuityMutation,
+    refreshAll,
+  } = useDisbursementActions({
+    refetchOrders,
+    refetchLedger,
+    refetchChain,
+    refetchAnnuities,
   })
 
-  const approveFinanceMutation = useMutation({
-    mutationFn: async (orderId: string) => {
-      const res = await fetch(`/api/disbursement/orders/${orderId}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ remarks: 'Finance concurrence granted via Workspace' }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Finance approval failed')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Order approved by Finance. Ready for RTGS Execution.')
-      refetchOrders()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const executeRtgsMutation = useMutation({
-    mutationFn: async ({ orderId, urn }: { orderId: string; urn: string }) => {
-      const res = await fetch(`/api/disbursement/orders/${orderId}/execute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rtgs_urn: urn }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'RTGS execution failed')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Payment executed & Form-D hash-chain entry created!')
-      setExecuteModalOpen(false)
-      setRtgsUrn('')
-      refetchOrders()
-      refetchLedger()
-      refetchChain()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const reconcileMutation = useMutation({
-    mutationFn: async ({ orderId, scrollRef }: { orderId: string; scrollRef: string }) => {
-      const res = await fetch(`/api/disbursement/orders/${orderId}/reconcile`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bank_scroll_ref: scrollRef }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Reconciliation failed')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Disbursement order reconciled successfully!')
-      setReconcileModalOpen(false)
-      setBankScrollRef('')
-      refetchOrders()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const reverseLedgerMutation = useMutation({
-    mutationFn: async ({ entryId, reason }: { entryId: string; reason: string }) => {
-      const res = await fetch(`/api/disbursement/orders/${entryId}/reverse`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_id: entryId, reversal_reason: reason }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Reversal failed')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Cryptographic reversal entry appended to Form-D ledger!')
-      setReverseModalOpen(false)
-      setReversalReason('')
-      refetchLedger()
-      refetchChain()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const sweepAnnuitiesMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/disbursement/annuity/sweep', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ proposal_id: selectedProposalId || undefined }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Sweep failed')
-      }
-      return res.json()
-    },
-    onSuccess: (data) => {
-      toast.success(
-        `Sweep completed: ${data.installments_processed} installments processed, ${data.orders_created.length} orders created!`
-      )
-      refetchAnnuities()
-      refetchOrders()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const transferSuccessorMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/disbursement/annuity/transfer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          schedule_id: selectedScheduleId,
-          successor_citizen_id: successorCitizenId,
-          board_reference: successorBoardRef,
-          reason: successorReason,
-        }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Transfer failed')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Annuity successor transfer completed successfully!')
-      setSuccessorModalOpen(false)
-      setSelectedScheduleId('')
-      setSuccessorCitizenId('')
-      setSuccessorBoardRef('')
-      setSuccessorReason('')
-      refetchAnnuities()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
-
-  const createAnnuityMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/disbursement/annuity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          award_line_id: newAwardLineId,
-          monthly_amount: Number(newMonthlyAmount),
-          total_months: Number(newTotalMonths),
-          start_date: newStartDate,
-          current_payee_citizen: newCitizenId || null,
-        }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.message || 'Failed to create annuity')
-      }
-      return res.json()
-    },
-    onSuccess: () => {
-      toast.success('Annuity schedule created!')
-      setCreateAnnuityModalOpen(false)
-      setNewAwardLineId('')
-      refetchAnnuities()
-    },
-    onError: (err: any) => {
-      toast.error(err.message)
-    },
-  })
+  // Copy helper
+  const handleCopy = (text: string, field: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedField(field)
+    setTimeout(() => setCopiedField(null), 2000)
+    toast.success(`${field} copied to clipboard`)
+  }
 
   // Computed Financial Metrics
   const totalOrdersAmount = orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0)
@@ -439,16 +300,7 @@ export function DisbursementWorkspaceView() {
             })}
           </select>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              refetchOrders()
-              refetchLedger()
-              refetchAnnuities()
-              refetchChain()
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={refreshAll}>
             <RefreshCw className="size-4 mr-1.5" />
             Refresh
           </Button>
@@ -474,9 +326,21 @@ export function DisbursementWorkspaceView() {
                 title="Disbursement Payment Orders"
                 description="Per-payee payment orders bundling Land (M4) and R&R (M7) compensation lines"
                 action={
-                  <Badge variant="outline" className="font-mono">
-                    {orders.length} orders
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="font-mono">
+                      {orders.length} orders
+                    </Badge>
+                    {canCreateOrder && (
+                      <Button
+                        size="sm"
+                        className="h-8 text-xs gap-1.5"
+                        onClick={() => setCreateOrderModalOpen(true)}
+                      >
+                        <Plus className="size-3.5" />
+                        New Order
+                      </Button>
+                    )}
+                  </div>
                 }
               >
                 {loadingOrders ? (
@@ -531,25 +395,85 @@ export function DisbursementWorkspaceView() {
                               <StateBadge state={ord.status} />
                             </td>
                             <td className="py-3 px-3 text-right space-x-1.5" onClick={(e) => e.stopPropagation()}>
+                              {/* Decrypt Bank Action */}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                                title={canDecryptBank ? 'View decrypted bank details' : 'Requires Decrypt Bank privilege'}
+                                disabled={!canDecryptBank}
+                                onClick={() => {
+                                  setOrderToDecrypt(ord)
+                                  setDecryptedBank(null)
+                                  setDecryptModalOpen(true)
+                                }}
+                              >
+                                <Key className="size-3.5" />
+                              </Button>
+
+                              {/* State-dependent Action Buttons */}
                               {ord.status === disbursementConfig.orderStatuses.DRAFT && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => verifyConvergenceMutation.mutate(ord.order_id)}
-                                  disabled={verifyConvergenceMutation.isPending}
-                                >
-                                  Check Gate
-                                </Button>
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => verifyConvergenceMutation.mutate(ord.order_id)}
+                                    disabled={verifyConvergenceMutation.isPending}
+                                  >
+                                    {verifyConvergenceMutation.isPending && (
+                                      <Loader2 className="size-3.5 animate-spin mr-1" />
+                                    )}
+                                    Check Gate
+                                  </Button>
+                                  {canTransformTribunal && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                                      title="Deposit disputed claim with Judicial Tribunal"
+                                      onClick={() => {
+                                        setOrderToTribunal(ord)
+                                        setTribunalModalOpen(true)
+                                      }}
+                                    >
+                                      <Scale className="size-3.5 mr-1" />
+                                      Tribunal
+                                    </Button>
+                                  )}
+                                </>
                               )}
+
                               {ord.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => approveFinanceMutation.mutate(ord.order_id)}
-                                  disabled={approveFinanceMutation.isPending}
-                                >
-                                  Finance Approve
-                                </Button>
+                                <>
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedOrderToApprove(ord)
+                                      setApproveModalOpen(true)
+                                    }}
+                                    disabled={!canApprove}
+                                    title={canApprove ? 'Grant Finance Concurrence' : 'Requires Finance Approval privilege'}
+                                  >
+                                    Finance Approve
+                                  </Button>
+                                  {canTransformTribunal && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                                      title="Deposit disputed claim with Judicial Tribunal"
+                                      onClick={() => {
+                                        setOrderToTribunal(ord)
+                                        setTribunalModalOpen(true)
+                                      }}
+                                    >
+                                      <Scale className="size-3.5 mr-1" />
+                                      Tribunal
+                                    </Button>
+                                  )}
+                                </>
                               )}
+
                               {ord.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
                                 <Button
                                   size="sm"
@@ -558,8 +482,26 @@ export function DisbursementWorkspaceView() {
                                     setSelectedOrder(ord)
                                     setExecuteModalOpen(true)
                                   }}
+                                  disabled={!canExecute}
+                                  title={canExecute ? 'Execute RTGS Payment' : 'Requires Execution privilege'}
                                 >
                                   Execute RTGS
+                                </Button>
+                              )}
+
+                              {ord.status === disbursementConfig.orderStatuses.EXECUTED && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedOrder(ord)
+                                    setReconcileModalOpen(true)
+                                  }}
+                                  disabled={!canReconcile}
+                                  title={canReconcile ? 'Match Bank Scroll' : 'Requires Reconcile privilege'}
+                                >
+                                  <CheckCircle2 className="size-3.5 mr-1 text-success" />
+                                  Reconcile
                                 </Button>
                               )}
                             </td>
@@ -617,6 +559,8 @@ export function DisbursementWorkspaceView() {
                               setSelectedOrder(ord)
                               setExecuteModalOpen(true)
                             }}
+                            disabled={!canExecute}
+                            title={canExecute ? 'Execute RTGS' : 'Requires Execution privilege'}
                           >
                             <Send className="size-4 mr-1.5" />
                             Seal & Execute
@@ -709,6 +653,8 @@ export function DisbursementWorkspaceView() {
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 text-xs text-destructive hover:bg-destructive/10"
+                                  disabled={!canReverse}
+                                  title={canReverse ? 'Cryptographic negative reversal' : 'Requires Finance Approval privilege'}
                                   onClick={() => {
                                     setSelectedLedgerEntry(row)
                                     setReverseModalOpen(true)
@@ -738,13 +684,23 @@ export function DisbursementWorkspaceView() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => sweepAnnuitiesMutation.mutate()}
-                      disabled={sweepAnnuitiesMutation.isPending}
+                      onClick={() => sweepAnnuitiesMutation.mutate(selectedProposalId || undefined)}
+                      disabled={!canManageAnnuity || sweepAnnuitiesMutation.isPending}
+                      title={canManageAnnuity ? 'Trigger monthly sweep' : 'Requires Annuity Manage privilege'}
                     >
-                      <RefreshCw className="size-3.5 mr-1.5" />
+                      {sweepAnnuitiesMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin mr-1.5" />
+                      ) : (
+                        <RefreshCw className="size-3.5 mr-1.5" />
+                      )}
                       Trigger Monthly Sweep
                     </Button>
-                    <Button size="sm" onClick={() => setCreateAnnuityModalOpen(true)}>
+                    <Button
+                      size="sm"
+                      onClick={() => setCreateAnnuityModalOpen(true)}
+                      disabled={!canManageAnnuity}
+                      title={canManageAnnuity ? 'Create annuity schedule' : 'Requires Annuity Manage privilege'}
+                    >
                       <Coins className="size-3.5 mr-1.5" />
                       New Schedule
                     </Button>
@@ -793,6 +749,8 @@ export function DisbursementWorkspaceView() {
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={!canManageAnnuity}
+                              title={canManageAnnuity ? 'Transfer to successor' : 'Requires Annuity Manage privilege'}
                               onClick={() => {
                                 setSelectedScheduleId(sch.schedule_id)
                                 setSuccessorModalOpen(true)
@@ -851,6 +809,8 @@ export function DisbursementWorkspaceView() {
 
                         <Button
                           size="sm"
+                          disabled={!canReconcile}
+                          title={canReconcile ? 'Match bank scroll' : 'Requires Reconcile privilege'}
                           onClick={() => {
                             setSelectedOrder(ord)
                             setReconcileModalOpen(true)
@@ -870,7 +830,7 @@ export function DisbursementWorkspaceView() {
 
         {/* Right 4 Columns: 4 Section L Sidebar Cards */}
         <div className="col-span-12 lg:col-span-4 space-y-4">
-          {/* Card 1: ConvergenceGateCard */}
+          {/* Card 1: ConvergenceGateCard & Order Control */}
           <SectionCard
             title="Convergence Gate (CL-1.1)"
             description="Per-payee statutory isolation check"
@@ -904,15 +864,100 @@ export function DisbursementWorkspaceView() {
                     {selectedOrder.lines?.length || 0} payroll lines
                   </div>
 
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full mt-2"
-                    onClick={() => verifyConvergenceMutation.mutate(selectedOrder.order_id)}
-                    disabled={verifyConvergenceMutation.isPending}
-                  >
-                    Run Convergence Test
-                  </Button>
+                  <div className="space-y-2 pt-2 border-t">
+                    {selectedOrder.status === disbursementConfig.orderStatuses.DRAFT && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => verifyConvergenceMutation.mutate(selectedOrder.order_id)}
+                        disabled={verifyConvergenceMutation.isPending}
+                      >
+                        {verifyConvergenceMutation.isPending && (
+                          <Loader2 className="size-3.5 animate-spin mr-1.5" />
+                        )}
+                        Run Convergence Test
+                      </Button>
+                    )}
+
+                    {selectedOrder.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED && (
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        onClick={() => {
+                          setSelectedOrderToApprove(selectedOrder)
+                          setApproveModalOpen(true)
+                        }}
+                        disabled={!canApprove || approveFinanceMutation.isPending}
+                      >
+                        <ShieldCheck className="size-3.5 mr-1.5" />
+                        Grant Finance Approval
+                      </Button>
+                    )}
+
+                    {selectedOrder.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
+                      <Button
+                        size="sm"
+                        className="w-full bg-brand hover:bg-brand/90 text-white"
+                        onClick={() => {
+                          setExecuteModalOpen(true)
+                        }}
+                        disabled={!canExecute || executeRtgsMutation.isPending}
+                      >
+                        <Send className="size-3.5 mr-1.5" />
+                        Execute RTGS Payment
+                      </Button>
+                    )}
+
+                    {selectedOrder.status === disbursementConfig.orderStatuses.EXECUTED && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                          setReconcileModalOpen(true)
+                        }}
+                        disabled={!canReconcile || reconcileMutation.isPending}
+                      >
+                        <CheckCircle2 className="size-3.5 mr-1.5 text-success" />
+                        Reconcile Bank Scroll
+                      </Button>
+                    )}
+
+                    {/* Decrypt bank details trigger */}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="w-full gap-1.5 text-xs"
+                      disabled={!canDecryptBank}
+                      onClick={() => {
+                        setOrderToDecrypt(selectedOrder)
+                        setDecryptedBank(null)
+                        setDecryptModalOpen(true)
+                      }}
+                    >
+                      <Key className="size-3.5" />
+                      View Decrypted Bank Credentials
+                    </Button>
+
+                    {/* Tribunal option for DRAFT or CONVERGENCE_VERIFIED */}
+                    {(selectedOrder.status === disbursementConfig.orderStatuses.DRAFT ||
+                      selectedOrder.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED) &&
+                      canTransformTribunal && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="w-full text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                          onClick={() => {
+                            setOrderToTribunal(selectedOrder)
+                            setTribunalModalOpen(true)
+                          }}
+                        >
+                          <Scale className="size-3.5 mr-1.5" />
+                          Transform to Tribunal Deposit
+                        </Button>
+                      )}
+                  </div>
                 </div>
               ) : (
                 <p className="text-muted-foreground italic">Click an order in the list to inspect gate parameters.</p>
@@ -1036,38 +1081,61 @@ export function DisbursementWorkspaceView() {
         </div>
       </div>
 
-      {/* ─── Modals ────────────────────────────────────────────────────────── */}
+      {/* ─── Modals with Statutory Warnings & RBAC Gating ───────────────────── */}
 
-      {/* Modal 1: Execute RTGS */}
+      {/* Modal 1: Execute RTGS Payment */}
       <Dialog open={executeModalOpen} onOpenChange={setExecuteModalOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Seal & Execute RTGS Payment</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <Send className="size-5 text-brand" />
+              Seal & Execute RTGS Payment
+            </DialogTitle>
             <DialogDescription>
-              Enter the bank RTGS UTR reference to seal order {selectedOrder?.order_no || selectedOrder?.order_id}.
-              This creates the immutable Form-D cryptographic ledger row.
+              Enter the bank transaction RTGS UTR reference to seal order{' '}
+              <span className="font-mono font-semibold">{selectedOrder?.order_no || selectedOrder?.order_id}</span>.
             </DialogDescription>
           </DialogHeader>
 
+          {/* Statutory Warning Banner */}
+          <Alert className="border-warning/30 bg-warning/10 text-warning-foreground">
+            <AlertTriangle className="size-4 text-warning" />
+            <AlertTitle className="text-xs font-semibold">Statutory Financial Commitment Warning</AlertTitle>
+            <AlertDescription className="text-xs">
+              Executing this payment marks the order as <strong className="font-mono">EXECUTED</strong> and permanently
+              appends a tamper-evident SHA-256 hash-chain entry to the Form-D Ledger. This action commits public
+              funds and cannot be undone.
+            </AlertDescription>
+          </Alert>
+
           <div className="space-y-4 py-2">
-            <div>
-              <Label className="text-xs">Order Amount</Label>
-              <div className="text-lg font-bold font-mono">
-                {selectedOrder ? formatINR(Number(selectedOrder.total_amount || 0)) : '—'}
+            <div className="grid grid-cols-2 gap-4 p-3 bg-muted/40 rounded-md">
+              <div>
+                <Label className="text-xs text-muted-foreground">Order Amount</Label>
+                <div className="text-lg font-bold font-mono text-success">
+                  {selectedOrder ? formatINR(Number(selectedOrder.total_amount || 0)) : '—'}
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Payee Category</Label>
+                <div className="text-sm font-semibold">{selectedOrder?.payee_type || 'INDIVIDUAL'}</div>
               </div>
             </div>
 
             <div>
-              <Label htmlFor="rtgs_urn" className="text-xs">
+              <Label htmlFor="rtgs_urn" className="text-xs font-medium">
                 RTGS UTR / URN Reference Number <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="rtgs_urn"
                 placeholder="e.g. SBIN002938491823"
                 value={rtgsUrn}
-                onChange={(e) => setRtgsUrn(e.target.value)}
+                onChange={(e) => setRtgsUrn(e.target.value.toUpperCase())}
                 className="font-mono mt-1"
               />
+              <p className="text-xs text-muted-foreground mt-1">
+                Must match the official 16 or 22-character UTR recorded on the bank debit advice.
+              </p>
             </div>
           </div>
 
@@ -1079,10 +1147,18 @@ export function DisbursementWorkspaceView() {
               className="bg-brand hover:bg-brand/90 text-white"
               onClick={() => {
                 if (selectedOrder && rtgsUrn) {
-                  executeRtgsMutation.mutate({ orderId: selectedOrder.order_id, urn: rtgsUrn })
+                  executeRtgsMutation.mutate(
+                    { orderId: selectedOrder.order_id, urn: rtgsUrn },
+                    {
+                      onSuccess: () => {
+                        setExecuteModalOpen(false)
+                        setRtgsUrn('')
+                      },
+                    }
+                  )
                 }
               }}
-              disabled={!rtgsUrn || executeRtgsMutation.isPending}
+              disabled={!rtgsUrn || !canExecute || executeRtgsMutation.isPending}
             >
               {executeRtgsMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
               Confirm RTGS Execution
@@ -1091,16 +1167,108 @@ export function DisbursementWorkspaceView() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 2: Reconcile Order */}
+      {/* Modal 2: Finance Concurrence / Approval */}
+      <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="size-5 text-primary" />
+              Finance Concurrence Gate (RFCTLARR §37/§38)
+            </DialogTitle>
+            <DialogDescription>
+              Grant operational and financial approval for disbursement order{' '}
+              <span className="font-mono font-semibold">
+                {selectedOrderToApprove?.order_no || selectedOrderToApprove?.order_id}
+              </span>.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Statutory Verification Notice */}
+          <Alert className="border-info/30 bg-info-soft0/10 text-info-soft-foreground">
+            <ShieldCheck className="size-4 text-info" />
+            <AlertTitle className="text-xs font-semibold">Statutory Verification Requirement</AlertTitle>
+            <AlertDescription className="text-xs">
+              Under Section 37/38 of RFCTLARR 2013 and ECL Financial Rules, granting concurrence certifies that
+              award computation, statutory solatium (100%), interest, and TDS deductions have been verified against
+              the gazetted award schedule.
+            </AlertDescription>
+          </Alert>
+
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-4 p-3 bg-muted/40 rounded-md">
+              <div>
+                <Label className="text-xs text-muted-foreground">Certified Amount</Label>
+                <div className="text-lg font-bold font-mono text-primary">
+                  {selectedOrderToApprove ? formatINR(Number(selectedOrderToApprove.total_amount || 0)) : '—'}
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Order Type</Label>
+                <div className="text-sm font-semibold">{selectedOrderToApprove?.order_type}</div>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="approval_remarks" className="text-xs font-medium">
+                Concurrence Remarks / Sanction Reference
+              </Label>
+              <Input
+                id="approval_remarks"
+                value={approvalRemarks}
+                onChange={(e) => setApprovalRemarks(e.target.value)}
+                className="mt-1"
+                placeholder="e.g. Sanctioned per Area Finance Committee meeting minutes"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedOrderToApprove) {
+                  approveFinanceMutation.mutate(
+                    { orderId: selectedOrderToApprove.order_id, remarks: approvalRemarks },
+                    {
+                      onSuccess: () => {
+                        setApproveModalOpen(false)
+                        setSelectedOrderToApprove(null)
+                      },
+                    }
+                  )
+                }
+              }}
+              disabled={!canApprove || approveFinanceMutation.isPending}
+            >
+              {approveFinanceMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
+              Grant Concurrence
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 3: Bank Scroll Reconciliation */}
       <Dialog open={reconcileModalOpen} onOpenChange={setReconcileModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Bank Scroll Reconciliation</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="size-5 text-success" />
+              Daily Bank Scroll Reconciliation
+            </DialogTitle>
             <DialogDescription>
-              Match bank statement scroll reference against executed order{' '}
-              {selectedOrder?.order_no || selectedOrder?.order_id}.
+              Match daily treasury bank statement scroll against executed order{' '}
+              <span className="font-mono font-semibold">{selectedOrder?.order_no || selectedOrder?.order_id}</span>.
             </DialogDescription>
           </DialogHeader>
+
+          <Alert className="border-info/30 bg-info-soft0/10">
+            <AlertDescription className="text-xs text-muted-foreground">
+              Reconciliation finalizes the 6-state disbursement lifecycle. This seals the transaction record and
+              confirms that funds have cleared the nodal bank account.
+            </AlertDescription>
+          </Alert>
 
           <div className="space-y-4 py-2">
             <div>
@@ -1124,10 +1292,18 @@ export function DisbursementWorkspaceView() {
             <Button
               onClick={() => {
                 if (selectedOrder && bankScrollRef) {
-                  reconcileMutation.mutate({ orderId: selectedOrder.order_id, scrollRef: bankScrollRef })
+                  reconcileMutation.mutate(
+                    { orderId: selectedOrder.order_id, scrollRef: bankScrollRef },
+                    {
+                      onSuccess: () => {
+                        setReconcileModalOpen(false)
+                        setBankScrollRef('')
+                      },
+                    }
+                  )
                 }
               }}
-              disabled={!bankScrollRef || reconcileMutation.isPending}
+              disabled={!bankScrollRef || !canReconcile || reconcileMutation.isPending}
             >
               {reconcileMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
               Confirm Reconciliation
@@ -1136,7 +1312,7 @@ export function DisbursementWorkspaceView() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 3: Reverse Ledger Entry */}
+      {/* Modal 4: Reverse Ledger Entry */}
       <Dialog open={reverseModalOpen} onOpenChange={setReverseModalOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1145,14 +1321,24 @@ export function DisbursementWorkspaceView() {
               Cryptographic Form-D Reversal
             </DialogTitle>
             <DialogDescription>
-              Append a signed negative entry for entry {selectedLedgerEntry?.id?.slice(0, 8)}. The original entry
-              remains immutable in the SHA-256 chain.
+              Append a signed negative compensatory entry for Form-D row{' '}
+              <span className="font-mono font-semibold">{selectedLedgerEntry?.id?.slice(0, 8)}</span>.
             </DialogDescription>
           </DialogHeader>
 
+          <Alert variant="destructive">
+            <ShieldAlert className="size-4" />
+            <AlertTitle className="text-xs font-semibold">Cryptographic Invariant Notice</AlertTitle>
+            <AlertDescription className="text-xs">
+              The original Form-D ledger row remains immutable in the SHA-256 chain. This action creates a negative
+              balancing row with a new cryptographic hash. Permitted exclusively for bank scroll bounce or duplicate
+              entry reversal.
+            </AlertDescription>
+          </Alert>
+
           <div className="space-y-4 py-2">
             <div>
-              <Label htmlFor="reversal_reason" className="text-xs">
+              <Label htmlFor="reversal_reason" className="text-xs font-medium">
                 Reversal Justification (min 5 characters) <span className="text-destructive">*</span>
               </Label>
               <Input
@@ -1173,13 +1359,21 @@ export function DisbursementWorkspaceView() {
               variant="destructive"
               onClick={() => {
                 if (selectedLedgerEntry && reversalReason.length >= 5) {
-                  reverseLedgerMutation.mutate({
-                    entryId: selectedLedgerEntry.id,
-                    reason: reversalReason,
-                  })
+                  reverseLedgerMutation.mutate(
+                    {
+                      entryId: selectedLedgerEntry.id,
+                      reason: reversalReason,
+                    },
+                    {
+                      onSuccess: () => {
+                        setReverseModalOpen(false)
+                        setReversalReason('')
+                      },
+                    }
+                  )
                 }
               }}
-              disabled={reversalReason.length < 5 || reverseLedgerMutation.isPending}
+              disabled={reversalReason.length < 5 || !canReverse || reverseLedgerMutation.isPending}
             >
               {reverseLedgerMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
               Append Reversal
@@ -1188,7 +1382,344 @@ export function DisbursementWorkspaceView() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 4: Transfer Annuity Successor */}
+      {/* Modal 5: Decrypt Bank Details (PII Audited Access) */}
+      <Dialog open={decryptModalOpen} onOpenChange={setDecryptModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="size-5 text-amber-500" />
+              Decrypted Bank Account Credentials
+            </DialogTitle>
+            <DialogDescription>
+              Sensitive financial PII for order{' '}
+              <span className="font-mono font-semibold">{orderToDecrypt?.order_no || orderToDecrypt?.order_id}</span>.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Statutory PII Warning */}
+          <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
+            <Lock className="size-4 text-amber-500" />
+            <AlertTitle className="text-xs font-semibold">Section 8(1)(j) RTI Act & Audit Log Notice</AlertTitle>
+            <AlertDescription className="text-xs">
+              Access to bank account numbers and IFSC codes is audited and restricted to authorized finance officers.
+              Every decryption event is logged with your User ID and timestamp.
+            </AlertDescription>
+          </Alert>
+
+          <div className="space-y-4 py-2">
+            {!decryptedBank ? (
+              <div className="text-center py-6 space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Credentials are encrypted with AES-256-GCM. Click below to verify authorization and decrypt.
+                </p>
+                <Button
+                  onClick={() => {
+                    if (orderToDecrypt) {
+                      decryptBankMutation.mutate(orderToDecrypt.order_id, {
+                        onSuccess: (data) => setDecryptedBank(data),
+                      })
+                    }
+                  }}
+                  disabled={!canDecryptBank || decryptBankMutation.isPending}
+                  className="gap-2"
+                >
+                  {decryptBankMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Key className="size-4" />
+                  )}
+                  Decrypt PII Credentials
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3 p-3 bg-muted/40 rounded-lg text-xs">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Bank Name</Label>
+                  <div className="font-medium text-sm">{decryptedBank.bank_name || '—'}</div>
+                </div>
+
+                <div>
+                  <Label className="text-xs text-muted-foreground">Branch</Label>
+                  <div className="font-medium text-sm">{decryptedBank.branch || '—'}</div>
+                </div>
+
+                <div className="pt-2 border-t">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">Account Number</Label>
+                      <div className="font-mono text-base font-bold text-foreground">
+                        {decryptedBank.account_number}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1"
+                      onClick={() => handleCopy(decryptedBank.account_number, 'Account Number')}
+                    >
+                      {copiedField === 'Account Number' ? (
+                        <Check className="size-3 text-success" />
+                      ) : (
+                        <Copy className="size-3" />
+                      )}
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs text-muted-foreground">IFSC Code</Label>
+                      <div className="font-mono text-base font-bold text-foreground">{decryptedBank.ifsc}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1"
+                      onClick={() => handleCopy(decryptedBank.ifsc, 'IFSC Code')}
+                    >
+                      {copiedField === 'IFSC Code' ? (
+                        <Check className="size-3 text-success" />
+                      ) : (
+                        <Copy className="size-3" />
+                      )}
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDecryptModalOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 6: Transform to Tribunal (Judicial Deposit) */}
+      <Dialog open={tribunalModalOpen} onOpenChange={setTribunalModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <Scale className="size-5" />
+              Transform to Tribunal Judicial Deposit
+            </DialogTitle>
+            <DialogDescription>
+              Divert compensation for disputed order{' '}
+              <span className="font-mono font-semibold">{orderToTribunal?.order_no || orderToTribunal?.order_id}</span>{' '}
+              to the competent authority.
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Statutory Tribunal Warning */}
+          <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
+            <Building2 className="size-4 text-amber-500" />
+            <AlertTitle className="text-xs font-semibold">RFCTLARR §77 / LA Act §31(2) Judicial Deposit</AlertTitle>
+            <AlertDescription className="text-xs">
+              When title, apportionment, or legal heir disputes arise, compensation cannot be disbursed directly to
+              private parties. Transforming this order strips individual payee credentials and re-routes payment to
+              the District Court / LARR Authority deposit account.
+            </AlertDescription>
+          </Alert>
+
+          <div className="space-y-4 py-2 text-xs">
+            <div>
+              <Label className="text-xs text-muted-foreground">Disputed Order Amount</Label>
+              <div className="text-base font-bold font-mono text-foreground">
+                {orderToTribunal ? formatINR(Number(orderToTribunal.total_amount || 0)) : '—'}
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="court_uuid" className="text-xs font-medium">
+                Competent Court / Tribunal UUID <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="court_uuid"
+                value={tribunalCourtId}
+                onChange={(e) => setTribunalCourtId(e.target.value)}
+                placeholder="e.g. 00000000-0000-0000-0000-000000000001"
+                className="mt-1 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="tribunal_reason" className="text-xs font-medium">
+                Statutory Dispute Ground / Case Reference <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="tribunal_reason"
+                value={tribunalReason}
+                onChange={(e) => setTribunalReason(e.target.value)}
+                placeholder="e.g. Title dispute under RFCTLARR §77 / LARR Authority Case 44/2026"
+                className="mt-1"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTribunalModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              onClick={() => {
+                if (orderToTribunal && tribunalCourtId && tribunalReason.length >= 5) {
+                  transformTribunalMutation.mutate(
+                    {
+                      orderId: orderToTribunal.order_id,
+                      courtId: tribunalCourtId,
+                      reason: tribunalReason,
+                    },
+                    {
+                      onSuccess: () => {
+                        setTribunalModalOpen(false)
+                        setOrderToTribunal(null)
+                      },
+                    }
+                  )
+                }
+              }}
+              disabled={
+                !canTransformTribunal ||
+                !tribunalCourtId ||
+                tribunalReason.length < 5 ||
+                transformTribunalMutation.isPending
+              }
+            >
+              {transformTribunalMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
+              Transform to Tribunal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 7: Create Payment Order */}
+      <Dialog open={createOrderModalOpen} onOpenChange={setCreateOrderModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="size-5 text-primary" />
+              Create Disbursement Payment Order
+            </DialogTitle>
+            <DialogDescription>
+              Initiate a payment order for the active proposal under the 6-state lifecycle.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div>
+              <Label className="text-xs text-muted-foreground">Proposal</Label>
+              <div className="font-medium text-sm font-mono">{selectedProposalId || 'None'}</div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="order_type_select" className="text-xs">
+                  Order Type <span className="text-destructive">*</span>
+                </Label>
+                <select
+                  id="order_type_select"
+                  value={newOrderType}
+                  onChange={(e) => setNewOrderType(e.target.value)}
+                  className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
+                >
+                  <option value={disbursementConfig.orderTypes.LAND}>LAND_COMPENSATION</option>
+                  <option value={disbursementConfig.orderTypes.RNR}>RNR_COMPENSATION</option>
+                  <option value={disbursementConfig.orderTypes.COMBINED}>COMBINED</option>
+                  <option value={disbursementConfig.orderTypes.ANNUITY}>ANNUITY_DISBURSEMENT</option>
+                </select>
+              </div>
+
+              <div>
+                <Label htmlFor="payee_type_select" className="text-xs">
+                  Payee Type <span className="text-destructive">*</span>
+                </Label>
+                <select
+                  id="payee_type_select"
+                  value={newPayeeType}
+                  onChange={(e) => setNewPayeeType(e.target.value)}
+                  className="w-full h-9 mt-1 px-2.5 rounded-md border border-input bg-background text-xs"
+                >
+                  <option value={disbursementConfig.payeeTypes.INDIVIDUAL}>INDIVIDUAL</option>
+                  <option value={disbursementConfig.payeeTypes.LEGAL_HEIR}>LEGAL_HEIR</option>
+                  <option value={disbursementConfig.payeeTypes.TRIBUNAL}>TRIBUNAL</option>
+                  <option value={disbursementConfig.payeeTypes.GOVERNMENT}>GOVERNMENT</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="new_order_amount" className="text-xs">
+                Total Compensation Amount (₹) <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="new_order_amount"
+                type="number"
+                value={newOrderAmount}
+                onChange={(e) => setNewOrderAmount(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="new_citizen_uuid" className="text-xs">
+                Payee Citizen UUID (Optional)
+              </Label>
+              <Input
+                id="new_citizen_uuid"
+                placeholder="e.g. 00000000-0000-0000-0000-000000000000"
+                value={newCitizenUuid}
+                onChange={(e) => setNewCitizenUuid(e.target.value)}
+                className="mt-1 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOrderModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedProposalId && Number(newOrderAmount) > 0) {
+                  createOrderMutation.mutate(
+                    {
+                      proposal_id: selectedProposalId,
+                      order_type: newOrderType as any,
+                      payee_type: newPayeeType as any,
+                      total_amount: Number(newOrderAmount),
+                      payee_citizen: newCitizenUuid || null,
+                    },
+                    {
+                      onSuccess: () => {
+                        setCreateOrderModalOpen(false)
+                        setNewOrderAmount('100000')
+                        setNewCitizenUuid('')
+                      },
+                    }
+                  )
+                }
+              }}
+              disabled={
+                !canCreateOrder ||
+                !selectedProposalId ||
+                Number(newOrderAmount) <= 0 ||
+                createOrderMutation.isPending
+              }
+            >
+              {createOrderMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
+              Create Order
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 8: Transfer Annuity Successor */}
       <Dialog open={successorModalOpen} onOpenChange={setSuccessorModalOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1244,11 +1775,30 @@ export function DisbursementWorkspaceView() {
               Cancel
             </Button>
             <Button
-              onClick={() => transferSuccessorMutation.mutate()}
+              onClick={() =>
+                transferSuccessorMutation.mutate(
+                  {
+                    schedule_id: selectedScheduleId,
+                    successor_citizen_id: successorCitizenId,
+                    board_reference: successorBoardRef,
+                    reason: successorReason,
+                  },
+                  {
+                    onSuccess: () => {
+                      setSuccessorModalOpen(false)
+                      setSelectedScheduleId('')
+                      setSuccessorCitizenId('')
+                      setSuccessorBoardRef('')
+                      setSuccessorReason('')
+                    },
+                  }
+                )
+              }
               disabled={
                 !successorCitizenId ||
                 !successorBoardRef ||
                 successorReason.length < 5 ||
+                !canManageAnnuity ||
                 transferSuccessorMutation.isPending
               }
             >
@@ -1259,7 +1809,7 @@ export function DisbursementWorkspaceView() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 5: Create Annuity Schedule */}
+      {/* Modal 9: Create Annuity Schedule */}
       <Dialog open={createAnnuityModalOpen} onOpenChange={setCreateAnnuityModalOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1343,8 +1893,29 @@ export function DisbursementWorkspaceView() {
               Cancel
             </Button>
             <Button
-              onClick={() => createAnnuityMutation.mutate()}
-              disabled={!newAwardLineId || Number(newMonthlyAmount) <= 0 || createAnnuityMutation.isPending}
+              onClick={() =>
+                createAnnuityMutation.mutate(
+                  {
+                    award_line_id: newAwardLineId,
+                    monthly_amount: Number(newMonthlyAmount),
+                    total_months: Number(newTotalMonths),
+                    start_date: newStartDate,
+                    current_payee_citizen: newCitizenId || null,
+                  },
+                  {
+                    onSuccess: () => {
+                      setCreateAnnuityModalOpen(false)
+                      setNewAwardLineId('')
+                    },
+                  }
+                )
+              }
+              disabled={
+                !newAwardLineId ||
+                Number(newMonthlyAmount) <= 0 ||
+                !canManageAnnuity ||
+                createAnnuityMutation.isPending
+              }
             >
               {createAnnuityMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
               Create Schedule

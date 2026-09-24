@@ -52,8 +52,10 @@ export function CitizenDashboard({ fullName, panLast4, kycStatus }: { fullName: 
           <div className="flex items-center gap-3">
             <img src="/logo.svg" alt="COALRR" className="h-8 w-8 object-contain" />
             <div>
-              <p className="text-sm font-semibold leading-tight">{fullName}</p>
-              <p className="text-xs text-muted-foreground leading-tight">PAN •••• {panLast4}</p>
+              <p className="text-sm font-semibold leading-tight">{fullName || 'Citizen'}</p>
+              <p className="text-xs text-muted-foreground leading-tight">
+                {panLast4 ? `PAN •••• ${panLast4}` : 'KYC Pending'}
+              </p>
             </div>
           </div>
           <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground">

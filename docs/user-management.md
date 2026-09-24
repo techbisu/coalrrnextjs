@@ -49,26 +49,36 @@ User visibility and operational permissions are dynamically scoped via `UserScop
 
 ---
 
-## Canonical 14 Enterprise Roles (`prisma/seed/role.seed.ts`)
+## Canonical 20 Enterprise Roles (`prisma/seed/role.seed.ts`)
 
-The system defines 14 specific statutory roles across 4 organizational tiers:
+The system defines 20 canonical statutory roles configured in `prisma/seed/role.seed.ts` across 4 organizational tiers and external claimants:
 
-| Tier | Role Code | Role Name | Primary Responsibilities & Permissions |
+| Tier | Role Name (`role.name`) | Display Label | Primary Responsibilities & Key Permissions |
 | :--- | :--- | :--- | :--- |
-| **Unit** | `land_clerk` | Land Clerk / Revenue Inspector | `proposal.create`, `proposal.edit`, `form_vii.sign.purchasing_land_clerk` |
-| **Unit** | `surveyor` | Unit Surveyor | `proposal.view`, `form_xvi.sign.surveyor`, `form_vii.sign.purchasing_survey_officer` |
-| **Unit** | `colliery_manager` | Colliery / Project Manager | `proposal.view`, `form_xvi.sign.manager`, `form_vii.sign.purchasing_project_manager` |
-| **Unit** | `project_agent` | Project / Colliery Agent | `proposal.view`, `form_xvi.sign.agent`, `form_vii.sign.purchasing_project_agent`, forward to Area |
-| **Area** | `area_land_officer` | Area Land Dealing Officer (ALDO) | `proposal.view`, `form_xxii.sign.area_land_officer`, `form_vii.sign.purchasing_area_land_officer` |
-| **Area** | `area_land_cell_member`| Area Land Cell Committee Member | `proposal.view`, `form_xxii.sign.area_land_cell_member` |
-| **Area** | `area_gm` | Area General Manager (AGM) | `proposal.view`, `form_xxii.sign.area_gm`, `form_vii.sign.purchasing_area_gm`, forward to HQ |
-| **HQ** | `land_officer_lre` | Land Officer (L&RE HQ) | `proposal.view`, `workflow.approve`, HQ technical verification |
-| **HQ** | `gm_lre` | General Manager (L&RE HQ) | `proposal.view`, `workflow.approve`, recommendation to Apex |
-| **HQ** | `gm_planning` | General Manager (Planning HQ) | `proposal.view`, `workflow.approve`, mining panel clearance |
-| **HQ** | `gm_finance` | General Manager (Finance HQ) | `proposal.view`, `workflow.approve`, Form-XXIII financial concurrence |
-| **HQ** | `gm_safety` | General Manager (Safety HQ) | `proposal.view`, `workflow.approve`, Form-XVII DGMS clearance |
-| **Apex** | `director` | Director Technical / CMD | `*` (Full administrative & approval authority) |
-| **System**| `super_admin` | System Super Administrator | `*` (Full system configuration & user management) |
+| **Unit** | `'Land Clerk'` | Land Clerk / Revenue Inspector | Prepares land records, tenancy certificates, and Form-VII schedules (`form_vii.sign.purchasing_land_clerk`, `proposal.create`, `proposal.edit`) |
+| **Unit** | `'Surveyor'` | Unit Surveyor | Physical land demarcation, boundary checks, survey certifications (`form_xvi.sign.surveyor`, `form_vii.sign.purchasing_survey_officer`) |
+| **Unit** | `'Colliery Manager'` | Colliery / Project Manager | Certifies 5-point compliance on Form-XVI, Form-VII reconciliation, possession sign-off (`form_xvi.sign.manager`, `possession.sign_manager`) |
+| **Unit** | `'Project Agent'` | Project / Colliery Agent | Unit-level executive authority; endorses Form-XVI and Form-VII for transmission to Area (`form_xvi.sign.agent`, `proposal.approve`) |
+| **Unit** | `'Unit Officer'` | Unit Officer (Surveyor / Nodal) | Legacy composite unit role with surveying, clerk, and submission capabilities |
+| **Unit** | `'Deo'` | Data Entry Operator (DEO) | Data entry and view-only operational access across modules (`baseViewPerms`) |
+| **Area** | `'Area Land Officer'` | Area Land Dealing Officer (ALDO) | 13-year search vetting, Form-VII review, and Form-XXII title clearance (`form_xxii.sign.area_land_officer`, `form_vii.sign.purchasing_area_land_officer`) |
+| **Area** | `'Area Land Cell Member'` | Area Land Cell Committee Member | Multi-disciplinary committee clearance on Form-XXII (`form_xxii.sign.area_land_cell_member`) |
+| **Area** | `'Area General Manager'` | Area General Manager (AGM) | Head of Area Office; approves Form-VII cross-colliery reconciliation and Form-XXII area vetting (`form_xxii.sign.area_gm`, `form_vii.sign.purchasing_area_gm`) |
+| **Area** | `'Area Finance Manager'` | Area Finance Manager (AFM) | Reviews/approves disbursement orders, reconciles RTGS scrolls, manages annuity and ledger (`disbursement.approve_finance`, `disbursement.reconcile`) |
+| **Area** | `'Area Officer'` | Area Officer (ALDO / Reviewer) | Legacy composite area role with area land vetting and recommendation permissions |
+| **HQ** | `'Land Officer LRE'` | Land Officer (L&RE HQ) | HQ Land & Revenue executive; reviews acquisition proposals, compensation files, and gazette drafts (`hqApproverPerms`) |
+| **HQ** | `'GM LRE'` | General Manager (Land & Revenue HQ) | HQ head of Land & Revenue; sanctions land proposals, Form-XXII vetting, and compensation awards |
+| **HQ** | `'GM Planning'` | General Manager (Planning HQ) | HQ head of Project Planning; evaluates Conceptual Reports, PR Schemes, baseline limits, and GIS bounds |
+| **HQ** | `'GM Finance'` | General Manager (Finance HQ) | HQ head of Finance; sanctions financial concurrence (Form-XXIII), acquisition budgets, and disbursement funds |
+| **HQ** | `'GM Safety'` | General Manager (Safety HQ) | HQ head of Safety & Mine Conservation; provides mine boundary safety clearance and DGMS compliance |
+| **Board / Apex** | `'Director'` | Director / CMD | Apex corporate authority; approves Board Deviations, Section 11 final sanctions, and high-value awards. Holds operational authority across all business modules, but **does NOT hold the `'*'` wildcard** |
+| **Board / Apex** | `'Super Administrator'` | System Super Administrator | Full administrative control over all modules, workflows, configurations, and user assignments. **Sole role holding the `'*'` wildcard** |
+| **External** | `'Citizen'` | Citizen / Landowner Nominee | Public claimant portal access for Form-A pooling, Form-V employment tracking, and personal pool inspection (`citizen.formA.submit`, `pool.view.own`) |
+
+> [!IMPORTANT]
+> **Privilege Invariant A2 (Wildcard Separation)**:
+> In accordance with RBAC invariant A2, **`Super Administrator` is the SOLE role holding the `'*'` wildcard permission**.
+> `Director` holds broad operational authority across all domain modules, but does NOT hold `'*'` and is explicitly excluded from `'role.manage'`, strictly enforcing separation of duties between corporate business governance and system RBAC administration.
 
 ---
 

@@ -1,0 +1,183 @@
+/**
+ * Next.js Edge Middleware — COALRR Enterprise & Public Gatekeeper
+ *
+ * Implements Step 5: Edge Security & Proxy Stream:
+ * 1. Security Headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer & Permissions Policy)
+ * 2. Host Header Validation (Anti-Host Header Poisoning via app.config.ts)
+ * 3. Edge Sliding-Window Rate Limiting (Sensitive auth & portal endpoints)
+ * 4. Session Inactivity Tracking (Sliding idle timeout enforcement & cookie invalidation)
+ * 5. Route Matcher (Excludes static assets, next images, and static formats)
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { authConfig } from '@/core/config/auth.config'
+import {
+  SecurityHeadersStage,
+  HostValidationStage,
+  edgeRateLimiter,
+} from '@/infrastructure/security'
+
+// Regular expression matching static files and Next.js internal assets
+const STATIC_ASSET_REGEX = /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js)$/i
+
+/**
+ * Check if the request targets a static asset that should bypass security checks.
+ */
+function isStaticAssetRequest(pathname: string): boolean {
+  return (
+    pathname.startsWith('/_next/static') ||
+    pathname.startsWith('/_next/image') ||
+    pathname === '/favicon.ico' ||
+    STATIC_ASSET_REGEX.test(pathname)
+  )
+}
+
+/**
+ * Clear all authentication and activity cookies with Max-Age=0.
+ */
+function clearAuthCookies(res: NextResponse): void {
+  const expiredOpts = { maxAge: 0, path: '/', expires: new Date(0) }
+  res.cookies.set(authConfig.cookies.session, '', expiredOpts)
+  res.cookies.set(authConfig.cookies.citizenSession, '', expiredOpts)
+  res.cookies.set(authConfig.cookies.sessionTimestamp, '', expiredOpts)
+  res.cookies.set(authConfig.cookies.citizenSessionTimestamp, '', expiredOpts)
+}
+
+/**
+ * Extract session timestamp from companion cookie or token format.
+ */
+function getSessionTimestamp(req: NextRequest, isCitizen: boolean): number | null {
+  const cookieName = isCitizen
+    ? authConfig.cookies.citizenSessionTimestamp
+    : authConfig.cookies.sessionTimestamp
+  const tsCookie = req.cookies.get(cookieName)?.value
+  if (tsCookie) {
+    const parsed = Number(tsCookie)
+    if (!isNaN(parsed) && parsed > 0) return parsed
+  }
+
+  // Fallback: check if session cookie has an embedded timestamp (e.g. token:timestamp or token.timestamp)
+  const sessionCookie = isCitizen
+    ? req.cookies.get(authConfig.cookies.citizenSession)?.value
+    : req.cookies.get(authConfig.cookies.session)?.value
+
+  if (sessionCookie && (sessionCookie.includes(':') || sessionCookie.includes('.'))) {
+    const parts = sessionCookie.includes(':')
+      ? sessionCookie.split(':')
+      : sessionCookie.split('.')
+    const lastPart = parts[parts.length - 1]
+    const parsed = Number(lastPart)
+    if (!isNaN(parsed) && parsed > 1_000_000_000) return parsed
+  }
+
+  return null
+}
+
+export function middleware(req: NextRequest): NextResponse {
+  const { pathname } = req.nextUrl
+
+  // 1. Bypass static assets
+  if (isStaticAssetRequest(pathname)) {
+    return NextResponse.next()
+  }
+
+  // 2. Host Header Validation (anti-poisoning)
+  const hostCheck = HostValidationStage.check(req)
+  if (!hostCheck.ok) {
+    return hostCheck.response
+  }
+
+  // 3. Edge Rate Limiting on sensitive routes
+  const rateLimitTier = edgeRateLimiter.getTierForPath(pathname)
+  if (rateLimitTier) {
+    const clientIp = edgeRateLimiter.getClientIp(req)
+    const rateLimit = edgeRateLimiter.check(clientIp, rateLimitTier)
+
+    if (!rateLimit.allowed) {
+      const response = NextResponse.json(
+        {
+          error: 'Too Many Requests',
+          message: 'Rate limit exceeded. Please try again later.',
+        },
+        { status: 429 }
+      )
+      response.headers.set('Retry-After', String(rateLimit.retryAfter ?? 60))
+      response.headers.set('X-RateLimit-Limit', String(rateLimit.limit))
+      response.headers.set('X-RateLimit-Remaining', '0')
+      response.headers.set('X-RateLimit-Reset', String(Math.ceil(rateLimit.resetAt / 1000)))
+      return SecurityHeadersStage.apply(req, response)
+    }
+  }
+
+  // 4. Session Inactivity Tracking
+  const sessionCookie = req.cookies.get(authConfig.cookies.session)?.value
+  const citizenCookie = req.cookies.get(authConfig.cookies.citizenSession)?.value
+  const hasActiveSession = Boolean(sessionCookie || citizenCookie)
+  const isCitizen = Boolean(citizenCookie && !sessionCookie)
+
+  if (hasActiveSession) {
+    const sessionTimestamp = getSessionTimestamp(req, isCitizen)
+    if (sessionTimestamp) {
+      const idleTimeoutMinutes = isCitizen
+        ? authConfig.idleTimeout.citizenMinutes
+        : authConfig.idleTimeout.enterpriseMinutes
+      const maxIdleMs = idleTimeoutMinutes * 60 * 1000
+      const idleMs = Date.now() - sessionTimestamp
+
+      if (idleMs > maxIdleMs) {
+        // Session expired due to inactivity
+        let response: NextResponse
+
+        if (pathname.startsWith('/api/')) {
+          response = NextResponse.json(
+            {
+              error: 'Unauthorized',
+              message: 'Session expired due to inactivity',
+            },
+            { status: 401 }
+          )
+        } else {
+          const redirectUrl = new URL(
+            isCitizen
+              ? '/citizen/portal?expired=1'
+              : '/auth/login?expired=1',
+            req.url
+          )
+          response = NextResponse.redirect(redirectUrl)
+        }
+
+        // Clear active session and timestamp cookies with Max-Age=0
+        clearAuthCookies(response)
+
+        return SecurityHeadersStage.apply(req, response)
+      }
+    }
+  }
+
+  // 5. Proceed with request
+  const response = NextResponse.next()
+
+  // Sliding window: refresh activity timestamp for active sessions
+  if (hasActiveSession) {
+    const targetTimestampCookie = isCitizen
+      ? authConfig.cookies.citizenSessionTimestamp
+      : authConfig.cookies.sessionTimestamp
+    response.cookies.set({
+      name: targetTimestampCookie,
+      value: Date.now().toString(),
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    })
+  }
+
+  // 6. Apply Security Headers
+  return SecurityHeadersStage.apply(req, response)
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+  ],
+}

@@ -1,20 +1,13 @@
 /**
- * HostValidationStage — composable pipeline stage for the future proxy.ts.
+ * HostValidationStage — composable pipeline stage for Edge Middleware and Proxy.
  *
- * Validates the incoming Host header against the ALLOWED_HOSTS allowlist.
- * Rejects requests with an unrecognised Host header with 400 Bad Request
- * to prevent Host-header injection attacks (password-reset poisoning, etc.).
- *
- * Config: allowedHosts is set via ALLOWED_HOSTS env var in securityConfig.
- * In development (allowedHosts is empty), validation is skipped to avoid
- * blocking local tooling.
- *
- * Usage in proxy.ts:
- *   const result = HostValidationStage.check(request)
- *   if (!result.ok) return result.response
+ * Validates the incoming Host header against the configured allowedHosts in app.config.ts.
+ * Rejects requests with an unrecognized or spoofed Host header with 400 Bad Request
+ * to prevent Host Header Poisoning and cache poisoning attacks.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { appConfig } from '@/core/config/app.config'
 import { securityConfig } from '@/core/config/security.config'
 
 export const HostValidationStage = {
@@ -23,16 +16,35 @@ export const HostValidationStage = {
    * Returns { ok: true } if allowed, or { ok: false, response } if rejected.
    */
   check(req: NextRequest): { ok: true } | { ok: false; response: NextResponse } {
-    const allowedHosts = securityConfig.headers.allowedHosts
-
-    // Skip in development when no allowlist is configured
-    if (allowedHosts.length === 0) return { ok: true }
+    const allowed = (appConfig.allowedHosts && appConfig.allowedHosts.length > 0)
+      ? appConfig.allowedHosts
+      : securityConfig.headers.allowedHosts
 
     const host = req.headers.get('host') ?? ''
-    // Strip port for comparison — compare hostname only
-    const hostname = host.split(':')[0]
 
-    if (!allowedHosts.includes(hostname)) {
+    // Empty host header is strictly malformed HTTP/1.1
+    if (!host) {
+      return {
+        ok: false,
+        response: new NextResponse('Invalid Host header', { status: 400 }),
+      }
+    }
+
+    // Skip check if no allowlist is configured
+    if (!allowed || allowed.length === 0) {
+      return { ok: true }
+    }
+
+    // Strip port for comparison — compare hostname only as well as full host
+    const hostname = host.split(':')[0].toLowerCase()
+    const rawHost = host.toLowerCase()
+
+    const isAllowed = allowed.some((h) => {
+      const normalized = h.toLowerCase()
+      return normalized === hostname || normalized === rawHost
+    })
+
+    if (!isAllowed) {
       return {
         ok: false,
         response: new NextResponse('Invalid Host header', { status: 400 }),

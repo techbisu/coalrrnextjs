@@ -81,15 +81,20 @@ src/
 # Clone and Install
 git clone <url> && npm install
 
-# Environment & DB
+# Environment Configuration
 cp .env.example .env
+
+# Database Migration & Schema Sync Protocol
+# ⚠️ NEVER run `prisma migrate dev` or `prisma db push` directly.
+# 1. Review and execute raw SQL migrations manually from `db/migrations/`
+# 2. Sync Prisma schema and generate typed client:
+npx prisma db pull
 npx prisma generate
-npx prisma db push
 
-# Seed Core Data (RBAC)
-node scripts/seed.js
+# Seed Core Data (RBAC, Modules, Rates, Translations)
+npm run db:seed
 
-# Development
+# Development Server
 npm run dev
 
 # Production Build
@@ -114,18 +119,18 @@ npm start
 
 Configuration in COALRR is decentralized and domain-specific to avoid a massive global config file bottleneck.
 
-- **Application Config:** Environment variables (`.env`) for global constants like `NEXT_PUBLIC_APP_URL` and `NODE_ENV`.
-- **Database Config:** Prisma schema handles connection pooling and connection strings via `DATABASE_URL`.
-- **Authentication Config:** Configured inside `src/core/authorization/providers/AuthProvider.tsx` (token expiry, session rules).
-- **Notification Config:** Event subscriptions and templates are registered in `src/core/notifications/EventBus.ts`.
+- **Application Config:** Environment variables (`.env`) validated via `env.ts` and consumed by module-specific config files (`src/core/config/*.config.ts`).
+- **Database Config:** Multi-schema Prisma schema handles connection pooling and connection strings via `DATABASE_URL`.
+- **Authentication Config:** Configured inside `src/core/config/auth.config.ts` (token expiry, session idle timeout, rate limits).
+- **Notification Config:** Event subscriptions and handlers are registered in `src/core/notifications/EventBus.ts` and `src/core/jobs/handlers/`.
 - **Storage Config:** Environment variables dictate whether the `StorageProvider` uses local disk or remote buckets (`STORAGE_PROVIDER=minio`).
-- **Localization Config:** Language fallback and routing managed by `next-intl` in `middleware.ts`.
-- **Workflow Config:** State machines and transition guards are hardcoded in `src/core/workflow/states.ts` for type safety.
-- **Document Engine Config:** Template keys and placeholder mappings are defined in `src/lib/engines/registry.ts`.
-- **Audit Config:** The `AuditQueue` determines retention policies (e.g., automatically archiving logs older than 5 years).
-- **Security Config:** Rate limiting thresholds and JWT algorithms are defined in `src/infrastructure/security/index.ts`.
-- **Queue Config:** Job concurrency and retry limits are set in the BullMQ provider initialization.
-- **Feature Flags:** Simple boolean toggles in the database (e.g., `MstTenant` settings) to dynamically enable/disable specific modules per tenant.
+- **Localization Config:** Language fallback and routing managed by `next-intl` in `middleware.ts`. Seeded module-wise via `prisma/seed/translations.seed.ts`.
+- **Workflow Config:** Workflows are completely **database-driven** via `public.workflow_states` (state catalogue and linear order) and `public.workflow_transitions` (transition graph, role authorization, guard keys).
+- **Document Engine Config:** Document engine resolvers live in `src/modules/document-engine/application/resolvers/` and are registered in `ResolverRegistry.ts`.
+- **Audit Config:** The `AuditQueue` / `AuditService` captures immutable audit logs across mutations.
+- **Security Config:** Rate limiting thresholds and JWT algorithms are defined in `src/infrastructure/security/index.ts` and `EdgeRateLimiter.ts`.
+- **Queue Config:** Job concurrency and retry limits are configured in `JobDispatcherService.ts` (immediate in-process in dev, BullMQ in prod).
+- **Feature Flags:** Tenant-level settings in `master.tenant` to dynamically configure modules per tenant.
 
 ---
 
@@ -233,7 +238,7 @@ export interface IProjectRepository {
 
 // infrastructure/repositories/PrismaProjectRepository.ts
 export class PrismaProjectRepository implements IProjectRepository {
-  async findById(id: string) { return prisma.mstProject.findUnique({ where: { id } }) }
+  async findById(id: string) { return db.project.findUnique({ where: { id } }) }
 }
 ```
 
@@ -314,7 +319,7 @@ Uses Zod schemas (`src/application/validators`). Shared between client-side form
 ---
 
 ## 33. Enterprise Development Guidelines (Adding a Feature)
-1. DB: Add model to `schema.prisma` and run `npx prisma db push`.
+1. DB: Author SQL migration in `db/migrations/`, review & execute, then sync via `npx prisma db pull && npx prisma generate`.
 2. Module: Create `src/modules/xyz/`.
 3. Domain: Create interface `IXyzRepository.ts` in `src/domain/repositories/`.
 4. Infrastructure: Create `PrismaXyzRepository.ts` in `src/infrastructure/repositories/`.

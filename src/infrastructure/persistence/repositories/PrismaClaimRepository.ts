@@ -13,8 +13,8 @@ export class PrismaClaimRepository implements IClaimRepository {
       orderBy: { entry_ts: "desc" },
     });
 
-    const losers = await db.land_loser_master.findMany();
-    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]));
+    const owners = await db.land_owner.findMany();
+    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]));
 
     const attachments = await db.file_attachment.findMany({
       where: { entity_type: "form_i_claim" },
@@ -32,29 +32,29 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     return claims.map((c) => {
-      const loser: any = loserMap.get(c.citizen_id_hash);
+      const owner: any = ownerMap.get(c.citizen_id_hash);
       return {
         ...c,
-        claimant_name: loser?.full_name || (c as any).claimant_name || null,
-        father_husband_name: loser?.father_husband_name || (c as any).father_husband_name || null,
-        present_address: loser?.present_address || (c as any).present_address || null,
-        permanent_address: loser?.permanent_address || (c as any).permanent_address || null,
-        occupation: loser?.occupation || (c as any).occupation || null,
-        gender: loser?.gender || (c as any).gender || null,
-        nationality: loser?.nationality || (c as any).nationality || 'Indian',
-        religion: loser?.religion || (c as any).religion || null,
-        caste_category: loser?.caste_category || (c as any).caste_category || null,
-        primary_mobile_no: loser?.primary_mobile_no || (c as any).primary_mobile_no || null,
-        date_of_birth: loser?.date_of_birth || (c as any).date_of_birth || null,
-        bank_name: loser?.bank_name || null,
-        bank_branch: loser?.bank_branch || null,
-        bank_account_number: loser?.bank_account_number || null,
-        bank_ifsc: loser?.bank_ifsc || null,
-        state_lgd: loser?.state_lgd || (c as any).state_lgd || null,
-        district_lgd: loser?.district_lgd || (c as any).district_lgd || null,
-        block_lgd: loser?.block_lgd || (c as any).block_lgd || null,
-        village_lgd: loser?.village_lgd || (c as any).village_lgd || null,
-        pincode: loser?.pincode || (c as any).pincode || null,
+        claimant_name: owner?.full_name || (c as any).claimant_name || null,
+        father_husband_name: (owner as any)?.father_husband_name || (c as any).father_husband_name || null,
+        present_address: (owner as any)?.present_address || (c as any).present_address || null,
+        permanent_address: (owner as any)?.permanent_address || (c as any).permanent_address || null,
+        occupation: (owner as any)?.occupation || (c as any).occupation || null,
+        gender: (owner as any)?.gender || (c as any).gender || null,
+        nationality: (owner as any)?.nationality || (c as any).nationality || 'Indian',
+        religion: (owner as any)?.religion || (c as any).religion || null,
+        caste_category: (owner as any)?.caste_category || (c as any).caste_category || null,
+        primary_mobile_no: (owner as any)?.primary_mobile_no || (c as any).primary_mobile_no || null,
+        date_of_birth: (owner as any)?.date_of_birth || (c as any).date_of_birth || null,
+        bank_name: (owner as any)?.bank_name || (c as any).bank_name || null,
+        bank_branch: (owner as any)?.bank_branch || (c as any).bank_branch || null,
+        bank_account_number: (owner as any)?.bank_account_number || (c as any).bank_account_number || null,
+        bank_ifsc: (owner as any)?.bank_ifsc || (c as any).bank_ifsc || null,
+        state_lgd: (owner as any)?.state_lgd || (c as any).state_lgd || null,
+        district_lgd: (owner as any)?.district_lgd || (c as any).district_lgd || null,
+        block_lgd: (owner as any)?.block_lgd || (c as any).block_lgd || null,
+        village_lgd: (owner as any)?.village_lgd || (c as any).village_lgd || null,
+        pincode: (owner as any)?.pincode || (c as any).pincode || null,
         signed_form_i_doc_id:
           signedAttachmentMap.get(c.id) ||
           (c as any).signed_form_i_doc_id ||
@@ -73,9 +73,11 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
     if (!claim) return null;
-    const land_loser_master = await db.land_loser_master.findUnique({
-      where: { citizen_id_hash: claim.citizen_id_hash },
-    });
+    const land_owner = claim.citizen_id_hash
+      ? await db.land_owner.findUnique({
+          where: { pan_hash: claim.citizen_id_hash },
+        })
+      : null;
     const attachments = await db.file_attachment.findMany({
       where: { entity_type: "form_i_claim", entity_id: id },
     });
@@ -90,28 +92,28 @@ export class PrismaClaimRepository implements IClaimRepository {
     const q12 = decls.find((d: any) => d.q_no === 12);
     return {
       ...claim,
-      land_loser_master,
-      claimant_name: land_loser_master?.full_name || (claim as any).claimant_name || null,
-      father_husband_name: land_loser_master?.father_husband_name || (claim as any).father_husband_name || null,
-      present_address: land_loser_master?.present_address || (claim as any).present_address || null,
-      permanent_address: land_loser_master?.permanent_address || (claim as any).permanent_address || null,
-      occupation: land_loser_master?.occupation || (claim as any).occupation || null,
-      gender: land_loser_master?.gender || (claim as any).gender || null,
-      nationality: land_loser_master?.nationality || (claim as any).nationality || 'Indian',
-      religion: land_loser_master?.religion || (claim as any).religion || null,
-      caste_category: land_loser_master?.caste_category || (claim as any).caste_category || null,
-      primary_mobile_no: land_loser_master?.primary_mobile_no || (claim as any).primary_mobile_no || null,
-      bank_name: land_loser_master?.bank_name || null,
-      bank_branch: land_loser_master?.bank_branch || null,
-      bank_account_number: land_loser_master?.bank_account_number || null,
-      bank_ifsc: land_loser_master?.bank_ifsc || null,
-      date_of_birth: land_loser_master?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
-      village_lgd: land_loser_master?.village_lgd ? String(land_loser_master.village_lgd) : (metaDecl?.village_lgd ? String(metaDecl.village_lgd) : null),
-      state_lgd: land_loser_master?.state_lgd ? String(land_loser_master.state_lgd) : (metaDecl?.state_lgd ? String(metaDecl.state_lgd) : null),
-      district_lgd: land_loser_master?.district_lgd ? String(land_loser_master.district_lgd) : (metaDecl?.district_lgd ? String(metaDecl.district_lgd) : null),
-      block_lgd: land_loser_master?.block_lgd ? String(land_loser_master.block_lgd) : (metaDecl?.block_lgd ? String(metaDecl.block_lgd) : null),
+      land_owner,
+      claimant_name: land_owner?.full_name || (claim as any).claimant_name || null,
+      father_husband_name: (land_owner as any)?.father_husband_name || (claim as any).father_husband_name || null,
+      present_address: (land_owner as any)?.present_address || (claim as any).present_address || null,
+      permanent_address: (land_owner as any)?.permanent_address || (claim as any).permanent_address || null,
+      occupation: (land_owner as any)?.occupation || (claim as any).occupation || null,
+      gender: (land_owner as any)?.gender || (claim as any).gender || null,
+      nationality: (land_owner as any)?.nationality || (claim as any).nationality || 'Indian',
+      religion: (land_owner as any)?.religion || (claim as any).religion || null,
+      caste_category: (land_owner as any)?.caste_category || (claim as any).caste_category || null,
+      primary_mobile_no: (land_owner as any)?.primary_mobile_no || (claim as any).primary_mobile_no || null,
+      bank_name: (land_owner as any)?.bank_name || (claim as any).bank_name || null,
+      bank_branch: (land_owner as any)?.bank_branch || (claim as any).bank_branch || null,
+      bank_account_number: (land_owner as any)?.bank_account_number || (claim as any).bank_account_number || null,
+      bank_ifsc: (land_owner as any)?.bank_ifsc || (claim as any).bank_ifsc || null,
+      date_of_birth: (land_owner as any)?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
+      village_lgd: (land_owner as any)?.village_lgd ? String((land_owner as any).village_lgd) : (metaDecl?.village_lgd ? String(metaDecl.village_lgd) : null),
+      state_lgd: (land_owner as any)?.state_lgd ? String((land_owner as any).state_lgd) : (metaDecl?.state_lgd ? String(metaDecl.state_lgd) : null),
+      district_lgd: (land_owner as any)?.district_lgd ? String((land_owner as any).district_lgd) : (metaDecl?.district_lgd ? String(metaDecl.district_lgd) : null),
+      block_lgd: (land_owner as any)?.block_lgd ? String((land_owner as any).block_lgd) : (metaDecl?.block_lgd ? String(metaDecl.block_lgd) : null),
       mouza_lgd: metaDecl?.mouza_lgd ? String(metaDecl.mouza_lgd) : null,
-      pincode: land_loser_master?.pincode || metaDecl?.pincode || null,
+      pincode: (land_owner as any)?.pincode || metaDecl?.pincode || null,
       signed_form_i_doc_id:
         signedAtt?.file_id || (claim as any).signed_form_i_doc_id || null,
       dispute_doc_id: disputeAtt?.file_id || q12?.doc_id || null,
@@ -447,10 +449,12 @@ export class PrismaClaimRepository implements IClaimRepository {
       if (pincode || data.pincode)
         loserUpdate.pincode = pincode || data.pincode;
 
-      await db.land_loser_master.updateMany({
-        where: { citizen_id_hash: updatedClaim.citizen_id_hash },
-        data: loserUpdate,
-      });
+      if (loserUpdate.full_name) {
+        await db.land_owner.updateMany({
+          where: { pan_hash: updatedClaim.citizen_id_hash },
+          data: { full_name: loserUpdate.full_name },
+        });
+      }
     }
 
     await syncFileAttachments(id, data);
