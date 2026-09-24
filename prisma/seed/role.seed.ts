@@ -152,6 +152,13 @@ export const HOTFIX_PERMS = [
   'user.view',
   'workflow.approve',
   'workflow.view',
+  'claim.approve',
+  'compensation.view',
+  'compensation.edit',
+  'compensation.approve',
+  'land_schedule.view',
+  'land_schedule.edit',
+  'document.download_docx',
 ] as const
 
 export const SEEDED_PERMISSIONS = [...CANONICAL_PERMS, ...HOTFIX_PERMS] as const
@@ -179,6 +186,7 @@ export async function seedRole(db: PrismaClient) {
     'proposal.file.workspace.unlink',
     'payroll.file.workspace.unlink',
     'disbursement.approve',
+    'document.download_docx',
   ]
 
   const baseViewPerms = [
@@ -209,6 +217,9 @@ export async function seedRole(db: PrismaClient) {
     'file.workspace.view', 'file.workspace.upload',
     'document.edit',
     'milestone.view',
+    'land_schedule.view', 'land_schedule.edit',
+    'compensation.view', 'compensation.edit',
+    'document.download_docx',
   ]
 
   const areaReviewerPerms = [
@@ -228,6 +239,10 @@ export async function seedRole(db: PrismaClient) {
     'document.edit',
     'proposal.sign',
     'milestone.view',
+    'land_schedule.view', 'land_schedule.edit',
+    'compensation.view', 'compensation.edit', 'compensation.approve',
+    'claim.approve',
+    'document.download_docx',
   ]
 
   const hqApproverPerms = [
@@ -249,6 +264,10 @@ export async function seedRole(db: PrismaClient) {
     'document.edit',
     'proposal.sign',
     'milestone.view',
+    'land_schedule.view', 'land_schedule.edit',
+    'compensation.view', 'compensation.edit', 'compensation.approve',
+    'claim.approve',
+    'document.download_docx',
   ]
 
   // 2. Role Definitions mapped directly to specifications
@@ -378,6 +397,7 @@ export async function seedRole(db: PrismaClient) {
       permissions: [
         ...baseViewPerms,
         'payroll.create', 'payroll.approve',
+        'compensation.approve',
         'acquisition.approve', 'proposal.approve',
         'disbursement.view', 'disbursement.create', 'disbursement.approve', 'disbursement.approve_finance', 'disbursement.execute',
         'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',

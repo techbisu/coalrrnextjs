@@ -1,0 +1,209 @@
+// COALRR Citizen Auth — separate auth realm for the public portal (M3)
+// Sessions live in citizen.session (NOT the employee auth_session table) and
+// ride a dedicated cookie (coalrr_citizen_session) so an employee login and a
+// citizen login can coexist in the same browser without clobbering each other.
+import { cookies, headers } from 'next/headers'
+import { randomUUID } from 'crypto'
+import { db } from '@/lib/db'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { Audit } from '@/core/audit/services/AuditService'
+import { getRealIp } from '@/core/audit/utils/getRealIp'
+
+export const CITIZEN_SESSION_COOKIE = 'coalrr_citizen_session'
+const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
+
+export interface CitizenAuthUser {
+  id: string
+  pan_hash: string
+  pan_last4: string
+  full_name: string
+  father_husband_name?: string | null
+  gender?: string | null
+  date_of_birth?: string | null
+  kyc_status: string
+  status: string
+  owner_id: string | null
+}
+
+/** Resolve the current citizen from the citizen session cookie (null when absent/expired). */
+export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | null> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
+  if (!token) return null
+
+  const session = await db.session.findUnique({ where: { token } })
+  if (!session || session.expires_at < new Date()) return null
+
+  const account = await db.account.findUnique({ where: { id: session.citizen_id } })
+  if (!account || account.status !== 'ACTIVE') return null
+
+  const plainPan = account.pan_number_enc ? IdentityCryptoService.decrypt(account.pan_number_enc) : null
+  const pan_last4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ''
+
+  return {
+    id: account.id,
+    pan_hash: account.pan_hash,
+    pan_last4,
+    full_name: account.full_name,
+    father_husband_name: (account as any).father_husband_name || null,
+    gender: (account as any).gender || null,
+    date_of_birth: (account as any).date_of_birth || null,
+    kyc_status: account.kyc_status,
+    status: account.status,
+    owner_id: account.owner_id,
+  }
+}
+
+/**
+ * Create a citizen session + set the cookie.
+ * Deliberately does NOT touch employee auth_session or the coalrr_session cookie.
+ */
+export async function createCitizenSession(citizen_id: string): Promise<void> {
+  const token = randomUUID() + randomUUID().replace(/-/g, '')
+  const expires_at = new Date(Date.now() + CITIZEN_SESSION_TTL_MS)
+
+  await db.session.create({
+    data: { id: randomUUID(), citizen_id, token, expires_at },
+  })
+
+  const cookieStore = await cookies()
+  cookieStore.set(CITIZEN_SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    expires: expires_at,
+    secure: process.env.NODE_ENV === 'production',
+  })
+
+  try {
+    const ipAddress = await getRealIp()
+    const h = await headers()
+    await Audit.logCustomAction({
+      activity: 'Citizen logged in',
+      userId: citizen_id,
+      ipAddress: ipAddress ?? undefined,
+      userAgent: h.get('user-agent') ?? undefined,
+    }).catch(() => {})
+  } catch {}
+}
+
+/** Destroy the current citizen session (token row + cookie). */
+export async function destroyCitizenSession(): Promise<void> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
+  if (token) {
+    await db.session.deleteMany({ where: { token } }).catch(() => {})
+  }
+  cookieStore.delete(CITIZEN_SESSION_COOKIE)
+}
+
+/**
+ * Bind a verified mobile to (or create) a citizen account for the given PAN.
+ * This is the KYC step: PAN identifies WHO you are; the OTP-verified mobile
+ * proves you control the contact point for that identity.
+ * Returns the citizen_account row.
+ */
+export async function bindCitizenAccount(opts: {
+  panNumber: string
+  verifiedMobile: string
+  fullName: string
+  fatherHusbandName?: string
+  gender?: string
+  dateOfBirth?: string
+  consentText?: string
+}): Promise<{ account: { id: string; pan_hash: string; kyc_status: string; full_name: string; father_husband_name?: string | null; gender?: string | null } | null; error?: string }> {
+  const pan = opts.panNumber?.trim().toUpperCase()
+  if (!pan) return { account: null, error: 'PAN is required' }
+  const mobileDigits = opts.verifiedMobile?.replace(/\D/g, '')
+  if (!mobileDigits || mobileDigits.length < 10) return { account: null, error: 'A verified mobile number is required' }
+
+  const pan_hash = IdentityCryptoService.hashPAN(pan)!
+  const pan_number_enc = IdentityCryptoService.encrypt(pan)
+  const mobile_number_enc = IdentityCryptoService.encrypt(mobileDigits)
+
+  // Link to master.land_owner when this PAN already exists there (claims pipeline
+  // created it), so citizen.account.owner_id reflects the temporal evolution rule.
+  const owner = await db.land_owner.findUnique({ where: { pan_hash } })
+
+  const account = await db.account.upsert({
+    where: { pan_hash },
+    update: {
+      pan_number_enc: pan_number_enc || undefined,
+      mobile_number_enc: mobile_number_enc || undefined,
+      full_name: opts.fullName || undefined,
+      father_husband_name: opts.fatherHusbandName || undefined,
+      gender: opts.gender || undefined,
+      date_of_birth: opts.dateOfBirth || undefined,
+      kyc_status: 'VERIFIED',
+      status: 'ACTIVE',
+      owner_id: owner?.owner_id ?? undefined,
+      updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+      updt_by: 'citizen-portal',
+    } as any,
+    create: {
+      pan_hash,
+      pan_number_enc,
+      mobile_number_enc,
+      full_name: opts.fullName,
+      father_husband_name: opts.fatherHusbandName || null,
+      gender: opts.gender || null,
+      date_of_birth: opts.dateOfBirth || null,
+      kyc_status: 'VERIFIED',
+      status: 'ACTIVE',
+      owner_id: owner?.owner_id ?? null,
+      updt_by: 'citizen-portal',
+    } as any,
+  })
+
+  // Record DPDP Act citizen consent
+  try {
+    const ipAddress = await getRealIp()
+    const h = await headers()
+    const consentText = opts.consentText || 'I confirm that the provided name, PAN, DOB and mobile details are accurate and belong to me as per official records.'
+
+    await db.$executeRawUnsafe(
+      `INSERT INTO citizen.consent (id, citizen_id, purpose, consent_text, ip_address, user_agent, granted_at)
+       VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, now())`,
+      account.id,
+      'KYC_AND_CLAIM_SUBMISSION',
+      consentText,
+      ipAddress ?? null,
+      h.get('user-agent') ?? null
+    ).catch(() => {})
+
+    await Audit.logCustomAction({
+      activity: 'Citizen KYC binding & Consent (PAN + verified mobile)',
+      userId: account.id,
+      ipAddress: ipAddress ?? undefined,
+    }).catch(() => {})
+  } catch {}
+
+  return { account }
+}
+
+/**
+ * Check if a mobile number is registered in citizen.account or master.land_owner.
+ */
+export async function findCitizenByMobile(mobileDigits: string): Promise<any | null> {
+  const cleanMobile = mobileDigits.replace(/\D/g, '')
+  if (!cleanMobile || cleanMobile.length < 10) return null
+
+  // 1. Check citizen.account (active accounts)
+  const allCitizens = await db.account.findMany({
+    where: { status: 'ACTIVE' },
+  })
+
+  const matchedCitizen = allCitizens.find((c) => {
+    if (!c.mobile_number_enc) return false
+    try {
+      const dec = IdentityCryptoService.decrypt(c.mobile_number_enc)
+      return dec === cleanMobile
+    } catch {
+      return false
+    }
+  })
+
+  if (matchedCitizen) return matchedCitizen
+
+  return null
+}

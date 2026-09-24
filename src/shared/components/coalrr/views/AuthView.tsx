@@ -9,18 +9,16 @@ import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { toast } from 'sonner'
-import { Mountain, ShieldCheck, Users, Mail, Phone, Lock, Fingerprint, Loader2, CheckCircle2, ArrowRight, Building2 } from 'lucide-react'
+import { Mountain, ShieldCheck, Users, Mail, Phone, Lock, Fingerprint, Loader2, CheckCircle2, ArrowRight, Building2, Smartphone, CreditCard } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Captcha } from '@/modules/captcha/components/Captcha'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 type Portal = 'ecl' | 'public'
 type Mode = 'login' | 'register'
 
 export function AuthView() {
-  const t = useAppTranslation('auth')
   const [portal, setPortal] = React.useState<Portal>('ecl')
   const [mode, setMode] = React.useState<Mode>('login')
   const [loading, setLoading] = React.useState(false)
@@ -41,6 +39,164 @@ export function AuthView() {
   const [resending, setResending] = React.useState(false)
   const [expiresIn, setExpiresIn] = React.useState(600)
   const [resendCooldown, setResendCooldown] = React.useState(30)
+
+  // Citizen 3-Step Registration State
+  const [citizenStep, setCitizenStep] = React.useState<1 | 2 | 3>(1)
+  const [citMobile, setCitMobile] = React.useState('')
+  const [citOtp, setCitOtp] = React.useState('')
+  const [citOtpSent, setCitOtpSent] = React.useState(false)
+  const [citSessionId, setCitSessionId] = React.useState('')
+  const [citPan, setCitPan] = React.useState('')
+  const [citDob, setCitDob] = React.useState('')
+  const [citLegalName, setCitLegalName] = React.useState('')
+  const [citFatherHusband, setCitFatherHusband] = React.useState('')
+  const [citGender, setCitGender] = React.useState('')
+  const [citReadOnlyFields, setCitReadOnlyFields] = React.useState<string[]>([])
+  const [citKycSource, setCitKycSource] = React.useState('Income Tax / Land Record')
+  const [citConfirmed, setCitConfirmed] = React.useState(true)
+
+  // Captcha states for citizen registration steps
+  const [citStep1Captcha, setCitStep1Captcha] = React.useState(false)
+  const [citStep2Captcha, setCitStep2Captcha] = React.useState(false)
+  const [citStep3Captcha, setCitStep3Captcha] = React.useState(false)
+
+  // Step 1: Send OTP for Citizen
+  const handleSendCitizenOtp = async () => {
+    if (citMobile.length !== 10) {
+      toast.error('Please enter a valid 10-digit mobile number')
+      return
+    }
+    setLoading(true)
+    try {
+      const r = await fetch('/api/citizen/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mobile: citMobile, mode: 'register' }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Failed to send OTP')
+      setCitSessionId(data.sessionId)
+      setCitOtpSent(true)
+      toast.success(data.message || 'OTP sent to your mobile number', data.devOtp ? { description: `[DEV ONLY] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to send OTP')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Step 1.2: Verify OTP
+  const handleVerifyCitizenOtp = async () => {
+    if (!citOtp.trim()) {
+      toast.error('Please enter the OTP')
+      return
+    }
+    setLoading(true)
+    try {
+      const r = await fetch('/api/citizen/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: citSessionId, otp: citOtp.trim() }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Invalid OTP')
+
+      if (data.kyc_required) {
+        setCitizenStep(2)
+        toast.success('Mobile verified! Proceed with PAN & DOB')
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+        toast.success('Welcome back!')
+        setView('form-i-wizard')
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Invalid OTP')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Step 2: KYC Lookup
+  const handleCitizenKycLookup = async () => {
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(citPan)) {
+      toast.error('Please enter a valid 10-digit PAN (e.g. ABCDE1234F)')
+      return
+    }
+    if (!citDob) {
+      toast.error('Please select Date of Birth')
+      return
+    }
+    setLoading(true)
+    try {
+      const r = await fetch('/api/citizen/auth/kyc-lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pan_number: citPan, dob: citDob }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'KYC lookup failed')
+      setCitLegalName(data.legal_name || '')
+      setCitFatherHusband(data.father_husband_name || '')
+      setCitGender(data.gender || '')
+      const roFields = data.read_only_fields || (data.is_service_verified ? ['name', 'father_husband_name', 'gender'] : [])
+      setCitReadOnlyFields(roFields)
+      setCitKycSource(
+        data.source === 'LAND_RECORDS'
+          ? 'Land Records & KYC Database'
+          : data.source === 'CITIZEN_ACCOUNT'
+          ? 'Citizen KYC Database'
+          : data.is_service_verified
+          ? 'Income Tax / NSDL PAN Service'
+          : 'Manual Verification'
+      )
+      setCitizenStep(3)
+      toast.success(data.matched || data.is_service_verified ? 'KYC Record found!' : 'PAN verified. Please enter details.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'KYC verification failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Step 3: Final Register
+  const handleCitizenFinalRegister = async () => {
+    if (!citLegalName.trim()) {
+      toast.error('Please enter your Full Legal Name')
+      return
+    }
+    if (!citConfirmed) {
+      toast.error('Please confirm your identity to proceed')
+      return
+    }
+    setLoading(true)
+    try {
+      const r = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mobile: citMobile,
+          pan_number: citPan,
+          dob: citDob,
+          name: citLegalName.trim(),
+          father_husband_name: citFatherHusband.trim() || undefined,
+          gender: citGender || undefined,
+          otp: citOtp,
+          sessionId: citSessionId,
+          consent_text: 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
+        }),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error || 'Registration failed')
+
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      toast.success(data.message || 'Registration successful!')
+      setView('form-i-wizard')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Registration failed')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   React.useEffect(() => {
     let timer: NodeJS.Timeout
@@ -91,7 +247,7 @@ export function AuthView() {
         toast.success(data.message, data.devOtp ? { description: `[DEV ONLY] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.auth_failed'))
+      toast.error(e instanceof Error ? e.message : 'Authentication failed')
     } finally { setLoading(false) }
   }
 
@@ -107,7 +263,7 @@ export function AuthView() {
       toast.success(data.message)
       setView(portal === 'ecl' ? 'dashboard' : 'form-i-wizard')
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.otp_verify_failed'))
+      toast.error(e instanceof Error ? e.message : 'OTP Verification failed')
     } finally { setLoading(false) }
   }
 
@@ -121,7 +277,7 @@ export function AuthView() {
       toast.success(data.message, data.devOtp ? { description: `[DEV ONLY] Resent OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
       setResendCooldown(30)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.resend_otp_failed'))
+      toast.error(e instanceof Error ? e.message : 'Failed to resend OTP')
     } finally { setResending(false) }
   }
 
@@ -138,21 +294,21 @@ export function AuthView() {
       toast.success(data.message)
       setAuthStep('credentials')
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.reset_request_failed'))
+      toast.error(e instanceof Error ? e.message : 'Failed to request password reset')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-brand-soft/30 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-amber-50/30 p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl overflow-hidden shrink-0">
             <img src="/logo.svg" alt="COALRR Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">COALRR</h1>
-          <p className="text-sm text-muted-foreground">{t('login.tagline')}</p>
+          <p className="text-sm text-muted-foreground">Coal Land Acquisition, Rehabilitation &amp; Resettlement</p>
         </div>
         <div className="rounded-xl border border-border/60 bg-card p-6 shadow-lg overflow-hidden">
           <AnimatePresence mode="wait">
@@ -164,24 +320,62 @@ export function AuthView() {
                 exit={{ opacity: 0, x: 20 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-1">
-                  <button onClick={() => setPortal('ecl')} className={cn('flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition', portal === 'ecl' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                    <Building2 className="h-4 w-4" /> {t('login.ecl_portal')}
+                <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-1.5 border border-border/40">
+                  <button
+                    onClick={() => setPortal('ecl')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all duration-200',
+                      portal === 'ecl'
+                        ? 'bg-background text-amber-700 dark:text-amber-400 shadow-sm border border-amber-500/20'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
+                    )}
+                  >
+                    <Building2 className="h-4 w-4 text-amber-600" /> ECL Official Portal
                   </button>
-                  <button onClick={() => setPortal('public')} className={cn('flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition', portal === 'public' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-                    <Users className="h-4 w-4" /> {t('login.public_citizen')}
+                  <button
+                    onClick={() => setPortal('public')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all duration-200',
+                      portal === 'public'
+                        ? 'bg-background text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-500/20'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
+                    )}
+                  >
+                    <Users className="h-4 w-4 text-emerald-600" /> Public Citizen
                   </button>
                 </div>
+
                 {portal === 'public' && (
-                  <div className="mb-4 flex items-center gap-2 text-xs">
-                    <button onClick={() => setMode('login')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'login' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.login')}</button>
-                    <button onClick={() => setMode('register')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'register' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.register')}</button>
+                  <div className="mb-5 flex items-center p-1 rounded-lg bg-emerald-950/5 dark:bg-emerald-950/20 border border-emerald-500/15 gap-1">
+                    <button
+                      onClick={() => setMode('login')}
+                      className={cn(
+                        'flex-1 flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all duration-150',
+                        mode === 'login'
+                          ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <Phone className="h-3.5 w-3.5" /> Citizen Login
+                    </button>
+                    <button
+                      onClick={() => setMode('register')}
+                      className={cn(
+                        'flex-1 flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all duration-150',
+                        mode === 'register'
+                          ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <CreditCard className="h-3.5 w-3.5" /> New Registration
+                    </button>
                   </div>
                 )}
+
                 {portal === 'ecl' && (
                   <div className="space-y-3">
                     <div>
-                      <Label className="text-xs">{t('login.official_email')}</Label>
+                      <Label className="text-xs">Official Email</Label>
                       <div className="relative mt-1">
                         <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
@@ -189,67 +383,456 @@ export function AuthView() {
                     </div>
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs">{t('login.password')}</Label>
-                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-xs text-brand-foreground-strong hover:underline">{t('login.forgot_password')}</button>
+                        <Label className="text-xs">Password</Label>
+                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-amber-700 hover:underline">Forgot password?</button>
                       </div>
                       <div className="relative mt-1">
                         <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="password" value={eclForm.password} onChange={(e) => setEclForm({ ...eclForm, password: e.target.value })} placeholder="••••••••" className="pl-9" onKeyDown={(e) => e.key === 'Enter' && submitCredentials()} />
                       </div>
                     </div>
-                    <Alert className="border-info bg-info-soft">
-                      <ShieldCheck className="h-4 w-4 text-info" />
-                      <AlertDescription className="text-xs text-info"><strong>{t('login.demo_credentials')}:</strong> {t('login.demo_password_for', { code: 'demo1234' })}</AlertDescription>
+                    <Alert className="border-sky-200 bg-sky-50">
+                      <ShieldCheck className="h-4 w-4 text-sky-600" />
+                      <AlertDescription className="text-xs text-sky-800"><strong>Demo credentials:</strong> password <code className="rounded bg-sky-100 px-1">demo1234</code> for all seeded officers.</AlertDescription>
                     </Alert>
                     <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.sign_in_ecl')}
+                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Sign in to ECL Portal
                     </Button>
-                    <div className="rounded-md bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                      <p className="mb-1 font-medium">{t('login.demo_accounts')}:</p>
+                    <div className="rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                      <p className="mb-1 font-medium">Demo accounts:</p>
                       <ul className="space-y-0.5 font-mono">
-                        <li>{t('login.super_admin_demo')}</li>
+                        <li>superadmin@coalrr.in — Super Admin</li>
                       </ul>
                     </div>
                   </div>
                 )}
+
                 {portal === 'public' && mode === 'register' && (
-                  <div className="space-y-3">
-                    <Alert className="border-warning bg-warning-soft">
-                      <Fingerprint className="h-4 w-4 text-warning" />
-                      <AlertDescription className="text-xs text-warning">{t('login.aadhaar_register_desc')}</AlertDescription>
-                    </Alert>
-                    <div><Label className="text-xs">{t('login.full_name')}</Label><Input value={regForm.name} onChange={(e) => setRegForm({ ...regForm, name: e.target.value })} placeholder={t('login.full_name_ph')} /></div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div><Label className="text-xs">{t('login.aadhaar_number')}</Label><Input value={regForm.aadhaarNumber} onChange={(e) => setRegForm({ ...regForm, aadhaarNumber: e.target.value.replace(/[^0-9-]/g, '').slice(0, 14) })} placeholder="1234-5678-9012" maxLength={14} /></div>
-                      <div><Label className="text-xs">{t('login.mobile')}</Label><Input value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="9876543210" maxLength={10} /></div>
-                    </div>
-                    <div><Label className="text-xs">{t('login.otp_verification')}</Label>
-                      <div className="mt-1 flex gap-2">
-                        <Input value={regForm.otp} onChange={(e) => setRegForm({ ...regForm, otp: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder={t('login.otp_placeholder')} className="font-mono" maxLength={6} />
-                        <Button type="button" variant="outline" onClick={() => { setOtpRequested(true); toast.success(t('login.otp_sent'), { description: t('login.otp_sent_desc') }) }} disabled={otpRequested || regForm.mobile.length !== 10} className="shrink-0">{t('login.send_otp')}</Button>
+                  <div className="space-y-4">
+                    {/* Stepper indicator */}
+                    <div className="relative flex items-center justify-between rounded-xl bg-gradient-to-r from-emerald-950/10 via-emerald-950/5 to-emerald-950/10 dark:from-emerald-950/40 dark:to-emerald-950/40 p-2 border border-emerald-500/20">
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 1
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : citizenStep > 1
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">1</span>
+                        <span>Mobile</span>
+                      </div>
+
+                      <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 1 ? 'bg-emerald-500' : 'bg-muted')} />
+
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 2
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : citizenStep > 2
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">2</span>
+                        <span>PAN &amp; DOB</span>
+                      </div>
+
+                      <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 2 ? 'bg-emerald-500' : 'bg-muted')} />
+
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 3
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">3</span>
+                        <span>Confirm</span>
                       </div>
                     </div>
-                    <Captcha purpose="public-register" onVerified={() => setRegCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || !regForm.name || !regForm.aadhaarNumber || regForm.mobile.length !== 10 || regForm.otp.length !== 6 || !regCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t('login.register_continue')}
-                    </Button>
-                    <p className="text-center text-xs text-muted-foreground">{t('login.already_registered')} <button onClick={() => setMode('login')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.login_instead')}</button></p>
+
+                    {/* SUB-STEP 1: MOBILE & OTP */}
+                    {citizenStep === 1 && (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 p-3 flex items-start gap-2.5">
+                          <div className="p-1.5 rounded-lg bg-emerald-600 text-white shrink-0 mt-0.5 shadow-xs">
+                            <Smartphone className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">Mobile Verification</h4>
+                            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                              Enter your active 10-digit mobile number to receive an instant authentication OTP.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label className="text-xs font-medium">Mobile Number</Label>
+                          <div className="relative mt-1">
+                            <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
+                              <span className="text-sm">🇮🇳</span>
+                              <span>+91</span>
+                            </div>
+                            <Input
+                              value={citMobile}
+                              onChange={(e) => setCitMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                              placeholder="9876543210"
+                              className="pl-20 text-sm font-medium tracking-wide h-10"
+                              maxLength={10}
+                            />
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+                            <span>10 digits required</span>
+                            <span>{citMobile.length}/10</span>
+                          </div>
+                        </div>
+
+                        {citOtpSent && (
+                          <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 animate-in fade-in duration-200">
+                            <div className="flex justify-between items-center">
+                              <Label className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Enter Received OTP</Label>
+                              <span className="text-[10px] font-mono text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 px-1.5 py-0.5 rounded">Sent to +91 {citMobile}</span>
+                            </div>
+                            <Input
+                              value={citOtp}
+                              onChange={(e) => setCitOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                              placeholder="• • • • • •"
+                              className="font-mono text-center tracking-widest text-lg h-10 font-bold bg-background border-emerald-300 dark:border-emerald-700"
+                              maxLength={8}
+                              autoFocus
+                            />
+                          </div>
+                        )}
+
+                        <Captcha purpose="public-register-step1" onVerified={() => setCitStep1Captcha(true)} />
+
+                        {!citOtpSent ? (
+                          <Button
+                            type="button"
+                            onClick={handleSendCitizenOtp}
+                            disabled={loading || citMobile.length !== 10 || !citStep1Captcha}
+                            className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
+                            Send Verification OTP
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            onClick={handleVerifyCitizenOtp}
+                            disabled={loading || !citOtp || !citStep1Captcha}
+                            className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                            Verify OTP &amp; Continue
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* SUB-STEP 2: PAN & DOB INPUT */}
+                    {citizenStep === 2 && (
+                      <div className="space-y-3.5">
+                        <div className="flex justify-between items-center text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">+91 {citMobile}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCitOtpSent(false)
+                              setCitOtp('')
+                              setCitizenStep(1)
+                            }}
+                            className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline font-semibold"
+                          >
+                            Edit
+                          </button>
+                        </div>
+
+                        {/* Simulated PAN Card Container */}
+                        <div className="rounded-xl border border-sky-300/80 bg-gradient-to-br from-sky-50/80 via-background to-sky-100/30 dark:border-sky-900/60 dark:from-sky-950/30 dark:to-background p-3.5 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-sky-200 dark:border-sky-900/40 pb-2">
+                            <div className="flex items-center gap-2">
+                              <CreditCard className="h-4 w-4 text-sky-600" />
+                              <span className="text-[11px] font-bold tracking-wider uppercase text-sky-900 dark:text-sky-300">Income Tax Department PAN</span>
+                            </div>
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 font-bold">GOVT OF INDIA</span>
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-semibold text-foreground">Permanent Account Number (PAN)</Label>
+                            <Input
+                              value={citPan}
+                              onChange={(e) => setCitPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              placeholder="ABCDE1234F"
+                              className="font-mono uppercase tracking-widest text-base font-bold mt-1 bg-background"
+                              maxLength={10}
+                            />
+                            <p className="text-[10px] text-muted-foreground mt-0.5">Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)</p>
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-semibold text-foreground">Date of Birth (DOB as per PAN)</Label>
+                            <Input
+                              type="date"
+                              value={citDob}
+                              onChange={(e) => setCitDob(e.target.value)}
+                              className="mt-1 block w-full bg-background"
+                            />
+                          </div>
+                        </div>
+
+                        <Captcha purpose="public-register-step2" onVerified={() => setCitStep2Captcha(true)} />
+
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setCitizenStep(1)}
+                            className="flex-1 h-10"
+                          >
+                            Back
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={handleCitizenKycLookup}
+                            disabled={loading || citPan.length !== 10 || !citDob || !citStep2Captcha}
+                            className="flex-2 h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
+                            Fetch Official KYC Record
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SUB-STEP 3: CONFIRMATION SCREEN */}
+                    {citizenStep === 3 && (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/40 p-3 flex items-start gap-2.5">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <div>
+                            <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">KYC Verified Successfully</h4>
+                            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                              {citKycSource ? `Verified via ${citKycSource}` : 'Official Land Records & ITD database match found.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Legal Full Name</Label>
+                            {citReadOnlyFields.includes('name') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <Input
+                            value={citLegalName}
+                            onChange={(e) => setCitLegalName(e.target.value)}
+                            placeholder="Enter your full legal name"
+                            readOnly={citReadOnlyFields.includes('name')}
+                            className={cn(
+                              'mt-1 font-semibold text-sm h-10',
+                              citReadOnlyFields.includes('name')
+                                ? 'bg-muted/70 cursor-not-allowed border-emerald-500/30 text-foreground'
+                                : 'bg-background'
+                            )}
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Father / Husband Name</Label>
+                            {citReadOnlyFields.includes('father_husband_name') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <Input
+                            value={citFatherHusband}
+                            onChange={(e) => setCitFatherHusband(e.target.value)}
+                            placeholder="Enter father or husband name"
+                            readOnly={citReadOnlyFields.includes('father_husband_name')}
+                            className={cn(
+                              'mt-1 font-semibold text-sm h-10',
+                              citReadOnlyFields.includes('father_husband_name')
+                                ? 'bg-muted/70 cursor-not-allowed border-emerald-500/30 text-foreground'
+                                : 'bg-background'
+                            )}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Gender</Label>
+                            {citReadOnlyFields.includes('gender') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 mt-1">
+                            {[
+                              { label: 'Male', val: 'M' },
+                              { label: 'Female', val: 'F' },
+                              { label: 'Other', val: 'O' },
+                            ].map((g) => {
+                              const isSelected = citGender === g.val || citGender?.toUpperCase() === g.label.toUpperCase()
+                              const isReadOnly = citReadOnlyFields.includes('gender')
+                              return (
+                                <button
+                                  key={g.val}
+                                  type="button"
+                                  disabled={isReadOnly}
+                                  onClick={() => !isReadOnly && setCitGender(g.val)}
+                                  className={cn(
+                                    'py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center',
+                                    isSelected
+                                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                      : 'bg-background text-foreground border-border hover:border-emerald-500/50',
+                                    isReadOnly && !isSelected ? 'opacity-50 cursor-not-allowed' : '',
+                                    isReadOnly && isSelected ? 'cursor-not-allowed' : 'cursor-pointer'
+                                  )}
+                                >
+                                  {g.label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs space-y-2">
+                          <div className="flex justify-between items-center py-1 border-b border-border/40">
+                            <span className="text-muted-foreground">Permanent Account Number (PAN):</span>
+                            <span className="font-mono font-bold tracking-wider text-foreground">{citPan}</span>
+                          </div>
+                          <div className="flex justify-between items-center py-1 border-b border-border/40">
+                            <span className="text-muted-foreground">Date of Birth:</span>
+                            <span className="font-semibold text-foreground">{citDob}</span>
+                          </div>
+                          <div className="flex justify-between items-center py-1">
+                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">+91 {citMobile}</span>
+                          </div>
+                        </div>
+
+                        <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
+                          <input
+                            type="checkbox"
+                            checked={citConfirmed}
+                            onChange={(e) => setCitConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <span className="text-[11px] leading-relaxed">
+                            I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.
+                          </span>
+                        </label>
+
+                        <Captcha purpose="public-register-step3" onVerified={() => setCitStep3Captcha(true)} />
+
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setCitizenStep(2)}
+                            disabled={loading}
+                            className="flex-1 h-10"
+                          >
+                            Back
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={handleCitizenFinalRegister}
+                            disabled={loading || !citLegalName.trim() || !citConfirmed || !citStep3Captcha}
+                            className="flex-2 h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                            Confirm &amp; Register
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="text-center text-[11px] text-muted-foreground pt-1">
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => setMode('login')}
+                        className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Sign In with Mobile OTP
+                      </button>
+                    </p>
                   </div>
                 )}
+
                 {portal === 'public' && mode === 'login' && (
-                  <div className="space-y-3">
-                    <div><Label className="text-xs">{t('login.registered_mobile')}</Label>
-                      <div className="relative mt-1">
-                        <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input value={pubForm.mobile} onChange={(e) => setPubForm({ ...pubForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="9876543210" className="pl-9" maxLength={10} />
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 p-3 flex items-start gap-2.5">
+                      <div className="p-1.5 rounded-lg bg-emerald-600 text-white shrink-0 mt-0.5 shadow-xs">
+                        <Smartphone className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">Public Citizen Login</h4>
+                        <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                          Enter your registered 10-digit mobile number to log in via one-time password (OTP).
+                        </p>
                       </div>
                     </div>
+
+                    <div>
+                      <Label className="text-xs font-medium">Registered Mobile Number</Label>
+                      <div className="relative mt-1">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
+                          <span className="text-sm">🇮🇳</span>
+                          <span>+91</span>
+                        </div>
+                        <Input
+                          value={pubForm.mobile}
+                          onChange={(e) => setPubForm({ ...pubForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                          placeholder="9876543210"
+                          className="pl-20 text-sm font-medium tracking-wide h-10"
+                          maxLength={10}
+                          autoFocus
+                          onKeyDown={(e) => e.key === 'Enter' && pubForm.mobile.length === 10 && pubCaptchaVerified && submitCredentials()}
+                        />
+                      </div>
+                      <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+                        <span>Direct OTP authentication</span>
+                        <span>{pubForm.mobile.length}/10</span>
+                      </div>
+                    </div>
+
                     <Captcha purpose="public-login" onVerified={() => setPubCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />} {t('login.continue_to_otp')}
+
+                    <Button
+                      onClick={submitCredentials}
+                      disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified}
+                      className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                    >
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
+                      Continue to OTP
                     </Button>
-                    <p className="text-center text-xs text-muted-foreground">{t('login.new_user')} <button onClick={() => setMode('register')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.register_here')}</button></p>
+
+                    <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5 text-center">
+                      <p className="text-[11px] text-muted-foreground">
+                        New land owner / citizen?{' '}
+                        <button
+                          type="button"
+                          onClick={() => setMode('register')}
+                          className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          Register in 3 easy steps
+                        </button>
+                      </p>
+                    </div>
                   </div>
                 )}
               </motion.div>
@@ -265,23 +848,23 @@ export function AuthView() {
                 className="space-y-4"
               >
                 <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">{t('reset.reset_password')}</h3>
-                  <p className="text-xs text-muted-foreground">{t('login.forgot_desc')}</p>
+                  <h3 className="text-lg font-medium text-foreground">Reset Password</h3>
+                  <p className="text-xs text-muted-foreground">Enter your email to receive a password reset link.</p>
                 </div>
                 <div className="space-y-3 mt-4">
                   <div>
-                    <Label className="text-xs">{t('login.official_email')}</Label>
+                    <Label className="text-xs">Official Email</Label>
                     <div className="relative mt-1">
                       <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
                     </div>
                   </div>
                   <Captcha purpose="ecl-forget-password" onVerified={() => setEclCaptchaVerified(true)} />
-                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} {t('login.send_reset_link')}
+                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Send Reset Link
                   </Button>
                   <Button variant="ghost" onClick={() => setAuthStep('credentials')} className="w-full text-xs">
-                    {t('login.back_to_login')}
+                    Back to Login
                   </Button>
                 </div>
               </motion.div>
@@ -297,12 +880,12 @@ export function AuthView() {
                 className="space-y-4"
               >
                 <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">{t('login.verification_required')}</h3>
-                  <p className="text-xs text-muted-foreground">{t('login.otp_enter_desc')}</p>
+                  <h3 className="text-lg font-medium text-foreground">Verification Required</h3>
+                  <p className="text-xs text-muted-foreground">Please enter the 6-digit OTP sent to your contact.</p>
                   {expiresIn > 0 ? (
-                    <p className="text-xs text-warning font-medium">{t('login.code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` })}</p>
+                    <p className="text-[11px] text-amber-600 font-medium">Code expires in {Math.floor(expiresIn / 60)}:{(expiresIn % 60).toString().padStart(2, '0')}</p>
                   ) : (
-                    <p className="text-xs text-destructive font-medium">{t('login.code_expired')}</p>
+                    <p className="text-[11px] text-destructive font-medium">Code expired. Please request a new one.</p>
                   )}
                 </div>
                 <div className="flex justify-center py-2">
@@ -318,22 +901,22 @@ export function AuthView() {
                   </InputOTP>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-foreground hover:bg-muted text-white shadow-sm transition-all">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.verify_sign_in')}
+                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all">
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Verify &amp; Sign In
                   </Button>
                   <Button variant="ghost" onClick={handleResendOTP} disabled={resending || resendCooldown > 0 || expiresIn === 0} className="w-full text-xs text-muted-foreground hover:text-foreground">
                     {resending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                    {resendCooldown > 0 ? t('login.resend_available_in', { sec: resendCooldown }) : t('login.resend_otp')}
+                    {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend OTP'}
                   </Button>
                   <Button variant="link" onClick={() => { setAuthStep('credentials'); setOtpValue('') }} className="w-full text-xs text-muted-foreground">
-                    {t('login.back_to_login')}
+                    Back to login
                   </Button>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <p className="mt-4 text-center text-xs text-muted-foreground">{t('login.footer_two_portals')} <strong>{t('login.ecl_internal')}</strong> ({t('login.ecl_internal_desc')}) &amp; <strong>{t('login.public_citizen')}</strong> ({t('login.public_citizen_desc')}).</p>
+        <p className="mt-4 text-center text-[11px] text-muted-foreground">Two portals per spec §1: <strong>ECL Internal</strong> (Unit/Area/HQ officers) &amp; <strong>Public Citizen</strong> (landowners/nominees, Aadhaar-gated).</p>
       </div>
     </div>
   )

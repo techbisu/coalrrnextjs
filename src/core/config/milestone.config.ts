@@ -1,4 +1,5 @@
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from './module-codes.config';
+import { ROLE_NAMES } from './rbac.config';
 
 /**
  * Milestone authorization config — the ONLY remaining milestone code config.
@@ -9,8 +10,17 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from './module-codes.config';
  * GET /api/milestones/definitions — do not re-introduce hardcoded lists here.
  */
 
-/** Roles allowed to record statutory milestones. */
-export const MILESTONE_ALLOWED_ROLES = ['admin', 'super_admin', 'area_gm', 'unit_office', 'legal_officer'] as const;
+/**
+ * Roles allowed to record statutory milestones.
+ * MUST use canonical role.name values (ROLE_NAMES) — the DB stores
+ * display-style names ('Super Administrator'), not snake_case codes.
+ */
+export const MILESTONE_ALLOWED_ROLES = [
+  ROLE_NAMES.SUPER_ADMIN,
+  ROLE_NAMES.AREA_GM,
+  ROLE_NAMES.UNIT_OFFICER,
+  ROLE_NAMES.LAND_OFFICER_LRE,
+] as const;
 
 export type MilestoneAllowedRole = (typeof MILESTONE_ALLOWED_ROLES)[number];
 

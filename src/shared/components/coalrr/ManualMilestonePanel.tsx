@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog"
 import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 /** Shape of definitions served by GET /api/milestones/definitions (DB-driven). */
 export interface MilestoneDefinition {
@@ -119,6 +120,7 @@ export function ManualMilestonePanel({
   config = [],
   className,
 }: ManualMilestonePanelProps) {
+  const t = useAppTranslation('common')
   const [open, setOpen] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
   const [editingId, setEditingId] = React.useState<string | null>(null)
@@ -237,7 +239,7 @@ export function ManualMilestonePanel({
               setOpen(true)
             }}>
               <Plus className="me-2 size-4" />
-              Add Milestone
+              {t('milestones_ui.add_btn')}
             </Button>
           )}
         </div>
@@ -245,7 +247,7 @@ export function ManualMilestonePanel({
       <CardContent className="p-0">
         {milestones.length === 0 ? (
           <div className="text-center p-6 text-muted-foreground bg-muted/20 rounded-md border border-dashed text-sm">
-            No milestones recorded yet.
+            {t('milestones_ui.empty')}
           </div>
         ) : (
           <div className="space-y-4">
@@ -254,7 +256,7 @@ export function ManualMilestonePanel({
                 <div className="absolute left-0 top-1 size-2.5 -translate-x-1/2 rounded-full bg-primary" />
                 <div className="flex justify-between items-start mb-1 gap-2">
                   <div>
-                    <h4 className="font-semibold text-sm">{m.milestone_type.replace(/_/g, ' ')}</h4>
+                    <h4 className="font-semibold text-sm capitalize">{m.milestone_type.replace(/_/g, ' ').toLowerCase()}</h4>
                     <p className="text-xs text-muted-foreground">{new Date(m.milestone_date).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -265,7 +267,7 @@ export function ManualMilestonePanel({
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label="Edit milestone"
+                        aria-label={t('milestones_ui.edit_aria')}
                         className="size-8 text-muted-foreground opacity-60 transition-opacity hover:text-primary hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:pointer-fine:group-hover:opacity-100 sm:pointer-fine:focus-visible:opacity-100"
                         onClick={() => handleEditClick(m)}
                       >
@@ -276,7 +278,7 @@ export function ManualMilestonePanel({
                       <Button
                         variant="ghost"
                         size="icon"
-                        aria-label="Delete milestone"
+                        aria-label={t('milestones_ui.delete_aria')}
                         className="size-8 text-muted-foreground opacity-60 transition-opacity hover:text-destructive hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:pointer-fine:group-hover:opacity-100 sm:pointer-fine:focus-visible:opacity-100"
                         onClick={() => setConfirmDeleteId(m.id)}
                         disabled={deletingId === m.id}
@@ -288,8 +290,8 @@ export function ManualMilestonePanel({
                 </div>
                 {(m.authority || m.reference_no || m.document_id) && (
                   <div className="text-xs text-muted-foreground mt-2 bg-muted/60 p-3 rounded-md space-y-1">
-                    {m.authority && <p><strong>Authority:</strong> {m.authority}</p>}
-                    {m.reference_no && <p><strong>Ref No:</strong> {m.reference_no}</p>}
+                    {m.authority && <p><strong>{t('milestones_ui.authority')}:</strong> {m.authority}</p>}
+                    {m.reference_no && <p><strong>{t('milestones_ui.ref_no')}:</strong> {m.reference_no}</p>}
                     {m.document_id && (
                       <a
                         href={`/api/documents/${m.document_id}`}
@@ -297,7 +299,7 @@ export function ManualMilestonePanel({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-primary hover:underline focus-visible:underline"
                       >
-                        <Paperclip className="size-3" /> View Attachment
+                        <Paperclip className="size-3" /> {t('milestones_ui.view_attachment')}
                       </a>
                     )}
                   </div>
@@ -314,15 +316,15 @@ export function ManualMilestonePanel({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Land Milestone' : 'Add Land Milestone'}</DialogTitle>
+            <DialogTitle>{editingId ? t('milestones_ui.edit_title') : t('milestones_ui.add_title')}</DialogTitle>
             <DialogDescription>
-              {editingId ? 'Update details for this milestone.' : 'Record a milestone event for this proposal.'}
+              {editingId ? t('milestones_ui.edit_desc') : t('milestones_ui.add_desc')}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <label htmlFor="milestone-type" className="text-xs font-medium text-foreground">Milestone Type</label>
+              <label htmlFor="milestone-type" className="text-xs font-medium text-foreground">{t('milestones_ui.type_label')}</label>
               <select
                 id="milestone-type"
                 value={selectedType}
@@ -334,17 +336,17 @@ export function ManualMilestonePanel({
                 ))}
               </select>
               {availableOptions.length < config.length && (
-                <p className="text-xs text-muted-foreground">Some options are hidden until prerequisites are met.</p>
+                <p className="text-xs text-muted-foreground">{t('milestones_ui.prereq_note')}</p>
               )}
             </div>
 
             {selectedType === 'OTHER_MILESTONE' && (
               <div className="space-y-1.5">
-                <label htmlFor="milestone-custom-title" className="text-xs font-medium text-foreground">Custom Milestone Name</label>
+                <label htmlFor="milestone-custom-title" className="text-xs font-medium text-foreground">{t('milestones_ui.custom_label')}</label>
                 <input
                   id="milestone-custom-title"
                   type="text"
-                  placeholder="e.g. Forest Clearance Stage 1"
+                  placeholder={t('milestones_ui.custom_ph')}
                   value={formData.custom_title}
                   onChange={(e) => setFormData({ ...formData, custom_title: e.target.value })}
                   className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -354,11 +356,11 @@ export function ManualMilestonePanel({
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="milestone-authority" className="text-xs font-medium text-foreground">Authority Name</label>
+              <label htmlFor="milestone-authority" className="text-xs font-medium text-foreground">{t('milestones_ui.authority_label')}</label>
               <input
                 id="milestone-authority"
                 type="text"
-                placeholder="e.g. District Magistrate & Collector"
+                placeholder={t('milestones_ui.authority_ph')}
                 value={formData.authority}
                 onChange={(e) => setFormData({ ...formData, authority: e.target.value })}
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -368,11 +370,11 @@ export function ManualMilestonePanel({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="milestone-reference-no" className="text-xs font-medium text-foreground">Reference / Letter No.</label>
+                <label htmlFor="milestone-reference-no" className="text-xs font-medium text-foreground">{t('milestones_ui.ref_label')}</label>
                 <input
                   id="milestone-reference-no"
                   type="text"
-                  placeholder="e.g. REG/2026/0481"
+                  placeholder={t('milestones_ui.ref_ph')}
                   value={formData.reference_no}
                   onChange={(e) => setFormData({ ...formData, reference_no: e.target.value })}
                   className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -380,7 +382,7 @@ export function ManualMilestonePanel({
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="milestone-outcome" className="text-xs font-medium text-foreground">Status / Outcome</label>
+                <label htmlFor="milestone-outcome" className="text-xs font-medium text-foreground">{t('milestones_ui.outcome_label')}</label>
                 <select
                   id="milestone-outcome"
                   value={formData.outcome}
@@ -397,7 +399,7 @@ export function ManualMilestonePanel({
             <div className="space-y-1.5">
               <DocumentUploader
                 checklist_item_key="MILESTONE_DOCUMENT"
-                label="Supporting Document (Optional)"
+                label={t('milestones_ui.doc_label')}
                 mode="single"
                 documents={formData.document_id ? [{ file_name: 'Existing Document', file_size_kb: 0, mime_type: '', virus_scan_status: 'clean', id: formData.document_id }] : []}
                 onChange={(doc) => {
@@ -411,11 +413,11 @@ export function ManualMilestonePanel({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="milestone-remarks" className="text-xs font-medium text-foreground">Remarks / Summary</label>
+              <label htmlFor="milestone-remarks" className="text-xs font-medium text-foreground">{t('milestones_ui.remarks_label')}</label>
               <textarea
                 id="milestone-remarks"
                 rows={3}
-                placeholder="Enter details or comments regarding this milestone..."
+                placeholder={t('milestones_ui.remarks_ph')}
                 value={formData.remarks}
                 onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                 className="w-full rounded-md border border-input bg-background p-3 text-sm"
@@ -424,10 +426,10 @@ export function ManualMilestonePanel({
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                Cancel
+                {t('cancel')}
               </Button>
               <Button type="submit" disabled={submitting}>
-                {submitting ? 'Saving...' : 'Save Milestone'}
+                {submitting ? t('milestones_ui.saving') : t('milestones_ui.save_btn')}
               </Button>
             </DialogFooter>
           </form>
@@ -436,13 +438,13 @@ export function ManualMilestonePanel({
       <AlertDialog open={!!confirmDeleteId} onOpenChange={(isOpen) => !isOpen && setConfirmDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Milestone</AlertDialogTitle>
+            <AlertDialogTitle>{t('milestones_ui.delete_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this milestone? This action cannot be undone.
+              {t('milestones_ui.delete_desc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={!!deletingId}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={!!deletingId}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction 
               onClick={(e) => {
                 e.preventDefault()
@@ -450,7 +452,7 @@ export function ManualMilestonePanel({
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deletingId ? 'Deleting...' : 'Delete'}
+              {deletingId ? t('milestones_ui.deleting') : t('delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

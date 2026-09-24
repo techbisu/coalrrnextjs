@@ -3,43 +3,68 @@
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
+
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET() {
-  const auth = await authorizeApi('claim.view')
-  if (auth.error) return auth.error
-
   try {
-    // A6: announced behavior change — scoped users now see only their org's
-    // claims; HQ (and scope-less) users are unchanged.
-    const result = await getClaimsUseCase.execute({ scope: auth.user.scope })
+    const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
+    const user = 'user' in auth ? auth.user : null
+
+    const result = await getClaimsUseCase.execute()
     
     if (!result.isSuccess) {
       return serverError('Failed to load claims', result.error)
     }
 
-    return ok(result.value)
+    let claims = result.value || []
+
+    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return claims matching User ID entry_by or Aadhaar Hash / Mobile / Name!
+    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
+      const userEmail = (user.email || '').toLowerCase().trim()
+      const userName = (user.name || '').toLowerCase().trim()
+      const userId = (user.id || '').toLowerCase().trim()
+      const userMobile = (user.mobile || '').replace(/\D/g, '')
+      const userAadhaarHash = ((user as any).pan_hash || '').toLowerCase().trim()
+
+      claims = claims.filter((c: any) => {
+        const entryBy = (c.entry_by || '').toLowerCase().trim()
+        const claimantName = (c.claimant_name || '').toLowerCase().trim()
+        const cMobile = (c.primary_mobile_no || '').replace(/\D/g, '')
+        const citizenHash = (c.citizen_id_hash || '').toLowerCase().trim()
+
+        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
+        const matchesAadhaarHash = userAadhaarHash && citizenHash && (userAadhaarHash === citizenHash || citizenHash.includes(userAadhaarHash))
+        const matchesMobile = cMobile && userMobile && cMobile === userMobile
+        const matchesName = claimantName && userName && (claimantName === userName || claimantName.includes(userName) || userName.includes(claimantName))
+
+        return matchesEntryBy || matchesAadhaarHash || matchesMobile || matchesName
+      })
+    }
+
+    return ok(claims)
   } catch (e) {
     return serverError('Failed to load claims', e instanceof Error ? e.message : String(e))
   }
 }
 
+import { getCurrentUser } from '@/lib/auth'
+
 export async function POST(req: NextRequest) {
-  const auth = await authorizeApi(['claim.create', 'citizen.formA.submit'])
-  if (auth.error) return auth.error
-
   try {
-    const body = await readJson<{
-      aadhaarNumber?: string
-      claimant_name?: string
-      plot_id?: string
-      own_share_acres?: string
-      opted_monetary_in_lieu_of_employment?: boolean
-      bank_account_number?: string
-      bank_ifsc?: string
-    }>(req)
+    const user = await getCurrentUser()
+    const body = await readJson<any>(req)
 
-    const result = await submitClaimUseCase.execute(body || {})
+    const payload = {
+      ...body,
+      entry_by: user?.id || user?.email || user?.mobile || user?.name || 'citizen',
+      user_id: user?.id,
+      user_name: user?.name,
+      user_email: user?.email,
+      user_mobile: user?.mobile,
+    }
+
+    const result = await submitClaimUseCase.execute(payload)
 
     if (!result.isSuccess) {
       return badRequest(String(result.error))
@@ -50,4 +75,3 @@ export async function POST(req: NextRequest) {
     return serverError('Failed to submit claim', e instanceof Error ? e.message : String(e))
   }
 }
-

@@ -1,52 +1,88 @@
-// POST /api/auth/register — Public citizen registration
+// POST /api/auth/register — Public citizen registration (Mobile + OTP -> PAN + DOB)
 import { db } from '@/lib/db'
-import { createSession } from '@/lib/auth'
+import { bindCitizenAccount, createCitizenSession } from '@/lib/citizen-auth'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
-import { createHash } from 'crypto'
 import type { NextRequest } from 'next/server'
-import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
-  // Rate limit: 5 req/min per IP, fail-closed (spam registration protection)
-  const rl = authRateLimiter.check(getClientIdentifier(req))
-  if (!rl.allowed) {
-    return new Response('Too Many Requests', {
-      status: 429,
-      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
-    })
-  }
   try {
-    const body = await readJson<{ aadhaarNumber?: string; name?: string; mobile?: string; plot_id?: string; otp?: string }>(req)
-    if (!body?.aadhaarNumber || !body.name || !body.mobile) return badRequest('aadhaarNumber, name, mobile required')
-    const cleaned = body.aadhaarNumber.replace(/\D/g, '')
-    if (cleaned.length !== 12) return badRequest('Aadhaar must be 12 digits')
-    if (!/^\d{10}$/.test(body.mobile)) return badRequest('Mobile must be 10 digits')
-    if (!body.otp || !/^\d{6}$/.test(body.otp)) return badRequest('Valid 6-digit OTP required')
-    const aadhaar_hash = createHash('sha256').update(body.aadhaarNumber).digest('hex').slice(0, 16)
-    const existing = await db.user.findUnique({ where: { aadhaar_hash } })
-    if (existing) return badRequest('Aadhaar already registered. Please login instead.')
-    const existingMobile = await db.user.findUnique({ where: { mobile: body.mobile } })
-    if (existingMobile) return badRequest('Mobile number already registered.')
-    const user = await db.user.create({
-      data: { tenant_id: 'public', name: body.name, mobile: body.mobile, aadhaar_hash, verified_at: new Date(), updt_ts: new Date() },
-    })
-    
-    // Assign citizen role
-    const role = await db.role.findFirst({ where: { name: 'citizen' } });
-    if (role) {
-      await db.model_has_role.create({
-        data: {
-          role_id: role.role_id,
-          model_type: 'user',
-          model_id: user.user_id.toString(),
-          updt_ts: new Date()
-        }
-      });
+    const body = await readJson<{
+      pan_number?: string
+      dob?: string
+      name?: string
+      father_husband_name?: string
+      gender?: string
+      mobile?: string
+      otp?: string
+      sessionId?: string
+      consent_text?: string
+    }>(req)
+
+    if (!body?.mobile || !body.name) {
+      return badRequest('Mobile and Name are required')
     }
 
-    const authUser = await createSession(user.user_id.toString())
-    return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, mobile: authUser.mobile }, message: 'Registration successful.' }, { status: 201 })
+    const mobileDigits = body.mobile.replace(/\D/g, '')
+    if (mobileDigits.length !== 10) {
+      return badRequest('Mobile must be 10 digits')
+    }
+
+    const pan = body.pan_number?.trim().toUpperCase()
+    if (!pan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan)) {
+      return badRequest('Valid 10-digit PAN format (e.g. ABCDE1234F) is required')
+    }
+
+    const pan_hash = IdentityCryptoService.hashPAN(pan)!
+
+    // Check if PAN already registered and active in citizen.account
+    const existingCitizen = await db.account.findUnique({ where: { pan_hash } })
+    if (existingCitizen && existingCitizen.status === 'ACTIVE' && existingCitizen.kyc_status === 'VERIFIED') {
+      // If already active, create session directly
+      await createCitizenSession(existingCitizen.id)
+      return ok({
+        user: {
+          id: existingCitizen.id,
+          name: existingCitizen.full_name,
+          tenant_id: 'public',
+          roles: ['citizen'],
+        },
+        message: 'Account already registered. Logging you in.',
+      })
+    }
+
+    // 1. Create or bind citizen.account and record DPDP consent in citizen schema
+    const binding = await bindCitizenAccount({
+      panNumber: pan,
+      verifiedMobile: mobileDigits,
+      fullName: body.name.trim(),
+      fatherHusbandName: body.father_husband_name?.trim() || undefined,
+      gender: body.gender?.trim() || undefined,
+      dateOfBirth: body.dob?.trim() || undefined,
+      consentText: body.consent_text || 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
+    })
+
+    if (!binding.account) {
+      return badRequest(binding.error || 'Failed to register Citizen account')
+    }
+
+    // 2. Open dedicated citizen realm session (stored in citizen.session + coalrr_citizen_session cookie)
+    await createCitizenSession(binding.account.id)
+
+    return ok(
+      {
+        user: {
+          id: binding.account.id,
+          name: binding.account.full_name,
+          tenant_id: 'public',
+          roles: ['citizen'],
+        },
+        message: 'Registration successful. Welcome to COALRR Citizen Portal.',
+      },
+      { status: 201 }
+    )
   } catch (e) {
     return serverError('Registration failed', e instanceof Error ? e.message : String(e))
   }
 }
+

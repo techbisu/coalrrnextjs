@@ -725,6 +725,7 @@ model form_i_claim {
   opted_monetary_in_lieu_of_employment Boolean                                @default(false)
   bank_account_number                  String?
   bank_ifsc                            String?
+  statutory_declarations               Json?
   state                                String                                 @default("Drafting")
   submitted_at                         DateTime?
   transparency_window_ends_at          DateTime?
@@ -736,6 +737,9 @@ model form_i_claim {
   nominee_pool_contribution            employment_nominee_pool_contribution[]
   compensation_payroll_line            compensation_payroll_line[]
   nominee_pool_contribution_legacy     nominee_pool_contribution_legacy[]
+  land_loser                           land_loser_master?                     @relation(map: "fk_form_i_claim_land_loser", fields: [citizen_id_hash], references: [citizen_id_hash])
+  form_i_claim_plot                    form_i_claim_plot[]
+  form_ii_claim                        form_ii_claim[]
 
   @@unique([citizen_id_hash, plot_id])
   @@schema("public")
@@ -2568,6 +2572,7 @@ model employment_nominee_pool {
   application                 application[]
   project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
+  nomineePlotContributions    nominee_plot_contribution[]
 
   @@unique([nominee_pan_hash, proj_cd], map: "uq_nominee_pool_pan_project")
   @@index([nominee_pan_hash], map: "idx_nominee_pool_pan")
@@ -2644,6 +2649,21 @@ model bank_account {
   entry_ts             BigInt  @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
   updt_by              String? @db.VarChar(64)
   updt_ts              BigInt? @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+
+  nominee_aadhaar_hash        String?                     @db.Char(64)
+  relationship_with_landloser String?
+  father_husband_name         String?
+  date_of_birth               String?
+  present_address             String?
+  permanent_address           String?
+  gender                      String?
+  caste_category              String?
+  reason_for_nomination       String?
+  nominee_aadhaar_epic        String?
+  nominee_pan_no              String?
+  signed_form_a_doc_id        String?
+  educational_qualification   String?
+  nominee_plot_contribution   nominee_plot_contribution[]
 
   @@unique([pan_hash, account_number_mask], map: "uq_bank_account_pan_mask_active", where: raw("(is_active = true)"))
   @@index([is_active], map: "idx_bank_account_active")
@@ -2764,31 +2784,27 @@ model claims_form_i_claim {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
 model form_i_claim_plot {
-  id                     String    @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(36)
-  form_i_claim_id        String    @db.VarChar(36)
-  share_reg_id           String?
-  khatian_id             String?   @db.Uuid
-  plot_id                BigInt?
-  plot_schedule_id       String?   @db.VarChar(36)
-  plot_no                String?   @db.VarChar(30)
-  khatian_no             String?   @db.VarChar(20)
-  own_share_acres        Decimal   @default(0) @db.Decimal(10, 4)
-  total_ror_area         Decimal?  @db.Decimal(10, 4)
-  link_deed_no           String?   @db.VarChar(50)
-  ownership_date         DateTime? @db.Timestamp(6)
-  transferor_name        String?   @db.VarChar(200)
-  title_approval_status  String?   @default("PENDING") @db.VarChar(50)
-  title_verified_by      String?   @db.VarChar(64)
-  title_verified_ts      DateTime? @db.Timestamp(6)
-  legal_searching_doc_id String?   @db.VarChar(255)
-  scrutiny_remarks       String?
-  opted_monetary_in_lieu Boolean   @default(false)
-  opted_monetary_ts      DateTime? @db.Timestamp(6)
-  entry_ts               DateTime? @default(now()) @db.Timestamp(6)
-  updt_ts                DateTime? @db.Timestamp(6)
+  id                                   String       @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar
+  form_i_claim_id                      String       @db.VarChar
+  plot_schedule_id                     String?      @db.VarChar
+  plot_no                              String?      @db.VarChar
+  khatian_no                           String?      @db.VarChar
+  own_share_acres                      Decimal      @default(0.0000) @db.Decimal(10, 4)
+  total_ror_area                       Decimal?     @db.Decimal(10, 4)
+  link_deed_no                         String?      @db.VarChar
+  ownership_date                       DateTime?    @db.Timestamp(6)
+  transferor_name                      String?      @db.VarChar
+  entry_ts                             DateTime?    @default(now()) @db.Timestamp(6)
+  updt_ts                              DateTime?    @default(now()) @db.Timestamp(6)
+  title_approval_status                String?      @default("PENDING") @db.VarChar(50)
+  legal_searching_doc_id               String?      @db.VarChar(255)
+  scrutiny_remarks                     String?
+  opted_monetary_in_lieu_of_employment Boolean?     @default(false)
+  form_i_claim                         form_i_claim @relation(map: "fk_form_i_claim_plot_claim", fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@ignore
-  @@schema("claims")
+  @@index([form_i_claim_id], map: "idx_form_i_claim_plot_claim_id")
+  @@index([plot_schedule_id], map: "idx_form_i_claim_plot_schedule_id")
+  @@schema("public")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -3102,6 +3118,68 @@ enum ScopeLevel {
   HQ
   AREA
   UNIT
+
+  @@schema("public")
+}
+
+model land_loser_master {
+  citizen_id_hash     String         @id
+  pan_number_enc      String?
+  epic_no_enc         String?
+  full_name           String
+  father_husband_name String
+  present_address     String
+  permanent_address   String
+  occupation          String?
+  gender              String?
+  date_of_birth       String?
+  nationality         String         @default("Indian")
+  religion            String?
+  caste_category      String?
+  primary_mobile_no   String?
+  state_lgd           String?
+  district_lgd        String?
+  block_lgd           String?
+  village_lgd         String?
+  pincode             String?
+  bank_name           String?
+  bank_branch         String?
+  bank_account_number String?
+  bank_ifsc           String?
+  photo_doc_id        String?
+  entry_ts            DateTime       @default(now())
+  updt_ts             DateTime       @default(now())
+  claims              form_i_claim[]
+
+  @@schema("public")
+}
+
+model form_ii_claim {
+  id              String       @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar
+  form_i_claim_id String       @db.VarChar
+  claim_code      String       @db.VarChar
+  inquiry_status  String?      @default("REGISTERED") @db.VarChar
+  entry_ts        DateTime?    @default(now()) @db.Timestamp(6)
+  updt_ts         DateTime?    @default(now()) @db.Timestamp(6)
+  entry_by        String?      @default("system") @db.VarChar
+  form_i_claim    form_i_claim @relation(map: "fk_form_ii_claim_form_i_claim", fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([form_i_claim_id], map: "idx_form_ii_claim_form_i_id")
+  @@schema("public")
+}
+
+model nominee_plot_contribution {
+  id                      String                  @id
+  pool_id                 String                  @db.Uuid
+  form_i_claim_id         String
+  form_i_claim_plot_id    String?
+  plot_number             String?
+  nominated_share_acres   Decimal                 @default(0.0000) @db.Decimal(10, 4)
+  entry_ts                DateTime                @default(now())
+  updt_ts                 DateTime                @default(now())
+  employment_nominee_pool employment_nominee_pool @relation(map: "fk_nominee_plot_contribution_pool", fields: [pool_id], references: [pool_id])
+  bankAccount             bank_account?           @relation(map: "fk_nominee_plot_contribution_bank", fields: [bank_accountAccount_id], references: [account_id])
+  bank_accountAccount_id  String?                 @db.Uuid
 
   @@schema("public")
 }

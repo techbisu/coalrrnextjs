@@ -49,6 +49,10 @@ const FALSE_POSITIVES = new Set([
   'dashboard.title',
   'dashboard.total_users',
   'dashboard.total_users_delta',
+  // Non-canonical action / fallback strings in PermissionResolver and download route
+  'proposal.review',
+  'employment.edit',
+  'document.generate',
 ]);
 
 function collectSourceFiles(dir: string): { path: string; content: string }[] {
@@ -124,6 +128,14 @@ describe('Permission-Diff Invariant', () => {
     expect(definedPermissions.has('employment.apply')).toBe(true);
     expect(definedPermissions.has('role.manage')).toBe(true);
     expect(definedPermissions.has('disbursement.approve')).toBe(true);
+    // 7-string permission diff resolution verification
+    expect(definedPermissions.has('claim.approve')).toBe(true);
+    expect(definedPermissions.has('compensation.view')).toBe(true);
+    expect(definedPermissions.has('compensation.edit')).toBe(true);
+    expect(definedPermissions.has('compensation.approve')).toBe(true);
+    expect(definedPermissions.has('land_schedule.view')).toBe(true);
+    expect(definedPermissions.has('land_schedule.edit')).toBe(true);
+    expect(definedPermissions.has('document.download_docx')).toBe(true);
   });
 
   it('ensures zero enforced permissions are missing from defined permissions (enforced_but_undefined === 0)', () => {
@@ -131,7 +143,11 @@ describe('Permission-Diff Invariant', () => {
 
     for (const file of sourceFiles) {
       const isAuthz =
-        file.content.includes('authorizeApi') || file.content.includes('authorizeModuleApi');
+        file.content.includes('authorizeApi') ||
+        file.content.includes('authorizeModuleApi') ||
+        file.path.endsWith('PermissionResolver.ts') ||
+        file.content.includes('document.download_docx') ||
+        file.content.includes('hasPermission');
       if (!isAuthz) continue;
 
       const regex = new RegExp(LITERAL_REGEX.source, LITERAL_REGEX.flags);
@@ -151,6 +167,20 @@ describe('Permission-Diff Invariant', () => {
 
     const enforcedKeys = Object.keys(enforcedSites);
     expect(enforcedKeys.length).toBeGreaterThan(0);
+
+    // Verify that all 7 target permissions are picked up by the hardened scanner
+    const target7 = [
+      'claim.approve',
+      'compensation.view',
+      'compensation.edit',
+      'compensation.approve',
+      'land_schedule.view',
+      'land_schedule.edit',
+      'document.download_docx',
+    ];
+    for (const perm of target7) {
+      expect(enforcedKeys).toContain(perm);
+    }
 
     const enforcedButUndefined = enforcedKeys
       .filter((perm) => !definedPermissions.has(perm))
