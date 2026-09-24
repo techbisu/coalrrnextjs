@@ -96,7 +96,7 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-      {error && <div className="text-rose-500 text-xs font-semibold bg-rose-50 p-2.5 rounded border border-rose-200">{error}</div>}
+      {error && <div className="text-destructive text-xs font-semibold bg-destructive-soft p-2.5 rounded border border-destructive">{error}</div>}
       
       {fields.map((field: any) => {
         // Evaluate conditional rendering logic
@@ -145,8 +145,8 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
 
         return (
           <div key={field.field_key} className="flex flex-col space-y-1">
-            <label className="text-xs font-semibold text-slate-700">
-              {field.label} {field.is_required && <span className="text-rose-500">*</span>}
+            <label className="text-xs font-semibold text-foreground">
+              {field.label} {field.is_required && <span className="text-destructive">*</span>}
             </label>
             {isSelect ? (
               <select
@@ -179,7 +179,7 @@ export function DynamicForm({ instanceId, fields, onSuccess, defaultValues = {} 
               />
             )}
             {form.formState.errors[field.field_key] && (
-              <span className="text-rose-500 text-xs font-medium">
+              <span className="text-destructive text-xs font-medium">
                 {form.formState.errors[field.field_key]?.message as string}
               </span>
             )}

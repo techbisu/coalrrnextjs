@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
 export async function GET(req: NextRequest) {
+  const auth = await authorizeApi('*');
+  if (auth.error) return auth.error;
+
   try {
     // Clear all L1 process memory and invalidate checklist rule caches in L2 Redis
     ConfigCacheService.clearAll();

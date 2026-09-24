@@ -156,3 +156,27 @@ import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config';
 
 > [!IMPORTANT]
 > Always pass canonical entity type constants from `src/core/config/module-codes.config.ts` (e.g. `ACQ_LAND_SCHEDULE`). Never pass raw inline strings.
+
+---
+
+## 8. Security — XSS Sanitization (2026-09-23)
+
+### DOCX Preview (`FilePreview.tsx`)
+
+When mammoth converts a `.docx` file to HTML for in-browser preview, the resulting HTML is **sanitized with `DOMPurify`** before being injected via `dangerouslySetInnerHTML`. This prevents stored XSS via maliciously crafted DOCX files uploaded by users.
+
+**Package:** `isomorphic-dompurify` (MIT, no known CVEs, isomorphic for SSR compatibility).
+
+**Sanitization config:**
+
+```ts
+import DOMPurify from 'isomorphic-dompurify'
+
+const clean = DOMPurify.sanitize(mammothHtml, {
+  FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'form'],
+  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'style'],
+})
+```
+
+**Rule:** Any future use of `dangerouslySetInnerHTML` with user-supplied or file-derived HTML content in this module **must** be wrapped in `DOMPurify.sanitize()`. Static library SVG output (e.g. chart renderers) is exempt — that is not user input.
+

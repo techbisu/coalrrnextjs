@@ -29,7 +29,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         const resolver = this.resolverRegistry.getResolver(templateCode)
         const resolvedData = await resolver.resolve(applicationId, { form_data: existingDraft.form_data || extraData })
         
-        await this.instanceRepository.update(existingDraft.id, {
+        await this.instanceRepository.update(existingDraft.document_instance_id, {
           resolver_fields_json: resolvedData.fields as any,
           resolver_tables_json: resolvedData.tables as any,
           form_data: { ...(existingDraft.form_data as any), ...extraData }
@@ -85,7 +85,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
       // 6. Audit Log
       await this.instanceRepository.addAuditLog({
-        document_instance_id: instance.id,
+        document_instance_id: instance.document_instance_id,
         action: 'WORKSPACE_CREATED',
         user_id: userId,
         user_name: 'System',
@@ -101,7 +101,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         
         await Container.jobDispatcher.dispatch('createReviewTasks', {
           reviewableType: 'document_signature',
-          reviewableId: instance.id,
+          reviewableId: instance.document_instance_id,
           roles: rolesToSign
         })
       }

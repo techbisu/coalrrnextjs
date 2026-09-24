@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { acqProposalRepository, updateProposalCostSheetUseCase } from '@/infrastructure/di/Container'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorizeApi('proposal.view')
+  if (auth.error) {
+    return auth.error
+  }
+
   try {
     const { id } = await params
     const proposal = await acqProposalRepository.getProposalById(id)
@@ -44,20 +50,54 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await authorizeApi('proposal.edit')
+  if (auth.error) {
+    return auth.error
+  }
+
   try {
     const { id } = await params
+    const proposal = await acqProposalRepository.getProposalById(id)
+    if (!proposal) {
+      return NextResponse.json({ error: `Proposal '${id}' not found` }, { status: 404 })
+    }
+
+    if (!['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status)) {
+      return NextResponse.json(
+        { error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' },
+        { status: 409 }
+      )
+    }
+
     const body = await request.json()
 
     const result = await updateProposalCostSheetUseCase.execute(id, body)
 
     if (!result.isSuccess) {
+      const errorMsg = typeof result.error === 'string' ? result.error : result.error?.message || 'Failed to update cost sheet'
+      const status = errorMsg.includes('locked') ? 409 : 400
       return NextResponse.json(
-        { error: result.error?.message || 'Failed to update cost sheet' },
-        { status: 400 }
+        { error: errorMsg },
+        { status }
       )
     }
 
     const updatedProp = result.value
+
+    // Auto-complete workflow task if present
+    try {
+      const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+      const landAcqSvc = new LandAcqWorkflowService();
+      
+      const { getCurrentUser } = await import('@/lib/auth');
+      const user = await getCurrentUser().catch(() => null);
+      if (user) {
+        await landAcqSvc.onCostCalcSubmitted(id, Number(user.id));
+      }
+    } catch(err) {
+       console.error('Failed to auto-complete cost calc task', err);
+    }
+
     return NextResponse.json({
       success: true,
       proposal_id: id,
@@ -83,4 +123,11 @@ export async function PATCH(
       { status: 500 }
     )
   }
+}
+
+export async function PUT(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return PATCH(request, context)
 }

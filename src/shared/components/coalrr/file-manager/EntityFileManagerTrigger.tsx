@@ -54,7 +54,7 @@ export function EntityFileManagerTrigger({
         <span>{label}</span>
         {showCount && fileCount > 0 && (
           <span className={cn(
-            "inline-flex items-center justify-center h-5 min-w-5 rounded-full text-[10px] font-bold px-1.5 ml-1",
+            "inline-flex items-center justify-center h-5 min-w-5 rounded-full text-xs font-bold px-1.5 ml-1",
             variant === 'outline' ? "bg-muted text-foreground" : "bg-primary text-primary-foreground"
           )}>
             {fileCount}

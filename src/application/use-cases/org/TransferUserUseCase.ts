@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { IUserOrgScopeRepository } from '@/domain/interfaces/IUserOrgScopeRepository';
-import { ScopeLevel, user_org_scope } from '@prisma/client';
+import { ScopeLevel, user_org_scope } from '@/lib/generated/prisma/client';
 
 interface TransferUserDTO {
   userId: string;

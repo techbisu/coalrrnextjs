@@ -1,13 +1,16 @@
-import { Prisma } from '@prisma/client'
+import { randomUUID } from 'node:crypto'
+import { Prisma } from '@/lib/generated/prisma/client'
 import { auditConfig } from '@/core/config/audit.config'
 import { getRequestContext } from '@/core/context/RequestContext'
+import { createAuditFieldResolver, type RuntimeDataModel } from './AuditFieldResolver'
 
 const EXCLUDED_MODELS = auditConfig.excludedModels as readonly string[]
 const NO_AUDIT_FIELDS_MODELS = auditConfig.noAuditFieldsModels as readonly string[]
 
-// ─── Helper: inject entry_by / updt_by / timestamps ──────────────────────────
+// ─── Helper: inject entry_by / updt_by / timestamps ─────────────────────────
 
 function injectAuditFields(
+  resolver: ReturnType<typeof createAuditFieldResolver>,
   model: string,
   args: any,
   userId: string | undefined | null,
@@ -21,51 +24,66 @@ function injectAuditFields(
     NO_AUDIT_FIELDS_MODELS.includes(model)
   if (skipInject) return
 
-  const dmmfModel = Prisma.dmmf.datamodel.models.find(
-    (m) => m.name.toLowerCase() === modelNameLower
-  )
-  const isCamel =
-    dmmfModel?.fields.some((f) => f.name === 'entryBy' || f.name === 'updtBy') ?? false
+  const isCamel = resolver.hasCamelAuditFields(model)
 
   if (isCamel) {
     if (operation === 'create') {
-      if (dmmfModel?.fields.some((f) => f.name === 'entryBy')) {
+      if (resolver.hasField(model, 'entryBy')) {
         if (userId) (args.data as any).entryBy = userId;
         else if (!(args.data as any).entryBy) (args.data as any).entryBy = 'system';
       }
-      if (dmmfModel?.fields.some((f) => f.name === 'entryTs') && !(args.data as any).entryTs)
+      if (resolver.hasField(model, 'entryTs') && !(args.data as any).entryTs)
         (args.data as any).entryTs = Math.floor(Date.now() / 1000)
     }
-    if (dmmfModel?.fields.some((f) => f.name === 'updtBy')) {
+    if (resolver.hasField(model, 'updtBy')) {
       if (userId) (args.data as any).updtBy = userId;
       else if (!(args.data as any).updtBy) (args.data as any).updtBy = 'system';
     }
-    if (dmmfModel?.fields.some((f) => f.name === 'updtTs') && !(args.data as any).updtTs)
+    if (resolver.hasField(model, 'updtTs') && !(args.data as any).updtTs)
       (args.data as any).updtTs = Math.floor(Date.now() / 1000)
   } else {
-    const isBigIntEntry =
-      dmmfModel?.fields.some((f) => f.name === 'entry_ts' && f.type === 'BigInt') ?? false
-    const isBigIntUpdt =
-      dmmfModel?.fields.some((f) => f.name === 'updt_ts' && f.type === 'BigInt') ?? false
+    const isBigIntEntry = resolver.fieldType(model, 'entry_ts') === 'BigInt'
+    const isBigIntUpdt = resolver.fieldType(model, 'updt_ts') === 'BigInt'
 
     if (operation === 'create') {
-      if (dmmfModel?.fields.some((f) => f.name === 'entry_by')) {
+      if (resolver.hasField(model, 'entry_by')) {
         if (userId) (args.data as any).entry_by = userId;
         else if (!(args.data as any).entry_by) (args.data as any).entry_by = 'system';
       }
-      if (dmmfModel?.fields.some((f) => f.name === 'entry_ts') && !(args.data as any).entry_ts)
+      if (resolver.hasField(model, 'entry_ts') && !(args.data as any).entry_ts)
         (args.data as any).entry_ts = isBigIntEntry ? BigInt(Date.now()) : new Date()
     }
-    if (dmmfModel?.fields.some((f) => f.name === 'updt_by')) {
+    if (resolver.hasField(model, 'updt_by')) {
       if (userId) (args.data as any).updt_by = userId;
       else if (!(args.data as any).updt_by) (args.data as any).updt_by = 'system';
     }
-    if (dmmfModel?.fields.some((f) => f.name === 'updt_ts') && !(args.data as any).updt_ts)
+    if (resolver.hasField(model, 'updt_ts') && !(args.data as any).updt_ts)
       (args.data as any).updt_ts = isBigIntUpdt ? BigInt(Date.now()) : new Date()
   }
 }
 
 // ─── Extension ───────────────────────────────────────────────────────────────
+
+/**
+ * Runtime-data-model resolver for audit-field detection.
+ *
+ * Prisma ORM 7 removed the `Prisma.dmmf` runtime export. The client factory in
+ * `src/lib/db.ts` calls `setAuditRuntimeDataModel` with the generated client's
+ * runtime data model, which carries the same per-model field names and scalar
+ * types that `Prisma.dmmf.datamodel.models` used to provide.
+ */
+let auditFieldResolver = createAuditFieldResolver(undefined)
+
+export function setAuditRuntimeDataModel(runtimeDataModel: RuntimeDataModel | undefined) {
+  auditFieldResolver = createAuditFieldResolver(runtimeDataModel)
+
+  if (!auditFieldResolver.isAvailable) {
+    console.error(
+      '[PrismaAuditExtension] Runtime data model unavailable — entry_by / updt_by / entry_ts / updt_ts ' +
+        'will NOT be auto-injected. Run `npx prisma generate` and restart the server.'
+    )
+  }
+}
 
 export const withAuditExtension = Prisma.defineExtension({
   name: 'PrismaAuditExtension',
@@ -77,12 +95,15 @@ export const withAuditExtension = Prisma.defineExtension({
 
         const modelName = String(model).toLowerCase()
 
-        // Auto-assign a UUID for document_instance if missing
-        if (model === 'document_instance' && !(args.data as any).id) {
-          ;(args.data as any).id = require('crypto').randomUUID()
+        // Auto-assign document_instance_id if missing and strip stray id argument
+        if (model === 'document_instance') {
+          if (!(args.data as any).document_instance_id) {
+            ;(args.data as any).document_instance_id = (args.data as any).id || randomUUID()
+          }
+          delete (args.data as any).id
         }
 
-        injectAuditFields(String(model), args, userId, 'create')
+        injectAuditFields(auditFieldResolver, String(model), args, userId, 'create')
 
         const txTimestamp = new Date()
         const result = await query(args)
@@ -135,7 +156,7 @@ export const withAuditExtension = Prisma.defineExtension({
           }
         }
 
-        injectAuditFields(String(model), args, userId, 'update')
+        injectAuditFields(auditFieldResolver, String(model), args, userId, 'update')
 
         const txTimestamp = new Date()
         const result = await query(args)

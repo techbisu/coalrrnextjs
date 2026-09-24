@@ -30,6 +30,7 @@ vi.mock('next/headers', () => ({
     set: vi.fn(),
     delete: vi.fn(),
   })),
+  headers: vi.fn().mockResolvedValue(new Headers()),
 }))
 
 // Mock environment variables

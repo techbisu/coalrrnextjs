@@ -36,23 +36,23 @@ export function MathPreviewPanel({
 }: MathPreviewPanelProps) {
   const totalKey = result?.total ?? ''
   return (
-    <Card className={cn('border-amber-200/60 bg-gradient-to-br from-amber-50/40 to-card shadow-sm dark:border-amber-900/40 dark:from-amber-950/10', className)}>
+    <Card className={cn('border-warning/60 bg-gradient-to-br from-brand-soft/40 to-card shadow-sm dark:border-warning/40 dark:from-brand-soft/10', className)}>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft dark:text-brand-soft-foreground">
               <Calculator className="h-4 w-4" />
             </div>
             <div>
               <CardTitle className="text-sm">Math Engine Preview</CardTitle>
-              <CardDescription className="text-[11px]">Live statutory calculation (decimal.js — no floats)</CardDescription>
+              <CardDescription className="text-xs">Live statutory calculation (decimal.js — no floats)</CardDescription>
             </div>
           </div>
           {live && !error && result && (
-            <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            <Badge variant="outline" className="gap-1 border-success bg-success-soft text-xs text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground">
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-soft400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success/10" />
               </span>
               LIVE
             </Badge>
@@ -67,7 +67,7 @@ export function MathPreviewPanel({
             <Skeleton className="h-16 w-full" />
           </div>
         ) : error ? (
-          <div className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">
+          <div className="flex items-start gap-2 rounded-md border border-destructive bg-destructive-soft p-3 text-sm text-destructive-soft-foreground dark:border-destructive dark:bg-destructive-soft/30 dark:text-destructive-soft-foreground">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-medium">Calculation unavailable</p>
@@ -110,20 +110,20 @@ export function MathPreviewPanel({
                 initial={live ? { scale: 0.98, opacity: 0.6 } : false}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.18 }}
-                className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950/40"
+                className="flex items-center justify-between rounded-lg border border-success bg-success-soft px-4 py-3 dark:border-success dark:bg-success-soft/40"
               >
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Total Award</p>
-                  <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">Payable to landowner</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-success-soft-foreground dark:text-success-soft-foreground">Total Award</p>
+                  <p className="text-xs text-success/80 dark:text-success/80">Payable to landowner</p>
                 </div>
-                <p className="text-2xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200 break-all">
+                <p className="text-2xl font-bold tabular-nums text-success-soft-foreground dark:text-success-soft-foreground break-all">
                   {result.total}
                 </p>
               </motion.div>
             </AnimatePresence>
 
             {formula && (
-              <p className="rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground">
+              <p className="rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs leading-relaxed text-muted-foreground">
                 {formula}
               </p>
             )}
@@ -144,20 +144,20 @@ function StatTile({
   accent?: 'slate' | 'violet' | 'amber'
 }) {
   const colors: Record<string, string> = {
-    slate: 'text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300',
-    violet: 'text-violet-600 bg-violet-100 dark:bg-violet-950 dark:text-violet-300',
-    amber: 'text-amber-600 bg-amber-100 dark:bg-amber-950 dark:text-amber-300',
+    slate: 'text-muted-foreground bg-muted dark:bg-muted dark:text-muted-foreground',
+    violet: 'text-info-soft-foreground bg-info-soft dark:bg-info-soft dark:text-info-soft-foreground',
+    amber: 'text-warning bg-warning-soft dark:bg-warning-soft dark:text-brand-soft-foreground',
   }
   return (
     <div className="rounded-lg border border-border/60 bg-card p-3">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
         <div className={cn('flex h-6 w-6 items-center justify-center rounded', colors[accent])}>
           <Icon className="h-3.5 w-3.5" />
         </div>
       </div>
       <p className="mt-1 text-base font-semibold tabular-nums break-all">{value}</p>
-      <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/80 break-words">{formula}</p>
+      <p className="mt-0.5 font-mono text-xs text-muted-foreground/80 break-words">{formula}</p>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { ShieldCheck, Lock, Pencil, Trash2, Key } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
-import { role, permission } from '@prisma/client'
+import { role, permission } from '@/lib/generated/prisma/browser'
 import { RoleFormDialog } from './RoleFormDialog'
 import { RolePermissionsDialog } from './RolePermissionsDialog'
 import { PermissionFormDialog } from './PermissionFormDialog'
@@ -58,7 +58,7 @@ export function RolesPermissionsView({
     { key: 'display_name', header: 'Display Name', sortable: true },
     { key: 'guard_name', header: 'Guard', sortable: true, render: (r) => <span className="font-mono text-xs text-muted-foreground">{r.guard_name}</span> },
     { key: 'description', header: 'Description' },
-    { key: 'is_system', header: 'System Role', render: (r) => <span className={r.is_system ? 'text-emerald-600 font-medium' : 'text-rose-500 font-medium'}>{r.is_system ? 'Yes' : 'No'}</span> },
+    { key: 'is_system', header: 'System Role', render: (r) => <span className={r.is_system ? 'text-success font-medium' : 'text-destructive font-medium'}>{r.is_system ? 'Yes' : 'No'}</span> },
     { key: 'entry_ts', header: 'Created', render: (r) => <span>{new Date(r.entry_ts).toLocaleDateString()}</span> },
     {
       key: '__actions' as any,
@@ -77,12 +77,12 @@ export function RolesPermissionsView({
             }
           />
           <RolePermissionsDialog
-            roleId={row.id}
+            roleId={(row as any).role_id || row.id}
             roleName={row.display_name || row.name}
             onSuccess={handleMutationSuccess}
           />
           {!row.is_system && (
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => handleDeleteRole(row.id)}>
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive-soft" onClick={() => handleDeleteRole((row as any).role_id || row.id)}>
               <Trash2 className="h-3.5 w-3.5" />
               Delete
             </Button>
@@ -114,7 +114,7 @@ export function RolesPermissionsView({
               </Button>
             }
           />
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-rose-500 hover:text-rose-600 hover:bg-rose-50" onClick={() => handleDeletePermission(row.id)}>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive-soft" onClick={() => handleDeletePermission((row as any).permission_id || row.id)}>
             <Trash2 className="h-3.5 w-3.5" />
             Delete
           </Button>
@@ -135,13 +135,13 @@ export function RolesPermissionsView({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <TabsList className="bg-slate-100/50 dark:bg-slate-900/50 border">
+          <TabsList className="bg-muted/50 dark:bg-muted/50 border">
             <TabsTrigger value="roles" className="gap-2 px-4">
               <ShieldCheck className="h-4 w-4" />
               Roles
             </TabsTrigger>
             <TabsTrigger value="permissions" className="gap-2 px-4">
-              <Key className="h-4 w-4" />
+              <Lock className="h-4 w-4" />
               Permissions
             </TabsTrigger>
           </TabsList>
@@ -158,7 +158,7 @@ export function RolesPermissionsView({
           <DataTable
             columns={roleColumns}
             data={initialRoles}
-            getRowId={(r) => r.id}
+            getRowId={(r) => (r as any).role_id || (r as any).id}
             pageSize={15}
           />
         </SectionCard>
@@ -174,7 +174,7 @@ export function RolesPermissionsView({
           <DataTable
             columns={permissionColumns}
             data={initialPermissions}
-            getRowId={(r) => r.id}
+            getRowId={(r) => (r as any).permission_id || (r as any).id}
             pageSize={20}
           />
         </SectionCard>

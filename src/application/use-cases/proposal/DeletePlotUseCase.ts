@@ -20,6 +20,16 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
 
   async execute(request: DeletePlotRequest): Promise<Result<DeletePlotResponse>> {
     try {
+      const proposal = await this.proposalRepo.getProposalById(request.proposalId);
+      if (!proposal) {
+        return Fail('Proposal not found');
+      }
+
+      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !proposal.plots_locked;
+      if (!isDrafting) {
+        return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
+      }
+
       await this.proposalRepo.deletePlot(request.proposalId, request.plotNo);
 
       // Audit log

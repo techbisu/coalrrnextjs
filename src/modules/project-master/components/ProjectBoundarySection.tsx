@@ -51,7 +51,8 @@ export function ProjectBoundarySection({ project }: ProjectBoundarySectionProps)
     if (!project?.boundary) return undefined
     try {
       const b = typeof project.boundary === 'string' ? JSON.parse(project.boundary) : project.boundary
-      return { coordinates: b.coordinates, color: b.color }
+      const coords = b?.coordinates ?? b?.geometry?.coordinates ?? (Array.isArray(b) ? b : undefined)
+      return { coordinates: coords, color: b?.color ?? '#16a34a' }
     } catch (err) {
       console.error('Error parsing boundary:', err)
       return undefined 

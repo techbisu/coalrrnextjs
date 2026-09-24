@@ -138,7 +138,7 @@ export function MasterFormDialog({
       {/* Trigger */}
       <span onClick={() => setOpen(true)}>
         {trigger ?? (
-          <Button className="bg-amber-600 hover:bg-amber-700 text-white">
+          <Button className="bg-brand hover:bg-brand/90 text-white">
             <Plus className="mr-2 h-4 w-4" />
             Add Record
           </Button>
@@ -248,7 +248,7 @@ export function MasterFormDialog({
               </Button>
               <Button
                 type="submit"
-                className="bg-amber-600 hover:bg-amber-700 text-white"
+                className="bg-brand hover:bg-brand/90 text-white"
                 disabled={isPending}
               >
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

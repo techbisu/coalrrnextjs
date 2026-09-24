@@ -15,7 +15,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
 
   // 1. Fetch document_instance
   const instance = await db.document_instance.findUnique({
-    where: { id: instanceId },
+    where: { document_instance_id: instanceId },
   })
 
   if (!instance) {
@@ -32,7 +32,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
   // 3. Atomically transition state from QUEUED -> GENERATING
   if (instance.status === 'QUEUED') {
     await db.document_instance.update({
-      where: { id: instanceId },
+      where: { document_instance_id: instanceId },
       data: { status: 'GENERATING' },
     })
   }
@@ -45,7 +45,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
     if (result.isFailure) {
       console.error(`[generateDocumentJob] Generation failed for ${instanceId}:`, result.error)
       await db.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: 'FAILED' },
       })
       return
@@ -57,7 +57,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
 
     await db.$transaction(async (tx) => {
       await tx.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: finalStatus },
       })
 
@@ -77,12 +77,50 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
       })
     })
 
+    // 7. AUTO-COMPLETE workflow task if completion_rule = DOCUMENT_GENERATED (no signature needed)
+    // For tasks that require both generation + signature (DOCUMENT_GENERATED_AND_SIGNED),
+    // the sign route handles completion. Here we only handle generate-only tasks.
+    try {
+      const checklist = await db.checklist_requirement_rule.findFirst({
+        where: { 
+          module_code: { not: '' },
+          input_schema: { path: ['template_code'], equals: instance.template_code }
+        }
+      })
+      const completionRule = (checklist?.input_schema as any)?.completion_rule
+      if (completionRule === 'DOCUMENT_GENERATED' && instance.application_id) {
+        const processInstance = await db.process_instance.findFirst({
+          where: { entity_id: instance.application_id, status: 'ACTIVE' }
+        })
+        if (processInstance) {
+          const matchingTask = await db.workflow_task.findFirst({
+            where: {
+              process_instance_id: processInstance.id,
+              status: 'PENDING',
+              OR: [{ task_type: 'SIGNATURE' }, { task_type: 'DOCUMENT_SIGNATURE' }],
+              metadata_json: { path: ['template_code'], equals: instance.template_code }
+            }
+          })
+          if (matchingTask) {
+            const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
+            await new TaskWorkflowEngine().completeTask({
+              taskId: matchingTask.workflow_task_id,
+              completedBy: 0, // system
+              justification: `Document generated (no signature required)`
+            })
+          }
+        }
+      }
+    } catch (autoCompleteErr: any) {
+      console.warn(`[generateDocumentJob] Auto-complete task check failed (non-fatal):`, autoCompleteErr.message)
+    }
+
     console.log(`[generateDocumentJob] Successfully generated document for ${instanceId} (FileId: ${result.value?.fileId})`)
   } catch (err: any) {
     console.error(`[generateDocumentJob] Execution error for ${instanceId}:`, err)
     try {
       await db.document_instance.update({
-        where: { id: instanceId },
+        where: { document_instance_id: instanceId },
         data: { status: 'FAILED' },
       })
     } catch (dbErr) {

@@ -55,11 +55,10 @@ export async function toggleOtpPreference(userId: string, isEnabled: boolean) {
     // Let's just update based on string or Int. Let's cast to whatever `db.user.update` accepts.
     
     // I will try to parse to number if it's numeric, else use string.
-    const numericId = parseInt(userId);
-    const idToUse = isNaN(numericId) ? userId : numericId;
+    const numericId = parseInt(userId, 10);
 
     await db.user.update({
-      where: { id: idToUse as any }, // casting to any to bypass strict type for now
+      where: { user_id: numericId },
       data: {
         otp_enabled: isEnabled,
         updt_ts: new Date()

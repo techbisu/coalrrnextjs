@@ -16,7 +16,10 @@ async function fetchProposals(): Promise<any[]> {
   })
   if (!r.ok) throw new Error('Failed to load proposals')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  if (json && Array.isArray(json.proposals)) return json.proposals
+  return []
 }
 
 export function ProjectProposalsList({ projectId }: { projectId: string }) {
@@ -27,7 +30,12 @@ export function ProjectProposalsList({ projectId }: { projectId: string }) {
   })
 
   const projectProposals = React.useMemo(() => {
-    return allProposals?.filter(p => p.project_id === projectId) || []
+    const list: any[] = Array.isArray(allProposals)
+      ? allProposals
+      : Array.isArray((allProposals as any)?.data)
+        ? (allProposals as any).data
+        : []
+    return list.filter((p: any) => p.project_id === projectId)
   }, [allProposals, projectId])
 
   return (
@@ -49,9 +57,9 @@ export function ProjectProposalsList({ projectId }: { projectId: string }) {
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <span className="font-mono text-xs font-semibold text-emerald-700">{a.schedule_code}</span>
-                  <Badge variant="outline" className="text-[10px] bg-background">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  <span className="font-mono text-xs font-semibold text-success-soft-foreground">{a.schedule_code}</span>
+                  <Badge variant="outline" className="text-xs bg-background">
                     {a.state}
                   </Badge>
                 </div>

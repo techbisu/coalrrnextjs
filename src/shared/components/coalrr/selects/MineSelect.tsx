@@ -37,8 +37,9 @@ export function MineSelect({
     if (!ignoreCascade && areaCd) {
       deps.area_cd = areaCd
     }
-    if (value) {
-      deps.values = Array.isArray(value) ? value : [value]
+    const valueArr = Array.isArray(value) ? value : (value ? [value] : [])
+    if (valueArr.length > 0) {
+      deps.values = valueArr
     }
     return deps
   }, [ignoreScope, ignoreCascade, areaCd, value])

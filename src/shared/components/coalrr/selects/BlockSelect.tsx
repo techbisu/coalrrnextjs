@@ -34,8 +34,9 @@ export function BlockSelect({
     if (!ignoreCascade && districtLgd) {
       deps.district_lgd = districtLgd
     }
-    if (value) {
-      deps.values = Array.isArray(value) ? value : [value]
+    const valueArr = Array.isArray(value) ? value : (value ? [value] : [])
+    if (valueArr.length > 0) {
+      deps.values = valueArr
     }
     return deps
   }, [ignoreCascade, districtLgd, value])

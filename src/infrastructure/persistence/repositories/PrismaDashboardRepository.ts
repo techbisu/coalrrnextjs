@@ -20,7 +20,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       db.project.findMany(),
       db.acq_proposal.groupBy({ by: ['proj_cd'], _count: { proposal_id: true } }),
       db.compensation_payroll.groupBy({ by: ['project_id'], _count: { id: true } }),
-      db.plot_schedule.findMany({ include: { mouza: true } }),
+      db.plot_schedule.findMany({ include: { mouza: true, land_plot: true, plot_schedule_land_type: { include: { landtype: true } } } }),
       db.form_i_claim.findMany(),
       db.compensation_payroll.findMany({ include: { compensation_payroll_line: true } }), // removed invalid mst_project include
       db.form_d_ledger_entry.findMany({ orderBy: { paid_at: 'desc' } }),
@@ -49,14 +49,26 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       mst_project: { name: projectNameMap.get(p.project_id) || 'Unknown Project' }
     }))
 
+    const mappedNomineePools = nomineePools.map((np: any) => ({
+      ...np,
+      id: np.pool_id ?? np.id,
+    }))
+
+    const mappedEmploymentApps = employmentApps.map((a: any) => ({
+      ...a,
+      id: a.application_id ?? a.id,
+      form_ix_balance_acres: a.form_ix_balance_acres ?? '0',
+      form_x_balance_jobs: a.form_x_balance_jobs ?? 0,
+    }))
+
     return {
       projects,
       plots,
       claims,
       payrolls: enrichedPayrolls,
       ledger_entries,
-      nomineePools,
-      employmentApps,
+      nomineePools: mappedNomineePools,
+      employmentApps: mappedEmploymentApps,
       grievances,
       reviewTasks
     }

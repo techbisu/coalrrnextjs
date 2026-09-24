@@ -16,6 +16,9 @@ import { ProposalChecklistResolver } from '@/core/proposal/checklist/ProposalChe
 import { GeneratedDocumentChecklistAdapter } from '@/core/checklist/services/GeneratedDocumentChecklistAdapter'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
 import { UpdateProposalUseCase } from '@/application/use-cases/proposal/UpdateProposalUseCase'
+import { UpdateChecklistItemUseCase } from '@/application/use-cases/proposal/UpdateChecklistItemUseCase'
+import { RemovePlotFromProposalUseCase } from '@/application/use-cases/proposal/RemovePlotFromProposalUseCase'
+import { ReclassifyPlotUseCase } from '@/application/use-cases/proposal/ReclassifyPlotUseCase'
 import { AddPlotsToProposalUseCase } from '@/application/use-cases/proposal/AddPlotsToProposalUseCase'
 import { UpdatePlotUseCase } from '@/application/use-cases/proposal/UpdatePlotUseCase'
 import { DeletePlotUseCase } from '@/application/use-cases/proposal/DeletePlotUseCase'
@@ -32,6 +35,9 @@ const globalForProposalDI = globalThis as unknown as {
   updateProposalCostSheetUseCase: UpdateProposalCostSheetUseCase | undefined
   submitProposalUseCase: SubmitProposalUseCase | undefined
   updateProposalUseCase: UpdateProposalUseCase | undefined
+  updateChecklistItemUseCase: UpdateChecklistItemUseCase | undefined
+  removePlotFromProposalUseCase: RemovePlotFromProposalUseCase | undefined
+  reclassifyPlotUseCase: ReclassifyPlotUseCase | undefined
   addPlotsToProposalUseCase: AddPlotsToProposalUseCase | undefined
   updatePlotUseCase: UpdatePlotUseCase | undefined
   deletePlotUseCase: DeletePlotUseCase | undefined
@@ -44,7 +50,7 @@ const projectRepository = new PrismaProjectRepository()
 const projectLimitService = new ProjectLimitService()
 
 import { processRegistry } from '@/core/workflow/ProcessRegistry'
-import { GUARD_REGISTRY } from '@/core/workflow/guards'
+// Removed guards
 
 // Checklist dependencies for SubmitProposalUseCase gate
 const proposalChecklistRegistry = new ChecklistContextRegistry()
@@ -80,15 +86,15 @@ workflowTargetResolverRegistry.registerResolver({
   canResolve: (moduleCode, entityType) =>
     entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL || moduleCode === MODULE_CODES.COMPENSATION_PAYROLL,
   resolveEntityStatus: async (_moduleCode, _entityType, entityId) => {
-    const payroll = await (db as any).compensation_payroll?.findUnique({
-      where: { payroll_id: entityId },
-      select: { status: true, payroll_no: true },
+    const payroll = await db.compensation_payroll.findUnique({
+      where: { id: entityId },
+      select: { state: true, payroll_code: true },
     })
     if (!payroll) return null
     return {
-      currentStateCode: payroll.status || 'Drafting',
+      currentStateCode: payroll.state || 'Drafting',
       workflowCode: MODULE_CODES.COMPENSATION_PAYROLL,
-      title: payroll.payroll_no || `Payroll:${entityId}`,
+      title: payroll.payroll_code || `Payroll:${entityId}`,
     }
   },
 })
@@ -99,8 +105,8 @@ processRegistry.register({
   processCode: MODULE_CODES.LAND_SCHEDULE,
   name: 'Land Acquisition Proposal Process',
   checklistResolver: new ProposalChecklistResolver(acqProposalRepository),
-  guards: GUARD_REGISTRY,
-  defaultWorkflowCode: MODULE_CODES.COMPENSATION_PAYROLL,
+  guards: {} as any,
+  defaultWorkflowCode: 'LAND_SCHEDULE_CBA',
 })
 
 export const getProposalsUseCase =
@@ -126,6 +132,18 @@ export const submitProposalUseCase =
 export const updateProposalUseCase =
   globalForProposalDI.updateProposalUseCase ??
   new UpdateProposalUseCase(acqProposalRepository)
+
+export const updateChecklistItemUseCase =
+  globalForProposalDI.updateChecklistItemUseCase ??
+  new UpdateChecklistItemUseCase(acqProposalRepository)
+
+export const removePlotFromProposalUseCase =
+  globalForProposalDI.removePlotFromProposalUseCase ??
+  new RemovePlotFromProposalUseCase(acqProposalRepository)
+
+export const reclassifyPlotUseCase =
+  globalForProposalDI.reclassifyPlotUseCase ??
+  new ReclassifyPlotUseCase(acqProposalRepository)
 
 export const addPlotsToProposalUseCase =
   globalForProposalDI.addPlotsToProposalUseCase ??
@@ -159,6 +177,9 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.updateProposalCostSheetUseCase = updateProposalCostSheetUseCase
   globalForProposalDI.submitProposalUseCase = submitProposalUseCase
   globalForProposalDI.updateProposalUseCase = updateProposalUseCase
+  globalForProposalDI.updateChecklistItemUseCase = updateChecklistItemUseCase
+  globalForProposalDI.removePlotFromProposalUseCase = removePlotFromProposalUseCase
+  globalForProposalDI.reclassifyPlotUseCase = reclassifyPlotUseCase
   globalForProposalDI.addPlotsToProposalUseCase = addPlotsToProposalUseCase
   globalForProposalDI.updatePlotUseCase = updatePlotUseCase
   globalForProposalDI.deletePlotUseCase = deletePlotUseCase

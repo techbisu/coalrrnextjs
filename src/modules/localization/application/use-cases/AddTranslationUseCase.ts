@@ -29,7 +29,7 @@ export class AddTranslationUseCase {
 
       await db.translation.create({
         data: {
-          id: randomUUID(),
+          translation_id: randomUUID(),
           module: request.module,
           key: request.key,
           value: request.value,

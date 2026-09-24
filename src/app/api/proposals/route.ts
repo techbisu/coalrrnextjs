@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { createProposalUseCase, getProposalsUseCase } from '@/infrastructure/di/Container';
 import { CreateProposalSchema } from '@/shared/schemas/proposal.schema';
@@ -21,8 +20,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const validatedData: any = parseResult.data;
-    const pData = validatedData.proposal || validatedData;
+    const pData = parseResult.data;
 
     const user_id = auth.user?.id || 'system';
     const user_name = auth.user?.name || auth.user?.email || 'system';
@@ -35,7 +33,7 @@ export async function POST(request: NextRequest) {
       proposal_title: pData.purpose_justification || pData.proposal_no || 'Acquisition Proposal',
       description: pData.purpose_justification || '',
       area_office: pData.area_cd,
-      colliery_code: pData.mine_cd,
+      colliery_code: pData.mine_cd || pData.area_cd,
       notification_date: pData.proposal_dt ? new Date(pData.proposal_dt) : new Date(),
       proposal_no: pData.proposal_no,
       proposal_type: pData.proposal_type,
@@ -61,17 +59,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: errMsg }, { status: 409 });
     }
 
-    return NextResponse.json({ proposalId: (result as any).value.id }, { status: 201 });
+    return NextResponse.json({ proposalId: result.value.id }, { status: 201 });
     
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Validation failed', details: (error as any).errors }, { status: 400 });
-    }
-    if (error.code === 'P2002' && error.meta?.target?.includes('proposal_no')) {
+  } catch (error) {
+    // Prisma unique constraint race condition (between safeParse and execute)
+    if ((error as any)?.code === 'P2002' && (error as any)?.meta?.target?.includes('proposal_no')) {
       return NextResponse.json({ error: 'A proposal with this Proposal No already exists. Please enter a unique Proposal No.' }, { status: 409 });
     }
-    console.error('Error initiating proposal:', error);
-    return NextResponse.json({ error: 'Internal server error', message: error.message }, { status: 500 });
+    console.error('[ProposalsPOST] Error initiating proposal:', error);
+    return NextResponse.json({ error: 'An error occurred while creating the proposal' }, { status: 500 });
   }
 }
 
@@ -92,8 +88,8 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ data: result.value }, { status: 200 });
-  } catch (error: any) {
-    console.error('Error fetching proposals:', error);
-    return NextResponse.json({ error: 'Internal server error', message: error.message }, { status: 500 });
+  } catch (error) {
+    console.error('[ProposalsGET] Error fetching proposals:', error);
+    return NextResponse.json({ error: 'An error occurred while fetching proposals' }, { status: 500 });
   }
 }

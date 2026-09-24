@@ -1,11 +1,10 @@
-import { TransitionGuard } from '../types';
 import { IChecklistContextResolver } from '@/core/checklist/interfaces/IChecklistContextResolver';
 
 export interface ProcessConfig {
   moduleCode: string;
   processCode: string;
   name: string;
-  guards?: Record<string, TransitionGuard>;
+  guards?: Record<string, any>;
   checklistResolver?: IChecklistContextResolver;
   documentResolvers?: Record<string, unknown>;
   defaultWorkflowCode?: string;

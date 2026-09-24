@@ -1,5 +1,4 @@
-// @ts-nocheck
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { createHash, randomUUID } from 'crypto'
 
 // Canonical identity hash (M33): sha256('PAN:' + UPPER(pan)), 64 hex chars.

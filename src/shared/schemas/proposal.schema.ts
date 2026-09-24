@@ -29,3 +29,9 @@ export const CreateProposalSchema = z.object({
 });
 
 export type CreateProposalInput = z.infer<typeof CreateProposalSchema>;
+
+export const UpdateAdjacentMinesSchema = z.object({
+  adjacentCollieries: z.array(z.string()).default([]),
+});
+
+export type UpdateAdjacentMinesInput = z.infer<typeof UpdateAdjacentMinesSchema>;

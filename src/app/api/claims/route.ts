@@ -5,15 +5,6 @@ import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
-import { authorizeApi } from '@/core/authorization/middleware/authorize'
-
-export async function GET() {
-  try {
-    const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    if ('error' in auth) return auth.error
-    const user = auth.user
-
-    const result = await getClaimsUseCase.execute()
     
     if (!result.isSuccess) {
       return serverError('Failed to load claims', result.error)
@@ -69,6 +60,9 @@ export async function GET() {
 import { getCurrentUser } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeApi(['claim.create', 'citizen.formA.submit'])
+  if (auth.error) return auth.error
+
   try {
     const user = await getCurrentUser()
     const body = await readJson<any>(req)
@@ -93,3 +87,4 @@ export async function POST(req: NextRequest) {
     return serverError('Failed to submit claim', e instanceof Error ? e.message : String(e))
   }
 }
+

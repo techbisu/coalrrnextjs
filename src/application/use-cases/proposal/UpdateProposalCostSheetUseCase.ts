@@ -1,11 +1,11 @@
 import { IProposalRepository, ProposalDTO, ProposalCostSheetData } from '@/domain/entities/proposal'
-import { Result } from '@/core/result/Result'
+import { Result, Fail } from '@/core/result/Result'
 import { proposalCostSheetSchema, ProposalCostSheetInput } from '@/shared/schemas/proposal-cost-sheet.schema'
 
 export class UpdateProposalCostSheetUseCase {
   constructor(private proposalRepository: IProposalRepository) {}
 
-  async execute(proposalId: string, input: ProposalCostSheetInput): Promise<Result<ProposalDTO, Error>> {
+  async execute(proposalId: string, input: ProposalCostSheetInput): Promise<Result<ProposalDTO, Error | string>> {
     try {
       const parsed = proposalCostSheetSchema.safeParse(input)
       if (!parsed.success) {
@@ -15,6 +15,10 @@ export class UpdateProposalCostSheetUseCase {
       const existing = await this.proposalRepository.getProposalById(proposalId)
       if (!existing) {
         return Result.fail(new Error(`Proposal '${proposalId}' not found`))
+      }
+
+      if (!['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.overall_status)) {
+        return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.')
       }
 
       const updated = await this.proposalRepository.updateProposalCostSheet(proposalId, parsed.data)

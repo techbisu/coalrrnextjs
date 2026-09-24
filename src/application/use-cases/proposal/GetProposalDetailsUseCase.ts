@@ -30,6 +30,8 @@ export interface GetProposalDetailsResponse {
   area_office: string
   mine_cd: string
   adjacent_colliery: string
+  adjacent_collieries?: string[]
+  adjacent_collieries_raw?: string[]
   total_area_acres: string
   notification_date: string | null
   mode_specific_checklist: string
@@ -65,18 +67,20 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       return Fail('Proposal')
     }
 
-    const adjacentCollieries: string[] = Array.isArray(data.cross_colliery_cds) 
+    const rawAdjacentCollieries: string[] = Array.isArray(data.cross_colliery_cds) 
       ? data.cross_colliery_cds 
       : [];
-    let adjacentCollieryName = adjacentCollieries.join(', ');
-    
-    // Attempt to resolve names (simplified for now)
-    if (adjacentCollieries.length > 0) {
-      const names = await Promise.all(adjacentCollieries.map(async cd => {
-        const areaName = await this.proposalRepository.findAreaNameByCode(cd);
-        return areaName || cd;
-      }));
-      adjacentCollieryName = names.join(', ');
+    let adjacentCollieryName = '';
+    let resolvedAdjacentCollieries: string[] = [];
+
+    if (rawAdjacentCollieries.length > 0) {
+      resolvedAdjacentCollieries = await Promise.all(
+        rawAdjacentCollieries.map(async cd => {
+          const resolved = await this.proposalRepository.findMineAndAreaNameByCode(cd);
+          return resolved || cd;
+        })
+      );
+      adjacentCollieryName = resolvedAdjacentCollieries.join(', ');
     }
 
     let totalArea = 0;
@@ -188,15 +192,12 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         const rawMine = data.mine?.mine_en || data.mine_cd;
         const rawArea = data.area?.area_en || data.area_cd;
         if (!rawMine || rawMine === 'UNK') return '';
-        if (rawMine === rawArea) return ''; // don't repeat
-        
-        // If the area is "BANKOLA AREA" and mine is "BANKOLA AO", hide the mine since it's redundant
-        const baseAreaName = rawArea.replace(/\s+AREA$/i, '');
-        if (rawMine.replace(/\s+(AO|AREA)$/i, '') === baseAreaName) return '';
-        
+        if (rawMine === rawArea) return ''; // don't repeat exact area name
         return rawMine;
       })(),
       adjacent_colliery: adjacentCollieryName,
+      adjacent_collieries: resolvedAdjacentCollieries,
+      adjacent_collieries_raw: rawAdjacentCollieries,
       total_area_acres: totalArea.toString(),
       notification_date: null, // No notification_dt column exists yet, so it's always unpublished
       mode_specific_checklist: '{"items":[]}',

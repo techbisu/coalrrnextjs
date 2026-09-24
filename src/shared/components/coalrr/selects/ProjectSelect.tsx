@@ -20,10 +20,12 @@ export interface ProjectSelectProps {
 }
 
 async function fetchProjects() {
-  const r = await fetch('/api/projects')
+  const r = await fetch('/api/projects?pageSize=100')
   if (!r.ok) throw new Error('Failed to load projects')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  return []
 }
 
 export function ProjectSelect({

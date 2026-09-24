@@ -39,7 +39,7 @@ export class ListLedgerEntriesUseCase implements IUseCase<void, LedgerEntryDTO[]
         row_hash: e.row_hash,
         previous_hash: e.previous_hash,
         state: e.state,
-        paid_at: e.paid_at.toISOString(),
+        paid_at: e.paid_at ? new Date(e.paid_at as any).toISOString() : new Date().toISOString(),
         isImmutable: e.row_hash !== null,
       }))
 

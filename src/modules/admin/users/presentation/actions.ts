@@ -122,7 +122,7 @@ export async function toggleUserStatusAction(
     if (isNaN(numericId)) throw new Error("Invalid user ID");
     
     await db.user.update({
-      where: { id: numericId },
+      where: { user_id: numericId },
       data: updateData
     })
     

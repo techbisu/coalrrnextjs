@@ -173,6 +173,26 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
     })
   })
 
+  describe('Fail-closed behavior (no static fallback)', () => {
+    it('should refuse a milestone with no milestone_definition row (fail-closed, no static fallback)', async () => {
+      vi.mocked((db as any).milestone_definition.findFirst).mockResolvedValue(null)
+      vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([])
+
+      const result = await milestoneService.recordMilestone({
+        entity_type: 'PROPOSAL',
+        entity_id: 'prop_unseeded_001',
+        milestone_type: 'TOTALLY_UNKNOWN_MILESTONE',
+        milestone_date: new Date(),
+        outcome: 'APPROVED',
+        user_id: 'user_admin',
+      })
+
+      expect(result.isFailure).toBe(true)
+      expect(String(result.error)).toContain('not defined in milestone_definition')
+      expect((db as any).manual_milestone.create).not.toHaveBeenCalled()
+    })
+  })
+
   describe('Direct Purchase Milestone Sequence & Dependencies', () => {
     it('should enforce STAMP_DUTY_CLEARANCE prerequisite on SALE_DEED_REGISTRATION', async () => {
       vi.mocked((db as any).manual_milestone.findMany).mockResolvedValue([])

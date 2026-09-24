@@ -23,6 +23,7 @@ import {
   KeyRound, Pencil, Loader2, CalendarDays, Globe, Lock, ArrowLeft,
   CreditCard, Eye, EyeOff
 } from 'lucide-react'
+import { BackButton } from '@/shared/components/ui/back-button'
 import { cn } from '@/lib/utils'
 import { NotificationControlProfile } from '@/shared/components/profile/NotificationControlProfile'
 
@@ -325,10 +326,8 @@ export function ProfileView({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => router.back()} aria-label="Go back">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+        <div className="flex items-center gap-3">
+          <BackButton iconOnly />
           <div>
             <h2 className="text-xl font-bold tracking-tight">{readOnly ? 'User Profile' : 'My Profile'}</h2>
             <p className="text-sm text-muted-foreground">{readOnly ? `Viewing profile details for ${user.name}` : 'Manage your personal details and security settings.'}</p>
@@ -347,15 +346,15 @@ export function ProfileView({
         <div className="lg:col-span-1 space-y-6">
           {/* Avatar card */}
           <div className="rounded-xl border bg-card p-6 flex flex-col items-center text-center gap-3">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-2xl font-bold">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-warning-soft dark:bg-brand-soft text-warning-soft-foreground dark:text-warning-soft-foreground text-2xl font-bold">
               {initials}
             </div>
             <div className="flex flex-col items-center">
               <div className="flex items-center gap-2">
                 <p className="text-lg font-bold">{user.name}</p>
                 {user.isOnline && (
-                  <span className="flex items-center text-[10px] text-green-600 font-medium">
-                    <span className="h-1.5 w-1.5 rounded-full bg-green-500 mr-1.5 animate-pulse"></span>
+                  <span className="flex items-center text-xs text-success font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success mr-1.5 animate-pulse"></span>
                     Online
                   </span>
                 )}
@@ -364,7 +363,7 @@ export function ProfileView({
             </div>
             <div className="flex flex-wrap gap-2 justify-center">
               <Badge variant="outline" className="text-xs capitalize">{user.tenant_name || 'No Tenant'}</Badge>
-              <Badge className="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-0">
+              <Badge className="text-xs bg-warning-soft text-warning-soft-foreground dark:bg-brand-soft dark:text-brand-soft-foreground border-0">
                 {roles[0]?.display_name || roles[0]?.name || 'User'}
               </Badge>
             </div>
@@ -382,7 +381,7 @@ export function ProfileView({
               <div className="space-y-2 pt-1">
                 {roles.map(role => (
                   <div key={role.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
-                    <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+                    <ShieldCheck className="h-4 w-4 text-warning shrink-0" />
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{role.display_name || role.name}</p>
                       <p className="text-xs font-mono text-muted-foreground">{role.name}</p>

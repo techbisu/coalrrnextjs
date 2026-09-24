@@ -14,20 +14,20 @@ export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
   if (!prevDoc && !nextDoc) return null;
 
   return (
-    <div className="mt-12 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div className="mt-12 pt-6 border-t border-border dark:border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
       {prevDoc ? (
         <Link
           href={`/docs/${prevDoc.slugPath}`}
-          className="flex flex-col p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 bg-slate-50/50 dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all group"
+          className="flex flex-col p-4 rounded-xl border border-border dark:border-border hover:border-brand/50 bg-muted/50 dark:bg-muted/40 hover:bg-muted dark:hover:bg-muted transition-all group"
         >
-          <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 uppercase tracking-wider mb-1">
-            <ArrowLeft className="w-3 h-3 text-emerald-500 group-hover:-translate-x-1 transition-transform" />
+          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wider mb-1">
+            <ArrowLeft className="w-3 h-3 text-brand group-hover:-translate-x-1 transition-transform" />
             Previous
           </span>
-          <span className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">
+          <span className="text-sm font-bold text-foreground dark:text-foreground group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground truncate">
             {prevDoc.title}
           </span>
-          <span className="text-[11px] text-slate-500 truncate mt-0.5">
+          <span className="text-xs text-muted-foreground truncate mt-0.5">
             {prevDoc.category}
           </span>
         </Link>
@@ -38,16 +38,16 @@ export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
       {nextDoc ? (
         <Link
           href={`/docs/${nextDoc.slugPath}`}
-          className="flex flex-col items-end text-right p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 bg-slate-50/50 dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all group"
+          className="flex flex-col items-end text-right p-4 rounded-xl border border-border dark:border-border hover:border-brand/50 bg-muted/50 dark:bg-muted/40 hover:bg-muted dark:hover:bg-muted transition-all group"
         >
-          <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 uppercase tracking-wider mb-1">
+          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wider mb-1">
             Next
-            <ArrowRight className="w-3 h-3 text-emerald-500 group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-3 h-3 text-brand group-hover:translate-x-1 transition-transform" />
           </span>
-          <span className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 truncate">
+          <span className="text-sm font-bold text-foreground dark:text-foreground group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground truncate">
             {nextDoc.title}
           </span>
-          <span className="text-[11px] text-slate-500 truncate mt-0.5">
+          <span className="text-xs text-muted-foreground truncate mt-0.5">
             {nextDoc.category}
           </span>
         </Link>

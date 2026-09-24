@@ -16,7 +16,7 @@ function AnnexurePill({ tag, count }: { tag: 'A' | 'B' | 'C'; count: number }) {
   const meta = ANNEXURE_META[tag]
   return (
     <div className={`rounded-md border px-2 py-1 ${meta.color}`} title={`Annexure ${meta.label} (${meta.desc})`}>
-      <div className="text-[10px] font-semibold uppercase">Anx. {meta.label}</div>
+      <div className="text-xs font-semibold uppercase">Anx. {meta.label}</div>
       <div className="text-sm font-bold tabular-nums">{count}</div>
     </div>
   )
@@ -50,13 +50,13 @@ export function AcquisitionList({ schedules }: { schedules: ScheduleListItem[] }
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {schedules.map((s) => {
             const mode = MODE_META[s.acq_mode_id] ?? {
-              label: s.acq_mode_id.toString(), checklistCode: 'CL-1', color: 'border-slate-300 bg-slate-50 text-slate-700',
+              label: s.acq_mode_id.toString(), checklistCode: 'CL-1', color: 'border-border bg-muted text-foreground',
             }
             return (
               <Link
                 key={s.id}
                 href={`/proposals?schedule_id=${s.id}`}
-                className="group flex flex-col rounded-lg border border-border/60 bg-card p-4 text-left transition hover:border-amber-300 hover:shadow-md"
+                className="group flex flex-col rounded-lg border border-border/60 bg-card p-4 text-left transition hover:border-warning hover:shadow-md"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-medium">{s.schedule_code}</span>
@@ -70,14 +70,14 @@ export function AcquisitionList({ schedules }: { schedules: ScheduleListItem[] }
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{s.description}</p>
                 )}
                 <div className="mt-1.5">
-                  <p className="text-xs font-medium text-slate-600">{s.projectName}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{s.projectName}</p>
                   {s.ecl_proj_cd && (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground font-mono">{s.ecl_proj_cd}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground font-mono">{s.ecl_proj_cd}</p>
                   )}
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline" className={`font-mono text-[10px] ${mode.color}`}>
+                  <Badge variant="outline" className={`font-mono text-xs ${mode.color}`}>
                     {mode.checklistCode} · {mode.label}
                   </Badge>
                 </div>

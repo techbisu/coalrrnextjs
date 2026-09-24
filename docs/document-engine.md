@@ -27,6 +27,10 @@ flowchart TD
 - **API Layer (`src/app/api/document-engine`)**: Secure REST API endpoints orchestrating Use Cases (`/workspace`, `/generate`, `/sign`, `/save-form`, `/review`).
 - **Shared UI (`src/shared/components/coalrr/DocumentWorkspaceModal.tsx`)**: Reusable platform UI workspace with dynamic forms, document review history card, auto-collapsible panels, sequential signature workflows, and dual format downloads.
 - **File Management & HTML Preview (`FilePreview.tsx`)**: Renders `.docx` documents instantly in-browser using `mammoth.convertToHtml()`.
+- **Database Persistence & Primary Key Safety (`document_instance`)**:
+  - The persistence model in PostgreSQL/Prisma uses `document_instance_id` (`UUID`, `@id @default(uuid())`) as its primary key.
+  - To prevent ORM invocation errors (`Invalid db.document_instance.create() invocation: Unknown argument id`), `PrismaAuditExtension.ts` intercepts insertions, auto-assigns `document_instance_id = args.data.id || args.data.document_instance_id || crypto.randomUUID()`, and strips any stray `args.data.id` properties.
+  - Guarded by unit test `tests/unit/core/audit/document-instance-audit.test.ts`.
 
 ---
 
@@ -184,6 +188,25 @@ Templates that accept user input define schema rows in `document_template_field`
 - Dynamic visibility via `show_if` JSON expressions.
 - Runtime Zod schema generation and server-side re-validation on submit.
 - Saving input invalidates previous stale reviews, resetting `review_data_json` and requiring re-approval before signatures can be applied.
+
+---
+
+## Template Resolvers Architecture & Inventory
+
+Statutory documents fetch dynamic field payloads, tables, and party metadata via specialized resolver classes implementing `IDocumentResolver` (`src/modules/document-engine/domain/IDocumentResolver.ts`).
+
+### 1. Actively Wired Resolvers (`ResolverRegistry.ts`)
+The `ResolverRegistry` binds core statutory templates to their dedicated resolvers:
+- **`FORM_I`** $\rightarrow$ `FormIResolver.ts`: Resolves claimant details, land schedules, co-sharer shares, and Form-I declaration data.
+- **`FORM_VII`** $\rightarrow$ `FormVIIResolver.ts`: Resolves purchasing and adjacent colliery boundary data, plot overlaps, and 12-signature joint reconciliation status.
+- **`FORM_XVI`** $\rightarrow$ `FormXVIResolver.ts`: Resolves the 5-point certificate data (CMNA, prior acquisition, Master Plan compliance, tenancy/patta division, PR land limits).
+- **`FORM_XXII`** $\rightarrow$ `FormXXIIResolver.ts`: Resolves Project Master baseline land-use recommendations and baseline area deviation breakdowns.
+
+### 2. Statutory Forms Inventory (Preserved for Production Workflows)
+To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLARR 2013, and Direct Purchase modes, the system maintains a complete library of 29 domain resolvers in `src/modules/document-engine/application/resolvers/`:
+- **CBA & Statutory Forms**: `FormIResolver` through `FormVIResolver`, `FormVIIResolver` through `FormXVResolver`, `FormXVIResolver`, `FormXVIIResolver` through `FormXXVIResolver`.
+- **R&R & Financial Claims**: `FormAResolver`, `FormBResolver`, `FormCResolver`, `FormDCompensationRegisterResolver`, `AttestationFormResolver`.
+- Each resolver implements standard lifecycle placeholders, table bindings, and dynamic signatures, ready to be registered in `ResolverRegistry.ts` as corresponding templates are activated in `document_template`.
 
 ---
 

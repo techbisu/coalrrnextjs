@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
-import { ok, serverError, badRequest } from '../_lib'
+import { ok, serverError, badRequest, unauthorized } from '../_lib'
+import { getCurrentUser } from '@/lib/auth'
 
-// In a real app, you would get the user ID from the session (e.g. NextAuth or JWT)
-// For this MVP, we pass it via query param or assume a demo user.
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+  const user_id = String(user.id)
+
   try {
-    const user_id = req.nextUrl.searchParams.get('user_id')
-    if (!user_id) return badRequest('user_id required')
-
     const notifications = await db.notification_log.findMany({
       where: { recipient_id: user_id, channel: 'IN_APP' },
       orderBy: { entry_ts: 'desc' },
@@ -25,11 +25,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+  const user_id = String(user.id)
+
   try {
-    const { id, action, user_id } = await req.json()
+    const { id, action } = await req.json()
     if (action === 'mark_read') {
-      await db.notification_log.update({
-        where: { id },
+      await db.notification_log.updateMany({
+        where: { id, recipient_id: user_id },
         data: { status: 'READ', read_at: new Date() }
       })
       return ok({ success: true })
@@ -48,3 +52,4 @@ export async function PATCH(req: NextRequest) {
     return serverError('Failed to update notification', e.message)
   }
 }
+

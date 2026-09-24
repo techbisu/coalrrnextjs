@@ -81,18 +81,18 @@ export function TextInputField({
   return (
     <div className={`p-4 rounded-xl border transition-all duration-200 ${
       isSatisfied && !isEditing
-        ? 'bg-emerald-50/40 border-emerald-200/80 dark:bg-emerald-950/10 dark:border-emerald-900/40'
-        : 'bg-card border-border shadow-sm hover:border-indigo-200'
+        ? 'bg-success-soft/40 border-success/80 dark:bg-success-soft/40 dark:border-success/40'
+        : 'bg-card border-border shadow-sm hover:border-info'
     }`}>
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-sm text-foreground">{title}</span>
-            <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800 text-[10px] py-0 h-4">
+            <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-0 h-4">
               Text Entry
             </Badge>
             {isMandatory && (
-              <Badge variant="destructive" className="text-[10px] py-0 h-4 uppercase tracking-wider">
+              <Badge variant="destructive" className="text-xs py-0 h-4 uppercase tracking-wider">
                 Required
               </Badge>
             )}
@@ -101,7 +101,7 @@ export function TextInputField({
         </div>
 
         {isSatisfied && !isEditing && (
-          <Badge className="bg-emerald-500 text-white gap-1 shrink-0 text-xs">
+          <Badge className="bg-success-solid text-success-foreground gap-1 shrink-0 text-xs">
             <CheckCircle2 className="w-3.5 h-3.5" /> Satisfied
           </Badge>
         )}
@@ -114,7 +114,7 @@ export function TextInputField({
               <p className="text-xs font-mono bg-muted/60 p-2.5 rounded-md text-foreground max-w-xl whitespace-pre-wrap">
                 {existingValue}
               </p>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Submitted on {submission?.updtTs ? new Date(submission.updtTs).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : 'system'}
               </span>
             </div>

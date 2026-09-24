@@ -28,16 +28,18 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
+    <div className="h-screen flex flex-col overflow-hidden bg-background font-sans text-foreground selection:bg-brand-soft selection:text-brand-soft-foreground">
       <DocHeader
         allDocsCount={allDocs.length}
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
         onOpenSearch={() => setIsSearchOpen(true)}
       />
 
-      <div className="flex-1 flex overflow-hidden">
+      {/* Height-constrained row: the page itself never scrolls — the sidebar,
+          content, and TOC each scroll independently (app-shell layout). */}
+      <div className="flex-1 flex min-h-0">
         {/* Desktop Sidebar (Left Panel) */}
-        <div className="hidden lg:block w-72 shrink-0 h-[calc(100vh-3.5rem)] sticky">
+        <div className="hidden lg:flex w-72 shrink-0 flex-col border-r border-border bg-card">
           <DocSidebar tree={tree} allDocsCount={allDocs.length} />
         </div>
 
@@ -45,10 +47,10 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
         {isMobileSidebarOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
             <div
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
+              className="fixed inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
               onClick={() => setIsMobileSidebarOpen(false)}
             />
-            <div className="relative w-80 max-w-[85vw] bg-slate-900 h-full shadow-2xl z-10">
+            <div className="relative w-80 max-w-[85vw] bg-card h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200">
               <DocSidebar
                 tree={tree}
                 allDocsCount={allDocs.length}
@@ -59,7 +61,7 @@ export function DocsLayoutClient({ tree, allDocs, children }: DocsLayoutClientPr
         )}
 
         {/* Main Content Workspace Panel */}
-        <main className="flex-1 min-w-0 flex flex-col">
+        <main className="flex-1 min-w-0 overflow-y-auto flex flex-col">
           {children}
         </main>
       </div>

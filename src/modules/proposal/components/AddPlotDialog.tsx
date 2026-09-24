@@ -146,12 +146,12 @@ function SubTypeList({ nestIndex, control, form }: SubTypeListProps) {
   return (
     <div className="col-span-12 mt-1 pl-3 border-l-2 border-primary/20 space-y-1.5">
       <div className="flex justify-between items-center">
-        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">To be acquired</span>
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">To be acquired</span>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-5 text-[10px] px-1.5 py-0"
+          className="h-5 text-xs px-1.5 py-0"
           onClick={() => append({ 
             sub_landt_id: undefined as any, 
             area_to_acquire: remainingUnallocatedSub > 0 ? Number(remainingUnallocatedSub.toFixed(4)) : '' as any
@@ -163,14 +163,14 @@ function SubTypeList({ nestIndex, control, form }: SubTypeListProps) {
 
       {/* REALTIME SUB-TYPE EXCESS AREA ALERT */}
       {isSubTypeAreaExceeded && (
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-destructive bg-destructive/10 p-2 rounded border border-destructive/30 animate-in fade-in-50">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-destructive bg-destructive/10 p-2 rounded border border-destructive/30 animate-in fade-in-50">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>Sum of Sub-Types ({currentSubAllocated.toFixed(4)} ac) exceeds Primary Area ({parentArea.toFixed(4)} ac) by {subTypeExcessArea.toFixed(4)} ac!</span>
         </div>
       )}
 
       {subTypesError && !isSubTypeAreaExceeded && (
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-destructive bg-destructive/10 p-2 rounded border border-destructive/30">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-destructive bg-destructive/10 p-2 rounded border border-destructive/30">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{subTypesError}</span>
         </div>
@@ -210,7 +210,7 @@ function SubTypeList({ nestIndex, control, form }: SubTypeListProps) {
                       placeholder="Select Sub-Type..."
                     />
                   </FormControl>
-                  <FormMessage className="text-[10px] text-destructive font-medium" />
+                  <FormMessage className="text-xs text-destructive font-medium" />
                 </FormItem>
               )}
             />
@@ -245,7 +245,7 @@ function SubTypeList({ nestIndex, control, form }: SubTypeListProps) {
                       }}
                     />
                   </FormControl>
-                  <FormMessage className="text-[10px] text-destructive font-medium" />
+                  <FormMessage className="text-xs text-destructive font-medium" />
                 </FormItem>
               )}
             />
@@ -368,7 +368,7 @@ export function AddPlotDialog({
   const selectedMouzaLgd = form.watch('mouza_lgd')
   const formStateLgd = form.watch('state_lgd')
   const totalRorArea = Number(form.watch('total_ror_area')) || 0
-  const eclAcquiredArea = Number(form.watch('ecl_acquired_area')) || 0
+  const eclAcquiredArea = Number((form.watch as any)('ecl_acquired_area')) || 0
 
   // Calculate available area to purchase
   const availableArea = Math.max(0, totalRorArea - eclAcquiredArea)
@@ -445,7 +445,7 @@ export function AddPlotDialog({
           if (data.exists) {
             setDuplicateError('Plot already exists in the system.')
             if (data.acquired_area) {
-              form.setValue('ecl_acquired_area', Number(data.acquired_area))
+              (form.setValue as any)('ecl_acquired_area', Number(data.acquired_area))
             }
           } else {
             setDuplicateError(null)
@@ -661,7 +661,7 @@ export function AddPlotDialog({
                   name="mouza_lgd"
                   render={({ field }) => (
                     <FormItem className="space-y-1">
-                      <FormLabel className="text-[11px] uppercase font-semibold text-muted-foreground">Mouza LGD *</FormLabel>
+                      <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Mouza LGD *</FormLabel>
                       <FormControl>
                         <MasterAutocomplete 
                           master="mouza"
@@ -678,7 +678,7 @@ export function AddPlotDialog({
                           placeholder="Search Mouza..."
                         />
                       </FormControl>
-                      <FormMessage className="text-[10px] text-destructive font-medium" />
+                      <FormMessage className="text-xs text-destructive font-medium" />
                       <input type="hidden" {...form.register('state_lgd')} />
                     </FormItem>
                   )}
@@ -690,7 +690,7 @@ export function AddPlotDialog({
                 {/* Primary Plot */}
                 <div className="col-span-1">
                   <FormItem className="space-y-1">
-                    <FormLabel className="text-[11px] uppercase font-semibold text-muted-foreground">Primary Plot *</FormLabel>
+                    <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Primary Plot *</FormLabel>
                     <InputGroup>
                       <InputGroupAddon align="inline-start" className="p-0 border-r-0 relative">
                         <FormField
@@ -726,7 +726,7 @@ export function AddPlotDialog({
                     </InputGroup>
 
                     {(form.formState.errors.plot_ty || form.formState.errors.plot_number || duplicateError) && (
-                      <div className="flex items-center gap-1 text-[10px] font-medium text-destructive mt-0.5">
+                      <div className="flex items-center gap-1 text-xs font-medium text-destructive mt-0.5">
                         <AlertCircle className="w-3 h-3" />
                         {duplicateError || form.formState.errors.plot_ty?.message || form.formState.errors.plot_number?.message}
                       </div>
@@ -737,7 +737,7 @@ export function AddPlotDialog({
                 {/* Previous Survey Plot */}
                 <div className="col-span-1">
                   <FormItem className="space-y-1">
-                    <FormLabel className="text-[11px] uppercase font-semibold text-muted-foreground">Previous Plot (Opt)</FormLabel>
+                    <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Previous Plot (Opt)</FormLabel>
                     <InputGroup>
                       <InputGroupAddon align="inline-start" className="p-0 border-r-0 relative">
                         <FormField
@@ -806,7 +806,7 @@ export function AddPlotDialog({
                   name="total_ror_area"
                   render={({ field }) => (
                     <FormItem className="space-y-1">
-                      <FormLabel className="text-[11px] uppercase font-semibold text-muted-foreground">Total ROR Area (Acres) *</FormLabel>
+                      <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Total ROR Area (Acres) *</FormLabel>
                       <FormControl>
                         <Input 
                           type="number" 
@@ -823,7 +823,7 @@ export function AddPlotDialog({
                           }}
                         />
                       </FormControl>
-                      <FormMessage className="text-[10px] text-destructive font-medium" />
+                      <FormMessage className="text-xs text-destructive font-medium" />
                     </FormItem>
                   )}
                 />
@@ -834,7 +834,7 @@ export function AddPlotDialog({
                   name="ecl_acquired_area"
                   render={({ field }) => (
                     <FormItem className="space-y-1">
-                      <FormLabel className="text-[11px] uppercase font-semibold text-muted-foreground flex items-center gap-1">
+                      <FormLabel className="text-xs uppercase font-semibold text-muted-foreground flex items-center gap-1">
                         <Building className="w-3 h-3 text-primary" /> ECL Purchased Area (Readonly)
                       </FormLabel>
                       <FormControl>
@@ -849,7 +849,7 @@ export function AddPlotDialog({
                           value={(field.value !== undefined ? Number(field.value) : 0).toFixed(4)}
                         />
                       </FormControl>
-                      <FormMessage className="text-[10px] text-destructive font-medium" />
+                      <FormMessage className="text-xs text-destructive font-medium" />
                     </FormItem>
                   )}
                 />
@@ -868,7 +868,7 @@ export function AddPlotDialog({
                   <span>
                     <strong>ECL Purchased Area:</strong> {eclAcquiredArea.toFixed(4)} ac
                   </span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                  <span className="text-success-soft-foreground dark:text-success-soft-foreground font-bold">
                     <strong>Available to Acquire:</strong> {availableArea.toFixed(4)} ac
                   </span>
                 </AlertDescription>
@@ -936,7 +936,7 @@ export function AddPlotDialog({
                           name={`land_types.${index}.landt_id`}
                           render={({ field }) => (
                             <FormItem className="space-y-0.5">
-                              <FormLabel className="text-[10px] uppercase font-semibold text-muted-foreground">Primary Type *</FormLabel>
+                              <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Primary Type *</FormLabel>
                               <FormControl>
                                 <MasterSelect 
                                   master="landtype"
@@ -949,7 +949,7 @@ export function AddPlotDialog({
                                   placeholder="Select Primary..."
                                 />
                               </FormControl>
-                              <FormMessage className="text-[10px] text-destructive font-medium" />
+                              <FormMessage className="text-xs text-destructive font-medium" />
                             </FormItem>
                           )}
                         />
@@ -962,7 +962,7 @@ export function AddPlotDialog({
                           name={`land_types.${index}.area`}
                           render={({ field }) => (
                             <FormItem className="space-y-0.5">
-                              <FormLabel className="text-[10px] uppercase font-semibold text-muted-foreground">Area (Acres) *</FormLabel>
+                              <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Area (Acres) *</FormLabel>
                               <FormControl>
                                 <Input 
                                   type="number" 
@@ -985,7 +985,7 @@ export function AddPlotDialog({
                                   }}
                                 />
                               </FormControl>
-                              <FormMessage className="text-[10px] text-destructive font-medium" />
+                              <FormMessage className="text-xs text-destructive font-medium" />
                             </FormItem>
                           )}
                         />
@@ -998,7 +998,7 @@ export function AddPlotDialog({
                           name={`land_types.${index}.use_purpose`}
                           render={({ field }) => (
                             <FormItem className="space-y-0.5">
-                              <FormLabel className="text-[10px] uppercase font-semibold text-muted-foreground">Use Purpose</FormLabel>
+                              <FormLabel className="text-xs uppercase font-semibold text-muted-foreground">Use Purpose</FormLabel>
                               <FormControl>
                                 <select
                                   value={field.value || 'EXCAVATION'}
@@ -1053,7 +1053,7 @@ export function AddPlotDialog({
                     Next Step <ChevronRight className="w-4 h-4 ml-1" />
                   </Button>
                 ) : (
-                  <Button type="submit" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" disabled={loading}>
+                  <Button type="submit" size="sm" className="bg-brand hover:bg-brand/90 text-white" disabled={loading}>
                     {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                     {editPlotId ? 'Update Plot' : 'Save Plot & Finish'}
                   </Button>

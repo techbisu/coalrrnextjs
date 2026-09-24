@@ -1,0 +1,3810 @@
+--- package.json ---
+Conflict 1:
+<<<<<<< HEAD
+    "docxtemplater-image-module-free": "^1.1.1",
+=======
+    "dotenv": "^16.6.1",
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+    "jszip": "^3.10.1",
+=======
+    "isomorphic-dompurify": "^3.3.0",
+>>>>>>> biswajit
+
+--- prisma.config.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  // Schema path is auto-discovered; keep this file minimal.
+  // NOTE (Prisma 6.19): the config file does not yet support a `seed` key —
+  // the seed command lives in package.json under "prisma".seed, executed via
+  // scripts/run-seed.cjs (jiti-based TS runner that also loads .env, because
+  // Prisma skips .env auto-loading once this config file exists).
+=======
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+    seed: 'tsx prisma/seed/index.ts',
+  },
+  // Only wire the datasource when DATABASE_URL is present. `env()` throws when
+  // unset, and `prisma generate` (postinstall / CI builds without secrets) must
+  // not require a database connection. Commands that do talk to the database
+  // still fail fast with Prisma's own "datasource url is not set" error.
+  ...(process.env.DATABASE_URL
+    ? { datasource: { url: env('DATABASE_URL') } }
+    : {}),
+>>>>>>> biswajit
+
+--- prisma/schema.prisma ---
+Conflict 1:
+<<<<<<< HEAD
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+=======
+  provider        = "prisma-client"
+  output          = "../src/lib/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+  moduleFormat    = "cjs"
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  url      = env("DATABASE_URL")
+  schemas  = ["acquisition", "audit", "claims", "citizen", "master", "public"]
+=======
+  schemas  = ["acquisition", "audit", "citizen", "claims", "disbursement", "edx", "employment", "master", "paf", "payroll", "possession", "public", "rnr"]
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+  id                          String                      @id @default(uuid())
+  claim_code                  String                      @unique
+  owner_id                    String?                     @db.Uuid
+  citizen_id                  String?                     @db.Uuid
+  acq_mode_id                 BigInt?
+  intake_mode                 String                      @default("PORTAL") @db.VarChar(12)
+  claim_source                String                      @default("CITIZEN") @db.VarChar(10)
+  payee_type                  String                      @default("INDIVIDUAL") @db.VarChar(20)
+  ownership_source            String                      @default("RECORDED_OWNER") @db.VarChar(24)
+  status                      String                      @default("Drafting")
+  submitted_at                DateTime?
+  transparency_window_ends_at DateTime?
+  entry_ts                    DateTime                    @default(now())
+  updt_ts                     DateTime                    @default(now())
+  entry_by                    String
+  updt_by                     String?
+=======
+  id                                   String                                 @id
+  claim_code                           String
+  plot_id                              String
+  citizen_id_hash                      String
+  claimant_name                        String
+  own_share_acres                      Decimal                                @db.Decimal(10, 4)
+  opted_monetary_in_lieu_of_employment Boolean                                @default(false)
+  bank_account_number                  String?
+  bank_ifsc                            String?
+  state                                String                                 @default("Drafting")
+  submitted_at                         DateTime?
+  transparency_window_ends_at          DateTime?
+  meta                                 String?
+  entry_ts                             DateTime                               @default(now())
+  updt_ts                              DateTime
+  entry_by                             String?
+  updt_by                              String?
+  nominee_pool_contribution            employment_nominee_pool_contribution[]
+  compensation_payroll_line            compensation_payroll_line[]
+  nominee_pool_contribution_legacy     nominee_pool_contribution_legacy[]
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+model nominee_pool {
+  id                          String                      @id
+  nominee_aadhaar_hash        String                      @unique
+  nominee_name                String
+  relationship_with_landloser String?
+  father_husband_name         String?
+  date_of_birth               String?
+  present_address             String?
+  permanent_address           String?
+  gender                      String?
+  caste_category              String?
+  reason_for_nomination       String?
+  nominee_aadhaar_epic        String?
+  nominee_pan_no              String?
+  signed_form_a_doc_id        String?
+  educational_qualification   String?
+  pooled_acreage              Decimal                     @default(0.0000) @db.Decimal(10, 4)
+  apply_button_unlocked       Boolean                     @default(false)
+  entry_ts                    DateTime                    @default(now())
+  updt_ts                     DateTime
+  entry_by                    String?
+  updt_by                     String?
+  employment_application      employment_application[]
+  nominee_pool_contribution   nominee_pool_contribution[]
+  nominee_plot_contribution   nominee_plot_contribution[]
+
+  @@schema("public")
+}
+
+model nominee_plot_contribution {
+  id                    String       @id
+  pool_id               String
+  form_i_claim_id       String
+  form_i_claim_plot_id String?
+  plot_number           String?
+  nominated_share_acres Decimal      @default(0.0000) @db.Decimal(10, 4)
+  entry_ts              DateTime     @default(now())
+  updt_ts               DateTime     @default(now())
+  nominee_pool          nominee_pool @relation(fields: [pool_id], references: [id])
+
+  @@schema("public")
+}
+
+model nominee_pool_contribution {
+  id              String       @id
+  pool_id         String
+  form_i_claim_id String
+  share_acres     Decimal      @db.Decimal(10, 4)
+  entry_ts        DateTime     @default(now())
+  updt_ts         DateTime
+  entry_by        String?
+  updt_by         String?
+  form_i_claim    form_i_claim @relation(fields: [form_i_claim_id], references: [id])
+  nominee_pool    nominee_pool @relation(fields: [pool_id], references: [id])
+
+  @@unique([pool_id, form_i_claim_id])
+  @@schema("public")
+}
+
+=======
+>>>>>>> biswajit
+
+--- prisma/seed/form_i_claim.seed.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    { plot_id: plots[0].id, pan: 'ABCDE1234F', name: 'Ramesh Kumar Sahoo', share: '12.5000', optEmp: true, bank: 'SBIN0001234', ifsc: 'SBIN0001234', state: 'Published', submittedDaysAgo: 25 },
+    { plot_id: plots[1].id, pan: 'BCDEA2345G', name: 'Sita Devi Mohanty', share: '8.2500', optEmp: false, bank: 'ICIC0005678', ifsc: 'ICIC0005678', state: 'TransparencyWindow', submittedDaysAgo: 8 },
+    { plot_id: plots[2].id, pan: 'CDEAB3456H', name: 'Bhagirathi Behera', share: '15.7500', optEmp: true, bank: 'PUNB0009012', ifsc: 'PUNB0009012', state: 'TitleScrutiny', submittedDaysAgo: 3 },
+    { plot_id: plots[3].id, pan: 'DEABC4567J', name: 'Anjali Pradhan', share: '6.0000', optEmp: true, bank: 'UBIN0003456', ifsc: 'UBIN0003456', state: 'Drafting', submittedDaysAgo: 0 },
+=======
+    { plot_id: plots[0].schedule_id.toString(), aadhaar: '1234-5678-9012', name: 'Ramesh Kumar Sahoo', share: '12.5000', optEmp: true, bank: 'SBIN0001234', ifsc: 'SBIN0001234', state: 'Published', submittedDaysAgo: 25 },
+    { plot_id: plots[1].schedule_id.toString(), aadhaar: '2345-6789-0123', name: 'Sita Devi Mohanty', share: '8.2500', optEmp: false, bank: 'ICIC0005678', ifsc: 'ICIC0005678', state: 'TransparencyWindow', submittedDaysAgo: 8 },
+    { plot_id: plots[2].schedule_id.toString(), aadhaar: '3456-7890-1234', name: 'Bhagirathi Behera', share: '15.7500', optEmp: true, bank: 'PUNB0009012', ifsc: 'PUNB0009012', state: 'TitleScrutiny', submittedDaysAgo: 3 },
+    { plot_id: plots[3].schedule_id.toString(), aadhaar: '4567-8901-2345', name: 'Anjali Pradhan', share: '6.0000', optEmp: true, bank: 'UBIN0003456', ifsc: 'UBIN0003456', state: 'Drafting', submittedDaysAgo: 0 },
+>>>>>>> biswajit
+
+--- prisma/seed/index.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { seedAppModules } from './app_modules.seed'
+import { seedWorkflowStates } from './workflow_states.seed'
+import { seedWorkflowTransitions } from './workflow_transitions.seed'
+=======
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+    await seedAppModules(db)
+=======
+    await seedMilestoneDefinitions(db)
+>>>>>>> biswajit
+
+--- prisma/seed/proposal_checklist.seed.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  // Canonical module code (src/core/config/module-codes.config.ts).
+  // The app queries checklist rules with module_code = MODULE_CODES.LAND_SCHEDULE;
+  // 'LAND_ACQ_PROPOSAL' is a legacy alias that normalizes to LAND_SCHEDULE.
+  const MODULE = 'LAND_SCHEDULE'
+=======
+  // 1. Ensure app_modules entry for PROJECT exists for referential integrity
+  await db.app_modules.upsert({
+    where: { module_code: MODULE_CODES.PROJECT },
+    update: { name: 'Project Master & GIS', is_active: true },
+    create: {
+      module_code: MODULE_CODES.PROJECT,
+      name: 'Project Master & GIS',
+      description: 'Locked baseline, statutory clearances, GIS boundary',
+      is_active: true,
+      entry_by: 'system',
+      updt_by: 'system',
+    },
+  })
+>>>>>>> biswajit
+
+--- prisma/seed/translations.seed.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  const langs: Record<string, string> = { en: enLang.id, hi: hiLang.id, bn: bnLang.id }
+=======
+  const langs: Record<string, string> = { en: enLang.language_id, hi: hiLang.language_id }
+>>>>>>> biswajit
+
+--- src/app/(dashboard)/profile/ProfileView.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+  KeyRound, Pencil, Loader2, CalendarDays, Globe, Lock, ArrowLeft,
+  CreditCard, Eye, EyeOff
+=======
+  KeyRound, Pencil, Loader2, CalendarDays, Globe, Lock
+>>>>>>> biswajit
+
+--- src/app/(dashboard)/profile/page.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+=======
+import { getTranslations } from 'next-intl/server'
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  const isCitizen = user.roles?.some((r: string) => r.toLowerCase().includes('citizen')) || user.tenant_id === 'public'
+  const numericUserId = parseInt(user.id, 10)
+  const isValidNumericId = !isNaN(numericUserId)
+
+  let profileUserData: {
+    id: string
+    name: string
+    email: string | null
+    mobile: string | null
+    designation: string | null
+    tenant_name: string | null
+    entry_ts: Date
+    isOnline?: boolean
+    pan_number?: string | null
+    pan_masked?: string | null
+    kyc_status?: string | null
+    date_of_birth?: string | null
+  } = {
+    id: user.id.toString(),
+    name: user.name || 'User',
+    email: user.email || null,
+    mobile: user.mobile || null,
+    designation: user.designation || null,
+    tenant_name: user.tenant_id === 'public' ? 'Public Citizen Portal' : null,
+    entry_ts: new Date(),
+    isOnline: true,
+  }
+  let activeScope: any = null
+  let assignedRoles: any[] = []
+  let notificationPrefs: any[] = []
+  let initialOtpEnabled = true
+
+  if (!isCitizen && isValidNumericId) {
+    const fullUser = await db.user.findUnique({
+      where: { id: numericUserId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        mobile: true,
+        designation: true,
+        entry_ts: true,
+        tenant: true,
+        otp_enabled: true,
+      },
+    })
+
+    if (fullUser) {
+      profileUserData = {
+        id: fullUser.id.toString(),
+        name: fullUser.name,
+        email: fullUser.email,
+        mobile: fullUser.mobile,
+        designation: fullUser.designation,
+        tenant_name: fullUser.tenant?.tenantName || null,
+        entry_ts: fullUser.entry_ts ? new Date(fullUser.entry_ts) : new Date(),
+        isOnline: true,
+      }
+      initialOtpEnabled = fullUser.otp_enabled ?? true
+=======
+  const fullUser = await db.user.findUnique({
+    where: { user_id: parseInt(user.id, 10) },
+    select: {
+      user_id: true, name: true, email: true, mobile: true,
+      designation: true,
+      entry_ts: true,
+      tenant: true,
+      otp_enabled: true
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+    const dbRoles = await db.model_has_role.findMany({
+      where: { model_id: user.id.toString(), model_type: 'user' },
+      include: { role: { select: { id: true, name: true, display_name: true } } },
+    })
+    assignedRoles = dbRoles.map((r) => r.role)
+=======
+  const assignedRoles = await db.model_has_role.findMany({
+    where: { model_id: user.id.toString(), model_type: 'user' },
+    include: { role: { select: { role_id: true, name: true, display_name: true } } }
+  })
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+      initialUser={profileUserData}
+      scope={activeScope as any}
+      roles={assignedRoles}
+=======
+      initialUser={{ ...fullUser!, id: fullUser!.user_id.toString(), isOnline: true, tenant_name: fullUser!.tenant?.tenantName || null } as any}
+      scope={activeScope as any}
+      roles={assignedRoles.map(r => ({ ...r.role, id: r.role.role_id }))}
+>>>>>>> biswajit
+
+--- src/app/api/auth/login/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+      if (!body.mobile) return badRequest('Mobile number is required for public portal')
+      const digits = body.mobile.replace(/\D/g, '')
+      if (digits.length !== 10) return badRequest('Mobile must be 10 digits')
+
+      const registered = await findCitizenByMobile(digits)
+      if (!registered) {
+        return badRequest('Mobile number is not registered. Please register your account first.')
+      }
+
+      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+      const userAgent = req.headers.get('user-agent') || undefined
+      const { sessionId, devOtp } = await generateAndSendOTP(
+        null,
+        'citizen-portal',
+        digits,
+        'CITIZEN_LOGIN',
+        { ipAddress, userAgent }
+      )
+=======
+      if (!body.mobile) return badRequest('mobile required for public portal')
+      const user = await db.user.findUnique({ where: { mobile: body.mobile } })
+      if (!user) return badRequest('Mobile number not registered. Please register first.')
+      
+      const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
+      const userAgent = req.headers.get('user-agent') || undefined;
+      const { sessionId, devOtp } = await generateAndSendOTP(user.user_id, 'auth', user.mobile || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
+>>>>>>> biswajit
+
+--- src/app/api/auth/register/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    const body = await readJson<{
+      pan_number?: string
+      dob?: string
+      name?: string
+      father_husband_name?: string
+      gender?: string
+      mobile?: string
+      otp?: string
+      sessionId?: string
+      consent_text?: string
+    }>(req)
+
+    if (!body?.mobile || !body.name) {
+      return badRequest('Mobile and Name are required')
+    }
+
+    const mobileDigits = body.mobile.replace(/\D/g, '')
+    if (mobileDigits.length !== 10) {
+      return badRequest('Mobile must be 10 digits')
+    }
+
+    const pan = body.pan_number?.trim().toUpperCase()
+    if (!pan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan)) {
+      return badRequest('Valid 10-digit PAN format (e.g. ABCDE1234F) is required')
+    }
+
+    const pan_hash = IdentityCryptoService.hashPAN(pan)!
+
+    // Check if PAN already registered and active in citizen.account
+    const existingCitizen = await db.citizen_account.findUnique({ where: { pan_hash } })
+    if (existingCitizen && existingCitizen.status === 'ACTIVE' && existingCitizen.kyc_status === 'VERIFIED') {
+      // If already active, create session directly
+      await createCitizenSession(existingCitizen.id)
+      return ok({
+        user: {
+          id: existingCitizen.id,
+          name: existingCitizen.full_name,
+          tenant_id: 'public',
+          roles: ['citizen'],
+        },
+        message: 'Account already registered. Logging you in.',
+      })
+    }
+
+    // 1. Create or bind citizen.account and record DPDP consent in citizen schema
+    const binding = await bindCitizenAccount({
+      panNumber: pan,
+      verifiedMobile: mobileDigits,
+      fullName: body.name.trim(),
+      fatherHusbandName: body.father_husband_name?.trim() || undefined,
+      gender: body.gender?.trim() || undefined,
+      dateOfBirth: body.dob?.trim() || undefined,
+      consentText: body.consent_text || 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
+    })
+
+    if (!binding.account) {
+      return badRequest(binding.error || 'Failed to register Citizen account')
+    }
+
+    // 2. Open dedicated citizen realm session (stored in citizen.session + coalrr_citizen_session cookie)
+    await createCitizenSession(binding.account.id)
+
+    return ok(
+      {
+        user: {
+          id: binding.account.id,
+          name: binding.account.full_name,
+          tenant_id: 'public',
+          roles: ['citizen'],
+        },
+        message: 'Registration successful. Welcome to COALRR Citizen Portal.',
+      },
+      { status: 201 }
+    )
+=======
+    const body = await readJson<{ aadhaarNumber?: string; name?: string; mobile?: string; plot_id?: string; otp?: string }>(req)
+    if (!body?.aadhaarNumber || !body.name || !body.mobile) return badRequest('aadhaarNumber, name, mobile required')
+    const cleaned = body.aadhaarNumber.replace(/\D/g, '')
+    if (cleaned.length !== 12) return badRequest('Aadhaar must be 12 digits')
+    if (!/^\d{10}$/.test(body.mobile)) return badRequest('Mobile must be 10 digits')
+    if (!body.otp || !/^\d{6}$/.test(body.otp)) return badRequest('Valid 6-digit OTP required')
+    const aadhaar_hash = createHash('sha256').update(body.aadhaarNumber).digest('hex').slice(0, 16)
+    const existing = await db.user.findUnique({ where: { aadhaar_hash } })
+    if (existing) return badRequest('Aadhaar already registered. Please login instead.')
+    const existingMobile = await db.user.findUnique({ where: { mobile: body.mobile } })
+    if (existingMobile) return badRequest('Mobile number already registered.')
+    const user = await db.user.create({
+      data: { tenant_id: 'public', name: body.name, mobile: body.mobile, aadhaar_hash, verified_at: new Date(), updt_ts: new Date() },
+    })
+    
+    // Assign citizen role
+    const role = await db.role.findFirst({ where: { name: 'citizen' } });
+    if (role) {
+      await db.model_has_role.create({
+        data: {
+          role_id: role.role_id,
+          model_type: 'user',
+          model_id: user.user_id.toString(),
+          updt_ts: new Date()
+        }
+      });
+    }
+
+    const authUser = await createSession(user.user_id.toString())
+    return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, mobile: authUser.mobile }, message: 'Registration successful.' }, { status: 201 })
+>>>>>>> biswajit
+
+--- src/app/api/auth/verify-otp/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    // 1. Employee ECL Login (user_id is present)
+    if (verification.session.user_id) {
+      const user = await db.user.findUnique({ where: { id: verification.session.user_id } })
+      if (!user) return badRequest('User not found')
+
+      const authUser = await createSession(user.id.toString())
+=======
+    // OTP is valid! Log the user in.
+    const user = await db.user.findUnique({ where: { user_id: verification.session.user_id } })
+    if (!user) return badRequest('User not found')
+
+    const authUser = await createSession(user.user_id.toString())
+>>>>>>> biswajit
+
+--- src/app/api/claims/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { db } from '@/lib/db'
+
+=======
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+    const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
+    if ('error' in auth) return auth.error
+    const user = auth.user
+
+    const result = await getClaimsUseCase.execute()
+=======
+    // A6: announced behavior change — scoped users now see only their org's
+    // claims; HQ (and scope-less) users are unchanged.
+    const result = await getClaimsUseCase.execute({ scope: auth.user.scope })
+>>>>>>> biswajit
+
+--- src/app/api/document-engine/generate/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    // 1. Reset instance status to GENERATING to allow regeneration
+    await db.document_instance.update({
+      where: { id: instanceId },
+      data: { status: 'GENERATING' }
+    })
+
+    // 2. Execute document generation synchronously for instant workspace update
+    const genResult = await generateDocumentUseCase.execute({ instanceId })
+
+    if (genResult.isFailure) {
+      await db.document_instance.update({
+        where: { id: instanceId },
+        data: { status: 'FAILED' }
+=======
+    // 1. Atomic claim & duplicate click protection
+    // Try to transition status to QUEUED only if not already QUEUED or GENERATING
+    const claimResult = await db.document_instance.updateMany({
+      where: {
+        document_instance_id: instanceId,
+        status: { notIn: ['QUEUED', 'GENERATING'] }
+      },
+      data: { status: 'QUEUED' }
+    })
+
+    if (claimResult.count === 0) {
+      // Instance was already claimed or does not exist
+      const existing = await db.document_instance.findUnique({ where: { document_instance_id: instanceId } })
+      if (!existing) {
+        return badRequest('Document instance not found')
+      }
+      if (['QUEUED', 'GENERATING'].includes(existing.status)) {
+        return ok({
+          success: true,
+          instanceId,
+          status: existing.status,
+          message: 'Document generation is already in progress'
+        })
+      }
+    }
+
+    // 2. Dispatch background generation job via JobDispatcherService
+    try {
+      await jobDispatcher.dispatch('generateDocument', { instanceId })
+    } catch (dispatchErr: any) {
+      console.error(`[POST /api/document-engine/generate] Dispatch failed for ${instanceId}:`, dispatchErr)
+      // Rollback ONLY if still QUEUED (do not overwrite if worker already moved to GENERATING)
+      await db.document_instance.updateMany({
+        where: {
+          document_instance_id: instanceId,
+          status: 'QUEUED',
+        },
+        data: {
+          status: 'DRAFT',
+        },
+>>>>>>> biswajit
+
+--- src/app/api/document-engine/save-form/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+      await (db as any).document_instance.update({
+        where: { id: instanceId },
+=======
+      await db.document_instance.update({
+        where: { document_instance_id: instanceId },
+>>>>>>> biswajit
+
+--- src/app/api/document-engine/workspace/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  const result = await startDocumentWorkspaceUseCase.execute({
+    templateCode,
+    applicationId,
+    extraData: extraData || {},
+    userId: user?.id || 'system',
+=======
+  // 1. Fetch document template
+  const template = await db.document_template.findFirst({
+    where: {
+      template_code: {
+        in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],
+      },
+    },
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  const instance = result.value;
+
+  // Fetch the template fields from document_template_field table
+  let fields = await db.document_template_field.findMany({
+    where: { template_code: templateCode, is_active: true },
+=======
+  // 2. Fetch or initialize document instance
+  const effectiveAppId = applicationId || scheduleId || 'default-draft-app';
+  let instance = await db.document_instance.findFirst({
+    where: {
+      template_code: template.template_code,
+      application_id: effectiveAppId,
+      context_id: contextId || null
+    },
+  });
+
+  if (!instance) {
+    // Auto-create instance if not existing
+    instance = await db.document_instance.create({
+      data: {
+        document_instance_id: randomUUID(),
+        template_code: template.template_code,
+        application_id: effectiveAppId,
+        status: 'DRAFT',
+        form_data: {},
+        signature_data_json: [],
+        review_data_json: [],
+        final_fields_json: {},
+        context_id: contextId || null,
+        context_type: contextId ? 'proposal' : null,
+        entry_ts: new Date(),
+        updt_ts: new Date(),
+      },
+    });
+  }
+
+  // 3. Fetch template fields
+  const fields = await db.document_template_field.findMany({
+    where: { template_code: template.template_code, is_active: true },
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+      where: { is_active: true },
+=======
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+=======
+    }).catch(() => []),
+    db.area.findMany({
+>>>>>>> biswajit
+
+Conflict 5:
+<<<<<<< HEAD
+  // Fetch signature rules for template via Prisma ORM (auto-resolved)
+  let sigRules = await db.document_template_signature.findMany({
+    where: { template_code: templateCode },
+=======
+  // 4. Fetch & Deduplicate signature rules for template
+  const rawSigRules = await db.document_template_signature.findMany({
+    where: {
+      template_code: {
+        in: [template.template_code, templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],
+      },
+      is_required: true,
+    },
+>>>>>>> biswajit
+
+Conflict 6:
+<<<<<<< HEAD
+      id: instance.id,
+      generated_docx_path: activeGeneratedFileId,
+      form_data: instance.form_data ?? {},
+      signature_data: instance.signature_data_json ?? [],
+      review_data: (instance as any).review_data_json ?? [],
+      final_fields: instance.final_fields_json ?? {},
+      status: instance.status,
+=======
+      id: instance.document_instance_id,
+      template_code: instance.template_code,
+      application_id: instance.application_id,
+      generated_docx_path: instance.generated_docx_path || null,
+      form_data: instance.form_data || {},
+      signature_data_json: instance.signature_data_json || [],
+      signature_data: instance.signature_data_json || [],
+      review_data: instance.review_data_json || [],
+>>>>>>> biswajit
+
+--- src/app/api/employment/apply/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    let project_id = ''
+    for (const contrib of pool.nominee_pool_contribution) {
+      const plot_no = contrib.form_i_claim.form_i_claim_plot[0]?.plot_no || contrib.form_i_claim.form_i_claim_plot[0]?.plot_schedule_id || ''
+      const schedules = await db.plot_schedule.findMany({
+        where: { plot_no: plot_no },
+        include: { acq_proposal: true }
+      })
+      if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
+        project_id = schedules[0].acq_proposal.proj_cd
+        break
+=======
+    let project_id = pool.proj_cd || ''
+    if (!project_id) {
+      for (const contrib of pool.nominee_pool_contribution) {
+        const plot_no = contrib.form_i_claim?.plot_id
+        if (plot_no) {
+          const schedules = await db.plot_schedule.findMany({
+            where: { plot_no: plot_no },
+            include: { acq_proposal: true }
+          })
+          if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
+            project_id = schedules[0].acq_proposal.proj_cd
+            break
+          }
+        }
+>>>>>>> biswajit
+
+--- src/app/api/employment/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+              include: {
+                form_i_claim: {
+                  include: {
+                    citizen: { select: { full_name: true } },
+                    form_i_claim_plot: true,
+                  },
+                },
+              },
+=======
+              include: { form_i_claim: true },
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+        apply_button_unlocked: a.nominee_pool.apply_button_unlocked,
+        exception_flags: a.exception_flags,
+        contributionCount: a.nominee_pool.nominee_pool_contribution.length,
+        contributions: a.nominee_pool.nominee_pool_contribution.map((c) => {
+          return {
+            share_acres: dec(c.share_acres),
+            claimant_name: (c.form_i_claim as any)?.citizen?.full_name || (c.form_i_claim as any)?.claimant_name || '',
+            plot_number: c.form_i_claim?.form_i_claim_plot[0]?.plot_no || c.form_i_claim?.form_i_claim_plot[0]?.plot_schedule_id || 'N/A',
+          }
+        }),
+=======
+        apply_button_unlocked: a.nominee_pool?.apply_button_unlocked ?? false,
+        exception_flags: a.screening_data ? JSON.stringify(a.screening_data) : null,
+        contributionCount: contributions.length,
+        contributions: contributions.map((c) => ({
+          share_acres: dec(c.share_acres),
+          claimant_name: c.form_i_claim?.claimant_name || 'Family Member',
+          plot_number: c.form_i_claim?.plot_id || 'Plot',
+        })),
+        entry_ts: String(a.entry_ts),
+        updt_ts: a.updt_ts ? String(a.updt_ts) : null,
+>>>>>>> biswajit
+
+--- src/app/api/files/[fileId]/download/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    let userRoles: string[] = [];
+    let userTenantId: string | null = null;
+=======
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+      userRoles = user.roles || [];
+      userTenantId = user.tenant_id;
+=======
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+        userPermissions.includes('claim.view') ||
+        userPermissions.includes('claim.create') ||
+        userPermissions.includes('*') ||
+        userTenantId === 'public' ||
+        userRoles.some((r: string) => {
+          const rl = r.toLowerCase();
+          return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('citizen');
+        });
+=======
+        isPrivileged({ permissions: userPermissions });
+>>>>>>> biswajit
+
+--- src/app/api/plots/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { ok, serverError } from "../_lib";
+import type { NextRequest } from "next/server";
+import { getPlotsUseCase } from "@/infrastructure/di/Container";
+import { getCurrentUser } from "@/lib/auth";
+=======
+import { ok, serverError, unauthorized } from '../_lib'
+import type { NextRequest } from 'next/server'
+import { getPlotsUseCase } from '@/infrastructure/di/Container'
+import { getCurrentUser } from '@/lib/auth'
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+      return serverError("Unauthorized", "UNAUTHORIZED");
+=======
+      return unauthorized()
+>>>>>>> biswajit
+
+--- src/app/api/profile/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { ok, badRequest, serverError, readJson } from "@/app/api/_lib";
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { z } from "zod";
+import bcrypt from "bcrypt";
+import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
+=======
+import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
+import { getCurrentUser } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { z } from 'zod'
+import bcrypt from 'bcrypt'
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  const user = await getCurrentUser();
+  if (!user) return ok({ error: "Unauthorized" });
+
+  const isCitizen =
+    user.roles?.some((r: string) => r.toLowerCase().includes("citizen")) ||
+    user.tenant_id === "public";
+  const numericUserId = parseInt(user.id, 10);
+  const isValidNumericId = !isNaN(numericUserId);
+
+  try {
+    if (!isCitizen && isValidNumericId) {
+      const fullUser = await db.user.findUnique({
+        where: { id: numericUserId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          designation: true,
+          tenant_id: true,
+          entry_ts: true,
+        },
+      });
+=======
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+
+  try {
+    const fullUser = await db.user.findUnique({
+      where: { user_id: parseInt(user.id, 10) },
+      select: {
+        user_id: true, name: true, email: true, mobile: true,
+        designation: true, tenant_id: true,
+        entry_ts: true,
+      }
+    })
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+      // Load assigned roles
+      const assignedRoles = await db.model_has_role.findMany({
+        where: { model_id: user.id.toString(), model_type: "user" },
+        include: {
+          role: { select: { id: true, name: true, display_name: true } },
+        },
+      });
+=======
+    // Load assigned roles
+    const assignedRoles = await db.model_has_role.findMany({
+      where: { model_id: user.id.toString(), model_type: 'user' },
+      include: { role: { select: { role_id: true, name: true, display_name: true } } }
+    })
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+    if (!isCitizen && isValidNumericId) {
+      const updated = await db.user.update({
+        where: { id: numericUserId },
+        data: {
+          name: result.data.name,
+          designation: result.data.designation || null,
+          mobile: result.data.mobile || null,
+          email: result.data.email || null,
+          updt_ts: new Date(),
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          designation: true,
+        },
+      });
+=======
+    const updated = await db.user.update({
+      where: { user_id: parseInt(user.id, 10) },
+      data: {
+        name: result.data.name,
+        designation: result.data.designation || null,
+        mobile: result.data.mobile || null,
+        email: result.data.email || null,
+        updt_ts: new Date(),
+      },
+      select: { user_id: true, name: true, email: true, mobile: true, designation: true }
+    })
+>>>>>>> biswajit
+
+Conflict 5:
+<<<<<<< HEAD
+    const dbUser = await db.user.findUnique({
+      where: { id: numericUserId },
+      select: { password_hash: true },
+    });
+    if (!dbUser || !dbUser.password_hash)
+      return badRequest("User not found or password not set");
+=======
+    const dbUser = await db.user.findUnique({ where: { user_id: parseInt(user.id, 10) }, select: { password_hash: true } })
+    if (!dbUser || !dbUser.password_hash) return badRequest('User not found or password not set')
+>>>>>>> biswajit
+
+Conflict 6:
+<<<<<<< HEAD
+      where: { id: numericUserId },
+      data: { password_hash: newPasswordHash, updt_ts: new Date() },
+    });
+=======
+      where: { user_id: parseInt(user.id, 10) },
+      data: { password_hash: newPasswordHash, updt_ts: new Date() }
+    })
+>>>>>>> biswajit
+
+--- src/app/api/schedules/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+      adjacent_collieries: data.adjacent_colliery ? (Array.isArray(data.adjacent_colliery) ? data.adjacent_colliery : [data.adjacent_colliery]) : undefined,
+=======
+      colliery_code: data.mine_cd || (data as any).colliery_code,
+      adjacent_collieries: Array.isArray(data.adjacent_collieries)
+        ? data.adjacent_collieries
+        : data.adjacent_colliery
+        ? [data.adjacent_colliery]
+        : undefined,
+>>>>>>> biswajit
+
+--- src/app/api/workflow/transition/route.ts ---
+Conflict 1:
+<<<<<<< HEAD
+
+      if (!transitionResult.ok) {
+        return badRequest(transitionResult.reason || 'Workflow transition blocked by rules/guards');
+      }
+
+      newStateStr = transitionResult.newState!;
+
+      // 4. Update domain entity if land acquisition module
+      if (
+        normalizeModuleCode(moduleCode) === MODULE_CODES.LAND_SCHEDULE ||
+        entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+      ) {
+        const proposal = await acqProposalRepository.findById(entityId);
+        if (proposal) {
+          if (parsed.data.target_mines || area_cd) {
+            proposal.update({
+              adjacentCollieries: parsed.data.target_mines,
+              areaOffice: area_cd,
+            });
+          }
+          const newProposalState = ProposalState.fromString(newStateStr);
+          proposal.transitionTo(newProposalState, String(authUser.id), comments);
+          await acqProposalRepository.save(proposal);
+
+          // Drain and publish Domain Events (CRITICAL FIX FOR STATE REACTIVITY)
+          const domainEvents = proposal.clearDomainEvents();
+          for (const event of domainEvents) {
+            const eventPayload = typeof (event as any).toPayload === 'function' 
+              ? (event as any).toPayload() 
+              : (event as any).payload || (event as any).data || {};
+            const proposalIdStr = typeof (proposal.id as any)?.value === 'string' 
+              ? (proposal.id as any).value 
+              : String(proposal.id);
+
+            await EventBus.publish({
+              event_name: event.event_type,
+              module: 'land-acquisition',
+              user_id: String(authUser.id),
+              data: {
+                ...eventPayload,
+                proposal_id: proposalIdStr
+              }
+            });
+          }
+        }
+      }
+=======
+>>>>>>> biswajit
+
+--- src/application/use-cases/land-acquisition/claims/GetClaimsUseCase.ts ---
+Conflict 1:
+<<<<<<< HEAD
+      const claims = await this.claimRepository.findAll()
+      const landLosers = await db.land_owner.findMany()
+      const landLoserMap = new Map(landLosers.map((l: any) => [l.pan_hash, l]))
+      const plots = await db.plot_schedule.findMany({
+        include: { mouza: true },
+      })
+      const proposals = await db.acq_proposal.findMany({
+        select: {
+          proposal_id: true,
+          proposal_no: true,
+          proj_cd: true,
+          project: true,
+        },
+      })
+      const proposalMap = new Map(proposals.map((pr: any) => [String(pr.proposal_id), pr]))
+      const plotMap = new Map(plots.map((p) => [String(p.schedule_id), p]))
+
+=======
+      // Org-scope filtering happens INSIDE the query (A3) — no N+1 post-filter.
+      const where = ScopeEnforcement.scopedWhere(
+        ctx?.scope ?? null,
+        'plot.mouza.area_cd',
+        'plot.mouza.mine_cd'
+      )
+      const claims = await this.claimRepository.findAll(where)
+>>>>>>> biswajit
+
+--- src/core/authorization/middleware/authorize.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  // Super admin override or public tenant citizen override
+  if (
+    user.tenant_id === 'public' ||
+    user.permissions?.includes('*') ||
+    user.roles?.some(r => {
+      const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
+      return rl.includes('admin') || rl.includes('super') || rl.includes('citizen')
+    })
+  ) {
+=======
+  // Privilege override = holding the wildcard permission (exact — never a
+  // role-name heuristic; see docs/authorization.md).
+  if (isPrivileged(user)) {
+>>>>>>> biswajit
+
+--- src/infrastructure/di/modules/land.di.ts ---
+Conflict 1:
+<<<<<<< HEAD
+export const getClaimsUseCase = new GetClaimsUseCase(new PrismaClaimRepository())
+export const submitClaimUseCase = new SubmitClaimUseCase(new PrismaClaimRepository(), new PrismaPlotRepository())
+export const updateDraftClaimUseCase = new UpdateDraftClaimUseCase(new PrismaClaimRepository())
+export const issuePossessionNoticeUseCase = new IssuePossessionNoticeUseCase()
+export const getPlotsUseCase = new GetPlotsUseCase(new PrismaPlotRepository())
+=======
+export const getClaimsUseCase = globalForLandDI.getClaimsUseCase ?? new GetClaimsUseCase(claimRepository)
+export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
+export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
+export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
+export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
+
+// Register the Land Acquisition prerequisite plugin once at startup.
+// This is the ONLY place where module-specific prerequisite logic is connected to the core.
+if (!globalForLandDI.plotPrerequisiteRegistered) {
+  entityPrerequisiteRegistry.register(new PlotSchedulePrerequisitePlugin(plotRepository))
+  globalForLandDI.plotPrerequisiteRegistered = true
+}
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForLandDI.getClaimsUseCase = getClaimsUseCase
+  globalForLandDI.submitClaimUseCase = submitClaimUseCase
+  globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
+  globalForLandDI.getPlotsUseCase = getPlotsUseCase
+  globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
+}
+>>>>>>> biswajit
+
+--- src/infrastructure/persistence/repositories/PrismaClaimRepository.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { UserScopeService } from "@/core/authorization/services/UserScopeService";
+import { fromGenderCode, toGenderCode } from "@/shared/utils/gender.utils";
+import { db } from "@/lib/db";
+import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRepository";
+import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
+import { randomUUID } from "crypto";
+
+/**
+ * Identity model (M33 cut-over, DB is authoritative):
+ *   claims.form_i_claim.owner_id   → master.land_owner.owner_id  (the KYC profile;
+ *                                    its pan_hash IS the canonical identity hash)
+ *   claims.form_i_claim.citizen_id → citizen.account.id          (the login identity)
+ * The old `citizen_id_hash` column no longer exists. Every claim read projects a
+ * VIRTUAL `citizen_id_hash` (= owner.pan_hash) so downstream consumers keep their
+ * hash-keyed maps working without change.
+ */
+
+type ClaimWithOwner = { owner?: { pan_hash?: string | null } | null; citizen?: { id?: string | null; pan_hash?: string | null; pan_number_enc?: string | null; mobile_number_enc?: string | null } | null };
+
+function withVirtualHash<T extends ClaimWithOwner>(claim: T): T & { citizen_id_hash: string | null } {
+  return {
+    ...claim,
+    citizen_id_hash: claim.owner?.pan_hash || (claim as any).citizen?.pan_hash || null,
+  };
+}
+
+const CLAIM_INCLUDE = {
+  owner: true,
+  citizen: true,
+  form_i_claim_plot: true,
+} as const;
+
+export class PrismaClaimRepository implements IClaimRepository {
+  async findAll(): Promise<any[]> {
+    const claims = await db.form_i_claim.findMany({
+      include: {
+        ...CLAIM_INCLUDE,
+        nominee_pool_contribution: true,
+      },
+      orderBy: { entry_ts: "desc" },
+    });
+
+    // owner.pan_hash is already included via CLAIM_INCLUDE — no separate map needed,
+    // but keep a full-profile map for the demographic projection below.
+    const losers = await db.land_owner.findMany();
+    const loserMap = new Map(losers.map((l: any) => [l.pan_hash, l]));
+
+    const attachments = await db.file_attachment.findMany({
+      where: { entity_type: "form_i_claim" },
+    });
+
+    const signedAttachmentMap = new Map<string, string>();
+    const disputeAttachmentMap = new Map<string, string>();
+    for (const a of attachments) {
+      if (a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")) {
+        signedAttachmentMap.set(a.entity_id, a.file_id);
+      }
+      if (a.module && (a.module === "DISPUTE_LEGAL_DOC" || a.module.toUpperCase().includes("DISPUTE"))) {
+        disputeAttachmentMap.set(a.entity_id, a.file_id);
+      }
+    }
+
+    return claims.map((raw) => {
+      const c = withVirtualHash(raw) as any;
+      const loser: any = loserMap.get(c.citizen_id_hash);
+      const panNo =
+        IdentityCryptoService.decrypt((raw as any).citizen?.pan_number_enc) ||
+        (raw as any).citizen?.pan_hash ||
+        (raw as any).owner?.pan_hash ||
+        null;
+      const epicNo =
+        IdentityCryptoService.decrypt(c.epic_no_enc) ||
+        IdentityCryptoService.decrypt(loser?.epic_no_enc) ||
+        null;
+      const mobileNo =
+        IdentityCryptoService.decrypt((raw as any).citizen?.mobile_number_enc) ||
+        null;
+
+      return {
+        ...c,
+        owner: undefined,
+        citizen: undefined,
+        full_name: (raw as any).citizen?.full_name || null,
+        claimant_name: (raw as any).citizen?.full_name || null,
+        father_husband_name: (raw as any).citizen?.father_husband_name || null,
+        present_address: c.present_address || loser?.present_address || null,
+        permanent_address: c.permanent_address || loser?.permanent_address || c.present_address || null,
+        occupation: c.occupation || loser?.occupation || null,
+        gender: fromGenderCode((raw as any).citizen?.gender || null),
+        nationality: c.nationality || loser?.nationality || "Indian",
+        religion: c.religion || loser?.religion || null,
+        caste_category: c.caste_category || loser?.caste_category || null,
+        primary_mobile_no: mobileNo,
+        pan_number: panNo,
+        epic_no: epicNo,
+        status: c.status || (c as any).state || "Drafting",
+        state: c.status || (c as any).state || "Drafting",
+        date_of_birth: (raw as any).citizen?.date_of_birth || null,
+        bank_name: c.bank_name || null,
+        bank_branch: c.bank_branch || null,
+        bank_account_number: c.bank_account_number || null,
+        bank_ifsc: c.bank_ifsc || null,
+        state_lgd: c.state_lgd || loser?.state_lgd || null,
+        district_lgd: c.district_lgd || loser?.district_lgd || null,
+        block_lgd: c.block_lgd || loser?.block_lgd || null,
+        village_lgd: c.village_lgd || loser?.village_lgd || null,
+        pincode: c.pincode || loser?.pincode || null,
+        signed_form_i_doc_id:
+          signedAttachmentMap.get(c.id) || c.signed_form_i_doc_id || null,
+        dispute_doc_id:
+          disputeAttachmentMap.get(c.id) || c.dispute_doc_id || null,
+        dispute_doc_type: c.dispute_doc_type || null,
+        form_i_claim_plot: (c.form_i_claim_plot || []).map((p: any) => ({
+          ...p,
+          opted_monetary_in_lieu: Boolean(p.opted_monetary_in_lieu),
+          opted_monetary_in_lieu_of_employment: Boolean(p.opted_monetary_in_lieu),
+        })),
+        plots: (c.form_i_claim_plot || []).map((p: any) => ({
+          ...p,
+          opted_monetary_in_lieu: Boolean(p.opted_monetary_in_lieu),
+          opted_monetary_in_lieu_of_employment: Boolean(p.opted_monetary_in_lieu),
+        })),
+        opted_monetary_in_lieu_of_employment: (c.form_i_claim_plot || []).some((p: any) => Boolean(p.opted_monetary_in_lieu)),
+      };
+    });
+=======
+import { db } from '@/lib/db'
+import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
+
+export class PrismaClaimRepository implements IClaimRepository {
+  async findAll(where?: Record<string, unknown>): Promise<any[]> {
+    return db.form_i_claim.findMany({
+      where,
+      include: { nominee_pool_contribution: true },
+      orderBy: { entry_ts: 'desc' },
+    })
+>>>>>>> biswajit
+
+--- src/infrastructure/persistence/repositories/PrismaDashboardRepository.ts ---
+Conflict 1:
+<<<<<<< HEAD
+      db.form_d_ledger_entry.findMany({ orderBy: { paid_at: 'desc' } }),
+      db.nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
+      db.employment_application.findMany(),
+      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }), // claims.grievance
+=======
+      db.form_d_ledger.findMany({ orderBy: { paid_at: 'desc' } }),
+      db.employment_nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
+      db.application.findMany(),
+      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }),
+>>>>>>> biswajit
+
+--- src/lib/auth.ts ---
+Conflict 1:
+<<<<<<< HEAD
+import { CITIZEN_SESSION_COOKIE, destroyCitizenSession } from '@/lib/citizen-auth'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+=======
+import { securityConfig } from '@/core/config/security.config'
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+
+  // 1. Check employee session
+  if (token) {
+    const session = await db.auth_session.findUnique({
+      where: { token },
+      include: { user: true },
+    })
+    if (session && session.expires_at >= new Date()) {
+      const u = session.user
+
+      // Load full RBAC profile
+      const roles = await authService.getUserRoles(u.id.toString())
+      const permissions = await authService.getUserPermissions(u.id.toString())
+
+      // Load Org Scope
+      const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(u.id.toString())
+      const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+
+      return {
+        id: u.id.toString(),
+        tenant_id: u.tenant_id,
+        roles,
+        permissions,
+        email: u.email,
+        mobile: u.mobile,
+        name: u.name,
+        aadhaar_hash: u.aadhaar_hash,
+        designation: u.designation,
+        scope,
+      }
+    }
+=======
+  if (!token) return null
+
+  const session = await db.auth_session.findUnique({
+    where: { token },
+    include: { user: true },
+  })
+
+  // 1. Hard expiry check (absolute TTL)
+  if (!session || session.expires_at < new Date()) return null
+
+  // 2. Inactivity timeout check (sliding window)
+  const isEnterprise = !!session.user.tenant_id
+  const timeoutMs = getInactivityTimeoutMs(isEnterprise)
+  const idleMs = Date.now() - session.last_activity_at.getTime()
+  if (idleMs > timeoutMs) {
+    // Session timed out due to inactivity — destroy and log
+    await db.auth_session.deleteMany({ where: { token } }).catch(() => {})
+    ;(await cookies()).delete(SESSION_COOKIE)
+
+    // Audit the forced logout — fire-and-forget
+    const ipAddress = await getRealIp().catch(() => undefined)
+    Audit.logCustomAction({
+      activity: 'Session expired (inactivity timeout)',
+      userId: session.user_id.toString(),
+      ipAddress: ipAddress ?? undefined,
+    }).catch(() => {})
+
+    return null
+  }
+
+  // 3. Debounced activity touch — updates last_activity_at in the background
+  touchActivityAsync(session.auth_session_id, session.last_activity_at)
+
+  const u = session.user
+
+  // Load full RBAC profile
+  const userId = u.user_id.toString()
+  const roles = await authService.getUserRoles(userId)
+  const permissions = await authService.getUserPermissions(userId)
+
+  // Load Org Scope
+  const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId)
+  const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+
+  return {
+    id: userId, tenant_id: u.tenant_id,
+    roles, permissions,
+    email: u.email, mobile: u.mobile, name: u.name,
+    designation: u.designation,
+    scope
+>>>>>>> biswajit
+
+--- src/lib/constants/navigation.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  | 'project-master'   // M1
+  | 'acquisition'      // M2
+  | 'form-i-wizard'    // M3
+  | 'nomination-claim-form-d' // M3 Nomination Form D
+  | 'payroll-builder'  // M4
+  | 'paf-census'       // M6
+  | 'rnr-asset'        // M7
+  | 'payment-ledger'   // M8
+  | 'nomination'       // M9
+  | 'employment'       // M10
+=======
+  | 'project-master'   // M01
+  | 'acquisition'      // M02
+  | 'form-i-wizard'    // M03
+  | 'payroll-builder'  // M04
+  | 'possession'       // M05
+  | 'paf-census'       // M06
+  | 'rnr-asset'        // M07
+  | 'disbursement'     // M08 Workspace
+  | 'payment-ledger'   // M08 Ledger
+  | 'nomination'       // M09
+  | 'employment'       // M10 (ECL)
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  { key: 'dashboard',       label: 'Dashboard',            module: 'Overview', icon: 'LayoutDashboard', description: 'Cross-module KPIs, SLA countdowns, and pending approvals', portals: ['ecl'], requiredPermission: 'dashboard.view' },
+  { key: 'project-master',  label: 'Project Master & GIS', module: 'M1',       icon: 'Map',              description: 'Locked baseline, statutory clearances, GIS boundary', portals: ['ecl'], requiredPermission: 'project.view' },
+  { key: 'acquisition',     label: 'Land Acquisition',     module: 'M2',       icon: 'ClipboardList',   description: 'Plot acquisition proposals, CL-1 checklists, area/HQ vetting', portals: ['ecl'], requiredPermission: 'acquisition.view' },
+  { key: 'form-i-wizard',   label: 'Form-I Claim Wizard',  module: 'M3',       icon: 'FileText',         description: 'Public portal multi-step claim submission (21-day timer)', portals: ['public', 'ecl'], requiredPermission: 'claim.view' },
+  { key: 'nomination-claim-form-d', label: 'Nomination Form D', module: 'M3',   icon: 'UserCheck',        description: 'Nomination for plots with peaceful possession (excluding one-time monetary compensation)', portals: ['public'], requiredPermission: 'claim.view' },
+  { key: 'payroll-builder', label: 'Compensation Payroll', module: 'M4',       icon: 'Calculator',       description: 'Live Math Engine preview, batch award calculation', portals: ['ecl'], requiredPermission: 'payroll.view' },
+  { key: 'paf-census',      label: 'PAF Census Register',  module: 'M6',       icon: 'Users',            description: 'Project Affected Families census, photo ID cards, satellite freeze', portals: ['ecl'], requiredPermission: 'census.view' },
+  { key: 'rnr-asset',       label: 'R&R Asset Proposal',   module: 'M7',       icon: 'Home',             description: 'Homestead, shifting, cattle shed, subsistence grant payrolls', portals: ['ecl'], requiredPermission: 'rnr.view' },
+  { key: 'payment-ledger',  label: 'Form-D Payment Ledger',module: 'M8',       icon: 'Lock',             description: 'Immutable hash-chained payment register', portals: ['ecl'], requiredPermission: 'ledger.view' },
+  { key: 'nomination',      label: 'Nominee Package Deal', module: 'M9',       icon: 'UserPlus',         description: 'Form-A nomination, nominee pooling toward 2.00-acre threshold', portals: ['public', 'ecl'], requiredPermission: 'nomination.view' },
+  { key: 'employment',      label: 'Employment Verification', module: 'M10',   icon: 'Users',            description: '2.00-acre nominee pooling gate, Form-IX/X quota, CL-4 checklist', portals: ['ecl'], requiredPermission: 'employment.view' },
+  { key: 'employment-wizard', label: 'Employment Application', module: 'M10',  icon: 'Briefcase',        description: 'Form-V/VI bio-data wizard, document upload, status tracker', portals: ['public'], requiredPermission: 'employment.view' },
+  { key: 'workflow-inbox',  label: 'Workflow Inbox',       module: 'Cross',    icon: 'Inbox',            description: 'Pending approvals across all modules', portals: ['ecl'], requiredPermission: 'workflow.view' },
+=======
+  // Overview / Quick Access
+  {
+    key: 'dashboard',
+    label: 'Dashboard',
+    module: 'Core',
+    icon: 'LayoutDashboard',
+    description: 'Cross-module KPIs, SLA countdowns, and pending approvals',
+    portals: ['ecl'],
+    requiredPermission: 'dashboard.view',
+    section: 'overview',
+  },
+  {
+    key: 'workflow-inbox',
+    label: 'Workflow Inbox',
+    module: 'Core',
+    icon: 'Inbox',
+    description: 'Pending approvals and stage transitions across all modules',
+    portals: ['ecl'],
+    requiredPermission: 'workflow.view',
+    section: 'overview',
+  },
+
+  // Lifecycle Modules (M01 – M10 Sequential Order)
+  {
+    key: 'project-master',
+    label: 'Project Master & GIS',
+    module: 'M01',
+    icon: 'Map',
+    description: 'Locked baseline, statutory clearances, and GIS boundary',
+    portals: ['ecl'],
+    requiredPermission: 'project.view',
+    section: 'modules',
+  },
+  {
+    key: 'acquisition',
+    label: 'Land Acquisition',
+    module: 'M02',
+    icon: 'ClipboardList',
+    description: 'Plot acquisition proposals, CL-1 checklists, and vetting',
+    portals: ['ecl'],
+    requiredPermission: 'acquisition.view',
+    section: 'modules',
+  },
+  {
+    key: 'form-i-wizard',
+    label: 'Form-I Claim Wizard',
+    module: 'M03',
+    icon: 'FileText',
+    description: 'Landowner claim submission and document verification',
+    portals: ['public', 'ecl'],
+    requiredPermission: 'claim.view',
+    section: 'modules',
+  },
+  {
+    key: 'payroll-builder',
+    label: 'Compensation Payroll',
+    module: 'M04',
+    icon: 'Calculator',
+    description: 'Live Math Engine preview and batch award calculation',
+    portals: ['ecl'],
+    requiredPermission: 'payroll.view',
+    section: 'modules',
+  },
+  {
+    key: 'possession',
+    label: 'Physical Possession',
+    module: 'M05',
+    icon: 'MapPin',
+    description: 'Ground-truth handover, boundary survey, and Form-IV',
+    portals: ['ecl'],
+    section: 'modules',
+  },
+  {
+    key: 'paf-census',
+    label: 'PAF Census Register',
+    module: 'M06',
+    icon: 'Users',
+    description: 'Project Affected Families census, photo IDs, and baseline freeze',
+    portals: ['ecl'],
+    requiredPermission: 'census.view',
+    section: 'modules',
+  },
+  {
+    key: 'rnr-asset',
+    label: 'R&R Asset Proposal',
+    module: 'M07',
+    icon: 'Home',
+    description: 'Homestead, shifting, cattle shed, and subsistence grants',
+    portals: ['ecl'],
+    requiredPermission: 'rnr.view',
+    section: 'modules',
+  },
+  {
+    key: 'disbursement',
+    label: 'Disbursement & Ledger',
+    module: 'M08',
+    icon: 'CreditCard',
+    description: 'Payment orders, RTGS execution, Form-D ledger & bank reconciliation',
+    portals: ['ecl'],
+    requiredPermission: 'disbursement.view',
+    section: 'modules',
+  },
+  {
+    key: 'nomination',
+    label: 'Nominee Package Deal',
+    module: 'M09',
+    icon: 'UserPlus',
+    description: 'Form-A nomination and nominee pooling toward 2.00-acre quota',
+    portals: ['public', 'ecl'],
+    requiredPermission: 'nomination.view',
+    section: 'modules',
+  },
+  {
+    key: 'employment',
+    label: 'Employment Verification',
+    module: 'M10',
+    icon: 'Briefcase',
+    description: '2.00-acre nominee pooling gate, Form-IX/X quota vetting',
+    portals: ['ecl'],
+    requiredPermission: 'employment.view',
+    section: 'modules',
+  },
+  {
+    key: 'employment-wizard',
+    label: 'Employment Application',
+    module: 'M10',
+    icon: 'Briefcase',
+    description: 'Form-V/VI bio-data application wizard and status tracking',
+    portals: ['public'],
+    requiredPermission: 'employment.view',
+    section: 'modules',
+  },
+
+  // Administration
+  {
+    key: 'admin-settings',
+    label: 'System Settings',
+    module: 'Admin',
+    icon: 'Settings',
+    description: 'Platform configuration, feature switches, and environment parameters',
+    portals: ['ecl'],
+    requiredPermission: 'project.view',
+    section: 'admin',
+  },
+  {
+    key: 'admin-audit',
+    label: 'Audit Logs',
+    module: 'Admin',
+    icon: 'ClipboardList',
+    description: 'System-wide immutable audit trail and security compliance records',
+    portals: ['ecl'],
+    requiredPermission: 'project.view',
+    section: 'admin',
+  },
+  {
+    key: 'admin-users',
+    label: 'User Directory',
+    module: 'Admin',
+    icon: 'Users',
+    description: 'Staff directory, account credentials, and tenant assignment',
+    portals: ['ecl'],
+    requiredPermission: 'admin.users.view',
+    section: 'admin',
+  },
+  {
+    key: 'admin-roles',
+    label: 'Roles & Permissions',
+    module: 'Admin',
+    icon: 'ShieldCheck',
+    description: 'RBAC authorization matrix and statutory approval limits',
+    portals: ['ecl'],
+    requiredPermission: 'admin.roles.view',
+    section: 'admin',
+  },
+  {
+    key: 'admin-master',
+    label: 'Master Data',
+    module: 'Admin',
+    icon: 'Database',
+    description: 'Revenue mouza catalogs, land classes, and statutory schedules',
+    portals: ['ecl'],
+    requiredPermission: 'project.view',
+    section: 'admin',
+  },
+  {
+    key: 'admin-localization',
+    label: 'Localization Engine',
+    module: 'Admin',
+    icon: 'Globe',
+    description: 'Multi-lingual translation catalogs and regional dialect dictionaries',
+    portals: ['ecl'],
+    requiredPermission: 'project.view',
+    section: 'admin',
+  },
+>>>>>>> biswajit
+
+--- src/lib/db.ts ---
+Conflict 1:
+<<<<<<< HEAD
+process.env.TZ = 'Asia/Kolkata'
+
+=======
+// Prisma stores audit timestamps as epoch `BigInt` — teach JSON how to serialize them.
+>>>>>>> biswajit
+
+--- src/modules/document-engine/application/ResolverRegistry.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    switch (templateCode) {
+      case 'FORM_I':
+        return new FormIResolver()
+      case 'FORM_II':
+        return new FormIIResolver()
+      case 'FORM_III':
+        return new FormIIIResolver()
+      case 'FORM_A':
+        return new FormAResolver()
+      case 'FORM_XXII':
+        return this.queryService ? new FormXXIIResolver(this.queryService) : new FormXXIIResolver()
+      case 'FORM_VII':
+        return this.queryService ? new FormVIIResolver(this.queryService) : new FormVIIResolver()
+      default:
+        const resolver = this.resolvers.get(templateCode)
+        if (!resolver) {
+          return this.queryService ? new FormVIIResolver(this.queryService) : new FormVIIResolver()
+        }
+        return resolver
+=======
+    const resolver = this.resolvers.get(templateCode)
+    if (!resolver) {
+      throw new Error(`Resolver not found for template code: ${templateCode}`)
+>>>>>>> biswajit
+
+--- src/modules/document-engine/application/use-cases/StartDocumentWorkspaceUseCase.ts ---
+Conflict 1:
+<<<<<<< HEAD
+        const refreshedDraft = await this.instanceRepository.findById(existingDraft.id)
+=======
+        // Dispatch background docx generation via JobDispatcherService
+        const { jobDispatcher } = await import('@/infrastructure/di/Container')
+        await this.instanceRepository.update(existingDraft.document_instance_id, { status: 'QUEUED' })
+        await jobDispatcher.dispatch('generateDocument', { instanceId: existingDraft.document_instance_id })
+        
+        const refreshedDraft = await this.instanceRepository.findById(existingDraft.document_instance_id)
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+      return Ok(instance)
+=======
+      // Auto-generate docx on new instance creation so preview is immediately ready
+      const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
+      await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id })
+      
+      const refreshedInstance = await this.instanceRepository.findById(instance.document_instance_id)
+
+      return Ok(refreshedInstance || instance)
+>>>>>>> biswajit
+
+--- src/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository.ts ---
+Conflict 1:
+<<<<<<< HEAD
+  async create(data: Omit<document_instance, 'id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
+    const createData = { ...data } as any;
+    if (!createData.id) createData.id = randomUUID();
+
+    const reviewData = createData.review_data_json;
+    const contextId = createData.context_id;
+    const contextType = createData.context_type;
+
+    let created: document_instance;
+    let retries = 10;
+    const payload = { ...createData };
+
+    while (true) {
+      try {
+        created = await db.document_instance.create({ data: payload });
+        break;
+      } catch (err: any) {
+        if (retries > 0 && err.message?.includes('Unknown argument')) {
+          const match = err.message.match(/Unknown argument [`']?([a-zA-Z0-9_]+)[`']?/);
+          if (match && match[1] && match[1] in payload) {
+            delete payload[match[1]];
+            retries--;
+            continue;
+          }
+        }
+        throw err;
+      }
+    }
+
+    try {
+      if (reviewData !== undefined) {
+        await db.$executeRawUnsafe(
+          `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE id = $2`,
+          JSON.stringify(reviewData),
+          created.id
+        );
+      }
+      if (contextId !== undefined || contextType !== undefined) {
+        await db.$executeRawUnsafe(
+          `UPDATE public.document_instance SET context_id = $1, context_type = $2 WHERE id = $3`,
+          contextId ?? null,
+          contextType ?? null,
+          created.id
+        );
+      }
+    } catch {
+      // Ignored if column doesn't exist in DB
+    }
+
+    return created;
+=======
+  async create(data: Omit<document_instance, 'document_instance_id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
+    const createData = { ...data } as any;
+    if (!createData.document_instance_id) createData.document_instance_id = createData.id || randomUUID();
+    delete createData.id;
+    return db.document_instance.create({
+      data: createData
+    })
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+
+    const reviewData = updateData.review_data_json;
+    const contextId = updateData.context_id;
+    const contextType = updateData.context_type;
+
+    let updated: document_instance;
+    let retries = 10;
+    const payload = { ...updateData };
+
+    while (true) {
+      try {
+        updated = await db.document_instance.update({
+          where: { id },
+          data: payload
+        });
+        break;
+      } catch (err: any) {
+        if (retries > 0 && err.message?.includes('Unknown argument')) {
+          const match = err.message.match(/Unknown argument [`']?([a-zA-Z0-9_]+)[`']?/);
+          if (match && match[1] && match[1] in payload) {
+            delete payload[match[1]];
+            retries--;
+            continue;
+          }
+        }
+        throw err;
+      }
+    }
+
+    try {
+      if (reviewData !== undefined) {
+        await db.$executeRawUnsafe(
+          `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE id = $2`,
+          JSON.stringify(reviewData),
+          id
+        );
+      }
+      if (contextId !== undefined || contextType !== undefined) {
+        await db.$executeRawUnsafe(
+          `UPDATE public.document_instance SET context_id = $1, context_type = $2 WHERE id = $3`,
+          contextId ?? null,
+          contextType ?? null,
+          id
+        );
+      }
+    } catch {
+      // Ignored if column doesn't exist in DB
+    }
+
+    return updated;
+=======
+    delete updateData.id;
+    return db.document_instance.update({
+      where: { document_instance_id: id },
+      data: updateData
+    })
+>>>>>>> biswajit
+
+--- src/modules/file-management/components/FilePreview.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+          src={`${downloadUrl}?preview=true&format=pdf#toolbar=0&navpanes=0&scrollbar=0`}
+          className="w-full max-w-5xl bg-white shadow-xl rounded-sm border border-slate-200 flex-1 mb-8"
+=======
+          src={`${downloadUrl}?preview=true#toolbar=0&navpanes=0&scrollbar=0`}
+          className="w-full max-w-5xl bg-white shadow-xl rounded-sm border border-border flex-1 mb-8"
+>>>>>>> biswajit
+
+--- src/modules/file-management/infrastructure/persistence/PrismaFileRepository.ts ---
+Conflict 1:
+<<<<<<< HEAD
+    const existing = await db.file_record.findFirst({
+      where: {
+        OR: [
+          { id },
+          { original_name: id },
+        ],
+      },
+=======
+    const existing = await db.file_record.findUnique({
+      where: { file_id: id },
+>>>>>>> biswajit
+
+--- src/shared/components/coalrr/DocumentWorkspaceModal.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+import React, { useState, useEffect } from "react";
+import { Dialog, DialogContent } from "@/shared/components/ui/dialog";
+import { Button } from "@/shared/components/ui/button";
+import {
+  Loader2,
+  FileText,
+  ChevronRight,
+  ChevronLeft,
+  PenTool,
+  AlertCircle,
+  X,
+  Download,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card";
+import { Badge } from "@/shared/components/ui/badge";
+import { Separator } from "@/shared/components/ui/separator";
+import { DynamicForm } from "./DynamicForm";
+import { FilePreview } from "@/modules/file-management/components/FilePreview";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+=======
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent } from '@/shared/components/ui/dialog';
+import { Button } from '@/shared/components/ui/button';
+import { Loader2, FileText, ChevronRight, ChevronLeft, PenTool, AlertCircle, X, Download, CheckCircle2, ChevronDown, ShieldCheck } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/shared/components/ui/card';
+import { Badge } from '@/shared/components/ui/badge';
+import { Separator } from '@/shared/components/ui/separator';
+import { DynamicForm } from './DynamicForm';
+import { FilePreview } from '@/modules/file-management/components/FilePreview';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { isPrivileged } from '@/core/authorization/privilege';
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  // Check dynamic signature permission: document.sign OR workflow.approve OR proposal.approve OR officer/admin role
+  const hasSigningPermission =
+    userPermissions.includes("document.sign") ||
+    userPermissions.includes("workflow.approve") ||
+    userPermissions.includes("proposal.approve") ||
+    userRoles.some((r) => {
+      const rl = r.toLowerCase();
+      return (
+        rl.includes("admin") ||
+        rl.includes("super") ||
+        rl.includes("officer") ||
+        rl.includes("clerk") ||
+        rl.includes("surveyor") ||
+        rl.includes("gm")
+      );
+    });
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-none sm:max-w-none md:max-w-none w-screen h-screen m-0 p-0 rounded-none overflow-hidden flex flex-col bg-slate-50 border-0">
+=======
+  const [isDownloadingDocx, setIsDownloadingDocx] = useState(false);
+
+  const canDownloadDocx =
+    userPermissions.includes('document.download_docx') ||
+    userPermissions.includes('document.edit') ||
+    userPermissions.includes('document.generate') ||
+    isPrivileged({ permissions: userPermissions });
+
+  const handleDownloadDocx = async () => {
+    if (!fileId) return;
+    if (!canDownloadDocx) {
+      toast.error('Forbidden: Requires permission document.download_docx to download raw DOCX files');
+      return;
+    }
+    setIsDownloadingDocx(true);
+    try {
+      const response = await fetch(`/api/files/${fileId}/download`);
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || 'Download failed');
+      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${templateCode}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast.success('Downloaded DOCX file successfully');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to download DOCX');
+    } finally {
+      setIsDownloadingDocx(false);
+    }
+  };
+
+  // Exact signature gating — mirrors document-engine/sign server checks.
+  const hasSigningPermission = 
+    userPermissions.includes('document.sign') ||
+    userPermissions.includes('workflow.approve') ||
+    userPermissions.includes('proposal.approve') ||
+    isPrivileged({ permissions: userPermissions });
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-none sm:max-w-none md:max-w-none w-screen h-screen m-0 p-0 rounded-none overflow-hidden flex flex-col bg-muted border-0">
+        
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+              <h2 className="font-semibold text-lg tracking-tight text-slate-900 leading-tight">
+                Document Workspace
+              </h2>
+              <div className="flex items-center gap-1 mt-0.5">
+                <span className="text-xs text-muted-foreground">Editing</span>
+                <Badge
+                  variant="secondary"
+                  className="font-mono text-[9px] px-1.5 py-0 shadow-none h-4 bg-slate-100 text-slate-600"
+                >
+                  {templateCode}
+                </Badge>
+=======
+              <h2 className="font-semibold text-lg tracking-tight text-foreground leading-tight">Document Workspace</h2>
+              <div className="flex items-center gap-1 mt-0.5">
+                <span className="text-xs text-muted-foreground">Editing</span>
+                <Badge variant="secondary" className="font-mono text-xs px-1.5 py-0 shadow-none h-4 bg-muted text-muted-foreground">{templateCode}</Badge>
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadDocx}
+                  className="shadow-sm transition-all duration-200 bg-white text-slate-700 hover:text-slate-900 border-slate-300 font-medium"
+                >
+                  <Download className="w-4 h-4 mr-1.5 text-blue-600" />
+                  Download Word (.docx)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf}
+                  className="shadow-sm transition-all duration-200 bg-white text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-300 font-medium"
+                >
+                  {isDownloadingPdf ? (
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <FileText className="w-4 h-4 mr-1.5 text-emerald-600" />
+                  )}
+                  Download PDF
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => handleGenerate()}
+                  disabled={isGenerating}
+                  className="shadow-sm transition-all duration-200 bg-primary text-primary-foreground font-medium"
+                >
+                  {isGenerating ? (
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <PenTool className="w-4 h-4 mr-1.5" />
+                  )}
+                  Regenerate Document
+=======
+                <Button variant="outline" size="sm" onClick={handleDownloadPdf} disabled={isDownloadingPdf} className="shadow-sm transition-all duration-200 bg-white text-info-soft-foreground hover:text-info hover:bg-info-soft border-info text-xs">
+                  {isDownloadingPdf ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1.5" />}
+                  Download PDF
+                </Button>
+
+                {canDownloadDocx && (
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleDownloadDocx} 
+                    disabled={isDownloadingDocx} 
+                    title="Download editable DOCX template"
+                    className="shadow-sm transition-all duration-200 text-xs bg-white text-info-soft-foreground hover:text-info-soft-foreground hover:bg-info-soft border-info"
+                  >
+                    {isDownloadingDocx ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <FileText className="w-3.5 h-3.5 mr-1.5" />}
+                    Download DOCX
+                  </Button>
+                )}
+
+                <Button size="sm" onClick={() => handleGenerate()} disabled={isGenerating} className="shadow-sm transition-all duration-200 text-xs">
+                  {isGenerating ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <PenTool className="w-3.5 h-3.5 mr-1.5" />}
+                  Regenerate
+>>>>>>> biswajit
+
+Conflict 5:
+<<<<<<< HEAD
+          <div className="flex-1 h-full overflow-hidden bg-slate-100/50 flex flex-col relative">
+            {fields.length > 0 && (!savedValues || Object.keys(savedValues).length === 0) && (
+              <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between gap-3 text-amber-900 text-xs shrink-0">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    <strong>Statutory Information Pending:</strong> Please fill out Questions 3 to 13 in the right panel and click <strong>"Save & Update Document"</strong> to populate Form-II with your answers.
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSidebarOpen(true);
+                    setIsFormCollapsed(false);
+                  }}
+                  className="h-7 text-xs border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-950 font-semibold cursor-pointer shrink-0"
+                >
+                  Fill Questions Now →
+                </Button>
+              </div>
+            )}
+=======
+          <div className="flex-1 h-full overflow-hidden bg-muted/50 flex flex-col relative">
+>>>>>>> biswajit
+
+Conflict 6:
+<<<<<<< HEAD
+                    <h3 className="font-semibold text-xl mb-2 text-slate-800">
+                      No Document Generated Yet
+                    </h3>
+=======
+                    <h3 className="font-semibold text-xl mb-2 text-foreground">No Document Generated Yet</h3>
+>>>>>>> biswajit
+
+Conflict 7:
+<<<<<<< HEAD
+              "h-full bg-slate-50/30 border-l shadow-[inset_1px_0_0_0_rgba(0,0,0,0.05)] transition-all duration-300 ease-in-out shrink-0 z-10 flex flex-col relative overflow-hidden",
+              sidebarOpen ? "w-[450px]" : "w-0 overflow-hidden opacity-0",
+            )}
+          >
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded">
+              {/* Dynamic Form Section (Collapsible) */}
+              {fields.length > 0 && instanceId && (
+                <Card className="shadow-sm overflow-hidden border-slate-200/60 bg-white transition-all duration-200">
+                  <CardHeader
+                    className="p-4 bg-slate-50/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-slate-100/80 transition-colors select-none"
+=======
+              "h-full bg-muted/30 border-l shadow-[inset_1px_0_0_0_rgba(0,0,0,0.05)] transition-all duration-300 ease-in-out shrink-0 z-10 flex flex-col relative overflow-hidden",
+              sidebarOpen ? "w-[450px]" : "w-0 overflow-hidden opacity-0"
+            )}
+          >
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 max-h-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-muted300 [&::-webkit-scrollbar-thumb]:rounded">
+              
+              {/* Dynamic Form Section (Collapsible) */}
+              {fields.length > 0 && instanceId && (
+                <Card className="shadow-sm overflow-hidden border-border/60 bg-white transition-all duration-200">
+                  <CardHeader 
+                    className="p-4 bg-muted/80 border-b flex flex-row items-center justify-between cursor-pointer hover:bg-muted/80 transition-colors select-none"
+>>>>>>> biswajit
+
+Conflict 8:
+<<<<<<< HEAD
+                        {isFormCollapsed && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-emerald-700 bg-emerald-50 border-emerald-200 font-normal"
+                          >
+                            Submitted
+                          </Badge>
+                        )}
+=======
+                        {isFormCollapsed && <Badge variant="outline" className="text-xs text-success-soft-foreground bg-success-soft border-success font-normal">Submitted</Badge>}
+>>>>>>> biswajit
+
+Conflict 9:
+<<<<<<< HEAD
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-slate-500 shrink-0"
+                    >
+                      {isFormCollapsed ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 rotate-90" />
+                      )}
+=======
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground shrink-0">
+                      {isFormCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4 rotate-90" />}
+>>>>>>> biswajit
+
+Conflict 10:
+<<<<<<< HEAD
+=======
+              {/* Document Review & Vetting Section */}
+              {fileId && (
+                <Card className="shadow-sm overflow-hidden border-info/80 bg-white">
+                  <CardHeader className="p-4 bg-info-soft/60 border-b border-info">
+                    <CardTitle className="text-base font-semibold text-info-soft-foreground flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-info-soft-foreground" />
+                        <span>Document Review & Approval</span>
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "text-xs font-mono",
+                        reviews.some((r: any) => r.decision === 'APPROVED') 
+                          ? "bg-success-soft text-success-soft-foreground border-success"
+                          : "bg-info-soft text-info-soft-foreground border-info"
+                      )}>
+                        {reviews.some((r: any) => r.decision === 'APPROVED') ? 'Approved' : 'Pending Review'}
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-xs text-info-soft-foreground mt-1">
+                      Official document vetting stage. Authorized reviewers approve content prior to signing.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-4 space-y-3">
+                    {/* Review Decision History */}
+                    {reviews.length > 0 && (
+                      <div className="space-y-2 mb-3">
+                        <span className="text-xs font-semibold text-foreground uppercase tracking-wide">Review History</span>
+                        {reviews.map((rev: any, idx: number) => (
+                          <div key={idx} className={cn(
+                            "p-2.5 rounded-lg border text-xs space-y-1",
+                            rev.decision === 'APPROVED' ? "bg-success-soft/50 border-success text-success-soft-foreground900" :
+                            rev.decision === 'REVISION_REQUESTED' ? "bg-warning-soft/50 border-warning text-warning-soft-foreground" :
+                            "bg-muted border-border text-foreground"
+                          )}>
+                            <div className="flex items-center justify-between font-medium">
+                              <span>{rev.reviewerName || 'Reviewer'}</span>
+                              <Badge variant="outline" className="text-xs uppercase font-mono">
+                                {rev.decision}
+                              </Badge>
+                            </div>
+                            {rev.comment && <p className="text-xs italic opacity-90">"{rev.comment}"</p>}
+                            <div className="text-xs opacity-60 text-right">
+                              {rev.timestamp ? new Date(rev.timestamp).toLocaleString('en-IN') : ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Reviewer Action Form */}
+                    {(
+                      userPermissions.includes(`${templateCode.toLowerCase()}.review`) ||
+                      userPermissions.includes('document.review') ||
+                      userPermissions.includes('workflow.approve') ||
+                      isPrivileged({ permissions: userPermissions })
+                    ) ? (
+                      <div className="space-y-2 pt-2 border-t border-info">
+                        <textarea
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="Optional review remarks / notes…"
+                          className="w-full text-xs p-2.5 rounded-md border border-border focus:outline-none focus:ring-1 focus:ring-info min-h-[60px] resize-none"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs border-warning text-warning hover:bg-warning-soft h-8"
+                            disabled={isReviewing}
+                            onClick={() => handleReviewDocument('REVISION_REQUESTED')}
+                          >
+                            Request Revision
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="text-xs bg-info-solid hover:bg-info-soft text-white h-8 shadow-sm"
+                            disabled={isReviewing}
+                            onClick={() => handleReviewDocument('APPROVED')}
+                          >
+                            Approve Document
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic">
+                        Requires permission <code className="bg-muted px-1 py-0.5 rounded font-mono text-xs ">{templateCode.toLowerCase()}.review</code> to submit review.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+>>>>>>> biswajit
+
+Conflict 11:
+<<<<<<< HEAD
+                      <Badge
+                        variant="outline"
+                        className="bg-white text-blue-800 border-blue-200 text-xs font-mono"
+                      >
+                        {appliedSignatures.length}/{signatureRules.length}{" "}
+                        Signed
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-xs text-blue-800 mt-1">
+                      Sequential approval workflow ({templateCode}). Previous
+                      signatures must be completed before next role can sign.
+=======
+                      <Badge variant="outline" className="bg-white text-info border-info text-xs font-mono">
+                        {appliedSignatures.length}/{signatureRules.length} Signed
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-xs text-info mt-1">
+                      Sequential approval workflow ({templateCode}). Previous signatures must be completed before next role can sign.
+>>>>>>> biswajit
+
+Conflict 12:
+<<<<<<< HEAD
+                        const labelText = permName.includes(".sign.")
+                          ? permName.split(".sign.")[1].replace(/_/g, " ")
+                          : permName.replace(/_/g, " ");
+
+                        const canCurrentUserSign =
+                          userPermissions.includes(permName) ||
+                          userPermissions.includes("document.sign") ||
+                          userPermissions.includes("*") ||
+                          userRoles.some((ur: string) => {
+                            const urClean = ur
+                              .toLowerCase()
+                              .replace(/[^a-z0-9]/g, "");
+                            return (
+                              urClean.includes("admin") ||
+                              urClean.includes("super")
+                            );
+                          });
+=======
+                        const labelText = permName.includes('.sign.') 
+                          ? permName.split('.sign.')[1].replace(/_/g, ' ') 
+                          : permName.replace(/_/g, ' ');
+                        
+                        const canCurrentUserSign = 
+                          isRuleForCurrentStage && (
+                            userPermissions.includes(permName) ||
+                            userPermissions.includes('document.sign') ||
+                            isPrivileged({ permissions: userPermissions })
+                          );
+>>>>>>> biswajit
+
+Conflict 13:
+<<<<<<< HEAD
+                              "rounded-xl border-2 p-3.5 transition-all flex flex-col gap-2.5 overflow-hidden shadow-xs relative",
+                              isSigned
+                                ? "border-emerald-300 bg-emerald-50/40 shadow-emerald-100/50"
+                                : isUnlocked && canCurrentUserSign
+                                  ? "border-blue-400 bg-blue-50/40 shadow-blue-100/50 ring-2 ring-blue-500/20"
+                                  : isUnlocked
+                                    ? "border-slate-300 bg-slate-50/60"
+                                    : "border-slate-200 bg-slate-100/70 opacity-75",
+                            )}
+                          >
+                            {/* Card Box Header */}
+                            <div className="flex items-center justify-between border-b pb-2 gap-2 border-slate-200/80">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={cn(
+                                    "w-5 h-5 rounded-full font-mono text-[10px] flex items-center justify-center font-bold shrink-0",
+                                    isSigned
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-slate-700 text-white",
+                                  )}
+                                >
+                                  {index + 1}
+                                </span>
+                                <span className="font-bold text-xs text-slate-900 truncate uppercase tracking-wide">
+=======
+                              "p-3.5 rounded-lg border transition-all flex flex-col gap-2",
+                              isSigned 
+                                ? "border-success bg-success-soft/40" 
+                                : !isRuleForCurrentStage
+                                  ? "border-border bg-muted/50 opacity-80"
+                                  : isUnlocked && canCurrentUserSign
+                                    ? "border-info bg-info-soft/30 shadow-sm ring-1 ring-info/20"
+                                    : isUnlocked
+                                      ? "border-border bg-muted/50"
+                                      : "border-border bg-muted/60 opacity-75"
+                            )}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="w-5 h-5 rounded-full bg-muted200 text-foreground font-mono text-xs flex items-center justify-center font-bold">
+                                  {index + 1}
+                                </span>
+                                <span className="font-semibold text-xs text-foreground uppercase tracking-wide">
+>>>>>>> biswajit
+
+Conflict 14:
+<<<<<<< HEAD
+                                <Badge className="bg-emerald-600 text-white hover:bg-emerald-600 text-[10px] gap-1 font-semibold shrink-0 shadow-2xs">
+                                  <CheckCircle2 className="w-3 h-3" /> Signed
+                                </Badge>
+                              ) : !isUnlocked ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] text-slate-500 border-slate-300 bg-slate-200/60 shrink-0 font-normal"
+                                >
+                                  Step {index} Pending
+                                </Badge>
+                              ) : canCurrentUserSign ? (
+                                <Badge className="bg-blue-600 text-white text-[10px] font-semibold animate-pulse shrink-0">
+                                  Action Required
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] text-amber-800 border-amber-300 bg-amber-50 shrink-0 font-normal"
+                                >
+=======
+                                <Badge className="bg-success-soft text-success-soft-foreground hover:bg-success-soft text-xs gap-1 font-normal border border-success">
+                                  <CheckCircle2 className="w-3 h-3 text-success" /> Signed
+                                </Badge>
+                              ) : !isRuleForCurrentStage ? (
+                                <Badge variant="outline" className="text-xs text-muted-foreground border-border bg-muted font-normal">
+                                  Stage: {rule.workflow_state}
+                                </Badge>
+                              ) : !isUnlocked ? (
+                                <Badge variant="outline" className="text-xs text-muted-foreground border-border bg-muted200/50 font-normal">
+                                  Locked (Step {index} Pending)
+                                </Badge>
+                              ) : canCurrentUserSign ? (
+                                <Badge className="bg-info-solid text-info-foreground text-xs font-normal animate-pulse">
+                                  Action Required
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-xs text-brand-foreground-strong border-warning bg-warning-soft font-normal">
+>>>>>>> biswajit
+
+Conflict 15:
+<<<<<<< HEAD
+                              <div className="bg-white p-2.5 rounded-lg border border-emerald-200 shadow-2xs space-y-1 overflow-hidden">
+                                <div className="flex items-center justify-between text-xs gap-2">
+                                  <span className="text-slate-500 text-[11px] font-medium shrink-0">
+                                    Signed By:
+                                  </span>
+                                  <span className="font-bold text-slate-900 truncate text-right">
+                                    {signedEntry.signatureText ||
+                                      signedEntry.userName}
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-1 border-t border-slate-100 gap-2">
+                                  <span className="shrink-0">Timestamp:</span>
+                                  <span className="font-mono font-medium text-emerald-800 truncate">
+                                    {new Date(
+                                      signedEntry.signedAt,
+                                    ).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : !isUnlocked ? (
+                              <div className="p-2 rounded bg-slate-200/50 text-[11px] text-slate-600 italic flex items-center gap-1">
+                                <span>🔒 Unlocks after Step {index} signature completion.</span>
+                              </div>
+                            ) : canCurrentUserSign ? (
+                              <div className="space-y-2">
+                                <div className="text-[11px] bg-white p-2 rounded border border-blue-200 flex items-center justify-between gap-2">
+                                  <span className="text-slate-500 text-[10px] shrink-0">
+                                    Authenticated Signee:
+                                  </span>
+                                  <span className="font-bold text-slate-900 text-xs truncate">
+                                    {userName}
+                                  </span>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  className="w-full text-xs bg-blue-700 hover:bg-blue-800 text-white h-8 shadow-xs font-bold cursor-pointer gap-1.5"
+=======
+                              <div className="text-xs text-foreground bg-white/90 p-2.5 rounded border border-success mt-1 whitespace-pre-line font-medium leading-relaxed shadow-xs">
+                                {signedEntry.signatureText || `Digitally Signed By\n${signedEntry.userName}\n${signedEntry.userDesignation || 'Officer'}, ECL\n${new Date(signedEntry.signedAt).toISOString()}`}
+                              </div>
+                            ) : !isRuleForCurrentStage ? (
+                              <p className="text-xs text-muted-foreground italic mt-0.5">
+                                This signature is configured for the stage <code className="bg-muted px-1 py-0.5 rounded font-mono text-xs text-foreground">{rule.workflow_state}</code> (Current stage: {currentState}).
+                              </p>
+                            ) : !isUnlocked ? (
+                              <p className="text-xs text-muted-foreground italic mt-0.5 flex items-center gap-1">
+                                <span>🔒 Unlocks after step {index} signature.</span>
+                              </p>
+                            ) : canCurrentUserSign ? (
+                              <div className="space-y-2 mt-1 pt-2 border-t border-info/60">
+                                <div className="text-xs text-muted-foreground bg-info-soft/70 p-2 rounded border border-info/60 flex items-center justify-between">
+                                  <span className="text-muted-foreground text-xs ">Authenticated Signee:</span>
+                                  <span className="font-medium text-foreground text-xs">{userName}</span>
+                                </div>
+                                <Button 
+                                  size="sm" 
+                                  className="w-full text-xs bg-info hover:bg-info text-white h-8 shadow-sm font-medium"
+>>>>>>> biswajit
+
+Conflict 16:
+<<<<<<< HEAD
+                              <div className="p-2 rounded bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900">
+                                Requires permission{" "}
+                                <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[10px] font-bold">
+                                  {permName}
+                                </code>{" "}
+                                to sign this step.
+                              </div>
+=======
+                              <p className="text-xs text-muted-foreground italic mt-0.5">
+                                Requires permission <code className="bg-muted px-1 py-0.5 rounded font-mono text-xs text-foreground">{permName}</code> to sign this step.
+                              </p>
+>>>>>>> biswajit
+
+--- src/shared/components/coalrr/WizardShell.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+            <Button
+              type="button"
+              onClick={onSubmit}
+              disabled={submitting || isSubmitDisabled}
+              className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
+            >
+=======
+            <Button type="button" onClick={onSubmit} disabled={submitting} className="bg-brand hover:bg-brand/90">
+>>>>>>> biswajit
+
+--- src/shared/components/coalrr/views/AuthView.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+                <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-1.5 border border-border/40">
+                  <button
+                    onClick={() => setPortal('ecl')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all duration-200',
+                      portal === 'ecl'
+                        ? 'bg-background text-amber-700 dark:text-amber-400 shadow-sm border border-amber-500/20'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
+                    )}
+                  >
+                    <Building2 className="h-4 w-4 text-amber-600" /> ECL Official Portal
+                  </button>
+                  <button
+                    onClick={() => setPortal('public')}
+                    className={cn(
+                      'flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-all duration-200',
+                      portal === 'public'
+                        ? 'bg-background text-emerald-700 dark:text-emerald-400 shadow-sm border border-emerald-500/20'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
+                    )}
+                  >
+                    <Users className="h-4 w-4 text-emerald-600" /> Public Citizen
+=======
+                <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-1">
+                  <button onClick={() => setPortal('ecl')} className={cn('flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition', portal === 'ecl' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                    <Building2 className="h-4 w-4" /> {t('login.ecl_portal')}
+                  </button>
+                  <button onClick={() => setPortal('public')} className={cn('flex items-center justify-center gap-2 rounded-md py-2 text-sm font-medium transition', portal === 'public' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                    <Users className="h-4 w-4" /> {t('login.public_citizen')}
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+                  <div className="mb-5 flex items-center p-1 rounded-lg bg-emerald-950/5 dark:bg-emerald-950/20 border border-emerald-500/15 gap-1">
+                    <button
+                      onClick={() => setMode('login')}
+                      className={cn(
+                        'flex-1 flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all duration-150',
+                        mode === 'login'
+                          ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <Phone className="h-3.5 w-3.5" /> Citizen Login
+                    </button>
+                    <button
+                      onClick={() => setMode('register')}
+                      className={cn(
+                        'flex-1 flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all duration-150',
+                        mode === 'register'
+                          ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      <CreditCard className="h-3.5 w-3.5" /> New Registration
+                    </button>
+=======
+                  <div className="mb-4 flex items-center gap-2 text-xs">
+                    <button onClick={() => setMode('login')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'login' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.login')}</button>
+                    <button onClick={() => setMode('register')} className={cn('flex-1 rounded-md py-1.5 font-medium transition', mode === 'register' ? 'bg-warning-soft text-warning-soft-foreground' : 'text-muted-foreground')}>{t('login.register')}</button>
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+                  <div className="space-y-4">
+                    {/* Stepper indicator */}
+                    <div className="relative flex items-center justify-between rounded-xl bg-gradient-to-r from-emerald-950/10 via-emerald-950/5 to-emerald-950/10 dark:from-emerald-950/40 dark:to-emerald-950/40 p-2 border border-emerald-500/20">
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 1
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : citizenStep > 1
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">1</span>
+                        <span>Mobile</span>
+                      </div>
+
+                      <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 1 ? 'bg-emerald-500' : 'bg-muted')} />
+
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 2
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : citizenStep > 2
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">2</span>
+                        <span>PAN &amp; DOB</span>
+                      </div>
+
+                      <div className={cn('h-0.5 flex-1 mx-1 rounded-full', citizenStep > 2 ? 'bg-emerald-500' : 'bg-muted')} />
+
+                      <div className={cn(
+                        'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                        citizenStep === 3
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-muted-foreground'
+                      )}>
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/10 dark:bg-white/20 text-[10px]">3</span>
+                        <span>Confirm</span>
+                      </div>
+                    </div>
+
+                    {/* SUB-STEP 1: MOBILE & OTP */}
+                    {citizenStep === 1 && (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 p-3 flex items-start gap-2.5">
+                          <div className="p-1.5 rounded-lg bg-emerald-600 text-white shrink-0 mt-0.5 shadow-xs">
+                            <Smartphone className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">Mobile Verification</h4>
+                            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                              Enter your active 10-digit mobile number to receive an instant authentication OTP.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label className="text-xs font-medium">Mobile Number</Label>
+                          <div className="relative mt-1">
+                            <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-bold text-foreground pointer-events-none pr-2 border-r border-border">
+                              <span className="text-sm">🇮🇳</span>
+                              <span>+91</span>
+                            </div>
+                            <Input
+                              value={citMobile}
+                              onChange={(e) => setCitMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                              placeholder="9876543210"
+                              className="pl-20 text-sm font-medium tracking-wide h-10"
+                              maxLength={10}
+                            />
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] text-muted-foreground mt-1">
+                            <span>10 digits required</span>
+                            <span>{citMobile.length}/10</span>
+                          </div>
+                        </div>
+
+                        {citOtpSent && (
+                          <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 animate-in fade-in duration-200">
+                            <div className="flex justify-between items-center">
+                              <Label className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Enter Received OTP</Label>
+                              <span className="text-[10px] font-mono text-emerald-600 bg-emerald-100 dark:bg-emerald-900/40 px-1.5 py-0.5 rounded">Sent to +91 {citMobile}</span>
+                            </div>
+                            <Input
+                              value={citOtp}
+                              onChange={(e) => setCitOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                              placeholder="• • • • • •"
+                              className="font-mono text-center tracking-widest text-lg h-10 font-bold bg-background border-emerald-300 dark:border-emerald-700"
+                              maxLength={8}
+                              autoFocus
+                            />
+                          </div>
+                        )}
+
+                        <Captcha purpose="public-register-step1" onVerified={() => setCitStep1Captcha(true)} />
+
+                        {!citOtpSent ? (
+                          <Button
+                            type="button"
+                            onClick={handleSendCitizenOtp}
+                            disabled={loading || citMobile.length !== 10 || !citStep1Captcha}
+                            className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Smartphone className="h-4 w-4 mr-2" />}
+                            Send Verification OTP
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            onClick={handleVerifyCitizenOtp}
+                            disabled={loading || !citOtp || !citStep1Captcha}
+                            className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                            Verify OTP &amp; Continue
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* SUB-STEP 2: PAN & DOB INPUT */}
+                    {citizenStep === 2 && (
+                      <div className="space-y-3.5">
+                        <div className="flex justify-between items-center text-xs px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">+91 {citMobile}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCitOtpSent(false)
+                              setCitOtp('')
+                              setCitizenStep(1)
+                            }}
+                            className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline font-semibold"
+                          >
+                            Edit
+                          </button>
+                        </div>
+
+                        {/* Simulated PAN Card Container */}
+                        <div className="rounded-xl border border-sky-300/80 bg-gradient-to-br from-sky-50/80 via-background to-sky-100/30 dark:border-sky-900/60 dark:from-sky-950/30 dark:to-background p-3.5 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-sky-200 dark:border-sky-900/40 pb-2">
+                            <div className="flex items-center gap-2">
+                              <CreditCard className="h-4 w-4 text-sky-600" />
+                              <span className="text-[11px] font-bold tracking-wider uppercase text-sky-900 dark:text-sky-300">Income Tax Department PAN</span>
+                            </div>
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-200/70 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 font-bold">GOVT OF INDIA</span>
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-semibold text-foreground">Permanent Account Number (PAN)</Label>
+                            <Input
+                              value={citPan}
+                              onChange={(e) => setCitPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                              placeholder="ABCDE1234F"
+                              className="font-mono uppercase tracking-widest text-base font-bold mt-1 bg-background"
+                              maxLength={10}
+                            />
+                            <p className="text-[10px] text-muted-foreground mt-0.5">Format: 5 letters, 4 numbers, 1 letter (e.g. ABCDE1234F)</p>
+                          </div>
+
+                          <div>
+                            <Label className="text-xs font-semibold text-foreground">Date of Birth (DOB as per PAN)</Label>
+                            <Input
+                              type="date"
+                              value={citDob}
+                              onChange={(e) => setCitDob(e.target.value)}
+                              className="mt-1 block w-full bg-background"
+                            />
+                          </div>
+                        </div>
+
+                        <Captcha purpose="public-register-step2" onVerified={() => setCitStep2Captcha(true)} />
+
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setCitizenStep(1)}
+                            className="flex-1 h-10"
+                          >
+                            Back
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={handleCitizenKycLookup}
+                            disabled={loading || citPan.length !== 10 || !citDob || !citStep2Captcha}
+                            className="flex-2 h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
+                            Fetch Official KYC Record
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SUB-STEP 3: CONFIRMATION SCREEN */}
+                    {citizenStep === 3 && (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/40 p-3 flex items-start gap-2.5">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <div>
+                            <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">KYC Verified Successfully</h4>
+                            <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                              {citKycSource ? `Verified via ${citKycSource}` : 'Official Land Records & ITD database match found.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Legal Full Name</Label>
+                            {citReadOnlyFields.includes('name') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <Input
+                            value={citLegalName}
+                            onChange={(e) => setCitLegalName(e.target.value)}
+                            placeholder="Enter your full legal name"
+                            readOnly={citReadOnlyFields.includes('name')}
+                            className={cn(
+                              'mt-1 font-semibold text-sm h-10',
+                              citReadOnlyFields.includes('name')
+                                ? 'bg-muted/70 cursor-not-allowed border-emerald-500/30 text-foreground'
+                                : 'bg-background'
+                            )}
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Father / Husband Name</Label>
+                            {citReadOnlyFields.includes('father_husband_name') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <Input
+                            value={citFatherHusband}
+                            onChange={(e) => setCitFatherHusband(e.target.value)}
+                            placeholder="Enter father or husband name"
+                            readOnly={citReadOnlyFields.includes('father_husband_name')}
+                            className={cn(
+                              'mt-1 font-semibold text-sm h-10',
+                              citReadOnlyFields.includes('father_husband_name')
+                                ? 'bg-muted/70 cursor-not-allowed border-emerald-500/30 text-foreground'
+                                : 'bg-background'
+                            )}
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs font-semibold">Gender</Label>
+                            {citReadOnlyFields.includes('gender') && (
+                              <span className="text-[10px] text-emerald-600 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded border border-emerald-500/20">
+                                Verified via PAN
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 mt-1">
+                            {[
+                              { label: 'Male', val: 'M' },
+                              { label: 'Female', val: 'F' },
+                              { label: 'Other', val: 'O' },
+                            ].map((g) => {
+                              const isSelected = citGender === g.val || citGender?.toUpperCase() === g.label.toUpperCase()
+                              const isReadOnly = citReadOnlyFields.includes('gender')
+                              return (
+                                <button
+                                  key={g.val}
+                                  type="button"
+                                  disabled={isReadOnly}
+                                  onClick={() => !isReadOnly && setCitGender(g.val)}
+                                  className={cn(
+                                    'py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center',
+                                    isSelected
+                                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                      : 'bg-background text-foreground border-border hover:border-emerald-500/50',
+                                    isReadOnly && !isSelected ? 'opacity-50 cursor-not-allowed' : '',
+                                    isReadOnly && isSelected ? 'cursor-not-allowed' : 'cursor-pointer'
+                                  )}
+                                >
+                                  {g.label}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs space-y-2">
+                          <div className="flex justify-between items-center py-1 border-b border-border/40">
+                            <span className="text-muted-foreground">Permanent Account Number (PAN):</span>
+                            <span className="font-mono font-bold tracking-wider text-foreground">{citPan}</span>
+                          </div>
+                          <div className="flex justify-between items-center py-1 border-b border-border/40">
+                            <span className="text-muted-foreground">Date of Birth:</span>
+                            <span className="font-semibold text-foreground">{citDob}</span>
+                          </div>
+                          <div className="flex justify-between items-center py-1">
+                            <span className="text-muted-foreground">Verified Mobile:</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">+91 {citMobile}</span>
+                          </div>
+                        </div>
+
+                        <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer select-none rounded-lg p-2 hover:bg-muted/40 transition">
+                          <input
+                            type="checkbox"
+                            checked={citConfirmed}
+                            onChange={(e) => setCitConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <span className="text-[11px] leading-relaxed">
+                            I declare under DPDP Act that the PAN, Date of Birth, and mobile number provided are true, correct, and belong to me.
+                          </span>
+                        </label>
+
+                        <Captcha purpose="public-register-step3" onVerified={() => setCitStep3Captcha(true)} />
+
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setCitizenStep(2)}
+                            disabled={loading}
+                            className="flex-1 h-10"
+                          >
+                            Back
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={handleCitizenFinalRegister}
+                            disabled={loading || !citLegalName.trim() || !citConfirmed || !citStep3Captcha}
+                            className="flex-2 h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                          >
+                            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                            Confirm &amp; Register
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="text-center text-[11px] text-muted-foreground pt-1">
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => setMode('login')}
+                        className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Sign In with Mobile OTP
+                      </button>
+                    </p>
+=======
+                  <div className="space-y-3">
+                    <Alert className="border-warning bg-warning-soft">
+                      <Fingerprint className="h-4 w-4 text-warning" />
+                      <AlertDescription className="text-xs text-warning">{t('login.aadhaar_register_desc')}</AlertDescription>
+                    </Alert>
+                    <div><Label className="text-xs">{t('login.full_name')}</Label><Input value={regForm.name} onChange={(e) => setRegForm({ ...regForm, name: e.target.value })} placeholder={t('login.full_name_ph')} /></div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><Label className="text-xs">{t('login.aadhaar_number')}</Label><Input value={regForm.aadhaarNumber} onChange={(e) => setRegForm({ ...regForm, aadhaarNumber: e.target.value.replace(/[^0-9-]/g, '').slice(0, 14) })} placeholder="1234-5678-9012" maxLength={14} /></div>
+                      <div><Label className="text-xs">{t('login.mobile')}</Label><Input value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="9876543210" maxLength={10} /></div>
+                    </div>
+                    <div><Label className="text-xs">{t('login.otp_verification')}</Label>
+                      <div className="mt-1 flex gap-2">
+                        <Input value={regForm.otp} onChange={(e) => setRegForm({ ...regForm, otp: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder={t('login.otp_placeholder')} className="font-mono" maxLength={6} />
+                        <Button type="button" variant="outline" onClick={() => { setOtpRequested(true); toast.success(t('login.otp_sent'), { description: t('login.otp_sent_desc') }) }} disabled={otpRequested || regForm.mobile.length !== 10} className="shrink-0">{t('login.send_otp')}</Button>
+                      </div>
+                    </div>
+                    <Captcha purpose="public-register" onVerified={() => setRegCaptchaVerified(true)} />
+                    <Button onClick={submitCredentials} disabled={loading || !regForm.name || !regForm.aadhaarNumber || regForm.mobile.length !== 10 || regForm.otp.length !== 6 || !regCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {t('login.register_continue')}
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">{t('login.already_registered')} <button onClick={() => setMode('login')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.login_instead')}</button></p>
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 p-3 flex items-start gap-2.5">
+                      <div className="p-1.5 rounded-lg bg-emerald-600 text-white shrink-0 mt-0.5 shadow-xs">
+                        <Smartphone className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-emerald-950 dark:text-emerald-200">Public Citizen Login</h4>
+                        <p className="text-[11px] text-emerald-800/90 dark:text-emerald-400 mt-0.5">
+                          Enter your registered 10-digit mobile number to log in via one-time password (OTP).
+                        </p>
+=======
+                  <div className="space-y-3">
+                    <div><Label className="text-xs">{t('login.registered_mobile')}</Label>
+                      <div className="relative mt-1">
+                        <Phone className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input value={pubForm.mobile} onChange={(e) => setPubForm({ ...pubForm, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="9876543210" className="pl-9" maxLength={10} />
+>>>>>>> biswajit
+
+Conflict 5:
+<<<<<<< HEAD
+
+                    <Button
+                      onClick={submitCredentials}
+                      disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified}
+                      className="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold shadow-md"
+                    >
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowRight className="h-4 w-4 mr-2" />}
+                      Continue to OTP
+                    </Button>
+
+                    <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5 text-center">
+                      <p className="text-[11px] text-muted-foreground">
+                        New land owner / citizen?{' '}
+                        <button
+                          type="button"
+                          onClick={() => setMode('register')}
+                          className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          Register in 3 easy steps
+                        </button>
+                      </p>
+                    </div>
+=======
+                    <Button onClick={submitCredentials} disabled={loading || pubForm.mobile.length !== 10 || !pubCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />} {t('login.continue_to_otp')}
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">{t('login.new_user')} <button onClick={() => setMode('register')} className="font-medium text-brand-foreground-strong hover:underline">{t('login.register_here')}</button></p>
+>>>>>>> biswajit
+
+--- src/shared/components/coalrr/views/FormIWizardView.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "@/shared/components/ui/tabs";
+import {
+  DataTable,
+  SectionCard,
+  DocumentWorkspaceModal,
+} from "@/shared/components/coalrr";
+import type { Column } from "@/shared/components/coalrr";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  FileText,
+  Plus,
+  Pencil,
+  UploadCloud,
+  Eye,
+  PenTool,
+  ShieldCheck,
+  FileCheck,
+  Clock,
+  Search,
+  X,
+  CheckSquare,
+  CheckCircle2,
+  Sparkles,
+  FileDown,
+  Loader2,
+  Users,
+} from "lucide-react";
+import JSZip from "jszip";
+=======
+  FileText, ShieldCheck, MapPin, IndianRupee, CheckCircle2, Clock, AlertCircle, Loader2,
+} from 'lucide-react'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+>>>>>>> biswajit
+
+Conflict 2:
+<<<<<<< HEAD
+  const t = useAppTranslation("form_i_claim");
+  const { user } = useAuth();
+  const isCitizen = user?.tenant_id === "public";
+=======
+  const t = useAppTranslation('form_i_wizard')
+  const [mode, setMode] = React.useState<'list' | 'wizard'>('list')
+  const { data: claims, isLoading } = useQuery({ queryKey: ['claims'], queryFn: fetchClaims })
+  const { data: plots } = useQuery({ queryKey: ['plots'], queryFn: fetchPlots })
+>>>>>>> biswajit
+
+Conflict 3:
+<<<<<<< HEAD
+    <div className="space-y-3 max-w-7xl mx-auto pb-8">
+      {/* List View */}
+      {mode === "list" && (
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
+          {!isCitizen && (
+            <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
+              <TabsTrigger
+                value="form_i"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
+              >
+                <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                {t("registry.tab_form_i", "Form 1 Claims")}
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                  {claims?.length || 0}
+                </Badge>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="form_ii"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                {t("registry.tab_form_ii", "Form 2 Inquiry Registry")}
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
+                  {form2BatchesList.length}
+                </Badge>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="form_iii"
+                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
+              >
+                <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
+                {t("registry.tab_form_iii", "Form 3 Allotment")}
+              </TabsTrigger>
+            </TabsList>
+          )}
+
+          {/* Tab 1: Form-I Claims */}
+          <TabsContent value="form_i" className="mt-0 space-y-3">
+            <SectionCard
+              title={t("registry.title", "Form-I Claims Registry")}
+              icon={FileText}
+              description={t("registry.description", "Manage landowner claims, statutory Form-I sheets & Document Engine Workspace")}
+              contentClassName="pt-0 -mt-2"
+            >
+              <div className="space-y-2">
+                {/* Compact Control & Filter Bar */}
+                <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-wrap items-end gap-2 flex-1 min-w-[300px]">
+                    {/* Top Select All Checkbox Badge (Officers/Admin only) */}
+                    {!isCitizen && (
+                      <div className="self-end">
+                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 px-2.5 h-8 rounded-md hover:bg-slate-200 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={
+                              filteredClaims.length > 0 &&
+                              filteredClaims.every((c) =>
+                                selectedClaimIds.includes(c.id)
+                              )
+                            }
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedClaimIds(filteredClaims.map((c) => c.id));
+                              } else {
+                                setSelectedClaimIds([]);
+                              }
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                          />
+                          <span>{t("registry.select_all", "Select All")} ({filteredClaims.length})</span>
+                        </label>
+                      </div>
+                    )}
+
+                    {/* Search Input (Claim Code / Land Loser Name / EPIC) */}
+                    <div className="flex-1 min-w-[180px]">
+                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                        {t("registry.search_label", "Search Claim Code / Land Loser")}
+                      </Label>
+                      <div className="relative">
+                        <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input
+                          placeholder={t("registry.search_placeholder", "Search Claim Code, Name, EPIC...")}
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          className="pl-7 text-xs h-8 bg-white dark:bg-slate-950 border-slate-300"
+                        />
+                        {searchQuery && (
+                          <button
+                            onClick={() => setSearchQuery("")}
+                            className="absolute right-2 top-2 text-xs text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Project Filter Select */}
+                    <div className="w-[170px]">
+                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                        {t("registry.filter_project", "Filter by Project")}
+                      </Label>
+                      <select
+                        value={projectFilter}
+                        onChange={(e) => setProjectFilter(e.target.value)}
+                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
+                      >
+                        <option value="ALL">{t("registry.all_projects", "All Active Projects")}</option>
+                        {Array.isArray(projects) &&
+                          projects.map((p: any) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name || p.project_code || p.title || p.id}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    {/* Status Filter Select */}
+                    <div className="w-[170px]">
+                      <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
+                        {t("registry.filter_status", "Filter by Status")}
+                      </Label>
+                      <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
+                      >
+                        <option value="ALL">{t("registry.all_statuses", "All Statuses")}</option>
+                        <option value="FORM_III_GENERATED">{t("registry.status_form3", "Form III Generated")}</option>
+                        <option value="FORM_II_GENERATED">{t("registry.status_form2", "Form II Generated")}</option>
+                        <option value="PENDING_UPLOAD">{t("registry.status_pending_upload", "Pending Signed Form-1 Upload")}</option>
+                        <option value="SUBMITTED">{t("registry.status_submitted", "Submitted Form 1")}</option>
+                        <option value="APPROVED">{t("registry.status_approved", "Form I Approved")}</option>
+                        <option value="REJECTED">{t("registry.status_rejected", "Rejected")}</option>
+                        <option value="DRAFT">{t("registry.status_draft", "Draft")}</option>
+                      </select>
+                    </div>
+
+                    {(searchQuery || statusFilter !== "ALL" || projectFilter !== "ALL") && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("ALL");
+                          setProjectFilter("ALL");
+                        }}
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 self-end"
+                        title="Reset Filters"
+                      >
+                        {t("registry.reset", "Reset")}
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Action Button: New Form-I Claim */}
+                  <div className="flex items-center gap-2 self-end">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingClaim(null);
+                        setMode("wizard");
+                      }}
+                      className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> {t("registry.new_claim", "New Form-I Claim")}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Compact Batch Action Bar (Officer/Admin only) */}
+                {!isCitizen && selectedClaimIds.length > 0 && (
+                  <div className="flex items-center justify-between p-2 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded-md animate-in fade-in duration-200">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
+                      <CheckSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>{selectedClaimIds.length} {t("registry.claims_selected", "Claim(s) Selected")}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        disabled={isBatchGenerating}
+                        onClick={handleBatchDownloadForm1}
+                        className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1 cursor-pointer"
+                        title="Download statutory Form-1 PDF for selected claims"
+                      >
+                        {isBatchGenerating ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <FileDown className="h-3.5 w-3.5" />
+                        )}
+                        {t("registry.download_pdfs", "Download Form 1 PDFs")} ({selectedClaimIds.length})
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        onClick={handleGenerateForm2Batch}
+                        className="h-7 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-1 cursor-pointer"
+                        title="Generate 1 Single Combined Form 2 Inquiry sheet for all selected claims together"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" /> {t("registry.generate_form2", "Generate Form 2")}
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedClaimIds([])}
+                        className="h-7 text-xs text-teal-700 hover:bg-teal-100"
+                      >
+                        {t("registry.deselect", "Deselect")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <DataTable
+                  loading={isLoading}
+                  searchable={false}
+                  columns={
+                    [
+                      ...(!isCitizen
+                        ? [
+                            {
+                              key: "select",
+                              header: (
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    filteredClaims.length > 0 &&
+                                    filteredClaims.every((c) =>
+                                      selectedClaimIds.includes(c.id)
+                                    )
+                                  }
+                                  onChange={(e: any) => {
+                                    if (e.target.checked) {
+                                      setSelectedClaimIds(filteredClaims.map((c) => c.id));
+                                    } else {
+                                      setSelectedClaimIds([]);
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                />
+                              ),
+                              align: "center" as const,
+                              render: (r: any) => (
+                                <input
+                                  type="checkbox"
+                                  checked={selectedClaimIds.includes(r.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedClaimIds((prev) => [...prev, r.id]);
+                                    } else {
+                                      setSelectedClaimIds((prev) =>
+                                        prev.filter((id) => id !== r.id)
+                                      );
+                                    }
+                                  }}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
+                                />
+                              ),
+                            },
+                          ]
+                        : []),
+                      {
+                        key: "claim_code",
+                        header: t("registry.col_code", "Code"),
+                        sortable: true,
+                        render: (r) => (
+                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+                            {r.claim_code}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "claimant_name",
+                        header: t("registry.col_land_loser", "Land Loser"),
+                        sortable: true,
+                        render: (r) => (
+                          <div>
+                            <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">{r.claimant_name}</div>
+                            {r.pan_number ? (
+                              <div className="text-[10px] text-muted-foreground font-mono">
+                                PAN: {r.pan_number}
+                              </div>
+                            ) : r.pan_number_masked ? (
+                              <div className="text-[10px] text-muted-foreground font-mono">
+                                PAN: {r.pan_number_masked}
+                              </div>
+                            ) : null}
+                            {r.epic_no ? (
+                              <div className="text-[10px] text-muted-foreground font-mono">
+                                EPIC: {r.epic_no}
+                              </div>
+                            ) : null}
+                          </div>
+                        ),
+                      },
+                      {
+                        key: "plot_count",
+                        header: t("registry.col_plots", "Plots"),
+                        align: "center",
+                        sortable: true,
+                        render: (r) => {
+                          const count =
+                            r.plot_count ||
+                            (Array.isArray(r.plots) && r.plots.length > 0
+                              ? r.plots.length
+                              : Array.isArray(r.form_i_claim_plot) && r.form_i_claim_plot.length > 0
+                              ? r.form_i_claim_plot.length
+                              : 1);
+                          return (
+                            <Badge
+                              variant="outline"
+                              className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 py-0 h-5"
+                            >
+                              {count} plot(s)
+                            </Badge>
+                          );
+                        },
+                      },
+                      {
+                        key: "own_share_acres",
+                        header: t("registry.col_share", "Share (ac)"),
+                        align: "right",
+                        sortable: true,
+                        render: (r) => (
+                          <span className="tabular-nums font-semibold text-xs">
+                            {formatNumber(r.own_share_acres, 4)}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "state",
+                        header: t("registry.col_status", "Status"),
+                        sortable: true,
+                        render: (r) => (
+                          <ClaimStatusBadge
+                            claim={r}
+                            isForm3Generated={generatedForm3ClaimIds.includes(r.id)}
+                            isForm2Generated={generatedForm2ClaimIds.includes(r.id)}
+                          />
+                        ),
+                      },
+                      {
+                        key: "sla",
+                        header: "21-day SLA",
+                        align: "right",
+                        render: (r) => {
+                          if (!r.transparency_window_ends_at)
+                            return (
+                              <span className="text-[10px] text-muted-foreground">—</span>
+                            );
+                          const days = r.daysRemaining ?? 0;
+                          return (
+                            <Badge
+                              variant="outline"
+                              className={
+                                days < 0
+                                    ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
+                                    : days < 5
+                                      ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
+                                      : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
+                              }
+                            >
+                              <Clock className="mr-1 h-2.5 w-2.5" />
+                              {days < 0 ? `expired ${-days}d ago` : `${days}d left`}
+                            </Badge>
+                          );
+                        },
+                      },
+                      {
+                        key: "actions",
+                        header: t("registry.col_actions", "Action"),
+                        align: "center",
+                        render: (r) => {
+                          const isSignedSubmitted = !!r.signed_form_i_doc_id;
+                          return (
+                            <div className="flex items-center justify-center gap-1 flex-wrap">
+                              {!isSignedSubmitted && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setEditingClaim(r);
+                                      setMode("wizard");
+                                    }}
+                                    className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 shadow-2xs font-semibold"
+                                  >
+                                    <Pencil className="h-3 w-3" /> Edit
+                                  </Button>
+
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setUploadingClaim(r)}
+                                    className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 shadow-2xs font-semibold"
+                                  >
+                                    <UploadCloud className="h-3 w-3" /> Upload
+                                  </Button>
+                                </>
+                              )}
+
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setViewingClaim(r);
+                                  setMode("view");
+                                }}
+                                className="h-7 px-2 gap-1 text-[11px] border-indigo-600 text-indigo-700 hover:bg-indigo-50 shadow-2xs font-medium"
+                                title="Normal View (Review & Certify Summary)"
+                              >
+                                <Eye className="h-3 w-3" /> View
+                              </Button>
+
+                              {!isCitizen && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setViewingClaim(r);
+                                    setMode("ecl_view");
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
+                                  title="ECL View (Detailed 5-Section Profile)"
+                                >
+                                  <FileText className="h-3 w-3" /> ECL View
+                                </Button>
+                              )}
+
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setWorkspaceTemplateCode("FORM_I");
+                                  setWorkspaceClaimId(r.id);
+                                  setIsWorkspaceOpen(true);
+                                }}
+                                className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 shadow-2xs font-medium"
+                                title="Form 1 Document Engine Workspace"
+                              >
+                                <PenTool className="h-3 w-3" /> Form 1
+                              </Button>
+                            </div>
+                          );
+                        },
+                      },
+                    ] as Column<Claim>[]
+                  }
+                  data={filteredClaims}
+                  getRowId={(r) => r.id}
+                  pageSize={10}
+                />
+=======
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">{t('registry_title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('registry_subtitle')}</p>
+        </div>
+        <Button onClick={() => setMode('wizard')} className="bg-brand hover:bg-brand/90">
+          <FileText className="h-4 w-4" /> {t('new_claim')}
+        </Button>
+      </div>
+
+      <SectionCard title={t('submitted_title')} icon={FileText} description={t('submitted_desc')}>
+        <DataTable
+          loading={isLoading}
+          columns={[
+            { key: 'claim_code', header: t('col_code'), sortable: true, render: (r) => <span className="font-mono text-xs font-medium">{r.claim_code}</span> },
+            { key: 'claimant_name', header: t('col_claimant'), sortable: true, render: (r) => <span className="font-medium">{r.claimant_name}</span> },
+            { key: 'plot_number', header: t('col_plot'), render: (r) => <span className="font-mono text-xs">{r.plot_number} · {r.mouza}</span> },
+            { key: 'own_share_acres', header: t('col_share'), align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{formatNumber(r.own_share_acres, 4)}</span> },
+            { key: 'state', header: t('col_state'), render: (r) => <StateBadge state={r.state} /> },
+            { key: 'sla', header: t('col_sla'), align: 'right', render: (r) => {
+              if (!r.transparency_window_ends_at) return <span className="text-xs text-muted-foreground">—</span>
+              const days = r.daysRemaining ?? 0
+              return (
+                <Badge variant="outline" className={days < 0 ? 'border-destructive bg-destructive-soft text-destructive-soft-foreground' : days < 5 ? 'border-warning bg-warning-soft text-warning-soft-foreground' : 'border-success bg-success-soft text-success-soft-foreground'}>
+                  <Clock className="mr-1 h-2.5 w-2.5" />
+                  {days < 0 ? t('expired_ago', { days: -days }) : t('days_left', { days })}
+                </Badge>
+              )
+            } },
+          ] as Column<Claim>[]}
+          data={claims ?? []}
+          getRowId={(r) => r.id}
+          pageSize={10}
+        />
+      </SectionCard>
+    </div>
+  )
+}
+
+function Wizard({ plots, onDone }: { plots: Array<{ id: string; plot_number: string; mouza: string; area_acres: string; land_type: string }>; onDone: () => void }) {
+  const t = useAppTranslation('form_i_wizard')
+  const qc = useQueryClient()
+  const [step, setStep] = React.useState(0)
+  const [maxVisited, setMaxVisited] = React.useState(0)
+  const [submitting, setSubmitting] = React.useState(false)
+  const [form, setForm] = React.useState({
+    aadhaarNumber: '',
+    claimant_name: '',
+    plot_id: '',
+    own_share_acres: '',
+    opted_monetary_in_lieu_of_employment: false,
+    bank_account_number: '',
+    bank_ifsc: '',
+  })
+  const [otpRequested, setOtpRequested] = React.useState(false)
+  const [otpVerified, setOtpVerified] = React.useState(false)
+  const [otp, setOtp] = React.useState('')
+  const [uploadedDocs, setUploadedDocs] = React.useState<Record<string, UploadedDoc[]>>({})
+
+  const steps = [
+    { key: 'identity', title: t('step_identity'), description: t('step_identity_desc'), icon: ShieldCheck },
+    { key: 'plot', title: t('step_plot'), description: t('step_plot_desc'), icon: MapPin },
+    { key: 'share', title: t('step_share'), description: t('step_share_desc'), icon: IndianRupee },
+    { key: 'docs', title: t('step_docs'), description: t('step_docs_desc'), icon: FileText },
+    { key: 'review', title: t('step_review'), description: t('step_review_desc'), icon: CheckCircle2 },
+  ]
+
+  const selectedPlot = plots.find((p) => p.id === form.plot_id)
+
+  const onStepChange = (next: number) => {
+    setStep(next)
+    setMaxVisited((m) => Math.max(m, next))
+    // Per-step save simulation (spec §1.2.2 point 4 — durable step writes)
+    toast.info(t('step_auto_saved'), { description: t('draft_persisted', { step: next + 1 }) })
+  }
+
+  const submit = useMutation({
+    mutationFn: async () => {
+      setSubmitting(true)
+      const r = await fetch('/api/claims', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await r.json()
+      if (!r.ok) throw new Error(data.error ?? 'Submission failed')
+      return data
+    },
+    onSuccess: (data) => {
+      toast.success(t('claim_submitted', { code: data.claim_code }), {
+        description: t('window_ends_on', { date: new Date(data.transparency_window_ends_at).toLocaleDateString('en-IN') }),
+      })
+      qc.invalidateQueries({ queryKey: ['claims'] })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+      onDone()
+    },
+    onError: (e: Error) => toast.error(t('submission_failed'), { description: e.message }),
+    onSettled: () => setSubmitting(false),
+  })
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">{t('wizard_title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('wizard_subtitle')}</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onDone}>← {t('back_to_list')}</Button>
+      </div>
+
+      <WizardShell
+        steps={steps}
+        currentStep={step}
+        onStepChange={onStepChange}
+        maxVisitedStep={maxVisited}
+        onSubmit={() => submit.mutate()}
+        submitting={submitting}
+        submitLabel={t('submit_claim')}
+      >
+        {step === 0 && (
+          <div className="space-y-4">
+            <Alert className="border-warning bg-warning-soft dark:bg-warning-soft">
+              <AlertCircle className="h-4 w-4 text-warning" />
+              <AlertDescription className="text-warning-soft-foreground dark:text-warning-soft-foreground">
+                <strong>{t('defense_title')}:</strong> {t('defense_desc')}
+              </AlertDescription>
+            </Alert>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t('aadhaar_number')} hint={t('aadhaar_hint')}>
+                <Input
+                  value={form.aadhaarNumber}
+                  onChange={(e) => setForm({ ...form, aadhaarNumber: e.target.value.replace(/[^0-9-]/g, '').slice(0, 14) })}
+                  placeholder="1234-5678-9012"
+                  maxLength={14}
+                />
+              </Field>
+              <Field label={t('claimant_name')}>
+                <Input value={form.claimant_name} onChange={(e) => setForm({ ...form, claimant_name: e.target.value })} placeholder={t('full_name_ph')} />
+              </Field>
+            </div>
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">{t('otp_verification')}</p>
+                  <p className="text-xs text-muted-foreground">{t('uidai_hint')}</p>
+                </div>
+                {!otpVerified ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setOtpRequested(true)
+                      toast.success(t('otp_sent'), { description: t('otp_demo_hint') })
+                    }}
+                    disabled={otpRequested || form.aadhaarNumber.length < 12}
+                  >
+                    {otpRequested ? t('resend_30s') : t('request_otp')}
+                  </Button>
+                ) : (
+                  <Badge className="gap-1 bg-success-soft text-success-soft-foreground hover:bg-success-soft">
+                    <CheckCircle2 className="h-3 w-3" /> {t('verified')}
+                  </Badge>
+                )}
+              </div>
+              {otpRequested && !otpVerified && (
+                <div className="mt-3 flex items-center gap-2">
+                  <Input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('otp_placeholder')} className="max-w-[160px] font-mono" />
+                  <Button size="sm" onClick={() => { setOtpVerified(true); toast.success(t('otp_verified')) }} disabled={otp.length !== 6}>
+                    {t('verify')}
+                  </Button>
+                </div>
+              )}
+            </div>
+            {!otpVerified && (
+              <p className="flex items-center gap-1.5 text-xs text-brand-foreground-strong">
+                <AlertCircle className="h-3 w-3" /> {t('otp_required')}
+              </p>
+            )}
+            <Button onClick={() => onStepChange(1)} disabled={!otpVerified || !form.claimant_name}>{t('next_plot')}</Button>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-4">
+            <Field label={t('select_plot')} hint={t('select_plot_hint')}>
+              <select
+                value={form.plot_id}
+                onChange={(e) => {
+                  const plot = plots.find((p) => p.id === e.target.value)
+                  setForm({ ...form, plot_id: e.target.value, own_share_acres: plot ? plot.area_acres : '' })
+                }}
+                className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
+              >
+                <option value="">{t('select_a_plot')}</option>
+                {plots.map((p) => (
+                  <option key={p.id} value={p.id}>{p.plot_number} · {p.mouza} · {p.land_type} · {formatNumber(p.area_acres, 4)} ac</option>
+                ))}
+              </select>
+            </Field>
+            {selectedPlot && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <InfoTile label={t('tile_plot')} value={selectedPlot.plot_number} />
+                <InfoTile label={t('tile_mouza')} value={selectedPlot.mouza} />
+                <InfoTile label={t('tile_land_type')} value={selectedPlot.land_type} />
+                <InfoTile label={t('tile_total_area')} value={`${formatNumber(selectedPlot.area_acres, 4)} ${t('unit_ac')}`} />
+              </div>
+            )}
+            <Button onClick={() => onStepChange(2)} disabled={!form.plot_id}>{t('next_share_bank')}</Button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t('own_share')} hint={t('own_share_hint')}>
+                <Input type="number" step="0.0001" value={form.own_share_acres} onChange={(e) => setForm({ ...form, own_share_acres: e.target.value })} />
+              </Field>
+              <Field label={t('opt_monetary')}>
+                <div className="flex h-9 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="optEmp"
+                    checked={form.opted_monetary_in_lieu_of_employment}
+                    onChange={(e) => setForm({ ...form, opted_monetary_in_lieu_of_employment: e.target.checked })}
+                    className="h-4 w-4 rounded border-border"
+                  />
+                  <Label htmlFor="optEmp" className="text-sm">{t('opt_yes_cash')}</Label>
+                </div>
+              </Field>
+              <Field label={t('bank_account')}>
+                <Input value={form.bank_account_number} onChange={(e) => setForm({ ...form, bank_account_number: e.target.value })} placeholder="SBIN0001234" />
+              </Field>
+              <Field label={t('ifsc_code')}>
+                <Input value={form.bank_ifsc} onChange={(e) => setForm({ ...form, bank_ifsc: e.target.value.toUpperCase() })} placeholder="SBIN0001234" maxLength={11} />
+              </Field>
+            </div>
+            <Button onClick={() => onStepChange(3)} disabled={!form.own_share_acres || !form.bank_account_number}>{t('next_documents')}</Button>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            <Alert className="border-info bg-info-soft dark:bg-info-soft">
+              <ShieldCheck className="h-4 w-4 text-info" />
+              <AlertDescription className="text-info-soft-foreground dark:text-info-soft-foreground">
+                {t('layer_notice')}
+              </AlertDescription>
+            </Alert>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <DocumentUploader
+                checklist_item_key="MAG_AFFIDAVIT"
+                label={t('doc_affidavit')}
+                documents={uploadedDocs.MAG_AFFIDAVIT ?? []}
+                onChange={(docs) => {
+                  const newDocs = Array.isArray(docs) ? docs : [docs];
+                  setUploadedDocs((prev) => ({
+                    ...prev,
+                    MAG_AFFIDAVIT: [...(prev.MAG_AFFIDAVIT ?? []), ...newDocs],
+                  }))
+                }}
+                onRemove={(doc) => setUploadedDocs((prev) => ({ ...prev, MAG_AFFIDAVIT: (prev.MAG_AFFIDAVIT ?? []).filter((d) => d.file_name !== doc.file_name) }))}
+              />
+              <DocumentUploader
+                checklist_item_key="LINK_DEED"
+                label={t('doc_link_deed')}
+                documents={uploadedDocs.LINK_DEED ?? []}
+                onChange={(docs) => {
+                  const newDocs = Array.isArray(docs) ? docs : [docs];
+                  setUploadedDocs((prev) => ({
+                    ...prev,
+                    LINK_DEED: [...(prev.LINK_DEED ?? []), ...newDocs],
+                  }))
+                }}
+                onRemove={(doc) => setUploadedDocs((prev) => ({ ...prev, LINK_DEED: (prev.LINK_DEED ?? []).filter((d) => d.file_name !== doc.file_name) }))}
+              />
+            </div>
+            <Button onClick={() => onStepChange(4)} disabled={(uploadedDocs.MAG_AFFIDAVIT?.length ?? 0) === 0}>{t('next_review')}</Button>
+          </div>
+        )}
+
+        {step === 5 - 1 && (
+          <div className="space-y-4">
+            <Alert className="border-destructive bg-destructive-soft dark:bg-destructive-soft">
+              <AlertCircle className="h-4 w-4 text-destructive" />
+              <AlertDescription className="text-destructive-soft-foreground dark:text-destructive-soft-foreground">
+                <strong>{t('final_submit_title')}</strong> {t('final_submit_desc')}
+              </AlertDescription>
+            </Alert>
+            <div className="rounded-lg border border-border/60 bg-card p-4">
+              <p className="mb-3 text-sm font-medium">{t('claim_summary')}</p>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">{t('sum_claimant')}</dt><dd className="font-medium">{form.claimant_name}</dd>
+                <dt className="text-muted-foreground">{t('sum_plot')}</dt><dd className="font-mono text-xs">{selectedPlot?.plot_number} · {selectedPlot?.mouza}</dd>
+                <dt className="text-muted-foreground">{t('sum_own_share')}</dt><dd className="font-medium tabular-nums">{formatNumber(form.own_share_acres, 4)} {t('unit_acres')}</dd>
+                <dt className="text-muted-foreground">{t('sum_bank')}</dt><dd className="font-mono text-xs">{form.bank_account_number} · {form.bank_ifsc}</dd>
+                <dt className="text-muted-foreground">{t('sum_employment')}</dt><dd>{form.opted_monetary_in_lieu_of_employment ? t('yes_cash') : t('no_job')}</dd>
+                <dt className="text-muted-foreground">{t('sum_documents')}</dt><dd>{Object.values(uploadedDocs).flat().length} {t('uploaded_count')}</dd>
+              </dl>
+            </div>
+            {submitting && (
+              <div className="flex items-center justify-center gap-2 rounded-lg bg-warning-soft px-3 py-6 text-warning dark:bg-warning-soft/30">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                {t('submitting_msg')}
+>>>>>>> biswajit
+
+Conflict 4:
+<<<<<<< HEAD
+export default FormIWizardView;
+=======
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
+      {children}
+      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
+    </div>
+  )
+}
+
+function InfoTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border border-border/60 bg-muted/30 p-2.5">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-medium">{value}</p>
+    </div>
+  )
+}
+
+export default FormIWizardView
+>>>>>>> biswajit
+
+--- src/shared/components/layout/EnterpriseShell.tsx ---
+Conflict 1:
+<<<<<<< HEAD
+const NAV_ITEMS = [
+  { key: 'dashboard', icon: 'LayoutDashboard', portals: ['ecl', 'public'], module: 'Core' },
+  { key: 'project-master', icon: 'Map', portals: ['ecl'], module: 'Module 1' },
+  { key: 'paf-census', icon: 'Users', portals: ['ecl'], module: 'Module 1' },
+  { key: 'rnr-asset', icon: 'Home', portals: ['ecl'], module: 'Module 1' },
+  { key: 'acquisition', icon: 'FileText', portals: ['ecl'], module: 'Module 2' },
+  { key: 'form-i-wizard', icon: 'ClipboardList', portals: ['ecl', 'public'], module: 'Module 3' },
+  { key: 'nomination-claim-form-d', icon: 'UserCheck', portals: ['public'], module: 'Module 3', label: 'Nomination Form D' },
+  { key: 'nomination', icon: 'UserPlus', portals: ['ecl', 'public'], module: 'Module 3' },
+  { key: 'payroll-builder', icon: 'Calculator', portals: ['ecl'], module: 'Module 4' },
+  { key: 'payment-ledger', icon: 'Lock', portals: ['ecl'], module: 'Module 4' },
+  { key: 'employment', icon: 'Briefcase', portals: ['ecl', 'public'], module: 'Module 5' },
+  { key: 'workflow-inbox', icon: 'Inbox', portals: ['ecl'], module: 'Core' },
+  { key: 'admin-settings', icon: 'Settings', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
+  { key: 'admin-audit', icon: 'ClipboardList', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
+  { key: 'admin-users', icon: 'Users', portals: ['ecl'], module: 'Admin', permission: 'admin.users.view' },
+  { key: 'admin-roles', icon: 'ShieldCheck', portals: ['ecl'], module: 'Admin', permission: 'admin.roles.view' },
+  { key: 'admin-master', icon: 'Database', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
+  { key: 'admin-localization', icon: 'Globe', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
+]
+
+export const ROUTE_MAP: Record<string, string> = {
+  'dashboard': '/',
+  'acquisition': '/proposals',
+  'payroll-builder': '/payrolls',
+  'form-i-wizard': '/claims',
+  'nomination-claim-form-d': '/claims/nomination-form-d',
+  'project-master': '/projects',
+=======
+export const ROUTE_MAP: Record<string, string> = {
+  'dashboard': '/',
+>>>>>>> biswajit
+
+--- tsconfig.json ---
+Conflict 1:
+<<<<<<< HEAD
+    ".next/dev",
+=======
+    "src/lib/generated",
+>>>>>>> biswajit
+

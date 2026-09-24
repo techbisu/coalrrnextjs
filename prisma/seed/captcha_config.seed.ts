@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedCaptchaConfig(db: PrismaClient) {
   console.log('🌱 Seeding captcha_config...')

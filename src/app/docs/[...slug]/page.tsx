@@ -46,33 +46,33 @@ export default async function DocSlugPage({ params }: DocPageProps) {
       {/* Main Formatted Document Reader */}
       <div className="flex-1 min-w-0 max-w-4xl px-4 py-4 md:px-8 md:py-4 space-y-4">
         {/* Document Header Metadata Bar */}
-        <div className="space-y-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="space-y-2 pb-4 border-b border-border dark:border-border">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="text-xs font-semibold py-0.5 px-2.5 bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+            <Badge variant="outline" className="text-xs font-semibold py-0.5 px-2.5 bg-brand-soft border-brand/40 text-brand-soft-foreground dark:text-brand-soft-foreground">
               {meta.category}
             </Badge>
-            <span className="text-xs text-slate-400 font-mono">
+            <span className="text-xs text-muted-foreground font-mono">
               {meta.relativePath}
             </span>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground dark:text-foreground">
             {meta.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400 font-mono pt-1">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground dark:text-muted-foreground font-mono pt-1">
             <span className="flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-emerald-500" />
+              <Clock className="w-3.5 h-3.5 text-brand" />
               {meta.readingTimeMinutes} min read
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <FileCode className="w-3.5 h-3.5 text-sky-500" />
+              <FileCode className="w-3.5 h-3.5 text-info" />
               {(meta.sizeBytes / 1024).toFixed(1)} KB
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-amber-500" />
+              <Calendar className="w-3.5 h-3.5 text-brand" />
               Updated {new Date(meta.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             </span>
           </div>
@@ -86,7 +86,7 @@ export default async function DocSlugPage({ params }: DocPageProps) {
       </div>
 
       {/* Sticky Table of Contents Navigation (Right Sub-Panel) */}
-      <DocToc headings={headings} />
+      <DocToc headings={headings.filter((h) => h.level > 1)} />
     </div>
   );
 }

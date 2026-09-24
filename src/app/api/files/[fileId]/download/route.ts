@@ -5,6 +5,7 @@ import { downloadFileUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { uploadConfig } from '@/core/config/upload.config';
+import { isPrivileged } from '@/core/authorization/privilege';
 
 export async function GET(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const file_id = (await params).fileId;
@@ -20,24 +21,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     let userPermissions: string[] = [];
     let userRoles: string[] = [];
     let userTenantId: string | null = null;
-
-    if (token) {
-      // Validate token (mocked logic for Signed URLs)
-      const payload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
-      if (payload.exp < Date.now()) {
-        return new NextResponse('Token Expired', { status: 403 });
-      }
-      user_id = 'guest-via-token';
-      user_name = 'External Guest';
-    } else {
-      // Validate active session
-      const user = await getCurrentUser();
-      if (!user) return new NextResponse('Unauthorized', { status: 401 });
-      user_id = user.id;
-      user_name = user.name;
-      userPermissions = user.permissions || [];
-      userRoles = user.roles || [];
-      userTenantId = user.tenant_id;
     }
 
     // 2. Fetch File

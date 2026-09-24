@@ -7,6 +7,8 @@ import { AddPlotDialog } from './AddPlotDialog'
 import { Pencil } from 'lucide-react'
 import { Can } from '@/authorization/components/Can'
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
+
 export const PLOT_TYPES = [
   { value: '1', label: '1 - LR' },
   { value: '2', label: '2 - RS' },
@@ -42,7 +44,24 @@ export function PlotScheduleManager({
     if (!v) setEditPlotId(null)
   }
 
-  if (!isDrafting) return null
+  if (!isDrafting) {
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-block">
+              <Button disabled className="gap-2 opacity-60 cursor-not-allowed" size="sm">
+                <Plus className="w-4 h-4" /> Add Plot
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            Plot schedule is locked after forward from Drafting.
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    )
+  }
 
   return (
     <>

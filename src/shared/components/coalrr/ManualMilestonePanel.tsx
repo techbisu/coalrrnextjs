@@ -1,9 +1,11 @@
 'use client'
 
 import * as React from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { cn } from '@/lib/utils'
 import { CardContent } from '@/shared/components/ui/card'
 import { Button } from '@/shared/components/ui/button'
-import { Plus, CheckCircle2, Clock, MapPin, X, FileText, Trash2, Paperclip, Pencil } from 'lucide-react'
+import { Plus, Trash2, Paperclip, Pencil } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import {
   Dialog,
@@ -24,7 +26,47 @@ import {
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog"
 import { DocumentUploader } from '@/shared/components/coalrr/DocumentUploader'
-import { milestoneConfig } from '@/core/config/milestone.config'
+
+/** Shape of definitions served by GET /api/milestones/definitions (DB-driven). */
+export interface MilestoneDefinition {
+  id: string
+  label: string
+  description?: string | null
+  module_code?: string
+  entity_type?: string
+  requires: readonly string[]
+}
+
+/** Query key for DB-driven milestone definitions (exported for invalidation/prefetch). */
+export const milestoneDefinitionsQueryKey = (moduleCode: string, entityType?: string) =>
+  ['milestone-definitions', moduleCode, entityType ?? null] as const
+
+/**
+ * Hook fetching DB-driven milestone definitions for a module.
+ * Replaces the former hardcoded `milestoneConfig` import (DB is the source of truth).
+ * Uses TanStack Query for caching, retries, and request de-duplication.
+ */
+export function useMilestoneDefinitions(moduleCode: string, entityType?: string) {
+  const query = useQuery<readonly MilestoneDefinition[], Error>({
+    queryKey: milestoneDefinitionsQueryKey(moduleCode, entityType),
+    queryFn: async () => {
+      const params = new URLSearchParams({ moduleCode })
+      if (entityType) params.set('entityType', entityType)
+      const res = await fetch(`/api/milestones/definitions?${params.toString()}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      return Array.isArray(data.definitions) ? data.definitions : []
+    },
+    // Definitions are DB-driven reference data that rarely changes — cache for an
+    // hour like the other lookup data (see useMasterLookup).
+    staleTime: 1000 * 60 * 60,
+  })
+
+  return {
+    definitions: query.data ?? [],
+    isLoading: query.isLoading,
+  }
+}
 
 export interface Milestone {
   id: string
@@ -37,12 +79,6 @@ export interface Milestone {
   document_id: string | null
   entry_ts: string
   entry_by: string
-}
-
-export interface MilestoneDefinition {
-  id: string
-  label: string
-  requires: readonly string[]
 }
 
 export interface ManualMilestonePanelProps {
@@ -65,10 +101,11 @@ export interface ManualMilestonePanelProps {
   }) => Promise<void> | void
   onDeleteSubmit?: (id: string) => Promise<void> | void
   readOnly?: boolean
-  isDirectPurchase?: boolean
   title?: string
   description?: string
   config?: readonly MilestoneDefinition[]
+  /** Optional extra classes merged onto the root element. */
+  className?: string
 }
 
 export function ManualMilestonePanel({
@@ -79,7 +116,8 @@ export function ManualMilestonePanel({
   readOnly,
   title,
   description,
-  config = milestoneConfig.CBA,
+  config = [],
+  className,
 }: ManualMilestonePanelProps) {
   const [open, setOpen] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
@@ -87,39 +125,29 @@ export function ManualMilestonePanel({
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null)
   
-  const [formData, setFormData] = React.useState({
+  // Pristine "add" form shape. The form is reset in event handlers (opening the
+  // Add dialog, successful submit) instead of in an effect, so the dialog never
+  // clobbers in-progress input and we avoid setState-in-effect (react-hooks).
+  const emptyForm = () => ({
     milestone_type: config[0]?.id || 'OTHER_MILESTONE',
     custom_title: '',
     authority: '',
     reference_no: '',
     outcome: 'APPROVED',
     remarks: '',
-    document_id: '' as string | null,
+    document_id: null as string | null,
   })
 
-  React.useEffect(() => {
-    if (open && !editingId) {
-      setFormData(prev => ({
-        ...prev,
-        milestone_type: config[0]?.id || 'OTHER_MILESTONE',
-        custom_title: '',
-        authority: '',
-        reference_no: '',
-        outcome: 'APPROVED',
-        remarks: '',
-        document_id: null,
-      }))
-    }
-  }, [open, config, editingId])
+  const [formData, setFormData] = React.useState(emptyForm)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
       setSubmitting(true)
       
-      const typeToSubmit = formData.milestone_type === 'OTHER_MILESTONE' && formData.custom_title.trim() !== ''
+      const typeToSubmit = selectedType === 'OTHER_MILESTONE' && formData.custom_title.trim() !== ''
         ? formData.custom_title.trim()
-        : formData.milestone_type
+        : selectedType
 
       if (editingId && onEditSubmit) {
         await onEditSubmit(editingId, {
@@ -143,15 +171,7 @@ export function ManualMilestonePanel({
       
       setOpen(false)
       setEditingId(null)
-      setFormData({
-        milestone_type: config[0]?.id || 'OTHER_MILESTONE',
-        custom_title: '',
-        authority: '',
-        reference_no: '',
-        outcome: 'APPROVED',
-        remarks: '',
-        document_id: null,
-      })
+      setFormData(emptyForm())
     } catch (err) {
       console.error('Failed to submit milestone', err)
     } finally {
@@ -194,15 +214,16 @@ export function ManualMilestonePanel({
     return opt.requires.every(req => approvedTypes.has(req))
   })
 
-  // Ensure selected type is valid
-  React.useEffect(() => {
-    if (availableOptions.length > 0 && !availableOptions.some(o => o.id === formData.milestone_type)) {
-      setFormData(prev => ({ ...prev, milestone_type: availableOptions[0].id }))
-    }
-  }, [availableOptions, formData.milestone_type])
+  // Keep the selected type valid by deriving it during render instead of
+  // correcting state in an effect (react-hooks/set-state-in-effect). If the
+  // stored type is no longer offered (e.g. prerequisites not met yet), fall
+  // back to the first available option; with no options, keep the stored type.
+  const selectedType = availableOptions.some(o => o.id === formData.milestone_type)
+    ? formData.milestone_type
+    : availableOptions[0]?.id ?? formData.milestone_type
 
   return (
-    <div className="space-y-4">
+    <div className={cn('space-y-4', className)}>
       {(title || !readOnly) && (
         <div className="flex flex-row items-center justify-between pb-2">
           <div>
@@ -212,9 +233,10 @@ export function ManualMilestonePanel({
           {!readOnly && onAddSubmit && (
             <Button size="sm" onClick={() => {
               setEditingId(null)
+              setFormData(emptyForm())
               setOpen(true)
             }}>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="me-2 size-4" />
               Add Milestone
             </Button>
           )}
@@ -229,7 +251,7 @@ export function ManualMilestonePanel({
           <div className="space-y-4">
             {milestones.map((m) => (
               <div key={m.id} className="relative pl-6 pb-4 border-l last:border-l-0 last:pb-0 border-border group">
-                <div className="absolute left-[-5px] top-1 h-2.5 w-2.5 rounded-full bg-primary" />
+                <div className="absolute left-0 top-1 size-2.5 -translate-x-1/2 rounded-full bg-primary" />
                 <div className="flex justify-between items-start mb-1 gap-2">
                   <div>
                     <h4 className="font-semibold text-sm">{m.milestone_type.replace(/_/g, ' ')}</h4>
@@ -240,36 +262,43 @@ export function ManualMilestonePanel({
                       {m.outcome}
                     </Badge>
                     {!readOnly && onEditSubmit && (
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-6 w-6 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-primary transition-opacity"
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Edit milestone"
+                        className="size-8 text-muted-foreground opacity-60 transition-opacity hover:text-primary hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:pointer-fine:group-hover:opacity-100 sm:pointer-fine:focus-visible:opacity-100"
                         onClick={() => handleEditClick(m)}
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <Pencil className="size-3.5" />
                       </Button>
                     )}
                     {!readOnly && onDeleteSubmit && (
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-6 w-6 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive transition-opacity"
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete milestone"
+                        className="size-8 text-muted-foreground opacity-60 transition-opacity hover:text-destructive hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:pointer-fine:group-hover:opacity-100 sm:pointer-fine:focus-visible:opacity-100"
                         onClick={() => setConfirmDeleteId(m.id)}
                         disabled={deletingId === m.id}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="size-4" />
                       </Button>
                     )}
                   </div>
                 </div>
                 {(m.authority || m.reference_no || m.document_id) && (
-                  <div className="text-xs text-muted-foreground mt-2 bg-muted/60 p-2.5 rounded-md space-y-1">
+                  <div className="text-xs text-muted-foreground mt-2 bg-muted/60 p-3 rounded-md space-y-1">
                     {m.authority && <p><strong>Authority:</strong> {m.authority}</p>}
                     {m.reference_no && <p><strong>Ref No:</strong> {m.reference_no}</p>}
                     {m.document_id && (
-                      <p className="flex items-center gap-1 text-primary cursor-pointer hover:underline" onClick={() => window.open(`/api/documents/${m.document_id}`, '_blank')}>
-                        <Paperclip className="h-3 w-3" /> View Attachment
-                      </p>
+                      <a
+                        href={`/api/documents/${m.document_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-primary hover:underline focus-visible:underline"
+                      >
+                        <Paperclip className="size-3" /> View Attachment
+                      </a>
                     )}
                   </div>
                 )}
@@ -293,9 +322,10 @@ export function ManualMilestonePanel({
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Milestone Type</label>
+              <label htmlFor="milestone-type" className="text-xs font-medium text-foreground">Milestone Type</label>
               <select
-                value={formData.milestone_type}
+                id="milestone-type"
+                value={selectedType}
                 onChange={(e) => setFormData({ ...formData, milestone_type: e.target.value })}
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
@@ -304,14 +334,15 @@ export function ManualMilestonePanel({
                 ))}
               </select>
               {availableOptions.length < config.length && (
-                <p className="text-[10px] text-muted-foreground">Some options are hidden until prerequisites are met.</p>
+                <p className="text-xs text-muted-foreground">Some options are hidden until prerequisites are met.</p>
               )}
             </div>
 
-            {formData.milestone_type === 'OTHER_MILESTONE' && (
+            {selectedType === 'OTHER_MILESTONE' && (
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Custom Milestone Name</label>
+                <label htmlFor="milestone-custom-title" className="text-xs font-medium text-foreground">Custom Milestone Name</label>
                 <input
+                  id="milestone-custom-title"
                   type="text"
                   placeholder="e.g. Forest Clearance Stage 1"
                   value={formData.custom_title}
@@ -323,8 +354,9 @@ export function ManualMilestonePanel({
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Authority Name</label>
+              <label htmlFor="milestone-authority" className="text-xs font-medium text-foreground">Authority Name</label>
               <input
+                id="milestone-authority"
                 type="text"
                 placeholder="e.g. District Magistrate & Collector"
                 value={formData.authority}
@@ -336,8 +368,9 @@ export function ManualMilestonePanel({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Reference / Letter No.</label>
+                <label htmlFor="milestone-reference-no" className="text-xs font-medium text-foreground">Reference / Letter No.</label>
                 <input
+                  id="milestone-reference-no"
                   type="text"
                   placeholder="e.g. REG/2026/0481"
                   value={formData.reference_no}
@@ -347,8 +380,9 @@ export function ManualMilestonePanel({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-foreground">Status / Outcome</label>
+                <label htmlFor="milestone-outcome" className="text-xs font-medium text-foreground">Status / Outcome</label>
                 <select
+                  id="milestone-outcome"
                   value={formData.outcome}
                   onChange={(e) => setFormData({ ...formData, outcome: e.target.value })}
                   className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -377,8 +411,9 @@ export function ManualMilestonePanel({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-foreground">Remarks / Summary</label>
+              <label htmlFor="milestone-remarks" className="text-xs font-medium text-foreground">Remarks / Summary</label>
               <textarea
+                id="milestone-remarks"
                 rows={3}
                 placeholder="Enter details or comments regarding this milestone..."
                 value={formData.remarks}

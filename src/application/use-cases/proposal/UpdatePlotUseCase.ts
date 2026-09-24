@@ -22,6 +22,16 @@ export class UpdatePlotUseCase implements IUseCase<UpdatePlotRequest, UpdatePlot
 
   async execute(request: UpdatePlotRequest): Promise<Result<UpdatePlotResponse>> {
     try {
+      const proposal = await this.proposalRepo.getProposalById(request.proposalId);
+      if (!proposal) {
+        return Fail('Proposal not found');
+      }
+
+      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !proposal.plots_locked;
+      if (!isDrafting) {
+        return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
+      }
+
       // Check if updating the plot_no to something that already exists elsewhere
       if (request.plotNo !== request.plotData.plot_no) {
         const hasDuplicates = await this.proposalRepo.checkDuplicatePlots([request.plotData.plot_no], request.plotData.mouza_lgd, request.proposalId);

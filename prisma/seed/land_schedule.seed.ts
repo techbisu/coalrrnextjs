@@ -1,5 +1,4 @@
-// @ts-nocheck
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedLandSchedule(db: PrismaClient) {
   console.log('🌱 Seeding acq_proposal...')
@@ -24,8 +23,7 @@ export async function seedLandSchedule(db: PrismaClient) {
         mine_cd: 'MCL-TLC-02', 
         tot_acq_area: 42.5000,
         proposal_dt: new Date(Date.now() - 45 * 86400000),
-        is_within_pr_limit: true,
-        requires_board_approval: true
+        is_within_pr_limit: true
       },
     })
 
@@ -33,12 +31,12 @@ export async function seedLandSchedule(db: PrismaClient) {
       await db.plot_schedule.create({ 
         data: { 
           proposal_id: schedule1.proposal_id, 
-          plot_no: plot.plot_number, 
+          plot_no: plot.plot_no, 
           mouza_lgd: plot.mouza_lgd,
           acq_status: 'PROPOSED', 
           entry_by: 'system',
-          to_be_acquired_area: Number(plot.area_acres),
-          remarks: JSON.stringify({ annexure: plot.plot_number === 'P-103' ? 'B' : plot.plot_number === 'P-104' ? 'C' : 'A' })
+          to_be_acquired_area: plot.to_be_acquired_area,
+          remarks: JSON.stringify({ annexure: plot.plot_no === 'P-103' ? 'B' : plot.plot_no === 'P-104' ? 'C' : 'A' })
         } 
       })
     }
@@ -59,19 +57,18 @@ export async function seedLandSchedule(db: PrismaClient) {
         mine_cd: 'MCL-TLC-02', 
         tot_acq_area: 27.1000,
         proposal_dt: new Date(Date.now() - 10 * 86400000),
-        is_within_pr_limit: true,
-        requires_board_approval: true
+        is_within_pr_limit: true
       },
     })
     for (const plot of plots.slice(4)) {
       await db.plot_schedule.create({ 
         data: { 
           proposal_id: schedule2.proposal_id, 
-          plot_no: plot.plot_number, 
+          plot_no: plot.plot_no, 
           mouza_lgd: plot.mouza_lgd,
           acq_status: 'PROPOSED', 
           entry_by: 'system',
-          to_be_acquired_area: Number(plot.area_acres),
+          to_be_acquired_area: plot.to_be_acquired_area,
           remarks: JSON.stringify({ annexure: 'A' })
         } 
       })

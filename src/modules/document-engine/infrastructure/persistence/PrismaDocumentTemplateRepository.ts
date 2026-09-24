@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { IDocumentTemplateRepository, DocumentTemplateWithFields } from '../../domain/IDocumentTemplateRepository'
-import { document_template } from '@prisma/client'
+import { document_template } from '@/lib/generated/prisma/client'
 
 const DEFAULT_TEMPLATES: Record<string, { name: string; storagePath: string; description: string }> = {
   FORM_I: {

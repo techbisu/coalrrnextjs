@@ -32,7 +32,7 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
     }
 
     // 3. Fetch pre-computed dynamic flags from checklist_entity_context table (snapshot context)
-    const entityContext = await (db as any).checklist_entity_context?.findFirst({
+    const entityContext = await db.checklist_entity_context.findFirst({
       where: {
         checkable_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE] },
         checkable_id: entityId
@@ -47,6 +47,20 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
     }
 
     const acqModeId = proposal ? Number(proposal.acq_mode_id) : Number(factContext.acq_mode_id || 0);
+
+    // Derive boolean land-type flags from rate fields when not set by plot data
+    const rateForestLand = proposal ? Number((proposal as any).rate_forest_land || 0) : 0;
+    const rateTenancyWithEmp = proposal ? Number((proposal as any).rate_tenancy_land_with_emp || 0) : 0;
+    const rateTenancyNoEmp = proposal ? Number((proposal as any).rate_tenancy_land_no_emp || 0) : 0;
+    const rateGovtLand = proposal ? Number((proposal as any).rate_govt_land || 0) : 0;
+
+    // Override has_forest_land / has_tenancy_land / has_government_or_patta_land from rates
+    // (entity_flag may have been set to false before rate fields were populated)
+    const derivedHasForestLand = rateForestLand > 0;
+    const derivedHasTenancyLand = rateTenancyWithEmp > 0 || rateTenancyNoEmp > 0;
+    const derivedHasGovtLand = rateGovtLand > 0;
+
+    const isCrossColliery = Array.isArray(proposal?.cross_colliery_cds) ? (proposal as any).cross_colliery_cds.length > 0 : false;
 
     // 4. Base context fallback
     const baseContext = {
@@ -66,6 +80,7 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
       has_formal_negotiation: proposal?.has_formal_negotiation ?? (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE),
       has_adjacent_mines: true, // Used interchangeably for reconciliation
       reconciliation_required: true,
+      is_cross_colliery: isCrossColliery,
     };
 
     // 5. Merge hierarchy: baseContext < snapshotData < factContext
@@ -73,7 +88,11 @@ export class ProposalChecklistResolver implements IChecklistContextResolver {
     return {
       ...baseContext,
       ...snapshotData,
-      ...factContext
+      ...factContext,
+      // Override with rate-field derivations (rates are authoritative when entity_flags are stale)
+      has_forest_land: derivedHasForestLand || Boolean(factContext.has_forest_land),
+      has_tenancy_land: derivedHasTenancyLand || Boolean(factContext.has_tenancy_land),
+      has_government_or_patta_land: derivedHasGovtLand || Boolean(factContext.has_government_or_patta_land),
     };
   }
 }

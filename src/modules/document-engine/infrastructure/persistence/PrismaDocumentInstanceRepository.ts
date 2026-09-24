@@ -1,13 +1,13 @@
 import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
 import { IDocumentInstanceRepository, DocumentInstanceWithTemplate, DocumentInstanceLight } from '../../domain/IDocumentInstanceRepository'
-import { document_instance, Prisma } from '@prisma/client'
+import { document_instance, Prisma } from '@/lib/generated/prisma/client'
 import { Audit } from '@/core/audit/services/AuditService'
 
 export class PrismaDocumentInstanceRepository implements IDocumentInstanceRepository {
   async findById(id: string): Promise<DocumentInstanceWithTemplate | null> {
     return db.document_instance.findUnique({
-      where: { id },
+      where: { document_instance_id: id },
       include: { document_template: true }
     })
   }
@@ -40,7 +40,7 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     return db.document_instance.findMany({
       where: { application_id: applicationId },
       select: {
-        id: true,
+        document_instance_id: true,
         template_code: true,
         signature_data_json: true,
         generated_docx_path: true,

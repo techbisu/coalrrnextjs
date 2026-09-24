@@ -9,17 +9,20 @@ import { GetPlotsUseCase } from '@/application/use-cases/land-acquisition/GetPlo
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
 
+import { TransitionClaimStateUseCase } from '@/application/use-cases/land-acquisition/claims/TransitionClaimStateUseCase'
+
 const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
   submitClaimUseCase: SubmitClaimUseCase | undefined
   updateDraftClaimUseCase: UpdateDraftClaimUseCase | undefined
   issuePossessionNoticeUseCase: IssuePossessionNoticeUseCase | undefined
   getPlotsUseCase: GetPlotsUseCase | undefined
+  transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
 }
 
-const claimRepository = new PrismaClaimRepository()
-const plotRepository = new PrismaPlotRepository()
+export const claimRepository = new PrismaClaimRepository()
+export const plotRepository = new PrismaPlotRepository()
 
 export const getClaimsUseCase = new GetClaimsUseCase(new PrismaClaimRepository())
 export const submitClaimUseCase = new SubmitClaimUseCase(new PrismaClaimRepository(), new PrismaPlotRepository())

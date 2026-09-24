@@ -1,5 +1,6 @@
 import { IFactSourceAdapter } from '../interfaces/IFactSourceAdapter'
 import { CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { proposalConfig } from '@/core/config/proposal.config'
 import { buildLandCategoryMap } from '@/core/compliance/utils/landCategoryMap'
 import { db } from '@/lib/db'
 
@@ -26,8 +27,8 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       where: { proposal_id: entityId },
     })
 
-    const entityContext = await (db as any).checklist_entity_context
-      ?.findFirst({
+    const entityContext = await db.checklist_entity_context
+      .findFirst({
         where: {
           checkable_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE] },
           checkable_id: entityId,
@@ -73,6 +74,10 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
     const hasCmdApproval = Boolean(proposal.cmd_admin_approval_ref || proposal.pr_scheme_ref_no)
     const hasRehabCostOrDisplacement = Number(proposal.total_rehab_cost_est || 0) > 0 || Boolean(cachedContext.has_displacement)
 
+    const boardThreshold = proposalConfig.boardApprovalThresholds.areaGmDelegationLimitLakhs * 100000
+    const grandTotal = Number(proposal.grand_total_cost_est || 0)
+    const reqBoard = grandTotal > boardThreshold || hasCmdApproval
+
     return {
       // Land classification derived facts
       has_forest_land: cachedContext.has_forest_land ?? false,
@@ -91,8 +96,8 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       current_stage_cd: proposal.current_stage_cd,
 
       // Legacy fallback context facts (will be overridden by FactResolver if entity_flags exist)
-      requires_board_approval: false,
-      is_board_approval_req: false,
+      requires_board_approval: reqBoard,
+      is_board_approval_req: reqBoard,
       has_tribal_land: cachedContext.has_tribal_land ?? false,
       has_debottar_land: cachedContext.has_debottar_land ?? false,
       is_disputed_land: cachedContext.has_disputed_land ?? false,
@@ -102,8 +107,8 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       // Derived business logic flags
       reconciliation_required: cachedContext.reconciliation_required ?? (acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.LA_ACT_1948),
       reconciliation_required_by_rules: cachedContext.reconciliation_required ?? (acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.LA_ACT_1948),
-      reconciliation_certificate_uploaded: false,
-      anti_duplication_clear: false,
+      reconciliation_certificate_uploaded: cachedContext.reconciliation_certificate_uploaded ?? false,
+      anti_duplication_clear: cachedContext.anti_duplication_clear ?? false,
       has_paf_rehabilitation: hasRehabCostOrDisplacement,
       cmd_admin_approval_ref: hasCmdApproval,
 

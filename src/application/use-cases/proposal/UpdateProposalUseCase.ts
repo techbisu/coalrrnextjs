@@ -72,6 +72,10 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
       remarks: 'Proposal details updated',
     })
 
+    // 5.5 Dispatch Checklist Context Sync (to catch adjacent collieries flag updates)
+    const { jobDispatcher } = await import('@/core/jobs/services/JobDispatcherService')
+    await jobDispatcher.dispatch('syncChecklistContext', { entityId: proposal.id })
+
     // 6. Return response
     return Ok({
       id: proposal.id,

@@ -1,20 +1,21 @@
 import { ok, badRequest, notFound, serverError } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
-import { PrismaPayrollsRepository } from '@/infrastructure/persistence/repositories/PrismaPayrollsRepository'
-import { DeletePayrollLineUseCase } from '@/application/use-cases/payrolls/DeletePayrollLineUseCase'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { deletePayrollLineUseCase } from '@/infrastructure/di/Container'
 
 type Ctx = { params: Promise<{ id: string; lineId: string }> }
 
-const repo = new PrismaPayrollsRepository()
-const deletePayrollLineUseCase = new DeletePayrollLineUseCase(repo)
-
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
   try {
+    const auth = await authorizeApi('payroll.edit')
+    if (auth.error) return auth.error
+
     const { id, lineId } = await ctx.params
     const result = await deletePayrollLineUseCase.execute({ id, lineId })
 
     if (result.isFailure) {
       if (String(result.error) === 'Payroll not found') return notFound('Payroll not found')
+      if (String(result.error) === 'Line not found in this payroll') return notFound('Payroll line not found')
       return badRequest(String(result.error))
     }
 

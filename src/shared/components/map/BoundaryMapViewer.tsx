@@ -3,117 +3,128 @@
 import 'leaflet/dist/leaflet.css'
 import * as React from 'react'
 import { MapPin } from 'lucide-react'
+import {
+  initLeaflet,
+  sanitizeRing,
+  safeCentroid,
+  safeFitBounds,
+  safeDestroyMap,
+} from './leaflet-utils'
 
 interface BoundaryMapViewerProps {
-  /** GeoJSON-style coordinates: [[[lng, lat], ...]] */
-  coordinates?: number[][][]
+  /** GeoJSON-style coordinates: [[[lng, lat], ...]] or [[lat, lng], ...] */
+  coordinates?: any
   color?: string
   height?: number
 }
 
-function ringCentroid(ring: number[][]): [number, number] {
-  const n = ring.length
-  return [ring.reduce((s, p) => s + p[1], 0) / n, ring.reduce((s, p) => s + p[0], 0) / n]
-}
-
 /**
  * BoundaryMapViewer — read-only Leaflet map showing the project boundary on OSM tiles.
- * Reusable: pass any GeoJSON polygon coordinates + color.
+ * Fully defensive against Next.js Turbopack / React 19 unmount and _leaflet_pos errors.
  */
 export function BoundaryMapViewer({ coordinates, color = '#16a34a', height = 380 }: BoundaryMapViewerProps) {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const mapRef = React.useRef<any>(null)
   const polygonRef = React.useRef<any>(null)
+  const LRef = React.useRef<any>(null)
   const [mapReady, setMapReady] = React.useState(false)
 
-  // Init map once
+  // Sanitize coordinates to valid [lat, lng][] pairs
+  const sanitizedRing = React.useMemo(() => {
+    return sanitizeRing(coordinates)
+  }, [coordinates])
+
+  // Initialize Leaflet map once on client mount
   React.useEffect(() => {
     if (!containerRef.current || mapRef.current) return
-    let cancelled = false
+    let isCancelled = false
 
-    import('leaflet').then(mod => {
-      if (cancelled || !containerRef.current) return
-      const L = mod.default
+    initLeaflet()
+      .then((L) => {
+        if (isCancelled || !containerRef.current || mapRef.current) return
+        LRef.current = L
 
-      L.Icon.Default.mergeOptions({
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        const center = safeCentroid(sanitizedRing, [23.7, 86.0])
+
+        const map = L.map(containerRef.current, {
+          center,
+          zoom: sanitizedRing.length >= 3 ? 12 : 10,
+          zoomControl: true,
+          scrollWheelZoom: true,
+        })
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution:
+            '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+          maxZoom: 19,
+        }).addTo(map)
+
+        mapRef.current = map
+        setMapReady(true)
       })
-
-      const map = L.map(containerRef.current!, {
-        center: [23.7, 86.0],
-        zoom: 10,
-        zoomControl: true,
-        scrollWheelZoom: true,
+      .catch((err) => {
+        console.error('[BoundaryMapViewer] Leaflet init error:', err)
       })
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-        maxZoom: 19,
-      }).addTo(map)
-
-      mapRef.current = map
-      setMapReady(true)
-    })
 
     return () => {
-      cancelled = true
-      if (mapRef.current) { 
-        mapRef.current.remove(); 
-        mapRef.current = null 
+      isCancelled = true
+      setMapReady(false)
+      if (polygonRef.current) {
+        try {
+          polygonRef.current.remove()
+        } catch {}
+        polygonRef.current = null
       }
-      if (containerRef.current) {
-        (containerRef.current as any)._leaflet_id = null
-      }
+      safeDestroyMap(mapRef, containerRef)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])  // mount once
+  }, []) // mount once
 
-  // Update boundary when coordinates change (e.g. after save)
+  // Update polygon when sanitized coordinates, color, or map readiness changes
   React.useEffect(() => {
-    console.log('[BoundaryMapViewer] update effect triggered', { mapReady, coordinates, color, mapExists: !!mapRef.current })
-    if (!mapReady || !mapRef.current) return
-    import('leaflet').then(mod => {
-      const L = mod.default
-      // Remove old polygon
-      if (polygonRef.current) { 
-        console.log('[BoundaryMapViewer] removing old polygon')
-        polygonRef.current.remove(); 
-        polygonRef.current = null 
-      }
+    const map = mapRef.current
+    const L = LRef.current
+    if (!mapReady || !map || !L) return
 
-      if (coordinates && coordinates[0]?.length >= 3) {
-        const ring = coordinates[0]
-        const latlngs = ring.map(([lng, lat]) => [lat, lng] as [number, number])
-        console.log('[BoundaryMapViewer] Drawing polygon with', latlngs.length, 'points')
-        mapRef.current.invalidateSize()
-        
-        polygonRef.current = L.polygon(latlngs, {
-          color, weight: 2.5, fillColor: color, fillOpacity: 0.18, dashArray: '7 4',
-        }).addTo(mapRef.current)
-        
-        try {
-          console.log('[BoundaryMapViewer] Polygon added to map. Fitting bounds...')
-          mapRef.current.fitBounds(polygonRef.current.getBounds(), { padding: [40, 40] })
-        } catch (e) {
-          console.error('[BoundaryMapViewer] fitBounds error', e)
-        }
-      } else {
-        console.log('[BoundaryMapViewer] No valid coordinates to draw')
+    // Clean up existing polygon layer
+    if (polygonRef.current) {
+      try {
+        polygonRef.current.remove()
+      } catch {}
+      polygonRef.current = null
+    }
+
+    if (sanitizedRing.length >= 3) {
+      try {
+        map.invalidateSize()
+
+        const polygon = L.polygon(sanitizedRing, {
+          color,
+          weight: 2.5,
+          fillColor: color,
+          fillOpacity: 0.18,
+          dashArray: '7 4',
+        }).addTo(map)
+
+        polygonRef.current = polygon
+
+        const bounds = polygon.getBounds()
+        safeFitBounds(map, bounds, [40, 40])
+      } catch (err) {
+        console.warn('[BoundaryMapViewer] Polygon render error:', err)
       }
-    }).catch(err => {
-      console.error('[BoundaryMapViewer] Error importing leaflet for update:', err)
-    })
-  }, [coordinates, color, mapReady])
+    }
+  }, [sanitizedRing, color, mapReady])
+
+  const hasValidBoundary = sanitizedRing.length >= 3
 
   return (
     <div className="relative w-full rounded-lg overflow-hidden border bg-background" style={{ height }}>
-      {/* The map container is always rendered so Leaflet can initialize */}
+      {/* Map container DOM element */}
       <div ref={containerRef} className="h-full w-full z-0" />
 
       {/* Empty State Overlay */}
-      {(!coordinates || coordinates[0]?.length < 3) && (
+      {!hasValidBoundary && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/80 backdrop-blur-sm text-muted-foreground">
           <MapPin className="h-6 w-6 opacity-40" />
           <span className="text-sm font-medium">No Project Boundary</span>

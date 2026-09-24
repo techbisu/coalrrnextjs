@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Fetch instance and template
-    const instance = await db.document_instance.findUnique({ where: { id: instanceId } })
+    const instance = await db.document_instance.findUnique({ where: { document_instance_id: instanceId } })
     if (!instance) return badRequest("Instance not found")
     
     // 2. Fetch template fields from document_template_field table

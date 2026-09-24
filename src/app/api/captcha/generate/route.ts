@@ -1,3 +1,4 @@
+// PUBLIC ROUTE: Intentionally public for pre-authentication login bot prevention. Rate-limited and tracked by IP/User-Agent.
 import { NextRequest, NextResponse } from 'next/server';
 import { generateCaptchaUseCase } from '@/infrastructure/di/Container';
 import { generateCaptchaSchema } from '@/modules/captcha/domain/schemas/captcha.schema';

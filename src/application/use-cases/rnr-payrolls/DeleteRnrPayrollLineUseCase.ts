@@ -16,7 +16,7 @@ export class DeleteRnrPayrollLineUseCase implements IUseCase<DeleteRnrPayrollLin
       return Fail('Line not found');
     }
 
-    await this.rnrPayrollRepo.deleteLine(request.lineId);
+    await this.rnrPayrollRepo.deleteLine(request.lineId, request.payroll_id);
     await this.rnrPayrollRepo.recomputeTotal(request.payroll_id);
 
     return Ok(undefined);

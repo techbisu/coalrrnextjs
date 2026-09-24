@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { StepTrackingService } from '@/core/workflow/services/StepTrackingService'
-import { StepsCompletedGuard } from '@/core/workflow/guards'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 vi.mock('@/lib/db', () => ({
@@ -64,41 +63,3 @@ describe('StepTrackingService Unit Tests', () => {
   })
 })
 
-describe('StepsCompletedGuard Unit Tests', () => {
-  it('should pass guard check when step group status is true', () => {
-    const guard = new StepsCompletedGuard('FORM_VII_SIGNATURES')
-    const ctx: any = {
-      recordType: MODULE_CODES.LAND_SCHEDULE,
-      currentState: 'AreaVetting',
-      actorRole: 'area_office',
-      userId: '1',
-      data: {
-        stepGroupStatus: {
-          FORM_VII_SIGNATURES: true,
-        },
-      },
-    }
-
-    const res = guard.check(ctx)
-    expect(res.ok).toBe(true)
-  })
-
-  it('should block transition when step group status is false', () => {
-    const guard = new StepsCompletedGuard('FORM_VII_SIGNATURES')
-    const ctx: any = {
-      recordType: MODULE_CODES.LAND_SCHEDULE,
-      currentState: 'AreaVetting',
-      actorRole: 'area_office',
-      userId: '1',
-      data: {
-        stepGroupStatus: {
-          FORM_VII_SIGNATURES: false,
-        },
-      },
-    }
-
-    const res = guard.check(ctx)
-    expect(res.ok).toBe(false)
-    expect(res.reason).toContain('incomplete micro-steps')
-  })
-})

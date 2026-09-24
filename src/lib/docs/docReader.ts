@@ -90,8 +90,11 @@ function calculateReadingTime(content: string): number {
  * Parse headings (# Heading 1, ## Heading 2, ### Heading 3)
  */
 export function extractHeadings(content: string): DocHeading[] {
+  // Normalize line endings first: files saved on Windows end lines with a
+  // carriage return, which the line regex below cannot match (dollar never
+  // matches before a trailing CR), silently yielding an empty TOC.
+  const lines = content.replace(/\r\n?/g, '\n').split('\n');
   const headings: DocHeading[] = [];
-  const lines = content.split('\n');
 
   for (const line of lines) {
     const match = line.match(/^(#{1,4})\s+(.+)$/);

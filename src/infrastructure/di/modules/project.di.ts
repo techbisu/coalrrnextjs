@@ -1,5 +1,4 @@
 import { PrismaProjectRepository } from '@/infrastructure/persistence/repositories/PrismaProjectRepository'
-import { PrismaPafRepository } from '@/infrastructure/persistence/repositories/PrismaPafRepository'
 
 import { CreateProjectUseCase } from '@/application/use-cases/project/CreateProjectUseCase'
 import { UpdateProjectUseCase } from '@/application/use-cases/project/UpdateProjectUseCase'
@@ -13,38 +12,62 @@ import { ComplianceMonitorService } from '@/core/compliance/services/ComplianceM
 import { PrismaProjectApprovalLocationRepository } from '@/infrastructure/persistence/repositories/PrismaProjectApprovalLocationRepository'
 import { ProjectChecklistResolver } from '@/modules/project-master/services/ProjectChecklistResolver'
 
-import { ListPafRecordsUseCase } from '@/application/use-cases/paf/ListPafRecordsUseCase'
-import { CreatePafRecordUseCase } from '@/application/use-cases/paf/CreatePafRecordUseCase'
-import { GetPafRecordUseCase } from '@/application/use-cases/paf/GetPafRecordUseCase'
-import { UpdatePafRecordUseCase } from '@/application/use-cases/paf/UpdatePafRecordUseCase'
-import { DeletePafRecordUseCase } from '@/application/use-cases/paf/DeletePafRecordUseCase'
-
-export function getProjectRepository() {
-  return new PrismaProjectRepository()
+const globalForProjectDI = globalThis as unknown as {
+  projectRepository: PrismaProjectRepository | undefined
+  locationRepository: PrismaProjectApprovalLocationRepository | undefined
+  complianceService: ComplianceMonitorService | undefined
+  createProjectUseCase: CreateProjectUseCase | undefined
+  updateProjectUseCase: UpdateProjectUseCase | undefined
+  getProjectDashboardUseCase: GetProjectDashboardUseCase | undefined
+  getProjectDetailUseCase: GetProjectDetailUseCase | undefined
+  deleteProjectUseCase: DeleteProjectUseCase | undefined
+  baselineLockUseCase: BaselineLockUseCase | undefined
+  approveFormXXIIUseCase: ApproveFormXXIIUseCase | undefined
+  generateFormXXIIUseCase: GenerateFormXXIIUseCase | undefined
+  projectChecklistResolver: ProjectChecklistResolver | undefined
 }
 
-export function getPafRepository() {
-  return new PrismaPafRepository()
+// Repositories (singletons)
+export const projectRepository =
+  globalForProjectDI.projectRepository ?? new PrismaProjectRepository()
+export const locationRepository =
+  globalForProjectDI.locationRepository ?? new PrismaProjectApprovalLocationRepository()
+
+// Services
+export const complianceService =
+  globalForProjectDI.complianceService ?? new ComplianceMonitorService(projectRepository, locationRepository)
+
+// Use Cases (singletons sharing the same repository)
+export const createProjectUseCase =
+  globalForProjectDI.createProjectUseCase ?? new CreateProjectUseCase(projectRepository)
+export const updateProjectUseCase =
+  globalForProjectDI.updateProjectUseCase ?? new UpdateProjectUseCase(projectRepository)
+export const getProjectDashboardUseCase =
+  globalForProjectDI.getProjectDashboardUseCase ?? new GetProjectDashboardUseCase(projectRepository)
+export const getProjectDetailUseCase =
+  globalForProjectDI.getProjectDetailUseCase ?? new GetProjectDetailUseCase(projectRepository)
+export const deleteProjectUseCase =
+  globalForProjectDI.deleteProjectUseCase ?? new DeleteProjectUseCase(projectRepository)
+export const baselineLockUseCase =
+  globalForProjectDI.baselineLockUseCase ?? new BaselineLockUseCase(projectRepository)
+export const approveFormXXIIUseCase =
+  globalForProjectDI.approveFormXXIIUseCase ?? new ApproveFormXXIIUseCase(projectRepository)
+export const generateFormXXIIUseCase =
+  globalForProjectDI.generateFormXXIIUseCase ?? new GenerateFormXXIIUseCase(projectRepository, complianceService)
+export const projectChecklistResolver =
+  globalForProjectDI.projectChecklistResolver ?? new ProjectChecklistResolver(projectRepository)
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForProjectDI.projectRepository = projectRepository
+  globalForProjectDI.locationRepository = locationRepository
+  globalForProjectDI.complianceService = complianceService
+  globalForProjectDI.createProjectUseCase = createProjectUseCase
+  globalForProjectDI.updateProjectUseCase = updateProjectUseCase
+  globalForProjectDI.getProjectDashboardUseCase = getProjectDashboardUseCase
+  globalForProjectDI.getProjectDetailUseCase = getProjectDetailUseCase
+  globalForProjectDI.deleteProjectUseCase = deleteProjectUseCase
+  globalForProjectDI.baselineLockUseCase = baselineLockUseCase
+  globalForProjectDI.approveFormXXIIUseCase = approveFormXXIIUseCase
+  globalForProjectDI.generateFormXXIIUseCase = generateFormXXIIUseCase
+  globalForProjectDI.projectChecklistResolver = projectChecklistResolver
 }
-
-export const projectRepository = getProjectRepository()
-export const pafRepository = getPafRepository()
-export const locationRepository = new PrismaProjectApprovalLocationRepository()
-export const complianceService = new ComplianceMonitorService(projectRepository, locationRepository)
-
-export const createProjectUseCase = new CreateProjectUseCase(getProjectRepository())
-export const updateProjectUseCase = new UpdateProjectUseCase(getProjectRepository())
-export const getProjectDashboardUseCase = new GetProjectDashboardUseCase(getProjectRepository())
-export const getProjectDetailUseCase = new GetProjectDetailUseCase(getProjectRepository())
-export const deleteProjectUseCase = new DeleteProjectUseCase(getProjectRepository())
-export const baselineLockUseCase = new BaselineLockUseCase(getProjectRepository())
-export const approveFormXXIIUseCase = new ApproveFormXXIIUseCase(getProjectRepository())
-export const generateFormXXIIUseCase = new GenerateFormXXIIUseCase(getProjectRepository(), complianceService)
-
-export const projectChecklistResolver = new ProjectChecklistResolver(getProjectRepository())
-
-export const listPafRecordsUseCase = new ListPafRecordsUseCase(pafRepository)
-export const createPafRecordUseCase = new CreatePafRecordUseCase(pafRepository)
-export const getPafRecordUseCase = new GetPafRecordUseCase(pafRepository)
-export const updatePafRecordUseCase = new UpdatePafRecordUseCase(pafRepository)
-export const deletePafRecordUseCase = new DeletePafRecordUseCase(pafRepository)

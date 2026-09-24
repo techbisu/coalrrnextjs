@@ -6,8 +6,21 @@ import { ok, badRequest, serverError, readJson } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (brute-force protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: {
+        'Retry-After': String(rl.retryAfter ?? 60),
+        'X-RateLimit-Limit': '5',
+        'X-RateLimit-Remaining': '0',
+      },
+    })
+  }
   try {
     const body = await readJson<{ portal?: 'ecl' | 'public'; email?: string; password?: string; mobile?: string; otp?: string }>(req)
     if (body?.portal === 'ecl') {
@@ -21,7 +34,7 @@ export async function POST(req: NextRequest) {
       // Refresh password hash as requested
       const newHash = await bcrypt.hash(body.password, 12)
       await db.user.update({
-        where: { id: user.id },
+        where: { user_id: user.user_id },
         data: { password_hash: newHash }
       })
       
@@ -32,11 +45,11 @@ export async function POST(req: NextRequest) {
       if (isGlobalOtpEnabled || user.otp_enabled) {
         const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
         const userAgent = req.headers.get('user-agent') || undefined;
-        const { sessionId, devOtp } = await generateAndSendOTP(user.id, 'auth', user.email || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
+        const { sessionId, devOtp } = await generateAndSendOTP(user.user_id, 'auth', user.email || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
         return ok({ requireOtp: true, sessionId, devOtp, message: 'OTP sent to your registered contact.' })
       }
 
-      const authUser = await createSession(user.id.toString())
+      const authUser = await createSession(user.user_id.toString())
       return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
     }
     if (body?.portal === 'public') {

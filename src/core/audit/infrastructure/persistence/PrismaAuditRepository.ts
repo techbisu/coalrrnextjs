@@ -1,18 +1,21 @@
 import { IAuditRepository } from '../../domain/repositories/IAuditRepository'
 import { ActivityLog } from '../../domain/entities/ActivityLog'
 import { ApplicationLog } from '../../domain/entities/ApplicationLog'
-import { PrismaClient } from '@prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
 
 // We use a raw PrismaClient here so we don't trigger the AuditExtension interceptor loop.
+type RawPrismaClient = ReturnType<typeof createRawPrismaClient>
+
 const globalForRawPrisma = globalThis as unknown as {
-  rawPrisma: PrismaClient | undefined
+  rawPrisma: RawPrismaClient | undefined
 }
 
-const prisma = globalForRawPrisma.rawPrisma ?? new PrismaClient()
+const prisma = globalForRawPrisma.rawPrisma ?? createRawPrismaClient()
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForRawPrisma.rawPrisma = prisma
-}
+// Unconditional so the raw (no audit-extension) client survives module
+// re-evaluation in production bundles too — otherwise each evaluation builds a
+// second pg connection pool alongside the one in src/lib/db.ts.
+globalForRawPrisma.rawPrisma = prisma
 
 export class PrismaAuditRepository implements IAuditRepository {
   

@@ -147,12 +147,12 @@ export function PartialAreaInputDialog({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="border-amber-400 bg-amber-50 text-amber-800 text-xs px-2.5 py-0.5 dark:bg-amber-950 dark:text-amber-300">
+              <Badge variant="outline" className="border-warning bg-warning-soft text-warning-soft-foreground text-xs px-2.5 py-0.5 dark:bg-warning-soft dark:text-warning-soft-foreground">
                 Annexure C — Partial Purchase Adjustment
               </Badge>
             </div>
             <DialogTitle className="text-base font-semibold flex items-center gap-2 mt-1">
-              <PieChart className="h-5 w-5 text-amber-600" />
+              <PieChart className="h-5 w-5 text-warning" />
               Adjust Purchased Area for Plot {plotNumber}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -162,7 +162,7 @@ export function PartialAreaInputDialog({
 
           <div className="space-y-4 py-4">
             {error && (
-              <div className="flex items-center gap-2 rounded-md bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
+              <div className="flex items-center gap-2 rounded-md bg-destructive-soft p-3 text-xs text-destructive-soft-foreground dark:bg-destructive-soft/40 dark:text-destructive-soft-foreground border border-destructive dark:border-destructive">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -176,7 +176,7 @@ export function PartialAreaInputDialog({
               </div>
               <div>
                 <span className="text-muted-foreground font-medium">Net Acquired Area:</span>
-                <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                <p className="text-sm font-bold text-success dark:text-success mt-0.5">
                   {effectiveAcquired.toFixed(4)} Acres
                 </p>
               </div>
@@ -192,7 +192,7 @@ export function PartialAreaInputDialog({
                       Proportional Across Plot
                     </TabsTrigger>
                     <TabsTrigger value="SPECIFIC" className="text-xs flex items-center gap-1">
-                      <Layers className="h-3 w-3 text-amber-600" />
+                      <Layers className="h-3 w-3 text-warning" />
                       Specific Land Category
                     </TabsTrigger>
                   </TabsList>
@@ -205,7 +205,7 @@ export function PartialAreaInputDialog({
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium flex items-center gap-1">
                   <Calculator className="h-3.5 w-3.5 text-muted-foreground" />
-                  Already Purchased / Possessed Area (Total Acres) <span className="text-rose-500">*</span>
+                  Already Purchased / Possessed Area (Total Acres) <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   type="number"
@@ -223,11 +223,11 @@ export function PartialAreaInputDialog({
               <div className="space-y-3 rounded-lg border p-3 bg-card">
                 <div className="flex items-center justify-between border-b pb-2">
                   <span className="text-xs font-bold flex items-center gap-1 text-foreground">
-                    <Layers className="h-3.5 w-3.5 text-amber-600" />
+                    <Layers className="h-3.5 w-3.5 text-warning" />
                     Land Category Deduction Breakdown
                   </span>
-                  <span className="text-[11px] font-mono text-muted-foreground">
-                    Purchased Sum: <strong className="text-amber-600">{specificCalculations.sumPurchased.toFixed(4)} Ac</strong>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    Purchased Sum: <strong className="text-warning">{specificCalculations.sumPurchased.toFixed(4)} Ac</strong>
                   </span>
                 </div>
 
@@ -241,13 +241,13 @@ export function PartialAreaInputDialog({
                       <div key={lt.land_type_name} className="flex flex-col gap-1.5 p-2 rounded-md bg-muted/40 border text-xs">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-foreground">{lt.land_type_name}</span>
-                          <span className="text-[11px] font-mono text-muted-foreground">
-                            Total: {lt.total_area.toFixed(4)} Ac · <span className="font-bold text-emerald-600 dark:text-emerald-400">Net Acq: {netAcq.toFixed(4)} Ac</span>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            Total: {lt.total_area.toFixed(4)} Ac · <span className="font-bold text-success dark:text-success">Net Acq: {netAcq.toFixed(4)} Ac</span>
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <Label className="text-[11px] text-muted-foreground w-28 shrink-0">Purchased Area:</Label>
+                          <Label className="text-xs text-muted-foreground w-28 shrink-0">Purchased Area:</Label>
                           <Input
                             type="number"
                             step="0.0001"
@@ -297,7 +297,7 @@ export function PartialAreaInputDialog({
               type="submit"
               size="sm"
               disabled={isSubmitting}
-              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+              className="bg-brand hover:bg-brand/90 text-white font-semibold"
             >
               {isSubmitting ? 'Saving...' : 'Save Annexure C Partial Tagging'}
             </Button>

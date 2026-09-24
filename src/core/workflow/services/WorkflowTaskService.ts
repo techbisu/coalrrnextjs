@@ -16,7 +16,7 @@ export interface CreateTaskDTO {
 export class WorkflowTaskService {
   async createTask(dto: CreateTaskDTO): Promise<Result<any>> {
     try {
-      const task = await (db as any).workflow_task.create({
+      const task = await (db.workflow_task as any).create({
         data: {
           process_instance_id: dto.processInstanceId,
           workflow_cycle_id: dto.workflowCycleId,
@@ -39,8 +39,8 @@ export class WorkflowTaskService {
 
   async completeTask(taskId: string, userId: number): Promise<Result<any>> {
     try {
-      const updated = await (db as any).workflow_task.update({
-        where: { id: taskId },
+      const updated = await db.workflow_task.update({
+        where: { workflow_task_id: taskId },
         data: {
           status: 'COMPLETED',
           completed_at: new Date(),
@@ -56,7 +56,7 @@ export class WorkflowTaskService {
 
   async getOpenTasksForUser(userId: number, roles: string[] = []): Promise<Result<any[]>> {
     try {
-      const tasks = await (db as any).workflow_task.findMany({
+      const tasks = await db.workflow_task.findMany({
         where: {
           status: 'PENDING',
           OR: [

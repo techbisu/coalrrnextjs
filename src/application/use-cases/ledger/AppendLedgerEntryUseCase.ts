@@ -2,7 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { ILedgerEntryRepository } from '@/modules/ledger/interfaces/ILedgerEntryRepository'
 import { createHash } from 'crypto'
-import { Prisma } from '@prisma/client'
+import { Prisma } from '@/lib/generated/prisma/client'
 
 export interface AppendLedgerEntryRequest {
   project_id?: string

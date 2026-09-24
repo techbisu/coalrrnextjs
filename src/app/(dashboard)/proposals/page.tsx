@@ -4,14 +4,13 @@ import { redirect } from 'next/navigation'
 import { AcquisitionList } from '@/modules/land-acquisition/components/AcquisitionList'
 import { AcquisitionDetail } from '@/modules/land-acquisition/components/AcquisitionDetail'
 
-import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/repositories/PrismaAcqProposalRepository'
-import { PrismaProposalRepository } from '@/infrastructure/persistence/repositories'
-import { PrismaProjectRepository } from '@/infrastructure/persistence/repositories/PrismaProjectRepository'
-import { GetProposalDetailsUseCase, GetProposalsUseCase } from '@/application/use-cases/proposal'
+import { getProposalsUseCase, getProposalDetailsUseCase } from '@/infrastructure/di/Container'
 import { ScheduleListItem, ScheduleDetail } from '@/modules/land-acquisition/types'
+import { getTranslations } from 'next-intl/server'
 
-export const metadata = {
-  title: 'Land Acquisition - COALRR',
+export async function generateMetadata() {
+  const t = await getTranslations('pages')
+  return { title: t('metadata.proposals') }
 }
 
 interface PageProps {
@@ -33,9 +32,7 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
 
   if (schedule_id) {
     // Detail View RSC
-    const repository = new PrismaAcqProposalRepository()
-    const useCase = new GetProposalDetailsUseCase(repository)
-    const result = await useCase.execute({ proposalId: schedule_id })
+    const result = await getProposalDetailsUseCase.execute({ proposalId: schedule_id })
     
     if (result.isFailure) {
       // If not found, redirect to list
@@ -48,11 +45,7 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
     return <AcquisitionDetail schedule={schedule} />
   } else {
     // List View RSC
-    const proposalRepo = new PrismaAcqProposalRepository()
-    const projectRepo = new PrismaProjectRepository()
-    const listUseCase = new GetProposalsUseCase(proposalRepo, projectRepo)
-    
-    const rawSchedulesResult = await listUseCase.execute({ filter: auth.user?.scope })
+    const rawSchedulesResult = await getProposalsUseCase.execute({ filter: auth.user?.scope, userId: auth.user?.id ? String(auth.user.id) : undefined, userName: auth.user?.name || auth.user?.email || undefined })
     const rawSchedules = rawSchedulesResult.isSuccess ? rawSchedulesResult.value : []
     
     const schedules: ScheduleListItem[] = rawSchedules.map((s: any) => ({
@@ -74,6 +67,7 @@ export default async function ProposalsPage({ searchParams }: PageProps) {
       notification_date: s.notification_date?.toISOString(),
       itemSummary: s.itemSummary,
       entry_ts: s.entry_ts?.toISOString() ?? new Date().toISOString(),
+      employment_proposed_count: s.employment_proposed_count,
     }))
 
     return <AcquisitionList schedules={schedules} />

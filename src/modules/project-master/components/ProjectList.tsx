@@ -34,14 +34,14 @@ import {
 } from '@/shared/components/ui/table'
 
 const PROJECT_COLORS = [
-  'bg-blue-500/10 text-blue-700 border-blue-200 dark:text-blue-400 dark:border-blue-900',
-  'bg-emerald-500/10 text-emerald-700 border-emerald-200 dark:text-emerald-400 dark:border-emerald-900',
-  'bg-violet-500/10 text-violet-700 border-violet-200 dark:text-violet-400 dark:border-violet-900',
-  'bg-amber-500/10 text-amber-700 border-amber-200 dark:text-amber-400 dark:border-amber-900',
-  'bg-rose-500/10 text-rose-700 border-rose-200 dark:text-rose-400 dark:border-rose-900',
-  'bg-cyan-500/10 text-cyan-700 border-cyan-200 dark:text-cyan-400 dark:border-cyan-900',
-  'bg-fuchsia-500/10 text-fuchsia-700 border-fuchsia-200 dark:text-fuchsia-400 dark:border-fuchsia-900',
-  'bg-orange-500/10 text-orange-700 border-orange-200 dark:text-orange-400 dark:border-orange-900'
+  'bg-info-solid/10 text-info-soft-foreground border-info dark:text-info dark:border-info',
+  'bg-success/10 text-success-soft-foreground border-success dark:text-success dark:border-success',
+  'bg-info-soft0/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
+  'bg-warning/10 text-brand-foreground-strong border-warning dark:text-warning dark:border-warning',
+  'bg-destructive-soft0/10 text-destructive-soft-foreground border-destructive dark:text-destructive dark:border-destructive',
+  'bg-info-soft text-info-soft-foreground border-info dark:text-info dark:border-info',
+  'bg-info-soft0/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
+  'bg-warning-soft text-warning-soft-foreground border-warning dark:text-warning dark:border-warning'
 ]
 
 function getProjectColorIndex(id: string) {
@@ -61,6 +61,9 @@ interface ProjectData {
   total_land_limit_acres: string
   total_budget_ceiling: string
   total_employment_quota: number
+  total_emp_completed?: number
+  employmentUtilization?: number
+  activeApplicationsCount?: number
   total_acquired_area: string
   areaUtilization: number
   locked_at: string | null
@@ -119,11 +122,12 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
                             (p.ecl_proj_cd && p.ecl_proj_cd.toLowerCase().includes(searchQuery.toLowerCase()))
       
       const matchesLock = filterLocked === null ? true : p.isLocked === filterLocked
-      const matchesMine = !filterMine ? true : p.mine_cd === filterMine
+      const matchesArea = !filterArea || filterArea === 'ALL' ? true : p.area_cd === filterArea
+      const matchesMine = !filterMine || filterMine === 'ALL' ? true : p.mine_cd === filterMine
 
-      return matchesSearch && matchesLock && matchesMine
+      return matchesSearch && matchesLock && matchesArea && matchesMine
     })
-  }, [projects, searchQuery, filterLocked, filterMine])
+  }, [projects, searchQuery, filterLocked, filterArea, filterMine])
 
   const handleDelete = async () => {
     if (!projectToDelete) return
@@ -175,7 +179,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
       cell: info => {
         const p = info.row.original
         return (
-          <div className="flex flex-col gap-1 text-[11px] text-muted-foreground uppercase tracking-tight">
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground uppercase tracking-tight">
             <span>Area: <strong className="text-foreground">{p.area_cd || '—'}</strong></span>
             <span>Mine: <strong className="text-foreground">{p.mine_cd}</strong></span>
           </div>
@@ -188,7 +192,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
       cell: info => {
         const p = info.row.original
         return (
-          <div className="grid grid-cols-1 gap-1 text-[10px] uppercase font-medium tracking-tight text-right text-muted-foreground">
+          <div className="grid grid-cols-1 gap-1 text-xs uppercase font-medium tracking-tight text-right text-muted-foreground">
             <div className="flex justify-end gap-3">
               <span>Tenancy:</span>
               <span className="font-mono text-foreground font-semibold w-12">{formatNumber(p.approved_tenancy_area || 0, 2)}</span>
@@ -219,18 +223,18 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
         return (
           <div className="w-[160px] flex flex-col gap-2.5">
             <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-muted-foreground uppercase tracking-tight font-medium">
-                <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-emerald-600"/> Land (ac)</span>
+              <div className="flex justify-between text-xs text-muted-foreground uppercase tracking-tight font-medium">
+                <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-success"/> Land (ac)</span>
                 <span className="font-mono">{formatNumber(areaAcquired, 1)} / {formatNumber(areaLimit, 1)}</span>
               </div>
-              <Progress value={areaPct} className="h-1.5" indicatorClassName={areaPct > 100 ? 'bg-red-500' : areaPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'} />
+              <Progress value={areaPct} className="h-1.5" indicatorClassName={areaPct > 100 ? 'bg-destructive' : areaPct >= 80 ? 'bg-warning-soft0' : 'bg-success/10'} />
             </div>
             <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-muted-foreground uppercase tracking-tight font-medium">
-                <span className="flex items-center gap-1"><IndianRupee className="h-3 w-3 text-amber-600"/> Budget</span>
+              <div className="flex justify-between text-xs text-muted-foreground uppercase tracking-tight font-medium">
+                <span className="flex items-center gap-1"><IndianRupee className="h-3 w-3 text-warning"/> Budget</span>
                 <span className="font-mono">{budgetPct.toFixed(1)}%</span>
               </div>
-              <Progress value={budgetPct} className="h-1.5" indicatorClassName={budgetPct > 100 ? 'bg-red-500' : 'bg-amber-500'} />
+              <Progress value={budgetPct} className="h-1.5" indicatorClassName={budgetPct > 100 ? 'bg-destructive' : 'bg-warning-soft0'} />
             </div>
           </div>
         )
@@ -244,15 +248,15 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
         const isCombo = p.is_combo_project || (p.linked_mine_codes && p.linked_mine_codes.length > 0)
         return (
           <div className="flex flex-col gap-1.5 items-start">
-            <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-tight ${
+            <Badge variant="outline" className={`text-xs font-semibold uppercase tracking-tight ${
               p.isLocked 
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300' 
-                : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300'
+                ? 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground' 
+                : 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground'
             }`}>
               {p.isLocked ? <><Lock className="h-2.5 w-2.5 mr-1" /> Locked</> : 'Draft'}
             </Badge>
             {isCombo && (
-              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] uppercase font-bold tracking-tight">
+              <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info text-xs uppercase font-bold tracking-tight">
                 <Layers className="h-2.5 w-2.5 mr-1" /> Combo
               </Badge>
             )}
@@ -288,7 +292,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
             <Button 
               variant="secondary" 
               size="sm"
-              className="h-8 text-xs font-semibold hover:bg-amber-100 hover:text-amber-900 dark:hover:bg-amber-900/50 dark:hover:text-amber-100"
+              className="h-8 text-xs font-semibold hover:bg-brand-soft hover:text-warning-soft-foreground dark:hover:bg-warning-soft900/50 dark:hover:text-warning"
               onClick={(e) => {
                 e.stopPropagation()
                 onSelectProject(p.id)
@@ -335,7 +339,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
               setFilterArea(v as string)
               setFilterMine(undefined)
             }}
-            placeholder={t('project.form.areaPlaceholder', 'Select Area...')}
+            placeholder={t('form.areaPlaceholder', 'Select Area...')}
             className="w-[140px] h-8 text-xs"
           />
           <MineSelect
@@ -343,7 +347,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
             showAllOption
             value={filterMine}
             onChange={(v) => setFilterMine(v as string)}
-            placeholder={t('project.form.minePlaceholder', 'Select Mine...')}
+            placeholder={t('form.minePlaceholder', 'Select Mine...')}
             className="w-[140px] h-8 text-xs"
             disabled={!filterArea}
           />
@@ -356,13 +360,13 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
             </button>
             <button 
               onClick={() => setFilterLocked(true)}
-              className={`px-2.5 py-0.5 text-xs rounded-sm transition-colors flex items-center gap-1 ${filterLocked === true ? 'bg-background shadow-sm font-medium text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`px-2.5 py-0.5 text-xs rounded-sm transition-colors flex items-center gap-1 ${filterLocked === true ? 'bg-background shadow-sm font-medium text-success-soft-foreground dark:text-success-soft-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
               Locked
             </button>
             <button 
               onClick={() => setFilterLocked(false)}
-              className={`px-2.5 py-0.5 text-xs rounded-sm transition-colors flex items-center gap-1 ${filterLocked === false ? 'bg-background shadow-sm font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground hover:text-foreground'}`}
+              className={`px-2.5 py-0.5 text-xs rounded-sm transition-colors flex items-center gap-1 ${filterLocked === false ? 'bg-background shadow-sm font-medium text-warning-soft-foreground dark:text-warning-soft-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
               Draft
             </button>
@@ -395,7 +399,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
                 <TableRow
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
-                  className={`cursor-pointer transition-colors hover:bg-muted/50 ${selectedProjectId === row.original.id ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}
+                  className={`cursor-pointer transition-colors hover:bg-muted/50 ${selectedProjectId === row.original.id ? 'bg-warning-soft/50 dark:bg-warning-soft/20' : ''}`}
                   onClick={() => onSelectProject(row.original.id)}
                 >
                   {row.getVisibleCells().map(cell => (

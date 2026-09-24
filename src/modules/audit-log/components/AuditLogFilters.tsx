@@ -24,49 +24,49 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-0 w-full bg-slate-50/50 dark:bg-slate-900/30 text-slate-700 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800 p-2 sm:p-0">
+    <div className="flex flex-col sm:flex-row items-center gap-0 w-full bg-muted/50 dark:bg-muted/30 text-foreground dark:text-muted-foreground border-b border-border dark:border-border p-2 sm:p-0">
       
       {/* Search Activity */}
-      <div className="flex-1 flex items-center w-full px-4 h-12 sm:border-r border-slate-200 dark:border-slate-800 focus-within:bg-white dark:focus-within:bg-slate-900 transition-colors">
-        <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+      <div className="flex-1 flex items-center w-full px-4 h-12 sm:border-r border-border dark:border-border focus-within:bg-white dark:focus-within:bg-muted transition-colors">
+        <Search className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Search event type..." 
           value={localFilters.activity_type}
           onChange={(e) => setLocalFilters(p => ({ ...p, activity_type: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
         />
       </div>
 
       {/* Filter by Table */}
-      <div className="flex items-center w-full sm:w-64 px-4 h-12 sm:border-r border-slate-200 dark:border-slate-800 focus-within:bg-white dark:focus-within:bg-slate-900 transition-colors">
-        <Filter className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+      <div className="flex items-center w-full sm:w-64 px-4 h-12 sm:border-r border-border dark:border-border focus-within:bg-white dark:focus-within:bg-muted transition-colors">
+        <Filter className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Filter by table..." 
           value={localFilters.table_name}
           onChange={(e) => setLocalFilters(p => ({ ...p, table_name: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
         />
       </div>
       
       {/* Filter by User */}
-      <div className="flex items-center w-full sm:w-64 px-4 h-12 focus-within:bg-white dark:focus-within:bg-slate-900 transition-colors">
-        <Activity className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+      <div className="flex items-center w-full sm:w-64 px-4 h-12 focus-within:bg-white dark:focus-within:bg-muted transition-colors">
+        <Activity className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Filter by actor ID..." 
           value={localFilters.action_by}
           onChange={(e) => setLocalFilters(p => ({ ...p, action_by: e.target.value }))}
-          className="w-full bg-transparent border-none outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:ring-0 p-0 text-sm"
+          className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
         />
       </div>
 
       {/* Clear Button (only if active) */}
-      <div className="px-2 h-12 flex items-center justify-end border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/50 min-w-[4rem]">
+      <div className="px-2 h-12 flex items-center justify-end border-l border-border dark:border-border bg-card/50 min-w-[4rem]">
         {hasFilters && (
           <Button 
             variant="ghost" 
             size="sm"
             onClick={clearFilters}
-            className="h-8 text-slate-500 hover:text-slate-900 dark:hover:text-white px-2"
+            className="h-8 text-muted-foreground hover:text-foreground dark:hover:text-foreground px-2"
           >
             <X className="h-4 w-4" />
           </Button>

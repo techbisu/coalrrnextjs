@@ -12,6 +12,12 @@ export type ViewKey =
   | 'employment'       // M10
   | 'employment-wizard'// M10 (public portal)
   | 'workflow-inbox'
+  | 'admin-settings'
+  | 'admin-audit'
+  | 'admin-users'
+  | 'admin-roles'
+  | 'admin-master'
+  | 'admin-localization'
 
 export interface NavItem {
   key: ViewKey
@@ -21,7 +27,54 @@ export interface NavItem {
   description: string
   portals: Array<'ecl' | 'public'>
   requiredPermission?: string
+  section: 'overview' | 'modules' | 'admin'
 }
+
+/**
+ * Domain groups for the horizontal menubar (shown when the sidebar is hidden).
+ * Each group bundles lifecycle modules by domain; every entry is a ViewKey so a
+ * group disappears automatically if the user lacks permission for all of its
+ * modules (filtering is derived from NAV_ITEMS, never hardcoded).
+ */
+export interface NavGroup {
+  key: string
+  label: string
+  description: string
+  viewKeys: readonly ViewKey[]
+}
+
+export const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    key: 'land-acquisition',
+    label: 'Land Acquisition',
+    description: 'Project baseline and acquisition proposals',
+    viewKeys: ['project-master', 'acquisition'],
+  },
+  {
+    key: 'citizen-census',
+    label: 'Citizen & Census',
+    description: 'Claims and PAF census',
+    viewKeys: ['form-i-wizard', 'paf-census'],
+  },
+  {
+    key: 'possession-payment',
+    label: 'Possession & Payment',
+    description: 'Handover, disbursement, and ledgers',
+    viewKeys: ['possession', 'disbursement'],
+  },
+  {
+    key: 'compensation-rr',
+    label: 'Compensation & RR Payroll',
+    description: 'Award calculation and R&R entitlements',
+    viewKeys: ['payroll-builder', 'rnr-asset'],
+  },
+  {
+    key: 'employment',
+    label: 'Employment',
+    description: 'Nominee pooling and job verification',
+    viewKeys: ['nomination', 'employment', 'employment-wizard'],
+  },
+] as const
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard',       label: 'Dashboard',            module: 'Overview', icon: 'LayoutDashboard', description: 'Cross-module KPIs, SLA countdowns, and pending approvals', portals: ['ecl'], requiredPermission: 'dashboard.view' },

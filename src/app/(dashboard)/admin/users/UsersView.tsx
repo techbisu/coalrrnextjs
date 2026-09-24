@@ -4,7 +4,7 @@ import * as React from 'react'
 import { SectionCard, DataTable, type Column, StateBadge } from '@/shared/components/coalrr'
 import { Users, Plus } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import { user } from '@prisma/client'
+import { user } from '@/lib/generated/prisma/browser'
 
 export function UsersView({ initialUsers }: { initialUsers: user[] }) {
   const columns: Column<user>[] = [
@@ -22,7 +22,7 @@ export function UsersView({ initialUsers }: { initialUsers: user[] }) {
           <h2 className="text-xl font-bold tracking-tight">User Administration</h2>
           <p className="text-sm text-muted-foreground">Manage all system users, their basic roles, and portal access.</p>
         </div>
-        <Button className="bg-amber-600 hover:bg-amber-700 text-white">
+        <Button className="bg-brand hover:bg-brand/90 text-white">
           <Plus className="mr-2 h-4 w-4" /> Add User
         </Button>
       </div>
@@ -31,7 +31,7 @@ export function UsersView({ initialUsers }: { initialUsers: user[] }) {
         <DataTable
           columns={columns}
           data={initialUsers}
-          getRowId={(r) => r.id.toString()}
+          getRowId={(r: any) => (r.user_id || r.id).toString()}
           pageSize={15}
         />
       </SectionCard>

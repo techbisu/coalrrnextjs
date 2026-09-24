@@ -58,7 +58,6 @@ export function DocumentWorkspaceModal({
 
   const [signatureRules, setSignatureRules] = useState<any[]>([]);
   const [appliedSignatures, setAppliedSignatures] = useState<any[]>([]);
-  const [userRoles, setUserRoles] = useState<string[]>([]);
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [userName, setUserName] = useState<string>("");
   const [signatureInput, setSignatureInput] = useState<string>("");
@@ -78,7 +77,6 @@ export function DocumentWorkspaceModal({
       setSavedValues({});
       setSignatureRules([]);
       setAppliedSignatures([]);
-      setUserRoles([]);
       setUserPermissions([]);
       setSignatureInput("");
       setIsFormCollapsed(false);
@@ -110,7 +108,6 @@ export function DocumentWorkspaceModal({
             );
             setSignatureRules(res.signatures || []);
             setAppliedSignatures(res.instance.signature_data || []);
-            setUserRoles(res.userRoles || []);
             setUserPermissions(res.userPermissions || []);
             setUserName(res.userName || res.userEmail || "Authorized Signee");
 
@@ -350,7 +347,7 @@ export function DocumentWorkspaceModal({
               size="icon"
               onClick={() => setSidebarOpen(!sidebarOpen)}
               title={sidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-              className="text-slate-500 hover:text-slate-900 bg-slate-50"
+              className="text-muted-foreground hover:text-foreground bg-muted"
             >
               {sidebarOpen ? (
                 <ChevronRight className="w-4 h-4" />
@@ -366,7 +363,7 @@ export function DocumentWorkspaceModal({
               size="icon"
               onClick={() => onOpenChange(false)}
               title="Close"
-              className="text-slate-500 hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
             >
               <X className="w-5 h-5" />
             </Button>
@@ -426,7 +423,7 @@ export function DocumentWorkspaceModal({
               />
             ) : (
               <div className="flex-1 flex items-center justify-center p-8">
-                <Card className="max-w-md w-full shadow-sm text-center border-slate-200/60 bg-white/50 backdrop-blur">
+                <Card className="max-w-md w-full shadow-sm text-center border-border/60 bg-white/50 backdrop-blur">
                   <CardContent className="pt-10 pb-8 flex flex-col items-center">
                     <div className="bg-primary/5 p-4 rounded-full mb-4">
                       <FileText className="w-10 h-10 text-primary/40" />
@@ -473,7 +470,7 @@ export function DocumentWorkspaceModal({
                     onClick={() => setIsFormCollapsed(!isFormCollapsed)}
                   >
                     <div>
-                      <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                      <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                         <span>Additional Information</span>
                         {isFormCollapsed && (
                           <Badge
@@ -522,15 +519,110 @@ export function DocumentWorkspaceModal({
                 </Card>
               )}
 
+=======
+              {/* Document Review & Vetting Section */}
+              {fileId && (
+                <Card className="shadow-sm overflow-hidden border-info/80 bg-white">
+                  <CardHeader className="p-4 bg-info-soft/60 border-b border-info">
+                    <CardTitle className="text-base font-semibold text-info-soft-foreground flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-info-soft-foreground" />
+                        <span>Document Review & Approval</span>
+                      </div>
+                      <Badge variant="outline" className={cn(
+                        "text-xs font-mono",
+                        reviews.some((r: any) => r.decision === 'APPROVED') 
+                          ? "bg-success-soft text-success-soft-foreground border-success"
+                          : "bg-info-soft text-info-soft-foreground border-info"
+                      )}>
+                        {reviews.some((r: any) => r.decision === 'APPROVED') ? 'Approved' : 'Pending Review'}
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-xs text-info-soft-foreground mt-1">
+                      Official document vetting stage. Authorized reviewers approve content prior to signing.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-4 space-y-3">
+                    {/* Review Decision History */}
+                    {reviews.length > 0 && (
+                      <div className="space-y-2 mb-3">
+                        <span className="text-xs font-semibold text-foreground uppercase tracking-wide">Review History</span>
+                        {reviews.map((rev: any, idx: number) => (
+                          <div key={idx} className={cn(
+                            "p-2.5 rounded-lg border text-xs space-y-1",
+                            rev.decision === 'APPROVED' ? "bg-success-soft/50 border-success text-success-soft-foreground900" :
+                            rev.decision === 'REVISION_REQUESTED' ? "bg-warning-soft/50 border-warning text-warning-soft-foreground" :
+                            "bg-muted border-border text-foreground"
+                          )}>
+                            <div className="flex items-center justify-between font-medium">
+                              <span>{rev.reviewerName || 'Reviewer'}</span>
+                              <Badge variant="outline" className="text-xs uppercase font-mono">
+                                {rev.decision}
+                              </Badge>
+                            </div>
+                            {rev.comment && <p className="text-xs italic opacity-90">"{rev.comment}"</p>}
+                            <div className="text-xs opacity-60 text-right">
+                              {rev.timestamp ? new Date(rev.timestamp).toLocaleString('en-IN') : ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Reviewer Action Form */}
+                    {(
+                      userPermissions.includes(`${templateCode.toLowerCase()}.review`) ||
+                      userPermissions.includes('document.review') ||
+                      userPermissions.includes('workflow.approve') ||
+                      isPrivileged({ permissions: userPermissions })
+                    ) ? (
+                      <div className="space-y-2 pt-2 border-t border-info">
+                        <textarea
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="Optional review remarks / notes…"
+                          className="w-full text-xs p-2.5 rounded-md border border-border focus:outline-none focus:ring-1 focus:ring-info min-h-[60px] resize-none"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs border-warning text-warning hover:bg-warning-soft h-8"
+                            disabled={isReviewing}
+                            onClick={() => handleReviewDocument('REVISION_REQUESTED')}
+                          >
+                            Request Revision
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="text-xs bg-info-solid hover:bg-info-soft text-white h-8 shadow-sm"
+                            disabled={isReviewing}
+                            onClick={() => handleReviewDocument('APPROVED')}
+                          >
+                            Approve Document
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground italic">
+                        Requires permission <code className="bg-muted px-1 py-0.5 rounded font-mono text-xs ">{templateCode.toLowerCase()}.review</code> to submit review.
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+>>>>>>> biswajit
               {/* Authorized Signatures & Vetting Section (Sequential Role-Based Execution) */}
               {signatureRules.length > 0 && (
-                <Card className="shadow-sm overflow-hidden border-blue-200/80 bg-white">
-                  <CardHeader className="p-4 bg-blue-50/60 border-b border-blue-100">
-                    <CardTitle className="text-base font-semibold text-blue-950 flex items-center justify-between">
+                <Card className="shadow-sm overflow-hidden border-info/80 bg-white">
+                  <CardHeader className="p-4 bg-info-soft/60 border-b border-info">
+                    <CardTitle className="text-base font-semibold text-info flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-blue-600" />
+                        <ShieldCheck className="w-4 h-4 text-info" />
                         <span>Workflow Signatures</span>
                       </div>
+<<<<<<< HEAD
                       <Badge
                         variant="outline"
                         className="bg-white text-blue-800 border-blue-200 text-xs font-mono"

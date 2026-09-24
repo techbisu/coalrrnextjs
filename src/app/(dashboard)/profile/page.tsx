@@ -7,8 +7,9 @@ import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata = {
-  title: 'My Profile — COALRR',
+export async function generateMetadata() {
+  const t = await getTranslations('profile');
+  return { title: t('metadata_title') };
 }
 
 export default async function ProfilePage() {

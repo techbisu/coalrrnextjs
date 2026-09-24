@@ -44,16 +44,17 @@ export const JsonDiffViewer: React.FC<JsonDiffViewerProps> = ({ oldData = {}, ne
   }, [oldData, newData]);
 
   if (diffs.length === 0) {
-    return <div className="text-sm text-slate-500 italic p-6 text-center bg-slate-50 dark:bg-slate-900/50">No payload data to display.</div>;
+    return <div className="text-sm text-muted-foreground italic p-6 text-center bg-muted dark:bg-muted/50">No payload data to display.</div>;
   }
 
   const isCreateAction = diffs.every(d => d.status === 'added');
   const isDeleteAction = diffs.every(d => d.status === 'removed');
 
   return (
-    <div className="w-full bg-white dark:bg-slate-950 font-mono text-sm">
+    <div className="w-full bg-card font-mono text-sm">
+      <div className="overflow-x-auto">
       <table className="w-full text-left">
-        <thead className="bg-slate-50 border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800 text-slate-600 dark:text-slate-400">
+        <thead className="bg-muted border-b border-border dark:bg-muted dark:border-border text-muted-foreground dark:text-muted-foreground">
           <tr>
             <th className="px-4 py-3 font-semibold text-xs tracking-wider w-1/4">FIELD KEY</th>
             <th className="px-4 py-3 font-semibold text-xs tracking-wider w-1/4">STATUS</th>
@@ -61,23 +62,23 @@ export const JsonDiffViewer: React.FC<JsonDiffViewerProps> = ({ oldData = {}, ne
             {!isDeleteAction && <th className="px-4 py-3 font-semibold text-xs tracking-wider w-1/4">NEW VAL</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
+        <tbody className="divide-y divide-border">
           {diffs.map(({ key, oldValue, newValue, status }) => (
-            <tr key={key} className={status === 'unchanged' ? 'bg-slate-50/50 dark:bg-slate-900/20' : 'bg-transparent'}>
-              <td className="px-4 py-3 text-slate-700 dark:text-slate-300 font-medium text-xs">{key}</td>
+            <tr key={key} className={status === 'unchanged' ? 'bg-muted/50 dark:bg-muted/20' : 'bg-transparent'}>
+              <td className="px-4 py-3 text-foreground dark:text-muted-foreground font-medium text-xs">{key}</td>
               <td className="px-4 py-3">
-                {status === 'added' && <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-400 dark:border-emerald-400/20 rounded-sm">++ ADDED</Badge>}
-                {status === 'removed' && <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-400/10 dark:text-rose-400 dark:border-rose-400/20 rounded-sm">-- REMOVED</Badge>}
-                {status === 'changed' && <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-400/10 dark:text-blue-400 dark:border-blue-400/20 rounded-sm">~~ CHANGED</Badge>}
-                {status === 'unchanged' && <Badge variant="outline" className="text-slate-500 border-slate-200 dark:border-slate-700 rounded-sm">== UNCHANGED</Badge>}
+                {status === 'added' && <Badge variant="outline" className="bg-success-soft text-success-soft-foreground border-success dark:bg-success/10 dark:text-success dark:border-success/20 rounded-sm">++ ADDED</Badge>}
+                {status === 'removed' && <Badge variant="outline" className="bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive/10 dark:text-destructive dark:border-destructive/20 rounded-sm">-- REMOVED</Badge>}
+                {status === 'changed' && <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info/10 dark:text-info dark:border-info/20 rounded-sm">~~ CHANGED</Badge>}
+                {status === 'unchanged' && <Badge variant="outline" className="text-muted-foreground border-border dark:border-border rounded-sm">== UNCHANGED</Badge>}
               </td>
               {!isCreateAction && (
-                <td className={`px-4 py-3 break-all text-xs ${status === 'removed' || status === 'changed' ? 'bg-rose-50/50 text-rose-600 line-through dark:bg-rose-950/30 dark:text-rose-300/70' : 'text-slate-500'}`}>
+                <td className={`px-4 py-3 break-all text-xs ${status === 'removed' || status === 'changed' ? 'bg-destructive-soft/50 text-destructive line-through dark:bg-destructive-soft/30 dark:text-destructive-soft-foreground/70' : 'text-muted-foreground'}`}>
                   {oldValue}
                 </td>
               )}
               {!isDeleteAction && (
-                <td className={`px-4 py-3 break-all text-xs ${status === 'added' || status === 'changed' ? 'bg-emerald-50 text-emerald-700 font-medium dark:bg-emerald-950/30 dark:text-emerald-400' : 'text-slate-500'}`}>
+                <td className={`px-4 py-3 break-all text-xs ${status === 'added' || status === 'changed' ? 'bg-success-soft text-success-soft-foreground font-medium dark:bg-success-soft/30 dark:text-success' : 'text-muted-foreground'}`}>
                   {newValue}
                 </td>
               )}
@@ -85,6 +86,7 @@ export const JsonDiffViewer: React.FC<JsonDiffViewerProps> = ({ oldData = {}, ne
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto';
 import crypto from 'crypto';
 
@@ -104,13 +104,13 @@ export async function seedUsers(db: PrismaClient) {
     const scopeLevel: 'UNIT' | 'AREA' | 'HQ' = isUnit ? 'UNIT' : isArea ? 'AREA' : 'HQ';
 
     const existingScope = await db.user_org_scope.findFirst({
-      where: { user_id: user.id },
+      where: { user_id: user.user_id },
     });
 
     if (!existingScope) {
       await db.user_org_scope.create({
         data: {
-          user_id: user.id,
+          user_id: user.user_id,
           scope_level: scopeLevel,
           area_cd: (scopeLevel === 'UNIT' || scopeLevel === 'AREA') ? area.area_cd : null,
           mine_cd: scopeLevel === 'UNIT' ? mine.mine_cd : null,

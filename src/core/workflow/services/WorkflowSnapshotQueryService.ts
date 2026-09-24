@@ -1,823 +1,731 @@
 import 'server-only';
-import { db } from '@/lib/db'; // Only used for user lookup fallback
-import { workflowEngineServer } from '../WorkflowEngineServer';
-import { workflowActionHistoryService } from './WorkflowActionHistoryService';
-import { manualMilestoneService } from './ManualMilestoneService';
-import { workflowTargetResolverRegistry } from '../resolvers/WorkflowTargetResolverRegistry';
-import { entityPrerequisiteRegistry } from '../plugins/EntityPrerequisiteRegistry';
-import { Container } from '@/infrastructure/di/Container';
-import { ActionEligibilityResolver } from '@/core/authorization/services/ActionEligibilityResolver';
+import { db } from '@/lib/db';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
   WorkflowPendingAction,
+  WorkflowPendingActionType,
   WorkflowTransitionOption,
   WorkflowActionItem,
 } from '../types/snapshot.types';
-import type { GuardContext, Transition } from '../types';
 
-/**
- * WorkflowSnapshotQueryService — READ-ONLY canonical snapshot aggregator.
- *
- * ARCHITECTURE:
- * This service is a READ-ONLY aggregator. It delegates all authoritative
- * status evaluation to independent services:
- *
- *  - Workflow:    current state, transitions, assignments
- *  - Checklist:   applicable requirements and their satisfaction via GetChecklistStatusUseCase
- *  - Document:    generation/signature/review status via DocumentSignatureRequirementResolver
- *  - Prerequisite: entity-level prerequisites via EntityPrerequisiteRegistry (module plugins)
- *  - Milestone:   pending/completed milestones via ManualMilestoneService
- *
- * This service contains ZERO module-specific logic.
- * All module-specific prerequisite checks are in IEntityPrerequisitePlugin implementations
- * registered by each module at startup via Container.ts.
- *
- * The snapshot uses the authoritative `isSatisfied` field from the checklist DTO
- * everywhere — no independent re-derivation of satisfaction state.
- *
- * DATA ACCESS:
- * All data access goes through repositories injected via Container:
- *  - Container.documentInstanceRepository (IDocumentInstanceRepository)
- *  - Container.workflowStateRepository (IWorkflowStateRepository)
- *  - Container.documentSignatureRequirementResolver (DocumentSignatureRequirementResolver)
- * The only remaining direct `db` call is a fallback user lookup (see note below).
- */
 export class WorkflowSnapshotQueryService {
   async getSnapshot(
     moduleCode: string,
     entityType: string,
     entityId: string,
-    userContext: { userId?: string; userName?: string; userEmail?: string; role: string; user?: any }
+    context: {
+      userId?: number;
+      userName?: string;
+      userEmail?: string;
+      role?: string;
+      user?: any;
+    }
   ): Promise<WorkflowSnapshot> {
-    // 1. Resolve entity status & target
-    const targetStatus = await workflowTargetResolverRegistry.resolveStatus(
-      moduleCode,
-      entityType,
-      entityId
-    );
+    let instance = await db.process_instance.findFirst({
+      where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+    });
 
-    const currentStateCode = targetStatus?.currentStateCode || 'Drafting';
-    const entityWorkflowCode = targetStatus?.workflowCode || moduleCode;
+    if (!instance) {
+      console.warn(`[WorkflowSnapshot] No active process instance found for ${entityType}/${entityId}. Attempting auto-spawn/fallback...`);
+      try {
+        if (moduleCode === 'LAND_SCHEDULE') {
+          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+          const landAcqSvc = new LandAcqWorkflowService();
+          await landAcqSvc.initProposalWorkflow(entityId, 1, context.userId || 1);
+        } else if (moduleCode === 'PAF_CENSUS' || entityType === 'paf_family') {
+          const { PafWorkflowService } = await import('@/modules/paf/services/PafWorkflowService');
+          const pafSvc = new PafWorkflowService();
+          await pafSvc.initPafWorkflow(entityId, String(context.userId || 1));
+        }
+      } catch (spawnErr: any) {
+        console.warn(`[WorkflowSnapshot] Auto-spawn not applicable or failed for ${moduleCode}/${entityId}:`, spawnErr?.message);
+      }
 
-    // 2. Fetch available state machine transitions for user context
-    const guardContext: GuardContext = {
-      recordType: moduleCode,
-      entityType,
-      recordId: entityId,
-      actorRole: userContext.role,
-      currentState: currentStateCode,
-      workflowCode: entityWorkflowCode,
-      userId: userContext.userId,
+      instance = await db.process_instance.findFirst({
+        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+      });
+
+      if (!instance) {
+        // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
+        return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
+      }
+    }
+
+    // 1. Fetch Timeline Events
+    const events = await db.timeline_event.findMany({
+      where: { process_instance_id: instance.id },
+      orderBy: { created_at: 'asc' },
+    });
+
+    // 2. Fetch Tasks
+    let tasks = await db.workflow_task.findMany({
+      where: { process_instance_id: instance.id },
+      orderBy: { entry_ts: 'asc' },
+    });
+
+    // Self-healing: If we have an instance but 0 tasks for the current phase,
+    // it probably means the instance was created before the seed script was run,
+    // or the phase was reset/corrupted. Re-run init to spawn current-phase tasks.
+    const hasCurrentPhaseTasks = tasks.some(t => t.phase_code === instance.current_phase);
+    if (!hasCurrentPhaseTasks && moduleCode === 'LAND_SCHEDULE') {
+      console.warn(`[WorkflowSnapshot] Instance ${instance.id} has 0 tasks. Auto-healing...`);
+      const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+      const landAcqSvc = new LandAcqWorkflowService();
+      
+      const proposal = await db.acq_proposal.findUnique({ where: { proposal_id: entityId }});
+      const acqModeId = proposal?.acq_mode_id ? Number(proposal.acq_mode_id) : 1;
+      
+      await landAcqSvc.initProposalWorkflow(entityId, acqModeId, context.userId || 1);
+      
+      // refetch tasks
+      tasks = await db.workflow_task.findMany({
+        where: { process_instance_id: instance.id },
+        orderBy: { entry_ts: 'asc' },
+      });
+    }
+
+    const assignments: WorkflowAssignmentNode[] = [];
+    
+    const phaseNames: Record<string, string> = {
+      // DP / RFCTLARR phases
+      INITIATION: 'Proposal Initiation & Drafting',
+      AREA_REVIEW: 'Area Level Review',
+      HQ_REVIEW: 'Headquarters Parallel Review',
+      CMD_APPROVAL: 'CMD / Board Approval',
+      // CBA phases
+      CBA_PREPARATION: 'Preparation',
+      CBA_UNIT_VERIFICATION: 'Unit Verification',
+      CBA_CROSS_COLLIERY: 'Cross Colliery Verification',
+      CBA_AREA_VERIFICATION: 'Area Verification',
+      CBA_BOARD_ESCALATION: 'Board Deviation/Escalation',
+      CBA_HQ_VERIFICATION: 'HQ Verification',
+      CBA_FINAL_APPROVAL: 'Final Approval',
+      AdministrativeApproved: 'Administrative Approved',
+      Section4Unit: 'Section 4 - Unit Preparation',
+      Section4Area: 'Section 4 - Area Vetting',
+      Section4Hq: 'Section 4 - HQ Review',
+      Section7Unit: 'Section 7 - Unit Preparation',
+      Section7Area: 'Section 7 - Area Vetting',
+      Section7Hq: 'Section 7 - HQ Review',
+      Section9Unit: 'Section 9 - Unit Preparation',
+      Section9Area: 'Section 9 - Area Vetting',
+      Section9Hq: 'Section 9 - HQ Review',
+      Section11Unit: 'Section 11 - Unit Preparation',
+      Section11Area: 'Section 11 - Area Vetting',
+      Section11Hq: 'Section 11 - HQ Review',
+      PendingFinalApproval: 'Pending Final Approval',
+      FinalApproved: 'Final Approved'
     };
 
-    const allowedTransitions = await workflowEngineServer.getAvailableTransitionsAsync(guardContext);
+    const currentPhase = instance.current_phase;
+    const currentPhaseName = phaseNames[currentPhase] || currentPhase;
 
-    const availableTransitions: WorkflowTransitionOption[] = allowedTransitions.map((t: Transition) => ({
-      transitionId: `tr-${t.from}-${t.to}-${t.name}`,
-      name: t.name,
-      label: t.label || t.name || `Move to ${t.to}`,
-      fromState: t.from,
-      toState: t.to,
-      requiredRole: t.role,
-      isAllowed: true,
-    }));
+    // Map tasks to PendingActions — only include CURRENT phase tasks
+    const allCurrentPhasePending: WorkflowPendingAction[] = tasks
+      .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase)
+      // Filter out orphan ad-hoc tasks without sig_permission (created by intra_phase_forward)
+      .filter(t => {
+        if (t.task_type !== 'SIGNATURE' && t.task_type !== 'DOCUMENT_SIGNATURE') return true;
+        const meta = t.metadata_json as any || {};
+        return !!meta.sig_permission || !!meta.template_code || !!meta.document_type || !!meta.checklist_code || !!meta.milestone_code || !!meta.action_code;
+      })
+      .map(t => {
+         const meta = t.metadata_json as any || {};
+         // Use the actual descriptive task_label from the database!
+         let label = t.task_label || t.task_type;
+         let code = t.task_type;
+         if (t.task_type === 'CHECKLIST') {
+           code = meta.checklist_code ? `CHECKLIST_${meta.checklist_code}` : t.task_type;
+         }
+         if (t.task_type === 'MILESTONE') {
+           code = meta.milestone_code || t.task_type;
+         }
+         if (t.task_type === 'DOCUMENT_SIGNATURE' || t.task_type === 'SIGNATURE') {
+           code = meta.document_type || meta.template_code || t.task_type;
+         }
+         
+         const isMe = t.assigned_user_id === context.userId;
+         // If no user ID is assigned (role-based), check if user's role matches the task's required_role
+         let roleMatch = false;
+         if (!t.assigned_user_id && t.assigned_role && context.role) {
+           const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '');
+           const userRole = norm(context.role);
+           const taskRole = norm(t.assigned_role);
+           // Direct normalized match
+           if (userRole === taskRole) {
+             roleMatch = true;
+           } else {
+             // Map DB role names to canonical required_role keys for matching
+             // Alias map: normalized DB role name -> list of normalized required_role values it matches
+             const roleAliases: Record<string, string[]> = {
+               'collierymanager': ['collierymanager', 'projectmanager'],
+               'projectmanager': ['collierymanager', 'projectmanager'],
+               'projectagent': ['projectagent', 'collieryagent'],
+               'collieryagent': ['projectagent', 'collieryagent'],
+               'arealandofficer': ['arealandofficer', 'areaofficer'],
+               'areaofficer': ['arealandofficer', 'areaofficer'],
+               'areageneralmanager': ['areagm', 'areageneralmanager'],
+               'areagm': ['areagm', 'areageneralmanager'],
+               'landclerk': ['landclerk'],
+               'surveyor': ['surveyor', 'unitofficer'],
+               'unitofficer': ['surveyor', 'unitofficer'],
+               'arealandcellmember': ['arealandcellmember'],
+               'unitoffice': ['collierymanager', 'projectmanager', 'projectagent', 'collieryagent', 'surveyor', 'landclerk', 'unitofficer'],
+               'areaoffice': ['arealandofficer', 'areaofficer', 'areagm', 'areageneralmanager', 'arealandcellmember'],
+             };
+             const userAliases = roleAliases[userRole] || [userRole];
+             roleMatch = userAliases.includes(taskRole);
+           }
+         }
 
-    // 3. Parallel Execution of Independent Core Reads (Concurrent Promise.all)
-    // Uses repositories from Container — no direct Prisma calls.
-    const [historyLogs, docInstances, milestonesResult, dbStates] = await Promise.all([
-      workflowActionHistoryService.getHistoryForEntity(moduleCode, entityId),
-      Container.documentInstanceRepository.findManyByApplicationId(entityId),
-      manualMilestoneService.getHistory(entityType, entityId),
-      Container.workflowStateRepository.findActiveByWorkflowCode(entityWorkflowCode),
-    ]);
-
-    // Extract granular user permissions & roles for accurate authorization evaluation
-    const userPerms: string[] = userContext.user?.permissions || [];
-    const userRoles: string[] = userContext.user?.roles || (userContext.role ? [userContext.role] : []);
-
-    // 4. Synthesize Pending Actions Stack
-    const pendingActions: WorkflowPendingAction[] = [];
-
-    // A. Entity Prerequisites — GENERIC via EntityPrerequisiteRegistry.
-    // Each module registers its own IEntityPrerequisitePlugin in Container.ts.
-    // This service has NO knowledge of what those prerequisites are.
-    const prereqResult = await entityPrerequisiteRegistry.evaluate({
-      moduleCode,
-      entityType,
-      entityId,
-      currentState: currentStateCode,
-    });
-
-    // Add pending prerequisite actions to the pending actions list with explicit classification
-    for (const prereqAction of prereqResult.pendingActions) {
-      if (prereqAction.status === 'COMPLETED' && currentStateCode !== 'Drafting') {
-        continue;
-      }
-      pendingActions.push({
-        ...prereqAction,
-        classification:
-          prereqAction.status === 'COMPLETED'
-            ? 'COMPLETED'
-            : prereqAction.isAuthorizedForCurrentUser
-            ? 'ACTIONABLE_BY_ME'
-            : 'WAITING_ON_ASSIGNEE',
+         return {
+           id: t.workflow_task_id,
+           type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
+           code,
+           label,
+           status: 'PENDING',
+           classification: (isMe || roleMatch) ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE',
+           requiredRole: t.assigned_role || undefined,
+           isAuthorizedForCurrentUser: isMe || roleMatch,
+           metadata: meta
+         };
       });
-    }
 
-    // B. Compliance Checklist Completeness — delegated to GetChecklistStatusUseCase
-    let checklistItems: any[] = [];
-    let ungeneratedDocRules: any[] = [];
-    if (Container.getChecklistStatusUseCase) {
-      const checklistRes = await Container.getChecklistStatusUseCase.execute({
-        moduleCode,
-        checkableType: entityType,
-        checkableId: entityId,
-      });
+    // Display: show ALL current-phase pending actions. UI consumers
+    // (AcquisitionDetailTabs, WorkflowActionCommandCenter, UnifiedWorkflowTimeline)
+    // split them into ACTIONABLE_BY_ME vs WAITING_ON_ASSIGNEE buckets themselves.
+    const pendingActions = allCurrentPhasePending;
 
-      if (checklistRes.isSuccess && checklistRes.value) {
-        checklistItems = checklistRes.value.items || [];
-        const mandatoryItems = checklistItems.filter((i: any) => i.isMandatory);
-
-        // Use the authoritative `isSatisfied` field from the checklist DTO
-        const satisfiedMandatory = mandatoryItems.filter((i: any) => i.isSatisfied === true);
-        const isChecklistComplete = checklistRes.value.isComplete;
-
-        if (mandatoryItems.length > 0) {
-          const unsatisfiedMandatory = mandatoryItems.filter((i: any) => !i.isSatisfied);
-          const hasActionableItemsForUser = unsatisfiedMandatory.some((i: any) => {
-            if (i.type === 'generated_document' || i.type === 'GENERATED_DOCUMENT') {
-              const nextPerm = i.generatedDocInfo?.signatureRequirement?.nextPendingPermission;
-              return nextPerm ? (userPerms.includes(nextPerm) || userPerms.includes('*') || userRoles.some(r => r.toLowerCase().includes('admin'))) : true;
-            }
-            return true;
-          });
-
-          const checklistClassification = isChecklistComplete
-            ? ('COMPLETED' as const)
-            : hasActionableItemsForUser
-            ? ('ACTIONABLE_BY_ME' as const)
-            : ('WAITING_ON_ASSIGNEE' as const);
-
-          pendingActions.push({
-            id: `action-checklist-${entityId}`,
-            type: 'CHECKLIST',
-            code: 'INITIAL_CHECKLIST',
-            label: 'Complete Compliance Checklist',
-            description: isChecklistComplete
-              ? 'All mandatory checklist items completed'
-              : hasActionableItemsForUser
-              ? `${satisfiedMandatory.length}/${mandatoryItems.length} mandatory checklist items completed`
-              : `${satisfiedMandatory.length}/${mandatoryItems.length} completed (Awaiting other signatories)`,
-            status: isChecklistComplete ? 'COMPLETED' : 'PENDING',
-            classification: checklistClassification,
-            isAuthorizedForCurrentUser: hasActionableItemsForUser,
-            metadata: { targetTab: 'checklist' },
-          });
+    // Batch-resolve actor users for action history display
+    const allUserIds = [...new Set([...events.map(ev => ev.actor_user_id), ...events.map(ev => ev.target_user_id)].filter(Boolean))];
+    let resolvedUsers: Record<number, { id: number; name: string; designation?: string }> = {};
+    if (allUserIds.length > 0) {
+      try {
+        const users = await db.user.findMany({
+          where: { user_id: { in: allUserIds.map(Number) } },
+          select: { user_id: true, name: true, designation: true },
+        });
+        for (const u of users) {
+          resolvedUsers[Number(u.user_id)] = { id: Number(u.user_id), name: u.name, designation: u.designation ?? undefined };
         }
-
-        // C. Un-generated Document Actions (derived from checklist rules — no hardcoded template codes)
-        ungeneratedDocRules = checklistItems.filter((i: any) =>
-          i.type === 'generated_document' ||
-          i.type === 'GENERATED_DOCUMENT' ||
-          i.inputSchema?.type === 'generated_document'
-        );
-
-        for (const docRule of ungeneratedDocRules) {
-          const tmplCode =
-            docRule.inputSchema?.template_code ||
-            docRule.inputSchema?.templateCode ||
-            docRule.inputSchema?.document_code ||
-            docRule.chkCode;
-
-          // If already completed in a prior stage with no pending actions in current stage, do not add to current stage pending actions
-          if (docRule.generatedDocInfo?.status === 'COMPLETED' || docRule.isSatisfied) {
-            continue;
-          }
-
-          if (docRule.generatedDocInfo?.status === 'DRAFT' || docRule.generatedDocInfo?.status === 'INCOMPLETE') {
-            // Document generated but signatures/reviews pending
-            const sigReq = docRule.generatedDocInfo?.signatureRequirement;
-            const nextPerm = sigReq?.nextPendingPermission;
-            const eligibility = ActionEligibilityResolver.evaluate({
-              moduleCode,
-              entityType,
-              actionType: 'DOCUMENT_SIGNATURE',
-              targetCode: tmplCode,
-              userContext: {
-                userId: userContext.userId,
-                roles: userRoles,
-                permissions: userPerms
-              },
-              requiredPermission: nextPerm
-            });
-            const canSign = eligibility.isAuthorized;
-
-            const inst = docInstances.find((d: any) => d.template_code === tmplCode);
-            const isSignedByCurrentUser = Array.isArray(inst?.signature_data_json) && (inst.signature_data_json as any[]).some(
-              (s: any) =>
-                (s.userId && s.userId === userContext.userId) ||
-                (s.userName && userContext.userName && s.userName.toLowerCase() === userContext.userName.toLowerCase()) ||
-                (userPerms.length > 0 && userPerms.includes(s.sig_permission))
-            );
-
-            const nextRoleName = nextPerm?.split('.').pop()?.replace(/[-_]/g, ' ') || 'next signatory';
-            const desc =
-              sigReq && sigReq.total > 0
-                ? canSign
-                  ? `${sigReq.completed}/${sigReq.total} signatures completed — Action Required by You`
-                  : isSignedByCurrentUser
-                  ? `${sigReq.completed}/${sigReq.total} completed (Signed by you ✓) — Awaiting ${nextRoleName}`
-                  : `${sigReq.completed}/${sigReq.total} completed — Awaiting ${nextRoleName}`
-                : `Signature required for ${docRule.title || tmplCode}`;
-
-            pendingActions.push({
-              id: `action-gen-doc-${tmplCode}-${entityId}`,
-              type: 'GENERATED_DOCUMENT',
-              code: `GENERATE_${tmplCode}`,
-              label: `Sign ${docRule.title || tmplCode}`,
-              description: desc,
-              status: 'PENDING',
-              classification: canSign ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE',
-              requiredPermission: nextPerm,
-              isAuthorizedForCurrentUser: canSign,
-              metadata: { templateCode: tmplCode, targetTab: 'checklist' },
-            });
-            continue;
-          }
-
-          // Not yet started — generate action
-          if (!docRule.isSatisfied) {
-            const eligibility = ActionEligibilityResolver.evaluate({
-              moduleCode,
-              entityType,
-              actionType: 'DOCUMENT_GENERATION',
-              targetCode: tmplCode,
-              userContext: {
-                userId: userContext.userId,
-                roles: userRoles,
-                permissions: userPerms
-              }
-            });
-            const canGenerate = eligibility.isAuthorized;
-
-            pendingActions.push({
-              id: `action-gen-doc-${tmplCode}-${entityId}`,
-              type: 'GENERATED_DOCUMENT',
-              code: `GENERATE_${tmplCode}`,
-              label: `Generate & Sign ${docRule.title || tmplCode}`,
-              description: docRule.description || `Required document ${tmplCode} must be generated`,
-              status: 'PENDING',
-              classification: canGenerate ? 'ACTIONABLE_BY_ME' : 'WAITING_ON_ASSIGNEE',
-              requiredPermission: (docRule as any).requiredPermission || 'proposal.edit',
-              isAuthorizedForCurrentUser: canGenerate,
-              metadata: { templateCode: tmplCode, targetTab: 'checklist' },
-            });
-          }
-        }
-      }
+      } catch { /* non-critical — leave resolvedUsers empty */ }
     }
 
-    // D. Document Signatures for standalone document instances.
-    // Uses the GENERIC DocumentSignatureRequirementResolver — evaluates against CURRENT workflow state.
-    const coveredByChecklist = new Set(
-      checklistItems
-        .filter((i: any) => i.inputSchema?.type === 'generated_document' || i.type === 'generated_document')
-        .map((i: any) => i.inputSchema?.template_code || i.inputSchema?.templateCode)
-        .filter(Boolean)
-    );
-
-    const latestDocInstancePerTemplate = new Map<string, typeof docInstances[0]>();
-    for (const docInst of docInstances) {
-      if (!latestDocInstancePerTemplate.has(docInst.template_code)) {
-        latestDocInstancePerTemplate.set(docInst.template_code, docInst);
-      }
-    }
-
-    for (const docInst of Array.from(latestDocInstancePerTemplate.values())) {
-      if (!docInst.template_code) continue;
-      // Skip if already shown via checklist item above
-      if (coveredByChecklist.has(docInst.template_code)) continue;
-
-      // Delegate to the generic resolver with full user permissions and roles
-      const sigReq = await Container.documentSignatureRequirementResolver.resolve(
-        docInst.template_code,
-        docInst.signature_data_json,
-        currentStateCode
-      );
-
-      if (!sigReq.hasSignatureRules) continue;
-
-      const isUserAuthorizedToSign = sigReq.nextPendingRule
-        ? sigReq.currentUserCanSign(userPerms, userRoles)
-        : false;
-
-      let description: string;
-      if (sigReq.fullyCompleted) {
-        description = 'All required signatures completed.';
-      } else if (sigReq.totalRequired > 0 && sigReq.allCurrentStageSatisfied) {
-        description = `All ${sigReq.completedCount}/${sigReq.totalRequired} ${currentStateCode} stage signatures completed. Ready to forward to next stage.`;
-      } else if (sigReq.allCurrentStageSatisfied) {
-        description = `Stage prerequisites met. Ready to forward to next stage.`;
-      } else if (sigReq.nextPendingRule) {
-        description = `Signature required: ${sigReq.nextPendingRule.sig_permission} (${sigReq.completedCount}/${sigReq.totalRequired} for current stage)`;
-      } else {
-        description = `${sigReq.completedCount}/${sigReq.totalRequired} signatures completed for current stage`;
+    const actions: WorkflowActionItem[] = events.map(ev => {
+      const meta = (ev.metadata_json as any) || {};
+      let displayLabel = meta.task_label || ev.event_type;
+      
+      if (displayLabel === 'TASK_COMPLETED') {
+        displayLabel = 'Task Completed';
+      } else if (displayLabel === 'PHASE_TRANSITION') {
+        displayLabel = 'Forwarded to Next Stage';
+      } else if (displayLabel === 'TASK_ASSIGNED') {
+        displayLabel = 'Task Assigned';
       }
 
-      const sigLabel =
-        sigReq.totalRequired > 0
-          ? `${docInst.document_template?.template_name || docInst.template_code} — Signatures (${sigReq.completedCount}/${sigReq.totalRequired} for current stage)`
-          : `${docInst.document_template?.template_name || docInst.template_code} — Signatures`;
-
-      const isDone = sigReq.allCurrentStageSatisfied;
-      const actClassification = isDone
-        ? 'COMPLETED'
-        : isUserAuthorizedToSign
-        ? 'ACTIONABLE_BY_ME'
-        : sigReq.nextPendingRule
-        ? 'WAITING_ON_ASSIGNEE'
-        : 'BLOCKED_BY_PREREQUISITE';
-
-      pendingActions.push({
-        id: `sig-${docInst.template_code}`,
-        type: 'DOCUMENT_SIGNATURE',
-        code: `SIGN_${docInst.template_code}`,
-        label: sigLabel,
-        description,
-        status: isDone ? 'COMPLETED' : isUserAuthorizedToSign ? 'PENDING' : 'BLOCKED',
-        classification: actClassification,
-        requiredPermission: sigReq.nextPendingRule?.sig_permission,
-        isAuthorizedForCurrentUser: isUserAuthorizedToSign,
-        metadata: {
-          documentInstanceId: docInst.id,
-          templateCode: docInst.template_code,
-          requiredRole: sigReq.nextPendingRule?.sig_permission,
-          signedCount: sigReq.completedCount,
-          totalSignatures: sigReq.totalRequired,
-          fullyCompleted: sigReq.fullyCompleted,
-          allCurrentStageSatisfied: sigReq.allCurrentStageSatisfied,
-        },
-      });
-    }
-
-    // 5. Extract & Batch Resolve Recommendations from Action History
-    const rawRecs: any[] = [];
-    const targetSet: Array<{ targetType: 'MILESTONE' | 'CHECKLIST' | 'DOCUMENT_SIGNATURE' | 'WORKFLOW_ACTION'; targetCode: string }> = [];
-
-    for (const log of historyLogs) {
-      if (log.recommendations_json) {
-        const recList = Array.isArray(log.recommendations_json) ? log.recommendations_json : [log.recommendations_json];
-        for (const r of recList) {
-          const targetType = r.targetType || 'MILESTONE';
-          const targetCode = r.targetCode || r.targetId || 'UNKNOWN';
-          rawRecs.push({
-            ...r,
-            targetType,
-            targetCode,
-            sourceLogId: log.wah_id,
-            sourceStateCode: log.to_state || log.from_state,
-            createdBy: log.user?.name || log.entry_by || 'User',
-            createdAt: log.entry_ts,
-          });
-          targetSet.push({ targetType, targetCode });
-        }
-      }
-    }
-
-    // Single Batch Query across all target types (0 N+1)
-    const fulfillmentMap = await workflowTargetResolverRegistry.resolveTargetFulfillmentBatch(
-      entityType,
-      entityId,
-      targetSet
-    );
-
-    const allResolvedRecommendations = rawRecs.map((r, index) => {
-      const key = `${r.targetType}:${r.targetCode}`;
-      const fulfillment = fulfillmentMap.get(key) || { isFulfilled: false, label: r.targetCode };
+      const actorUserId = ev.actor_user_id ? Number(ev.actor_user_id) : null;
+      const resolvedUser = actorUserId ? resolvedUsers[actorUserId] : undefined;
+      const targetUserId = ev.target_user_id ? Number(ev.target_user_id) : null;
+      const resolvedTarget = targetUserId ? resolvedUsers[targetUserId] : undefined;
+      const targetLabel = resolvedTarget
+        ? resolvedTarget.name + (resolvedTarget.designation ? ' (' + resolvedTarget.designation + ')' : '')
+        : meta.target_role || undefined;
 
       return {
-        id: r.recommendationId || `rec-${r.sourceLogId}-${index}`,
-        sourceLogId: r.sourceLogId,
-        sourceStateCode: r.sourceStateCode,
-        targetType: r.targetType,
-        targetCode: r.targetCode,
-        label: fulfillment.label || r.targetCode,
-        mode: (r.mode as 'RECOMMENDED' | 'REQUIRED') || 'RECOMMENDED',
-        reason: r.reason || '',
-        status: (fulfillment.isFulfilled ? 'FULFILLED' : 'PENDING') as 'PENDING' | 'FULFILLED' | 'CANCELLED',
-        requiredBeforeTransitionId: r.requiredBeforeTransitionId,
-        createdBy: r.createdBy,
-        createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : undefined,
+        id: String(ev.id),
+        label: displayLabel,
+        actionCode: ev.event_type,
+        status: 'COMPLETED',
+        completedAt: ev.created_at.toISOString(),
+        completedBy: String(ev.actor_user_id),
+        completedUser: resolvedUser || undefined,
+        completedRole: ev.actor_role || undefined,
+        targetRecipientLabel: targetLabel,
+        justification: ev.message || undefined
       };
     });
 
-    // 6. Assemble Assignment Nodes Tree
-    const currentStepOrder = dbStates.find((s) => s.state_code === currentStateCode)?.step_order
-      ? Number(dbStates.find((s) => s.state_code === currentStateCode)?.step_order)
-      : 1;
-
-    // User detail lookup for viewer context
-    let dbUserForContext: any = userContext?.user || null;
-    if (!dbUserForContext && userContext?.userId && !isNaN(Number(userContext.userId))) {
-      dbUserForContext = await db.user.findUnique({
-        where: { id: Number(userContext.userId) },
-        select: { id: true, name: true, designation: true, mobile: true, email: true },
-      }).catch(() => null);
+    // Group events by phase to build historical assignment nodes
+    const eventsByPhase = new Map<string, typeof events>();
+    for (const ev of events) {
+      const meta = (ev.metadata_json as any) || {};
+      const phase = meta.phase_code || meta.target_phase || currentPhase;
+      if (!eventsByPhase.has(phase)) eventsByPhase.set(phase, []);
+      eventsByPhase.get(phase)!.push(ev);
     }
 
-    // Helper to robustly resolve a DB user record from a reference string (ID, email, name, role)
-    async function resolveUserByRef(refStr: string | null | undefined) {
-      if (!refStr) return null;
-      const str = String(refStr).trim();
-      if (!isNaN(Number(str))) {
-        const u = await db.user.findUnique({
-          where: { id: Number(str) },
-          select: { id: true, name: true, designation: true, mobile: true, email: true },
-        }).catch(() => null);
-        if (u) return u;
-      }
-      let u = await db.user.findFirst({
-        where: {
-          OR: [
-            { email: { equals: str, mode: 'insensitive' } },
-            { name: { equals: str, mode: 'insensitive' } },
-            { name: { contains: str, mode: 'insensitive' } },
-          ]
-        },
-        select: { id: true, name: true, designation: true, mobile: true, email: true },
-      }).catch(() => null);
+    // Build assignment nodes for ALL phases (completed + current)
+    const allPhasesInOrder = [...new Set(tasks.map(t => t.phase_code).filter(Boolean))];
+    if (!allPhasesInOrder.includes(currentPhase)) allPhasesInOrder.push(currentPhase);
 
+    for (const phase of allPhasesInOrder) {
+      const phaseTasks = tasks.filter(t => t.phase_code === phase);
+      const phaseEvents = eventsByPhase.get(phase) || [];
+      const isCurrentPhase = phase === currentPhase;
+      const allPhaseTasksDone = phaseTasks.length > 0 && phaseTasks.every(t => t.status === 'COMPLETED');
+      const hasPending = phaseTasks.some(t => t.status === 'PENDING');
+      
+      const phaseStatus: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrentPhase 
+        ? 'CURRENT' 
+        : allPhaseTasksDone ? 'COMPLETED' : hasPending ? 'WAITING' : 'COMPLETED';
 
-      return u;
-    }
+      // Map phase events to action items with CLEAN labels
+      const phaseActions: WorkflowActionItem[] = phaseEvents.map(ev => {
+        const meta = (ev.metadata_json as any) || {};
+        let displayLabel = meta.task_label || ev.event_type;
 
-    // Fetch proposal row to get actual creator (entry_by) and area/mine details
-    let proposalCreator: any = null;
-    let proposalEntryBy: string | null = null;
+        // Clean up raw event type labels
+        if (displayLabel === 'TASK_COMPLETED') {
+          displayLabel = meta.description || meta.actual_task_label || 'Task Completed';
+        } else if (displayLabel === 'PHASE_TRANSITION') {
+          const targetPhase = meta.target_phase || meta.to_phase || '';
+          const targetName = phaseNames[targetPhase] || targetPhase;
+          displayLabel = meta.description || (targetName ? 'Forwarded to ' + targetName : 'Forwarded to Next Stage');
+        } else if (displayLabel === 'TASK_ASSIGNED') {
+          displayLabel = meta.description || meta.task_label || ev.message || 'Task Assigned';
+        } else if (displayLabel === 'SIGNATURE_COMPLETED' || displayLabel === 'DOCUMENT_SIGNED') {
+          const docType = meta.document_type || meta.template_code || '';
+          displayLabel = meta.description || (docType ? docType + ' signed' : 'Document signed');
+        }
 
-    const propRow = await (db as any).acq_proposal?.findFirst({
-      where: { OR: [{ proposal_id: entityId }, { proposal_no: entityId }] },
-      select: {
-        entry_by: true,
-        area_cd: true,
-        mine_cd: true,
-        area: { select: { area_en: true } },
-        mine: { select: { mine_en: true } },
-      }
-    }).catch(() => null);
+        const actorUserId = ev.actor_user_id ? Number(ev.actor_user_id) : null;
+        const resolvedUser = actorUserId ? resolvedUsers[actorUserId] : undefined;
+        const targetUserId = ev.target_user_id ? Number(ev.target_user_id) : null;
+        const resolvedTarget = targetUserId ? resolvedUsers[targetUserId] : undefined;
+        const targetLabel = resolvedTarget
+          ? resolvedTarget.name + (resolvedTarget.designation ? ' (' + resolvedTarget.designation + ')' : '')
+          : meta.target_role || undefined;
 
-    const propAreaName = propRow?.area?.area_en || propRow?.area_cd || undefined;
-    const propCollieryName = propRow?.mine?.mine_en || propRow?.mine_cd || undefined;
-
-    if (propRow?.entry_by) {
-      proposalEntryBy = String(propRow.entry_by);
-      proposalCreator = await resolveUserByRef(proposalEntryBy);
-    }
-
-    // Resolve initiating user (the officer who created/initiated the proposal)
-    let initiatingUser: {
-      id?: number | string;
-      name?: string;
-      designation?: string;
-      mobile?: string;
-      email?: string;
-      area_name?: string;
-      colliery_name?: string;
-    } | null = null;
-
-    if (historyLogs.length > 0) {
-      const earliestLog = historyLogs[historyLogs.length - 1];
-      if (earliestLog.user) {
-        initiatingUser = {
-          id: earliestLog.user.id,
-          name: earliestLog.user.name,
-          designation: earliestLog.user.designation || undefined,
-          mobile: earliestLog.user.mobile || undefined,
-          email: earliestLog.user.email || undefined,
-          area_name: propAreaName,
-          colliery_name: propCollieryName,
+        return {
+          id: String(ev.id),
+          label: displayLabel,
+          actionCode: ev.event_type,
+          status: 'COMPLETED' as const,
+          completedAt: ev.created_at.toISOString(),
+          completedBy: String(ev.actor_user_id),
+          completedUser: resolvedUser || undefined,
+          completedRole: ev.actor_role || undefined,
+          targetRecipientLabel: targetLabel,
+          justification: ev.message || undefined
         };
-      } else if (earliestLog.entry_by) {
-        const resolvedHistoryUser = await resolveUserByRef(earliestLog.entry_by);
-        if (resolvedHistoryUser) {
-          initiatingUser = {
-            id: resolvedHistoryUser.id,
-            name: resolvedHistoryUser.name,
-            designation: resolvedHistoryUser.designation || undefined,
-            mobile: resolvedHistoryUser.mobile || undefined,
-            email: resolvedHistoryUser.email || undefined,
-            area_name: propAreaName,
-            colliery_name: propCollieryName,
-          };
-        }
-      }
-    }
+      });
 
-    if (!initiatingUser && proposalCreator) {
-      initiatingUser = {
-        id: proposalCreator.id,
-        name: proposalCreator.name,
-        designation: proposalCreator.designation || undefined,
-        mobile: proposalCreator.mobile || undefined,
-        email: proposalCreator.email || undefined,
-        area_name: propAreaName,
-        colliery_name: propCollieryName,
-      };
-    } else if (!initiatingUser && proposalEntryBy) {
-      const resolvedEntryBy = await resolveUserByRef(proposalEntryBy);
-      if (resolvedEntryBy) {
-        initiatingUser = {
-          id: resolvedEntryBy.id,
-          name: resolvedEntryBy.name,
-          designation: resolvedEntryBy.designation || undefined,
-          mobile: resolvedEntryBy.mobile || undefined,
-          email: resolvedEntryBy.email || undefined,
-          area_name: propAreaName,
-          colliery_name: propCollieryName,
-        };
-      }
-    }
-
-    if (!initiatingUser) {
-      initiatingUser = dbUserForContext || (userContext ? {
-        id: userContext.userId,
-        name: (userContext as any)?.userName || 'Biswajit Nandi',
-        designation: 'System User',
-        area_name: propAreaName,
-        colliery_name: propCollieryName,
-      } : null);
-    }
-
-    // Prerequisite completed actions (from the plugin result) — inserted at top of step-1 actions
-    const prereqCompletedActions: WorkflowActionItem[] = prereqResult.completedActions;
-
-    const assignments: WorkflowAssignmentNode[] = dbStates.map((stateRow) => {
-      const stepOrder = Number(stateRow.step_order);
-      const isCurrent = stateRow.state_code === currentStateCode;
-      const isPast = stepOrder < currentStepOrder;
-      const status: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrent
-        ? 'CURRENT'
-        : isPast
-        ? 'COMPLETED'
-        : 'WAITING';
-
-      // Matching action logs for this assignment stage:
-      // Only include actions executed FROM this state to avoid duplicating logs across consecutive stages.
-      const outgoingLogs = historyLogs.filter((h: any) => h.from_state === stateRow.state_code);
-      const incomingLogs = historyLogs.filter((h: any) => h.to_state === stateRow.state_code);
-
-      // Stage Role Mapping & Assignee Resolution
-      let nodeAssignedUser: any = null;
-      let nodeAssignedRole = stateRow.label || stateRow.state_code;
-
-      if (isCurrent) {
-        // For the CURRENT active stage:
-        const sortedIncoming = [...incomingLogs].sort((a: any, b: any) => new Date(b.entry_ts).getTime() - new Date(a.entry_ts).getTime());
-        const latestIncomingLog = sortedIncoming[0];
-
-        if (latestIncomingLog?.target_recipient_label) {
-          nodeAssignedRole = latestIncomingLog.target_recipient_label;
-          nodeAssignedUser = null;
-        } else if (outgoingLogs.length > 0 && outgoingLogs[0]?.user) {
-          nodeAssignedUser = {
-            id: outgoingLogs[0].user.id,
-            name: outgoingLogs[0].user.name,
-            designation: outgoingLogs[0].user.designation || 'System User',
-            mobile: outgoingLogs[0].user.mobile,
-            email: outgoingLogs[0].user.email,
-          };
-          if (outgoingLogs[0].target_recipient_label) {
-            nodeAssignedRole = outgoingLogs[0].target_recipient_label;
-          }
-        } else {
-          // Default role mapping for current stage (generic fallback to state label)
-          nodeAssignedRole = stateRow.label || stateRow.state_code;
-          nodeAssignedUser = null;
-        }
-      } else if (isPast) {
-        // For past completed stages:
-        const sortedIncoming = [...incomingLogs].sort((a: any, b: any) => new Date(b.entry_ts).getTime() - new Date(a.entry_ts).getTime());
-        const latestIncomingLog = sortedIncoming[0];
-
-        if (outgoingLogs.length > 0 && outgoingLogs[0]?.user) {
-          nodeAssignedUser = {
-            id: outgoingLogs[0].user.id,
-            name: outgoingLogs[0].user.name,
-            designation: outgoingLogs[0].user.designation || 'System User',
-            mobile: outgoingLogs[0].user.mobile,
-            email: outgoingLogs[0].user.email,
-          };
-          nodeAssignedRole = latestIncomingLog?.target_recipient_label || stateRow.label || stateRow.state_code;
-        } else if (latestIncomingLog?.target_recipient_label) {
-          nodeAssignedRole = latestIncomingLog.target_recipient_label;
-        } else if (stepOrder === 1) {
-          nodeAssignedUser = initiatingUser;
-          nodeAssignedRole = 'Initiator';
-        }
-      } else {
-        // Future stages:
-        const codeUpper = stateRow.state_code.toUpperCase();
-        if (codeUpper.includes('SUBMITTED') || codeUpper.includes('UNIT')) {
-          nodeAssignedRole = 'Colliery Manager / Unit Office';
-        } else if (codeUpper.includes('CROSS') || codeUpper.includes('COLLIERY')) {
-          nodeAssignedRole = 'Adjacent Mine Unit Office';
-        } else if (codeUpper.includes('AREA')) {
-          nodeAssignedRole = 'Area Land Officer / Area GM';
-        } else if (codeUpper.includes('HQ') || codeUpper.includes('PARALLEL')) {
-          nodeAssignedRole = 'HQ Committee (Planning / Safety / Finance / Legal)';
-        } else if (codeUpper.includes('GM') || codeUpper.includes('LRE')) {
-          nodeAssignedRole = 'General Manager (LRE)';
-        } else if (codeUpper.includes('BOARD')) {
-          nodeAssignedRole = 'Board of Directors';
-        } else {
-          nodeAssignedRole = stateRow.label || stateRow.state_code;
-        }
-        nodeAssignedUser = null;
-      }
-
-      const matchingLogs = [...outgoingLogs].sort((a: any, b: any) => new Date(a.entry_ts).getTime() - new Date(b.entry_ts).getTime());
-
-      const actions: WorkflowActionItem[] = matchingLogs.map((log: any) => ({
-        id: log.wah_id,
-        label: log.action ? log.action.replace(/_/g, ' ') : 'State Transition',
-        actionCode: log.action,
-        status: 'COMPLETED',
-        completedAt: log.entry_ts ? new Date(log.entry_ts).toISOString() : undefined,
-        completedBy: log.user ? log.user.name : log.entry_by || 'System',
-        completedUser: log.user
-          ? {
-              id: log.user.id,
-              name: log.user.name,
-              designation: log.user.designation,
-              mobile: log.user.mobile,
-              email: log.user.email,
-            }
-          : undefined,
-        completedRole: log.target_recipient_label || undefined,
-        targetRecipientLabel: log.target_recipient_label || undefined,
-        justification: log.comments || undefined,
-        attachments: log.attachments || [],
-      }));
-
-      // Inject module-plugin-provided completed prerequisite actions into the first stage's history.
-      // This is generic — the plugin decides what to inject. No module-specific code here.
-      if (stepOrder === 1 && prereqCompletedActions.length > 0) {
-        for (const ca of prereqCompletedActions) {
-          actions.unshift(ca);
-        }
-      }
-
-      const nodeRecommendations = isCurrent
-        ? allResolvedRecommendations
-        : isPast
-        ? allResolvedRecommendations.filter((r) =>
-            matchingLogs.some((l: any) => l.wah_id === r.sourceLogId || l.to_state === stateRow.state_code)
-          )
-        : [];
-
-      // For past completed stages (e.g. Drafting), include the completed prerequisites stack;
-      // for the current stage, include all current pending/actionable prerequisites.
-      let nodePendingActions: WorkflowPendingAction[] = [];
-      if (isCurrent) {
-        nodePendingActions = pendingActions;
-      } else if (isPast && stepOrder === 1) {
-        const pastStack: WorkflowPendingAction[] = [];
-
-        // 1. Plot schedule
-        const plotAction = pendingActions.find((a) => a.code === 'ADD_PLOT_SCHEDULE');
-        if (plotAction && (plotAction.status === 'COMPLETED' || plotAction.classification === 'COMPLETED')) {
-          pastStack.push(plotAction);
-        } else if (prereqResult.allSatisfied) {
-          pastStack.push({
-            id: `action-add-plot-${entityId}`,
-            type: 'ACTION',
-            code: 'ADD_PLOT_SCHEDULE',
-            label: 'Plot Schedule Added',
-            description: 'Plot schedule verified on submission',
-            status: 'COMPLETED',
-            classification: 'COMPLETED',
+      // For historical phases, show completed tasks as pendingActions with COMPLETED status
+      const historicalPending: WorkflowPendingAction[] = phaseTasks
+        .filter(t => t.status === 'COMPLETED')
+        .map(t => {
+          const meta = t.metadata_json as any || {};
+          return {
+            id: t.workflow_task_id,
+            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
+            code: t.task_type,
+            label: t.task_label || t.task_type,
+            status: 'COMPLETED' as const,
+            classification: 'COMPLETED' as const,
+            requiredRole: t.assigned_role || undefined,
             isAuthorizedForCurrentUser: false,
-          });
-        }
-
-        // 2. Compliance checklist for initial drafting
-        pastStack.push({
-          id: `action-checklist-drafting-${entityId}`,
-          type: 'CHECKLIST',
-          code: 'INITIAL_CHECKLIST',
-          label: 'Complete Compliance Checklist',
-          description: 'Drafting checklist items fulfilled',
-          status: 'COMPLETED',
-          classification: 'COMPLETED',
-          isAuthorizedForCurrentUser: false,
-          metadata: { targetTab: 'checklist' },
+            metadata: meta
+          };
         });
 
-        // 3. Fully completed generated documents (e.g. Form-XVI)
-        for (const docRule of checklistItems.filter((i: any) => i.type === 'generated_document' || i.type === 'GENERATED_DOCUMENT' || i.inputSchema?.type === 'generated_document')) {
-          const tmplCode =
-            docRule.inputSchema?.template_code ||
-            docRule.inputSchema?.templateCode ||
-            docRule.inputSchema?.document_code ||
-            docRule.chkCode;
-          if (docRule.isSatisfied || docRule.generatedDocInfo?.status === 'COMPLETED') {
-            if (!pastStack.some((existing) => existing.code === `GENERATE_${tmplCode}` || existing.label?.includes(tmplCode))) {
-              pastStack.push({
-                id: `action-gen-doc-${tmplCode}-drafting`,
-                type: 'GENERATED_DOCUMENT',
-                code: `GENERATE_${tmplCode}`,
-                label: `${docRule.title || tmplCode} — Generated & Signed`,
-                description: 'Document compiled, verified & signed',
-                status: 'COMPLETED',
-                classification: 'COMPLETED',
-                isAuthorizedForCurrentUser: false,
-                metadata: { templateCode: tmplCode, targetTab: 'checklist' },
-              });
-            }
-          }
-        }
+      // Only include actionable pendingActions for current phase
+      const nodePendingActions = isCurrentPhase ? pendingActions : historicalPending;
 
-        // 4. Documents generated in Drafting awaiting subsequent stage signatures (e.g. Form-VII)
-        for (const docRule of ungeneratedDocRules) {
-          const tmplCode =
-            docRule.inputSchema?.template_code ||
-            docRule.inputSchema?.templateCode ||
-            docRule.inputSchema?.document_code ||
-            docRule.chkCode;
-          if (docRule.generatedDocInfo?.status === 'DRAFT' || docRule.generatedDocInfo?.status === 'INCOMPLETE') {
-            const genDocId = `action-gen-doc-${tmplCode}-drafting`;
-            if (!pastStack.some((existing) => existing.code === `GENERATE_${tmplCode}` || existing.label?.includes(tmplCode))) {
-              pastStack.push({
-                id: genDocId,
-                type: 'GENERATED_DOCUMENT',
-                code: `GENERATE_${tmplCode}`,
-                label: `${docRule.title || tmplCode} — Generated & Signed`,
-                description: 'Document compiled, verified & signed',
-                status: 'COMPLETED',
-                classification: 'COMPLETED',
-                isAuthorizedForCurrentUser: false,
-                metadata: { templateCode: tmplCode, targetTab: 'checklist' },
-              });
-            }
-          }
-        }
+      assignments.push({
+        id: 'phase-' + phase,
+        stageName: phaseNames[phase] || phase,
+        assignedRole: context.role || 'unit_office',
+        assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
+        status: phaseStatus,
+        actions: phaseActions,
+        pendingActions: nodePendingActions
+      });
+    }
 
-        nodePendingActions = pastStack;
-      } else if (isPast) {
-        nodePendingActions = pendingActions.filter((a) => a.status === 'COMPLETED' || a.classification === 'COMPLETED');
-      }
+    const availableTransitions: WorkflowTransitionOption[] = [];
+    const allPendingDone = allCurrentPhasePending.length === 0;
+    const actionableByMeCount = pendingActions.filter(a => a.classification === 'ACTIONABLE_BY_ME').length;
+    // Count ALL blocking tasks in current phase (regardless of assignee) for the transition gate
+    const currentPhaseBlockingCount = allCurrentPhasePending.filter(a => {
+      const task = tasks.find(t => t.workflow_task_id === a.id);
+      return task?.is_blocking && a.status !== 'COMPLETED';
+    }).length;
+    const isTerminal = currentPhase === 'FinalApproved' || currentPhase === 'COMPLETED';
 
-      return {
-        id: `assignment-${stateRow.state_code}`,
-        stageName: stateRow.label || stateRow.state_code,
-        assignedUser: nodeAssignedUser,
-        assignedRole: nodeAssignedRole,
-        status,
-        actions,
-        pendingActions: nodePendingActions,
-        recommendations: nodeRecommendations,
-      };
+    // INTRA-PHASE FORWARDING: Allowed when user's own tasks are completed (even if others are pending)
+    const intraPhasePhases = [
+      'CBA_UNIT_VERIFICATION', 'CBA_CROSS_COLLIERY', 'CBA_AREA_VERIFICATION', 'CBA_BOARD_ESCALATION', 'CBA_HQ_VERIFICATION',
+      'Section4Unit', 'Section4Area', 'Section4Hq',
+      'Section7Unit', 'Section7Area', 'Section7Hq',
+      'Section9Unit', 'Section9Area', 'Section9Hq',
+      'Section11Unit', 'Section11Area', 'Section11Hq'
+    ];
+    if (actionableByMeCount === 0 && !isTerminal && intraPhasePhases.includes(currentPhase)) {
+      availableTransitions.push({
+         transitionId: 'intra_phase_forward',
+         name: 'intra_phase_forward',
+         label: 'Forward for Next Signature',
+         fromState: currentPhase,
+         toState: 'INTRA_PHASE',
+         requiredRole: context.role || 'unit_office',
+         isAllowed: true,
+         recipient: {
+           required: true,
+           selectionType: 'USER',
+         },
+         destination: {
+           state: 'INTRA_PHASE',
+           label: 'Next Signatory',
+           targetRole: context.role || 'unit_office',
+         },
+         reason: { required: true },
+         supportingDocument: { allowed: true, required: false },
+      });
+    }
+
+    // MACRO-PHASE FORWARDING: Only allowed when ALL blocking tasks in the current phase are done
+    if (currentPhaseBlockingCount === 0 && !isTerminal) {
+       // Include recipient config so the UI shows a user picker for assigning the next stage's tasks
+       availableTransitions.push({
+          transitionId: 'forward',
+          name: 'forward',
+          label: 'Forward to Next Stage',
+          fromState: currentPhase,
+          toState: 'NEXT',
+          requiredRole: context.role || 'unit_office',
+          isAllowed: true,
+          recipient: {
+            required: true,
+            selectionType: 'USER',
+          },
+          destination: {
+            state: 'NEXT',
+            label: 'Next Stage Assignee',
+            targetRole: context.role || 'unit_office',
+          },
+          reason: {
+            required: true,
+          },
+          supportingDocument: {
+            allowed: true,
+            required: false,
+          },
+       });
+     }
+
+
+    // RETURN TO PREVIOUS STAGE
+    const allGroups = await db.process_step_group.findMany({
+      where: { process_code: 'LAND_SCHEDULE', is_active: true },
+      select: { group_code: true, required_for_transition: true }
     });
+    const isFirstPhase = !allGroups.some(g => g.required_for_transition === currentPhase);
+    
+    if (!isTerminal && !isFirstPhase) {
+      const prevGroup = allGroups.find(g => g.required_for_transition === currentPhase);
+      const previousPhase = prevGroup?.group_code || null;
+      const previousPhaseName = previousPhase ? (phaseNames[previousPhase] || previousPhase) : 'Previous Stage';
+      
+      if (previousPhase) {
+        availableTransitions.push({
+          transitionId: 'return_to_previous',
+          name: 'return_to_previous',
+          label: 'Return to ' + previousPhaseName,
+          fromState: currentPhase,
+          toState: previousPhase,
+          requiredRole: context.role || 'unit_office',
+          isAllowed: true,
+          recipient: { required: false, selectionType: 'USER' },
+          destination: { state: previousPhase, label: 'Return to ' + previousPhaseName, targetRole: undefined },
+          reason: { required: true },
+          supportingDocument: { allowed: true, required: false },
+        });
+      }
+    }
 
-    const currentStateMeta = dbStates.find((s) => s.state_code === currentStateCode);
+    const completedCount = tasks.filter(t => t.status === 'COMPLETED' && t.phase_code === currentPhase).length;
+    const waitingOnOthersCount = allCurrentPhasePending.filter(a => a.classification === 'WAITING_ON_ASSIGNEE').length;
+
+    // ── Compute nextSuggestedRecipient from WAITING_ON_ASSIGNEE tasks ─────
+    const nextWaitingTasks = allCurrentPhasePending
+      .filter(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.status !== 'COMPLETED');
+    
+    let nextSuggestedRecipient: { role?: string; reason?: string; count: number } | null = null;
+    if (nextWaitingTasks.length > 0) {
+      const firstWaiting = nextWaitingTasks[0];
+      nextSuggestedRecipient = {
+        role: firstWaiting.requiredRole || undefined,
+        reason: firstWaiting.label,
+        count: nextWaitingTasks.length,
+      };
+    }
+
+    // ── Compute fromUser for display ─────────────────────────────────────
+    const currentUserTasks = tasks.filter(t => 
+      t.assigned_user_id === context.userId && t.phase_code === currentPhase && t.status === 'PENDING'
+    );
+    const fromUser = context.userId ? {
+      id: context.userId,
+      name: context.userName || 'Current User',
+      role: context.role,
+      taskCount: currentUserTasks.length,
+      completedCount: tasks.filter(t => 
+        t.assigned_user_id === context.userId && t.phase_code === currentPhase && t.status === 'COMPLETED'
+      ).length,
+    } : null;
 
     return {
-      context: {
-        moduleCode,
-        entityType,
-        entityId,
-      },
+      context: { moduleCode, entityType, entityId },
       currentState: {
-        stateCode: currentStateCode,
-        label: currentStateMeta?.label || currentStateCode,
-        color: currentStateMeta?.color || 'bg-[hsl(var(--badge-blue-bg))]',
-        stepOrder: currentStepOrder,
-        isTerminal: currentStateMeta?.is_terminal || false,
+        stateCode: currentPhase,
+        label: currentPhaseName,
+        color: 'blue',
+        stepOrder: 1,
+        isTerminal: currentPhase === 'CBA_SECTION_11'
       },
       currentAssignment: {
-        assignedRole: availableTransitions.length > 0 ? userContext.role : 'Reviewer',
-        isCurrentUserAssigned: availableTransitions.length > 0,
-        pendingActions,
-        recommendations: allResolvedRecommendations,
+        assignedRole: context.role || 'unit_office',
+        assignedUser: context.userId ? { id: context.userId, name: context.userName || '' } : undefined,
+        // The current user 'is assigned' when they hold a pending task in the active phase
+        // (directly, or via their role's unassigned WAITING_ON_ASSIGNEE tasks).
+        isCurrentUserAssigned:
+          actionableByMeCount > 0 ||
+          allCurrentPhasePending.some(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.requiredRole && context.role &&
+            a.requiredRole.toLowerCase().replace(/[-_\s]/g, '') === context.role.toLowerCase().replace(/[-_\s]/g, '')),
+        pendingActions
       },
       assignments,
       availableTransitions,
-      currentUserCapabilities: {
-        canPerformTransition: availableTransitions.length > 0,
-        canSignPendingDocument: pendingActions.some(
-          (a) => a.isAuthorizedForCurrentUser && a.status !== 'COMPLETED'
-        ),
-        canRecordMilestone: true,
-        activeRole: userContext.role,
-      },
       pendingWorkSummary: {
-        actionableByMeCount: pendingActions.filter((a) => a.classification === 'ACTIONABLE_BY_ME').length,
-        waitingOnOthersCount: pendingActions.filter((a) => a.classification === 'WAITING_ON_ASSIGNEE').length,
-        completedCount: pendingActions.filter((a) => a.classification === 'COMPLETED').length,
-        blockedCount: pendingActions.filter((a) => a.classification === 'BLOCKED_BY_PREREQUISITE').length,
+        actionableByMeCount,
+        waitingOnOthersCount,
+        completedCount,
+        blockedCount: 0
       },
-      updatedAt: new Date().toISOString(),
+      currentUserCapabilities: {
+        canPerformTransition: allPendingDone,
+        canSignPendingDocument: false,
+        canRecordMilestone: false,
+        activeRole: context.role
+      },
+      nextSuggestedRecipient,
+      fromUser,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  private async buildEntityFallbackSnapshot(
+    moduleCode: string,
+    entityType: string,
+    entityId: string,
+    context: {
+      userId?: number;
+      userName?: string;
+      userEmail?: string;
+      role?: string;
+      user?: any;
+    }
+  ): Promise<WorkflowSnapshot> {
+    let stateCode = 'INITIATION';
+    let stateLabel = 'Initiation & Drafting';
+    let isTerminal = false;
+
+    // 1. Resolve domain state based on entityType / moduleCode
+    if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
+      try {
+        const record = await (db as any).record.findFirst({
+          where: {
+            OR: [
+              { possession_id: entityId },
+              { proposal_id: entityId }
+            ]
+          },
+          orderBy: { entry_ts: 'desc' }
+        });
+        if (record?.status) {
+          stateCode = record.status;
+          const possessionLabels: Record<string, string> = {
+            AWAITING_DISPATCH: 'Awaiting Dispatch',
+            DISPATCHED: 'Dispatched',
+            CAPTURED: 'Captured',
+            GEOTAG_VERIFIED: 'Geotag Verified',
+            SIGNED_LOCKED: 'Signed & Locked',
+            INCOMPLETE: 'Incomplete / Follow-up'
+          };
+          stateLabel = possessionLabels[stateCode] || stateCode;
+          isTerminal = stateCode === 'SIGNED_LOCKED';
+        } else {
+          stateCode = 'AWAITING_DISPATCH';
+          stateLabel = 'Awaiting Dispatch';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch possession record', err);
+      }
+    } else if (moduleCode === 'RNR_PAYROLL' || entityType === 'rnr_payroll') {
+      try {
+        const pr = await (db as any).payroll.findFirst({
+          where: {
+            OR: [
+              { id: entityId },
+              { payroll_code: entityId }
+            ]
+          }
+        });
+        if (pr?.state) {
+          stateCode = pr.state;
+          stateLabel = pr.state;
+          isTerminal = pr.state === 'RnRAwardApproved' || pr.state === 'Published';
+        } else {
+          stateCode = 'Drafting';
+          stateLabel = 'Drafting';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R payroll', err);
+      }
+    } else if (moduleCode === 'COMPENSATION_PAYROLL' || entityType === 'compensation_payroll') {
+      try {
+        const cp = await (db as any).compensation_payroll.findFirst({
+          where: {
+            OR: [
+              { payroll_id: entityId },
+              { payroll_code: entityId }
+            ]
+          }
+        });
+        if (cp?.state) {
+          stateCode = cp.state;
+          stateLabel = cp.state;
+          isTerminal = cp.state === 'AwardApproved' || cp.state === 'Disbursed';
+        } else {
+          stateCode = 'Drafting';
+          stateLabel = 'Drafting';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch compensation payroll', err);
+      }
+    } else if (moduleCode === 'EMPLOYMENT_APP' || entityType === 'employment_application') {
+      try {
+        const ea = await (db as any).employment_application.findFirst({
+          where: {
+            OR: [
+              { app_id: entityId },
+              { application_no: entityId }
+            ]
+          }
+        });
+        if (ea?.status) {
+          stateCode = ea.status;
+          stateLabel = ea.status;
+          isTerminal = ea.status === 'SANCTIONED' || ea.status === 'REJECTED';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch employment application', err);
+      }
+    } else if (moduleCode === 'PROJECT' || entityType === 'project') {
+      try {
+        const proj = await (db as any).project.findFirst({
+          where: { projCd: entityId }
+        });
+        if (proj) {
+          stateCode = proj.status === 1 ? 'ACTIVE' : 'DRAFT';
+          stateLabel = stateCode === 'ACTIVE' ? 'Active Project' : 'Draft Project';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch project', err);
+      }
+    }
+
+    // 2. Fetch history from workflow_action_history
+    let actions: WorkflowActionItem[] = [];
+    try {
+      const history = await db.workflow_action_history.findMany({
+        where: {
+          OR: [
+            { entity_type: entityType, entity_id: entityId },
+            { workflow_code: moduleCode, entity_id: entityId }
+          ]
+        },
+        orderBy: { entry_ts: 'asc' },
+        include: {
+          user: {
+            select: { user_id: true, name: true, designation: true, mobile: true, email: true }
+          }
+        }
+      });
+
+      actions = history.map((h) => ({
+        id: h.wah_id,
+        label: h.action?.replace(/_/g, ' ') || 'Action',
+        actionCode: h.action,
+        status: 'COMPLETED' as const,
+        completedAt: h.entry_ts.toISOString(),
+        completedBy: String(h.user_id || h.entry_by || ''),
+        completedUser: h.user
+          ? {
+              id: h.user.user_id,
+              name: h.user.name,
+              designation: h.user.designation ?? undefined,
+              mobile: h.user.mobile ?? undefined,
+              email: h.user.email ?? undefined,
+            }
+          : undefined,
+        targetRecipientLabel: h.target_recipient_label ?? undefined,
+        justification: h.comments ?? undefined,
+      }));
+    } catch (err) {
+      console.warn('[WorkflowSnapshot] Fallback: failed to fetch workflow_action_history', err);
+    }
+
+    const currentAssignmentNode: WorkflowAssignmentNode = {
+      id: `assignment-${stateCode}`,
+      stageName: stateLabel,
+      assignedRole: context.role || 'unit_office',
+      assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
+      status: 'CURRENT',
+      actions,
+      pendingActions: []
+    };
+
+    return {
+      context: { moduleCode, entityType, entityId },
+      currentState: {
+        stateCode,
+        label: stateLabel,
+        color: 'blue',
+        stepOrder: 1,
+        isTerminal
+      },
+      currentAssignment: {
+        assignedRole: currentAssignmentNode.assignedRole,
+        assignedUser: currentAssignmentNode.assignedUser,
+        isCurrentUserAssigned: Boolean(context.userId),
+        pendingActions: [],
+        recommendations: []
+      },
+      assignments: [currentAssignmentNode],
+      availableTransitions: [],
+      pendingWorkSummary: {
+        actionableByMeCount: 0,
+        waitingOnOthersCount: 0,
+        completedCount: actions.length,
+        blockedCount: 0
+      },
+      currentUserCapabilities: {
+        canPerformTransition: true,
+        canSignPendingDocument: false,
+        canRecordMilestone: false,
+        activeRole: context.role
+      },
+      nextSuggestedRecipient: null,
+      fromUser: context.userId ? {
+        id: context.userId,
+        name: context.userName || 'Current User',
+        role: context.role,
+        taskCount: 0,
+        completedCount: actions.filter(a => a.completedBy === String(context.userId)).length
+      } : null,
+      updatedAt: new Date().toISOString()
     };
   }
 }

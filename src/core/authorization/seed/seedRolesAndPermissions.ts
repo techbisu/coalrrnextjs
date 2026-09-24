@@ -62,6 +62,17 @@ const PERMISSIONS = [
   { name: 'nomination.create', module: 'nomination', group: 'M9: Nominee Package' },
   { name: 'nomination.track', module: 'nomination', group: 'M9: Nominee Package' },
   
+  { name: 'pool.view', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.view.own', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.create', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.contribute', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.nominate.internal', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.revoke_contribution', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.file.workspace.view', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'pool.file.workspace.upload', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'citizen.formA.submit', module: 'employment', group: 'M9: Nominee Pool' },
+  { name: 'citizen.pool.view.own', module: 'employment', group: 'M9: Nominee Pool' },
+  
   { name: 'employment.view', module: 'employment', group: 'M10: Employment' },
   { name: 'employment.apply', module: 'employment', group: 'M10: Employment' },
   { name: 'employment.approve', module: 'employment', group: 'M10: Employment' },
@@ -118,7 +129,7 @@ export async function runAuthSeed() {
     await db.role.upsert({
       where: { name_guard_name: { name, guard_name: 'web' } },
       update: { updt_ts: new Date() },
-      create: { id: randomUUID(), name, is_system: true, updt_ts: new Date() },
+      create: { role_id: randomUUID(), name, is_system: true, updt_ts: new Date() },
     })
   }
 
@@ -128,7 +139,7 @@ export async function runAuthSeed() {
     const perm = await db.permission.upsert({
       where: { name_guard_name: { name: p.name, guard_name: 'web' } },
       update: { module: p.module, group: p.group, updt_ts: new Date() },
-      create: { id: randomUUID(), name: p.name, module: p.module, group: p.group, updt_ts: new Date() },
+      create: { permission_id: randomUUID(), name: p.name, module: p.module, group: p.group, updt_ts: new Date() },
     })
     createdPermissions.push(perm)
   }
@@ -143,10 +154,26 @@ export async function runAuthSeed() {
     for (const perm of createdPermissions) {
       // Don't give public portal permissions to internal staff? Actually it's fine.
       await db.role_has_permission.upsert({
-        where: { role_id_permission_id: { permission_id: perm.id, role_id: role.id } },
+        where: { role_id_permission_id: { permission_id: perm.permission_id, role_id: role.role_id } },
         update: { updt_ts: new Date() },
-        create: { permission_id: perm.id, role_id: role.id, updt_ts: new Date() }
+        create: { permission_id: perm.permission_id, role_id: role.role_id, updt_ts: new Date() }
       })
+    }
+  }
+
+  // Grant specific permissions to Citizen role
+  const citizenRole = await db.role.findFirst({ where: { name: 'Citizen' } })
+  if (citizenRole) {
+    const citizenPermNames = ['pool.view.own', 'citizen.formA.submit', 'citizen.pool.view.own']
+    for (const pName of citizenPermNames) {
+      const p = createdPermissions.find(p => p.name === pName)
+      if (p) {
+        await db.role_has_permission.upsert({
+          where: { role_id_permission_id: { permission_id: p.permission_id, role_id: citizenRole.role_id } },
+          update: { updt_ts: new Date() },
+          create: { permission_id: p.permission_id, role_id: citizenRole.role_id, updt_ts: new Date() }
+        })
+      }
     }
   }
 

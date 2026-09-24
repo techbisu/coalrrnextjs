@@ -1,0 +1,351 @@
+# Physical Possession Module (M5) — Technical & Architectural Documentation
+
+## 1. Overview & What It Does
+The Physical Possession Module (Module 5) manages the statutory transition from legal land acquisition award publication to physical on-ground colliery possession. It coordinates pre-dispatch statutory gate checks (award publication, 21-day public objection windows, and zero active grievances), surveyor mobile field dispatch, geofenced boundary trace capture, PAF structure demolition verification, and dual-signoff execution of the statutory **Form-IV** (Handing cum Taking Over Possession Certificate) with immutable cryptographic locking.
+
+---
+
+## 2. Statutory Scope & Mandate
+Physical possession is governed by the statutory framework of:
+- **Coal Bearing Areas (Acquisition and Development) Act 1957** (Mode 1 — CBA): Section 10/11 vesting and statutory handover to the central government/colliery management.
+- **Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act 2013 (RFCTLARR)** (Mode 2 — RFCTLARR): Section 38 statutory possession sequence post-award settlement.
+- **ECL Direct Purchase Guidelines** (Mode 6 — DP): Handover following registered sale deed execution, M8 disbursement order paid/reconciled, and seller handover acknowledgment.
+- **Government/Revenue Transfer** (Modes 3 & 4 — Govt Transfer / Lease): Conveyance/lease deed executed; Form-II verified if proposal contains patta-holder claims.
+- **Forest Diversion** (Mode 5 — Forest): MoEFCC Stage-II Forest Clearance (`FCA_STAGE_II`) approval recorded in `edx.exchange` with `outcome_code = 'APPROVED'` as per the Forest (Conservation) Act 1980.
+
+---
+
+## 3. Statutory Forms & Ownership Realignment (M3 vs M5)
+
+In compliance with statutory process boundaries, form responsibilities are cleanly partitioned:
+
+| Form | Owner Module | When Generated | M5 Responsibility |
+|---|---|---|---|
+| **FORM-II** (13-Point Land Use Certificate) | **M3 — Citizen Claims** | `TitleCleared` (post lawyer scrutiny) | **Verify only**: M5 ensures a certified, signed Form-II document instance exists in M3 before allowing surveyor dispatch. M5 **never** generates Form-II. |
+| **FORM-III** (Possession Public Notice) | **M3 — Citizen Claims** | `Published` (post AGM approval) | **Verify only**: M5 verifies that the mandatory 21-day public notice window has expired and 0 active grievances/disputes remain. M5 **never** generates Form-III. |
+| **FORM-IV** (Handing cum Taking Possession Certificate) | **M5 — Physical Possession** | `SIGNED_LOCKED` (field verification complete) | **Generate & Dual-Sign**: M5's **sole** generated statutory deliverable. Generated on ₹10 stamp paper, digitally signed by the Mine Manager, and physically executed by the District Collector/Revenue Authority with scanned paper return. |
+
+---
+
+## 4. End-to-End Data Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                       Domain Entity                         │
+│                  PossessionRecordEntity                     │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                     Repository Layer                        │
+│   IPossessionRepository ➔ PrismaPossessionRepository        │
+│   - Queries `possession.record` & `possession.mobile_device`│
+│   - Queries upstream M3 Form-II & Form-III references       │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    Application Use Cases                    │
+│   - CheckUnlockGateUseCase (evaluates 3-part gate)          │
+│   - DispatchPossessionUseCase (verifies M3 + creates rec)   │
+│   - RecordCollectorPaperSignUseCase (Collector PDF return)  │
+│   - SupersedePossessionRecordUseCase (amendment chain)      │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                      API Route Handler                      │
+│                  /api/possession/route.ts                   │
+│   - Validates input via Zod (possession.schema.ts)          │
+│   - Enforces RBAC permissions via PermissionResolver        │
+│   - Dispatches notifications via JobDispatcherService       │
+│   - Audits mutations via AuditService                       │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                          UI Layer                           │
+│   - EnterpriseShell.tsx (Module 5 Sidebar, Route: /possession)
+│   - PossessionListView.tsx (List & Dispatch Action)         │
+│   - DispatchWizardModal.tsx (3-Step Gate & M3 Verification) │
+│   - PossessionWorkspaceView.tsx (12-Col Workspace)          │
+│   - PossessionDocumentsTab.tsx (M3 Read-Only + Form-IV Workspace)
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 5. Database Architecture (`possession` Schema)
+
+All tables, functions, and triggers are encapsulated in PostgreSQL schema `possession`:
+
+### 5.1 Tables
+1. **`possession.record`**: Core evidence record per proposal.
+   - `possession_id` (`UUID`): Primary key.
+   - `proposal_id` (`UUID`): FK to `acquisition.acq_proposal`.
+   - `status` (`VARCHAR`): 7-state machine (see §5.2).
+   - `geofence_valid` (`BOOLEAN`): Result of GPS boundary validation.
+   - `structure_check` (`JSONB`): Per-structure demolition/vacation status array.
+   - `freeze_diff` (`JSONB`): Satellite baseline comparison result per structure.
+   - `gps_trace` (`JSONB`): Array of GPS points `{ lat, lon, accuracy_m, ts }`.
+   - `photo_file_ids` (`TEXT[]`): Boundary and demolition photo references.
+   - `collector_signed` (`BOOLEAN`): District Collector paper signature recorded.
+   - `collector_signed_name`, `collector_signed_designation`, `collector_signed_date`, `collector_proof_file_id`: Collector signature evidence fields.
+   - `seller_acknowledged`, `seller_signed_name`, `seller_signed_date`, `seller_proof_file_id`: Seller handover fields for Direct Purchase.
+   - `locked_ts` (`BIGINT`): Unix timestamp of SIGNED_LOCKED event.
+   - `superseded_by` (`UUID`): Immutability amendment chain pointer.
+2. **`possession.mobile_device`**: Registered surveyor device registry.
+   - `device_id`, `public_key` (Ed25519 SPKI), `status` (`ACTIVE` / `REVOKED`).
+3. **`possession.sync_outbox`**: Offline capture queue with cryptographic payload signatures.
+
+---
+
+### 5.2 7-State Workflow (Seeded in M43)
+
+| State | Order | Terminal | Description |
+|---|---|---|---|
+| `AWAITING_DISPATCH` | 1 | No | Unlock gate not yet satisfied or dispatch pending |
+| `DISPATCHED` | 2 | No | Field officer sent to plot; Form-II verified from M3 |
+| `CAPTURED` | 3 | No | Offline GPS + photos synced to server |
+| `GEOTAG_VERIFIED` | 4 | No | GPS points validated inside project boundary |
+| `SIGNED_LOCKED` | 5 | **Yes** | Form-IV signed, record permanently immutable |
+| `INCOMPLETE` | 6 | No | Family not vacated — follow-up required |
+| `REJECTED` | 7 | No | Geofence failed or data invalid — re-capture |
+
+**Transitions (8 seeded in M43):**
+
+| From | To | Transition Name | Required Permission |
+|---|---|---|---|
+| `AWAITING_DISPATCH` | `DISPATCHED` | `dispatch_team` | `possession.dispatch` |
+| `DISPATCHED` | `CAPTURED` | `capture_synced` | `mobile.sync.submit` |
+| `CAPTURED` | `GEOTAG_VERIFIED` | `geofence_passed` | `possession.verify_geotag` |
+| `CAPTURED` | `REJECTED` | `geofence_failed` | `possession.verify_geotag` |
+| `CAPTURED` | `INCOMPLETE` | `structures_standing` | `possession.verify_geotag` |
+| `INCOMPLETE` | `GEOTAG_VERIFIED` | `follow_up_cleared` | `possession.verify_geotag` |
+| `REJECTED` | `DISPATCHED` | `re_dispatch` | `possession.dispatch` |
+| `GEOTAG_VERIFIED` | `SIGNED_LOCKED` | `form_iv_signed` | `possession.sign_manager` |
+
+> [!IMPORTANT]
+> `INCOMPLETE → GEOTAG_VERIFIED` (`follow_up_cleared`) is a valid return loop, not a dead-end. It unblocks once all PAF families have vacated or demolished their structures.
+
+---
+
+### 5.3 Mode-Aware Unlock Gate (`possession.check_unlock_gate`)
+
+Each acquisition mode has a distinct set of statutory prerequisites before field dispatch:
+
+| Mode | Condition | Blocker Code |
+|---|---|---|
+| **CBA (1) & RFCTLARR (2)** | M4 Award Published (`state = 'AwardPublished'`) | `AWARD_NOT_PUBLISHED` |
+| | Form-III 21-day window cleared (`is_window_clear = true`) | `WINDOW_NOT_CLEAR` |
+| | 0 active grievances (`capa_status NOT IN ('OPEN','IN_REVIEW')`) | `ACTIVE_GRIEVANCE_PENDING` |
+| **Govt Transfer (3) / Lease (4)** | Conveyance/lease deed executed (`deed_reg_no IS NOT NULL`) | `CONVEYANCE_NOT_EXECUTED` |
+| | Form-II verified if patta claims exist | `FORM_II_NOT_VERIFIED` |
+| **Forest Diversion (5)** | MoEFCC Stage-II approval in `edx.exchange` (`exchange_type IN ('FCA_STAGE_II','FOREST_STAGE2') AND status='RECORDED' AND outcome_code='APPROVED'`) | `STAGE_II_FOREST_CLEARANCE_PENDING` |
+| **Direct Purchase (6)** | Sale deed registered (`deed_reg_no IS NOT NULL`) | `DEED_NOT_EXECUTED` |
+| | Disbursement recorded in `disbursement.order` (`status IN ('PAID','EXECUTED','RECONCILED')`) | `DISBURSEMENT_NOT_RECORDED` |
+
+---
+
+### 5.4 GPS Geofence Validation (`possession.validate_geofence`)
+
+- Reads `master.project.boundary` via `proj_cd` join (corrected from erroneous `project_id`).
+- **PostGIS path**: Uses `ST_SetSRID(ST_GeomFromGeoJSON(...), 4326)` and `ST_Contains` for every GPS point.
+- **TypeScript fallback**: Ray-casting point-in-polygon algorithm in `PrismaPossessionRepository.validateGeofence` when PostGIS is unavailable.
+- **Fail-closed**: If project boundary is `null`, geofence validation rejects immediately (no default-valid bypass).
+
+---
+
+### 5.5 Satellite Freeze-Diff (`possession.check_freeze_diff`)
+
+Compares PAF census structures against the pre-notification satellite imagery baseline:
+
+| Result | Condition | Description |
+|---|---|---|
+| `MATCH` ✅ | `entry_ts ≤ captured_ts` | Structure existed in satellite imagery |
+| `FLAGGED` 🚩 | `entry_ts > captured_ts` OR outside frozen geometry | Post-notification construction (anti-fraud) |
+| `EXEMPT` | Seasonal/crop or no satellite freeze record | Not subject to comparison |
+
+- Uses `COALESCE(built_ts, entry_ts, paf.asset.entry_ts)` to resolve the structure timestamp.
+- Falls back to spatial geometry `ST_Contains` against `master.satellite_freeze` polygon when PostGIS is available.
+- Flagged structures require officer justification before locking.
+
+---
+
+### 5.6 Database Trigger (`possession.on_possession_locked`) — M45
+
+The trigger fires `BEFORE INSERT OR UPDATE ON possession.record`:
+
+1. **Immutability guard** (M45 addition):
+   ```sql
+   IF TG_OP = 'UPDATE' AND OLD.status = 'SIGNED_LOCKED' AND NEW.superseded_by IS NULL THEN
+     RAISE EXCEPTION 'possession.record % is SIGNED_LOCKED and immutable. ...';
+   END IF;
+   ```
+2. **On first SIGNED_LOCKED**: Updates `acquisition.plot_schedule`:
+   ```sql
+   UPDATE acquisition.plot_schedule SET poss_status = 'TAKEN', poss_proposal_id = NEW.proposal_id WHERE ...
+   ```
+3. **Downstream events**: Emits `pg_notify` (`possession_verified`) consumed by:
+   - **M8** (Payment Disbursement): Unlocks compensation payment gate.
+   - **M2** (S-11 Vesting): Satisfies CBA statutory vesting gate.
+   - **M9/M10** (Employment/Resettlement): Activates nomination eligibility.
+
+---
+
+## 6. UI/UX Architecture & Reusable Component Composition
+
+All screens in the module are composed exclusively from the platform's standard component library (`src/shared/components/` and `src/core/`):
+
+### Screen Inventory:
+1. **Possession List Screen (`/possession`)**:
+   - Path: `src/app/(dashboard)/possession/page.tsx` ➔ `PossessionListView.tsx`.
+   - Layout: Standard master view with header, filter pills, search, and `<DataTable>`.
+   - Features: Progress indicator (`plots_possessed / total_plots`), status badges, and `[+ Dispatch Field Team]` action button guarded by `<Can permission="possession.dispatch" />`.
+2. **Dispatch Wizard Modal (`DispatchWizardModal.tsx`)**:
+   - 3-step modal workflow:
+     - **Step 1: Statutory Gate Check**: Evaluates award publication, 21-day public notice window, and dispute clearances via `possession.check_unlock_gate()`.
+     - **Step 2: Plot Selection & M3 Prerequisites Verification**:
+       - Multi-plot selector with acreage counter.
+       - Read-only M3 Form-II Verification card (displays signatories: Land Clerk, Surveyor, Mine Manager, Project Officer).
+       - Read-only M3 Form-III Clearance card (displays 21-day notice expiry and 0 disputes).
+       - Surveyor assignment and device selection.
+     - **Step 3: Confirm & Dispatch**: Final statutory summary and dispatch execution.
+3. **Possession Workspace Screen (`/possession/[proposalId]`)**:
+   - Path: `src/app/(dashboard)/possession/[proposalId]/page.tsx` ➔ `PossessionWorkspaceView.tsx`.
+   - Layout: 12-column responsive layout (8 cols main workspace, 4 cols command sidebar).
+   - **Command Center Sidebar**:
+     - `<ProcessActionCenter />` with state transition buttons and permission guards.
+     - `<ApprovalPanel />` for Mine Manager digital signature and Collector paper recording.
+     - `<UnifiedWorkflowTimeline />` showing the 7-stage lifecycle stepper and audit trail.
+   - **Tabbed Main Workspace**:
+     - `Overview & Gates`: Statutory readiness breakdown, plot schedule inventory table.
+     - `GPS & Evidence`: Surveyor coordinates table (accuracy ±m, timestamps) and `<EntityFileManagerTrigger />` for geotagged boundary photos.
+     - `PAF Structures`: Census structures cross-reference table with statuses (`DEMOLISHED`, `VACATED`, `STANDING`, `NOT_FOUND`) and satellite freeze comparison.
+     - `Documents Tab` (`PossessionDocumentsTab.tsx`):
+       - Card 1: Form-II (M3 Land Use Certificate — Read-Only Verified Preview).
+       - Card 2: Form-III (M3 21-Day Public Notice Clearance — Read-Only Status).
+       - Card 3: Form-IV (Physical Possession Certificate — M5 Sole Generated Document, opens `<DocumentWorkspaceModal />`).
+4. **Mobile Capture Simulator (`MobileFieldCaptureModal.tsx`)**:
+   - Simulates surveyor boundary walking, offline GPS packet recording, photo uploads, and syncs via `POST /api/possession?action=sync`.
+5. **SIGNED_LOCKED Terminal State**:
+   - Immutably locked view with certificate downloads, confirmation of `acquisition.plot_schedule.poss_status = 'TAKEN'`, and downstream convergence pointers (M8 Payment Ledger, M2 CBA S-11 vesting, M9 Employment track).
+
+---
+
+## 7. Navigation & Sidebar Integration
+
+The Physical Possession module is registered as **Module 5** in the primary application shell:
+- **File**: [`src/shared/components/layout/EnterpriseShell.tsx`](file:///d:/coalrrnextjs/src/shared/components/layout/EnterpriseShell.tsx)
+- **Menu Registration**:
+  ```ts
+  { key: 'possession', icon: 'MapPin', portals: ['ecl'], module: 'Module 5' }
+  ```
+- **Route Mapping**:
+  ```ts
+  ROUTE_MAP['possession'] = '/possession'
+  ```
+- **Icon**: `MapPin` from `lucide-react`.
+- **Localization**: Seeded in `translation` database table:
+  | Key | English (`en`) | Hindi (`hi`) | Bengali (`bn`) |
+  |---|---|---|---|
+  | `nav.possession.label` | Physical Possession | भौतिक कब्जा | ভৌত দখল |
+  | `nav.possession.desc` | Land possession certificates and survey handovers | भूमि कब्जा प्रमाण पत्र एवं सर्वेक्षण हस्तांतरण | জমি দখল শংসাপত্র ও জরিপ হস্তান্তর |
+
+---
+
+## 8. Security, RBAC & Permissions
+
+Access control is strictly enforced at the **action level** on both server (API / Use Cases) and client (UI components). The `POST /api/possession` route enforces **granular per-action authorization** (not a blanket OR-permission check):
+
+| Action | Required Permission | Description |
+|---|---|---|
+| `dispatch` | `possession.dispatch` | Execute statutory dispatch; creates possession record |
+| `sync` | `mobile.sync.submit` | Submit offline GPS + structure capture from registered device |
+| `lock` | `possession.sign_manager` | Execute Mine Manager digital signature and lock Form-IV |
+
+| Permission | Description | Assigned Roles |
+|---|---|---|
+| `possession.view` | View possession list, workspace, and documents | All ECL roles, Area Officers, HQ Observers |
+| `possession.dispatch` | Execute dispatch wizard and assign survey teams | Project Officer, General Manager |
+| `possession.verify_geotag` | Validate GPS tracks and mark PAF structures | Mining Surveyor, Field Engineer |
+| `possession.sign_manager` | Digitally sign statutory Form-IV | Colliery Mine Manager |
+| `possession.record_collector` | Record physical signature of District Collector | Land Revenue Officer, Nodal Officer |
+| `mobile.sync.submit` | Submit offline device capture payload | Registered mobile surveyor device |
+| `possession.supersede` | Amend and supersede a locked possession record | General Manager (Special Sanction) |
+
+### Cryptographic Device Attestation
+Mobile offline sync payloads are verified using **Ed25519 public key signatures** via Node.js built-in `node:crypto` (`crypto.verify(null, dataBuffer, keyObject, sigBuffer)`) with **zero external dependencies**. The device `public_key` is stored in `possession.mobile_device` in SPKI/PEM or raw 32-byte hex format.
+
+### Zod Input Validation
+All schemas in `src/shared/schemas/possession.schema.ts` enforce `.strict()` to reject unknown extra fields per OWASP mass assignment prevention guidelines.
+
+---
+
+## 9. Background Jobs & Auditing
+
+- **Background Tasks**: All asynchronous notifications are dispatched through `Container.jobDispatcher.dispatch('dispatchNotification', payload)` via `JobDispatcherService` (in-process in dev, BullMQ/Redis in production). The corrected job name is `dispatchNotification` (not `sendNotification`).
+- **Audit Logging**: Every mutation (`dispatch`, `sync`, `sign-manager`, `record-collector-paper`, `supersede`) writes structured audit events to `master.audit_log` via `Container.auditService`.
+
+---
+
+## 10. Key Files & Repository Structure
+
+```
+d:\coalrrnextjs\
+├── db/migrations/
+│   ├── M35_physical_possession.sql                        # Base schema, tables, functions, triggers
+│   ├── M35_1_possession_form_traceability.sql              # Form-II and Form-III FK traceability columns
+│   ├── M43_possession_workflow_transitions.sql             # 8 workflow transitions + DISPATCHED state description fix
+│   └── M45_possession_immutability_and_gate_remediation.sql # Immutability trigger, freeze-diff, DP & Forest unlock gates
+├── src/
+│   ├── app/
+│   │   ├── (dashboard)/possession/
+│   │   │   ├── page.tsx                                    # /possession route (List view)
+│   │   │   └── [proposalId]/page.tsx                       # /possession/[proposalId] (Workspace view)
+│   │   └── api/possession/route.ts                         # Central REST API (per-action strict authorization)
+│   ├── application/use-cases/possession/
+│   │   ├── CheckUnlockGateUseCase.ts                       # Evaluates mode-aware statutory gates
+│   │   ├── DispatchPossessionUseCase.ts                    # Verifies M3 Form-II/III; modes 1/2 strict, 3/4 patta-aware
+│   │   ├── SyncPossessionOfflineCaptureUseCase.ts          # Ed25519 verification + immutability + fail-closed geofence
+│   │   └── LockPossessionUseCase.ts                        # Standing structure gate + mode-aware signature enforcement
+│   ├── core/flags/adapters/
+│   │   └── PossessionFactAdapter.ts                        # Rules engine facts (collector_signature_recorded, is_window_clear, active_grievances_count)
+│   ├── infrastructure/persistence/repositories/
+│   │   └── PrismaPossessionRepository.ts                   # Fixed proj_cd join; ray-casting fallback; hasPattaClaims
+│   ├── modules/possession/
+│   │   ├── components/
+│   │   │   ├── DispatchWizardModal.tsx                     # 3-step statutory dispatch wizard
+│   │   │   ├── MobileFieldCaptureModal.tsx                 # Mobile GPS/photo capture simulator
+│   │   │   ├── SignLockPossessionModal.tsx                 # Mode-aware signing modal (Manager + Collector/Seller)
+│   │   │   ├── PossessionListView.tsx                      # Module 5 list view
+│   │   │   └── tabs/
+│   │   │       ├── PossessionOverviewTab.tsx               # KPIs, plot schedule table
+│   │   │       ├── PossessionEvidenceTab.tsx               # GPS trace, geofence badge, photos
+│   │   │       ├── PossessionStructuresTab.tsx             # PAF structures + freeze-diff (empty state, no fake data)
+│   │   │       └── PossessionDocumentsTab.tsx              # Form-II (CLAIM_FORM_II), Form-III (window), Form-IV (FORM_IV_POSSESSION)
+│   │   └── interfaces/
+│   │       └── IPossessionRepository.ts                    # Domain repository contract
+│   ├── shared/
+│   │   ├── components/coalrr/views/
+│   │   │   └── PossessionWorkspaceView.tsx                 # 12-col workspace; follow_up_cleared; INCOMPLETE/REJECTED stepper
+│   │   └── schemas/
+│   │       └── possession.schema.ts                        # Strict Zod schemas; seller_acknowledged; StructureCheckItemSchema
+└── tests/unit/possession/
+    ├── lock-possession.test.ts                              # 6 tests: standing structures, collector/seller enforcement, immutability
+    ├── sync-capture.test.ts                                 # 3 tests: Ed25519, SIGNED_LOCKED rejection, boundary fail-closed
+    └── possession-gate.test.ts                             # 14 tests: CBA/DP/Forest/Govt gate checks, patta claims, freeze-diff
+```
+
+---
+
+## 11. Verification & Testing
+
+- **Unit Test Suite (23 tests, 100% pass rate)**:
+  - [`tests/unit/possession/lock-possession.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/lock-possession.test.ts) — 6 tests
+  - [`tests/unit/possession/sync-capture.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/sync-capture.test.ts) — 3 tests
+  - [`tests/unit/possession/possession-gate.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/possession-gate.test.ts) — 14 tests
+  - **Overall Result**: **23/23 unit tests passing (100% pass rate)**
+- **Type Safety**: `npx tsc --noEmit` exits with **0 errors**.
+- **Migration Execution**: Run `db/migrations/M43_possession_workflow_transitions.sql` then `db/migrations/M45_possession_immutability_and_gate_remediation.sql` against PostgreSQL, then sync with `npx prisma db pull && npx prisma generate`.
+

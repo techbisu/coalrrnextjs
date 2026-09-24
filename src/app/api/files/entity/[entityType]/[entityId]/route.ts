@@ -74,8 +74,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
 
       return {
-        attachment_id: a.id,
-        file_id: f.id,
+        attachment_id: a.file_attachment_id,
+        file_id: f.file_id,
         file_name: f.original_name,
         file_size_kb: latestVersion ? Math.round(Number(latestVersion.size_bytes) / 1024) : 0,
         mime_type: latestVersion ? latestVersion.mime_type : 'application/octet-stream',
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
 
       const attachmentsToCreate = file_ids.map((fileId: string) => ({
-        id: uuidv4(),
+        file_attachment_id: uuidv4(),
         file_id: fileId,
         entity_type: entityType,
         entity_id: entityId,
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     await db.$transaction(async (tx) => {
       await tx.file_record.create({
         data: {
-          id: fileId,
+          file_id: fileId,
           original_name: file.name,
           owner_id: String(auth.user.id),
           tags: tagsString,
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
       await tx.file_version.create({
         data: {
-          id: versionId,
+          file_version_id: versionId,
           file_id: fileId,
           version_number: 1,
           storage_provider: 'LOCAL',
@@ -193,7 +193,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
       await tx.file_attachment.create({
         data: {
-          id: attachmentId,
+          file_attachment_id: attachmentId,
           file_id: fileId,
           entity_type: entityType,
           entity_id: entityId,

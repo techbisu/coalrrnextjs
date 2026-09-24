@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { PrismaClient, captcha_challenge, Prisma } from '@prisma/client';
+import { PrismaClient, captcha_challenge, Prisma } from '@/lib/generated/prisma/client';
 import { randomUUID } from 'crypto';
 import { ICaptchaRepository } from '../../domain/repositories/ICaptchaRepository';
 

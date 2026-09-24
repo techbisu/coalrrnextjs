@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 export class PrismaAdminRoleRepository implements IAdminRoleRepository {
   private mapRoleToDomain(dbRole: any): AdminRole {
     return AdminRole.reconstitute({
-      id: dbRole.id,
+      id: dbRole.role_id,
       name: dbRole.name,
       displayName: dbRole.display_name,
       description: dbRole.description,
@@ -21,7 +21,7 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
 
   private mapPermissionToDomain(dbPerm: any): AdminPermission {
     return AdminPermission.reconstitute({
-      id: dbPerm.id,
+      id: dbPerm.permission_id,
       name: dbPerm.name,
       displayName: dbPerm.display_name,
       description: dbPerm.description,
@@ -41,7 +41,7 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
   }
 
   async findRoleById(id: string): Promise<AdminRole | null> {
-    const role = await db.role.findUnique({ where: { id } })
+    const role = await db.role.findUnique({ where: { role_id: id } })
     return role ? this.mapRoleToDomain(role) : null
   }
   
@@ -51,7 +51,7 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
   }
 
   async findPermissionById(id: string): Promise<AdminPermission | null> {
-    const perm = await db.permission.findUnique({ where: { id } })
+    const perm = await db.permission.findUnique({ where: { permission_id: id } })
     return perm ? this.mapPermissionToDomain(perm) : null
   }
   
@@ -62,7 +62,7 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
   
   async updateRole(role: AdminRole): Promise<AdminRole> {
     const dbRole = await db.role.update({ 
-      where: { id: role.id }, 
+      where: { role_id: role.id }, 
       data: role.toPersistence() as any 
     })
     return this.mapRoleToDomain(dbRole)
@@ -74,18 +74,18 @@ export class PrismaAdminRoleRepository implements IAdminRoleRepository {
   }
 
   async deleteRole(id: string): Promise<void> {
-    await db.role.delete({ where: { id } })
+    await db.role.delete({ where: { role_id: id } })
   }
 
   async updatePermission(permission: AdminPermission): Promise<AdminPermission> {
     const dbPerm = await db.permission.update({ 
-      where: { id: permission.id }, 
+      where: { permission_id: permission.id }, 
       data: permission.toPersistence() as any 
     })
     return this.mapPermissionToDomain(dbPerm)
   }
 
   async deletePermission(id: string): Promise<void> {
-    await db.permission.delete({ where: { id } })
+    await db.permission.delete({ where: { permission_id: id } })
   }
 }

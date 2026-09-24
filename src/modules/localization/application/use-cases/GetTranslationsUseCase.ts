@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/lib/generated/prisma/client';
 import { localizationConfig } from '@/core/config/localization.config';
 
 export interface GetTranslationsRequest {
@@ -62,13 +62,13 @@ export class GetTranslationsUseCase {
         orderBy: { module: 'asc' },
       }),
       db.language.findMany({
-        select: { id: true, name: true },
+        select: { language_id: true, name: true },
         orderBy: { name: 'asc' },
       })
     ]);
 
     const dtos: TranslationDTO[] = translations.map(t => ({
-      id: t.id,
+      id: t.translation_id,
       module: t.module,
       key: t.key,
       value: t.value,
@@ -83,7 +83,7 @@ export class GetTranslationsUseCase {
       page,
       totalPages: Math.ceil(total / limit),
       modules: distinctModules.map(m => m.module),
-      languages: languages,
+      languages: languages.map(l => ({ id: l.language_id, name: l.name })),
     };
   }
 }

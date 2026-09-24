@@ -42,13 +42,13 @@ export const AuditLogPageClient = ({ initialData }: { initialData: any }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col text-sm">
+    <div className="bg-card border border-border dark:border-border rounded-xl shadow-sm overflow-hidden flex flex-col text-sm">
       <AuditLogFilters 
         filters={filters} 
         onFilterChange={setFilters} 
         onSearch={handleSearch} 
       />
-      <div className="p-4 bg-white dark:bg-slate-950">
+      <div className="p-4 bg-card">
         <AuditLogTable 
           data={data?.data || []} 
           loading={loading}

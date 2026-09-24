@@ -58,41 +58,47 @@ class WorkflowTargetResolverRegistry {
 
     const [milestoneRows, checklistRows, docRows, actionRows] = await Promise.all([
       milestones.length
-        ? (db as any).manual_milestone?.findMany({
-            where: { entity_id: entityId, milestone_code: { in: milestones.map((m) => m.targetCode) } },
+        ? db.manual_milestone.findMany({
+            where: { entity_id: entityId, milestone_type: { in: milestones.map((m) => m.targetCode) } },
           })
         : [],
       checklists.length
-        ? (db as any).checklist_submission?.findMany({
-            where: { checkable_id: entityId, requirement_code: { in: checklists.map((c) => c.targetCode) } },
+        ? db.checklist_submission.findMany({
+            where: {
+              checkable_id: entityId,
+              checklist_requirement_rule: { chk_code: { in: checklists.map((c) => c.targetCode) } },
+            },
+            include: { checklist_requirement_rule: true },
           })
         : [],
       docSigs.length
-        ? (db as any).document_instance?.findMany({
+        ? db.document_instance.findMany({
             where: { application_id: entityId, template_code: { in: docSigs.map((d) => d.targetCode) } },
           })
         : [],
       actions.length
-        ? (db as any).workflow_action_history?.findMany({
+        ? db.workflow_action_history.findMany({
             where: { entity_id: entityId, action: { in: actions.map((a) => a.targetCode) } },
           })
         : [],
     ]);
 
-    const completedMilestones = new Map<string, any>((milestoneRows || []).map((m: any) => [m.milestone_code, m]));
-    const checklistSubs = new Map<string, any>((checklistRows || []).map((c: any) => [c.requirement_code, c]));
-    const docMap = new Map<string, any>((docRows || []).map((d: any) => [d.template_code, d]));
-    const actionMap = new Map<string, any>((actionRows || []).map((a: any) => [a.action, a]));
+    const completedMilestones = new Map(milestoneRows.map((m) => [m.milestone_type, m] as const));
+    const checklistSubs = new Map(checklistRows.map((c) => [c.checklist_requirement_rule.chk_code, c] as const));
+    const docMap = new Map(docRows.map((d) => [d.template_code, d] as const));
+    const actionMap = new Map(actionRows.map((a) => [a.action, a] as const));
 
     for (const t of targets) {
       const key = `${t.targetType}:${t.targetCode}`;
       if (t.targetType === 'MILESTONE') {
         const m = completedMilestones.get(t.targetCode);
+        // manual_milestone has no status column — a recorded milestone row IS the fulfillment
+        // (outcome vocabulary is free-form; same presence-based convention as WORKFLOW_ACTION below).
         resultMap.set(key, {
           targetType: t.targetType,
           targetCode: t.targetCode,
-          isFulfilled: m?.status === 'COMPLETED',
-          label: m?.title || t.targetCode,
+          isFulfilled: !!m,
+          label: t.targetCode.replace(/_/g, ' '),
         });
       } else if (t.targetType === 'CHECKLIST') {
         const c = checklistSubs.get(t.targetCode);
@@ -100,7 +106,7 @@ class WorkflowTargetResolverRegistry {
           targetType: t.targetType,
           targetCode: t.targetCode,
           isFulfilled: ['COMPLETED', 'SUBMITTED', 'APPROVED'].includes(c?.status || ''),
-          label: c?.requirement_title || t.targetCode,
+          label: c?.checklist_requirement_rule.title || t.targetCode,
         });
       } else if (t.targetType === 'DOCUMENT_SIGNATURE') {
         const d = docMap.get(t.targetCode);

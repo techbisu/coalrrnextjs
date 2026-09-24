@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { assignUserScopeUseCase, listUserScopeHistoryUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
-import { ScopeLevel } from '@prisma/client';
+import { ScopeLevel } from '@/lib/generated/prisma/client';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {

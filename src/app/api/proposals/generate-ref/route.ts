@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateProposalRefNo } from '@/shared/utils/proposal-ref-generator'
 import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeApi('proposal.create')
+  if (auth.error) return auth.error
+
   try {
     const { project_id, acq_mode_id, is_draft } = await req.json()
 

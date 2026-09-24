@@ -78,6 +78,7 @@ function evaluateConditionNode(node: any, context: Record<string, any>): boolean
       case 'neq':
         return actualValue != expectedValue && String(actualValue) !== String(expectedValue);
       case 'in':
+        if (actualValue === undefined || actualValue === null) return false;
         return Array.isArray(expectedValue) && expectedValue.some(v => v == actualValue || String(v) === String(actualValue));
       case 'notin':
         return Array.isArray(expectedValue) && !expectedValue.some(v => v == actualValue || String(v) === String(actualValue));
@@ -101,20 +102,28 @@ function evaluateConditionNode(node: any, context: Record<string, any>): boolean
 /**
  * Helper: Extract target stage code from show_if rule if specified
  */
-function extractTargetStageCode(node: any): string | null {
+function extractTargetStageCode(node: any, currentStateCode: string): string | null {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node.and)) {
     for (const child of node.and) {
-      const res = extractTargetStageCode(child);
+      const res = extractTargetStageCode(child, currentStateCode);
       if (res) return res;
     }
   }
   if (node.field === 'current_stage_cd' || node.field === 'stage_code' || node.field === 'stage' || node.field === 'current_state') {
-    return Array.isArray(node.value) ? String(node.value[0]) : String(node.value);
+    if (Array.isArray(node.value)) {
+      if (node.value.includes(currentStateCode)) return currentStateCode;
+      return String(node.value[0]);
+    }
+    return String(node.value);
   }
   if (node.current_stage_cd || node.stage_code || node.stage || node.current_state) {
     const val = node.current_stage_cd || node.stage_code || node.stage || node.current_state;
-    return Array.isArray(val) ? String(val[0]) : String(val);
+    if (Array.isArray(val)) {
+      if (val.includes(currentStateCode)) return currentStateCode;
+      return String(val[0]);
+    }
+    return String(val);
   }
   return null;
 }
@@ -143,17 +152,34 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       context.currentStateCode = currentStateCode;
       context.workflowState = currentStateCode;
 
-      // 2. Fetch workflow states for stage ordering & visibility
-      const workflowCode = entityStatus?.workflowCode || req.moduleCode;
+      // 2. Fetch process step groups (phases) for stage ordering & visibility
       let dbStates: any[] = [];
       try {
-        if (this.workflowStateRepo) {
-          dbStates = await this.workflowStateRepo.findActiveByWorkflowCode(workflowCode);
+        const { ConfigCacheService } = await import('@/core/config/cache/ConfigCacheService');
+        const states = await ConfigCacheService.getWorkflowStates(req.moduleCode);
+        dbStates = states.map((s: any) => ({
+          state_code: s.state_code,
+          label: s.label,
+          step_order: s.step_order
+        }));
+
+                // Filter states by acquisition mode to avoid mixing CBA/DP/RFCTLARR stages
+        const acqModeId = Number(context.acq_mode_id || context.acqModeId || 0);
+        if (acqModeId === 1 || currentStateCode.startsWith('CBA_')) {
+          // CBA mode: show CBA_* and Section* stages (shared across all modes)
+          dbStates = dbStates.filter(s => s.state_code.startsWith('CBA_') || s.state_code.startsWith('Section'));
+        } else if (acqModeId === 6 || currentStateCode.startsWith('DP_')) {
+          // DP mode: show only DP_* stages
+          dbStates = dbStates.filter(s => s.state_code.startsWith('DP_'));
+        } else if (acqModeId === 2 || currentStateCode.startsWith('RFCTLARR_')) {
+          // RFCTLARR mode: show only RFCTLARR_* stages
+          dbStates = dbStates.filter(s => s.state_code.startsWith('RFCTLARR_'));
         } else {
-          const { PrismaWorkflowStateRepository } = await import('@/infrastructure/persistence/repositories/PrismaWorkflowStateRepository');
-          dbStates = await new PrismaWorkflowStateRepository().findActiveByWorkflowCode(workflowCode);
+          // Fallback: exclude all mode-specific stages
+          dbStates = dbStates.filter(s => !s.state_code.startsWith('CBA_') && !s.state_code.startsWith('DP_') && !s.state_code.startsWith('RFCTLARR_'));
         }
-      } catch {
+      } catch (e) {
+        console.error('[GetChecklistStatusUseCase] Failed to fetch process step groups:', e);
         dbStates = [];
       }
 
@@ -180,7 +206,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       // 3. Fetch active rules & submissions
       const rules = await this.repo.findRulesByModule(req.moduleCode);
       const submissions = await this.repo.findSubmissions(req.checkableType, req.checkableId);
-      const submissionsByReqId = new Map(submissions.map(s => [s.requirement_id, s]));
+      const submissionsByReqId = new Map(submissions.map(s => [(s as any).chk_id || (s as any).requirement_id, s]));
 
       const items: any[] = [];
       let isComplete = true;
@@ -192,7 +218,7 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
 
         if (rule.show_if) {
           shouldShow = evaluateConditionNode(rule.show_if, context);
-          ruleTargetStageCode = extractTargetStageCode(rule.show_if);
+          ruleTargetStageCode = extractTargetStageCode(rule.show_if, currentStateCode);
         }
 
         // Hide future stage items completely if workflow states exist
@@ -278,7 +304,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             generatedDocInfo = docResult.generatedDocInfo;
           }
 
-          if (vRule.is_required && !vIsSatisfied) {
+          // checklist_requirement_rule uses is_mandatory (schema.prisma); some rules may carry is_required
+          if ((vRule.is_required || vRule.is_mandatory) && !vIsSatisfied) {
             isComplete = false;
           }
 
@@ -293,11 +320,11 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             return 'SATISFIED';
           })();
 
-          const itemDTO = {
-            ruleId: (vRule as any).chk_id || vRule.id,
-            chkCode: vRule.chk_code,
-            label: (vRule.label || vRule.chk_name) + suffix,
-            description: vRule.description || '',
+            const itemDTO = {
+              ruleId: (vRule as any).chk_id || vRule.id,
+              chkCode: vRule.chk_code,
+              label: (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix,
+              description: vRule.description || '',
             type: vRule.requirement_type || rule.input_schema?.type || 'user_input',
             inputSchema: vRule.input_schema,
             isMandatory: vRule.is_required || vRule.is_mandatory,

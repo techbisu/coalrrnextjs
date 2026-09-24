@@ -16,7 +16,7 @@ export class UpdateTranslationUseCase {
   async execute(request: UpdateTranslationRequest): Promise<UpdateTranslationResponse> {
     try {
       const existing = await db.translation.findUnique({
-        where: { id: request.id },
+        where: { translation_id: request.id },
         include: { language: true }
       });
 
@@ -25,7 +25,7 @@ export class UpdateTranslationUseCase {
       }
 
       await db.translation.update({
-        where: { id: request.id },
+        where: { translation_id: request.id },
         data: {
           value: request.value,
           updt_ts: new Date(),

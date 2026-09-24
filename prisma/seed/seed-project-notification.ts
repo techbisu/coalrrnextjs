@@ -1,6 +1,6 @@
-import { PrismaClient } from '@prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
 import crypto from 'crypto'
-const db = new PrismaClient()
+const db = createRawPrismaClient()
 
 async function main() {
   console.log('Seeding PROJECT_CREATED notification rule...')

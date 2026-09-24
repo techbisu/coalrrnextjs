@@ -45,28 +45,28 @@ export function StageTabs({
               }`}
             >
               {isCompleted && (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
               )}
               {isCurrent && (
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-warning-soft0 animate-pulse shrink-0" />
               )}
 
               <span>{stage.label}</span>
 
               {isCompleted && (
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] py-0 px-1.5 font-medium">
+                <Badge variant="outline" className="bg-success-soft text-success-soft-foreground border-success text-xs py-0 px-1.5 font-medium">
                   ✓ Completed
                 </Badge>
               )}
 
               {isCurrent && (
-                <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] py-0 px-1.5 font-medium">
+                <Badge className="bg-warning-soft text-warning-soft-foreground border-warning text-xs py-0 px-1.5 font-medium">
                   ● Current
                 </Badge>
               )}
 
               {stage.items && (
-                <span className="text-[10px] text-muted-foreground font-normal">
+                <span className="text-xs text-muted-foreground font-normal">
                   ({stage.items.length})
                 </span>
               )}

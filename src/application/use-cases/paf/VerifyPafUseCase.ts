@@ -1,0 +1,68 @@
+/**
+ * VerifyPafUseCase
+ *
+ * Requires pan_verified=true (officer has physically checked PAN card).
+ * Guards: no FLAGGED assets without justification.
+ * Transitions FIELDSURVEY → VERIFICATION.
+ */
+import type { IUseCase } from '@/core/interfaces/UseCase.interface'
+import { Ok, Fail, type Result } from '@/core/result/Result'
+import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
+import { VerifyPafSchema } from '@/shared/schemas/paf.schema'
+import { PafFamily } from '@/domain/entities/paf/PafFamily'
+import { pafWorkflowService } from '@/modules/paf/services/PafWorkflowService'
+
+export interface VerifyPafRequest {
+  paf_id: string
+  actor_user_id: string
+  pan_verified: boolean
+  comments?: string
+}
+
+export class VerifyPafUseCase implements IUseCase<VerifyPafRequest, { new_state: string }> {
+  constructor(private readonly repo: IPafFamilyRepository) {}
+
+  async execute(request: VerifyPafRequest): Promise<Result<{ new_state: string }>> {
+    const parsed = VerifyPafSchema.safeParse({ pan_verified: request.pan_verified, comments: request.comments })
+    if (!parsed.success) {
+      return Fail(parsed.error.issues[0]?.message ?? 'validation.invalid_input')
+    }
+
+    const detail = await this.repo.findById(request.paf_id)
+    if (!detail) return Fail('paf.not_found')
+
+    // Check no FLAGGED assets without justification
+    const unflaggedWithoutJustification = detail.assets.filter(
+      (a) => a.freeze_status === 'FLAGGED' && !((a as any).justification),
+    )
+    if (unflaggedWithoutJustification.length > 0) {
+      return Fail('paf.flagged_assets_require_justification')
+    }
+
+    // Mark PAN verified first
+    const ts = BigInt(Date.now())
+    const markResult = await this.repo.markPanVerified(request.paf_id, request.actor_user_id, ts)
+    if (markResult.isFailure) return Fail(markResult.error)
+
+    // Reconstitute with updated state
+    const family = PafFamily.reconstitute({
+      ...detail,
+      pan_verified: true,
+      pan_verified_by: request.actor_user_id,
+      pan_verified_ts: ts,
+      
+      
+    })
+
+    const verifyResult = family.verify(request.actor_user_id)
+    if (verifyResult.isFailure) return Fail(verifyResult.error)
+
+    const updateResult = await this.repo.updateCensusState(request.paf_id, 'VERIFICATION', request.actor_user_id)
+    if (updateResult.isFailure) return Fail(updateResult.error)
+
+    await pafWorkflowService.verifyPaf(request.paf_id, request.actor_user_id)
+    await pafWorkflowService.onPhaseTransitioned(request.paf_id)
+
+    return Ok({ new_state: 'VERIFICATION' })
+  }
+}

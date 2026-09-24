@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { IMineRepository } from '@/infrastructure/persistence/repositories/PrismaMineRepository';
-import { mine } from '@prisma/client';
+import { mine } from '@/lib/generated/prisma/client';
 
 export class GetAdjacentMinesUseCase implements IUseCase<string, mine[]> {
   constructor(private mineRepository: IMineRepository) {}

@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params
     const permission = await db.permission.findUnique({
-      where: { id },
+      where: { permission_id: id },
     })
     if (!permission) return notFound('permission not found')
     return ok(permission)

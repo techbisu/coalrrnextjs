@@ -16,22 +16,24 @@
 
 ### Color Palette
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#0F172A` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#1E293B` | `--color-secondary` |
-| Accent/CTA | `#22C55E` | `--color-accent` |
-| Background | `#020617` | `--color-background` |
-| Foreground | `#F8FAFC` | `--color-foreground` |
-| Muted | `#1A1E2F` | `--color-muted` |
-| Border | `#334155` | `--color-border` |
-| Destructive | `#EF4444` | `--color-destructive` |
-| Ring | `#0F172A` | `--color-ring` |
+> **SUPERSEDED 2026-09:** the app now uses the semantic token system in
+> `src/app/globals.css` — see `docs/ui-design-system.md` (authoritative).
+> Single interactive accent = COALRR amber (`brand`); status = success/warning/destructive/info tokens.
+> Raw Tailwind palette classes are banned.
 
-**Color Notes:** Dark bg + green positive indicators
+| Role | Token | Notes |
+|------|-------|-------|
+| Primary/CTA | `brand` (amber-600/400) | Buttons, active nav, links. `--primary` is aliased to the same amber (badges/checkbox/switch/progress/tabs inherit it) |
+| Success | `success` (emerald) | Healthy states only |
+| Warning | `warning` (amber) | Caution states |
+| Destructive | `destructive` | Errors |
+| Info | `info` (sky) | Neutral info |
+| Background/Foreground | `background` / `foreground` | shadcn neutrals (oklch) |
+| Muted/Border | `muted` / `border` | shadcn neutrals |
 
 ### Typography
+
+> **Superseded:** the app ships Geist Sans/Mono via `next/font` — see `docs/ui-design-system.md`.
 
 - **Heading Font:** Fira Code
 - **Body Font:** Fira Sans

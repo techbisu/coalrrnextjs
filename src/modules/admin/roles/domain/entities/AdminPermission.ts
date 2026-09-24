@@ -93,7 +93,7 @@ export class AdminPermission extends AggregateRoot<string> {
 
   toPersistence() {
     return {
-      id: this.id,
+      permission_id: this.id,
       name: this._name,
       display_name: this._displayName,
       description: this._description,

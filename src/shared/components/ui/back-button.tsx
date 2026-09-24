@@ -8,9 +8,10 @@ import { cn } from '@/lib/utils';
 
 interface BackButtonProps extends React.ComponentPropsWithoutRef<typeof Button> {
   iconOnly?: boolean;
+  label?: React.ReactNode;
 }
 
-export function BackButton({ className, iconOnly = false, ...props }: BackButtonProps) {
+export function BackButton({ className, iconOnly = false, label, children, ...props }: BackButtonProps) {
   const router = useRouter();
 
   if (iconOnly) {
@@ -43,7 +44,7 @@ export function BackButton({ className, iconOnly = false, ...props }: BackButton
       {...props}
     >
       <ArrowLeft className="h-4 w-4" />
-      Back
+      {children ?? label ?? "Back"}
     </Button>
   );
 }

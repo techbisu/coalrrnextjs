@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { WorkflowTimelineFeed } from '@/shared/components/coalrr/WorkflowTimelineFeed';
-import { WorkflowActionBar } from '@/shared/components/coalrr/workflow/WorkflowActionBar';
+import { ProcessActionCenter } from '@/shared/components/coalrr/ProcessActionCenter';
 import { WorkflowActionCommandCenter } from '@/shared/components/coalrr/workflow/WorkflowActionCommandCenter';
 import { LimitCheckPanel } from '@/shared/components/coalrr';
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
@@ -42,13 +42,30 @@ export function ProposalWorkflowSidebarSection({
 
   return (
     <div className="space-y-6">
-      {/* 1. Workflow Action Bar for Authorized Transitions */}
-      {snapshot?.availableTransitions && (
-        <WorkflowActionBar
-          availableTransitions={snapshot.availableTransitions}
-          onSelectTransition={(t) => {
-            setSelectedTransition(t);
-            setIsDialogOpen(true);
+      {snapshot && (
+        <ProcessActionCenter
+          entityId={proposalId}
+          entityCode={MODULE_CODES.LAND_SCHEDULE}
+          entityTypeLabel="Land Schedule"
+          currentStage={snapshot.currentState.label}
+          userRole={actorRole}
+          checklistSummary={{
+            total: 0,
+            completed: 0,
+            isComplete: true,
+          }}
+          availableTransitions={snapshot.availableTransitions.map(t => ({
+            name: t.name,
+            label: t.label,
+            role: t.requiredRole,
+            guardFailed: !t.isAllowed ? { reason: t.disabledReason || 'Blocked by prerequisite' } : null
+          }))}
+          onAction={(t) => {
+            const transition = snapshot.availableTransitions.find(x => x.name === t);
+            if (transition) {
+              setSelectedTransition(transition);
+              setIsDialogOpen(true);
+            }
           }}
         />
       )}
@@ -73,6 +90,9 @@ export function ProposalWorkflowSidebarSection({
         onOpenChange={setIsDialogOpen}
         proposalId={proposalId}
         transition={selectedTransition as any}
+        suggestedRecipient={snapshot?.nextSuggestedRecipient}
+        fromUser={snapshot?.fromUser}
+        waitingTasks={snapshot?.currentAssignment?.pendingActions as any}
       />
 
       {/* 4. Project Baseline Limits Gauge */}

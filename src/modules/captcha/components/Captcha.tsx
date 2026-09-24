@@ -106,7 +106,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
 
   if (state === 'success') {
     return (
-      <div className={cn("flex items-center gap-2 text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 p-2.5 rounded-md border border-emerald-200 dark:border-emerald-900/50", className)}>
+      <div className={cn("flex items-center gap-2 text-success bg-success-soft dark:bg-success-soft dark:text-success p-2.5 rounded-md border border-success dark:border-success/50", className)}>
         <CheckCircle className="w-4 h-4 shrink-0" />
         <span className="font-medium text-[13px]">Security Check Passed</span>
       </div>
@@ -149,7 +149,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
 
       <div className="flex items-center gap-2">
         <div 
-          className="relative flex-1 rounded-md py-1.5 px-3 border border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30 text-center font-mono text-base font-bold tracking-[0.15em] select-none text-amber-950 dark:text-amber-400 shadow-inner overflow-hidden"
+          className="relative flex-1 rounded-md py-1.5 px-3 border border-warning bg-warning-soft dark:border-warning/50 dark:bg-warning-soft/30 text-center font-mono text-base font-bold tracking-[0.15em] select-none text-warning-foreground dark:text-warning shadow-inner overflow-hidden"
         >
           {/* Subtle noise/dot texture overlay */}
           <div 

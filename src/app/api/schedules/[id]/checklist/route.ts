@@ -4,13 +4,16 @@ import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { UpdateChecklistItemUseCase } from '@/application/use-cases/proposal'
-import { PrismaProposalRepository } from '@/infrastructure/persistence/repositories'
+import { updateChecklistItemUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
+    const auth = await authorizeApi(['acquisition.view', 'proposal.view'])
+    if (auth.error) return auth.error
+
     const { id } = await ctx.params
     const mandatoryRules = await db.checklist_requirement_rule.findMany({
       where: { module_code: { in: [MODULE_CODES.LAND_SCHEDULE] }, is_mandatory: true, is_active: true }
@@ -23,7 +26,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
     })
 
-    const completedReqIds = new Set(submissions.map(s => s.requirement_id))
+    const completedReqIds = new Set(submissions.map(s => (s as any).chk_id || (s as any).requirement_id))
     const missingRules = mandatoryRules.filter(r => !completedReqIds.has((r as any).chk_id || (r as any).id))
     const isComplete = missingRules.length === 0
 
@@ -50,10 +53,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{ itemKey: string; status: 'pending' | 'in_progress' | 'complete' | 'not_applicable' }>(req)
     if (!body?.itemKey || !body.status) return badRequest('itemKey and status required')
 
-    const proposalRepo = new PrismaProposalRepository()
-    const useCase = new UpdateChecklistItemUseCase(proposalRepo)
-
-    const result = await useCase.execute({
+    const result = await updateChecklistItemUseCase.execute({
       proposalId: id,
       itemKey: body.itemKey,
       status: body.status,

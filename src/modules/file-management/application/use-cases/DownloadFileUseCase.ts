@@ -77,7 +77,7 @@ export class DownloadFileUseCase implements IUseCase<DownloadFileRequest, Downlo
           OR: [
             { generated_docx_id: file.id },
             { generated_pdf_id: file.id },
-            { id: file.entityId }
+            { document_instance_id: file.entityId }
           ]
         }
       })
@@ -85,7 +85,7 @@ export class DownloadFileUseCase implements IUseCase<DownloadFileRequest, Downlo
       if (!instance) return null
 
       const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-      const genResult = await generateDocumentUseCase.execute({ instanceId: instance.id })
+      const genResult = await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id })
 
       if (genResult.isSuccess) {
         const freshFile = await this.repo.findById(file.id)

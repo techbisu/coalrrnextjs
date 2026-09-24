@@ -1,51 +1,110 @@
 import { IUseCase } from '../../../core/interfaces/UseCase.interface';
 import { Ok, Fail, Result } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollLineData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+import { AddRnrLineSchema, AddRnrLineInput } from '@/shared/schemas/rnr-payroll.schema';
+import Decimal from 'decimal.js';
 
-export interface AddRnrPayrollLineDto {
-  payroll_id: string;
-  beneficiary_name?: string;
-  entitlement_type?: string;
-  valuation_amount?: string;
-  pwd_rate_reference?: string;
-}
+Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
 
-const VALID_TYPES = ['homestead', 'shifting_allowance', 'cattle_shed', 'subsistence_grant'];
+export type AddRnrPayrollLineDto = AddRnrLineInput;
 
 export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, RnrPayrollLineData> {
   constructor(private rnrPayrollRepo: IRnrPayrollRepository) {}
 
   async execute(request: AddRnrPayrollLineDto): Promise<Result<RnrPayrollLineData>> {
-    if (!request.beneficiary_name || !request.entitlement_type || !request.valuation_amount) {
-      return Fail('beneficiary_name, entitlement_type, and valuation_amount are required');
+    const parsed = AddRnrLineSchema.safeParse(request);
+    if (!parsed.success) {
+      return Fail(`Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`);
     }
-    
-    if (!VALID_TYPES.includes(request.entitlement_type)) {
-      return Fail(`Invalid entitlement_type. Must be one of: ${VALID_TYPES.join(', ')}`);
-    }
+    const input = parsed.data;
 
-    const payroll = await this.rnrPayrollRepo.findById(request.payroll_id);
+    const payroll = await this.rnrPayrollRepo.findById(input.payroll_id);
     if (!payroll) {
       return Fail('R&R payroll not found');
     }
 
-    const formula_snapshot = JSON.stringify({
-      calculator: `Rnr${request.entitlement_type.charAt(0).toUpperCase()}${request.entitlement_type.slice(1).replace(/_./g, (x) => x[1].toUpperCase())}`,
-      rate: request.valuation_amount,
-      unit: 'per_unit',
-      qty: '1',
-    });
+    if (payroll.state !== 'Drafting') {
+      return Fail(`Cannot add line to payroll in state: ${payroll.state}`);
+    }
+
+    // Design Invariant: Vulnerability lines are exclusively system-generated from PAF census flags.
+    if (input.line_kind === 'VULNERABLE') {
+      return Fail('Policy Violation: VULNERABLE lines are strictly system-generated from census flags and cannot be manually created.');
+    }
+
+    // Invariant check: one asset, one payment, ever
+    if (input.paf_asset_id) {
+      const existingLine = await this.rnrPayrollRepo.findLineByAssetId(input.paf_asset_id);
+      if (existingLine) {
+        return Fail(`Anti-Double-Award Violation: Asset ${input.paf_asset_id} is already awarded in payroll line ${existingLine.id}`);
+      }
+    }
+
+    const payeeName = input.payee_name || input.beneficiary_name || 'N/A';
+    const pafId = input.paf_id || 'PAF_UNLINKED';
+
+    // Statutory calculation using Decimal.js (never native JS floating point)
+    let amount: string;
+    let rateSnapshot: any = null;
+
+    if (input.expert_amount != null) {
+      const expertDec = new Decimal(String(input.expert_amount));
+      amount = expertDec.toFixed(2);
+      rateSnapshot = {
+        valuation_type: 'EXPERT_CERTIFICATE',
+        cert_amount: amount,
+        note: 'Amount from expert certificate — not rate book',
+      };
+    } else if (input.rate_per_unit != null) {
+      const qtyDec = new Decimal(String(input.quantity ?? 1));
+      const rateDec = new Decimal(String(input.rate_per_unit));
+      const amountDec = qtyDec.times(rateDec);
+      amount = amountDec.toFixed(2);
+      rateSnapshot = {
+        valuation_type: 'SOR_RATE_BOOK',
+        rate_code: input.sor_rate_code ?? null,
+        rate_per_unit: rateDec.toFixed(2),
+        quantity: qtyDec.toFixed(2),
+        resolved_at: new Date().toISOString(),
+      };
+    } else if (input.valuation_amount != null) {
+      amount = new Decimal(String(input.valuation_amount)).toFixed(2);
+      rateSnapshot = {
+        valuation_type: 'VALUATION_AMOUNT',
+        amount,
+      };
+    } else {
+      amount = '0.00';
+    }
+
+    const entitlementType = input.entitlement_type || input.sor_rate_code || input.line_kind || 'ASSET';
 
     const line = await this.rnrPayrollRepo.addLine({
-      payroll_id: request.payroll_id,
-      beneficiary_name: request.beneficiary_name,
-      entitlement_type: request.entitlement_type,
-      valuation_amount: request.valuation_amount,
-      pwd_rate_reference: request.pwd_rate_reference ?? null,
-      formula_snapshot,
+      payroll_id: input.payroll_id,
+      line_kind: input.line_kind || 'ASSET',
+      paf_id: pafId,
+      paf_asset_id: input.paf_asset_id ?? null,
+      payee_name: payeeName,
+      beneficiary_name: payeeName,
+      payee_pan_hash: input.payee_pan_hash ?? null,
+      payee_pan_last4: input.payee_pan_last4 ?? null,
+      payee_type: 'INDIVIDUAL',
+      asset_description: entitlementType,
+      entitlement_type: entitlementType,
+      quantity: input.quantity != null ? String(input.quantity) : '1',
+      unit: input.unit ?? 'unit',
+      sor_rate_code: input.sor_rate_code ?? null,
+      rate_per_unit: input.rate_per_unit != null ? String(input.rate_per_unit) : null,
+      amount,
+      valuation_amount: amount,
+      pwd_rate_reference: input.pwd_rate_reference ?? input.sor_rate_code ?? null,
+      formula_snapshot: JSON.stringify(rateSnapshot ?? {}),
+      rate_snapshot: rateSnapshot,
+      valuation_cert_file_ids: input.valuation_cert_file_ids ?? [],
+      vulnerability_flag: input.vulnerability_flag ?? null,
     });
 
-    await this.rnrPayrollRepo.recomputeTotal(request.payroll_id);
+    await this.rnrPayrollRepo.recomputeTotal(input.payroll_id);
 
     return Ok(line);
   }

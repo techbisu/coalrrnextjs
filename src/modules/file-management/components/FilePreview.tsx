@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, FileText, Download } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import mammoth from 'mammoth';
+import DOMPurify from 'isomorphic-dompurify';
+
 
 interface FilePreviewProps {
   file_id: string;
@@ -79,7 +81,7 @@ export function FilePreview({ file_id, mime_type, original_name, className = '' 
   };
 
   return (
-    <div className={`relative w-full h-full rounded-lg overflow-hidden flex flex-col bg-slate-100 ${className}`}>
+    <div className={`relative w-full h-full rounded-lg overflow-hidden flex flex-col bg-muted ${className}`}>
       {loading && mime_type !== 'application/pdf' && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-10">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -163,7 +165,7 @@ function DocxPreviewContent({ downloadUrl, setLoading }: { downloadUrl: string; 
 
   if (useIframe) {
     return (
-      <div className="w-full h-full p-2 md:p-4 bg-slate-100 flex flex-col items-center overflow-hidden">
+      <div className="w-full h-full p-2 md:p-4 bg-muted flex flex-col items-center overflow-hidden">
         <iframe
           src={`${downloadUrl}?preview=true&format=pdf#toolbar=0&navpanes=0&scrollbar=0`}
           className="w-full max-w-5xl bg-white shadow-xl rounded-sm border border-slate-200 flex-1 mb-8"
@@ -176,17 +178,26 @@ function DocxPreviewContent({ downloadUrl, setLoading }: { downloadUrl: string; 
   if (docxError) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center bg-white rounded shadow border max-w-md my-auto mx-auto">
-        <p className="text-sm text-rose-500 font-semibold mb-2">Preview Error</p>
-        <p className="text-xs text-slate-600">{docxError}</p>
+        <p className="text-sm text-destructive font-semibold mb-2">Preview Error</p>
+        <p className="text-xs text-muted-foreground">{docxError}</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-full p-4 md:p-8 bg-slate-100 overflow-y-auto flex justify-center">
+    <div className="w-full h-full p-4 md:p-8 bg-muted overflow-y-auto flex justify-center">
       <div
-        className="w-full max-w-4xl bg-white p-8 md:p-12 shadow-lg border border-slate-200 text-slate-900 rounded-sm prose prose-slate max-w-none text-sm leading-relaxed"
-        dangerouslySetInnerHTML={{ __html: htmlContent || '<p className="text-slate-400 italic">Rendering document preview…</p>' }}
+        className="w-full max-w-4xl bg-white p-8 md:p-12 shadow-lg border border-border text-foreground rounded-sm prose prose-slate max-w-none text-sm leading-relaxed"
+        dangerouslySetInnerHTML={{
+          __html: DOMPurify.sanitize(
+            htmlContent || '<p class="text-muted-foreground italic">Rendering document preview…</p>',
+            {
+              USE_PROFILES: { html: true },
+              FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'form'],
+              FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'style'],
+            },
+          ),
+        }}
       />
     </div>
   );

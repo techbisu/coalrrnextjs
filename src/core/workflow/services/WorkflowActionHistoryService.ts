@@ -58,7 +58,7 @@ export class WorkflowActionHistoryService {
 
     // If a document was uploaded, register attachment link in File Manager's file_attachment table
     if (input.documentId) {
-      await (db as any).file_attachment.upsert({
+      await db.file_attachment.upsert({
         where: {
           file_id_entity_type_entity_id: {
             file_id: input.documentId,
@@ -67,7 +67,7 @@ export class WorkflowActionHistoryService {
           }
         },
         create: {
-          id: `att_${history.wah_id}`,
+          file_attachment_id: `att_${history.wah_id}`,
           file_id: input.documentId,
           entity_type: 'workflow_action_history',
           entity_id: history.wah_id,
@@ -93,7 +93,7 @@ export class WorkflowActionHistoryService {
     const canonicalCode = normalizeModuleCode(rawModuleCode)
     const entityType = getEntityTypeForModule(canonicalCode)
 
-    const historyRecords = await (db as any).workflow_action_history.findMany({
+    const historyRecords = await db.workflow_action_history.findMany({
       where: {
         OR: [
           { entity_type: entityType, entity_id: entityId },
@@ -103,21 +103,21 @@ export class WorkflowActionHistoryService {
       orderBy: { entry_ts: 'desc' },
       include: {
         user: {
-          select: { id: true, name: true, designation: true, mobile: true, email: true }
+          select: { user_id: true, name: true, designation: true, mobile: true, email: true }
         }
       }
     })
 
     // Hydrate justification file attachments from public.file_attachment
     const wahIds = historyRecords.map((h: any) => h.wah_id)
-    const attachments = await (db as any).file_attachment.findMany({
+    const attachments = await db.file_attachment.findMany({
       where: {
         entity_type: 'workflow_action_history',
         entity_id: { in: wahIds }
       },
       include: {
         file_record: {
-          select: { id: true, original_name: true }
+          select: { file_id: true, original_name: true }
         }
       }
     })

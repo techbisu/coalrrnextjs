@@ -1,6 +1,7 @@
 import { authService } from '@/infrastructure/di/Container'
 import { getCurrentUser } from '@/lib/auth'
 import { unauthorized, forbidden } from '@/app/api/_lib'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 /**
  * Route protection middleware for API route handlers and Server Actions.

@@ -4,6 +4,7 @@ import { MASTER_REGISTRY, toClientConfig } from '@/core/config/master.config'
 import { MasterDataView } from './MasterDataView'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { redirect } from 'next/navigation'
+import { getTranslations } from 'next-intl/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,11 +12,11 @@ export default async function MasterDataPage({ params }: { params: Promise<{ tab
   const auth = await authorizeApi('project.view') // placeholder permission
   if (auth.error) redirect('/')
 
+  const t = await getTranslations('admin')
+
   const resolvedParams = await params
   const tableName = resolvedParams.table
   const config = MASTER_REGISTRY[tableName]
-  console.log('DEBUG: tableName received:', tableName)
-  console.log('DEBUG: config found:', !!config)
 
   if (!config) {
     notFound()
@@ -23,7 +24,7 @@ export default async function MasterDataPage({ params }: { params: Promise<{ tab
 
   const result = await getMasterDataUseCase.execute(config.modelName)
   if (!result.isSuccess) {
-    return <div className="p-8 text-red-500">Failed to load {config.title}: {result.error}</div>
+    return <div className="p-8 text-destructive">{t('errors.load_master_table')} {config.title}: {result.error}</div>
   }
 
   return <MasterDataView config={toClientConfig(config)} initialData={result.value!} />

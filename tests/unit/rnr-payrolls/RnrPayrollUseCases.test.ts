@@ -1,0 +1,300 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { CreateRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/CreateRnrPayrollUseCase';
+import { AddRnrPayrollLineUseCase } from '@/application/use-cases/rnr-payrolls/AddRnrPayrollLineUseCase';
+import { GenerateVulnerabilityLinesUseCase } from '@/application/use-cases/rnr-payrolls/GenerateVulnerabilityLinesUseCase';
+import { PublishRnrAwardUseCase } from '@/application/use-cases/rnr-payrolls/PublishRnrAwardUseCase';
+import { UpdateRnrPayrollStateUseCase } from '@/application/use-cases/rnr-payrolls/UpdateRnrPayrollStateUseCase';
+import { GetEligibleRnrFamiliesUseCase } from '@/application/use-cases/rnr-payrolls/GetEligibleRnrFamiliesUseCase';
+import { IRnrPayrollRepository, RnrPayrollData, RnrPayrollLineData } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+
+// Mock Audit service
+vi.mock('@/core/audit/services/AuditService', () => ({
+  Audit: {
+    logCustomAction: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+class MockRnrPayrollRepository implements IRnrPayrollRepository {
+  payrolls: Map<string, RnrPayrollData> = new Map();
+  lines: Map<string, RnrPayrollLineData> = new Map();
+
+  findAll = vi.fn().mockImplementation(async () => Array.from(this.payrolls.values()));
+  findById = vi.fn().mockImplementation(async (id: string) => this.payrolls.get(id) || null);
+  count = vi.fn().mockImplementation(async () => this.payrolls.size);
+  findBuilderData = vi.fn().mockImplementation(async (_proposalId: string) => [
+    {
+      paf_id: 'PAF001',
+      family_head_name: 'Test Head',
+      pan_last4: '1234',
+      category: 'LAND_LOSER',
+      asset_count: 2,
+      estimated_value: '50000.00',
+      flagged_count: 0,
+      already_in_payroll: false,
+    },
+  ]);
+  create = vi.fn().mockImplementation(async (data) => {
+    const id = `payroll-${Date.now()}`;
+    const p: RnrPayrollData = {
+      id,
+      project_id: data.project_id,
+      payroll_code: data.payroll_code || 'RNR-2026-0001',
+      proposal_id: data.proposal_id ?? null,
+      is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
+      acq_mode_id: data.acq_mode_id ?? null,
+      meta: data.meta ?? null,
+      state: 'Drafting',
+      total_award: '0.00',
+      total_value: '0.00',
+      family_count: 0,
+      lineCount: 0,
+      entry_ts: new Date().toISOString(),
+      updt_ts: new Date().toISOString(),
+      lines: [],
+    };
+    this.payrolls.set(id, p);
+    return p;
+  });
+  addLine = vi.fn().mockImplementation(async (data) => {
+    const id = `line-${Date.now()}-${Math.random()}`;
+    const l: RnrPayrollLineData = {
+      ...data,
+      id,
+      entry_ts: new Date().toISOString(),
+    };
+    this.lines.set(id, l);
+    const p = this.payrolls.get(data.payroll_id);
+    if (p) {
+      p.lines = p.lines || [];
+      p.lines.push(l);
+    }
+    return l;
+  });
+  findLineById = vi.fn().mockImplementation(async (lineId: string) => this.lines.get(lineId) || null);
+  findLineByAssetId = vi.fn().mockImplementation(async (assetId: string) => {
+    for (const l of this.lines.values()) {
+      if (l.paf_asset_id === assetId) return l;
+    }
+    return null;
+  });
+  updateLine = vi.fn().mockImplementation(async (lineId: string, data) => {
+    const l = this.lines.get(lineId);
+    if (!l) throw new Error('Line not found');
+    Object.assign(l, data);
+    return l;
+  });
+  deleteLine = vi.fn().mockImplementation(async (lineId: string) => {
+    this.lines.delete(lineId);
+  });
+  generateVulnerabilityLines = vi.fn().mockImplementation(async (_payrollId: string, _pafId: string) => {
+    return { count: 2, total_extra: '45000.00' };
+  });
+  updateState = vi.fn().mockImplementation(async (id: string, state: string, rrAwardNo?: string, meta?: any) => {
+    const p = this.payrolls.get(id);
+    if (!p) throw new Error('Payroll not found');
+    p.state = state;
+    if (rrAwardNo) p.rr_award_no = rrAwardNo;
+    if (meta) p.meta = JSON.stringify(meta);
+    return p;
+  });
+  allocateAwardNo = vi.fn().mockImplementation(async (projectId: string) => `RNR/${projectId}/0001`);
+  recomputeTotal = vi.fn().mockImplementation(async (_payrollId: string) => {
+    return { family_count: 1, total_award: '10000.00' };
+  });
+  delete = vi.fn().mockImplementation(async (id: string) => {
+    this.payrolls.delete(id);
+  });
+}
+
+describe('R&R Payroll Use Cases', () => {
+  let repo: MockRnrPayrollRepository;
+
+  beforeEach(() => {
+    repo = new MockRnrPayrollRepository();
+  });
+
+  describe('CreateRnrPayrollUseCase', () => {
+    it('creates payroll with validated schema inputs', async () => {
+      const useCase = new CreateRnrPayrollUseCase(repo);
+      const res = await useCase.execute({
+        project_id: 'PRJ001',
+        is_rfctlarr_mode: true,
+      });
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.project_id).toBe('PRJ001');
+      expect(res.value!.is_rfctlarr_mode).toBe(true);
+      expect(res.value!.state).toBe('Drafting');
+    });
+
+    it('rejects if project_id is missing', async () => {
+      const useCase = new CreateRnrPayrollUseCase(repo);
+      const res = await useCase.execute({
+        project_id: '',
+      });
+      expect(res.isFailure).toBe(true);
+      expect(res.error).toContain('Validation failed');
+    });
+  });
+
+  describe('AddRnrPayrollLineUseCase', () => {
+    it('calculates amount via Decimal.js and attaches rate_snapshot', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
+      const res = await addLineUseCase.execute({
+        payroll_id: payrollId,
+        line_kind: 'ASSET',
+        paf_id: 'PAF001',
+        paf_asset_id: 'ASSET-101',
+        payee_name: 'Shri Ram',
+        quantity: '10.5',
+        unit: 'sqm',
+        sor_rate_code: 'PWD_MASONRY',
+        rate_per_unit: '2500.50',
+      });
+
+      expect(res.isSuccess).toBe(true);
+      // 10.5 * 2500.50 = 26255.25
+      expect(res.value!.amount).toBe('26255.25');
+      expect(res.value!.rate_snapshot).toBeDefined();
+      expect(res.value!.rate_snapshot.valuation_type).toBe('SOR_RATE_BOOK');
+      expect(repo.recomputeTotal).toHaveBeenCalledWith(payrollId);
+    });
+
+    it('enforces anti-double-award invariant (rejects duplicate asset)', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
+      await addLineUseCase.execute({
+        payroll_id: payrollId,
+        line_kind: 'ASSET',
+        paf_id: 'PAF001',
+        paf_asset_id: 'ASSET-DUPLICATE',
+        payee_name: 'First Payee',
+        rate_per_unit: '1000.00',
+        quantity: 1,
+      });
+
+      // Second attempt with the same asset_id
+      const res2 = await addLineUseCase.execute({
+        payroll_id: payrollId,
+        line_kind: 'ASSET',
+        paf_id: 'PAF002',
+        paf_asset_id: 'ASSET-DUPLICATE',
+        payee_name: 'Second Payee',
+        rate_per_unit: '1000.00',
+        quantity: 1,
+      });
+
+      expect(res2.isFailure).toBe(true);
+      expect(res2.error).toContain('Anti-Double-Award Violation');
+    });
+
+    it('handles expert certificate amount without SOR rate lookup', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
+      const res = await addLineUseCase.execute({
+        payroll_id: payrollId,
+        line_kind: 'ASSET',
+        paf_id: 'PAF001',
+        paf_asset_id: 'ASSET-EXPERT',
+        payee_name: 'Forest Certified Holder',
+        expert_amount: '75000.00',
+        valuation_cert_file_ids: ['FILE-FOREST-01'],
+      });
+
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.amount).toBe('75000.00');
+      expect(res.value!.rate_snapshot.valuation_type).toBe('EXPERT_CERTIFICATE');
+    });
+  });
+
+  describe('GenerateVulnerabilityLinesUseCase', () => {
+    it('generates vulnerability lines and recomputes total', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const vulnUseCase = new GenerateVulnerabilityLinesUseCase(repo);
+      const res = await vulnUseCase.execute({
+        payroll_id: payrollId,
+        paf_id: 'PAF001',
+      });
+
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.count).toBe(2);
+      expect(res.value!.total_extra).toBe('45000.00');
+      expect(repo.recomputeTotal).toHaveBeenCalledWith(payrollId);
+    });
+  });
+
+  describe('PublishRnrAwardUseCase', () => {
+    it('allocates award number and advances state to RnRAwardApproved', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const publishUseCase = new PublishRnrAwardUseCase(repo);
+      const res = await publishUseCase.execute({
+        payroll_id: payrollId,
+        published_by: 'OFFICER_01',
+        website_url: 'https://example.com/awards',
+        village_pasting_confirmed: true,
+      });
+
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.state).toBe('RnRAwardApproved');
+      expect(res.value!.rr_award_no).toBe('RNR/PRJ001/0001');
+      expect(res.value!.meta).toContain('award_publication');
+    });
+  });
+
+  describe('UpdateRnrPayrollStateUseCase', () => {
+    it('allows valid transition Drafting -> UnitSubmitted', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
+      const res = await updateUseCase.execute({
+        id: payrollId,
+        state: 'UnitSubmitted',
+      });
+
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.state).toBe('UnitSubmitted');
+    });
+
+    it('rejects invalid transition Drafting -> RnRAwardApproved directly', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
+      const res = await updateUseCase.execute({
+        id: payrollId,
+        state: 'RnRAwardApproved',
+      });
+
+      expect(res.isFailure).toBe(true);
+      expect(res.error).toContain('Cannot transition');
+    });
+  });
+
+  describe('GetEligibleRnrFamiliesUseCase', () => {
+    it('returns eligible families for proposal', async () => {
+      const useCase = new GetEligibleRnrFamiliesUseCase(repo);
+      const res = await useCase.execute({ proposal_id: 'c838e154-18ef-4171-be19-86f773ecb1e7' });
+      expect(res.isSuccess).toBe(true);
+      expect(res.value!.length).toBe(1);
+      expect(res.value![0].family_head_name).toBe('Test Head');
+    });
+  });
+});

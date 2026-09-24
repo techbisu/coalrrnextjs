@@ -1,0 +1,80 @@
+(node:26460) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+[GetChecklistStatusUseCase] execution error: Error [PrismaClientKnownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst()` invocation in
+D:\coalrrnextjs\.next\dev\server\chunks\src_infrastructure_12zzfnv._.js:216:158
+
+  213 }
+  214 async findSubmission(requirementId, checkableType, checkableId) {
+  215     const types = this.normalizeTypes(checkableType);
+→ 216     return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst(
+Inconsistent column data: Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2
+    at <unknown> (src\infrastructure\persistence\repositories\PrismaChecklistRepository.ts:32:36)
+    at async GetChecklistStatusUseCase.execute (D:\coalrrnextjs\.next\dev\server\chunks\src_core_19otqko._.js:3603:50)
+    at async GET (src\app\api\checklists\status\route.ts:34:20)
+  30 |   async findSubmission(requirementId: string, checkableType: string, checkableId: string) {
+  31 |     const types = this.normalizeTypes(checkableType);
+> 32 |     return db.checklist_submission.findFirst({
+     |                                    ^
+  33 |       where: {
+  34 |         requirement_id: requirementId,
+  35 |         checkable_type: { in: types }, {
+  code: 'P2023',
+  meta: {
+    modelName: 'checklist_submission',
+    message: 'Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2'
+  },
+  clientVersion: '6.19.3'
+}
+[GetChecklistStatusUseCase] execution error: Error [PrismaClientKnownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst()` invocation in
+D:\coalrrnextjs\.next\dev\server\chunks\src_infrastructure_12zzfnv._.js:216:158
+
+  213 }
+  214 async findSubmission(requirementId, checkableType, checkableId) {
+  215     const types = this.normalizeTypes(checkableType);
+→ 216     return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst(
+Inconsistent column data: Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2
+    at <unknown> (src\infrastructure\persistence\repositories\PrismaChecklistRepository.ts:32:36)
+    at async GetChecklistStatusUseCase.execute (D:\coalrrnextjs\.next\dev\server\chunks\src_core_19otqko._.js:3603:50)
+    at async GET (src\app\api\checklists\status\route.ts:34:20)
+  30 |   async findSubmission(requirementId: string, checkableType: string, checkableId: string) {
+  31 |     const types = this.normalizeTypes(checkableType);
+> 32 |     return db.checklist_submission.findFirst({
+     |                                    ^
+  33 |       where: {
+  34 |         requirement_id: requirementId,
+  35 |         checkable_type: { in: types }, {
+  code: 'P2023',
+  meta: {
+    modelName: 'checklist_submission',
+    message: 'Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2'
+  },
+  clientVersion: '6.19.3'
+}
+[GetChecklistStatusUseCase] execution error: Error [PrismaClientKnownRequestError]: 
+Invalid `__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst()` invocation in
+D:\coalrrnextjs\.next\dev\server\chunks\src_infrastructure_12zzfnv._.js:216:158
+
+  213 }
+  214 async findSubmission(requirementId, checkableType, checkableId) {
+  215     const types = this.normalizeTypes(checkableType);
+→ 216     return __TURBOPACK__imported__module__$5b$project$5d2f$src$2f$lib$2f$db$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["db"].checklist_submission.findFirst(
+Inconsistent column data: Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2
+    at <unknown> (src\infrastructure\persistence\repositories\PrismaChecklistRepository.ts:32:36)
+    at async GetChecklistStatusUseCase.execute (D:\coalrrnextjs\.next\dev\server\chunks\src_core_19otqko._.js:3603:50)
+    at async GET (src\app\api\checklists\status\route.ts:34:20)
+  30 |   async findSubmission(requirementId: string, checkableType: string, checkableId: string) {
+  31 |     const types = this.normalizeTypes(checkableType);
+> 32 |     return db.checklist_submission.findFirst({
+     |                                    ^
+  33 |       where: {
+  34 |         requirement_id: requirementId,
+  35 |         checkable_type: { in: types }, {
+  code: 'P2023',
+  meta: {
+    modelName: 'checklist_submission',
+    message: 'Error creating UUID, invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `L` at 2'
+  },
+  clientVersion: '6.19.3'
+}

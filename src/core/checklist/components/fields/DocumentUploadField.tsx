@@ -57,23 +57,23 @@ export function DocumentUploadField({
   return (
     <div className={`p-4 rounded-xl border transition-all duration-200 ${
       isSatisfied
-        ? 'bg-emerald-50/40 border-emerald-200/80 dark:bg-emerald-950/10 dark:border-emerald-900/40'
+        ? 'bg-success-soft/40 border-success/80 dark:bg-success-soft/40 dark:border-success/40'
         : 'bg-card border-border shadow-sm hover:border-muted-foreground/30'
     }`}>
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-sm text-foreground">{title}</span>
-            <Badge variant="outline" className="bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800 text-[10px] py-0 h-4">
+            <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-0 h-4">
               Document Upload
             </Badge>
             {isMandatory && (
-              <Badge variant="destructive" className="text-[10px] py-0 h-4 uppercase tracking-wider">
+              <Badge variant="destructive" className="text-xs py-0 h-4 uppercase tracking-wider">
                 Required
               </Badge>
             )}
             {isInherited && (
-              <Badge variant="secondary" className="bg-blue-100 text-blue-700 text-[10px] py-0 h-4 uppercase tracking-wider">
+              <Badge variant="secondary" className="bg-info-soft text-info-soft-foreground text-xs py-0 h-4 uppercase tracking-wider">
                 Inherited
               </Badge>
             )}
@@ -82,7 +82,7 @@ export function DocumentUploadField({
         </div>
 
         {isSatisfied && (
-          <Badge className="bg-emerald-500 text-white gap-1 shrink-0 text-xs">
+          <Badge className="bg-success-solid text-success-foreground gap-1 shrink-0 text-xs">
             <CheckCircle2 className="w-3.5 h-3.5" /> Satisfied
           </Badge>
         )}
@@ -91,8 +91,8 @@ export function DocumentUploadField({
       <div className="pt-3 border-t border-border/60 mt-3">
         {isSatisfied && !isReplacing ? (
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <div className="flex items-center gap-2 text-xs text-success-soft-foreground dark:text-success-soft-foreground font-medium">
+              <CheckCircle2 className="w-4 h-4 text-success" />
               {isInherited ? (
                 'Inherited clearance from Project Master'
               ) : submission?.updtTs ? (
@@ -141,7 +141,7 @@ export function DocumentUploadField({
               <>
                 {isReplacing && (
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                    <p className="text-xs font-medium text-warning-soft-foreground dark:text-warning-soft-foreground">
                       Select a replacement file below:
                     </p>
                     <Button variant="ghost" size="sm" onClick={() => setIsReplacing(false)} className="h-6 text-xs">

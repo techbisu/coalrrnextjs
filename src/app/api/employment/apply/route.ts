@@ -2,14 +2,18 @@ import { db } from '@/lib/db'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { randomUUID } from 'crypto'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function POST(req: NextRequest) {
+  const auth = await authorizeApi('employment.apply')
+  if (auth.error) return auth.error
+
   try {
     const body = await readJson<{ pool_id?: string }>(req)
     if (!body?.pool_id) return badRequest('pool_id is required')
 
-    const pool = await db.nominee_pool.findUnique({
-      where: { id: body.pool_id },
+    const pool = await db.employment_nominee_pool.findUnique({
+      where: { pool_id: body.pool_id },
       include: {
         nominee_pool_contribution: {
           include: {
@@ -39,23 +43,33 @@ export async function POST(req: NextRequest) {
 
     if (!project_id) {
       // Fallback: just pick any project if schedule not mapped yet for prototype
-      const anyProject = await db.project.findFirst()
+      const projectClient = (db as any).Project ?? db.project
+      const anyProject = await projectClient.findFirst()
       if (!anyProject) return badRequest('No projects found in system')
       project_id = anyProject.projCd
     }
 
-    const application_code = `EMP-${new Date().getFullYear()}-${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+    let application_code: string
+    try {
+      const rows = await db.$queryRawUnsafe<{ code: string }[]>(
+        `SELECT employment.allocate_application_code($1) AS code`,
+        project_id
+      )
+      application_code = rows[0]?.code || `EMP/${project_id}/0001`
+    } catch {
+      application_code = `EMP/${project_id}/${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+    }
 
-    const application = await db.employment_application.create({
+    const application = await db.application.create({
       data: {
+        application_id: randomUUID(),
         application_code,
-        nominee_pool_id: pool.id,
+        nominee_pool_id: pool.pool_id,
         project_id,
-        form_ix_balance_acres: pool.pooled_acreage as any,
-        form_x_balance_jobs: Math.floor(Number(pool.pooled_acreage) / 2.0), // 1 job per 2 acres
+        nominee_pan_hash: pool.nominee_pan_hash,
+        nominee_name: pool.nominee_name,
         state: 'Drafting',
-        id: randomUUID(),
-        updt_ts: new Date()
+        entry_by: auth.user.id.toString(),
       }
     })
 

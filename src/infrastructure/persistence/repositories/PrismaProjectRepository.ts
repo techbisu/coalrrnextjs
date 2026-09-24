@@ -1,4 +1,6 @@
 import { db } from '@/lib/db'
+import { Prisma } from '@/lib/generated/prisma/client'
+import { randomBytes, randomUUID } from 'crypto'
 import { Project, IProjectRepository, IProjectQueryOptions } from '@/domain'
 import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
 import Decimal from 'decimal.js'
@@ -119,7 +121,7 @@ export class PrismaProjectRepository implements IProjectRepository {
       remarks: data.remarks || null,
       tenantId: data.tenantId || 'default-tenant',
       isActive: data.isActive ?? true,
-      lockedAt: (data as any).locked_at ? new Date((data as any).locked_at) : null,
+      lockedAt: data.lockedAt ?? null,
       entryTs: data.entryTs ? new Date(Number(data.entryTs) * 1000) : new Date(),
       updtTs: data.updtTs ? new Date(Number(data.updtTs) * 1000) : new Date(),
     })
@@ -403,7 +405,7 @@ export class PrismaProjectRepository implements IProjectRepository {
        for (const lgd of mouzaLgds) {
           const existingLoc = await db.projAprvLocation.findFirst({ where: { aprvCd, mouzaLgd: BigInt(lgd) } });
           if (!existingLoc) {
-            const locCode = require('crypto').randomBytes(5).toString('hex').toLowerCase();
+            const locCode = randomBytes(5).toString('hex').toLowerCase();
             await db.projAprvLocation.create({
               data: {
                 aprvLocationCode: locCode,
@@ -429,11 +431,10 @@ export class PrismaProjectRepository implements IProjectRepository {
 
   async syncProjectDocuments(projectId: string, fileIds: string[], userId: string): Promise<void> {
     if (!fileIds || fileIds.length === 0) return;
-    const { randomUUID } = require('crypto');
     await db.file_attachment.createMany({
       skipDuplicates: true,
       data: fileIds.map(fileId => ({
-        id: randomUUID(),
+        file_attachment_id: randomUUID(),
         file_id: fileId,
         entity_type: 'project-master',
         entity_id: projectId,
@@ -546,78 +547,169 @@ export class PrismaProjectRepository implements IProjectRepository {
     return result.count > 0
   }
 
-  // Dashboard-specific query
-  async getDashboardData(options?: { scope?: any }): Promise<Array<{
-    project: Project
-    payrollCount: number
-    totalDisbursed: Decimal
-    budgetUtilization: number
-    plots: Array<any>
-    breachedProposals: Array<{ id: string; schedule_code: string }>
-    boardApprovals: Array<{ id: string; date: string; remarks: string; file_id?: string; file_name?: string }>
-    district_lgd: string | null
-    block_lgd: string | null
-    state_lgd: string | null
-    area_cd: string | null
-    mouza_lgds: string[]
-    locked_at: Date | null
-    statutory_clearances: string | null
-    boundary: string | null
-  }>> {
-    // Apply scope filter
-    const where: any = {}
+  // Dashboard-specific query - page-scoped + aggregated. Never loads all
+  // plots/payrolls: projects are paginated in SQL and every follow-up query is
+  // bounded to the current page's project codes. (The previous version fetched
+  // every plot_schedule row and every payroll line in the database.)
+  async getDashboardData(options?: {
+    scope?: any
+    page?: number
+    pageSize?: number
+    search?: string
+  }): Promise<{
+    rows: Array<{
+      project: Project
+      payrollCount: number
+      totalDisbursed: Decimal
+      budgetUtilization: number
+      total_emp_completed: number
+      employmentUtilization: number
+      activeApplicationsCount: number
+      plots: Array<any>
+      breachedProposals: Array<{ id: string; schedule_code: string }>
+      boardApprovals: Array<{ id: string; date: string; remarks: string; file_id?: string; file_name?: string }>
+      district_lgd: string | null
+      block_lgd: string | null
+      state_lgd: string | null
+      area_cd: string | null
+      mine_cds: string[]
+      mouza_lgds: string[]
+      pr_docs: Array<any>
+      locked_at: Date | null
+      statutory_clearances: string | null
+      boundary: string | null
+      total_acquired_area: number
+      areaUtilization: number
+      approved_tenancy_area: string
+      approved_govt_area: string
+      approved_patta_area: string
+      approved_forest_area: string
+      approved_excavation_area: string
+      approved_safety_zone_area: string
+      approved_ob_dump_area: string
+      approved_infra_area: string
+      approved_diversion_area: string
+      approved_rehab_area: string
+      is_combo_project: boolean
+      linked_mine_codes: string[]
+    }>
+    total: number
+  }> {
+    const page = Math.max(1, options?.page ?? 1)
+    const pageSize = Math.min(100, Math.max(1, options?.pageSize ?? 20))
+
+    // 1. Scope -> visible mine codes (same rules as before, resolved first so
+    //    the count and the page query share one WHERE clause)
+    let scopeMineCds: string[] | null = null
     if (options?.scope) {
       if (options.scope.level === 'AREA') {
         const areaMines = await db.mine.findMany({
           where: { area_cd: { in: options.scope.areaIds } },
-          select: { mine_cd: true }
-        });
-        where.project_mines = {
-          some: { mine_cd: { in: areaMines.map((m: any) => m.mine_cd) } }
-        };
+          select: { mine_cd: true },
+        })
+        scopeMineCds = areaMines.map((m: any) => m.mine_cd)
       } else if (options.scope.level === 'UNIT') {
-        const mineCds = Object.values(options.scope.unitsByArea).flat() as string[];
-        where.project_mines = {
-          some: { mine_cd: { in: mineCds } }
-        };
+        scopeMineCds = Object.values(options.scope.unitsByArea).flat() as string[]
       }
     }
 
-    // 1. Fetch from new Project table
-    const projects = await db.project.findMany({
-      where,
-      orderBy: { entryTs: 'desc' },
-      include: {
-        project_mines: true,
-        approvals: {
-          include: { locations: true }
-        }
-      }
-    })
+    const projectWhere: any = {}
+    if (scopeMineCds) {
+      projectWhere.project_mines = { some: { mine_cd: { in: scopeMineCds } } }
+    }
+    if (options?.search?.trim()) {
+      const q = options.search.trim()
+      projectWhere.OR = [
+        { projNm: { contains: q, mode: 'insensitive' } },
+        { eclProjCd: { contains: q, mode: 'insensitive' } },
+      ]
+    }
 
-    // 2. Fetch plots from plot_schedule via acq_proposal
-    const allPlots = await db.plot_schedule.findMany({
-      include: {
-        acq_proposal: {
-          select: { proj_cd: true }
+    // 2. Count + page of projects (search + scope applied in SQL)
+    const [total, projects] = await Promise.all([
+      db.project.count({ where: projectWhere }),
+      db.project.findMany({
+        where: projectWhere,
+        orderBy: { entryTs: 'desc' },
+        take: pageSize,
+        skip: (page - 1) * pageSize,
+        include: {
+          project_mines: true,
+          approvals: { include: { locations: true } },
         },
-        mouza: true
-      }
-    })
-    
-    const fileAttachments = await db.file_attachment.findMany({
-      where: { entity_type: 'project-master' },
-      include: {
-        file_record: {
-          include: {
-            file_version: { orderBy: { version_number: 'desc' }, take: 1 }
-          }
-        }
-      }
-    })
+      }),
+    ])
 
-    // Group plots by project
-    const plotsByProject = allPlots.reduce((acc: any, plot: any) => {
+    const rows: Array<any> = []
+    if (total === 0 || projects.length === 0) return { rows, total }
+
+    const projCds = projects.map((p: any) => p.projCd)
+
+    // 3. Payroll aggregates for THIS page's projects - one grouped query.
+    //    payrollCount counts every payroll; disbursed sums compensation lines
+    //    of published payrolls only (canonical state per
+    //    CompensationPayrollFactAdapter: state = 'AwardPublished').
+    //    (The previous code read pr.status === 2 / line.amount - fields that
+    //    do not exist on the model - so totalDisbursed was always 0.)
+    const payrollAggRows = await db.$queryRaw<Array<{
+      project_id: string
+      payroll_count: bigint
+      total_disbursed: Decimal | string | number | null
+    }>>`
+      SELECT cp."project_id",
+             COUNT(DISTINCT cp."id")               AS "payroll_count",
+             COALESCE(SUM(cpl."total_award")
+               FILTER (WHERE cp."state" = 'AwardPublished'), 0) AS "total_disbursed"
+      FROM "public"."compensation_payroll" cp
+      LEFT JOIN "public"."compensation_payroll_line" cpl
+             ON cpl."payroll_id" = cp."id"
+      WHERE cp."project_id" IN (${Prisma.join(projCds)})
+      GROUP BY cp."project_id"
+    `
+    const payrollAgg = new Map<string, { payrollCount: number; totalDisbursed: Decimal }>(
+      payrollAggRows.map((r) => [
+        r.project_id,
+        {
+          payrollCount: Number(r.payroll_count ?? 0),
+          totalDisbursed: new Decimal(String(r.total_disbursed ?? 0)),
+        },
+      ]),
+    )
+
+    // 3b. Employment aggregates for THIS page's projects - one grouped query.
+    //     completedCount counts appointed jobs (state = 'APPOINTED');
+    //     activeCount counts pipeline applications (state NOT IN ('APPOINTED', 'REJECTED')).
+    const empAgg = new Map<string, { completedCount: number; activeCount: number }>()
+    try {
+      const empGrouped = await db.application.groupBy({
+        by: ['project_id', 'state'],
+        where: { project_id: { in: projCds } },
+        _count: { _all: true },
+      })
+      for (const row of empGrouped) {
+        const cur = empAgg.get(row.project_id) ?? { completedCount: 0, activeCount: 0 }
+        const count = row._count?._all ?? 0
+        if (row.state === 'APPOINTED') {
+          cur.completedCount += count
+        } else if (row.state !== 'REJECTED') {
+          cur.activeCount += count
+        }
+        empAgg.set(row.project_id, cur)
+      }
+    } catch (e) {
+      console.warn('[PrismaProjectRepository] Failed to group applications, falling back to project table values:', e)
+    }
+
+    // 4. Plots for THIS page's projects only (detail rows for the map/stats +
+    //    per-project area sums). Bounded by the page, not the database.
+    const pagePlots = await db.plot_schedule.findMany({
+      where: { acq_proposal: { proj_cd: { in: projCds } } },
+      select: {
+        to_be_acquired_area: true,
+        acq_proposal: { select: { proj_cd: true } },
+      },
+    })
+    const plotsByProject = pagePlots.reduce((acc: any, plot: any) => {
       const pid = plot.acq_proposal?.proj_cd
       if (pid) {
         if (!acc[pid]) acc[pid] = []
@@ -626,52 +718,62 @@ export class PrismaProjectRepository implements IProjectRepository {
       return acc
     }, {})
 
-    // We also need payrolls. We'll do an aggregate or just fetch all
-    const allPayrolls = await db.compensation_payroll.findMany({
-      include: { compensation_payroll_line: true }
+    // 5. Documents for THIS page's projects only
+    const fileAttachments = await db.file_attachment.findMany({
+      where: { entity_type: 'project-master', entity_id: { in: projCds } },
+      include: {
+        file_record: {
+          include: {
+            file_version: { orderBy: { version_number: 'desc' }, take: 1 },
+          },
+        },
+      },
     })
 
-    const payrollsByProject = allPayrolls.reduce((acc: any, pr: any) => {
-      const pid = pr.project_id
-      if (pid) {
-        if (!acc[pid]) acc[pid] = []
-        acc[pid].push(pr)
-      }
-      return acc
-    }, {})
-
+    // 6. Lookup maps bounded to this page's ids (mouza master rows referenced
+    //    by the page's approvals + mine/area masters for org fallbacks)
     const uniqueMouzas = new Set<bigint>()
     const uniqueMines = new Set<string>()
-    projects.forEach(p => {
+    projects.forEach((p: any) => {
       p.project_mines?.forEach((pm: any) => {
         if (pm.mine_cd) uniqueMines.add(pm.mine_cd)
       })
       p.approvals.forEach((a: any) => {
-        if (a.locations) {
-          a.locations.forEach((l: any) => {
-            if (l.mouzaLgd) uniqueMouzas.add(l.mouzaLgd)
-          })
-        }
+        a.locations?.forEach((l: any) => {
+          if (l.mouzaLgd) uniqueMouzas.add(l.mouzaLgd)
+        })
       })
     })
 
     const mouzas = await db.mouza.findMany({
-      where: { mouza_lgd: { in: Array.from(uniqueMouzas) } }
+      where: { mouza_lgd: { in: Array.from(uniqueMouzas) } },
     })
-    const mouzaMap = new Map(mouzas.map(m => [m.mouza_lgd.toString(), m]))
+    const mouzaMap = new Map(mouzas.map((m) => [m.mouza_lgd.toString(), m]))
 
     const mines = await db.mine.findMany({
-      where: { mine_cd: { in: Array.from(uniqueMines) } }
+      where: { mine_cd: { in: Array.from(uniqueMines) } },
     })
-    const mineMap = new Map(mines.map(m => [m.mine_cd, m]))
+    const mineMap = new Map(mines.map((m) => [m.mine_cd, m]))
 
     const areas = await db.area.findMany()
-    const areaMap = new Map(areas.map(a => [a.area_cd, a]))
+    const areaMap = new Map(areas.map((a) => [a.area_cd, a]))
 
-    return projects.map((p: any) => {
+    for (const p of projects as any[]) {
       const projPlots = plotsByProject[p.projCd] || []
-      const totalAcquiredAreaNum = projPlots.reduce((sum: number, pl: any) => sum + Number(pl.to_be_acquired_area || 0), 0)
-      
+      const totalAcquiredAreaNum = projPlots.reduce(
+        (sum: number, pl: any) => sum + Number(pl.to_be_acquired_area || 0),
+        0,
+      )
+
+      const empData = empAgg.get(p.projCd)
+      const completedCount = empData?.completedCount
+      const activeCount = empData?.activeCount
+
+      const total_emp_completed = completedCount ?? p.totalEmpCompleted ?? 0
+      const quota = p.totalEmpSanctioned || 0
+      const employmentUtilization = quota > 0 ? Number(((total_emp_completed / quota) * 100).toFixed(1)) : 0
+      const activeApplicationsCount = activeCount ?? 0
+
       const project = Project.reconstitute({
         projCd: p.projCd,
         projNm: p.projNm,
@@ -692,26 +794,21 @@ export class PrismaProjectRepository implements IProjectRepository {
         isComboProject: p.is_combo_project ?? false,
         linkedMineCodes: p.project_mines ? p.project_mines.map((pm: any) => pm.mine_cd) : [],
         totalEmpSanctioned: p.totalEmpSanctioned || 0,
-        totalEmpCompleted: p.totalEmpCompleted || 0,
+        totalEmpCompleted: total_emp_completed,
         landBudget: p.landBudget?.toString() || '0',
         rrBudget: p.rrBudget?.toString() || '0',
         status: p.status || 0,
         remarks: p.remarks || null,
         tenantId: p.tenantId || 'default-tenant',
         isActive: p.isActive ?? true,
+        lockedAt: p.lockedAt ?? null,
         entryTs: p.entryTs ? new Date(Number(p.entryTs) * 1000) : new Date(),
         updtTs: p.updtTs ? new Date(Number(p.updtTs) * 1000) : new Date(),
       })
 
-      const projPayrolls = payrollsByProject[p.projCd] || []
-      let totalDisbursed = new Decimal(0)
-      projPayrolls.forEach((pr: any) => {
-        if (pr.status === 2 && pr.compensation_payroll_line) {
-          pr.compensation_payroll_line.forEach((line: any) => {
-            totalDisbursed = totalDisbursed.add(new Decimal(line.amount?.toString() || 0))
-          })
-        }
-      })
+      const payAgg = payrollAgg.get(p.projCd)
+      const totalDisbursed = payAgg?.totalDisbursed ?? new Decimal(0)
+      const payrollCount = payAgg?.payrollCount ?? 0
 
       const budgetCeiling = new Decimal(p.landBudget || 0).add(new Decimal(p.rrBudget || 0))
       let budgetUtilization = 0
@@ -719,16 +816,14 @@ export class PrismaProjectRepository implements IProjectRepository {
         budgetUtilization = totalDisbursed.dividedBy(budgetCeiling).times(100).toNumber()
       }
 
-      // Board Approvals mapping removed as audit_log is gone
       const boardApprovals: any[] = []
 
-      // Extract locations from the latest approval if any
       const approvals = p.approvals || []
       const latestApproval = approvals.length > 0 ? approvals[approvals.length - 1] : null
       let firstMouza: any = null
       const mouzaLgds: string[] = []
       const mineCds: string[] = p.project_mines ? p.project_mines.map((pm: any) => pm.mine_cd) : []
-      
+
       if (latestApproval && latestApproval.locations) {
         latestApproval.locations.forEach((loc: any) => {
           if (loc.mouzaLgd?.toString() !== '0') {
@@ -741,11 +836,11 @@ export class PrismaProjectRepository implements IProjectRepository {
       let district_lgd: string[] = []
       let block_lgd: string[] = []
       let state_lgd: string | null = null
-      
+
       if (mouzaLgds.length > 0) {
         const dSet = new Set<string>()
         const bSet = new Set<string>()
-        mouzaLgds.forEach(lgd => {
+        mouzaLgds.forEach((lgd) => {
           const mm = mouzaMap.get(lgd) as any
           if (mm) {
             if (mm.district_lgd) dSet.add(mm.district_lgd.toString())
@@ -771,34 +866,41 @@ export class PrismaProjectRepository implements IProjectRepository {
         if (am && am.state_lgd) state_lgd = am.state_lgd.toString()
       }
 
-      const prDocs = fileAttachments.filter(f => f.entity_id === p.projCd).map(f => {
-        const latestVersion = f.file_record?.file_version?.[0];
-        return {
-          id: f.file_id,
-          file_name: f.file_record?.original_name || 'Document',
-          file_size_kb: latestVersion ? Math.round(Number(latestVersion.size_bytes) / 1024) : 0,
-          mime_type: latestVersion?.mime_type || 'application/octet-stream',
-          virus_scan_status: 'clean'
-        };
-      })
+      const prDocs = fileAttachments
+        .filter((f: any) => f.entity_id === p.projCd)
+        .map((f: any) => {
+          const latestVersion = f.file_record?.file_version?.[0]
+          return {
+            id: f.file_id,
+            file_name: f.file_record?.original_name || 'Document',
+            file_size_kb: latestVersion ? Math.round(Number(latestVersion.size_bytes) / 1024) : 0,
+            mime_type: latestVersion?.mime_type || 'application/octet-stream',
+            virus_scan_status: 'clean',
+          }
+        })
 
-      const approvedArea = p.totalApprovedArea ? new Decimal(p.totalApprovedArea.toString()) : new Decimal(0);
-      const acquiredArea = new Decimal(totalAcquiredAreaNum);
-      const areaUtilization = approvedArea.greaterThan(0) ? acquiredArea.dividedBy(approvedArea).times(100).toNumber() : 0;
+      const approvedArea = p.totalApprovedArea ? new Decimal(p.totalApprovedArea.toString()) : new Decimal(0)
+      const acquiredArea = new Decimal(totalAcquiredAreaNum)
+      const areaUtilization = approvedArea.greaterThan(0)
+        ? acquiredArea.dividedBy(approvedArea).times(100).toNumber()
+        : 0
 
-      return {
+      rows.push({
         project,
-        payrollCount: projPayrolls.length,
+        payrollCount,
         totalDisbursed,
         budgetUtilization,
+        total_emp_completed,
+        employmentUtilization,
+        activeApplicationsCount,
         plots: projPlots.map((pl: any) => ({
           id: pl.schedule_id?.toString() || crypto.randomUUID(),
           plot_number: pl.plot_no,
           area_acres: pl.to_be_acquired_area?.toString() || '0',
-          mouza: pl.mouza?.mouza_name || '',
+          mouza: pl.mouza?.mouza_en || '',
           land_type: pl.plot_ty || '',
           exhausted_area_for_jobs: '0',
-          remaining_job_quota: 0
+          remaining_job_quota: 0,
         })),
         breachedProposals: [],
         boardApprovals,
@@ -809,7 +911,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         mine_cds: mineCds.length > 0 ? mineCds : [p.projCd],
         mouza_lgds: mouzaLgds,
         pr_docs: prDocs as any,
-        locked_at: p.status === 1 ? (p.updtTs ? new Date(Number(p.updtTs) * 1000) : new Date()) : null,
+        locked_at: p.lockedAt ?? null,
         statutory_clearances: p.statutoryClearances ? String(p.statutoryClearances) : null,
         total_acquired_area: totalAcquiredAreaNum,
         areaUtilization,
@@ -826,7 +928,9 @@ export class PrismaProjectRepository implements IProjectRepository {
         approved_rehab_area: p.approved_rehab_area ? p.approved_rehab_area.toString() : '0',
         is_combo_project: p.is_combo_project ?? false,
         linked_mine_codes: p.linked_mine_codes ?? [],
-      }
-    })
+      })
+    }
+
+    return { rows, total }
   }
 }

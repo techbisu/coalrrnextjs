@@ -13,6 +13,7 @@ export interface ProposalDTO {
   is_within_pr_limit: boolean;
   cmd_admin_approval_ref?: string;
   requires_board_approval: boolean;
+  cross_colliery_cds?: string[];
   total_land_cost_est?: number;
   total_rehab_cost_est?: number;
   total_employment_cost_est?: number;
@@ -36,6 +37,7 @@ export interface ProposalDTO {
   has_tribal_land?: boolean;
   is_disputed_land?: boolean;
   has_formal_negotiation?: boolean;
+  plots_locked?: boolean;
   entry_by: string;
 }
 
@@ -60,6 +62,9 @@ export interface PlotScheduleDTO {
   state_lgd?: number;
   block_lgd?: number;
   ps_lgd?: number;
+  previously_purchased_area?: number;
+  available_area?: number;
+  annexure_state?: 'A' | 'B' | 'C' | string;
 }
 
 export interface PlotScheduleLandTypeDTO {

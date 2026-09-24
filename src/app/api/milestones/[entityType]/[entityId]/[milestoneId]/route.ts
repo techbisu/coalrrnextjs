@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { db } from '@/lib/db';
-import { milestoneConfig } from '@/core/config/milestone.config';
+import { MILESTONE_ALLOWED_ROLES } from '@/core/config/milestone.config';
 import { withRequestContext } from '@/app/api/_server';
 
 export async function PATCH(
@@ -12,7 +12,7 @@ export async function PATCH(
     const auth = await authorizeApi('proposal.view');
     if (auth.error) return auth.error;
 
-    const hasAllowedRole = auth.user?.roles?.some(role => (milestoneConfig.allowedRoles as readonly string[]).includes(role)) || true;
+    const hasAllowedRole = auth.user?.roles?.some(role => (MILESTONE_ALLOWED_ROLES as readonly string[]).includes(role));
     if (!hasAllowedRole) {
       return NextResponse.json({ error: 'Forbidden', message: 'You do not have permission to edit milestones' }, { status: 403 });
     }
@@ -60,7 +60,7 @@ export async function DELETE(
     const auth = await authorizeApi('proposal.view');
     if (auth.error) return auth.error;
 
-    const hasAllowedRole = auth.user?.roles?.some(role => (milestoneConfig.allowedRoles as readonly string[]).includes(role)) || true; // Fallback
+    const hasAllowedRole = auth.user?.roles?.some(role => (MILESTONE_ALLOWED_ROLES as readonly string[]).includes(role));
     if (!hasAllowedRole) {
       return NextResponse.json({ error: 'Forbidden', message: 'You do not have permission to delete milestones' }, { status: 403 });
     }

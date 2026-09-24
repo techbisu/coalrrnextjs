@@ -1,6 +1,6 @@
 import { IAuditLogRepository, AuditLogQueryFilters, PaginatedAuditLogs } from '../../domain/repositories/IAuditLogRepository';
 import { db } from '@/lib/db';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '@/lib/generated/prisma/client';
 
 export class PrismaAuditLogRepository implements IAuditLogRepository {
   async findLogs(filters: AuditLogQueryFilters): Promise<PaginatedAuditLogs> {

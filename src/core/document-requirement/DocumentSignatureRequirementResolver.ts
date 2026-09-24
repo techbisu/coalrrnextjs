@@ -21,6 +21,7 @@
  * infrastructure or @prisma/client directly.
  */
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export interface SignatureRule {
   sig_permission: string
@@ -68,14 +69,16 @@ function normalizePerm(p: string | undefined | null): string {
 }
 
 /** Check if a user has a specific permission */
-function userHasPerm(userPermissions: string[], userRoles: string[], perm: string): boolean {
+function userHasPerm(userPermissions: string[], _userRoles: string[], perm: string): boolean {
   const normalized = normalizePerm(perm)
   return (
     userPermissions.includes(perm) ||
-    userPermissions.includes('*') ||
-    userRoles.some(r => r.toLowerCase().includes('admin') || r.toLowerCase().includes('super')) ||
+    isPrivileged({ permissions: userPermissions }) ||
     userPermissions.some(p => normalizePerm(p) === normalized)
   )
+  // userRoles intentionally unused: privilege is NEVER granted by role name;
+  // last-segment normalization above is the resolver's domain semantic (it
+  // compares against DB-driven template rules), not substring matching.
 }
 
 export class DocumentSignatureRequirementResolver {
@@ -158,13 +161,54 @@ export class DocumentSignatureRequirementResolver {
       return { permission: rule.sig_permission, applied: isApplied }
     })
 
-    // Determine current-stage-required rules:
-    // A rule is required for the current stage if:
-    //  1. Its workflow_state matches the current state (case-insensitive), OR
-    //  2. Its workflow_state is null (universal rule — required in all states)
+    // Map ProposalState values and process phase codes interchangeably
+    // This resolves any misalignment between domain model states and workflow engine phases,
+    // and naturally handles trailing whitespace in the database rules.
+    const STATE_ALIASES: Record<string, string[]> = {
+      // --- CBA aliases ---
+      'drafting': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
+      'cba_preparation': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
+      
+      'unitsubmitted': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      'cba_unit_verification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      'unitverification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
+      
+      'crosscollieryverification': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
+      'cba_cross_colliery': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
+      
+      'areavetting': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
+      'cba_area_verification': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
+      
+      'limitbreached': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
+      'cba_board_escalation': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
+      
+      // --- DP aliases ---
+      'initiation': ['initiation', 'dp_preparation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
+      'dp_preparation': ['initiation', 'dp_preparation', 'drafting', 'cba_preparation'],
+      'rfctlarr_preparation': ['initiation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
+      
+      'unit_verification': ['unit_verification', 'cba_unit_verification', 'unitsubmitted'],
+      'cross_colliery': ['cross_colliery', 'cba_cross_colliery', 'crosscollieryverification'],
+      'area_review': ['area_review', 'dp_area_review', 'rfctlarr_area_review'],
+      'dp_area_review': ['area_review', 'dp_area_review'],
+      'rfctlarr_area_review': ['area_review', 'rfctlarr_area_review'],
+      
+      'hq_review': ['hq_review', 'dp_hq_review', 'rfctlarr_hq_review'],
+      'dp_hq_review': ['hq_review', 'dp_hq_review'],
+      'rfctlarr_hq_review': ['hq_review', 'rfctlarr_hq_review'],
+      
+      'cmd_approval': ['cmd_approval', 'dp_cmd_approval', 'rfctlarr_cmd_approval'],
+      'dp_cmd_approval': ['cmd_approval', 'dp_cmd_approval'],
+      'rfctlarr_cmd_approval': ['cmd_approval', 'rfctlarr_cmd_approval']
+    }
+
+    const currentLower = currentState.trim().toLowerCase()
+    const allowedStates = STATE_ALIASES[currentLower] || [currentLower]
+
     const currentStageRequiredRules = allRules.filter(rule => {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
-      return rule.workflow_state.toLowerCase() === currentState.toLowerCase()
+      const ruleLower = rule.workflow_state.trim().toLowerCase()
+      return allowedStates.includes(ruleLower)
     })
 
     const completedCount = currentStageRequiredRules.filter(rule => {

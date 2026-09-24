@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedProjAprv(db: PrismaClient) {
   console.log('Seeding ProjAprv master...')

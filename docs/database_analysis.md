@@ -3458,3 +3458,58 @@ This schema encapsulates the tables related to the compensation domain of the ap
 
 ---
 
+
+## M9 Runtime Blocker (PR-5 Dependency)
+
+**Status:** M9 is non-functional at runtime despite TypeScript compiling.
+
+**Root cause (3 bugs):**
+1. `PrismaNomineePoolRepository` writes `public.nominee_pool(_contribution)` with
+   `as any` spreads for columns that do not exist there (lines 108, 119, 147, 198:
+   `status`, `nominee_pan_hash`, `nomination_source`, `revoked_reason`, `revoked_at`)
+   -> runtime "Unknown argument" / P2022 on `create`, `updateStatus`,
+   `addContribution`, `revokeContribution`.
+2. `InternalNominateUseCase.ts:30` maps `share_reg_id` -> `claim_id` (wrong field).
+3. `employment.nominee_pool_contribution` (the CORRECT table from M48) had no Prisma
+   model and 0 code references; `public.nominee_pool_contribution` still carries the
+   NULL-vulnerable `UNIQUE (pool_id, form_i_claim_id)`.
+
+**End-state (M48, verified live):**
+- `employment.nominee_pool`: 17 columns (all M9 design columns present)
+- `employment.nominee_pool_contribution`: 18 columns incl. `xor_checked`,
+  `consumed_ts`, `form_i_claim_plot_id`
+- `UNIQUE (pool_id, share_reg_id)` + `share_reg_id NOT NULL` (NULL-proof)
+- FK `share_reg_id -> claims.share_register(share_reg_id)` (cross-schema integrity)
+
+**Resolution:** PR-5 cut-over (repoint models + fix the 3 code bugs + data migration).
+**Blocked by:** P0 schema sync (completed). **Translations:** none affected by this batch.
+
+## document_version decision (revised 2026-09-16)
+`DocumentVersionService.ts` was restored from git after deletion: it IS consumed by
+`tests/unit/core/workflow/ProcessPlatformFullFlow.test.ts` (lines 7, 200, 210, 219) -
+the original "0 importers" finding was scoped to src/ and missed tests/. The service
+targets `db.document_version`, a table that does not exist (phantom). Decision moved
+to PR-5: either create `public.document_version` (then re-point the service) or remove
+service + test together. Until then the service must not be wired into any API route.
+
+## claims schema has no primary keys (new M49 candidate)
+`claims.form_i_claim`, `claims.grievance`, `claims.mode_fork_reaction` have no PK/unique
+identifier, so Prisma Client excludes them (schema comment at the model: "The underlying
+table does not contain a valid unique identifier and can therefore currently not be
+handled by Prisma Client."). These 3 tables are raw-SQL-only until PKs are added.
+
+## PR-5 cut-over status (observed 2026-09-16 11:29, in progress by parallel workstream)
+`PrismaNomineePoolRepository.ts` has been re-pointed at the employment models
+(`employment_nominee_pool` / `employment_nominee_pool_contribution`) - the cut-over this
+audit recommended has STARTED. The remaining type errors in those files are exactly the
+issues predicted by the M9 blocker above:
+1. `entry_ts` / `updt_ts` on employment tables are BIGINT epoch - pass epoch numbers,
+   not `new Date()` (12x TS2322 in the repository).
+2. `employment_nominee_pool_contribution` has no `claim_id` column - use
+   `form_i_claim_id`; `share_reg_id` is NOT NULL with FK to
+   `claims.share_register(share_reg_id)` (TS2353 in InternalNominate/SubmitFormA).
+3. BLOCKER for the rest of PR-5: `claims.form_i_claim`, `claims.grievance`,
+   `claims.mode_fork_reaction` have NO primary key, so Prisma Client exposes NO
+   delegates for them. Adding PKs (M49 candidate) is now on the PR-5 critical path.
+4. `M44_disbursement_p0_remediation.sql` collides with `M44_dead_table_cleanup.sql` -
+   renumber to M50 (see registry).

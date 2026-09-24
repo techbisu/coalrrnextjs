@@ -79,6 +79,7 @@ describe('Checklist Flow Unit Tests', () => {
 
     const submissions = [
       {
+        chk_id: 'rule_01',
         requirement_id: 'rule_01',
         checkable_type: ACQ_LAND_SCHEDULE,
         checkable_id: 'proposal_123',
@@ -128,6 +129,7 @@ describe('Checklist Flow Unit Tests', () => {
     vi.spyOn(mockRepo, 'findRulesByModule').mockResolvedValue(rules as any)
     vi.spyOn(mockRepo, 'findSubmissions').mockResolvedValue([])
     vi.spyOn(mockRepo, 'findSubmission').mockResolvedValue({
+      chk_id: 'rule_03',
       requirement_id: 'rule_03',
       checkable_type: 'PROJECT',
       checkable_id: 'project_999',

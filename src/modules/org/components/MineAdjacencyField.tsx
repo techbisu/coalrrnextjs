@@ -62,7 +62,7 @@ export function MineAdjacencyField({ mineCd }: MineAdjacencyFieldProps) {
       </div>
       {/* A real implementation would have a multi-select combobox here */}
       <button 
-        className="text-blue-500 text-sm w-fit"
+        className="text-info text-sm w-fit"
         onClick={() => {
           const m = prompt('Enter comma-separated mine codes to make adjacent (e.g. M02,M03):', adjacentMines.join(','))
           if (m !== null) {

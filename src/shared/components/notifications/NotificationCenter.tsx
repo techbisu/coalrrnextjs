@@ -44,10 +44,10 @@ export function NotificationCenter({ user_id }: { user_id: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-xs font-bold text-white">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
@@ -82,15 +82,15 @@ export function NotificationCenter({ user_id }: { user_id: string }) {
                 }
 
                 return (
-                  <div key={n.id} className={`flex gap-3 border-b p-4 transition-colors ${isUnread ? 'bg-amber-50/50 dark:bg-amber-950/20' : 'bg-transparent'}`}>
+                  <div key={n.id} className={`flex gap-3 border-b p-4 transition-colors ${isUnread ? 'bg-warning-soft/50 dark:bg-warning-soft/20' : 'bg-transparent'}`}>
                     <div className="flex-1 space-y-1">
                       {payload.subject && <p className="text-sm font-medium">{payload.subject}</p>}
                       <p className="text-sm text-muted-foreground">{payload.body}</p>
-                      <p className="text-[10px] text-muted-foreground uppercase">{new Date(n.entry_ts).toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground uppercase">{new Date(n.entry_ts).toLocaleString()}</p>
                     </div>
                     {isUnread && (
                       <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 rounded-full" onClick={() => markRead.mutate(n.id)}>
-                        <Check className="h-3 w-3 text-emerald-600" />
+                        <Check className="h-3 w-3 text-success" />
                       </Button>
                     )}
                   </div>

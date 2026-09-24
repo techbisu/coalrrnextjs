@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   Folder,
   FolderOpen,
+  FolderTree,
   FileText,
   ChevronRight,
   ChevronDown,
@@ -29,17 +30,58 @@ interface DocSidebarProps {
 
 export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps) {
   const pathname = usePathname();
+  const scrollRef = React.useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [expandedFolders, setExpandedFolders] = React.useState<Record<string, boolean>>({
+  // Manual user toggles only — folder expansion is DERIVED (override ?? active-path
+  // auto-expand), so there is no effect syncing derived state (no cascading renders).
+  const [manualOverrides, setManualOverrides] = React.useState<Record<string, boolean>>({
     architecture: true,
-    sop: false,
-    'agent-rules': false,
   });
 
+  // Auto-expand every folder on the active doc's path so the selection is always visible.
+  let activeSlug = '';
+  if (pathname.startsWith('/docs/')) {
+    const raw = pathname.slice('/docs/'.length);
+    try {
+      activeSlug = decodeURIComponent(raw);
+    } catch {
+      activeSlug = raw;
+    }
+  }
+  const autoExpandPaths = React.useMemo(() => {
+    const set = new Set<string>();
+    if (!activeSlug) return set;
+    const walk = (folders: DocFolder[]) => {
+      for (const f of folders) {
+        if (activeSlug.startsWith(f.slugPath + '/')) {
+          set.add(f.slugPath);
+          walk(f.subfolders);
+        }
+      }
+    };
+    walk(tree.subfolders);
+    return set;
+  }, [activeSlug, tree.subfolders]);
+
+  const isFolderExpanded = (slugPath: string) => manualOverrides[slugPath] ?? autoExpandPaths.has(slugPath);
+
+
+  // Bring the active link into view on doc change (respects reduced motion).
+  React.useEffect(() => {
+    if (!activeSlug) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    const raf = requestAnimationFrame(() => {
+      const el = container.querySelector('[data-active-doc="true"]');
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeSlug]);
+
   const toggleFolder = (path: string) => {
-    setExpandedFolders((prev) => ({
+    setManualOverrides((prev) => ({
       ...prev,
-      [path]: !prev[path],
+      [path]: !(prev[path] ?? autoExpandPaths.has(path)),
     }));
   };
 
@@ -75,22 +117,22 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
     : tree.subfolders;
 
   return (
-    <aside className="w-full flex flex-col h-full bg-slate-50/90 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800/80 text-slate-800 dark:text-slate-200 select-none">
+    <aside className="w-full flex flex-col h-full bg-muted/90 dark:bg-background border-r border-border dark:border-border/80 text-foreground dark:text-foreground select-none">
       {/* Filter Input at Top of Sidebar */}
-      <div className="p-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 shrink-0">
+      <div className="p-3 border-b border-border/80 dark:border-border/80 bg-card/60 dark:bg-muted/40 shrink-0">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 dark:text-slate-500" />
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground dark:text-muted-foreground" />
           <Input
             type="text"
             placeholder="Filter docs..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-emerald-500/50 shadow-xs"
+            className="h-8 pl-8 text-xs bg-card dark:bg-muted border-border dark:border-border text-foreground dark:text-foreground placeholder:text-muted-foreground focus-visible:ring-brand-ring/50 shadow-xs"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-2 top-2 text-xs text-muted-foreground hover:text-foreground"
             >
               ×
             </button>
@@ -99,16 +141,16 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
       </div>
 
       {/* Navigation Tree: General Documentation Shown FIRST */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-4 text-xs scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-4 text-xs">
         {/* 1. General Documentation (Root Files) - FIRST */}
         {rootFiles.length > 0 && (
           <div className="space-y-1">
-            <div className="px-1.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+            <div className="px-1.5 py-1 text-xs font-bold uppercase tracking-wider text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-brand-foreground-strong dark:text-brand-soft-foreground">
+                <BookOpen className="w-3.5 h-3.5 text-brand" />
                 <span>General Documentation</span>
               </div>
-              <Badge variant="outline" className="text-[9px] py-0 px-1 font-mono text-slate-400">
+              <Badge variant="outline" className="text-xs py-0 px-1 font-mono text-muted-foreground">
                 {rootFiles.length}
               </Badge>
             </div>
@@ -116,23 +158,24 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
             <div className="space-y-0.5">
               {rootFiles.map((file) => {
                 const href = `/docs/${file.slugPath}`;
-                const isActive = pathname === href;
+                const isActive = activeSlug === file.slugPath;
 
                 return (
                   <Link
                     key={file.id}
                     href={href}
+                    data-active-doc={isActive}
                     onClick={onSelectDoc}
                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-all ${
                       isActive
-                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold border-l-2 border-emerald-500'
-                        : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
+                        ? 'bg-brand-soft text-brand-soft-foreground font-bold border-l-2 border-brand'
+                        : 'text-foreground dark:text-muted-foreground hover:text-foreground hover:bg-muted/50'
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate">
                       <FileText
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
+                          isActive ? 'text-brand' : 'text-muted-foreground'
                         }`}
                       />
                       <span className="truncate">{file.title}</span>
@@ -146,39 +189,39 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
 
         {/* 2. Subfolders (Architecture, SOP, Agent Rules, etc.) - SECOND */}
         {rootSubfolders.length > 0 && (
-          <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <div className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-sky-500" />
+          <div className="space-y-3 pt-3 border-t border-border dark:border-border">
+            <div className="px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-info" />
               <span>Doc Categories & Folders</span>
             </div>
 
             {rootSubfolders.map((folder) => {
-              const isExpanded = isSearching || (expandedFolders[folder.slugPath] ?? false);
+              const isExpanded = isSearching || isFolderExpanded(folder.slugPath);
               const folderIcon =
                 folder.name === 'architecture' ? (
-                  <Layers className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 shrink-0" />
+                  <Layers className="w-3.5 h-3.5 text-info dark:text-info shrink-0" />
                 ) : folder.name === 'sop' ? (
-                  <Compass className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0" />
+                  <Compass className="w-3.5 h-3.5 text-brand shrink-0" />
                 ) : folder.name === 'agent-rules' ? (
-                  <ShieldCheck className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-brand-foreground-strong shrink-0" />
                 ) : (
-                  <FileCode className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                  <FileCode className="w-3.5 h-3.5 text-success shrink-0" />
                 );
 
               return (
                 <div key={folder.slugPath} className="space-y-0.5">
                   <button
                     onClick={() => toggleFolder(folder.slugPath)}
-                    className="w-full flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200 font-bold text-xs text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-1.5 rounded-lg hover:bg-muted/60 dark:hover:bg-muted/60 text-foreground dark:text-foreground font-bold text-xs text-left transition-colors group"
                   >
                     <div className="flex items-center gap-2 truncate">
                       {folderIcon}
-                      <span className="truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                      <span className="truncate group-hover:text-brand-foreground-strong dark:group-hover:text-brand-soft-foreground">
                         {folder.title}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1 text-slate-400 dark:text-slate-500 shrink-0">
-                      <span className="text-[10px] font-mono opacity-80 bg-slate-200/60 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                    <div className="flex items-center gap-1 text-muted-foreground dark:text-muted-foreground shrink-0">
+                      <span className="text-xs font-mono opacity-80 bg-muted/60 dark:bg-muted px-1.5 py-0 rounded">
                         {folder.files.length}
                       </span>
                       {isExpanded ? (
@@ -190,26 +233,27 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
                   </button>
 
                   {isExpanded && (
-                    <div className="pl-2 ml-2 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                    <div className="pl-2 ml-2 border-l border-border dark:border-border space-y-0.5">
                       {folder.files.map((file) => {
                         const href = `/docs/${file.slugPath}`;
-                        const isActive = pathname === href || pathname === `/docs/${file.slugPath}`;
+                        const isActive = activeSlug === file.slugPath;
 
                         return (
                           <Link
                             key={file.id}
                             href={href}
+                            data-active-doc={isActive}
                             onClick={onSelectDoc}
-                            className={`flex items-center justify-between px-2 py-1 rounded-md text-[11px] transition-all ${
+                            className={`flex items-center justify-between px-2 py-1 rounded-md text-xs transition-all ${
                               isActive
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold border-l-2 border-emerald-500'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
+                                ? 'bg-brand-soft text-brand-soft-foreground font-bold border-l-2 border-brand'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
                             }`}
                           >
                             <div className="flex items-center gap-2 truncate">
                               <FileText
                                 className={`w-3 h-3 shrink-0 ${
-                                  isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
+                                  isActive ? 'text-brand' : 'text-muted-foreground'
                                 }`}
                               />
                               <span className="truncate">{file.title}</span>
@@ -222,8 +266,8 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
                         <RenderSubfolder
                           key={sf.slugPath}
                           folder={sf}
-                          pathname={pathname}
-                          expandedFolders={expandedFolders}
+                          activeSlug={activeSlug}
+                          isFolderExpanded={isFolderExpanded}
                           toggleFolder={toggleFolder}
                           isSearching={isSearching}
                           onSelectDoc={onSelectDoc}
@@ -239,9 +283,9 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
       </div>
 
       {/* Sidebar Footer */}
-      <div className="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between font-mono shrink-0">
+      <div className="p-2.5 border-t border-border dark:border-border bg-card/60 dark:bg-muted/60 backdrop-blur text-xs text-muted-foreground dark:text-muted-foreground flex items-center justify-between font-mono shrink-0">
         <span>COALRR Framework</span>
-        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">{allDocsCount} docs</span>
+        <span className="text-xs text-brand-foreground-strong dark:text-brand-soft-foreground font-bold">{allDocsCount} docs</span>
       </div>
     </aside>
   );
@@ -249,32 +293,32 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
 
 function RenderSubfolder({
   folder,
-  pathname,
-  expandedFolders,
+  activeSlug,
+  isFolderExpanded,
   toggleFolder,
   isSearching,
   onSelectDoc,
 }: {
   folder: DocFolder;
-  pathname: string;
-  expandedFolders: Record<string, boolean>;
+  activeSlug: string;
+  isFolderExpanded: (slugPath: string) => boolean;
   toggleFolder: (path: string) => void;
   isSearching: boolean;
   onSelectDoc?: () => void;
 }) {
-  const isExpanded = isSearching || (expandedFolders[folder.slugPath] ?? false);
+  const isExpanded = isSearching || isFolderExpanded(folder.slugPath);
 
   return (
     <div className="space-y-0.5 pt-0.5">
       <button
         onClick={() => toggleFolder(folder.slugPath)}
-        className="w-full flex items-center justify-between p-1 text-[11px] font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+        className="w-full flex items-center justify-between p-1 text-xs font-bold text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground"
       >
         <div className="flex items-center gap-1.5 truncate">
           {isExpanded ? (
-            <FolderOpen className="w-3 h-3 text-amber-500 shrink-0" />
+            <FolderOpen className="w-3 h-3 text-brand shrink-0" />
           ) : (
-            <Folder className="w-3 h-3 text-slate-400 shrink-0" />
+            <Folder className="w-3 h-3 text-muted-foreground shrink-0" />
           )}
           <span className="truncate">{folder.title}</span>
         </div>
@@ -282,22 +326,23 @@ function RenderSubfolder({
       </button>
 
       {isExpanded && (
-        <div className="pl-2 ml-1 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+        <div className="pl-2 ml-1 border-l border-border dark:border-border space-y-0.5">
           {folder.files.map((file) => {
             const href = `/docs/${file.slugPath}`;
-            const isActive = pathname === href;
+            const isActive = activeSlug === file.slugPath;
             return (
               <Link
                 key={file.id}
                 href={href}
+                data-active-doc={isActive}
                 onClick={onSelectDoc}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded text-[11px] truncate transition-colors ${
+                className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs truncate transition-colors ${
                   isActive
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold border-l-2 border-emerald-500'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    ? 'bg-brand-soft text-brand-soft-foreground font-bold border-l-2 border-brand'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                <FileText className="w-3 h-3 shrink-0 text-slate-400" />
+                <FileText className="w-3 h-3 shrink-0 text-muted-foreground" />
                 <span className="truncate">{file.title}</span>
               </Link>
             );

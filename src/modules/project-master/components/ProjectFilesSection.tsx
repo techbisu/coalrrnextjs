@@ -57,12 +57,12 @@ export function ProjectFilesSection({ projectId, prDocs = [] }: { projectId: str
         {/* Missing Clearances Upload */}
         {missingClearances.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-rose-600 flex items-center gap-2">
+            <h4 className="text-sm font-semibold text-destructive flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" /> {t('required_uploads')}
             </h4>
             <div className="space-y-3">
               {missingClearances.map(c => (
-                <div key={c.key} className="rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-900/10">
+                <div key={c.key} className="rounded-md border border-destructive bg-destructive-soft/50 p-3 dark:border-destructive/50 dark:bg-destructive-soft/10">
                   <DocumentUploader
                     checklist_item_key={c.key}
                     label={c.label}
@@ -81,7 +81,7 @@ export function ProjectFilesSection({ projectId, prDocs = [] }: { projectId: str
         {/* Uploaded Files List */}
         <div className="space-y-3">
           <h4 className="text-sm font-semibold flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> {t('uploaded_documents')}
+            <CheckCircle2 className="h-4 w-4 text-success" /> {t('uploaded_documents')}
           </h4>
           {isLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -106,7 +106,7 @@ export function ProjectFilesSection({ projectId, prDocs = [] }: { projectId: str
                         {f.checklist_item_key && f.checklist_item_key.split(',').map((key: string) => (
                           <React.Fragment key={key}>
                             <span>•</span>
-                            <Badge variant="secondary" className="text-[10px] py-0">{key}</Badge>
+                            <Badge variant="secondary" className="text-xs py-0">{key}</Badge>
                           </React.Fragment>
                         ))}
                       </div>

@@ -113,27 +113,27 @@ export function LockBaselineDialog({
             />
             <p className="text-xs text-muted-foreground">
               {nameMatches
-                ? <span className="inline-flex items-center gap-1 text-emerald-600"><CheckCircle2 className="h-3 w-3" /> {t('project_master.name_matches', 'Name matches.')}</span>
+                ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 className="h-3 w-3" /> {t('project_master.name_matches', 'Name matches.')}</span>
                 : <>{t('project_master.expected', 'Expected:')} <span className="font-mono font-medium">{project.name}</span></>}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="approval-date">{t('project.form.approvalDate', 'Approval Date *')}</Label>
+              <Label htmlFor="approval-date">{t('form.approvalDate', 'Approval Date *')}</Label>
               <DatePicker
                 value={approvalDate}
                 onChange={(date) => setApprovalDate(date ? format(date, 'yyyy-MM-dd') : '')}
-                placeholder={t('project.form.approvalDatePlaceholder', 'Select approval date')}
+                placeholder={t('form.approvalDatePlaceholder', 'Select approval date')}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="approval-ref">{t('project.form.boardRef', 'Board Ref / File No *')}</Label>
+              <Label htmlFor="approval-ref">{t('form.boardRef', 'Board Ref / File No *')}</Label>
               <Input
                 id="approval-ref"
                 value={approvalRefNo}
                 onChange={(e) => setApprovalRefNo(e.target.value)}
-                placeholder={t('project.form.boardRefPlaceholder', 'e.g. CIL/BOARD/2026/01')}
+                placeholder={t('form.boardRefPlaceholder', 'e.g. CIL/BOARD/2026/01')}
               />
             </div>
           </div>

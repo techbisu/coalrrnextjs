@@ -32,12 +32,12 @@ export interface UpdateProjectResponse {
   message: string
 }
 
-export class UpdateProjectUseCase implements IUseCase<UpdateProjectRequest, UpdateProjectResponse> {
+export class UpdateProjectUseCase implements IUseCase<UpdateProjectRequest, UpdateProjectResponse, any> {
   constructor(
     private readonly projectRepository: IProjectRepository
   ) {}
 
-  async execute(request: UpdateProjectRequest): Promise<Result<UpdateProjectResponse>> {
+  async execute(request: UpdateProjectRequest): Promise<Result<UpdateProjectResponse, any>> {
     // 1. Fetch domain entity
     const project = await this.projectRepository.findById(request.id)
 
@@ -46,7 +46,9 @@ export class UpdateProjectUseCase implements IUseCase<UpdateProjectRequest, Upda
     }
 
     if (project.isLocked()) {
-      return Fail('Cannot edit a locked baseline')
+      // Typed failure so the API layer can map this to a 400 with a clear message
+      // (plain-string Fail here previously fell through to a generic 500).
+      return Fail(new ProjectAlreadyLockedException(request.id))
     }
 
     // 2. Update entity properties

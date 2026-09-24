@@ -19,11 +19,11 @@ export function GeneratedFormsSection({ items, onOpenWorkspace, readonly = false
   const completedCount = items.filter(item => item.isSatisfied === true).length;
 
   return (
-    <Card className="border-purple-200/80 dark:border-purple-900/40 bg-gradient-to-br from-purple-50/20 via-card to-card shadow-sm overflow-hidden">
-      <CardHeader className="border-b border-purple-100 dark:border-purple-900/30 pb-4">
+    <Card className="border-info/80 dark:border-info/40 bg-gradient-to-br from-info-soft/20 via-card to-card shadow-sm overflow-hidden">
+      <CardHeader className="border-b border-info dark:border-info/30 pb-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+            <div className="p-2 rounded-lg bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
@@ -36,7 +36,7 @@ export function GeneratedFormsSection({ items, onOpenWorkspace, readonly = false
             </div>
           </div>
 
-          <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 font-mono text-xs">
+          <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground font-mono text-xs">
             {completedCount} of {items.length} Finalized
           </Badge>
         </div>

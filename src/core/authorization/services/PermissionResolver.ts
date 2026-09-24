@@ -1,5 +1,6 @@
 import { normalizeModuleCode, MODULE_CODES } from '@/core/config/module-codes.config';
 import type { AuthUser } from '@/lib/auth';
+import { isPrivileged } from '@/core/authorization/privilege';
 
 export type StandardAction =
   | 'view'
@@ -71,6 +72,7 @@ export class PermissionResolver {
       case MODULE_CODES.COMPENSATION_PAYROLL:
         if (act === 'edit' || act === 'create') return ['payroll.edit', 'compensation.edit'];
         if (act === 'review' || act === 'approve') return ['payroll.approve', 'compensation.approve'];
+        if (act === 'transition') return ['payroll.edit', 'payroll.approve', 'compensation.approve', 'workflow.approve'];
         return [`payroll.${act}`];
 
       case MODULE_CODES.EMPLOYMENT_APP:
@@ -96,16 +98,10 @@ export class PermissionResolver {
     if (!user) return false;
 
     const userPerms = user.permissions || [];
-    const userRoles = user.roles || [];
 
-    // 1. Super Admin / Admin wildcard override
-    if (
-      userPerms.includes('*') ||
-      userRoles.some((r) => {
-        const clean = r.toLowerCase().replace(/[^a-z0-9]/g, '');
-        return clean.includes('admin') || clean.includes('super');
-      })
-    ) {
+    // 1. Privilege override = holding the wildcard permission (exact —
+    // never a role-name heuristic; see docs/authorization.md).
+    if (isPrivileged(user)) {
       return true;
     }
 

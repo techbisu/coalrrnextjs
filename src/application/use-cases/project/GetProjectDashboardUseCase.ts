@@ -25,6 +25,9 @@ export interface ProjectDashboardItem {
   total_land_limit_acres: string
   total_budget_ceiling: string
   total_employment_quota: number
+  total_emp_completed: number
+  employmentUtilization: number
+  activeApplicationsCount: number
   boundary: string | null
   statutory_clearances: string | null
   locked_at: string | null
@@ -83,27 +86,19 @@ export class GetProjectDashboardUseCase implements IUseCase<GetProjectDashboardR
     const page = request.page ?? 1
     const pageSize = request.pageSize ?? 20
 
-    // Get dashboard data with calculated metrics
-    const dashboardData = await this.projectRepository.getDashboardData({ scope: request.userScope })
+    // Page-scoped repository query: search, scope and pagination are all
+    // applied in SQL — the repository never loads more than one page of rows.
+    const { rows, total } = await this.projectRepository.getDashboardData({
+      scope: request.userScope,
+      page,
+      pageSize,
+      search: request.search,
+    })
 
-    // Filter by search if provided
-    let filtered = dashboardData
-    if (request.search) {
-      const searchLower = request.search.toLowerCase()
-      filtered = dashboardData.filter(d => 
-        (d.project as any)._projNm?.toLowerCase().includes(searchLower) ||
-        (d.project as any)._eclProjCd?.toLowerCase().includes(searchLower)
-      )
-    }
-
-    // Paginate
-    const total = filtered.length
     const totalPages = Math.ceil(total / pageSize)
-    const start = (page - 1) * pageSize
-    const paged = filtered.slice(start, start + pageSize)
 
     // Map to response DTOs
-    const projects: ProjectDashboardItem[] = paged.map(d => {
+    const projects: ProjectDashboardItem[] = rows.map(d => {
       // Safe extraction to handle both domain entity instances and plain objects
       const p: any = d.project;
       const approvedArea = p.totalApprovedArea ?? p._totalApprovedArea;
@@ -116,11 +111,12 @@ export class GetProjectDashboardUseCase implements IUseCase<GetProjectDashboardR
         : (p.total_budget_ceiling || '0');
       const eclProjCd = p.eclProjCd ?? p._eclProjCd ?? p.mine_cd ?? '';
       const actualMineCd = p.id?.toString() || p.projCd || '';
+      const realMineCd = (d.mine_cds && d.mine_cds.length > 0) ? d.mine_cds[0] : (p.mine_cd || actualMineCd);
 
       return {
       id: actualMineCd,
       name: p.name || p.projNm || p._projNm || '',
-      mine_cd: actualMineCd,
+      mine_cd: realMineCd,
       mine_cds: d.mine_cds || [],
       ecl_proj_cd: eclProjCd,
       state_lgd: d.state_lgd,
@@ -134,6 +130,9 @@ export class GetProjectDashboardUseCase implements IUseCase<GetProjectDashboardR
       rr_budget: rrBudget?.toDecimal ? rrBudget.toDecimal().toString() : (p.rrBudget || p.rr_budget || '0'),
       total_budget_ceiling: totalBudgetCeiling,
       total_employment_quota: p.totalEmpSanctioned ?? p._totalEmpSanctioned ?? p.total_employment_quota ?? 0,
+      total_emp_completed: d.total_emp_completed ?? p.totalEmpCompleted ?? p._totalEmpCompleted ?? 0,
+      employmentUtilization: d.employmentUtilization ?? 0,
+      activeApplicationsCount: d.activeApplicationsCount ?? 0,
       boundary: d.boundary,
       statutory_clearances: d.statutory_clearances,
       locked_at: d.locked_at?.toISOString() ?? null,

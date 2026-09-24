@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { MASTER_REGISTRY } from '@/core/config/master.config'
+import { getCurrentUser } from '@/lib/auth'
+import { unauthorized } from '@/app/api/_lib'
 
 /**
  * Master data lookup API.
@@ -13,11 +15,15 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ table: string }> }
 ) {
+  const user = await getCurrentUser()
+  if (!user) return unauthorized()
+
   try {
     const { table } = await params
     const { searchParams } = new URL(req.url)
 
-    const config = MASTER_REGISTRY[table]
+    const normalizedTable = table === 'projects' ? 'project' : table
+    const config = MASTER_REGISTRY[normalizedTable]
     if (!config) {
       return NextResponse.json({ options: [] })
     }
@@ -44,6 +50,11 @@ export async function GET(
       // Active-only filter
       if (searchParams.get('activeOnly') === 'true' && config.columns.some(c => c.key === 'is_active')) {
         filters.is_active = true
+      }
+
+      // Locked-only filter (e.g. baseline-locked projects)
+      if (searchParams.get('lockedOnly') === 'true' && config.columns.some(c => c.key === 'lockedAt' || c.key === 'locked_at')) {
+        filters.lockedAt = { not: null }
       }
 
       // Cascade dependency filters (e.g. district_lgd=704 → filter blocks by district)

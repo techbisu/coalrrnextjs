@@ -43,33 +43,7 @@ export type {
 } from "./math";
 
 // ── Workflow Engine ──────────────────────────────────────────────────────────
-export {
-  BaselineBreachedGuard,
-  ChecklistFullySatisfiedGuard,
-  COMPENSATION_PAYROLL_ORDERED_STATES,
-  COMPENSATION_PAYROLL_STATES,
-  getReviewRolesForState,
-  ParallelReviewsCompletedGuard,
-  PlotNotAlreadyAcquiredGuard,
-  REVIEW_ROLE_FANOUT,
-  ThresholdMetGuard,
-  WorkflowEngine,
-  WorkflowEventCatalog,
-  WithinProjectBaselineGuard,
-} from "@/core/workflow";
-export type {
-  ActorRole,
-  AttemptTransitionResult,
-  GuardContext,
-  GuardResult,
-  RecordType,
-  SideEffect,
-  Transition,
-  TransitionGuard,
-  WorkflowEventName,
-  WorkflowState,
-  WorkflowStateMeta,
-} from "@/core/workflow";
+// Workflow FSM deleted.
 
 // ── Docx Engine ──────────────────────────────────────────────────────────────
 export {

@@ -24,7 +24,7 @@ export function AuditDiffViewer({ changes }: { changes: AuditChangePayload[] }) 
               <TableCell className="text-destructive max-w-[200px] truncate" title={change.old_value || ""}>
                 {change.old_value || "-"}
               </TableCell>
-              <TableCell className="text-emerald-600 dark:text-emerald-400 max-w-[200px] truncate" title={change.new_value || ""}>
+              <TableCell className="text-success dark:text-success max-w-[200px] truncate" title={change.new_value || ""}>
                 {change.new_value || "-"}
               </TableCell>
               <TableCell className="text-right">

@@ -38,12 +38,17 @@ yarn-error.log*
 .vercel
 
 
+# prisma — generated client is rebuilt by `prisma generate` (postinstall + build)
+/src/lib/generated/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 local-*
 .claude
 .z-ai-config
+.context-bridge
+.v3code
 *.log
 dev.log
 dev.out.log
@@ -58,4 +63,7 @@ scratch/
 *.sql
 !prisma/migrations/**/*.sql
 !db/**/*.sql
+db/dump*.sql
+db/*.txt
 *.truth
+.freebuff/

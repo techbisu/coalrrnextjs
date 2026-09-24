@@ -57,8 +57,10 @@
   "exclude": [
     "node_modules",
     ".next/dev",
+    "src/lib/generated",
     "upload",
     "examples",
+    "scripts",
     "seed-demo.ts",
     "seed-rbac.ts",
     "seed-users.ts",

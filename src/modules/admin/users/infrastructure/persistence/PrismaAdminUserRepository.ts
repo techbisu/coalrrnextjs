@@ -10,7 +10,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     }
 
     return AdminUser.reconstitute({
-      id: record.id,
+      id: record.user_id,
       tenantId: record.tenant_id,
       tenantName: record.tenant?.tenantName || null,
       name: record.name,
@@ -41,7 +41,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
       include: {
         auth_session: {
           where: { expires_at: { gt: new Date() } },
-          select: { id: true }
+          select: { auth_session_id: true }
         },
         tenant: true,
         user_org_scopes: {
@@ -52,12 +52,12 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     })
 
     const roles = await db.model_has_role.findMany({
-      where: { model_id: { in: users.map(u => u.id.toString()) }, model_type: 'user' },
+      where: { model_id: { in: users.map(u => u.user_id.toString()) }, model_type: 'user' },
       include: { role: true }
     })
 
     return users.map(u => {
-      const userRoles = roles.filter(r => r.model_id === u.id.toString())
+      const userRoles = roles.filter(r => r.model_id === u.user_id.toString())
       return this.mapToDomain({ ...u, userRoles })
     })
   }
@@ -91,7 +91,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
         include: {
           auth_session: {
             where: { expires_at: { gt: new Date() } },
-            select: { id: true }
+            select: { auth_session_id: true }
           },
           tenant: true,
           user_org_scopes: {
@@ -105,13 +105,13 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     ]);
 
     const roles = await db.model_has_role.findMany({
-      where: { model_id: { in: users.map(u => u.id.toString()) }, model_type: 'user' },
+      where: { model_id: { in: users.map(u => u.user_id.toString()) }, model_type: 'user' },
       include: { role: true }
     })
 
     return {
       data: users.map(u => {
-        const userRoles = roles.filter(r => r.model_id === u.id.toString())
+        const userRoles = roles.filter(r => r.model_id === u.user_id.toString())
         return this.mapToDomain({ ...u, userRoles })
       }),
       total,
@@ -123,11 +123,11 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     if (isNaN(numericId)) return null;
     const userRecord = await db.user.findUnique({ 
-      where: { id: numericId },
+      where: { user_id: numericId },
       include: {
         auth_session: {
           where: { expires_at: { gt: new Date() } },
-          select: { id: true }
+          select: { auth_session_id: true }
         },
         tenant: true,
         user_org_scopes: {
@@ -140,7 +140,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     if (!userRecord) return null
 
     const roles = await db.model_has_role.findMany({
-      where: { model_id: userRecord.id.toString(), model_type: 'user' },
+      where: { model_id: userRecord.user_id.toString(), model_type: 'user' },
       include: { role: true }
     })
 
@@ -156,7 +156,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
   async update(user: AdminUser): Promise<AdminUser> {
     const persistenceData = user.toPersistence()
     const dbUser = await db.user.update({ 
-      where: { id: persistenceData.id }, 
+      where: { user_id: persistenceData.user_id }, 
       data: persistenceData as any 
     })
     return this.mapToDomain(dbUser)
@@ -165,6 +165,6 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
   async delete(id: string | number): Promise<void> {
     const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     if (isNaN(numericId)) throw new Error('Invalid user ID');
-    await db.user.delete({ where: { id: numericId } })
+    await db.user.delete({ where: { user_id: numericId } })
   }
 }

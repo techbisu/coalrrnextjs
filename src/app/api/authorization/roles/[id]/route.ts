@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params
     const role = await db.role.findUnique({
-      where: { id },
+      where: { role_id: id },
       include: {
         role_has_permission: {
           include: { permission: true },

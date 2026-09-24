@@ -21,6 +21,9 @@ export interface RecipientOption {
   role: string
   area_cd: string | null
   mine_cd: string | null
+  area_name?: string | null
+  mine_name?: string | null
+  isAdjacentRecipient?: boolean
 }
 
 export interface ForwardDialogProps {
@@ -142,28 +145,42 @@ export function ForwardDialog({
                 Default role assignment ({targetRole.toUpperCase()}) will be assigned.
               </p>
             ) : (
-              <div className="space-y-1.5 max-h-[160px] overflow-y-auto border rounded-md p-2">
-                {recipients.map((r) => (
-                  <div
-                    key={r.userId}
-                    onClick={() => setSelectedUserId(r.userId)}
-                    className={`flex items-center justify-between p-2 rounded-md cursor-pointer text-xs transition-colors ${
-                      selectedUserId === r.userId
-                        ? 'bg-primary/10 border border-primary/40 font-medium'
-                        : 'hover:bg-muted'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold text-foreground">{r.name}</div>
-                      <div className="text-muted-foreground">
-                        {r.designation ?? r.role} {r.area_cd ? `(${r.area_cd})` : ''}
+              <div className="space-y-1.5 max-h-[200px] overflow-y-auto border rounded-md p-2">
+                {recipients.map((r) => {
+                  const locationText = [r.area_name || r.area_cd, r.mine_name || r.mine_cd]
+                    .filter(Boolean)
+                    .join(' · ')
+
+                  return (
+                    <div
+                      key={r.userId}
+                      onClick={() => setSelectedUserId(r.userId)}
+                      className={`flex items-center justify-between p-2.5 rounded-md cursor-pointer text-xs transition-colors ${
+                        selectedUserId === r.userId
+                          ? 'bg-success-soft border border-success dark:bg-success-soft dark:border-success font-medium'
+                          : 'hover:bg-muted border border-transparent'
+                      }`}
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-foreground">{r.name}</span>
+                          {r.isAdjacentRecipient && (
+                            <span className="px-1.5 py-0.5 text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground rounded">
+                              Adjacent Officer
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-muted-foreground text-xs ">
+                          {r.designation ?? r.role}
+                          {locationText ? <span className="text-foreground/75 font-medium ml-1">({locationText})</span> : null}
+                        </div>
                       </div>
+                      {selectedUserId === r.userId && (
+                        <UserCheck className="w-4 h-4 text-success shrink-0 ml-2" />
+                      )}
                     </div>
-                    {selectedUserId === r.userId && (
-                      <UserCheck className="w-4 h-4 text-primary shrink-0" />
-                    )}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>

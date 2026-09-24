@@ -13,7 +13,7 @@
  * No Vercel Cron, no external scheduler — self-contained.
  */
 import { db } from '@/lib/db'
-import type { Prisma } from '@prisma/client'
+import type { Prisma } from '@/lib/generated/prisma/client'
 
 export interface EventPayload {
   event_name: string

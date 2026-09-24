@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     }
 
     const updated = await db.file_record.update({
-      where: { id: fileId },
+      where: { file_id: fileId },
       data: {
         tags: tagsString,
         updt_ts: new Date(),
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 
     return NextResponse.json({
       success: true,
-      file_id: updated.id,
+      file_id: updated.file_id,
       tags: updated.tags ? updated.tags.split(',') : [],
     })
   } catch (error: any) {

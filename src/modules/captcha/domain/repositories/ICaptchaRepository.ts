@@ -1,4 +1,4 @@
-import { captcha_challenge, Prisma } from '@prisma/client';
+import { captcha_challenge, Prisma } from '@/lib/generated/prisma/client';
 
 export interface ICaptchaRepository {
   saveChallenge(data: Prisma.captcha_challengeCreateInput): Promise<captcha_challenge>;

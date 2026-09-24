@@ -1,11 +1,18 @@
 import { NextRequest } from 'next/server'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import { GenerateResetTokenUseCase } from '@/modules/admin/users/application/use-cases/GenerateResetTokenUseCase'
-
-// Note: Rate limiting would ideally be placed in middleware or an API gateway.
-// In a full production setup, a Redis-based rate limiter should be called here.
+import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
+  // Rate limit: 5 req/min per IP, fail-closed (brute-force + user-enumeration protection)
+  const rl = authRateLimiter.check(getClientIdentifier(req))
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
+    })
+  }
+
   try {
     const body = await readJson<{ email?: string }>(req)
     if (!body?.email) {

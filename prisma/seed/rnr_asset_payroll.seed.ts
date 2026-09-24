@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
 
 export async function seedRnrAssetPayroll(db: PrismaClient) {
@@ -9,16 +9,16 @@ export async function seedRnrAssetPayroll(db: PrismaClient) {
 
   if (!project || claims.length < 4) return
 
-  const existing = await db.rnr_asset_payroll.findFirst({ where: { payroll_code: 'RNR-2025-0001' } })
+  const existing = await (db as any).payroll.findFirst({ where: { payroll_code: 'RNR-2025-0001' } })
   if (existing) return
 
-  const rnr = await db.rnr_asset_payroll.create({
+  const rnr = await (db as any).payroll.create({
     data: {
       id: randomUUID(),
       project_id: project.projCd,
       payroll_code: 'RNR-2025-0001',
       state: 'Approved',
-      total_value: '775000.00',
+      total_award: '775000.00',
       updt_ts: new Date(),
     },
   })
@@ -31,8 +31,17 @@ export async function seedRnrAssetPayroll(db: PrismaClient) {
   ]
   
   for (const l of rnrLines) {
-    await db.rnr_asset_payroll_line.create({
-      data: { id: randomUUID(), payroll_id: rnr.id, beneficiary_name: l.name, entitlement_type: l.type, valuation_amount: l.amount, pwd_rate_reference: l.ref, formula_snapshot: JSON.stringify({ rate: l.amount }), updt_ts: new Date() },
+    await (db as any).payroll_line.create({
+      data: {
+        id: randomUUID(),
+        payroll_id: rnr.id,
+        paf_id: 'PAF-SEED-001',
+        payee_name: l.name,
+        asset_description: l.type,
+        amount: l.amount,
+        rate_snapshot: { rate: l.amount, ref: l.ref },
+        updt_ts: new Date(),
+      },
     })
   }
 }

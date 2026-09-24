@@ -57,6 +57,11 @@ export const routes = {
     details: (publicId: string) => `/workflows/${publicId}`,
   },
 
+  possession: {
+    list: () => '/possession',
+    details: (proposalId: string) => `/possession/${proposalId}`,
+  },
+
   file: {
     // For secure signing, call the Server Action `generateSignedDownloadUrl(file_id)` instead
     download: (file_id: string) => `/api/files/${file_id}/download`
@@ -85,7 +90,8 @@ export class UrlParser {
       'nominations': 'nomination',
       'employment': 'employment',
       'employment-wizard': 'employment-wizard',
-      'workflows': 'workflow-inbox'
+      'workflows': 'workflow-inbox',
+      'possession': 'possession'
     }
 
     const view = viewMap[moduleRoute] || 'dashboard'

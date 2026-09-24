@@ -3,9 +3,14 @@ import { IRoleRepository } from '../interfaces/IRoleRepository'
 import { PermissionCache } from '../cache/PermissionCache'
 import { CachedPermissions } from '../types'
 import { getCurrentUser } from '@/lib/auth'
+import { isPrivileged } from '@/core/authorization/privilege'
+import { WILDCARD_PERMISSION, ROLE_NAMES } from '@/core/config/rbac.config'
 
 export class AuthorizationService {
-  public static readonly SUPER_ADMIN_ROLE = 'Super Administrator'
+  /** Exact identity-key constant (role.name) — A9 pin; never display_name. */
+  public static readonly SUPER_ADMIN_ROLE = ROLE_NAMES.SUPER_ADMIN
+  /** Wildcard permission constant. Privilege = holding it. */
+  public static readonly WILDCARD_PERMISSION = WILDCARD_PERMISSION
 
   constructor(
     private roleRepo: IRoleRepository,
@@ -27,20 +32,24 @@ export class AuthorizationService {
   }
 
   async can(user_id: string, permission: string): Promise<boolean> {
-    if (await this.isSuperAdmin(user_id)) return true
     const perms = await this.getUserPermissions(user_id)
+    // Requesting '*' has a defined meaning: granted iff the subject holds '*'
+    // (same predicate everywhere — one wildcard semantic).
+    if (permission === WILDCARD_PERMISSION) {
+      return isPrivileged({ permissions: perms })
+    }
     return perms.includes(permission)
   }
 
   async canAny(user_id: string, permissions: string[]): Promise<boolean> {
-    if (await this.isSuperAdmin(user_id)) return true
     const perms = await this.getUserPermissions(user_id)
+    if (isPrivileged({ permissions: perms })) return true
     return permissions.some(p => perms.includes(p))
   }
 
   async canAll(user_id: string, permissions: string[]): Promise<boolean> {
-    if (await this.isSuperAdmin(user_id)) return true
     const perms = await this.getUserPermissions(user_id)
+    if (isPrivileged({ permissions: perms })) return true
     return permissions.every(p => perms.includes(p))
   }
 
@@ -58,6 +67,10 @@ export class AuthorizationService {
     return rolesToCheck.some(r => roles.includes(r))
   }
 
+  /**
+   * Exact role-membership query by identity key (role.name). Kept for
+   * routing/display callers — privilege decisions must use isPrivileged.
+   */
   async isSuperAdmin(user_id: string): Promise<boolean> {
     return this.hasRole(user_id, AuthorizationService.SUPER_ADMIN_ROLE)
   }
@@ -81,7 +94,7 @@ export class AuthorizationService {
     const directPerms = await this.permissionRepo.findByUser(user_id)
 
     // To get inherited permissions efficiently, we could fetch full role objects
-    const fullRoles = await Promise.all(userRoles.map(r => this.roleRepo.findById(r.id)))
+    const fullRoles = await Promise.all(userRoles.map(r => this.roleRepo.findById(r.role_id)))
 
     const roles = userRoles.map(ur => ur.name)
     const permissions = new Set<string>()

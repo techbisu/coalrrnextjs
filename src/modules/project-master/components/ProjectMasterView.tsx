@@ -56,6 +56,7 @@ interface ProjectData {
   proj_cd?: string; status?: string;
   area_cd?: string; state_lgd?: bigint; district_lgd?: string; block_lgd?: string; mouza_lgds?: string[]; pr_docs?: UploadedDoc[]
   total_land_limit_acres: string; total_budget_ceiling: string; total_employment_quota: number
+  total_emp_completed?: number; employmentUtilization?: number; activeApplicationsCount?: number
   total_acquired_area: string; areaUtilization: number;
   boundary: string; statutory_clearances: string | null
   locked_at: string | null; isLocked: boolean
@@ -100,7 +101,9 @@ async function fetchProjects(): Promise<ProjectData[]> {
   })
   if (!r.ok) throw new Error('Failed to load projects')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  return []
 }
 
 async function fetchProposals(): Promise<any[]> {
@@ -110,7 +113,10 @@ async function fetchProposals(): Promise<any[]> {
   })
   if (!r.ok) throw new Error('Failed to load proposals')
   const json = await r.json()
-  return json.data || json
+  if (Array.isArray(json)) return json
+  if (json && Array.isArray(json.data)) return json.data
+  if (json && Array.isArray(json.proposals)) return json.proposals
+  return []
 }
 
 // ─── Project form payload (shared by create + edit) ────────────────────────
@@ -442,7 +448,7 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
           )}
           {project.isLocked && (
             <Can permission="project.edit">
-              <Button onClick={() => setFormXXIIOpen(true)} variant="default" className="bg-amber-600 hover:bg-amber-700 text-white">
+              <Button onClick={() => setFormXXIIOpen(true)} variant="default" className="bg-brand hover:bg-brand/90 text-white">
                 <FileWarning className="mr-2 h-4 w-4" /> Simulate Form-XXII
               </Button>
             </Can>
@@ -560,6 +566,33 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
             </div>
           </SectionCard>
 
+          {/* Employment compliance */}
+          <SectionCard title={t('project_master.employment_compliance.title', 'Employment Compliance')} icon={Users} description={t('project_master.employment_compliance.desc', 'WithinProjectBaseline guard — appointments cannot exceed quota')}>
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm">{t('project_master.employment_compliance.appointed', 'Appointed vs. quota')}</span>
+                <span className="text-sm tabular-nums">
+                  <span className="font-semibold">{project.total_emp_completed ?? 0}</span>
+                  <span className="text-muted-foreground"> / {project.total_employment_quota} jobs</span>
+                </span>
+              </div>
+              <Progress value={Number(project.employmentUtilization ?? 0)} className="h-3" indicatorClassName={Number(project.employmentUtilization ?? 0) < 80 ? 'bg-primary' : 'bg-destructive'} />
+              <p className="text-xs text-muted-foreground">
+                {Number(project.employmentUtilization ?? 0) < 80
+                  ? `✓ ${t('project_master.employment_compliance.within_baseline', { defaultValue: 'Within baseline — {{pct}}% utilized, headroom for {{count}} appointment(s).', pct: project.employmentUtilization ?? 0, count: Math.max(0, project.total_employment_quota - (project.total_emp_completed ?? 0)) })}`
+                  : `⚠ ${t('project_master.employment_compliance.breach_warning', 'Approaching quota — baseline breach will route appointments to Board Escalation.')}`}
+              </p>
+              {project.activeApplicationsCount !== undefined && project.activeApplicationsCount > 0 && (
+                <div className="pt-2 flex items-center justify-between text-xs text-muted-foreground border-t border-border/50">
+                  <span>{t('project_master.employment_compliance.pipeline', 'Active Applications in Pipeline')}:</span>
+                  <Badge variant="secondary" className="font-mono text-xs">
+                    {project.activeApplicationsCount} {t('project_master.employment_compliance.in_progress', 'in progress')}
+                  </Badge>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+
           {/* Area progress */}
           <SectionCard title="Area Compliance" icon={MapPin} description="WithinProjectBaseline guard — acquisitions limit">
             <div className="space-y-2">
@@ -570,7 +603,7 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
                   <span className="text-muted-foreground"> / {formatNumber(project.total_land_limit_acres, 2)} ac</span>
                 </span>
               </div>
-              <Progress value={Number(project.areaUtilization)} className="h-3" indicatorClassName={Number(project.areaUtilization) < 95 ? 'bg-emerald-500' : 'bg-destructive'} />
+              <Progress value={Number(project.areaUtilization)} className="h-3" indicatorClassName={Number(project.areaUtilization) < 95 ? 'bg-success/10' : 'bg-destructive'} />
               <p className="text-xs text-muted-foreground">
                 {Number(project.areaUtilization) < 95
                   ? `✓ Within baseline — ${Number(project.areaUtilization).toFixed(1)}% acquired.`

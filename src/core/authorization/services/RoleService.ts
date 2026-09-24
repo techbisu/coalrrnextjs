@@ -36,14 +36,14 @@ export class RoleService {
     const role = await this.roleRepo.findByName(roleName)
     if (!role) throw new Error(`role ${roleName} not found`)
     
-    await this.roleRepo.assignToUser(user_id, role.id)
+    await this.roleRepo.assignToUser(user_id, role.role_id)
     await PermissionCache.invalidate(user_id)
   }
 
   async syncUserRoles(user_id: string, roleNames: string[]) {
     if (roleNames.length > 0) {
       const roles = await this.roleRepo.findRolesByNames(roleNames)
-      await this.roleRepo.syncUserRoles(user_id, roles.map(r => r.id))
+      await this.roleRepo.syncUserRoles(user_id, roles.map(r => r.role_id))
     } else {
       await this.roleRepo.syncUserRoles(user_id, [])
     }
@@ -54,7 +54,7 @@ export class RoleService {
   async syncPermissions(role_id: string, permissionNames: string[]) {
     if (permissionNames.length > 0) {
       const perms = await this.permissionRepo.findPermissionsByNames(permissionNames)
-      await this.roleRepo.syncPermissions(role_id, perms.map(p => p.id))
+      await this.roleRepo.syncPermissions(role_id, perms.map(p => p.permission_id))
     } else {
       await this.roleRepo.syncPermissions(role_id, [])
     }

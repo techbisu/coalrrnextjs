@@ -1,9 +1,13 @@
 'use client'
 
-import * as React from 'react'
-import { ProjectBoundarySection } from './ProjectBoundarySection'
+import dynamic from 'next/dynamic'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { useAuth } from '@/authorization/providers/AuthProvider'
+
+const ProjectBoundarySection = dynamic(
+  () => import('./ProjectBoundarySection').then((m) => m.ProjectBoundarySection),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse bg-muted rounded-lg" /> }
+)
 
 export function ProjectDocumentsSection({ project }: { project: any }) {
   const { user } = useAuth()

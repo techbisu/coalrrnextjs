@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { MasterIDBCache } from '../cache/MasterIDBCache'
 import { masterQueryKey } from '../hooks/useMasterQuery'
 
@@ -37,6 +38,7 @@ const ROOT_MASTERS = [
  */
 export function MasterDataPrefetcher() {
   const queryClient = useQueryClient()
+  const { user, isLoading } = useAuth()
   const hasRunRef = React.useRef(false)
 
   const checkVersionAndPrefetch = React.useCallback(async () => {
@@ -94,10 +96,15 @@ export function MasterDataPrefetcher() {
   }, [queryClient])
 
   React.useEffect(() => {
+    // Do not prefetch if unauthenticated (e.g. on /login) or while session is initializing
+    if (isLoading || !user) {
+      hasRunRef.current = false
+      return
+    }
     if (hasRunRef.current) return
     hasRunRef.current = true
 
-    // Run immediately on app mount
+    // Run immediately on authenticated session mount
     checkVersionAndPrefetch()
 
     // Re-check every 5 minutes
@@ -110,7 +117,7 @@ export function MasterDataPrefetcher() {
       clearInterval(intervalId)
       window.removeEventListener('focus', checkVersionAndPrefetch)
     }
-  }, [checkVersionAndPrefetch])
+  }, [isLoading, user, checkVersionAndPrefetch])
 
   return null
 }

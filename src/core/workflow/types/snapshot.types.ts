@@ -102,6 +102,24 @@ export interface WorkflowAssignmentNode {
   readonly recommendations?: readonly WorkflowRecommendationItem[];
 }
 
+export interface WorkflowTransitionRecipient {
+  readonly required: boolean;
+  readonly selectionType?: 'AREA' | 'MINE' | 'CASCADE_AREA_MINE_UNIT' | 'USER' | null;
+  readonly allowedAreaCds?: readonly string[];
+  readonly allowedMineCds?: readonly string[];
+}
+
+export interface WorkflowTransitionDestination {
+  readonly state: string;
+  readonly label?: string;
+  readonly targetRole?: string;
+}
+
+export interface WorkflowTransitionGuards {
+  readonly canExecute: boolean;
+  readonly blockingReasons?: ReadonlyArray<{ code: string; label: string; targetType?: string; targetCode?: string }>;
+}
+
 export interface WorkflowTransitionOption {
   readonly transitionId: string;
   readonly name: string;
@@ -113,6 +131,11 @@ export interface WorkflowTransitionOption {
   readonly targetOptionsSource?: string;
   readonly isAllowed: boolean;
   readonly disabledReason?: string;
+  readonly recipient?: WorkflowTransitionRecipient;
+  readonly destination?: WorkflowTransitionDestination;
+  readonly reason?: { readonly required: boolean };
+  readonly supportingDocument?: { readonly allowed: boolean; readonly required: boolean };
+  readonly guards?: WorkflowTransitionGuards;
 }
 
 export interface CurrentUserCapabilities {
@@ -150,6 +173,18 @@ export interface WorkflowSnapshot {
   };
   readonly assignments: readonly WorkflowAssignmentNode[];
   readonly availableTransitions: readonly WorkflowTransitionOption[];
+  readonly fromUser?: {
+    readonly id: number;
+    readonly name: string;
+    readonly role?: string;
+    readonly taskCount: number;
+    readonly completedCount: number;
+  } | null;
+  readonly nextSuggestedRecipient?: {
+    readonly role?: string;
+    readonly reason?: string;
+    readonly count: number;
+  } | null;
   readonly currentUserCapabilities: CurrentUserCapabilities;
   readonly pendingWorkSummary?: PendingWorkSummary;
   readonly updatedAt: string;

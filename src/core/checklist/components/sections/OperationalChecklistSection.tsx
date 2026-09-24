@@ -19,6 +19,7 @@ interface OperationalChecklistSectionProps {
   moduleCode: string;
   onSubmit: (requirementId: string, documentId?: string, userInput?: any) => Promise<void>;
   readonly?: boolean;
+  proposalContext?: Record<string, any>;
 }
 
 export function OperationalChecklistSection({
@@ -27,7 +28,8 @@ export function OperationalChecklistSection({
   checkableId,
   moduleCode,
   onSubmit,
-  readonly = false
+  readonly = false,
+  proposalContext
 }: OperationalChecklistSectionProps) {
   const [filter, setFilter] = useState<'all' | 'pending' | 'satisfied'>('all');
 
@@ -68,7 +70,7 @@ export function OperationalChecklistSection({
       );
     }
 
-    if (type === 'boolean') {
+    if (type === 'boolean' || type === 'confirmation') {
       return (
         <BooleanField
           key={item.ruleId}
@@ -106,6 +108,8 @@ export function OperationalChecklistSection({
           title={item.title}
           description={item.description}
           isMandatory={item.isMandatory}
+          inputSchema={item.inputSchema}
+          sourceFieldValue={item.inputSchema?.source_field && proposalContext ? proposalContext[item.inputSchema.source_field] : undefined}
           submission={item.submission}
           onSubmit={onSubmit}
           readonly={readonly}
@@ -167,7 +171,7 @@ export function OperationalChecklistSection({
       <CardHeader className="border-b border-border/60 pb-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+            <div className="p-2 rounded-lg bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
               <FileText className="w-5 h-5" />
             </div>
             <div>

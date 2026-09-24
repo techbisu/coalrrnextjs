@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/lib/utils'
 import {
-  CheckCircle2, Circle, Clock, AlertCircle, FileText, ChevronRight, Lock, PenTool, Edit3, ShieldCheck, ExternalLink,
+  CheckCircle2, Circle, Clock, AlertCircle, FileText, ChevronRight, Lock, PenTool, Edit3, ShieldCheck, ExternalLink, Check,
 } from 'lucide-react'
 
 export type ChecklistItemStatus = 'pending' | 'in_progress' | 'complete' | 'skipped'
@@ -68,10 +68,10 @@ export interface SmartChecklistProps {
 }
 
 const STATUS_ICON: Record<ChecklistItemStatus, React.ReactNode> = {
-  complete: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
-  in_progress: <Clock className="h-5 w-5 text-amber-600" />,
+  complete: <CheckCircle2 className="h-5 w-5 text-success" />,
+  in_progress: <Clock className="h-5 w-5 text-warning" />,
   pending: <Circle className="h-5 w-5 text-muted-foreground/60" />,
-  skipped: <AlertCircle className="h-5 w-5 text-slate-400" />,
+  skipped: <AlertCircle className="h-5 w-5 text-muted-foreground" />,
 }
 
 export function SmartChecklist({
@@ -118,7 +118,7 @@ export function SmartChecklist({
           </div>
         </div>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        <Progress value={percent} className="mt-2 h-1.5" indicatorClassName={allRequiredDone ? 'bg-emerald-500' : 'bg-amber-500'} />
+        <Progress value={percent} className="mt-2 h-1.5" indicatorClassName={allRequiredDone ? 'bg-success/10' : 'bg-warning-soft0'} />
       </CardHeader>
 
       <CardContent className="space-y-2 pt-0">
@@ -127,8 +127,8 @@ export function SmartChecklist({
             key={item.key}
             className={cn(
               'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-transparent px-3 py-2.5 transition',
-              item.status === 'complete' && 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-100',
-              item.status === 'in_progress' && 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-100',
+              item.status === 'complete' && 'bg-success-soft/50 dark:bg-success-soft/20 border-success',
+              item.status === 'in_progress' && 'bg-warning-soft/40 dark:bg-warning-soft/20 border-warning',
             )}
           >
             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -139,7 +139,7 @@ export function SmartChecklist({
                     {item.label}
                   </span>
                   {item.required && (
-                    <Badge variant="secondary" className="h-4 px-1 text-[10px] uppercase">required</Badge>
+                    <Badge variant="secondary" className="h-4 px-1 text-xs uppercase">required</Badge>
                   )}
                 </div>
 
@@ -151,13 +151,13 @@ export function SmartChecklist({
                         key={idx}
                         variant="outline"
                         className={cn(
-                          'text-[10px] px-1.5 py-0 font-normal h-4 gap-1',
-                          st.status === 'COMPLETED' && 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                          st.status === 'PENDING' && 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse',
-                          st.status === 'LOCKED' && 'bg-slate-100 text-slate-400 border-slate-200',
+                          'text-xs px-1.5 py-0 font-normal h-4 gap-1',
+                          st.status === 'COMPLETED' && 'bg-success-soft text-success-soft-foreground border-success',
+                          st.status === 'PENDING' && 'bg-warning-soft text-warning-soft-foreground border-warning',
+                          st.status === 'LOCKED' && 'bg-muted text-muted-foreground border-border',
                         )}
                       >
-                        {st.status === 'COMPLETED' ? '✓' : st.status === 'LOCKED' ? '🔒' : '⏳'} {st.type}
+                        {st.status === 'COMPLETED' ? <Check className="h-2.5 w-2.5" aria-hidden /> : st.status === 'LOCKED' ? <Lock className="h-2.5 w-2.5" aria-hidden /> : <Clock className="h-2.5 w-2.5" aria-hidden />} {st.type}
                       </Badge>
                     ))}
                   </div>
@@ -180,20 +180,20 @@ export function SmartChecklist({
                         <PenTool className="h-3.5 w-3.5" /> Generate
                       </Button>
                     ) : item.generatedDocInfo.nextAction.type === 'ADDITIONAL_INFO' && (onFillAdditionalInfo || onOpenWorkspace) ? (
-                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-blue-600 hover:bg-blue-700" onClick={() => (onFillAdditionalInfo || onOpenWorkspace)!(item)}>
+                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-info-solid hover:bg-info-solid/90" onClick={() => (onFillAdditionalInfo || onOpenWorkspace)!(item)}>
                         <Edit3 className="h-3.5 w-3.5" /> Fill Info
                       </Button>
                     ) : item.generatedDocInfo.nextAction.type === 'REVIEW' && (onReviewDocument || onOpenWorkspace) ? (
-                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-purple-600 hover:bg-purple-700" onClick={() => (onReviewDocument || onOpenWorkspace)!(item)}>
+                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-info-solid hover:bg-info-solid/90" onClick={() => (onReviewDocument || onOpenWorkspace)!(item)}>
                         <ShieldCheck className="h-3.5 w-3.5" /> Review
                       </Button>
                     ) : item.generatedDocInfo.nextAction.type === 'SIGN' && (onSignDocument || onOpenWorkspace) ? (
-                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-emerald-600 hover:bg-emerald-700" onClick={() => (onSignDocument || onOpenWorkspace)!(item)}>
+                      <Button size="sm" variant="default" className="h-8 text-xs gap-1.5 shadow-sm bg-brand hover:bg-brand/90" onClick={() => (onSignDocument || onOpenWorkspace)!(item)}>
                         <PenTool className="h-3.5 w-3.5" /> Sign
                       </Button>
                     ) : null
                   ) : (
-                    <Badge variant="outline" className="text-[11px] text-amber-700 bg-amber-50 border-amber-200 py-1">
+                    <Badge variant="outline" className="text-xs text-brand-foreground-strong bg-warning-soft border-warning py-1">
                       Awaiting Authorized {item.generatedDocInfo.nextAction.type === 'REVIEW' ? 'Reviewer' : 'Signer'}
                     </Badge>
                   )
@@ -236,7 +236,7 @@ export function SmartChecklist({
                     <Button
                       onClick={onForward}
                       disabled={!allRequiredDone}
-                      className={cn(allRequiredDone && 'bg-emerald-600 hover:bg-emerald-700')}
+                      className={cn(allRequiredDone && 'bg-brand hover:bg-brand/90')}
                     >
                       {forwardLabel}
                       {allRequiredDone ? <ChevronRight className="h-4 w-4" /> : <Lock className="h-3.5 w-3.5" />}

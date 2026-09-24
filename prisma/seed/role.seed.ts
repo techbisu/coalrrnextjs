@@ -1,78 +1,195 @@
-import type { PrismaClient } from '@prisma/client'
+import 'dotenv/config'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
+import { createRawPrismaClient } from '@/lib/prisma-client'
 import { randomUUID } from 'crypto'
+import { WILDCARD_PERMISSION, TIER_PERMISSION_CODES, TIER_CLOSURE, ROLE_NAMES } from '@/core/config/rbac.config'
+
+/**
+ * Hierarchy tier closure per canonical seeded role (role.name = identity key).
+ * Tiers are PERMISSIONS (tier.*) granted as a transitive closure:
+ * unit ⊂ area ⊂ hq ⊂ board. Legacy aliases map to their composite tier.
+ * Exported for the RBAC invariant tests (tests/unit/core/authorization).
+ */
+export const ROLE_TIER_GRANTS: Record<string, keyof typeof TIER_PERMISSION_CODES> = {
+  // Unit tier
+  'Land Clerk': 'UNIT',
+  'Surveyor': 'UNIT',
+  'Colliery Manager': 'UNIT',
+  'Project Agent': 'UNIT',
+  'Unit Officer': 'UNIT',
+  'Deo': 'UNIT',
+  // Area tier (includes unit)
+  'Area Land Officer': 'AREA',
+  'Area Land Cell Member': 'AREA',
+  'Area General Manager': 'AREA',
+  'Area Finance Manager': 'AREA',
+  'Area Officer': 'AREA',
+  // HQ tier (includes area + unit)
+  'Land Officer LRE': 'HQ',
+  'GM LRE': 'HQ',
+  'GM Planning': 'HQ',
+  'GM Finance': 'HQ',
+  'GM Safety': 'HQ',
+  // Board tier (includes hq + area + unit)
+  'Director': 'BOARD',
+  'Super Administrator': 'BOARD',
+}
+
+export const CANONICAL_PERMS = [
+  // ── Hierarchy tier permissions (granted as closure per role) ────────────
+  // NOTE: the wildcard privilege is NOT in this shared array — Director
+  // spreads `perms` and must stay NOT privileged (A1 disposition). '*' is
+  // appended to Super Administrator's definition only.
+  TIER_PERMISSION_CODES.UNIT,
+  TIER_PERMISSION_CODES.AREA,
+  TIER_PERMISSION_CODES.HQ,
+  TIER_PERMISSION_CODES.BOARD,
+
+  // ── Project module ──────────────────────────────────────────────────────
+  'project.view', 'project.create', 'project.edit', 'project.lock',
+  'project.file.workspace.view',    // view & download files on project entities
+  'project.file.workspace.upload',  // upload / link / tag files on project entities
+
+  // ── Land Acquisition module ─────────────────────────────────────────────
+  'acquisition.view', 'acquisition.create', 'acquisition.edit', 'acquisition.approve',
+  'acquisition.file.workspace.view',
+  'acquisition.file.workspace.upload',
+
+  // ── Proposal module ─────────────────────────────────────────────────────
+  'proposal.view', 'proposal.create', 'proposal.edit', 'proposal.approve',
+  'proposal.file.workspace.view',
+  'proposal.file.workspace.upload',
+
+  // ── Payroll / Compensation module ───────────────────────────────────────
+  'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.approve', 'payroll.reject',
+  'payroll.sign_antidup', 'payroll.area_vet', 'payroll.hq_vet', 'payroll.award.publish',
+  'payroll.valuation.request', 'payroll.valuation.verify',
+  'payroll.file.workspace.view',
+  'payroll.file.workspace.upload',
+
+  // ── Global File Manager module ──────────────────────────────────────────
+  'file.workspace.view',    // global view & download files on any entity
+  'file.workspace.upload',  // global upload / link / tag files on any entity
+
+  // ── Nominee Pool (M9) module ──────────────────────────────────────────
+  'pool.view', 'pool.view.own', 'pool.create', 'pool.contribute',
+  'pool.nominate.internal', 'pool.revoke_contribution',
+  'pool.file.workspace.view', 'pool.file.workspace.upload',
+  'citizen.formA.submit', 'citizen.pool.view.own',
+
+  // ── Employment Verification (M10) module ────────────────────────────────
+  'employment.view', 'employment.apply', 'employment.form_v.submit',
+  'employment.unit_verify', 'employment.area_verify', 'employment.hq_screen',
+  'employment.publish', 'employment.appoint', 'employment.reject', 'employment.approve',
+  'employment.pool.view', 'employment.pool.create', 'employment.serial.view',
+  'employment.file.workspace.view', 'employment.file.workspace.upload',
+
+  // ── Document Signature Permissions (Form-VII, Form-XVI, Form-XXII) ─────
+  'form_xvi.sign.surveyor',
+  'form_xvi.sign.manager',
+  'form_xvi.sign.agent',
+
+  'form_vii.sign.purchasing_land_clerk',
+  'form_vii.sign.purchasing_survey_officer',
+  'form_vii.sign.purchasing_project_manager',
+  'form_vii.sign.purchasing_project_agent',
+  'form_vii.sign.purchasing_area_land_officer',
+  'form_vii.sign.purchasing_area_gm',
+
+  'form_vii.sign.adjacent_land_clerk',
+  'form_vii.sign.adjacent_survey_officer',
+  'form_vii.sign.adjacent_project_manager',
+  'form_vii.sign.adjacent_project_agent',
+  'form_vii.sign.adjacent_area_land_officer',
+  'form_vii.sign.adjacent_area_gm',
+
+  'form_xxii.sign.area_land_cell_member',
+  'form_xxii.sign.area_land_officer',
+  'form_xxii.sign.area_gm',
+
+  // ── Disbursement & Form-D Permanent Ledger module (M8) ───────────────────
+  'disbursement.view', 'disbursement.create', 'disbursement.approve_finance', 'disbursement.execute',
+  'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+  'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
+
+  // ── Admin module ────────────────────────────────────────────────────────
+  'admin.users.view', 'admin.users.manage',
+  'admin.roles.view', 'admin.roles.manage',
+  'admin.permissions.view', 'admin.permissions.manage',
+] as const
+
+export const HOTFIX_PERMS = [
+  'role.manage',
+  'disbursement.approve',
+  'file.workspace.unlink',
+  'project.file.workspace.unlink',
+  'acquisition.file.workspace.unlink',
+  'proposal.file.workspace.unlink',
+  'payroll.file.workspace.unlink',
+  'document.review',
+  'document.edit',
+  'proposal.sign',
+  'milestone.view',
+  'audit.view',
+  'claim.create',
+  'claim.edit',
+  'claim.view',
+  'dashboard.view',
+  'document.sign',
+  'mobile.sync.submit',
+  'permission.manage',
+  'possession.dispatch',
+  'possession.sign_manager',
+  'possession.view',
+  'project.delete',
+  'proposal.addplot',
+  'rnr.area_vet',
+  'rnr.assemble',
+  'rnr.award.publish',
+  'rnr.create',
+  'rnr.hq_vet',
+  'rnr.view',
+  'user.view',
+  'workflow.approve',
+  'workflow.view',
+] as const
+
+export const SEEDED_PERMISSIONS = [...CANONICAL_PERMS, ...HOTFIX_PERMS] as const
 
 export async function seedRole(db: PrismaClient) {
   console.log('Seeding Enterprise RBAC Hierarchy...')
 
-  const perms = [
-    // ── Project module ──────────────────────────────────────────────────────
-    'project.view', 'project.create', 'project.edit', 'project.lock',
-    'project.file.workspace.view',    // view & download files on project entities
-    'project.file.workspace.upload',  // upload / link / tag files on project entities
+  const perms = CANONICAL_PERMS
+  const hotfixPerms = HOTFIX_PERMS
 
-    // ── Land Acquisition module ─────────────────────────────────────────────
-    'acquisition.view', 'acquisition.create', 'acquisition.edit', 'acquisition.approve',
-    'acquisition.file.workspace.view',
-    'acquisition.file.workspace.upload',
-
-    // ── Proposal module ─────────────────────────────────────────────────────
-    'proposal.view', 'proposal.create', 'proposal.edit', 'proposal.approve',
-    'proposal.file.workspace.view',
-    'proposal.file.workspace.upload',
-
-    // ── Payroll / Compensation module ───────────────────────────────────────
-    'payroll.view', 'payroll.create', 'payroll.approve',
-    'payroll.file.workspace.view',
-    'payroll.file.workspace.upload',
-
-    // ── Global File Manager module ──────────────────────────────────────────
-    'file.workspace.view',    // global view & download files on any entity
-    'file.workspace.upload',  // global upload / link / tag files on any entity
-
-    // ── Document Signature Permissions (Form-VII, Form-XVI, Form-XXII) ─────
-    'form_xvi.sign.surveyor',
-    'form_xvi.sign.manager',
-    'form_xvi.sign.agent',
-
-    'form_vii.sign.purchasing_land_clerk',
-    'form_vii.sign.purchasing_survey_officer',
-    'form_vii.sign.purchasing_project_manager',
-    'form_vii.sign.purchasing_project_agent',
-    'form_vii.sign.purchasing_area_land_officer',
-    'form_vii.sign.purchasing_area_gm',
-
-    'form_vii.sign.adjacent_land_clerk',
-    'form_vii.sign.adjacent_survey_officer',
-    'form_vii.sign.adjacent_project_manager',
-    'form_vii.sign.adjacent_project_agent',
-    'form_vii.sign.adjacent_area_land_officer',
-    'form_vii.sign.adjacent_area_gm',
-
-    'form_xxii.sign.area_land_cell_member',
-    'form_xxii.sign.area_land_officer',
-    'form_xxii.sign.area_gm',
-
-    // ── Admin module ────────────────────────────────────────────────────────
-    'admin.users.view', 'admin.users.manage',
-    'admin.roles.view', 'admin.roles.manage',
-    'admin.permissions.view', 'admin.permissions.manage',
-  ]
-
-  for (const name of perms) {
+  for (const name of SEEDED_PERMISSIONS) {
     await db.permission.upsert({
       where: { name_guard_name: { name, guard_name: 'web' } },
       update: { updt_ts: new Date() },
-      create: { id: randomUUID(), name, guard_name: 'web', updt_ts: new Date() }
+      create: { permission_id: randomUUID(), name, guard_name: 'web', updt_ts: new Date() }
     })
   }
 
   // 1. Core operational permissions bundles
+  const adminPerms = [
+    'role.manage',
+    'file.workspace.unlink',
+    'project.file.workspace.unlink',
+    'acquisition.file.workspace.unlink',
+    'proposal.file.workspace.unlink',
+    'payroll.file.workspace.unlink',
+    'disbursement.approve',
+  ]
+
   const baseViewPerms = [
     'project.view', 'project.file.workspace.view',
     'acquisition.view', 'acquisition.file.workspace.view',
     'proposal.view', 'proposal.file.workspace.view',
     'payroll.view', 'payroll.file.workspace.view',
+    'pool.view', 'pool.file.workspace.view',
+    'employment.view', 'employment.file.workspace.view',
     'file.workspace.view',
+    'milestone.view',
   ]
 
   const unitOperatorPerms = [
@@ -82,9 +199,16 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.create', 'proposal.edit',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.create',
+    'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.sign_antidup', 'payroll.valuation.request',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'pool.view', 'pool.create', 'pool.contribute', 'pool.revoke_contribution',
+    'pool.file.workspace.view', 'pool.file.workspace.upload',
+    'employment.view', 'employment.apply', 'employment.form_v.submit', 'employment.unit_verify',
+    'employment.pool.view', 'employment.pool.create',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
+    'document.edit',
+    'milestone.view',
   ]
 
   const areaReviewerPerms = [
@@ -94,9 +218,16 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.edit', 'proposal.approve',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.approve',
+    'payroll.view', 'payroll.approve', 'payroll.area_vet', 'payroll.valuation.verify',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'pool.view', 'pool.nominate.internal', 'pool.file.workspace.view',
+    'employment.view', 'employment.area_verify', 'employment.pool.view',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
+    'document.review',
+    'document.edit',
+    'proposal.sign',
+    'milestone.view',
   ]
 
   const hqApproverPerms = [
@@ -106,13 +237,36 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.file.workspace.view', 'acquisition.file.workspace.upload',
     'proposal.view', 'proposal.edit', 'proposal.approve',
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
-    'payroll.view', 'payroll.create', 'payroll.approve',
+    'payroll.view', 'payroll.create', 'payroll.approve', 'payroll.reject', 'payroll.hq_vet', 'payroll.award.publish',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'disbursement.view', 'disbursement.approve_finance', 'disbursement.reconcile',
+    'ledger.view', 'ledger.export',
+    'employment.view', 'employment.hq_screen', 'employment.publish', 'employment.appoint',
+    'employment.reject', 'employment.approve', 'employment.serial.view',
+    'employment.file.workspace.view', 'employment.file.workspace.upload',
     'file.workspace.view', 'file.workspace.upload',
+    'document.review',
+    'document.edit',
+    'proposal.sign',
+    'milestone.view',
   ]
 
   // 2. Role Definitions mapped directly to specifications
   const roleDefinitions: Record<string, { displayName: string; description: string; permissions: string[] }> = {
+    // ── Citizen Role ────────────────────────────────────────────────────────
+    'Citizen': {
+      displayName: 'Citizen / Landowner Nominee',
+      description: 'Citizen claimant, landowner, or nominee submitting Form-A or viewing personal pool',
+      permissions: [
+        'pool.view.own',
+        'citizen.formA.submit',
+        'citizen.pool.view.own',
+        'employment.view',
+        'employment.apply',
+        'employment.form_v.submit',
+      ],
+    },
+
     // ── 4 Unique Unit Roles ─────────────────────────────────────────────────
     'Land Clerk': {
       displayName: 'Land Clerk / Revenue Inspector',
@@ -139,6 +293,7 @@ export async function seedRole(db: PrismaClient) {
       permissions: [
         ...unitOperatorPerms,
         'acquisition.approve', 'proposal.approve',
+        'document.review', 'proposal.sign',
         'form_xvi.sign.manager',
         'form_vii.sign.purchasing_project_manager',
         'form_vii.sign.adjacent_project_manager',
@@ -150,6 +305,7 @@ export async function seedRole(db: PrismaClient) {
       permissions: [
         ...unitOperatorPerms,
         'acquisition.approve', 'proposal.approve',
+        'document.review', 'proposal.sign',
         'form_xvi.sign.agent',
         'form_vii.sign.purchasing_project_agent',
         'form_vii.sign.adjacent_project_agent',
@@ -173,6 +329,7 @@ export async function seedRole(db: PrismaClient) {
       permissions: [
         ...baseViewPerms,
         'acquisition.approve', 'proposal.approve',
+        'document.review',
         'form_xxii.sign.area_land_cell_member',
       ],
     },
@@ -184,6 +341,18 @@ export async function seedRole(db: PrismaClient) {
         'form_vii.sign.purchasing_area_gm',
         'form_vii.sign.adjacent_area_gm',
         'form_xxii.sign.area_gm',
+      ],
+    },
+    'Area Finance Manager': {
+      displayName: 'Area Finance Manager (AFM)',
+      description: 'Area head of Finance; reviews and approves disbursement orders, reconciles RTGS scrolls, manages annuity schedules and ledger',
+      permissions: [
+        ...baseViewPerms,
+        'payroll.view', 'payroll.approve',
+        'disbursement.view', 'disbursement.create', 'disbursement.approve', 'disbursement.approve_finance', 'disbursement.execute',
+        'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+        'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
+        'file.workspace.upload',
       ],
     },
 
@@ -210,6 +379,10 @@ export async function seedRole(db: PrismaClient) {
         ...baseViewPerms,
         'payroll.create', 'payroll.approve',
         'acquisition.approve', 'proposal.approve',
+        'disbursement.view', 'disbursement.create', 'disbursement.approve', 'disbursement.approve_finance', 'disbursement.execute',
+        'disbursement.reconcile', 'disbursement.annuity.manage', 'disbursement.tribunal.record',
+        'disbursement.decrypt_bank', 'ledger.view', 'ledger.export',
+        'document.review', 'proposal.sign',
         'file.workspace.upload',
       ],
     },
@@ -223,12 +396,16 @@ export async function seedRole(db: PrismaClient) {
     'Director': {
       displayName: 'Director / CMD',
       description: 'Apex corporate authority; approves Board Deviations, Section 11 final sanctions, and high-value awards',
-      permissions: perms,
+      // Note on asymmetry: Director holds all operational & business hotfix permissions,
+      // but 'role.manage' is strictly restricted to administrative roles (Super Administrator)
+      // preserving separation of duty between business governance and system RBAC administration.
+      permissions: [...perms, ...hotfixPerms.filter((p) => p !== 'role.manage')],
     },
     'Super Administrator': {
       displayName: 'System Super Administrator',
       description: 'Full administrative control over all modules, workflows, configurations, and user assignments',
-      permissions: perms,
+      // Privilege (A2): Super Administrator is the ONLY role holding '*'.
+      permissions: [...perms, ...hotfixPerms, ...adminPerms, WILDCARD_PERMISSION],
     },
     'Deo': {
       displayName: 'Data Entry Operator (DEO)',
@@ -268,7 +445,7 @@ export async function seedRole(db: PrismaClient) {
         updt_ts: new Date(),
       },
       create: {
-        id: randomUUID(),
+        role_id: randomUUID(),
         name: roleName,
         display_name: roleDef.displayName,
         description: roleDef.description,
@@ -276,25 +453,71 @@ export async function seedRole(db: PrismaClient) {
         updt_ts: new Date(),
       },
     })
-    roleIds[roleName] = role.id
+    roleIds[roleName] = role.role_id
 
     for (const pName of roleDef.permissions) {
       const p = await db.permission.findUnique({ where: { name_guard_name: { name: pName, guard_name: 'web' } } })
       if (p) {
         await db.role_has_permission.upsert({
-          where: { role_id_permission_id: { role_id: role.id, permission_id: p.id } },
+          where: { role_id_permission_id: { role_id: role.role_id, permission_id: p.permission_id } },
           update: { updt_ts: new Date() },
-          create: { role_id: role.id, permission_id: p.id, updt_ts: new Date() }
+          create: { role_id: role.role_id, permission_id: p.permission_id, updt_ts: new Date() }
         })
       }
     }
+  }
+
+  // ── Hierarchy tier grants (A7: tiers are PERMISSIONS) ────────────────────
+  // Grant the tier closure to each role by canonical role.name — AFTER roleIds
+  // is populated by the loop above.
+  for (const [roleName, tier] of Object.entries(ROLE_TIER_GRANTS)) {
+    const roleId = roleIds[roleName]
+    if (!roleId) continue
+    for (const tierCode of TIER_CLOSURE[tier]) {
+      const tierPerm = await db.permission.findUnique({
+        where: { name_guard_name: { name: tierCode, guard_name: 'web' } }
+      })
+      if (tierPerm) {
+        await db.role_has_permission.upsert({
+          where: { role_id_permission_id: { role_id: roleId, permission_id: tierPerm.permission_id } },
+          update: { updt_ts: new Date() },
+          create: { role_id: roleId, permission_id: tierPerm.permission_id, updt_ts: new Date() }
+        })
+      }
+    }
+  }
+
+  // ── Wildcard privilege grant (A2: privilege = holding '*') ───────────────
+  // Super Administrator is privileged because it HOLDS '*', never because of
+  // its role name (privilege.ts is a wildcard-only predicate).
+  // Upsert (not find): '*' no longer sits in the shared perms loop, so on a
+  // fresh DB this is what creates the permission row.
+  const wildcardPerm = await db.permission.upsert({
+    where: { name_guard_name: { name: WILDCARD_PERMISSION, guard_name: 'web' } },
+    update: { updt_ts: new Date() },
+    create: { permission_id: randomUUID(), name: WILDCARD_PERMISSION, guard_name: 'web', updt_ts: new Date() },
+  })
+  const superAdminRoleId = roleIds[ROLE_NAMES.SUPER_ADMIN]
+  if (wildcardPerm && superAdminRoleId) {
+    await db.role_has_permission.upsert({
+      where: { role_id_permission_id: { role_id: superAdminRoleId, permission_id: wildcardPerm.permission_id } },
+      update: { updt_ts: new Date() },
+      create: { role_id: superAdminRoleId, permission_id: wildcardPerm.permission_id, updt_ts: new Date() }
+    })
+
+    // Drift self-healing: revoke '*' from ANY role other than Super
+    // Administrator (e.g. grants written by earlier seed bugs or by hand —
+    // exactly one wildcard holder is an invariant, not a convention).
+    await db.role_has_permission.deleteMany({
+      where: { permission_id: wildcardPerm.permission_id, role_id: { not: superAdminRoleId } }
+    })
   }
 
   // Also normalize legacy gm_lre row if it exists
   const legacyGmLre = await db.role.findFirst({ where: { name: 'gm_lre' } })
   if (legacyGmLre && roleIds['GM LRE']) {
     await db.role.update({
-      where: { id: legacyGmLre.id },
+      where: { role_id: legacyGmLre.role_id },
       data: { display_name: 'General Manager (Land & Revenue HQ)', description: 'GM HQ Officer' }
     }).catch(() => null)
   }
@@ -326,12 +549,24 @@ export async function seedRole(db: PrismaClient) {
 
     if (assignedRoleId) {
       await db.model_has_role.upsert({
-        where: { role_id_model_type_model_id: { model_id: user.id.toString(), model_type: 'user', role_id: assignedRoleId } },
+        where: { role_id_model_type_model_id: { model_id: user.user_id.toString(), model_type: 'user', role_id: assignedRoleId } },
         update: { updt_ts: new Date() },
-        create: { model_id: user.id.toString(), model_type: 'user', role_id: assignedRoleId, updt_ts: new Date() }
+        create: { model_id: user.user_id.toString(), model_type: 'user', role_id: assignedRoleId, updt_ts: new Date() }
       })
     }
   }
 
   console.log('✅ Enterprise RBAC Seeded Successfully with all Unit, Area & HQ Roles!')
+}
+
+if (require.main === module || (typeof process !== 'undefined' && process.argv[1]?.includes('role.seed'))) {
+  const client = createRawPrismaClient()
+  seedRole(client)
+    .catch((e) => {
+      console.error(e)
+      process.exit(1)
+    })
+    .finally(async () => {
+      await client.$disconnect()
+    })
 }

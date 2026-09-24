@@ -3,6 +3,11 @@ import { z } from 'zod'
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().url().optional(),
+  // Prisma 7 driver-adapter connection pool — consumed by src/core/config/database.config.ts
+  DATABASE_POOL_MAX: z.string().optional(),
+  DATABASE_CONNECT_TIMEOUT_MS: z.string().optional(),
+  DATABASE_IDLE_TIMEOUT_MS: z.string().optional(),
+  DEBUG_PRISMA: z.string().optional(),
   REDIS_URL: z.string().url().optional(),
   UPLOAD_MAX_SIZE_MB: z.string().optional().transform(v => v ? parseInt(v, 10) : 10),
   UPLOAD_MAX_FILES: z.string().optional().transform(v => v ? parseInt(v, 10) : 10),
@@ -37,6 +42,11 @@ const envSchema = z.object({
   // Notification General
   NOTIFICATION_MAX_RETRIES: z.string().optional(),
   NOTIFICATION_RETRY_BACKOFF_MS: z.string().optional(),
+
+  // PII Hashing Peppers (PAF Census — PAN & Aadhaar)
+  // Required in production; dev falls back to a fixed warning placeholder.
+  PAN_HASH_PEPPER: z.string().min(32).optional(),
+  AADHAAR_HASH_PEPPER: z.string().min(32).optional(),
 })
 
 // Validate env vars

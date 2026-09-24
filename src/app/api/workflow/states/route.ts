@@ -20,9 +20,13 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
-import { resolveWorkflowCode, normalizeModuleCode } from '@/core/config/module-codes.config'
+import { resolveWorkflowCode, normalizeModuleCode, WORKFLOW_CODES, type WorkflowCode } from '@/core/config/module-codes.config'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(req: NextRequest) {
+  const auth = await authorizeApi(['workflow.view', 'proposal.view', 'payroll.view', 'project.view'])
+  if (auth.error) return auth.error
+
   try {
     const { searchParams } = req.nextUrl
     const rawCode = searchParams.get('workflowCode') || searchParams.get('moduleCode')
@@ -30,7 +34,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'workflowCode query param is required' }, { status: 400 })
     }
 
-    const workflowCode = resolveWorkflowCode(normalizeModuleCode(rawCode))
+    // Fully-qualified machine codes (LAND_SCHEDULE_DP / _CBA / _RFCTLARR) are
+    // passed through as-is — collapsing them through normalizeModuleCode()
+    // stripped the mode suffix and served the generic 28-stage list to every
+    // acquisition mode. Only raw module aliases get mode-generic resolution.
+    const upperRaw = rawCode.toUpperCase().trim()
+    const knownMachines = Object.values(WORKFLOW_CODES) as readonly string[]
+    const workflowCode = (knownMachines as readonly string[]).includes(upperRaw)
+      ? (upperRaw as WorkflowCode)
+      : resolveWorkflowCode(normalizeModuleCode(rawCode))
     const rows = await ConfigCacheService.getWorkflowStates(workflowCode)
 
     const states = rows.map((row: any) => ({

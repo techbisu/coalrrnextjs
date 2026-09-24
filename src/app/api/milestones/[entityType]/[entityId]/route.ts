@@ -2,7 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { db } from '@/lib/db';
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService';
+import { registerMilestoneHook } from '@/core/workflow/interfaces/IWorkflowMilestoneHook';
+import { landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService';
 import { withRequestContext } from '@/app/api/_server';
+
+// Composition boundary: the land-acq module registers its milestone hook so
+// core's ManualMilestoneService can auto-complete matching workflow tasks
+// without importing domain services (dependency arrow points inward).
+// Map semantics make re-registration idempotent.
+registerMilestoneHook('proposal', {
+  onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
+    landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
+});
 
 export async function GET(
   request: NextRequest,

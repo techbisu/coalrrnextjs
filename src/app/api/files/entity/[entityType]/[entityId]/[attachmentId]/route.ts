@@ -39,7 +39,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     if (auth.error) return auth.error
 
     const attachment = await db.file_attachment.findUnique({
-      where: { id: attachmentId },
+      where: { file_attachment_id: attachmentId },
     })
 
     if (!attachment) {
@@ -51,7 +51,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     }
 
     await db.file_attachment.delete({
-      where: { id: attachmentId },
+      where: { file_attachment_id: attachmentId },
     })
 
     return NextResponse.json({ success: true, message: 'File unlinked successfully' })

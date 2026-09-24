@@ -47,7 +47,7 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
     {
       accessorKey: 'module',
       header: 'Module',
-      cell: ({ row }) => <span className="font-semibold text-slate-700 dark:text-slate-300">{row.original.module}</span>,
+      cell: ({ row }) => <span className="font-semibold text-foreground dark:text-muted-foreground">{row.original.module}</span>,
     },
     {
       accessorKey: 'language_name',
@@ -56,7 +56,7 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
     {
       accessorKey: 'key',
       header: 'Key',
-      cell: ({ row }) => <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{row.original.key}</code>,
+      cell: ({ row }) => <code className="text-xs bg-muted dark:bg-muted px-1.5 py-0.5 rounded">{row.original.key}</code>,
     },
     {
       accessorKey: 'value',
@@ -72,10 +72,10 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
                 className="h-8 max-w-[300px]"
                 autoFocus
               />
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600" onClick={() => handleSave(row.original.id)} disabled={isSaving}>
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={() => handleSave(row.original.id)} disabled={isSaving}>
                 <Check className="h-4 w-4" />
               </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" onClick={() => setEditingId(null)} disabled={isSaving}>
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive600" onClick={() => setEditingId(null)} disabled={isSaving}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -113,9 +113,9 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
 
   return (
     <div className="space-y-4">
-      <div className="rounded-md border bg-white dark:bg-slate-950">
+      <div className="rounded-md border bg-card">
         <Table>
-          <TableHeader className="bg-slate-50 dark:bg-slate-900">
+          <TableHeader className="bg-muted dark:bg-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
@@ -141,10 +141,10 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-48 text-center">
                   <div className="flex flex-col items-center justify-center text-muted-foreground gap-2">
-                    <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3">
+                    <div className="rounded-full bg-muted dark:bg-muted p-3">
                       <Search className="h-6 w-6 opacity-40" />
                     </div>
-                    <p className="font-medium text-slate-600 dark:text-slate-400">No translations found.</p>
+                    <p className="font-medium text-muted-foreground dark:text-muted-foreground">No translations found.</p>
                     <p className="text-sm opacity-70">Try adjusting your filters or search query.</p>
                   </div>
                 </TableCell>
@@ -155,7 +155,7 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
       </div>
       
       <div className="flex items-center justify-between px-2">
-        <div className="text-sm text-slate-500 dark:text-slate-400">
+        <div className="text-sm text-muted-foreground dark:text-muted-foreground">
           Showing {data.length} of {total} translations
         </div>
         <div className="flex items-center gap-2">

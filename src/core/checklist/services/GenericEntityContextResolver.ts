@@ -34,6 +34,21 @@ export class GenericEntityContextResolver implements IChecklistContextResolver {
       const contextIdField = config?.context_id_field as string | undefined;
       const contextFields = config?.context_fields as string[] | undefined;
 
+      // Second-order injection guard: these identifiers come from DB config
+      // (process_definition.config_json), not user input — but a malformed or
+      // malicious config value must never reach SQL text. Reject anything that
+      // is not a plain (optionally schema-qualified) SQL identifier.
+      const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+      const QUALIFIED_IDENT = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/;
+      const identifiersSafe =
+        !!contextTable && QUALIFIED_IDENT.test(contextTable) &&
+        !!contextIdField && IDENT.test(contextIdField) &&
+        (contextFields ?? []).every((f) => IDENT.test(f));
+      if (!identifiersSafe) {
+        console.warn(`[GenericEntityContextResolver] Module "${this.moduleCode}": config_json has invalid identifier(s); skipping raw context query.`);
+        return {};
+      }
+
       if (!contextTable || !contextIdField) {
         // No specific entity table configured — return empty context.
         // Checklist items with no show_if rules will still be displayed.

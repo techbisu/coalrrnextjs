@@ -81,10 +81,10 @@ export class PrismaNotificationStorage implements INotificationStorage {
   }
 
   async findUserContactInfo(user_id: string): Promise<UserContactInfo | null> {
-    const user = await db.user.findUnique({ where: { id: Number(user_id) } }); // Assuming user_id is string form of BigInt, or string ID in DB? user ID is BigInt!
+    const user = await db.user.findUnique({ where: { user_id: Number(user_id) } });
     if (!user) return null;
     return { 
-      id: user.id.toString(), 
+      id: user.user_id.toString(), 
       email: user.email ?? undefined, 
       phone: user.mobile ?? undefined 
     };
@@ -98,9 +98,9 @@ export class PrismaNotificationStorage implements INotificationStorage {
     
     if (userIds.length === 0) return [];
 
-    const users = await db.user.findMany({ where: { id: { in: userIds } } });
+    const users = await db.user.findMany({ where: { user_id: { in: userIds } } });
     return users.map(user => ({
-      id: user.id.toString(),
+      id: user.user_id.toString(),
       email: user.email ?? undefined,
       phone: user.mobile ?? undefined
     }));

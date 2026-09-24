@@ -1,4 +1,4 @@
-import { ScopeLevel } from '@prisma/client';
+import { ScopeLevel } from '@/lib/generated/prisma/client';
 
 export type EffectiveScope =
   | { level: 'HQ' }

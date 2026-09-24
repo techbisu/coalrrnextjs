@@ -3,7 +3,7 @@
 import React from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
-import { FileText, CheckCircle2, Download, ExternalLink, Sparkles, Clock, Lock, PenTool, Edit3, ShieldCheck } from 'lucide-react'
+import { FileText, CheckCircle2, Download, ExternalLink, Sparkles, Clock, Lock, PenTool, Edit3, ShieldCheck, Check } from 'lucide-react'
 
 interface GeneratedDocumentFieldProps {
   ruleId: string;
@@ -78,26 +78,26 @@ export function GeneratedDocumentField({
   return (
     <div className={`p-4 rounded-xl border transition-all duration-200 ${
       isSatisfied
-        ? 'bg-purple-50/40 border-purple-200/80 dark:bg-purple-950/10 dark:border-purple-900/40'
+        ? 'bg-info-soft/40 border-info/80 dark:bg-info-soft/40 dark:border-info/40'
         : isGenerating || isDraft
-        ? 'bg-amber-50/40 border-amber-200/80 dark:bg-amber-950/10 dark:border-amber-900/40'
+        ? 'bg-warning-soft/40 border-warning/80 dark:bg-warning-soft/10 dark:border-warning/40'
         : isFailed
-        ? 'bg-red-50/40 border-red-200/80 dark:bg-red-950/10 dark:border-red-900/40'
-        : 'bg-card border-border shadow-sm hover:border-purple-300/50'
+        ? 'bg-destructive-soft/40 border-destructive/80 dark:bg-destructive-soft/40 dark:border-destructive/40'
+        : 'bg-card border-border shadow-sm hover:border-info/50'
     }`}>
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="space-y-1 min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-sm text-foreground">{title}</span>
-            <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800 text-[10px] py-0 h-4">
+            <Badge variant="outline" className="bg-info-soft text-info-soft-foreground border-info dark:bg-info-soft dark:text-info-soft-foreground dark:border-info text-xs py-0 h-4">
               <Sparkles className="w-2.5 h-2.5 mr-1" />
               Docx Engine Form
             </Badge>
-            <Badge variant="secondary" className="font-mono text-[10px] bg-muted/60">
+            <Badge variant="secondary" className="font-mono text-xs bg-muted/60">
               {templateCode}
             </Badge>
             {isMandatory && (
-              <Badge variant="destructive" className="text-[10px] py-0 h-4 uppercase tracking-wider">
+              <Badge variant="destructive" className="text-xs py-0 h-4 uppercase tracking-wider">
                 Required
               </Badge>
             )}
@@ -110,15 +110,15 @@ export function GeneratedDocumentField({
                 <Badge
                   key={idx}
                   variant="outline"
-                  className={`text-[10px] px-1.5 py-0 font-normal h-4 gap-1 ${
+                  className={`text-xs px-1.5 py-0 font-normal h-4 gap-1 ${
                     st.status === 'COMPLETED'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      ? 'bg-success-soft text-success-soft-foreground border-success'
                       : st.status === 'PENDING'
-                      ? 'bg-amber-50 text-amber-700 border-amber-200 animate-pulse'
-                      : 'bg-slate-100 text-slate-400 border-slate-200'
+                      ? 'bg-warning-soft text-warning-soft-foreground border-warning'
+                      : 'bg-muted text-muted-foreground border-border'
                   }`}
                 >
-                  {st.status === 'COMPLETED' ? '✓' : st.status === 'LOCKED' ? '🔒' : '⏳'} {st.type}
+                  {st.status === 'COMPLETED' ? <Check className="h-2.5 w-2.5" aria-hidden /> : st.status === 'LOCKED' ? <Lock className="h-2.5 w-2.5" aria-hidden /> : <Clock className="h-2.5 w-2.5" aria-hidden />} {st.type}
                 </Badge>
               ))}
             </div>
@@ -127,15 +127,15 @@ export function GeneratedDocumentField({
           {/* Signature progress indicator — generic, driven by DocumentSignatureRequirementResolver */}
           {sigReq && sigReq.total > 0 && (
             <div className="mt-2 space-y-1">
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <PenTool className="w-2.5 h-2.5" />
                   Current-stage signatures
                 </span>
                 <span className={`font-semibold ${
                   sigReq.allCurrentStageSatisfied
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
+                    ? 'text-success-soft-foreground dark:text-success-soft-foreground'
+                    : 'text-warning-soft-foreground dark:text-warning-soft-foreground'
                 }`}>
                   {sigReq.completed} / {sigReq.total}
                 </span>
@@ -143,13 +143,13 @@ export function GeneratedDocumentField({
               <div className="h-1 rounded-full bg-muted overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
-                    sigReq.allCurrentStageSatisfied ? 'bg-emerald-500' : 'bg-amber-400'
+                    sigReq.allCurrentStageSatisfied ? 'bg-success/10' : 'bg-warning'
                   }`}
                   style={{ width: `${Math.min(100, Math.round((sigReq.completed / sigReq.total) * 100))}%` }}
                 />
               </div>
               {!sigReq.allCurrentStageSatisfied && sigReq.nextPendingPermission && (
-                <p className="text-[10px] text-amber-700 dark:text-amber-400 italic">
+                <p className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground italic">
                   Awaiting: {sigReq.nextPendingPermission}
                 </p>
               )}
@@ -161,12 +161,12 @@ export function GeneratedDocumentField({
 
         <div>
           {isSatisfied ? (
-            <Badge className="bg-emerald-500 text-white gap-1 shrink-0 text-xs">
+            <Badge className="bg-success-solid text-success-foreground gap-1 shrink-0 text-xs">
               <CheckCircle2 className="w-3.5 h-3.5" /> Finalized & Complete
             </Badge>
           ) : isGenerating ? (
-            <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300 gap-1 text-xs animate-pulse">
-              <Clock className="w-3.5 h-3.5 animate-spin text-amber-600" /> Generating...
+            <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground border-warning gap-1 text-xs animate-pulse">
+              <Clock className="w-3.5 h-3.5 animate-spin text-warning" /> Generating...
             </Badge>
           ) : isFailed ? (
             <Badge variant="destructive" className="gap-1 text-xs">
@@ -174,11 +174,11 @@ export function GeneratedDocumentField({
             </Badge>
           ) : isDraft ? (
             (generatedDocInfo as any)?.isSignedByCurrentUser ? (
-              <Badge className="bg-emerald-600 text-white gap-1 text-xs">
+              <Badge className="bg-brand text-white gap-1 text-xs">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Signed by You (In Progress)
               </Badge>
             ) : (
-              <Badge variant="outline" className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 gap-1 text-xs">
+              <Badge variant="outline" className="bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground gap-1 text-xs">
                 <Clock className="w-3.5 h-3.5" /> In Progress
               </Badge>
             )
@@ -192,7 +192,7 @@ export function GeneratedDocumentField({
 
       <div className="pt-3 border-t border-border/60 mt-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="text-xs text-muted-foreground flex items-center gap-1.5">
-          <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+          <FileText className="w-4 h-4 text-info-soft-foreground dark:text-info-soft-foreground" />
           <span>
             {isSatisfied
               ? 'Document compiled, reviewed & signed'
@@ -227,10 +227,10 @@ export function GeneratedDocumentField({
                   size="sm"
                   onClick={() => onOpenWorkspace(templateCode)}
                   className={`h-8 text-xs ${
-                    nextAction.type === 'GENERATE' ? 'bg-purple-600 hover:bg-purple-700 text-white' :
-                    nextAction.type === 'ADDITIONAL_INFO' ? 'bg-blue-600 hover:bg-blue-700 text-white' :
-                    nextAction.type === 'REVIEW' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' :
-                    'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    nextAction.type === 'GENERATE' ? 'bg-info-solid hover:bg-info-solid/90 text-white' :
+                    nextAction.type === 'ADDITIONAL_INFO' ? 'bg-info-solid hover:bg-info-solid/90 text-white' :
+                    nextAction.type === 'REVIEW' ? 'bg-info-solid hover:bg-info-solid/90 text-white' :
+                    'bg-brand hover:bg-brand/90 text-white'
                   }`}
                 >
                   {nextAction.type === 'GENERATE' ? <PenTool className="mr-1.5 h-3.5 w-3.5" /> :

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
 
 export async function seedDocumentTemplate(db: PrismaClient) {
@@ -142,6 +142,15 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       description: 'Formal handover certificate between Land Revenue Authorities and Colliery Unit.',
       storage_path: 'Form-XIII-Template.docx',
       config: { category: 'POSSESSION', module_code: 'LAND_SCHEDULE' },
+    },
+
+    // ── Form-IV: Handing cum Taking Physical Possession Certificate ─────────
+    {
+      template_code: 'FORM_IV_POSSESSION',
+      template_name: 'Form-IV: Handing cum Taking Physical Possession Certificate',
+      description: 'Statutory physical possession certificate executed by Mine Manager and District Collector.',
+      storage_path: 'Form-IV-Possession-Template.docx',
+      config: { category: 'POSSESSION', module_code: 'POSSESSION', version: '1.0' },
     },
 
     // ── Form-XIV: Mutation & Title Entry Report ───────────────────────────

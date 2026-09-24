@@ -1,9 +1,11 @@
+import { EventBus } from '@/core/notifications/EventBus';
 import { NextResponse, NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { Container } from '@/infrastructure/di/Container'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { isPrivileged } from '@/core/authorization/privilege'
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi([
@@ -18,7 +20,8 @@ export async function POST(req: NextRequest) {
     '*',
   ])
   if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
+    // auth.error is already a typed Response (401 no-session / 403 no-permission)
+    return auth.error
   }
 
   try {
@@ -42,16 +45,13 @@ export async function POST(req: NextRequest) {
 
     // 1. Server-side Permission Validation (Strict Security Guard)
     const userPerms = auth.user.permissions || []
-    const userRoles = auth.user.roles || []
 
     const isAuthorized =
+      // Exact semantics: the specific signature permission, the generic sign
+      // permission, or wildcard privilege — never a role-name heuristic.
       userPerms.includes(targetPerm) ||
       userPerms.includes('document.sign') ||
-      userPerms.includes('*') ||
-      userRoles.some((r: string) => {
-        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-        return rl.includes('admin') || rl.includes('super')
-      })
+      isPrivileged({ permissions: userPerms })
 
     if (!isAuthorized) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })
@@ -155,16 +155,58 @@ export async function POST(req: NextRequest) {
     // Queue background generation job via JobDispatcherService
     try {
       await Container.jobDispatcher.dispatch('generateDocument', { instanceId })
+
+      // AUTO-COMPLETE WORKFLOW TASK (Task-Driven Engine)
+      // NOTE: entityType is optional — we look up the process_instance via entity_id only.
+      // This works even when the client (DocumentWorkspaceModal) doesn't pass entityType.
+      if (instance.application_id) {
+        const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine');
+        const { db } = await import('@/lib/db');
+        const taskWorkflowEngine = new TaskWorkflowEngine();
+
+        // Look up the active process_instance using only entity_id — no entity_type filter needed
+        const processInstance = await db.process_instance.findFirst({
+          where: { entity_id: instance.application_id, status: 'ACTIVE' }
+        });
+
+        if (processInstance) {
+          // Find pending DOCUMENT_SIGNATURE task — push template_code filter to DB via JSON path
+          const matchingTask = await db.workflow_task.findFirst({
+            where: {
+              process_instance_id: processInstance.id,
+              status: 'PENDING',
+              task_type: { in: ['SIGNATURE', 'DOCUMENT_SIGNATURE'] },
+              metadata_json: { path: ['template_code'], equals: instance.template_code },
+              // Task must be assignable to this user (by user ID or by role)
+              OR: [
+                { assigned_user_id: Number(auth.user.id) },
+                { assigned_user_id: null, assigned_role: { not: null } }
+              ]
+            },
+            orderBy: { entry_ts: 'asc' }
+          });
+
+          if (matchingTask) {
+            await taskWorkflowEngine.completeTask({
+              taskId: matchingTask.workflow_task_id,
+              completedBy: Number(auth.user.id),
+              justification: `${instance.template_code || 'Document'} digitally signed by ${userName}`
+            });
+          }
+        }
+      }
+
     } catch (dispatchErr: any) {
       console.error(`[POST /api/document-engine/sign] Dispatch failed for ${instanceId}:`, dispatchErr)
       await Container.documentInstanceRepository.update(instanceId, { status: 'DRAFT' } as any)
       throw dispatchErr
     }
 
+    await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: moduleCode || 'LAND_SCHEDULE', entity_id: instance.application_id, user_id: String(auth.user.id), data: { action: 'document_signed', template: instance.template_code, sig_permission: targetPerm } }).catch(() => {});
     return ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
   } catch (error: any) {
-    console.error('Error signing document:', error)
-    return serverError('Failed to apply signature to document', error.message)
+    console.error('[DocumentSign] Error:', error?.message, error?.stack)
+    return serverError('An internal error occurred during document signing')
   }
 }
 
@@ -184,8 +226,12 @@ async function resolveCurrentWorkflowState(
       entityType,
       applicationId
     )
-    return status?.currentStateCode || 'Drafting'
-  } catch {
-    return 'Drafting'
+    if (!status?.currentStateCode) {
+      throw new Error(`No workflow state found for ${entityType}:${applicationId}`)
+    }
+    return status.currentStateCode
+  } catch (err: any) {
+    // SECURITY: Do not fall back to 'Drafting' — it allows signing in wrong states
+    throw new Error(`Cannot resolve workflow state: ${err.message}`)
   }
 }

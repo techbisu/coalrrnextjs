@@ -19,6 +19,16 @@ const badgeVariants = cva(
           "border-transparent bg-destructive text-white [a&]:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        // Status variants — soft surface + strong text of the same hue,
+        // severity-only semantics (see docs/ui-design-system.md).
+        success:
+          "border-success/30 bg-success-soft text-success-soft-foreground",
+        warning:
+          "border-warning/30 bg-warning-soft text-warning-soft-foreground",
+        info:
+          "border-info/30 bg-info-soft text-info-soft-foreground",
+        brand:
+          "border-brand/30 bg-brand-soft text-brand-soft-foreground",
       },
     },
     defaultVariants: {

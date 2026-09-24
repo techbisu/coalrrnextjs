@@ -30,13 +30,21 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 | GET | `/api/schedules/[id]` | `acquisition.view` | Get proposal details |
 | PATCH | `/api/schedules/[id]` | `acquisition.edit` | Update proposal |
 | POST | `/api/proposals` | `PROPOSAL_CREATE` | Initiate enterprise proposal |
-| POST | `/api/proposals/[id]/plots` | `acquisition.edit` | Add plots to proposal |
+| POST | `/api/proposals/generate-ref` | `proposal.create` | Generate statutory reference numbers |
+| POST | `/api/proposals/[id]/plots` | `acquisition.edit` | Add plots to proposal (returns 409 Conflict if locked/not Drafting) |
 | GET | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.view` | Get plot details |
-| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot |
-| DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot |
+| PUT | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Edit a plot (returns 409 Conflict if locked/not Drafting) |
+| PATCH | `/api/proposals/[id]/plots/[plot_no]/status` | `proposal.edit` | Update acquisition status and net area balances (returns 409 Conflict if locked/not Drafting) |
+| DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot (returns 409 Conflict if locked/not Drafting) |
+| PUT | `/api/proposals/[id]/cost-sheet` | `proposal.edit` | Update calculation cost sheet (returns 409 Conflict if locked/not Drafting) |
+| POST | `/api/proposals/[id]/plots/[plot_no]/prior-purchase` | `proposal.edit` | Attest prior purchase; derives Annexure A/B/C and marks plot DROPPED if P >= T |
 | GET | `/api/proposals/[id]/limits` | `proposal.view` | Project limit compliance check |
 | GET | `/api/proposals/[id]/milestones` | `proposal.view` | Fetch proposal milestones |
 | POST | `/api/proposals/[id]/milestones` | `proposal.view` | Record a new proposal milestone |
+| GET | `/api/claims` | `claim.view` | List Form-I land claims |
+| POST | `/api/claims` | `claim.create`, `citizen.formA.submit` | Submit Form-I claim (Wizard Journey B) |
+| PATCH | `/api/claims/[id]` | `claim.edit`, `citizen.formA.submit` | Update draft Form-I claim step |
+
 
 ## Modular Section UI Architecture (`src/modules/land-acquisition/components/sections/`)
 
@@ -68,7 +76,7 @@ The proposal workspace page is structured into focused, single-responsibility ch
 
 - **Database Model Mapping & Standard Constants**:
   - `master.checklist_requirement_rule`: Primary key is `chk_id` (`UUID`), unique requirement code is `chk_code` (`VarChar(50)`).
-  - `public.checklist_submission`: `requirement_id` FK references `checklist_requirement_rule.chk_id`. `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
+  - `public.checklist_submission`: `chk_id` FK references `checklist_requirement_rule.chk_id` (aligned from `requirement_id` in M52). `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
   - **Multi-Tier Caching**: Checklist rules are cached via `ConfigCacheService` (L1 Process RAM + L2 Redis) to avoid DB load.
   - **Single Source of Truth Validation**: Rule metadata is validated with `ChecklistRequirementRuleSchema` in `src/shared/schemas/checklist-rule.schema.ts`.
 - **Mode-Wise Filtering (`show_if`)**:
@@ -80,12 +88,70 @@ The proposal workspace page is structured into focused, single-responsibility ch
 - **Single File Record Rule**: Regenerating a form (Form-VII, Form-XXII) for a `document_instance` automatically deletes the previous file record and physical file (`deleteFileUseCase`) before saving the new buffer.
 - Prevents file record duplication and orphaned storage files.
 
-## Proposal Lifecycle (Direct Purchase vs Standard)
+## Proposal Lifecycle — Workflow Engine Phases
+
+**Canonical workflow-code namespace:** every LAND_SCHEDULE proposal's `workflow_code` is one of `LAND_SCHEDULE_CBA` (mode 1), `LAND_SCHEDULE_RFCTLARR` (mode 2), or `LAND_SCHEDULE_DP` (modes 3–6, which conclude by negotiated deed rather than gazette notification). The mapping is owned solely by `resolveWorkflowCode()` in `src/core/config/module-codes.config.ts` and fails loud on unseeded modes. The state machines themselves are seeded exclusively by `db/migrations/M32_FINAL_m2_land_acquisition.sql` — the TypeScript `workflow_states`/`workflow_transitions` seeds were removed to keep the DB the single source of truth (legacy `LAND_SCHEDULE_1/2/6` codes are retired).
+
+All three acquisition modes use the `LAND_SCHEDULE` process definition with different phase groups. Phase routing is DB-driven via `process_step_group.required_for_transition`, and the **initial phase per mode is DB-driven via `master.acqu_mode.initial_phase_cd`** (added by `db/migrations/M33_initial_phase_flags.sql`). Terminal phases are determined solely by `workflow_states.is_terminal` (cached via `ConfigCacheService.getTerminalStates()`) — no hardcoded terminal list exists in code.
+
+### CBA (A&D) Act 1957 — `acq_mode_id = 1`
 
 ```
-Direct Purchase (Mode 6): Drafting → UnitSubmitted → CrossCollieryVerification → AreaVetting → HqParallelVetting → GmLreReview → DocketIssued → Published
-Standard LAP:           Drafting → UnitSubmitted → AreaVetting → HqParallelVetting → BoardEscalation → Published
+CBA_PREPARATION (6 tasks: Land Clerk)
+  → CBA_UNIT_VERIFICATION (6 tasks: CM, Agent, ALO, AGM)
+  → CBA_CROSS_COLLIERY (6 tasks: Adjacent colliery signatories)
+  → CBA_AREA_VERIFICATION (2 tasks: Area Land Cell, Area GM)
+  → CBA_HQ_VERIFICATION (4 tasks: GM Planning, Safety, Finance, LRE)
+  → CBA_BOARD_ESCALATION (2 tasks: GM LRE, CMD)
+  → CBA_FINAL_APPROVAL (3 tasks: CMD, Area GM, GM LRE)
+  → AdministrativeApproved
+  → Section4Unit → Section4Area → Section4Hq
+  → Section7Unit → Section7Area → Section7Hq
+  → Section9Unit → Section9Area → Section9Hq
+  → Section11Unit → Section11Area → Section11Hq
+  → FinalApproved
 ```
+
+### Direct Purchase — `acq_mode_id = 6`
+
+```
+INITIATION (2 tasks: Land Clerk)
+  → DP_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
+  → DP_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
+  → DP_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
+  → DP_CMD_APPROVAL (1 task: GM LRE)
+  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+```
+
+### RFCTLARR Act 2013 — `acq_mode_id = 2`
+
+```
+INITIATION (2 tasks: Land Clerk)
+  → RFCTLARR_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
+  → RFCTLARR_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
+  → RFCTLARR_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
+  → RFCTLARR_CMD_APPROVAL (1 task: GM LRE)
+  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+```
+
+### Task Types
+
+| Type | Description | Blocking? |
+|------|-------------|-----------|
+| `CHECKLIST` | Checklist submission (e.g., CL-1.2 for DP) | Yes |
+| `DATA_ENTRY` | Plot schedule, cost calculation, adjacent mines | Yes |
+| `SIGNATURE` | Document signing (Form-VII, XVI, XXII) | Yes |
+| `REVIEW` | HQ parallel review (GM Planning/Safety/Finance) | Yes |
+| `APPROVAL` | CMD/Board approval (manual process) | Yes |
+| `MILESTONE` | Statutory gazette notifications | Yes |
+
+### Role-Based Task Assignment
+
+Tasks are assigned by `required_role` (exact match with DB `role.name`). The snapshot service classifies tasks as:
+- `ACTIONABLE_BY_ME` — current user's role matches the task's `required_role`
+- `WAITING_ON_ASSIGNEE` — another role needs to act
+
+The `nextSuggestedRecipient` field pre-populates the forwarding dialog with the next signatory's role and task.
 
 ### Form-VII Joint Reconciliation Signature Flow & Cross-Colliery Routing
 Form-VII requires a 12-signature joint reconciliation across colliery boundaries:
@@ -121,6 +187,26 @@ Land classification is driven dynamically by `master.landtype_master` hierarchy 
 
 ---
 
+## 3-Layer Lock Points Enforcement (See `docs/m2.md` §6 for Full Details)
+
+Plot schedule additions, edits, deletions, status transitions, and calculation cost sheet modifications are strictly restricted to the `Drafting` state (`overall_status === 'Drafting' && !flags.plots_locked`).
+
+1. **Layer 1: API Route Guards (HTTP 409 Conflict)**:
+   - `POST/PUT/DELETE /api/proposals/[id]/plots...` and `PUT /api/proposals/[id]/cost-sheet` immediately return `409 Conflict` with `{ error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' }` or `{ error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' }`.
+2. **Layer 2: Domain Layer & Use Case Enforcement (Result<T, E> Fail)**:
+   - `AddPlotsToProposalUseCase`, `UpdatePlotUseCase`, `DeletePlotUseCase`, and `UpdateProposalCostSheetUseCase` return typed `Fail` results without throwing uncaught exceptions.
+3. **Layer 3: UI Presentation & Tooltips**:
+   - `PlotScheduleManager.tsx` renders a disabled "Add Plot" button with tooltip *"Plot schedule is locked after forward from Drafting."* when `!isDrafting`. Inline table actions are disabled/hidden.
+   - `ProposalCostSheetSection.tsx` numerical inputs are disabled and read-only once forwarded past Drafting (`UnitSubmitted` onward).
+4. **Plot `DROPPED` Status**:
+   - When prior purchases $P \ge T$ (or `annexure_state === 'B'`), `acq_status` transitions to `'DROPPED'`, `to_be_acquired_area = 0.00`, and `possession_status = 'N/A'`.
+   - `ProjectLimitService` filters out `DROPPED` plots (`acq_status: { notIn: ['CANCELLED', 'DROPPED'] }`), consuming 0 acres and ₹0 budget.
+   - Downstream M4 compensation payroll `AddPayrollLineUseCase` blocks award lines on `DROPPED` plots via the `PAY-ALREADY-PURCHASED` guard.
+5. **Automated Test Coverage**:
+   - `tests/unit/proposal/plot-locks.test.ts` (API 409 + UseCase failures), `tests/unit/modules/land-acquisition/AnnexureClassification.test.ts` (A, B, C derivation), and `tests/unit/payrolls/AddPayrollLineUseCase.test.ts` (`PAY-ALREADY-PURCHASED` on `DROPPED` plots).
+
+---
+
 ## Database Schema & Audit Standards
 
 - `acq_proposal` — master proposal record (schema: `acquisition`)
@@ -130,6 +216,55 @@ Land classification is driven dynamically by `master.landtype_master` hierarchy 
 - `file_record` & `file_attachment` — central File Manager polymorphic file linking (`public.file_attachment` with `entity_type = 'workflow_action_history'` or `'acq_proposal'`).
 - `manual_milestone` — manual legal and government milestone entries
 - **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt.
+
+## Annexure A/B/C Classification & Golden Invariant (M53 / Binding Specification §3)
+
+### Core Classification Definitions
+Let $T$ be the plot's gross RoR area (`total_ror_area`), and $P$ be ECL's prior purchases on that plot (`previously_purchased_area`).
+
+- **Annexure A — Fresh / Unencumbered ($P = 0$)**:
+  Plots completely clear of prior ECL purchases. Available for 100% acquisition.
+  - Acreage in Statement A: $T$.
+  - Plot also appears in Annexure C for net acquisition.
+
+- **Annexure B — Prior Purchases Excluded ($P > 0$)**:
+  All land already owned/vested by ECL or adjacent collieries. Strictly excluded from acquisition.
+  - Includes fully purchased plots ($P = T$, state 'B', `acq_status = 'DROPPED'`, `to_be_acquired_area = 0`).
+  - Includes purchased portions $P$ of partially purchased plots ($0 < P < T$).
+  - Acreage in Statement B: $P$.
+
+- **Annexure C — Operative Net Acquisition Schedule ($T - P > 0$)**:
+  The actual operative schedule for legal notifications, gazette publications, and compensation awards.
+  - Includes fully clear plots ($T$).
+  - Includes unencumbered balance ($T - P$) of partially purchased plots.
+  - Acreage in Statement C: Available Net Area ($T - P$).
+
+### Dual-Listing Rule
+- Partially purchased plots ($0 < P < T$) appear in **both** Annexure B (for portion $P$) and Annexure C (for balance $T - P$).
+- Fully clear plots ($P = 0$) appear in **both** Annexure A and Annexure C.
+
+### Statutory Golden Invariant
+$$\sum \text{Annexure B Area} + \sum \text{Annexure C Area} \equiv \sum \text{Gross RoR Area } (T)$$
+This invariant is enforced and displayed fail-visible in real-time across the platform with 0.0000 Δ tolerance.
+
+### Prior Purchase Resolution & Two Server-Mediated Write Paths
+$P$ has exactly two server-mediated write paths — it is never arbitrary user input:
+1. **Automated Land-Records Resolution**: Precedence-based query via `PriorPurchaseResolutionService.resolvePurchasedAcres`:
+   - Precedence 1: Active ECL khatian shares + pending mutations (`status IN ('APPLIED', 'PROCESSED')`, strictly excluding `'RECORDED'` to eliminate double-counting).
+   - Precedence 2: Attested `master.plot_purchase_status` records.
+   - Precedence 3: Existing proposal schedule data.
+2. **Adjacent Colliery Tagging Attestation (SOP Phase 3)**:
+   - Route: `PATCH /api/proposals/[id]/plots/[plot_no]/prior-purchase`.
+   - Authorized role: Adjacent colliery surveyor / Area land officer during `CrossCollieryVerification` (or `Drafting`).
+   - Validated: $0 < P \le T$. Writes attested $P$ to `master.plot_purchase_status` and `plot_schedule`, triggering instantaneous reclassification.
+
+### Database Architecture & Ownership
+- `available_area` (`NUMERIC(12,4)`): `GENERATED ALWAYS AS (total_ror_area - previously_purchased_area) STORED`.
+- `annexure_state` (`VARCHAR(1)`): `GENERATED ALWAYS AS (CASE WHEN previously_purchased_area = 0 THEN 'A' WHEN previously_purchased_area = total_ror_area THEN 'B' ELSE 'C' END) STORED`.
+- Database ownership of `to_be_acquired_area`: Assigned by repository as $T$ for A, $T - P$ for C, and $0$ (+ `DROPPED`) for B.
+- Downstream Guards:
+  - **M4 Compensation**: `PAY-ALREADY-PURCHASED` blocks creating compensation lines for Annexure B plots.
+  - **M1 Project Limits**: Only Annexure C net area ($T - P$) is considered in land limit checks and employment quota calculation (`floor((net_tenancy + net_patta) / 2)`).
 
 ## Translations
 

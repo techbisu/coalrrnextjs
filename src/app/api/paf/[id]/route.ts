@@ -1,61 +1,33 @@
-// GET/PATCH/DELETE /api/paf/[id]
-import { ok, badRequest, serverError, notFound, readJson } from '../../_lib'
-import type { NextRequest } from 'next/server'
-import { getPafRecordUseCase, updatePafRecordUseCase, deletePafRecordUseCase } from '@/infrastructure/di/Container'
-import { GetPafRecordUseCase } from '@/application/use-cases/paf/GetPafRecordUseCase'
-import { UpdatePafRecordUseCase } from '@/application/use-cases/paf/UpdatePafRecordUseCase'
-import { DeletePafRecordUseCase } from '@/application/use-cases/paf/DeletePafRecordUseCase'
+import { NextResponse } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params
-    const useCase = getPafRecordUseCase
-    const result = await useCase.execute({ id })
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
+  if (auth.error) return auth.error
 
-    if (result.isFailure) {
-      if (String(result.error) === 'PAF record not found') {
-        return notFound('PAF record not found')
-      }
-      return serverError('Failed to load PAF record', result.error)
-    }
-
-    return ok(result.value)
-  } catch (e) {
-    return serverError('Failed to load PAF record', e instanceof Error ? e.message : String(e))
-  }
+  const id = encodeURIComponent(decodeURIComponent((await params).id))
+  const url = new URL(req.url)
+  url.pathname = `/api/paf/family/${id}`
+  return NextResponse.redirect(url, 301)
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params
-    const body = await readJson<Record<string, unknown>>(req)
-    if (!body) return badRequest('Invalid body')
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
+  if (auth.error) return auth.error
 
-    const useCase = updatePafRecordUseCase
-    const result = await useCase.execute({ id, ...body })
-
-    if (result.isFailure) {
-      return serverError('Failed to update PAF record', result.error)
-    }
-
-    return ok(result.value)
-  } catch (e) {
-    return serverError('Failed to update PAF record', e instanceof Error ? e.message : String(e))
-  }
+  const id = encodeURIComponent(decodeURIComponent((await params).id))
+  const url = new URL(req.url)
+  url.pathname = `/api/paf/family/${id}`
+  return NextResponse.redirect(url, 308)
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id } = await params
-    const useCase = deletePafRecordUseCase
-    const result = await useCase.execute({ id })
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
+  if (auth.error) return auth.error
 
-    if (result.isFailure) {
-      return serverError('Failed to delete PAF record', result.error)
-    }
-
-    return ok(result.value)
-  } catch (e) {
-    return serverError('Failed to delete PAF record', e instanceof Error ? e.message : String(e))
-  }
+  const id = encodeURIComponent(decodeURIComponent((await params).id))
+  const url = new URL(req.url)
+  url.pathname = `/api/paf/family/${id}`
+  return NextResponse.redirect(url, 308)
 }

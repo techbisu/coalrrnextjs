@@ -34,7 +34,7 @@ export async function GET(request: Request, ctx: Ctx) {
       const f = a.file_record;
       const latestVersion = f.file_version[0];
       return {
-        id: f.id,
+        id: f.file_id,
         file_name: f.original_name,
         file_size_kb: latestVersion ? Math.round(Number(latestVersion.size_bytes) / 1024) : 0,
         mime_type: latestVersion ? latestVersion.mime_type : 'application/octet-stream',

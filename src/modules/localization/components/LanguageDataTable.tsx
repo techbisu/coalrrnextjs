@@ -49,7 +49,7 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
     {
       accessorKey: 'code',
       header: 'Code',
-      cell: ({ row }) => <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded uppercase font-bold">{row.original.code}</code>,
+      cell: ({ row }) => <code className="text-xs bg-muted dark:bg-muted px-1.5 py-0.5 rounded uppercase font-bold">{row.original.code}</code>,
     },
     {
       accessorKey: 'name',
@@ -57,7 +57,7 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           {row.original.flag && <span className="text-lg">{row.original.flag}</span>}
-          <span className="font-semibold text-slate-700 dark:text-slate-300">{row.original.name}</span>
+          <span className="font-semibold text-foreground dark:text-muted-foreground">{row.original.name}</span>
         </div>
       )
     },
@@ -69,7 +69,7 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
     {
       accessorKey: 'direction',
       header: 'Direction',
-      cell: ({ row }) => <Badge variant="outline" className="text-[10px]">{row.original.direction}</Badge>,
+      cell: ({ row }) => <Badge variant="outline" className="text-xs">{row.original.direction}</Badge>,
     },
     {
       accessorKey: 'is_active',
@@ -94,7 +94,7 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
         
         if (isDefault) {
           return (
-            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400 gap-1 pl-1.5">
+            <Badge className="bg-warning-soft text-warning-soft-foreground hover:bg-brand-soft dark:bg-brand-soft dark:text-warning gap-1 pl-1.5">
               <Star className="h-3 w-3 fill-current" />
               Default
             </Badge>
@@ -105,7 +105,7 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
           <Button 
             variant="ghost" 
             size="sm" 
-            className="h-8 text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400"
+            className="h-8 text-muted-foreground hover:text-warning dark:hover:text-warning"
             disabled={!isActive || isUpdating === row.original.id}
             onClick={() => handleSetDefault(row.original.id)}
           >
@@ -123,9 +123,9 @@ export function LanguageDataTable({ data }: LanguageDataTableProps) {
   });
 
   return (
-    <div className="rounded-md border bg-white dark:bg-slate-950">
+    <div className="rounded-md border bg-card">
       <Table>
-        <TableHeader className="bg-slate-50 dark:bg-slate-900">
+        <TableHeader className="bg-muted dark:bg-muted">
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
               {headerGroup.headers.map((header) => (

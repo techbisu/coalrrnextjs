@@ -27,6 +27,7 @@ export function useWorkflowSnapshot(
     },
     enabled: Boolean(moduleCode && entityType && entityId),
     staleTime: 1000 * 30, // 30 seconds
+    refetchInterval: 1000 * 15, // Fallback: poll every 15s even if SSE misses
   });
 
   // 2. Realtime SSE Listener

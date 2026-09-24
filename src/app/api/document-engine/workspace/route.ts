@@ -46,11 +46,6 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
   const [mines, areas] = await Promise.all([
     db.mine.findMany({
       where: { is_active: true },
-      select: { mine_cd: true, mine_en: true },
-      orderBy: { mine_en: 'asc' },
-    }),
-    db.area.findMany({
-      where: { is_active: true },
       select: { area_cd: true, area_en: true },
       orderBy: { area_en: 'asc' },
     }),

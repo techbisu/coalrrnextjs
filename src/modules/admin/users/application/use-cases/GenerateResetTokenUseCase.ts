@@ -25,7 +25,7 @@ export class GenerateResetTokenUseCase implements IUseCase<{ email: string }, vo
     await db.auth_reset_token.create({
       data: {
         token_hash: tokenHash,
-        user_id: user.id,
+        user_id: user.user_id,
         expires_at: expiresAt,
         is_used: false,
       }
@@ -39,7 +39,7 @@ export class GenerateResetTokenUseCase implements IUseCase<{ email: string }, vo
     if (Container.jobDispatcher) {
       await Container.jobDispatcher.dispatch('dispatchNotification', {
         type: 'PASSWORD_RESET',
-        userId: user.id,
+        userId: user.user_id,
         email: user.email,
         data: {
           resetUrl,
