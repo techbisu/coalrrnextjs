@@ -119,7 +119,7 @@ export async function GET() {
 
       result.push({
         batchId: inst.application_id,
-        instanceId: inst.id,
+        instanceId: inst.document_instance_id,
         status: inst.status || "GENERATED",
         proposalRef,
         boardSanctionNo,

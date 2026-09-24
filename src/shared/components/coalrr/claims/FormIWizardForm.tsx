@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Input } from "@/shared/components/ui/input";
@@ -12,6 +12,7 @@ import {
   DocumentUploader,
 } from "@/shared/components/coalrr";
 import type { UploadedDoc } from "@/shared/components/coalrr";
+import { LandLoserKycStep } from "./LandLoserKycStep";
 import {
   StateSelect,
   DistrictSelect,
@@ -21,7 +22,7 @@ import {
   CasteSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
-import { fetchPlots, getCleanOnlyPlotNo as getDisplayPlotNo } from "./ClaimTypes";
+import { getCleanOnlyPlotNo as getDisplayPlotNo } from "./ClaimTypes";
 import { useMasterQuery } from "@/core/master-lookup";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -53,69 +54,26 @@ import {
   Eye,
 } from "lucide-react";
 
-import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
-
 export function Wizard({
   plots,
   initialClaim,
   onDone,
   onOpenWorkspace,
 }: {
-  plots?: PlotItem[];
+  plots: PlotItem[];
   initialClaim?: Claim | null;
   onDone: () => void;
   onOpenWorkspace?: (claimId: string) => void;
 }) {
-  const t = useAppTranslation("form_i_claim");
   const qc = useQueryClient();
   const [step, setStep] = React.useState(0);
   const [maxVisited, setMaxVisited] = React.useState(0);
   const [submitting, setSubmitting] = React.useState(false);
 
-  // Auth State & Linked Citizen Account Profile
+  // Auth State (Step 1.1)
   const [authType, setAuthType] = React.useState<"pan" | "aadhaar" | "epic">("pan");
   const [identifier, setIdentifier] = React.useState("");
-  const [otpVerified, setOtpVerified] = React.useState(true);
-  const [showPan, setShowPan] = React.useState(false);
-  const [citizenProfile, setCitizenProfile] = React.useState<any>(null);
-
-  // Auto-load logged in citizen profile from citizen.account
-  React.useEffect(() => {
-    if (initialClaim) return;
-    fetch("/api/profile")
-      .then((res) => {
-        if (!res.ok) return null;
-        return res.json().catch(() => null);
-      })
-      .then((data) => {
-        if (data?.user) {
-          const u = data.user;
-          setCitizenProfile(u);
-          const rawDob = u.date_of_birth
-            ? new Date(u.date_of_birth).toISOString().split("T")[0]
-            : "";
-          let mappedGender = u.gender;
-          if (mappedGender === 'M' || mappedGender === 'MALE' || mappedGender === 'm') mappedGender = 'Male';
-          else if (mappedGender === 'F' || mappedGender === 'FEMALE' || mappedGender === 'f') mappedGender = 'Female';
-          else if (mappedGender === 'T' || mappedGender === 'TRANSGENDER' || mappedGender === 't') mappedGender = 'Transgender';
-
-          setForm((prev) => ({
-            ...prev,
-            panNumber: u.pan_number || prev.panNumber,
-            claimant_name: u.name || prev.claimant_name,
-            father_husband_name: u.father_husband_name || prev.father_husband_name,
-            gender: mappedGender || prev.gender,
-            date_of_birth: rawDob || prev.date_of_birth,
-            primary_mobile_no: u.mobile || prev.primary_mobile_no,
-          }));
-          if (u.pan_number) {
-            setIdentifier(u.pan_number);
-          }
-          setOtpVerified(true);
-        }
-      })
-      .catch(() => {});
-  }, [initialClaim]);
+  const [otpVerified, setOtpVerified] = React.useState(false);
 
   // Search by Notification & Location Filters (State ➔ District ➔ Block ➔ Mouza)
   const [plotFilterNotification, setPlotFilterNotification] =
@@ -125,26 +83,6 @@ export function Wizard({
   const [plotFilterBlock, setPlotFilterBlock] = React.useState("");
   const [plotFilterMouza, setPlotFilterMouza] = React.useState("");
   const [plotSearchQuery, setPlotSearchQuery] = React.useState("");
-
-  // Dynamically fetch plots only when Mouza is selected (prevents loading lakhs of plots upfront)
-  const { data: fetchedPlots = [], isFetching: isFetchingPlots } = useQuery({
-    queryKey: [
-      "plots",
-      plotFilterState,
-      plotFilterDistrict,
-      plotFilterBlock,
-      plotFilterMouza,
-    ],
-    queryFn: () =>
-      fetchPlots({
-        state_lgd: plotFilterState || undefined,
-        district_lgd: plotFilterDistrict || undefined,
-        block_lgd: plotFilterBlock || undefined,
-        mouza_lgd: plotFilterMouza || undefined,
-      }),
-    enabled: Boolean(plotFilterMouza),
-    staleTime: 60 * 1000,
-  });
 
   // Multiple Plot Entries State
   const [plotEntries, setPlotEntries] = React.useState<PlotEntry[]>([]);
@@ -232,18 +170,11 @@ export function Wizard({
         ? existingPlots.some(
             (p: any) =>
               p.opted_monetary_in_lieu_of_employment === true ||
-              p.opted_monetary_in_lieu === true ||
               p.opted_monetary_in_lieu_of_employment === 1 ||
-              p.opted_monetary_in_lieu === 1 ||
-              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
-              String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
-              String(p.opted_monetary_in_lieu_of_employment) === "1" ||
-              String(p.opted_monetary_in_lieu) === "1"
+              String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
           )
         : initialClaim.opted_monetary_in_lieu_of_employment === true ||
-          initialClaim.opted_monetary_in_lieu === true ||
           String(initialClaim.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
-          String(initialClaim.opted_monetary_in_lieu).toLowerCase() === "true" ||
           q15Answer === true;
 
     setForm((prev) => ({
@@ -302,21 +233,17 @@ export function Wizard({
     if (existingPlots.length > 0) {
       setPlotEntries(
         existingPlots.map((p: any) => {
-          const rawVal =
+          const hasExplicitValue =
             p.opted_monetary_in_lieu_of_employment !== null &&
-            p.opted_monetary_in_lieu_of_employment !== undefined
-              ? p.opted_monetary_in_lieu_of_employment
-              : p.opted_monetary_in_lieu;
+            p.opted_monetary_in_lieu_of_employment !== undefined;
 
-          const plotOpted =
-            rawVal !== null && rawVal !== undefined
-              ? Boolean(
-                  rawVal === true ||
-                  rawVal === 1 ||
-                  String(rawVal).toLowerCase() === "true" ||
-                  String(rawVal) === "1"
-                )
-              : isOptedMonetary;
+          const plotOpted = hasExplicitValue
+            ? Boolean(
+                p.opted_monetary_in_lieu_of_employment === true ||
+                p.opted_monetary_in_lieu_of_employment === 1 ||
+                String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"
+              )
+            : isOptedMonetary;
           return {
             plot_id: String(
               p.plot_schedule_id || p.plot_id || initialClaim.plot_id || "1"
@@ -331,7 +258,6 @@ export function Wizard({
             ),
             total_ror_area: String(p.total_ror_area ?? "0"),
             opted_monetary_in_lieu_of_employment: plotOpted,
-            opted_monetary_in_lieu: plotOpted,
           };
         })
       );
@@ -430,62 +356,62 @@ export function Wizard({
     () => [
       {
         key: "LAND_LOSER_PHOTO",
-        label: t("wizard.doc_photo", "Passport Size Photograph *"),
+        label: "Passport Size Photo",
         isMandatory: true,
       },
       {
         key: "MAG_AFFIDAVIT",
-        label: t("wizard.doc_affidavit", "First-Class Magistrate Affidavit *"),
+        label: "First-Class Magistrate Affidavit",
         isMandatory: true,
       },
       {
         key: "BANK_PASSBOOK",
-        label: t("wizard.doc_passbook", "Bank Passbook / Cheque *"),
+        label: "Bank Passbook / Cheque",
         isMandatory: true,
       },
       {
         key: "LINK_DEED",
-        label: t("wizard.doc_title_deed", "Parcha / Title Deed Proof *"),
+        label: "Parcha / Title Deed Proof",
         isMandatory: true,
       },
     ],
-    [t]
+    []
   );
 
   const steps = [
     {
       key: "identity",
-      title: t("wizard.step1_nav", "Personal & KYC"),
+      title: "Identity & Demographics",
       description: "Q1 - Q11 Profile & Master Lookup",
       icon: ShieldCheck,
     },
     {
       key: "plot",
-      title: t("wizard.step2_nav", "Land Schedule"),
+      title: "Plot Schedule",
       description: "Location & Multi-Plot Table",
       icon: MapPin,
     },
     {
       key: "bank",
-      title: t("wizard.bank_details_title", "Financial & Bank"),
+      title: "Financial & Bank",
       description: "RTGS Compensation Payout",
       icon: IndianRupee,
     },
     {
       key: "declarations",
-      title: t("wizard.step3_nav", "Declarations & Bank"),
+      title: "Declarations",
       description: "Q9 - Q15 Statutory Declarations",
       icon: FileCheck,
     },
     {
       key: "uploads",
-      title: t("wizard.documents_title", "Document Uploads"),
+      title: "Document Uploads",
       description: "Mandatory Self-Attested Docs",
       icon: Camera,
     },
     {
       key: "review",
-      title: t("wizard.step4_nav", "Documents & Submit"),
+      title: "Review & Certify",
       description: "Digital Signature & Submit",
       icon: CheckCircle2,
     },
@@ -521,20 +447,6 @@ export function Wizard({
     setPlotEntries((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const applyKhatianToAllInMouza = (mouzaKey: string, khatianNo: string) => {
-    if (!mouzaKey) return;
-    setPlotEntries((prev) =>
-      prev.map((p) => {
-        const pMouza = (p.mouza_lgd || p.mouza_name || "").trim();
-        if (pMouza === mouzaKey) {
-          return { ...p, khatian_no: khatianNo };
-        }
-        return p;
-      })
-    );
-    toast.success(`Khatian "${khatianNo}" applied to all plots in this Mouza`);
-  };
-
   const updatePlotEntry = (
     index: number,
     field: keyof PlotEntry,
@@ -542,42 +454,7 @@ export function Wizard({
   ) => {
     setPlotEntries((prev) => {
       const updated = [...prev];
-      const targetEntry = updated[index];
-      if (!targetEntry) return prev;
-
-      if (field === "khatian_no") {
-        const targetPlotId = targetEntry.plot_id;
-        const targetMouzaKey = (targetEntry.mouza_lgd || targetEntry.mouza_name || "").trim();
-        const oldVal = (targetEntry.khatian_no || "").trim();
-
-        // Check same-mouza plots
-        const sameMouzaPlots = updated.filter(
-          (p) => (p.mouza_lgd || p.mouza_name || "").trim() === targetMouzaKey
-        );
-        const nonBlankKhatians = sameMouzaPlots
-          .map((p) => (p.khatian_no || "").trim())
-          .filter(Boolean);
-        const hasDifferentKhatians = new Set(nonBlankKhatians).size > 1;
-        const isLeadPlot = sameMouzaPlots[0]?.plot_id === targetPlotId;
-
-        // If editing the lead plot and all same-mouza plots currently have the same (or empty) value, cascade
-        if (isLeadPlot && targetMouzaKey && !hasDifferentKhatians) {
-          for (let i = 0; i < updated.length; i++) {
-            const rowMouzaKey = (updated[i]?.mouza_lgd || updated[i]?.mouza_name || "").trim();
-            const rowKhatian = (updated[i]?.khatian_no || "").trim();
-            if (rowMouzaKey === targetMouzaKey) {
-              if (!rowKhatian || rowKhatian === oldVal) {
-                updated[i] = { ...updated[i], khatian_no: value };
-              }
-            }
-          }
-        } else {
-          // User is editing a specific plot individually
-          updated[index] = { ...updated[index], khatian_no: value };
-        }
-      } else {
-        updated[index] = { ...updated[index], [field]: value };
-      }
+      updated[index] = { ...updated[index], [field]: value };
 
       if (field === "opted_monetary_in_lieu_of_employment") {
         const anyChecked = updated.some(
@@ -604,14 +481,6 @@ export function Wizard({
       return;
     }
 
-    const newPlotMouzaKey = (plot.mouza_lgd || plot.mouza || "").trim();
-    // If a plot with the same Mouza is already present with a Khatian number, pre-populate it
-    const existingSameMouzaPlot = plotEntries.find((p) => {
-      const existingMouzaKey = (p.mouza_lgd || p.mouza_name || "").trim();
-      return existingMouzaKey && existingMouzaKey === newPlotMouzaKey && p.khatian_no?.trim();
-    });
-    const defaultKhatianNo = existingSameMouzaPlot?.khatian_no || "";
-
     setPlotEntries((prev) => [
       ...prev,
       {
@@ -620,7 +489,7 @@ export function Wizard({
         mouza_name: plot.mouza,
         state_lgd: plot.state_lgd,
         mouza_lgd: plot.mouza_lgd,
-        khatian_no: defaultKhatianNo,
+        khatian_no: "",
         own_share_acres: plot.area_acres,
         total_ror_area: plot.area_acres,
         opted_monetary_in_lieu_of_employment: false,
@@ -652,6 +521,10 @@ export function Wizard({
   };
 
   const validateStep0 = (): boolean => {
+    if (!otpVerified && !initialClaim) {
+      toast.error("Please enter and validate your PAN card first.");
+      return false;
+    }
     markAllStep0Touched();
     if (!form.claimant_name.trim()) {
       toast.error("1. Name of Land Loser is required.");
@@ -820,20 +693,14 @@ export function Wizard({
         ).toFixed(4),
         total_claim_share_acres: totalOwnShareAcres,
         plot_entries: plotEntries,
-        plots: plotEntries.map((p) => {
-          const isPlotOpted = Boolean(
-            p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu
-          );
-          return {
-            plot_schedule_id: p.plot_id,
-            plot_no: p.plot_no,
-            khatian_no: p.khatian_no,
-            own_share_acres: p.own_share_acres,
-            total_ror_area: p.total_ror_area,
-            opted_monetary_in_lieu: isPlotOpted,
-            opted_monetary_in_lieu_of_employment: isPlotOpted,
-          };
-        }),
+        plots: plotEntries.map((p) => ({
+          plot_schedule_id: p.plot_id,
+          plot_no: p.plot_no,
+          khatian_no: p.khatian_no,
+          own_share_acres: p.own_share_acres,
+          total_ror_area: p.total_ror_area,
+          opted_monetary_in_lieu_of_employment: Boolean(p.opted_monetary_in_lieu_of_employment),
+        })),
         opted_monetary_in_lieu_of_employment: isOptedMonetary,
         photo_doc_id:
           uploadedDocs.LAND_LOSER_PHOTO?.[0]?.id ||
@@ -864,16 +731,10 @@ export function Wizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      let data: any = {};
-      try {
-        const text = await r.text();
-        data = text ? JSON.parse(text) : {};
-      } catch {
-        data = { error: `Server returned status ${r.status}` };
-      }
+      const data = await r.json();
       if (!r.ok)
         throw new Error(
-          data.error ?? data.message ?? (isEdit ? "Update failed" : "Submission failed")
+          data.error ?? (isEdit ? "Update failed" : "Submission failed")
         );
       return { ...data, isEdit };
     },
@@ -905,36 +766,42 @@ export function Wizard({
     plotEntries.length > 0 &&
     plotEntries.every((p) => p.plot_id && p.own_share_acres);
 
-  const availablePlots = React.useMemo(() => {
-    if (plotFilterMouza) {
-      return fetchedPlots;
+  const filteredPlots = plots.filter((p) => {
+    if (
+      plotFilterNotification &&
+      p.notification_no &&
+      !p.notification_no
+        .toLowerCase()
+        .includes(plotFilterNotification.toLowerCase())
+    ) {
+      return false;
     }
-    return plots && plots.length > 0 ? plots : [];
-  }, [plotFilterMouza, fetchedPlots, plots]);
-
-  const filteredPlots = React.useMemo(() => {
-    if (!plotFilterMouza) return [];
-    return availablePlots.filter((p) => {
-      if (
-        plotFilterNotification &&
-        p.notification_no &&
-        !p.notification_no
-          .toLowerCase()
-          .includes(plotFilterNotification.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        plotSearchQuery &&
-        !(p.plot_no || p.plot_number)
-          .toLowerCase()
-          .includes(plotSearchQuery.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [availablePlots, plotFilterMouza, plotFilterNotification, plotSearchQuery]);
+    if (plotFilterState && p.state_lgd && p.state_lgd !== plotFilterState) {
+      return false;
+    }
+    if (
+      plotFilterDistrict &&
+      p.district_lgd &&
+      p.district_lgd !== plotFilterDistrict
+    ) {
+      return false;
+    }
+    if (plotFilterBlock && p.block_lgd && p.block_lgd !== plotFilterBlock) {
+      return false;
+    }
+    if (plotFilterMouza && p.mouza_lgd && p.mouza_lgd !== plotFilterMouza) {
+      return false;
+    }
+    if (
+      plotSearchQuery &&
+      !(p.plot_no || p.plot_number)
+        .toLowerCase()
+        .includes(plotSearchQuery.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div className="space-y-4">
@@ -994,110 +861,67 @@ export function Wizard({
           }
           submit.mutate();
         }}
-        isSubmitDisabled={step === 5 && !form.certified_accurate}
         submitting={submitting}
-        submitLabel={
-          initialClaim
-            ? `Update Claim (${initialClaim.claim_code})`
-            : "Submit Form-I Claim"
-        }
       >
-        {/* Step 0: PAN Identity Card + Demographics (Q1 - Q7) */}
+        {/* Step 0: Radio Auth (Aadhaar / EPIC) + Demographics (Q1 - Q7) */}
         {step === 0 && (
-          <div className="space-y-5">
-            {/* Authenticated Citizen Verified Identity Card (Clean, Soft Light Theme) */}
-            <div className="rounded-xl border border-border bg-gradient-to-r from-emerald-50/60 via-slate-50/50 to-blue-50/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-foreground flex items-center gap-2">
-                      Verified Citizen Profile
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Active Account
-                      </span>
+          <div className="space-y-4">
+            {!initialClaim && (
+              <LandLoserKycStep
+                authType={authType}
+                setAuthType={setAuthType}
+                identifier={identifier}
+                setIdentifier={setIdentifier}
+                onProfileDetected={handleProfileDetected}
+                otpVerified={otpVerified}
+                setOtpVerified={setOtpVerified}
+              />
+            )}
+
+            {(otpVerified || !!initialClaim) && (
+              <div className="space-y-4 rounded-lg border p-4 bg-card">
+                <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200 shadow-2xs mb-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs">
+                      <ShieldCheck className="h-4 w-4" />
                     </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      Authenticated identity linked with citizen records & Single Source of Truth
+                    <div>
+                      <div className="text-xs font-semibold flex items-center gap-1.5">
+                        Verified via{" "}
+                        {authType === "pan"
+                          ? "Permanent Account Number (PAN)"
+                          : authType === "epic"
+                          ? "EPIC Identity Card"
+                          : "Aadhaar e-KYC"}
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-600 bg-emerald-100/90 text-emerald-800 text-[10px] py-0 px-1.5 font-bold"
+                        >
+                          Authenticated
+                        </Badge>
+                      </div>
+                      <div className="text-[11px] text-emerald-800/90 dark:text-emerald-300">
+                        Citizen identity authenticated for land acquisition
+                        claim records.
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Permanent Account Number */}
-                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">PAN Number</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPan(!showPan)}
-                      className="text-xs text-primary hover:underline flex items-center gap-1 font-medium transition-colors"
-                    >
-                      <Eye className="w-3 h-3" /> {showPan ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                  <div className="text-sm sm:text-base font-mono font-bold text-foreground tracking-wider mt-1">
-                    {showPan
-                      ? (form.panNumber || identifier || "PAN NOT SET")
-                      : (form.panNumber || identifier
-                          ? `${(form.panNumber || identifier).slice(0, 5)}XXXX${(form.panNumber || identifier).slice(-1)}`
-                          : "XXXXX0000X")}
-                  </div>
-                </div>
-
-                {/* Name of Landowner */}
-                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Citizen Name</span>
-                  <div className="text-sm sm:text-base font-semibold text-foreground mt-1 truncate">
-                    {form.claimant_name || "Citizen Landowner"}
-                  </div>
-                </div>
-
-                {/* Date of Birth */}
-                <div className="p-3 rounded-lg bg-background border border-border/70 shadow-2xs">
-                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Date of Birth (DOB)</span>
-                  <div className="text-sm sm:text-base font-semibold text-foreground mt-1">
-                    {form.date_of_birth
-                      ? new Date(form.date_of_birth).toLocaleDateString("en-IN")
-                      : "Fill in form below"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
-              <div className="flex items-center justify-between border-b pb-2.5">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {t("wizard.personal_info", "Land Loser Personal & Demographic Details")}
-                  </h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {t("wizard.desc_new", "Identity pre-loaded from citizen account. Please fill in the remaining demographic and residential fields manually.")}
-                  </p>
-                </div>
-               
-              </div>
+                <h4 className="text-sm font-semibold border-b pb-2">
+                  Step 1.2: Land Loser Demographic Details
+                </h4>
                 {/* 1 & 2: Names */}
                 <div className="grid gap-3 sm:grid-cols-2 items-start">
-                  <Field
-                    label={t("wizard.claimant_name", "1. Name of Land Loser (Full Name)")}
-                    required
-                    hint={citizenProfile?.name ? "Verified & locked from citizen account" : undefined}
-                  >
+                  <Field label="1. Name of Land Loser (Full Name)" required>
                     <Input
                       value={form.claimant_name}
-                      disabled={Boolean(citizenProfile?.name)}
                       onBlur={() => markTouched("claimant_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
                         setForm({ ...form, claimant_name: val });
                       }}
-                      placeholder={t("wizard.claimant_name_ph", "Full Name (Letters only)")}
+                      placeholder="Full Name (Letters only)"
                       className={cn(
-                        Boolean(citizenProfile?.name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.claimant_name &&
                           !form.claimant_name.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -1116,22 +940,16 @@ export function Wizard({
                       </p>
                     </div>
                   </Field>
-                  <Field
-                    label={t("wizard.father_husband_name", "2. Name of Father / Husband")}
-                    required
-                    hint={citizenProfile?.father_husband_name ? "Verified & locked from citizen account" : undefined}
-                  >
+                  <Field label="2. Name of Father / Husband" required>
                     <Input
                       value={form.father_husband_name}
-                      disabled={Boolean(citizenProfile?.father_husband_name)}
                       onBlur={() => markTouched("father_husband_name")}
                       onChange={(e) => {
                         const val = e.target.value.replace(/[0-9]/g, "");
                         setForm({ ...form, father_husband_name: val });
                       }}
-                      placeholder={t("wizard.father_husband_name_ph", "Father or Husband name (Letters only)")}
+                      placeholder="Father or Husband name (Letters only)"
                       className={cn(
-                        Boolean(citizenProfile?.father_husband_name) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.father_husband_name &&
                           !form.father_husband_name.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -1155,29 +973,23 @@ export function Wizard({
 
                 {/* 3 to 6: Line 1 of demographics */}
                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
-                  <Field
-                    label={t("wizard.gender", "3. Gender")}
-                    required
-                    hint={citizenProfile?.gender ? "Verified & locked from citizen account" : undefined}
-                  >
+                  <Field label="3. Gender" required>
                     <select
                       value={form.gender}
-                      disabled={Boolean(citizenProfile?.gender)}
                       onBlur={() => markTouched("gender")}
                       onChange={(e) =>
                         setForm({ ...form, gender: e.target.value })
                       }
                       className={cn(
                         "h-9 w-full rounded-md border border-border bg-background px-3 text-xs focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
-                        Boolean(citizenProfile?.gender) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.gender &&
                           !form.gender &&
                           "border-rose-500/50 focus:border-rose-500"
                       )}
                     >
-                      <option value="Male">{t("wizard.gender_male", "Male")}</option>
-                      <option value="Female">{t("wizard.gender_female", "Female")}</option>
-                      <option value="Transgender">{t("wizard.gender_other", "Transgender")}</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Transgender">Transgender</option>
                     </select>
                     <div className="h-4 mt-0.5">
                       <p
@@ -1193,23 +1005,17 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field
-                    label={t("wizard.dob", "4. Date of Birth")}
-                    required
-                    hint={citizenProfile?.date_of_birth ? "Verified & locked from citizen account" : undefined}
-                  >
+                  <Field label="4. Date of Birth" required>
                     <Input
                       type="date"
                       value={form.date_of_birth || ""}
                       max={new Date().toISOString().split("T")[0]}
-                      disabled={Boolean(citizenProfile?.date_of_birth)}
                       onBlur={() => markTouched("date_of_birth")}
                       onChange={(e) =>
                         setForm({ ...form, date_of_birth: e.target.value })
                       }
                       className={cn(
                         "h-9 text-xs",
-                        Boolean(citizenProfile?.date_of_birth) && "bg-muted/60 cursor-not-allowed font-medium opacity-90 text-foreground",
                         touched.date_of_birth &&
                           !form.date_of_birth?.trim() &&
                           "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -1229,7 +1035,7 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.auth_epic", "5. Voter Card (EPIC)")} required>
+                  <Field label="5. Voter Card (EPIC)" required>
                     <Input
                       value={form.epicNo || form.epic_no || ""}
                       onBlur={() => markTouched("epic_no")}
@@ -1268,14 +1074,14 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.occupation", "6. Occupation")} required>
+                  <Field label="6. Occupation" required>
                     <Input
                       value={form.occupation}
                       onBlur={() => markTouched("occupation")}
                       onChange={(e) =>
                         setForm({ ...form, occupation: e.target.value })
                       }
-                      placeholder={t("wizard.occupation_ph", "e.g. Agriculture / Cultivator")}
+                      placeholder="e.g. Agriculture"
                       className={cn(
                         touched.occupation &&
                           !form.occupation.trim() &&
@@ -1299,7 +1105,7 @@ export function Wizard({
 
                 {/* 7 to 10: Line 2 of demographics */}
                 <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-4 items-start">
-                  <Field label={t("wizard.nationality", "7. Nationality")} required>
+                  <Field label="7. Nationality" required>
                     <Input
                       value={form.nationality}
                       onBlur={() => markTouched("nationality")}
@@ -1327,7 +1133,7 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.religion", "8. Religion")} required>
+                  <Field label="8. Religion" required>
                     <select
                       value={form.religion}
                       onBlur={() => markTouched("religion")}
@@ -1362,7 +1168,7 @@ export function Wizard({
                   </Field>
 
                   <Field
-                    label={t("wizard.caste_category", "9. Caste Category *")}
+                    label="9. Caste / Category (Master Fetched)"
                     required
                   >
                     <div onBlur={() => markTouched("caste_category")}>
@@ -1399,7 +1205,7 @@ export function Wizard({
                     </div>
                   </Field>
 
-                  <Field label={t("wizard.pincode", "10. PIN Code")} required>
+                  <Field label="10. PIN Code" required>
                     <Input
                       value={form.pincode}
                       onBlur={() => markTouched("pincode")}
@@ -1453,7 +1259,7 @@ export function Wizard({
 
                   {/* Location Master Dropdowns: State ➔ District ➔ Block ➔ Village */}
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 bg-muted/20 p-3.5 rounded-lg border border-border/60">
-                    <Field label={t("wizard.state", "State (Master)")} required>
+                    <Field label="State (Master)" required>
                       <StateSelect
                         value={form.state_lgd}
                         onChange={(val) => {
@@ -1486,7 +1292,7 @@ export function Wizard({
                       </div>
                     </Field>
 
-                    <Field label={t("wizard.district", "District (Master)")} required>
+                    <Field label="District (Master)" required>
                       <DistrictSelect
                         stateLgd={form.state_lgd}
                         value={form.district_lgd}
@@ -1520,7 +1326,7 @@ export function Wizard({
                       </div>
                     </Field>
 
-                    <Field label={t("wizard.block", "Block (Master)")} required>
+                    <Field label="Block (Master)" required>
                       <BlockSelect
                         districtLgd={form.district_lgd}
                         value={form.block_lgd}
@@ -1553,7 +1359,7 @@ export function Wizard({
                       </div>
                     </Field>
 
-                    <Field label={t("wizard.village", "Village (Master)")} required>
+                    <Field label="Village (Master)" required>
                       <VillageSelect
                         stateLgd={form.state_lgd}
                         districtLgd={form.district_lgd}
@@ -1587,7 +1393,7 @@ export function Wizard({
                   {/* Present & Permanent side-by-side */}
                   <div className="grid gap-4 md:grid-cols-2 items-start pt-1">
                     <div>
-                      <Field label={t("wizard.present_address", "Present Address *")} required>
+                      <Field label="Present Address" required>
                         <textarea
                           rows={2}
                           value={form.present_address}
@@ -1602,7 +1408,7 @@ export function Wizard({
                                 : form.permanent_address,
                             });
                           }}
-                          placeholder={t("wizard.present_address", "Enter full present address")}
+                          placeholder="Enter full present address"
                           className={cn(
                             "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0",
                             touched.present_address &&
@@ -1621,7 +1427,7 @@ export function Wizard({
                     <div>
                       <div className="flex items-center justify-between pb-1 h-5">
                         <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                          <span>{t("wizard.permanent_address", "Permanent Address *")}</span> <span className="text-destructive font-bold text-xs leading-none">*</span>
+                          <span>Permanent Address</span> <span className="text-destructive font-bold text-xs leading-none">*</span>
                         </label>
                         <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
                           <input
@@ -1639,7 +1445,7 @@ export function Wizard({
                             }}
                             className="h-3.5 w-3.5 rounded border-border text-emerald-600 accent-emerald-600"
                           />
-                          <span>{t("wizard.same_as_present", "Same as Present")}</span>
+                          <span>Same as Present</span>
                         </label>
                       </div>
                       <textarea
@@ -1650,7 +1456,7 @@ export function Wizard({
                         onChange={(e) =>
                           setForm({ ...form, permanent_address: e.target.value })
                         }
-                        placeholder={t("wizard.permanent_address", "Enter full permanent address")}
+                        placeholder="Enter full permanent address"
                         className={cn(
                           "w-full min-h-[64px] rounded-md border border-border bg-background p-2 text-sm focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 disabled:opacity-50",
                           touched.permanent_address &&
@@ -1663,10 +1469,11 @@ export function Wizard({
                           Permanent address is required
                         </p>
                       )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <Button
@@ -1675,29 +1482,34 @@ export function Wizard({
                     onStepChange(1);
                   }
                 }}
+                disabled={!otpVerified && !initialClaim}
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
-                {t("wizard.btn_next", "Next: Select Plot Schedule(s) →")}
+                Next: Select Plot Schedule(s) →
               </Button>
             </div>
           </div>
         )}
 
-        {/* Step 1: Multi-Plot Selection */}
+        {/* Step 1: Multi-Plot Selection (Q8) */}
         {step === 1 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-emerald-600" />
-                {t("wizard.plot_schedule_title", "Step 2: Multi-Plot Schedule Selection")}
+                Step 2: Multi-Plot Schedule Selection (Q8)
               </h3>
+              <p className="text-xs text-muted-foreground">
+                Filter by location (State ➔ District ➔ Block ➔ Mouza) and
+                search/select plot numbers to populate the schedule.
+              </p>
             </div>
 
             <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3 border-amber-200 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-2 border-amber-200">
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
                   <Search className="h-4 w-4 text-amber-600" />
-                  {t("wizard.master_location_filter", "Search & Select Approved Plots (Master Location Filter)")}
+                  Search & Select Approved Plots (Master Location Filter)
                 </div>
                 {(plotFilterNotification ||
                   plotFilterState ||
@@ -1719,24 +1531,16 @@ export function Wizard({
                     }}
                     className="h-6 text-[11px] text-amber-800 hover:bg-amber-100"
                   >
-                    {t("wizard.clear_filters", "Clear Filters")}
+                    Clear Filters
                   </Button>
                 )}
               </div>
 
-              {plotFilterMouza && isFetchingPlots && (
-                <div className="flex items-center gap-2 p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs animate-pulse">
-                  <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                  <span>
-                    Fetching approved plot records for selected Mouza from database...
-                  </span>
-                </div>
-              )}
-
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <Field label={t("wizard.filter_state", "1. State (Master)")} required>
+                <Field label="State (Master)">
                   <StateSelect
                     value={plotFilterState}
+                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterState(v === "ALL" ? "" : v);
@@ -1744,79 +1548,65 @@ export function Wizard({
                       setPlotFilterBlock("");
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— Select State —"
+                    placeholder="— All States —"
                   />
                 </Field>
 
-                <Field label={t("wizard.filter_district", "2. District (Master)")} required>
+                <Field label="District (Master)">
                   <DistrictSelect
                     stateLgd={plotFilterState}
                     value={plotFilterDistrict}
                     disabled={!plotFilterState}
+                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterDistrict(v === "ALL" ? "" : v);
                       setPlotFilterBlock("");
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— Select District —"
+                    placeholder="— All Districts —"
                   />
                 </Field>
 
-                <Field label={t("wizard.filter_block", "3. Block (Master)")} required>
+                <Field label="Block (Master)">
                   <BlockSelect
                     districtLgd={plotFilterDistrict}
                     value={plotFilterBlock}
                     disabled={!plotFilterDistrict}
+                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterBlock(v === "ALL" ? "" : v);
                       setPlotFilterMouza("");
                     }}
-                    placeholder="— Select Block —"
+                    placeholder="— All Blocks —"
                   />
                 </Field>
 
-                <Field label={t("wizard.filter_mouza", "4. Mouza (Master)")} required>
+                <Field label="Mouza (Master)">
                   <MouzaSelect
                     blockLgd={plotFilterBlock}
                     value={plotFilterMouza}
                     disabled={!plotFilterBlock}
+                    showAllOption
                     onChange={(val) => {
                       const v = Array.isArray(val) ? val[0] || "" : val || "";
                       setPlotFilterMouza(v === "ALL" ? "" : v);
                     }}
-                    placeholder="— Select Mouza —"
+                    placeholder="— All Mouzas —"
                   />
                 </Field>
 
-                <Field label={t("wizard.search_add_plot", "5. Search & Add Plot")} required>
+                <Field label="Search & Add Approved Plot">
                   <div className="relative w-full">
                     <Input
                       type="text"
-                      disabled={!plotFilterMouza || isFetchingPlots}
                       value={plotSearchQuery}
                       onChange={(e) => setPlotSearchQuery(e.target.value)}
-                      placeholder={
-                        !plotFilterMouza
-                          ? "Select Mouza first..."
-                          : isFetchingPlots
-                          ? "Loading plots..."
-                          : "Type plot # to search..."
-                      }
-                      className={cn(
-                        "h-9 w-full rounded-md border px-3 text-xs font-mono font-medium focus:bg-background",
-                        !plotFilterMouza
-                          ? "border-muted bg-muted/40 text-muted-foreground cursor-not-allowed placeholder:font-sans placeholder:text-muted-foreground/60"
-                          : "border-emerald-600 bg-emerald-50/50 text-emerald-900 placeholder:text-muted-foreground/60 placeholder:font-sans"
-                      )}
+                      placeholder="Type plot number or mouza to search..."
+                      className="h-9 w-full rounded-md border border-emerald-600 bg-emerald-50/50 px-3 text-xs font-mono font-medium text-emerald-900 placeholder:text-muted-foreground/50 placeholder:font-normal placeholder:font-sans focus:bg-background"
                     />
-                    {isFetchingPlots && (
-                      <div className="absolute right-2.5 top-2.5">
-                        <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-                      </div>
-                    )}
-                    {!isFetchingPlots && plotSearchQuery && (
+                    {plotSearchQuery && (
                       <button
                         type="button"
                         onClick={() => setPlotSearchQuery("")}
@@ -1827,8 +1617,8 @@ export function Wizard({
                       </button>
                     )}
 
-                    {plotFilterMouza && !isFetchingPlots && plotSearchQuery.trim().length > 0 && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1 shadow-lg divide-y divide-border">
+                    {plotSearchQuery.trim() && (
+                      <div className="absolute z-50 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-md border border-emerald-600 bg-popover p-1 shadow-lg divide-y divide-border">
                         {filteredPlots.length === 0 ? (
                           <div className="p-2.5 text-center text-xs text-muted-foreground italic">
                             No matching approved plot found for &quot;
@@ -1890,11 +1680,12 @@ export function Wizard({
 
               <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-amber-200/80">
                 <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 mr-1">
-                  {t("wizard.selected_plots", "Selected Plots")}:
+                  Selected Plots:
                 </span>
                 {plotEntries.length === 0 ? (
                   <span className="text-[11px] italic text-muted-foreground">
-                    {t("wizard.no_plot_selected", "No plot selected yet. Select a plot from the box above to generate schedule table.")}
+                    No plot selected yet. Select a plot from the box above to
+                    generate schedule table.
                   </span>
                 ) : (
                   plotEntries.map((entry, idx) => {
@@ -1931,10 +1722,11 @@ export function Wizard({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2">
                     <FileText className="h-4 w-4 text-emerald-600" />
-                    {t("wizard.selected_schedule_table", "Selected Plot Schedule Table")} ({plotEntries.length} {t("wizard.total_plots", "plot(s)")})
+                    Selected Plot Schedule Table ({plotEntries.length} plot line
+                    items)
                   </h4>
                   <span className="text-xs font-mono text-muted-foreground">
-                    {t("wizard.total_share", "Total Share")}:{" "}
+                    Total Share:{" "}
                     <strong className="text-emerald-700">
                       {plotEntries
                         .reduce(
@@ -1953,19 +1745,19 @@ export function Wizard({
                       <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border">
                         <th className="p-2.5 text-center w-10">#</th>
                         <th className="p-2.5 min-w-[220px]">
-                          {t("wizard.plot_and_mouza", "Plot No & Mouza (Selected)")}
+                          Plot No & Mouza (Selected)
                         </th>
                         <th className="p-2.5 min-w-[140px]">
-                          <span>{t("wizard.khatian_number", "Khatian Number")}</span> <span className="text-destructive font-bold text-sm">*</span>
+                          <span>Khatian Number</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
                         <th className="p-2.5 min-w-[140px]">
-                          <span>{t("wizard.own_share_col", "Own Share (Acres)")}</span> <span className="text-destructive font-bold text-sm">*</span>
+                          <span>Own Share (Acres)</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
-                        <th className="p-2.5 min-w-[130px]">{t("wizard.total_ror_col", "Total ROR Area")}</th>
+                        <th className="p-2.5 min-w-[130px]">Total ROR Area</th>
                         <th className="p-2.5 min-w-[320px]">
-                          {t("wizard.opted_monetary_col", "Opted Monetary Compensation in Lieu of Employment")}
+                          Opted Monetary Compensation in Lieu of Employment
                         </th>
-                        <th className="p-2.5 text-center w-12">{t("wizard.remove_col", "Remove")}</th>
+                        <th className="p-2.5 text-center w-12">Remove</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -2011,46 +1803,10 @@ export function Wizard({
                                   isKhatianEmpty && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
                                 )}
                               />
-                              <div className="min-h-[1rem] mt-0.5 flex items-center justify-between gap-1">
-                                {isKhatianEmpty ? (
-                                  <p className="text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400">
-                                    Required
-                                  </p>
-                                ) : (
-                                  (() => {
-                                    const entryMouzaKey = (entry.mouza_lgd || entry.mouza_name || "").trim();
-                                    const sameMouzaPlots = plotEntries.filter(
-                                      (p) => (p.mouza_lgd || p.mouza_name || "").trim() === entryMouzaKey
-                                    );
-                                    const nonBlankKhatians = sameMouzaPlots
-                                      .map((p) => (p.khatian_no || "").trim())
-                                      .filter(Boolean);
-                                    const hasMultipleKhatiansInMouza = new Set(nonBlankKhatians).size > 1;
-
-                                    if (sameMouzaPlots.length > 1) {
-                                      return (
-                                        <div className="flex items-center gap-1.5 w-full justify-between">
-                                          {hasMultipleKhatiansInMouza ? (
-                                            <span className="text-[9px] text-amber-600 dark:text-amber-400 font-medium">
-                                              {t("wizard.separate_khatian", "Separate Khatian")}
-                                            </span>
-                                          ) : (
-                                            <span />
-                                          )}
-                                          <button
-                                            type="button"
-                                            onClick={() => applyKhatianToAllInMouza(entryMouzaKey, entry.khatian_no)}
-                                            className="text-[9px] text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer inline-flex items-center gap-0.5 ml-auto"
-                                            title="Apply this Khatian number to all plots in this Mouza"
-                                          >
-                                            {t("wizard.apply_to_all", "Apply to All")}
-                                          </button>
-                                        </div>
-                                      );
-                                    }
-                                    return <span className="invisible text-[10px]">OK</span>;
-                                  })()
-                                )}
+                              <div className="h-4 mt-0.5">
+                                <p className={cn("text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400", isKhatianEmpty ? "visible" : "invisible")}>
+                                  Required
+                                </p>
                               </div>
                             </td>
 
@@ -2102,7 +1858,9 @@ export function Wizard({
                                   className="h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
                                 />
                                 <span className="font-semibold text-emerald-800 dark:text-emerald-300 leading-tight">
-                                  {t("wizard.opted_monetary_note", "Agreed to accept 'One Time Monetary Compensation in lieu of employment' against this land")}
+                                  Agreed to accept &lsquo;One Time Monetary
+                                  Compensation in lieu of employment&rsquo;
+                                  against this land
                                 </span>
                               </label>
                             </td>
@@ -2155,7 +1913,7 @@ export function Wizard({
                 }
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
-                {t("wizard.btn_next", "Next: Financial & Bank Details →")}
+                Next: Financial & Bank Details →
               </Button>
             </div>
           </div>
@@ -2167,38 +1925,39 @@ export function Wizard({
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <IndianRupee className="h-5 w-5 text-emerald-600" />
-                {t("wizard.bank_details_title", "Step 3: Financial & Bank Account Details")}
+                Step 3: Financial & Bank Account Details
               </h3>
               <p className="text-xs text-muted-foreground">
-                {t("wizard.bank_details_title", "Details of Bank Account for Direct RTGS Compensation Payout.")}
+                Details of Bank Account for Direct RTGS Compensation Payout.
               </p>
             </div>
 
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
               <div className="space-y-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.bank_details_title", "10. Details of Bank Account for Direct RTGS Compensation Payout")}
+                  10. Details of Bank Account for Direct RTGS Compensation
+                  Payout
                 </Label>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={t("wizard.bank_name", "Bank Name")}>
+                  <Field label="Bank Name">
                     <Input
                       value={form.bank_name}
                       onChange={(e) =>
                         setForm({ ...form, bank_name: e.target.value })
                       }
-                      placeholder={t("wizard.bank_name_ph", "e.g. State Bank of India")}
+                      placeholder="e.g. State Bank of India"
                     />
                   </Field>
-                  <Field label={t("wizard.bank_branch", "Bank Branch Name")}>
+                  <Field label="Bank Branch Name">
                     <Input
                       value={form.bank_branch}
                       onChange={(e) =>
                         setForm({ ...form, bank_branch: e.target.value })
                       }
-                      placeholder={t("wizard.bank_branch_ph", "e.g. ECL Area Branch")}
+                      placeholder="e.g. ECL Area Branch"
                     />
                   </Field>
-                  <Field label={t("wizard.bank_account_no", "Account Number")}>
+                  <Field label="Account Number">
                     <Input
                       value={form.bank_account_number}
                       onChange={(e) =>
@@ -2207,10 +1966,10 @@ export function Wizard({
                           bank_account_number: e.target.value,
                         })
                       }
-                      placeholder={t("wizard.bank_account_no_ph", "Enter Bank Account number")}
+                      placeholder="Enter Bank Account number"
                     />
                   </Field>
-                  <Field label={t("wizard.bank_ifsc", "IFSC Code (11 characters)")}>
+                  <Field label="IFSC Code (11 characters)">
                     <Input
                       value={form.bank_ifsc}
                       onChange={(e) =>
@@ -2219,7 +1978,7 @@ export function Wizard({
                           bank_ifsc: e.target.value.toUpperCase(),
                         })
                       }
-                      placeholder={t("wizard.bank_ifsc_ph", "e.g. SBIN0001234")}
+                      placeholder="e.g. SBIN0001234"
                       maxLength={11}
                     />
                   </Field>
@@ -2232,7 +1991,7 @@ export function Wizard({
               disabled={!form.bank_account_number || !form.bank_ifsc}
               className="bg-emerald-600 hover:bg-emerald-700"
             >
-              {t("wizard.btn_next", "Next: Statutory Declarations (Q9 - Q15) →")}
+              Next: Statutory Declarations (Q9 - Q15) →
             </Button>
           </div>
         )}
@@ -2243,7 +2002,7 @@ export function Wizard({
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <FileCheck className="h-5 w-5 text-emerald-600" />
-                {t("wizard.statutory_declarations", "Step 4: Statutory Declarations (Questions 9, 11 - 15)")}
+                Step 4: Statutory Declarations (Questions 9, 11 - 15)
               </h3>
               <p className="text-xs text-muted-foreground">
                 Please answer all statutory declarations truthfully regarding prior compensation, encumbrances, disputes, and employment options.
@@ -2252,12 +2011,14 @@ export function Wizard({
 
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
               <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 border-b pb-2">
-                {t("wizard.statutory_declarations", "Statutory Declarations (Questions 9, 11 - 15)")}
+                Statutory Declarations (Questions 9, 11 - 15)
               </h4>
 
               <div className="space-y-2 border-b pb-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q9_label", "9. If any compensation has been received earlier for these plots of lands from ECL or any other Authority by him/her or his/her family? If so, give details:")}
+                  9. If any compensation has been received earlier for these
+                  plots of lands from ECL or any other Authority by him/her or
+                  his/her family? If so, give details:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2270,7 +2031,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2286,7 +2047,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
                 {form.prior_compensation_received && (
@@ -2306,7 +2067,8 @@ export function Wizard({
 
               <div className="space-y-2 border-b pb-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q11_label", "11. If any part of these plots was included in another employment in ECL? If so, give details:")}
+                  11. If any part of these plots was included in another
+                  employment in ECL? If so, give details:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2319,7 +2081,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2335,7 +2097,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
                 {form.prior_employment_linked && (
@@ -2355,7 +2117,9 @@ export function Wizard({
 
               <div className="space-y-2 border-b pb-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q12_label", "12. Whether these plots/lands are presently free from any disputes or court case with the co-shares, bargadar or adjacent landowners? If not so, give detail:")}
+                  12. Whether these plots/lands are presently free from any
+                  disputes or court case with the co-shares, bargadar or
+                  adjacent landowners? If not so, give detail:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2371,7 +2135,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2393,7 +2157,7 @@ export function Wizard({
                       }}
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
 
@@ -2402,7 +2166,7 @@ export function Wizard({
                     {/* Mandatory Dispute / Case Details Text Field */}
                     <div className="space-y-1">
                       <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                        <span>{t("wizard.case_dispute_details", "Case / Dispute Details")}</span>
+                        <span>Case / Dispute Details</span>
                         <span className="text-rose-500 font-bold">*</span>
                         <span className="text-[10px] text-muted-foreground font-normal">(Mandatory)</span>
                       </Label>
@@ -2413,7 +2177,7 @@ export function Wizard({
                           setForm({ ...form, dispute_details: e.target.value });
                         }}
                         onBlur={() => markTouched("dispute_details")}
-                        placeholder={t("wizard.dispute_details_ph", "Provide details of dispute, court case number, court name, or co-sharers involved...")}
+                        placeholder="Provide details of dispute, court case number, court name, or co-sharers involved..."
                         className={cn(
                           "text-xs",
                           touched.dispute_details &&
@@ -2444,7 +2208,7 @@ export function Wizard({
                         <div>
                           <Label className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
                             <FileCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                            <span>{t("wizard.supporting_clearance_doc", "Supporting Clearance / Legal Document")}</span>
+                            <span>Supporting Clearance / Legal Document</span>
                             <span className="text-rose-500 font-bold">*</span>
                             <Badge
                               variant="outline"
@@ -2454,12 +2218,12 @@ export function Wizard({
                             </Badge>
                           </Label>
                           <p className="text-[11px] text-muted-foreground mt-0.5">
-                            {t("wizard.supporting_clearance_desc", "Upload any one supporting document: Legal Document, NOC from co-sharers/bargadar, Affidavit, Latest Case Status, or Court Order (Verdict).")}
+                            Upload any one supporting document: Legal Document, NOC from co-sharers/bargadar, Affidavit, Latest Case Status, or Court Order (Verdict).
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
-                            {t("wizard.doc_type_select", "Document Type")} <span className="text-rose-500 font-bold">*</span>:
+                            Document Type <span className="text-rose-500 font-bold">*</span>:
                           </span>
                           <select
                             value={form.dispute_doc_type || ""}
@@ -2536,7 +2300,7 @@ export function Wizard({
                               className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                             >
                               <X className="h-3.5 w-3.5 mr-1" />
-                              {t("wizard.remove_plot", "Remove")}
+                              Remove
                             </Button>
                           </div>
                         ) : !form.dispute_doc_type ? (
@@ -2633,7 +2397,8 @@ export function Wizard({
 
               <div className="space-y-2 border-b pb-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q13_label", "13. Whether these plots/lands are presently free from any encumbrances? If not, give details:")}
+                  13. Whether these plots/lands are presently free from any
+                  encumbrances? If not, give details:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2650,7 +2415,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2662,7 +2427,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
                 {!form.is_free_from_encumbrances && (
@@ -2671,7 +2436,7 @@ export function Wizard({
                     onChange={(e) =>
                       setForm({ ...form, encumbrance_details: e.target.value })
                     }
-                    placeholder={t("wizard.encumbrance_details_ph", "Describe encumbrance details...")}
+                    placeholder="Describe encumbrance details..."
                     className="text-xs mt-1"
                   />
                 )}
@@ -2679,7 +2444,9 @@ export function Wizard({
 
               <div className="space-y-2 border-b pb-3">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q14_label", "14. Whether he/she has able to handover peaceful and encumbrance-free possession of above lands to the ECL? If not, give reasons:")}
+                  14. Whether he/she has able to handover peaceful and
+                  encumbrance-free possession of above lands to the ECL? If not,
+                  give reasons:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2696,7 +2463,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2708,7 +2475,7 @@ export function Wizard({
                       }
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
                 {!form.can_handover_possession && (
@@ -2728,7 +2495,10 @@ export function Wizard({
 
               <div className="space-y-2">
                 <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q15_label", "15. Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:")}
+                  15. Has he/she agreed to accept &lsquo;One time Monetary
+                  compensation of CIL R&R Policy / One Time lumpsum / modified
+                  annuity scheme of ECL in lieu of employment&rsquo; against
+                  above land? If not, give reason:
                 </Label>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
@@ -2753,7 +2523,7 @@ export function Wizard({
                       }}
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.yes", "YES")}</span>
+                    <span>YES</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
                     <input
@@ -2776,7 +2546,7 @@ export function Wizard({
                       }}
                       className="accent-emerald-600"
                     />
-                    <span>{t("wizard.no", "NO")}</span>
+                    <span>NO</span>
                   </label>
                 </div>
                 {!form.opted_monetary_in_lieu_of_employment && (
@@ -2801,7 +2571,7 @@ export function Wizard({
                 }}
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
-                {t("wizard.btn_next", "Next: Upload Mandatory Documents →")}
+                Next: Upload Mandatory Documents →
               </Button>
             </div>
           </div>
@@ -2813,7 +2583,7 @@ export function Wizard({
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <Camera className="h-5 w-5 text-emerald-600" />
-                {t("wizard.documents_title", "Step 5: Mandatory Document Uploads")}
+                Step 5: Mandatory Document Uploads
               </h3>
               <p className="text-xs text-muted-foreground">
                 Upload self-attested Passport Photo, Magistrate Affidavit, Bank Passbook, and Title Deeds / Parcha.
@@ -2834,10 +2604,10 @@ export function Wizard({
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3">
                   <div>
                     <Label className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                      {t("wizard.upload_category_select", "Select Document Category to Upload")}
+                      Select Document Category to Upload
                     </Label>
                     <p className="text-xs text-muted-foreground">
-                      {t("wizard.upload_category_desc", "Choose document type to activate file browse box.")}
+                      Choose document type to activate file browse box.
                     </p>
                   </div>
 
@@ -2960,10 +2730,10 @@ export function Wizard({
                 <div className="flex items-center justify-between border-b pb-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     <FileCheck className="h-4 w-4 text-emerald-600" />
-                    {t("wizard.uploaded_checklist_table", "Uploaded Documents Checklist Table")}
+                    Uploaded Documents Checklist Table
                   </h4>
                   <span className="text-xs font-mono text-muted-foreground">
-                    {t("wizard.total_files_uploaded", "Total Files Uploaded")}:{" "}
+                    Total Files Uploaded:{" "}
                     <strong className="text-emerald-700">
                       {DOC_TYPES.reduce(
                         (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
@@ -2994,7 +2764,7 @@ export function Wizard({
                           <th className="p-2.5 text-center min-w-[100px]">
                             View
                           </th>
-                          <th className="p-2.5 text-center w-14">{t("wizard.remove_col", "Remove")}</th>
+                          <th className="p-2.5 text-center w-14">Remove</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
@@ -3123,7 +2893,7 @@ export function Wizard({
                 )}
                 className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
               >
-                {t("wizard.btn_next", "Next: Review & Statutory Certification →")}
+                Next: Review & Statutory Certification →
               </Button>
             </div>
           </div>
@@ -3135,8 +2905,10 @@ export function Wizard({
             <Alert className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 py-2">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription className="text-emerald-900 dark:text-emerald-200 text-xs">
-                <strong>{t("wizard.review_title", "Final Review Before Submission")}:</strong>{" "}
-                {t("wizard.review_desc", "Please carefully review all entered particulars below from Step 1 through Step 5 before certifying & locking your digital Form-I claim.")}
+                <strong>Final Review Before Submission:</strong> Please
+                carefully review all entered particulars below from Step 1
+                through Step 5 before certifying & locking your digital Form-I
+                claim.
               </AlertDescription>
             </Alert>
 
@@ -3144,7 +2916,7 @@ export function Wizard({
               <div className="flex items-center justify-between border-b pb-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <FileText className="h-4 w-4 text-emerald-600" />
-                  1. {t("wizard.personal_info", "Land Loser Personal & Identity Profile")}
+                  1. Land Loser Personal & Identity Profile
                 </h4>
                 <Button
                   variant="ghost"
@@ -3238,8 +3010,8 @@ export function Wizard({
               <div className="flex items-center justify-between border-b pb-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-emerald-600" />
-                  2. {t("wizard.plot_schedule_title", "Land Acquisition Plot Schedule")} ({plotEntries.length}{" "}
-                  {t("wizard.total_plots", "plot(s)")})
+                  2. Land Acquisition Plot Schedule ({plotEntries.length}{" "}
+                  plot(s))
                 </h4>
                 <Button
                   variant="ghost"
@@ -3254,7 +3026,7 @@ export function Wizard({
               <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-emerald-50/60 dark:bg-emerald-950/40 rounded border border-emerald-200 text-xs">
                 <div>
                   <span className="text-muted-foreground">
-                    {t("wizard.total_claim_area", "Total Claimed Land Share")}:{" "}
+                    Total Claimed Land Share:{" "}
                   </span>
                   <strong className="font-mono text-emerald-800 dark:text-emerald-300 font-bold text-sm">
                     {plotEntries
@@ -3346,7 +3118,7 @@ export function Wizard({
               <div className="flex items-center justify-between border-b pb-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <IndianRupee className="h-4 w-4 text-emerald-600" />
-                  3. {t("wizard.bank_details_title", "Bank Account for Cash Compensation & Direct Payments")}
+                  3. Bank Account for Cash Compensation & Direct Payments
                 </h4>
                 <Button
                   variant="ghost"
@@ -3398,7 +3170,7 @@ export function Wizard({
               <div className="flex items-center justify-between border-b pb-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  4. {t("wizard.statutory_declarations", "Statutory Declarations & Answers (Questions 9 - 15)")}
+                  4. Statutory Declarations & Answers (Questions 9 - 15)
                 </h4>
                 <Button
                   variant="ghost"
@@ -3419,11 +3191,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.prior_compensation_received ? (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {t("wizard.yes", "YES")}
+                          YES
                         </span>
                       ) : (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.no", "NO")}
+                          NO
                         </span>
                       )}
                     </div>
@@ -3444,11 +3216,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.prior_employment_linked ? (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {t("wizard.yes", "YES")}
+                          YES
                         </span>
                       ) : (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.no", "NO")}
+                          NO
                         </span>
                       )}
                     </div>
@@ -3469,11 +3241,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.is_free_from_disputes !== false ? (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.yes", "YES")}
+                          YES
                         </span>
                       ) : (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {t("wizard.no", "NO")}
+                          NO
                         </span>
                       )}
                     </div>
@@ -3515,11 +3287,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.is_free_from_encumbrances !== false ? (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.yes", "YES")}
+                          YES
                         </span>
                       ) : (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {t("wizard.no", "NO")}
+                          NO
                         </span>
                       )}
                     </div>
@@ -3540,11 +3312,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.can_handover_possession !== false ? (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.yes", "YES")}
+                          YES
                         </span>
                       ) : (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {t("wizard.no", "NO")}
+                          NO
                         </span>
                       )}
                     </div>
@@ -3565,11 +3337,11 @@ export function Wizard({
                     <div className="shrink-0 font-bold font-mono">
                       {form.opted_monetary_in_lieu_of_employment ? (
                         <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          {t("wizard.yes", "YES")} (Accept One-Time Cash)
+                          YES (Accept One-Time Cash)
                         </span>
                       ) : (
                         <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          {t("wizard.no", "NO")} (Prefer Employment Nomination via Form-V)
+                          NO (Prefer Employment Nomination via Form-V)
                         </span>
                       )}
                     </div>
@@ -3588,7 +3360,7 @@ export function Wizard({
               <div className="flex items-center justify-between border-b pb-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                   <FileCheck className="h-4 w-4 text-emerald-600" />
-                  5. {t("wizard.documents_title", "Attached Self-Attested Mandatory Documents")} (
+                  5. Attached Self-Attested Mandatory Documents (
                   {DOC_TYPES.reduce(
                     (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
                     0
@@ -3669,8 +3441,12 @@ export function Wizard({
                   className="mt-1 h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
                 />
                 <span className="text-xs text-slate-800 leading-relaxed font-medium">
-                  <strong>{t("wizard.cert_title", "Statutory Certification")}:</strong>{" "}
-                  {t("wizard.cert_text", "I certify to the best of my knowledge and belief that the particulars mentioned above by me are genuine & authentic. Moreover, if any of the particulars is found incorrect or suppressed at any time, my nominee, if appointed, may be dismissed as per your company's norms and regulation.")}
+                  <strong>Statutory Certification:</strong> I certify to the
+                  best of my knowledge and belief that the particulars mentioned
+                  above by me are genuine & authentic. Moreover, if any of the
+                  particulars is found incorrect or suppressed at any time, my
+                  nominee, if appointed, may be dismissed as per your company&apos;s
+                  norms and regulation.
                 </span>
               </label>
             </div>
@@ -3678,7 +3454,7 @@ export function Wizard({
             {submitting && (
               <div className="flex items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 py-6 text-amber-800 dark:bg-amber-950/30">
                 <Loader2 className="h-5 w-5 animate-spin" />
-                {t("wizard.submitting", "Submitting Form-I Claim — please do not refresh…")}
+                Submitting Form-I Claim — please do not refresh…
               </div>
             )}
           </div>

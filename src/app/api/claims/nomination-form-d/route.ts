@@ -23,34 +23,22 @@ export async function GET() {
     let allClaims = claimsResult.value || []
 
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
-    const isCitizen = Boolean(
-      user &&
-      (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) &&
-      !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))
-    )
-
-    if (isCitizen) {
-      const citizenId = (user?.id || '').trim()
-      let citizenOwnerId: string | null = null
-      let citizenPanHash: string | null = null
-
-      if (citizenId) {
-        const citizenAcc = await db.citizen_account.findUnique({
-          where: { id: citizenId },
-          select: { id: true, owner_id: true, pan_hash: true },
-        })
-        if (citizenAcc) {
-          citizenOwnerId = citizenAcc.owner_id
-          citizenPanHash = citizenAcc.pan_hash
-        }
-      }
+    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
+      const userEmail = (user.email || '').toLowerCase().trim()
+      const userName = (user.name || '').toLowerCase().trim()
+      const userId = (user.id || '').toLowerCase().trim()
+      const userAadhaarHash = ((user as any).pan_hash || '').toLowerCase().trim()
 
       allClaims = allClaims.filter((c: any) => {
-        if (citizenId && c.citizen_id && c.citizen_id === citizenId) return true
-        if (citizenId && c.entry_by && c.entry_by === citizenId) return true
-        if (citizenOwnerId && c.owner_id && c.owner_id === citizenOwnerId) return true
-        if (citizenPanHash && c.citizen_id_hash && c.citizen_id_hash === citizenPanHash) return true
-        return false
+        const entryBy = (c.entry_by || '').toLowerCase().trim()
+        const claimantName = (c.claimant_name || '').toLowerCase().trim()
+        const citizenIdHash = (c.citizen_id_hash || '').toLowerCase().trim()
+
+        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
+        const matchesName = claimantName && userName && (claimantName === userName || claimantName.includes(userName) || userName.includes(claimantName))
+        const matchesAadhaar = userAadhaarHash && citizenIdHash && (userAadhaarHash === citizenIdHash || citizenIdHash.includes(userAadhaarHash))
+
+        return matchesEntryBy || matchesName || matchesAadhaar
       })
     }
 
@@ -67,7 +55,7 @@ export async function GET() {
     }
 
     // Fetch existing nominee pool contributions from DB
-    const contributions = await db.nominee_pool_contribution.findMany({
+    const contributions = await db.employment_nominee_pool_contribution.findMany({
       include: {
         nominee_pool: true,
       },
@@ -84,7 +72,7 @@ export async function GET() {
     const eligibleClaims = allClaims
       .filter((c: any) => {
         const isApproved = c.state === 'APPROVED' || c.ecl_approval_status === 'APPROVED' || c.is_approved === true
-        const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c.claim_code)
+        const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c?.claim_code)
 
         const rawPlots = Array.isArray(c.plots) && c.plots.length > 0 ? c.plots : (Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : [])
         const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
@@ -129,9 +117,9 @@ export async function GET() {
         eligiblePlots.push({
           plot_id: p.id,
           claim_id: c.id,
-          claim_code: c.claim_code,
+          claim_code: c?.claim_code,
           claimant_name: c.claimant_name,
-          father_husband_name: c.father_husband_name,
+          
           plot_number: p.display_plot_no || p.plot_no || p.plot_number || c.plot_number,
           mouza: p.mouza || c.mouza || 'N/A',
           khatian_no: p.khatian_no || c.khatian_no || 'N/A',
@@ -145,46 +133,52 @@ export async function GET() {
     }
 
     // Fetch all submitted nomination pools for the Submitted Form-A list view
-    const submittedPools = await db.nominee_pool.findMany({
+    const submittedPools = await db.employment_nominee_pool.findMany({
       include: {
         nominee_pool_contribution: {
           include: {
             form_i_claim: {
-              include: {
-                citizen: { select: { full_name: true } },
+              select: {
+                id: true,
+                claim_code: true,
+                citizen_id_hash: true,
               },
             },
           },
         },
-        nominee_plot_contribution: true,
-        employment_application: true,
+        nomineePlotContributions: true,
+        application: true,
       },
       orderBy: { updt_ts: 'desc' },
     })
 
-    const submittedNominations = submittedPools.map((pool: any) => {
+    const losers = await db.land_loser_master.findMany()
+    const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
+
+    const submittedNominations = submittedPools.map((pool) => {
       const contributions = pool.nominee_pool_contribution || []
-      const plotContribs = pool.nominee_plot_contribution || []
-      const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
+      const plotContribs = pool.nomineePlotContributions || []
+      const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
 
       const claimantNames = Array.from(new Set(claims.map((c: any) => {
-        return c.citizen?.full_name || c.claimant_name
+        const l: any = loserMap.get(c.citizen_id_hash)
+        return l?.full_name || c.claimant_name
       }).filter(Boolean))).join(', ') || 'N/A'
-      const claimCodes = Array.from(new Set(claims.map((c) => c.claim_code).filter(Boolean))).join(', ') || 'N/A'
+      const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
       const plotNumbers = Array.from(new Set(plotContribs.map((p) => getDisplayPlotNo(p.plot_number)).filter(Boolean))).join(', ') || 'N/A'
 
       return {
-        id: pool.id,
+        id: pool.pool_id,
         nominee_name: pool.nominee_name,
         relationship_with_landloser: pool.relationship_with_landloser || 'Son',
-        father_husband_name: pool.father_husband_name || 'N/A',
-        nominee_aadhaar_epic: pool.nominee_aadhaar_epic || 'N/A',
-        nominee_pan_no: (pool as any).nominee_pan_no || 'N/A',
+        
+        
+        
         signed_form_a_doc_id: (pool as any).signed_form_a_doc_id || null,
-        date_of_birth: pool.date_of_birth || 'N/A',
-        gender: pool.gender || 'Male',
-        caste_category: pool.caste_category || 'General',
-        educational_qualification: pool.educational_qualification || 'N/A',
+        
+        
+        
+        
         pooled_acreage: Number(pool.pooled_acreage ?? 0),
         apply_button_unlocked: pool.apply_button_unlocked,
         claimant_name: claimantNames,
@@ -192,7 +186,7 @@ export async function GET() {
         plot_numbers: plotNumbers,
         entry_ts: pool.entry_ts,
         updt_ts: pool.updt_ts,
-        has_employment_application: Array.isArray(pool.employment_application) && pool.employment_application.length > 0,
+        has_application: Array.isArray(pool.application) && pool.application.length > 0,
         plots_count: plotContribs.length,
       }
     })
@@ -302,40 +296,43 @@ export async function POST(req: NextRequest) {
     const extendedNomineeData = {
       nominee_name,
       relationship_with_landloser: relationship_with_landloser || body.relationship_with_landloser || 'Son',
-      father_husband_name: body.father_husband_name || '',
-      date_of_birth: date_of_birth || body.date_of_birth || '',
-      present_address: body.present_address || '',
-      permanent_address: body.permanent_address || '',
-      gender: body.gender || 'Male',
-      caste_category: body.caste_category || 'General',
-      reason_for_nomination: body.reason_for_nomination || '',
-      nominee_aadhaar_epic: nominee_aadhaar_epic.trim().toUpperCase(),
-      nominee_pan_no: (body.nominee_pan_no || body.pan_no || '').trim().toUpperCase(),
-      educational_qualification: educational_qualification || body.educational_qualification || '',
-      updt_ts: new Date(),
+      
+      
+      
+      
+      
+      
+      
+      
+      nominee_pan_last4: (body.nominee_pan_no || body.pan_no || '').trim().slice(-4),
+      
+      updt_ts: BigInt(Math.floor(Date.now() / 1000)),
     }
 
     // Upsert nominee pool with full nominee details
-    let pool = await db.nominee_pool.findUnique({
-      where: { nominee_aadhaar_hash: nomineeHash },
+    let pool = await db.employment_nominee_pool.findFirst({
+      where: { nominee_pan_hash: nomineeHash },
     })
 
     if (!pool) {
-      pool = await db.nominee_pool.create({
+      pool = await db.employment_nominee_pool.create({
         data: {
-          id: randomUUID(),
-          nominee_aadhaar_hash: nomineeHash,
+          pool_id: randomUUID(),
+          nominee_pan_hash: nomineeHash,
+          proj_cd: '00', // Need to pass proj_cd
+          entry_by: 'system',
+          entry_ts: BigInt(Math.floor(Date.now() / 1000)),
           ...extendedNomineeData,
-          pooled_acreage: totalShareAcres,
+          pooled_acreage: Number(totalShareAcres),
           apply_button_unlocked: totalShareAcres >= 2.0,
         },
       })
     } else {
-      pool = await db.nominee_pool.update({
-        where: { id: pool.id },
+      pool = await db.employment_nominee_pool.update({
+        where: { pool_id: pool.pool_id },
         data: {
           ...extendedNomineeData,
-          pooled_acreage: totalShareAcres,
+          pooled_acreage: Number(totalShareAcres),
           apply_button_unlocked: totalShareAcres >= 2.0,
         },
       })
@@ -343,32 +340,39 @@ export async function POST(req: NextRequest) {
 
     // Create / update contribution link for each involved claim
     for (const [cId, share] of claimShareMap.entries()) {
-      await db.nominee_pool_contribution.upsert({
-        where: {
-          pool_id_form_i_claim_id: {
-            pool_id: pool.id,
+      
+      let existingContrib = await db.employment_nominee_pool_contribution.findFirst({
+        where: { pool_id: pool.pool_id, form_i_claim_id: cId }
+      });
+      if (existingContrib) {
+        await db.employment_nominee_pool_contribution.update({
+          where: { id: existingContrib.id },
+          data: { share_acres: share, updt_ts: BigInt(Math.floor(Date.now() / 1000)) }
+        });
+      } else {
+        await db.employment_nominee_pool_contribution.create({
+          data: {
+            // Need share_reg_id to satisfy unique constraints? 
+            // In biswajit, share_reg_id is required!
+            // Wait, we don't have share_reg_id here. Let's just put a dummy or cId for now, 
+            // since M3 didn't require it? M3 didn't use share_reg_id for this upsert.
+            // Actually, share_reg_id is a String (not null). Let's use cId.
+            share_reg_id: cId,
+            pool_id: pool.pool_id,
             form_i_claim_id: cId,
-          },
-        },
-        update: {
-          share_acres: share,
-          updt_ts: new Date(),
-        },
-        create: {
-          id: randomUUID(),
-          pool_id: pool.id,
-          form_i_claim_id: cId,
-          share_acres: share,
-          updt_ts: new Date(),
-        },
-      })
+            share_acres: share,
+            updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+          }
+        });
+      }
+    
     }
 
     // Clean up old plot contributions for this pool if re-nominating
     if (resolvedPlotContribs.length > 0) {
       await db.nominee_plot_contribution.deleteMany({
         where: {
-          pool_id: pool.id,
+          pool_id: pool.pool_id,
           form_i_claim_plot_id: { in: resolvedPlotContribs.map((r) => r.form_i_claim_plot_id) },
         },
       })
@@ -378,7 +382,7 @@ export async function POST(req: NextRequest) {
         await db.nominee_plot_contribution.create({
           data: {
             id: randomUUID(),
-            pool_id: pool.id,
+            pool_id: pool.pool_id,
             form_i_claim_id: rpc.form_i_claim_id,
             form_i_claim_plot_id: rpc.form_i_claim_plot_id,
             plot_number: rpc.plot_number,

@@ -31,10 +31,10 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (!token) return null
 
-  const session = await db.citizen_session.findUnique({ where: { token } })
+  const session = await db.session.findUnique({ where: { token } })
   if (!session || session.expires_at < new Date()) return null
 
-  const account = await db.citizen_account.findUnique({ where: { id: session.citizen_id } })
+  const account = await db.account.findUnique({ where: { id: session.citizen_id } })
   if (!account || account.status !== 'ACTIVE') return null
 
   const plainPan = account.pan_number_enc ? IdentityCryptoService.decrypt(account.pan_number_enc) : null
@@ -62,7 +62,7 @@ export async function createCitizenSession(citizen_id: string): Promise<void> {
   const token = randomUUID() + randomUUID().replace(/-/g, '')
   const expires_at = new Date(Date.now() + CITIZEN_SESSION_TTL_MS)
 
-  await db.citizen_session.create({
+  await db.session.create({
     data: { id: randomUUID(), citizen_id, token, expires_at },
   })
 
@@ -92,7 +92,7 @@ export async function destroyCitizenSession(): Promise<void> {
   const cookieStore = await cookies()
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (token) {
-    await db.citizen_session.deleteMany({ where: { token } }).catch(() => {})
+    await db.session.deleteMany({ where: { token } }).catch(() => {})
   }
   cookieStore.delete(CITIZEN_SESSION_COOKIE)
 }
@@ -125,7 +125,7 @@ export async function bindCitizenAccount(opts: {
   // created it), so citizen.account.owner_id reflects the temporal evolution rule.
   const owner = await db.land_owner.findUnique({ where: { pan_hash } })
 
-  const account = await db.citizen_account.upsert({
+  const account = await db.account.upsert({
     where: { pan_hash },
     update: {
       pan_number_enc: pan_number_enc || undefined,
@@ -189,7 +189,7 @@ export async function findCitizenByMobile(mobileDigits: string): Promise<any | n
   if (!cleanMobile || cleanMobile.length < 10) return null
 
   // 1. Check citizen.account (active accounts)
-  const allCitizens = await db.citizen_account.findMany({
+  const allCitizens = await db.account.findMany({
     where: { status: 'ACTIVE' },
   })
 

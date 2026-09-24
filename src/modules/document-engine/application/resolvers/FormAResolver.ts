@@ -23,13 +23,12 @@ export class FormAResolver implements IDocumentResolver {
       const cleanId = String(applicationId || '').trim()
 
       // Fetch nomination pool record with linked contributions and plots
-      const pool = await db.nominee_pool.findFirst({
+      const pool = await db.employment_nominee_pool.findFirst({
         where: {
           OR: [
-            { id: cleanId },
+            { pool_id: cleanId },
             { nominee_name: cleanId },
-            { nominee_aadhaar_hash: cleanId },
-            { nominee_aadhaar_epic: cleanId },
+            { nominee_pan_hash: cleanId },
           ],
         },
         include: {
@@ -37,15 +36,14 @@ export class FormAResolver implements IDocumentResolver {
             include: {
               form_i_claim: {
                 include: {
-                  owner: true,
-                  citizen: true,
+                  land_loser: true,
                   form_i_claim_plot: true,
                 },
               },
             },
           },
-          nominee_plot_contribution: true,
-          employment_application: true,
+          nomineePlotContributions: true,
+          application: true,
         },
       })
 
@@ -69,25 +67,28 @@ export class FormAResolver implements IDocumentResolver {
 
       const p = pool as any
       const contributions = p.nominee_pool_contribution || []
-      const plotContributions = p.nominee_plot_contribution || []
+      const plotContributions = p.nomineePlotContributions || p.nominee_plot_contribution || []
 
       // Primary claim and claimant information
       const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)
       const primaryClaim = (claims[0] || {}) as any
 
-      // Land Loser profile via owner or citizen relations
-      const masterProfile = primaryClaim.land_loser || primaryClaim.owner || null
-      const citizenProfile = primaryClaim.citizen || null
+      // Land Loser profile via land_loser relation or direct lookup
+      const masterProfile = primaryClaim.land_loser || (primaryClaim.citizen_id_hash
+        ? await db.land_loser_master.findUnique({
+            where: { citizen_id_hash: primaryClaim.citizen_id_hash },
+          })
+        : null)
 
       // Land Loser Demographics (Strictly from form_i_claim & masterProfile with 'N/A' fallback)
-      const landloserName = citizenProfile?.full_name || masterProfile?.full_name || primaryClaim.claimant_name || 'N/A'
-      const landloserFatherName = citizenProfile?.father_husband_name || masterProfile?.father_husband_name || 'N/A'
-      const landloserPresentAddr = primaryClaim.present_address || masterProfile?.present_address || 'N/A'
-      const landloserPermAddr = primaryClaim.permanent_address || masterProfile?.permanent_address || landloserPresentAddr
-      const landloserEpicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || (masterProfile as any)?.epic_no || primaryClaim.epic_no || 'N/A'
-      const landloserOccupation = primaryClaim.occupation || masterProfile?.occupation || 'N/A'
+      const landloserName = masterProfile?.full_name || primaryClaim.claimant_name || 'N/A'
+      const landloserFatherName = masterProfile?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
+      const landloserPresentAddr = masterProfile?.present_address || primaryClaim.present_address || 'N/A'
+      const landloserPermAddr = masterProfile?.permanent_address || primaryClaim.permanent_address || landloserPresentAddr
+      const landloserEpicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || (masterProfile as any)?.epic_no || primaryClaim.epic_no || 'N/A'
+      const landloserOccupation = masterProfile?.occupation || primaryClaim.occupation || 'N/A'
 
-      const rawLandloserAadhaar = citizenProfile?.pan_hash || masterProfile?.pan_hash || ''
+      const rawLandloserAadhaar = primaryClaim.citizen_id_hash || masterProfile?.pan_hash || ''
       const landloserAadhaarNo = rawLandloserAadhaar && rawLandloserAadhaar.length >= 4
         ? `XXXX-XXXX-${rawLandloserAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
@@ -97,7 +98,7 @@ export class FormAResolver implements IDocumentResolver {
       let photoPath = ''
       if (photoDocId) {
         const fileRec = await db.file_record.findFirst({
-          where: { OR: [{ id: photoDocId }, { original_name: photoDocId }] },
+          where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
           include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
         })
         if (fileRec?.file_version[0]?.storage_path) {
@@ -136,12 +137,11 @@ export class FormAResolver implements IDocumentResolver {
         : 'N/A'
 
       // Build claimant map for multi-claim resolution
-      // Claimant profiles keyed by the claim's owner (pan_hash is the identity key)
       const claimantMap = new Map<string, any>()
       for (const c of claims) {
-        const key = c.owner?.pan_hash
+        const key = c.land_loser?.citizen_id_hash || c.citizen_id_hash
         if (key && !claimantMap.has(key)) {
-          claimantMap.set(key, c.owner)
+          claimantMap.set(key, c.land_loser || c)
         }
       }
 
@@ -231,7 +231,7 @@ export class FormAResolver implements IDocumentResolver {
             directPurchaseRef = 'Direct Purchase'
           }
 
-          const plotOwnerProfile = matchedClaim?.owner?.pan_hash ? claimantMap.get(matchedClaim.owner.pan_hash) : null
+          const plotOwnerProfile = matchedClaim?.land_loser || (matchedClaim?.citizen_id_hash ? claimantMap.get(matchedClaim.citizen_id_hash) : null)
           const plotOwnerName = plotOwnerProfile?.full_name || matchedClaim?.claimant_name || landloserName
 
           mouzaSet.add(mouza)

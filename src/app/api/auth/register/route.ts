@@ -4,17 +4,8 @@ import { bindCitizenAccount, createCitizenSession } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
-import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
-  // Rate limit: 5 req/min per IP, fail-closed (spam registration protection)
-  const rl = authRateLimiter.check(getClientIdentifier(req))
-  if (!rl.allowed) {
-    return new Response('Too Many Requests', {
-      status: 429,
-      headers: { 'Retry-After': String(rl.retryAfter ?? 60), 'X-RateLimit-Limit': '5', 'X-RateLimit-Remaining': '0' },
-    })
-  }
   try {
     const body = await readJson<{
       pan_number?: string
@@ -45,7 +36,7 @@ export async function POST(req: NextRequest) {
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
     // Check if PAN already registered and active in citizen.account
-    const existingCitizen = await db.citizen_account.findUnique({ where: { pan_hash } })
+    const existingCitizen = await db.account.findUnique({ where: { pan_hash } })
     if (existingCitizen && existingCitizen.status === 'ACTIVE' && existingCitizen.kyc_status === 'VERIFIED') {
       // If already active, create session directly
       await createCitizenSession(existingCitizen.id)

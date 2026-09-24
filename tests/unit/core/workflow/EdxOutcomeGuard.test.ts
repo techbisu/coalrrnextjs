@@ -148,4 +148,28 @@ describe('EdxOutcomeGuard', () => {
     expect(res.isSuccess).toBe(true)
     expect(res.value).toBe(true)
   })
+
+  it('exposes getRequirement for phase requirement introspection', () => {
+    const s4Req = guard.getRequirement('GazetteS4Pending')
+    expect(s4Req).toBeDefined()
+    expect(s4Req?.exchangeType).toBe('MOC_GAZETTE_S4')
+    expect(s4Req?.allowedOutcomes).toContain('NOTIFIED')
+
+    const unknownReq = guard.getRequirement('NonExistentPhase')
+    expect(unknownReq).toBeUndefined()
+  })
+
+  it('bypasses EDX outcome verification when EDX_BYPASS_GUARDS is true', async () => {
+    const origEnv = process.env.EDX_BYPASS_GUARDS
+    try {
+      process.env.EDX_BYPASS_GUARDS = 'true'
+      factsStore = {} // No exchanges recorded
+      const res = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'GazetteS4Pending')
+      expect(res.isSuccess).toBe(true)
+      expect(res.value).toBe(true)
+    } finally {
+      process.env.EDX_BYPASS_GUARDS = origEnv
+    }
+  })
 })
+

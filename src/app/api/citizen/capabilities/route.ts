@@ -27,7 +27,7 @@ export async function GET() {
     // TS fallback: same shape as the SQL function, keyed by the caller's own citizen_id.
     const [claims, shareEntries] = await Promise.all([
       db.form_i_claim.findMany({
-        where: { citizen_id: citizen.id },
+        where: { citizen_id_hash: citizen.pan_hash },
         include: { form_i_claim_plot: true },
         orderBy: { entry_ts: 'desc' },
       }),
@@ -46,19 +46,19 @@ export async function GET() {
       claims: claims.map((c) => ({
         id: c.id,
         claim_code: c.claim_code,
-        status: c.status || (c as any).state || 'Drafting',
-        state: c.status || (c as any).state || 'Drafting',
+        status: c.state,
+        state: c.state,
         submitted_at: c.submitted_at,
         transparency_window_ends_at: c.transparency_window_ends_at,
-        form_v_eligible: c.form_v_eligible,
-        ecl_approval_status: c.ecl_approval_status,
+        form_v_eligible: (c as any).form_v_eligible ?? null,
+        ecl_approval_status: (c as any).ecl_approval_status ?? null,
         plots: c.form_i_claim_plot.map((p) => ({
           id: p.id,
           plot_no: p.plot_no,
           khatian_no: p.khatian_no,
           own_share_acres: p.own_share_acres,
           total_ror_area: p.total_ror_area,
-          opted_monetary: p.opted_monetary_in_lieu,
+          opted_monetary: p.opted_monetary_in_lieu_of_employment,
           title_approval_status: p.title_approval_status,
         })),
       })),

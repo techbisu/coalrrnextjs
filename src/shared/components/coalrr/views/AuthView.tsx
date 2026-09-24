@@ -14,13 +14,11 @@ import { cn } from '@/lib/utils'
 import { Captcha } from '@/modules/captcha/components/Captcha'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/shared/components/ui/input-otp'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 type Portal = 'ecl' | 'public'
 type Mode = 'login' | 'register'
 
 export function AuthView() {
-  const t = useAppTranslation('auth')
   const [portal, setPortal] = React.useState<Portal>('ecl')
   const [mode, setMode] = React.useState<Mode>('login')
   const [loading, setLoading] = React.useState(false)
@@ -249,7 +247,7 @@ export function AuthView() {
         toast.success(data.message, data.devOtp ? { description: `[DEV ONLY] OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.auth_failed'))
+      toast.error(e instanceof Error ? e.message : 'Authentication failed')
     } finally { setLoading(false) }
   }
 
@@ -265,7 +263,7 @@ export function AuthView() {
       toast.success(data.message)
       setView(portal === 'ecl' ? 'dashboard' : 'form-i-wizard')
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.otp_verify_failed'))
+      toast.error(e instanceof Error ? e.message : 'OTP Verification failed')
     } finally { setLoading(false) }
   }
 
@@ -279,7 +277,7 @@ export function AuthView() {
       toast.success(data.message, data.devOtp ? { description: `[DEV ONLY] Resent OTP is: ${data.devOtp}`, duration: 10000 } : undefined)
       setResendCooldown(30)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.resend_otp_failed'))
+      toast.error(e instanceof Error ? e.message : 'Failed to resend OTP')
     } finally { setResending(false) }
   }
 
@@ -296,21 +294,21 @@ export function AuthView() {
       toast.success(data.message)
       setAuthStep('credentials')
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('login.reset_request_failed'))
+      toast.error(e instanceof Error ? e.message : 'Failed to request password reset')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-brand-soft/30 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-amber-50/30 p-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl overflow-hidden shrink-0">
             <img src="/logo.svg" alt="COALRR Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">COALRR</h1>
-          <p className="text-sm text-muted-foreground">{t('login.tagline')}</p>
+          <p className="text-sm text-muted-foreground">Coal Land Acquisition, Rehabilitation &amp; Resettlement</p>
         </div>
         <div className="rounded-xl border border-border/60 bg-card p-6 shadow-lg overflow-hidden">
           <AnimatePresence mode="wait">
@@ -377,7 +375,7 @@ export function AuthView() {
                 {portal === 'ecl' && (
                   <div className="space-y-3">
                     <div>
-                      <Label className="text-xs">{t('login.official_email')}</Label>
+                      <Label className="text-xs">Official Email</Label>
                       <div className="relative mt-1">
                         <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
@@ -385,26 +383,26 @@ export function AuthView() {
                     </div>
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs">{t('login.password')}</Label>
-                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-xs text-brand-foreground-strong hover:underline">{t('login.forgot_password')}</button>
+                        <Label className="text-xs">Password</Label>
+                        <button type="button" onClick={() => setAuthStep('forget-password')} className="text-[10px] text-amber-700 hover:underline">Forgot password?</button>
                       </div>
                       <div className="relative mt-1">
                         <Lock className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input type="password" value={eclForm.password} onChange={(e) => setEclForm({ ...eclForm, password: e.target.value })} placeholder="••••••••" className="pl-9" onKeyDown={(e) => e.key === 'Enter' && submitCredentials()} />
                       </div>
                     </div>
-                    <Alert className="border-info bg-info-soft">
-                      <ShieldCheck className="h-4 w-4 text-info" />
-                      <AlertDescription className="text-xs text-info"><strong>{t('login.demo_credentials')}:</strong> {t('login.demo_password_for', { code: 'demo1234' })}</AlertDescription>
+                    <Alert className="border-sky-200 bg-sky-50">
+                      <ShieldCheck className="h-4 w-4 text-sky-600" />
+                      <AlertDescription className="text-xs text-sky-800"><strong>Demo credentials:</strong> password <code className="rounded bg-sky-100 px-1">demo1234</code> for all seeded officers.</AlertDescription>
                     </Alert>
                     <Captcha purpose="ecl-login" onVerified={() => setEclCaptchaVerified(true)} />
-                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.sign_in_ecl')}
+                    <Button onClick={submitCredentials} disabled={loading || !eclForm.email || !eclForm.password || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Sign in to ECL Portal
                     </Button>
-                    <div className="rounded-md bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                      <p className="mb-1 font-medium">{t('login.demo_accounts')}:</p>
+                    <div className="rounded-md bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                      <p className="mb-1 font-medium">Demo accounts:</p>
                       <ul className="space-y-0.5 font-mono">
-                        <li>{t('login.super_admin_demo')}</li>
+                        <li>superadmin@coalrr.in — Super Admin</li>
                       </ul>
                     </div>
                   </div>
@@ -850,23 +848,23 @@ export function AuthView() {
                 className="space-y-4"
               >
                 <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">{t('reset.reset_password')}</h3>
-                  <p className="text-xs text-muted-foreground">{t('login.forgot_desc')}</p>
+                  <h3 className="text-lg font-medium text-foreground">Reset Password</h3>
+                  <p className="text-xs text-muted-foreground">Enter your email to receive a password reset link.</p>
                 </div>
                 <div className="space-y-3 mt-4">
                   <div>
-                    <Label className="text-xs">{t('login.official_email')}</Label>
+                    <Label className="text-xs">Official Email</Label>
                     <div className="relative mt-1">
                       <Mail className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input type="email" value={eclForm.email} onChange={(e) => setEclForm({ ...eclForm, email: e.target.value })} placeholder="unit@coalrr.gov.in" className="pl-9" />
                     </div>
                   </div>
                   <Captcha purpose="ecl-forget-password" onVerified={() => setEclCaptchaVerified(true)} />
-                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-brand hover:bg-brand/90">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} {t('login.send_reset_link')}
+                  <Button onClick={submitForgetPassword} disabled={loading || !eclForm.email || !eclCaptchaVerified} className="w-full bg-amber-600 hover:bg-amber-700">
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Send Reset Link
                   </Button>
                   <Button variant="ghost" onClick={() => setAuthStep('credentials')} className="w-full text-xs">
-                    {t('login.back_to_login')}
+                    Back to Login
                   </Button>
                 </div>
               </motion.div>
@@ -882,12 +880,12 @@ export function AuthView() {
                 className="space-y-4"
               >
                 <div className="text-center space-y-1">
-                  <h3 className="text-lg font-medium text-foreground">{t('login.verification_required')}</h3>
-                  <p className="text-xs text-muted-foreground">{t('login.otp_enter_desc')}</p>
+                  <h3 className="text-lg font-medium text-foreground">Verification Required</h3>
+                  <p className="text-xs text-muted-foreground">Please enter the 6-digit OTP sent to your contact.</p>
                   {expiresIn > 0 ? (
-                    <p className="text-xs text-warning font-medium">{t('login.code_expires_in', { time: `${Math.floor(expiresIn / 60)}:${(expiresIn % 60).toString().padStart(2, '0')}` })}</p>
+                    <p className="text-[11px] text-amber-600 font-medium">Code expires in {Math.floor(expiresIn / 60)}:{(expiresIn % 60).toString().padStart(2, '0')}</p>
                   ) : (
-                    <p className="text-xs text-destructive font-medium">{t('login.code_expired')}</p>
+                    <p className="text-[11px] text-destructive font-medium">Code expired. Please request a new one.</p>
                   )}
                 </div>
                 <div className="flex justify-center py-2">
@@ -903,22 +901,22 @@ export function AuthView() {
                   </InputOTP>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-foreground hover:bg-muted text-white shadow-sm transition-all">
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {t('login.verify_sign_in')}
+                  <Button onClick={submitOTP} disabled={loading || otpValue.length !== 6 || expiresIn === 0} className="w-full bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all">
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Verify &amp; Sign In
                   </Button>
                   <Button variant="ghost" onClick={handleResendOTP} disabled={resending || resendCooldown > 0 || expiresIn === 0} className="w-full text-xs text-muted-foreground hover:text-foreground">
                     {resending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                    {resendCooldown > 0 ? t('login.resend_available_in', { sec: resendCooldown }) : t('login.resend_otp')}
+                    {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend OTP'}
                   </Button>
                   <Button variant="link" onClick={() => { setAuthStep('credentials'); setOtpValue('') }} className="w-full text-xs text-muted-foreground">
-                    {t('login.back_to_login')}
+                    Back to login
                   </Button>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <p className="mt-4 text-center text-xs text-muted-foreground">{t('login.footer_two_portals')} <strong>{t('login.ecl_internal')}</strong> ({t('login.ecl_internal_desc')}) &amp; <strong>{t('login.public_citizen')}</strong> ({t('login.public_citizen_desc')}).</p>
+        <p className="mt-4 text-center text-[11px] text-muted-foreground">Two portals per spec §1: <strong>ECL Internal</strong> (Unit/Area/HQ officers) &amp; <strong>Public Citizen</strong> (landowners/nominees, Aadhaar-gated).</p>
       </div>
     </div>
   )

@@ -748,7 +748,7 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
       return r.json()
     },
     onSuccess: () => {
-      toast.success('Milestone deleted successfully')
+      toast.success(t('milestones.deleted_toast'))
       qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     },
     onError: (e: Error) => toast.error(t('milestones.delete_fail'), { description: e.message })
@@ -768,7 +768,7 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
       return r.json()
     },
     onSuccess: () => {
-      toast.success('Milestone updated successfully')
+      toast.success(t('milestones.updated_toast'))
       qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
     },
     onError: (e: Error) => toast.error(t('milestones.update_fail'), { description: e.message })

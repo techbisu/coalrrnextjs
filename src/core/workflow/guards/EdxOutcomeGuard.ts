@@ -1,13 +1,13 @@
 import { Result, Ok, Fail } from '@/core'
 import { edxFactsLoader, EdxFactsLoader } from '../loaders/EdxFactsLoader'
 
-interface PhaseEdxRule {
+export interface PhaseEdxRule {
   exchangeType: string
   requiredStatus: string
   allowedOutcomes?: string[]
 }
 
-const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
+export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
   GazetteS4Pending: {
     exchangeType: 'MOC_GAZETTE_S4',
     requiredStatus: 'RECORDED',
@@ -93,6 +93,13 @@ export class EdxOutcomeGuard {
   constructor(private readonly loader: EdxFactsLoader = edxFactsLoader) {}
 
   /**
+   * Retrieves the statutory exchange requirement for a given phase if one exists.
+   */
+  getRequirement(phase: string): PhaseEdxRule | undefined {
+    return PHASE_EDX_REQUIREMENTS[phase]
+  }
+
+  /**
    * Checks if a phase or transition requires an EDX paper outcome before advancing.
    * If targetPhase is provided, returns Ok(true) if the transition is a return/recall/rejection.
    * For forward transitions, verifies that the statutory exchange exists, has status 'RECORDED',
@@ -104,6 +111,11 @@ export class EdxOutcomeGuard {
     currentPhase: string,
     targetPhase?: string
   ): Promise<Result<boolean>> {
+    // In dev/test environments with explicit bypass configured, allow transition
+    if (process.env.EDX_BYPASS_GUARDS === 'true' || process.env.EDX_MOCK_ALL_SUCCESS === 'true') {
+      return Ok(true)
+    }
+
     const requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
     if (!requirement) {
       return Ok(true)

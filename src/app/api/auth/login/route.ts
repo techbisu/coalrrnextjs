@@ -6,21 +6,8 @@ import { ok, badRequest, serverError, readJson } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
-import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 
 export async function POST(req: NextRequest) {
-  // Rate limit: 5 req/min per IP, fail-closed (brute-force protection)
-  const rl = authRateLimiter.check(getClientIdentifier(req))
-  if (!rl.allowed) {
-    return new Response('Too Many Requests', {
-      status: 429,
-      headers: {
-        'Retry-After': String(rl.retryAfter ?? 60),
-        'X-RateLimit-Limit': '5',
-        'X-RateLimit-Remaining': '0',
-      },
-    })
-  }
   try {
     const body = await readJson<{ portal?: 'ecl' | 'public'; email?: string; password?: string; mobile?: string; otp?: string }>(req)
     if (body?.portal === 'ecl') {

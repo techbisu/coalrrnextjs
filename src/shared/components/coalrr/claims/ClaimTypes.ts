@@ -43,7 +43,6 @@ export interface Claim {
   ownership_date?: string;
   transferor_name?: string;
   opted_monetary_in_lieu_of_employment: boolean;
-  opted_monetary_in_lieu?: boolean;
   statutory_declarations?: any[];
   bank_name?: string;
   bank_branch?: string;
@@ -96,7 +95,6 @@ export interface PlotEntry {
   own_share_acres: string;
   total_ror_area: string;
   opted_monetary_in_lieu_of_employment: boolean;
-  opted_monetary_in_lieu?: boolean;
 }
 
 export async function fetchClaims(): Promise<Claim[]> {
@@ -105,25 +103,8 @@ export async function fetchClaims(): Promise<Claim[]> {
   return r.json();
 }
 
-export interface PlotFilterParams {
-  state_lgd?: string;
-  district_lgd?: string;
-  block_lgd?: string;
-  mouza_lgd?: string;
-  search?: string;
-}
-
-export async function fetchPlots(filters?: PlotFilterParams): Promise<PlotItem[]> {
-  const params = new URLSearchParams();
-  if (filters?.state_lgd) params.set("state_lgd", filters.state_lgd);
-  if (filters?.district_lgd) params.set("district_lgd", filters.district_lgd);
-  if (filters?.block_lgd) params.set("block_lgd", filters.block_lgd);
-  if (filters?.mouza_lgd) params.set("mouza_lgd", filters.mouza_lgd);
-  if (filters?.search) params.set("search", filters.search);
-
-  const qs = params.toString();
-  const url = qs ? `/api/plots?${qs}` : `/api/plots`;
-  const r = await fetch(url);
+export async function fetchPlots(): Promise<PlotItem[]> {
+  const r = await fetch("/api/plots");
   if (!r.ok) throw new Error("Failed to load plots");
   return r.json();
 }

@@ -28,32 +28,36 @@ export class FormIIResolver implements IDocumentResolver {
           ],
         },
         include: {
-          owner: true,
-          citizen: true,
+          land_loser: true,
           form_i_claim_plot: true,
         },
       })
 
+      const hashes = claims.map((c: any) => c.citizen_id_hash).filter(Boolean)
+      const losers = hashes.length > 0 
+        ? await db.land_loser_master.findMany({ where: { citizen_id_hash: { in: hashes as string[] } } })
+        : []
+      const loserMap = new Map(losers.map((l: any) => [l.citizen_id_hash, l]))
+
       const primaryClaim = (claims[0] || {}) as any
-      const primaryLoser: any = primaryClaim.owner || null
-      const primaryCitizen: any = primaryClaim.citizen || null
-      const allOwnersStr = claims.map((c: any) => c.citizen?.full_name || c.owner?.full_name || c.claimant_name).filter(Boolean).join(', ')
-      const ownerName = claims.length > 1 ? allOwnersStr : (primaryCitizen?.full_name || primaryLoser?.full_name || primaryClaim.claimant_name || 'N/A')
-      const fatherName = primaryCitizen?.father_husband_name || primaryLoser?.father_husband_name || 'N/A'
-      const presentAddr = primaryClaim.present_address || primaryLoser?.present_address || 'N/A'
-      const permAddr = primaryClaim.permanent_address || primaryLoser?.permanent_address || presentAddr || 'N/A'
+      const primaryLoser: any = loserMap.get(primaryClaim.citizen_id_hash) || primaryClaim.land_loser || null
+      const allOwnersStr = claims.map((c: any) => loserMap.get(c.citizen_id_hash)?.full_name || c.land_loser?.full_name || c.claimant_name).filter(Boolean).join(', ')
+      const ownerName = claims.length > 1 ? allOwnersStr : (primaryLoser?.full_name || primaryClaim.claimant_name || 'N/A')
+      const fatherName = primaryLoser?.father_husband_name || primaryClaim.father_husband_name || 'N/A'
+      const presentAddr = primaryLoser?.present_address || primaryClaim.present_address || 'N/A'
+      const permAddr = primaryLoser?.permanent_address || primaryClaim.permanent_address || presentAddr || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      const epicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || IdentityCryptoService.decrypt(primaryLoser?.epic_no_enc) || (primaryLoser as any)?.epic_no || primaryClaim.epic_no || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(primaryLoser?.epic_no_enc) || IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || (primaryLoser as any)?.epic_no || primaryClaim.epic_no || 'N/A'
       
-      const rawAadhaar = primaryCitizen?.pan_hash || primaryLoser?.pan_hash || ''
+      const rawAadhaar = primaryClaim.citizen_id_hash || primaryLoser?.pan_hash || ''
       const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
         ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
-      const bankName = primaryClaim.bank_name || primaryLoser?.bank_name || 'N/A'
-      const bankBranch = primaryClaim.bank_branch || primaryLoser?.bank_branch || 'N/A'
-      const bankAcc = primaryClaim.bank_account_number || primaryLoser?.bank_account_number || 'N/A'
-      const ifsc = primaryClaim.bank_ifsc || primaryLoser?.bank_ifsc || 'N/A'
+      const bankName = primaryLoser?.bank_name || primaryClaim.bank_name || 'N/A'
+      const bankBranch = primaryLoser?.bank_branch || primaryClaim.bank_branch || 'N/A'
+      const bankAcc = primaryLoser?.bank_account_number || primaryClaim.bank_account_number || 'N/A'
+      const ifsc = primaryLoser?.bank_ifsc || primaryClaim.bank_ifsc || 'N/A'
 
       // Context contains dynamic form input values for Questions 3 to 13 saved via DocumentWorkspace
       const ctx = (context && context.form_data) ? context.form_data : (context || {})

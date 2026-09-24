@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
     // 1. Check existing citizen account record (SSoT)
-    const account = await db.citizen_account.findUnique({
+    const account = await db.account.findUnique({
       where: { pan_hash },
     })
 

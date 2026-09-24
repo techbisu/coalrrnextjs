@@ -12,6 +12,7 @@ import { OperationalChecklistSection } from './sections/OperationalChecklistSect
 import { StageTabs } from './StageTabs'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES } from '@/core/config/module-codes.config'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type { ChecklistStageDTO } from '../usecases/GetChecklistStatusUseCase'
 
 interface GenericChecklistWorkspaceProps {
@@ -39,6 +40,7 @@ export function GenericChecklistWorkspace({
   onChanged,
   proposalContext
 }: GenericChecklistWorkspaceProps) {
+  const t = useAppTranslation('common')
   const [docWorkspaceOpen, setDocWorkspaceOpen] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
   const [selectedContextId, setSelectedContextId] = useState<string | undefined>()
@@ -92,7 +94,7 @@ export function GenericChecklistWorkspace({
     <SectionCard title={title} icon={FileText} description={description}>
       <div className="flex items-center justify-center gap-3 p-12 text-sm text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin text-primary" />
-        <span>Loading dynamic checklist & resolving compliance rules... ({checkableId})</span>
+        <span>{t('checklist_ui.loading')}</span>
       </div>
     </SectionCard>
   )
@@ -102,8 +104,8 @@ export function GenericChecklistWorkspace({
       <div className="flex items-center gap-3 p-6 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
         <AlertCircle className="h-5 w-5 shrink-0" />
         <div>
-          <p className="font-semibold">Error loading checklist</p>
-          <p className="text-xs opacity-90">{error?.message || 'Unknown error occurred while resolving checklist context'}</p>
+          <p className="font-semibold">{t('checklist_ui.load_error_title')}</p>
+          <p className="text-xs opacity-90">{error?.message || t('checklist_ui.load_error_unknown')}</p>
         </div>
       </div>
     </SectionCard>
@@ -112,7 +114,7 @@ export function GenericChecklistWorkspace({
   if (!data || !Array.isArray(data.items)) return (
     <SectionCard title={title} icon={FileText} description={description}>
       <div className="p-6 text-sm text-muted-foreground text-center">
-        No checklist rules configured for module: <code className="font-mono">{moduleCode}</code>
+        {t('checklist_ui.no_rules', { module: moduleCode })}
       </div>
     </SectionCard>
   )
@@ -178,14 +180,14 @@ export function GenericChecklistWorkspace({
               className="rounded-lg text-xs font-semibold py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
               disabled={generatedForms.length === 0}
             >
-              Docx Generated Forms ({generatedForms.length})
+              {t('checklist_ui.tab_generated', { count: generatedForms.length })}
             </TabsTrigger>
 
             <TabsTrigger
               value="operational"
               className="rounded-lg text-xs font-semibold py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
             >
-              Operational Clearances & Uploads ({operationalItems.length})
+              {t('checklist_ui.tab_operational', { count: operationalItems.length })}
             </TabsTrigger>
           </TabsList>
 

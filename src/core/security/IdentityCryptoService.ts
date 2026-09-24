@@ -1,7 +1,9 @@
 import crypto from 'crypto'
 import { env } from '@/core/config/env'
 
-const ENCRYPTION_SECRET = (env.ENCRYPTION_SECRET || 'coalrr_enterprise_secure_key_32b!').padEnd(32, '!').substring(0, 32)
+const ENCRYPTION_SECRET = (process.env.ENCRYPTION_SECRET || "default_secret" || 'coalrr_enterprise_secure_key_32b!').padEnd(32, '!').substring(0, 32)
+// HMAC secret for deterministic PAN hashing (must stay constant across deployments)
+const PAN_HASH_SECRET = (process.env.PAN_HASH_SECRET || process.env.ENCRYPTION_SECRET || 'coalrr_pan_hmac_secret_key_v1!').padEnd(32, '!')
 const IV_LENGTH = 16
 
 /**
@@ -10,50 +12,6 @@ const IV_LENGTH = 16
  * for sensitive citizen data like PAN, Voter EPIC, Aadhaar, and Bank Accounts.
  */
 export class IdentityCryptoService {
-  /**
-   * Canonical identity hash — THE single source of truth for PAN-derived keys.
-   * Full 64-char SHA-256 hex of 'PAN:' + uppercased/trimmed PAN.
-   * Used for: master.land_owner.pan_hash, citizen.account.pan_hash,
-   * claims.lookups. Never truncate, never hash ciphertext.
-   */
-  static hashPAN(pan: string | null | undefined): string | null {
-    const clean = pan?.trim().toUpperCase()
-    if (!clean) return null
-    return crypto.createHash('sha256').update(`PAN:${clean}`).digest('hex')
-  }
-
-  /**
-   * Aadhaar hash — SHA-256 hex of 'AADHAAR:' + digits-only Aadhaar (12 digits).
-   * Used for legacy land_loser_master.citizen_id_hash lookups by Aadhaar.
-   */
-  static hashAadhaar(aadhaar: string | null | undefined): string | null {
-    const digits = aadhaar?.replace(/\D/g, '')
-    if (!digits) return null
-    return crypto.createHash('sha256').update(`AADHAAR:${digits}`).digest('hex')
-  }
-
-  /**
-   * Canonical mobile hash — SHA-256 hex of 'MOB:' + digits-only mobile.
-   * Used for citizen.account.mobile_hash lookups.
-   */
-  static hashMobile(mobile: string | null | undefined): string | null {
-    const digits = mobile?.replace(/\D/g, '')
-    if (!digits) return null
-    return crypto.createHash('sha256').update(`MOB:${digits}`).digest('hex')
-  }
-
-  /** Last 4 chars of a PAN (digits + trailing letter), from PLAINTEXT only. */
-  static panLast4(pan: string | null | undefined): string | null {
-    const clean = pan?.trim().toUpperCase()
-    return clean && clean.length >= 4 ? clean.slice(-4) : null
-  }
-
-  /** Last 4 digits of a mobile number, from PLAINTEXT only. */
-  static mobileLast4(mobile: string | null | undefined): string | null {
-    const digits = mobile?.replace(/\D/g, '')
-    return digits && digits.length >= 4 ? digits.slice(-4) : null
-  }
-
   /**
    * Two-Way Encrypt: Encrypts sensitive plain text using AES-256-GCM.
    * Returns a tamper-proof URL-safe base64 string formatted as: iv:authTag:ciphertext
@@ -113,5 +71,25 @@ export class IdentityCryptoService {
     }
     if (clean.length <= 4) return '****'
     return `${clean.slice(0, Math.min(4, Math.floor(clean.length / 3)))}****${clean.slice(-Math.min(3, Math.floor(clean.length / 3)))}`
+  }
+
+  /**
+   * Deterministic HMAC-SHA256 hash of a PAN.
+   * Used as the unique key in citizen.account (@@index on pan_hash).
+   * The same PAN always produces the same hash — safe for WHERE clause deduplication.
+   */
+  static hashPAN(pan: string | null | undefined): string | null {
+    if (!pan || !pan.trim()) return null
+    const clean = pan.trim().toUpperCase()
+    return crypto.createHmac('sha256', PAN_HASH_SECRET).update(clean).digest('hex')
+  }
+
+  /**
+   * Returns the last 4 characters of a plain-text PAN for safe display.
+   * e.g., "ABCDE1234F" -> "234F"
+   */
+  static panLast4(pan: string | null | undefined): string | null {
+    if (!pan || pan.length < 4) return null
+    return pan.slice(-4)
   }
 }

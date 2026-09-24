@@ -27,8 +27,7 @@ export class FormIResolver implements IDocumentResolver {
           ],
         },
         include: {
-          owner: true,
-          citizen: true,
+          land_loser: true,
           form_i_claim_plot: true,
         },
       })
@@ -46,36 +45,39 @@ export class FormIResolver implements IDocumentResolver {
         }
       }
 
-      // Land Loser profile via owner or citizen relations
-      const masterProfile = (claim as any).owner || null
-      const citizenProfile = (claim as any).citizen || null
+      // Land Loser profile via land_loser relation or direct lookup by citizen_id_hash
+      const masterProfile = (claim as any).land_loser || (claim.citizen_id_hash
+        ? await db.land_loser_master.findUnique({
+            where: { citizen_id_hash: claim.citizen_id_hash },
+          })
+        : null)
       const c = claim as any
 
-      const ownerName = citizenProfile?.full_name || masterProfile?.full_name || 'N/A'
-      const fatherName = citizenProfile?.father_husband_name || masterProfile?.father_husband_name || 'N/A'
-      const presentAddr = c.present_address || masterProfile?.present_address || 'N/A'
-      const permAddr = c.permanent_address || masterProfile?.permanent_address || presentAddr || 'N/A'
+      const ownerName = masterProfile?.full_name || c.claimant_name || 'N/A'
+      const fatherName = masterProfile?.father_husband_name || c.father_husband_name || 'N/A'
+      const presentAddr = masterProfile?.present_address || c.present_address || 'N/A'
+      const permAddr = masterProfile?.permanent_address || c.permanent_address || presentAddr || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
       
-      const epicNo = IdentityCryptoService.decrypt(c.epic_no_enc) || IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || c.epic_no || 'N/A'
-      const panNo = IdentityCryptoService.decrypt(citizenProfile?.pan_number_enc) || citizenProfile?.pan_hash || masterProfile?.pan_hash || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(masterProfile?.epic_no_enc) || IdentityCryptoService.decrypt(c.epic_no_enc) || (masterProfile as any)?.epic_no || c.epic_no || 'N/A'
+      const panNo = IdentityCryptoService.decrypt(masterProfile?.pan_number_enc) || (masterProfile as any)?.pan_number || c.pan_number || c.pan_hash || 'N/A'
 
-      const occupation = c.occupation || masterProfile?.occupation || 'N/A'
-      const gender = citizenProfile?.gender || 'N/A'
+      const occupation = masterProfile?.occupation || c.occupation || 'N/A'
+      const gender = c.gender || masterProfile?.gender || 'N/A'
       const nationality = c.nationality || masterProfile?.nationality || 'Indian'
       const religion = c.religion || masterProfile?.religion || 'N/A'
       const caste = c.caste_category || masterProfile?.caste_category || 'N/A'
 
-      const bankName = c.bank_name || 'N/A'
-      const bankBranch = c.bank_branch || 'N/A'
-      const bankAcc = c.bank_account_number || 'N/A'
-      const ifsc = c.bank_ifsc || 'N/A'
+      const bankName = masterProfile?.bank_name || c.bank_name || 'N/A'
+      const bankBranch = masterProfile?.bank_branch || c.bank_branch || 'N/A'
+      const bankAcc = masterProfile?.bank_account_number || c.bank_account_number || 'N/A'
+      const ifsc = masterProfile?.bank_ifsc || c.bank_ifsc || 'N/A'
       const photoDocId = c.photo_doc_id || masterProfile?.photo_doc_id || ''
 
       let photoPath = ''
       if (photoDocId) {
         const fileRec = await db.file_record.findFirst({
-          where: { OR: [{ id: photoDocId }, { original_name: photoDocId }] },
+          where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
           include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
         })
         if (fileRec?.file_version[0]?.storage_path) {

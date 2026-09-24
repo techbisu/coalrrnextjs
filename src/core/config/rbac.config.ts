@@ -23,6 +23,9 @@ export const ROLE_NAMES = {
   SUPER_ADMIN: 'Super Administrator',
   DIRECTOR: 'Director',
   CITIZEN: 'Citizen',
+  AREA_GM: 'Area General Manager',
+  UNIT_OFFICER: 'Unit Officer',
+  LAND_OFFICER_LRE: 'Land Officer LRE',
 } as const
 
 /**
