@@ -4,8 +4,7 @@ import {
   withAuditExtension,
 } from '@/core/audit/extensions/PrismaAuditExtension'
 
-process.env.TZ = 'Asia/Kolkata'
-
+// Prisma stores audit timestamps as epoch `BigInt` — teach JSON how to serialize them.
 if (!(BigInt.prototype as any).toJSON) {
   (BigInt.prototype as any).toJSON = function () {
     return this.toString();

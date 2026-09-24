@@ -17,9 +17,7 @@ export async function POST(req: NextRequest) {
       include: {
         nominee_pool_contribution: {
           include: {
-            form_i_claim: {
-              include: { form_i_claim_plot: true }
-            }
+            form_i_claim: true
           }
         }
       }
@@ -28,16 +26,20 @@ export async function POST(req: NextRequest) {
     if (!pool) return badRequest('Nominee pool not found')
     
     // Find the associated project ID from the plots
-    let project_id = ''
-    for (const contrib of pool.nominee_pool_contribution) {
-      const plot_no = contrib.form_i_claim.form_i_claim_plot[0]?.plot_no || contrib.form_i_claim.form_i_claim_plot[0]?.plot_schedule_id || ''
-      const schedules = await db.plot_schedule.findMany({
-        where: { plot_no: plot_no },
-        include: { acq_proposal: true }
-      })
-      if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
-        project_id = schedules[0].acq_proposal.proj_cd
-        break
+    let project_id = pool.proj_cd || ''
+    if (!project_id) {
+      for (const contrib of pool.nominee_pool_contribution) {
+        const plot_no = contrib.form_i_claim?.plot_id
+        if (plot_no) {
+          const schedules = await db.plot_schedule.findMany({
+            where: { plot_no: plot_no },
+            include: { acq_proposal: true }
+          })
+          if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
+            project_id = schedules[0].acq_proposal.proj_cd
+            break
+          }
+        }
       }
     }
 

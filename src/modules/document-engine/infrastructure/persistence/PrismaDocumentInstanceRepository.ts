@@ -13,24 +13,24 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
   }
 
   async findDraft(templateCode: string, applicationId: string, contextId?: string): Promise<document_instance | null> {
-    const whereClause: any = {
-      template_code: templateCode,
-      application_id: applicationId,
-      status: { in: ['DRAFT', 'QUEUED'] },
-    }
-    return (db as any).document_instance.findFirst({
-      where: whereClause,
+    return db.document_instance.findFirst({
+      where: {
+        template_code: templateCode,
+        application_id: applicationId,
+        status: { in: ['DRAFT', 'QUEUED'] },
+        context_id: contextId || null
+      },
       orderBy: { updt_ts: 'desc' }
     })
   }
 
   async findLatestByTemplateAndApplication(templateCode: string, applicationId: string, contextId?: string): Promise<DocumentInstanceWithTemplate | null> {
-    const whereClause: any = {
-      template_code: templateCode,
-      application_id: applicationId,
-    }
-    return (db as any).document_instance.findFirst({
-      where: whereClause,
+    return db.document_instance.findFirst({
+      where: {
+        template_code: templateCode,
+        application_id: applicationId,
+        context_id: contextId || null
+      },
       include: { document_template: true },
       orderBy: { entry_ts: 'desc' }
     })
@@ -52,110 +52,22 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     })
   }
 
-  async create(data: Omit<document_instance, 'id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
+  async create(data: Omit<document_instance, 'document_instance_id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
     const createData = { ...data } as any;
-    if (!createData.id) createData.id = randomUUID();
-
-    const reviewData = createData.review_data_json;
-    const contextId = createData.context_id;
-    const contextType = createData.context_type;
-
-    let created: document_instance;
-    let retries = 10;
-    const payload = { ...createData };
-
-    while (true) {
-      try {
-        created = await db.document_instance.create({ data: payload });
-        break;
-      } catch (err: any) {
-        if (retries > 0 && err.message?.includes('Unknown argument')) {
-          const match = err.message.match(/Unknown argument [`']?([a-zA-Z0-9_]+)[`']?/);
-          if (match && match[1] && match[1] in payload) {
-            delete payload[match[1]];
-            retries--;
-            continue;
-          }
-        }
-        throw err;
-      }
-    }
-
-    try {
-      if (reviewData !== undefined) {
-        await db.$executeRawUnsafe(
-          `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE id = $2`,
-          JSON.stringify(reviewData),
-          created.id
-        );
-      }
-      if (contextId !== undefined || contextType !== undefined) {
-        await db.$executeRawUnsafe(
-          `UPDATE public.document_instance SET context_id = $1, context_type = $2 WHERE id = $3`,
-          contextId ?? null,
-          contextType ?? null,
-          created.id
-        );
-      }
-    } catch {
-      // Ignored if column doesn't exist in DB
-    }
-
-    return created;
+    if (!createData.document_instance_id) createData.document_instance_id = createData.id || randomUUID();
+    delete createData.id;
+    return db.document_instance.create({
+      data: createData
+    })
   }
 
   async update(id: string, data: Partial<document_instance>): Promise<document_instance> {
     const updateData = { ...data } as any;
-
-    const reviewData = updateData.review_data_json;
-    const contextId = updateData.context_id;
-    const contextType = updateData.context_type;
-
-    let updated: document_instance;
-    let retries = 10;
-    const payload = { ...updateData };
-
-    while (true) {
-      try {
-        updated = await db.document_instance.update({
-          where: { id },
-          data: payload
-        });
-        break;
-      } catch (err: any) {
-        if (retries > 0 && err.message?.includes('Unknown argument')) {
-          const match = err.message.match(/Unknown argument [`']?([a-zA-Z0-9_]+)[`']?/);
-          if (match && match[1] && match[1] in payload) {
-            delete payload[match[1]];
-            retries--;
-            continue;
-          }
-        }
-        throw err;
-      }
-    }
-
-    try {
-      if (reviewData !== undefined) {
-        await db.$executeRawUnsafe(
-          `UPDATE public.document_instance SET review_data_json = $1::jsonb WHERE id = $2`,
-          JSON.stringify(reviewData),
-          id
-        );
-      }
-      if (contextId !== undefined || contextType !== undefined) {
-        await db.$executeRawUnsafe(
-          `UPDATE public.document_instance SET context_id = $1, context_type = $2 WHERE id = $3`,
-          contextId ?? null,
-          contextType ?? null,
-          id
-        );
-      }
-    } catch {
-      // Ignored if column doesn't exist in DB
-    }
-
-    return updated;
+    delete updateData.id;
+    return db.document_instance.update({
+      where: { document_instance_id: id },
+      data: updateData
+    })
   }
 
   async addAuditLog(log: any): Promise<any> {

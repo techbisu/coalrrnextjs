@@ -5,7 +5,7 @@ export async function seedRnrAssetPayroll(db: PrismaClient) {
   console.log('🌱 Seeding rnr_asset_payroll...')
 
   const project = await db.project.findFirst()
-  const claims = await db.form_i_claim.findMany({ include: { citizen: true } })
+  const claims = await db.form_i_claim.findMany()
 
   if (!project || claims.length < 4) return
 
@@ -24,10 +24,10 @@ export async function seedRnrAssetPayroll(db: PrismaClient) {
   })
   
   const rnrLines = [
-    { name: claims[0].citizen?.full_name || 'Beneficiary 1', type: 'homestead', amount: '350000.00', ref: 'PWD-RR-2025-HS-001' },
-    { name: claims[1].citizen?.full_name || 'Beneficiary 2', type: 'shifting_allowance', amount: '50000.00', ref: 'PWD-RR-2025-SA-001' },
-    { name: claims[2].citizen?.full_name || 'Beneficiary 3', type: 'homestead', amount: '350000.00', ref: 'PWD-RR-2025-HS-001' },
-    { name: claims[3].citizen?.full_name || 'Beneficiary 4', type: 'cattle_shed', amount: '75000.00', ref: 'PWD-RR-2025-CS-001' },
+    { name: claims[0].claimant_name, type: 'homestead', amount: '350000.00', ref: 'PWD-RR-2025-HS-001' },
+    { name: claims[1].claimant_name, type: 'shifting_allowance', amount: '50000.00', ref: 'PWD-RR-2025-SA-001' },
+    { name: claims[2].claimant_name, type: 'homestead', amount: '350000.00', ref: 'PWD-RR-2025-HS-001' },
+    { name: claims[3].claimant_name, type: 'cattle_shed', amount: '75000.00', ref: 'PWD-RR-2025-CS-001' },
   ]
   
   for (const l of rnrLines) {

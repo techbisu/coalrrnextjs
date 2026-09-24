@@ -19,14 +19,7 @@ export async function GET(_req: NextRequest) {
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
-              include: {
-                form_i_claim: {
-                  include: {
-                    citizen: { select: { full_name: true } },
-                    form_i_claim_plot: true,
-                  },
-                },
-              },
+              include: { form_i_claim: true },
             },
           },
         },
@@ -80,16 +73,16 @@ export async function GET(_req: NextRequest) {
         threshold: EMPLOYMENT_GATE_ACRES.toString(),
         hasCrossedThreshold: liveThreshold.hasCrossedThreshold,
         remainingToThreshold: liveThreshold.remainingToThreshold.format(),
-        apply_button_unlocked: a.nominee_pool.apply_button_unlocked,
-        exception_flags: a.exception_flags,
-        contributionCount: a.nominee_pool.nominee_pool_contribution.length,
-        contributions: a.nominee_pool.nominee_pool_contribution.map((c) => {
-          return {
-            share_acres: dec(c.share_acres),
-            claimant_name: (c.form_i_claim as any)?.citizen?.full_name || (c.form_i_claim as any)?.claimant_name || '',
-            plot_number: c.form_i_claim?.form_i_claim_plot[0]?.plot_no || c.form_i_claim?.form_i_claim_plot[0]?.plot_schedule_id || 'N/A',
-          }
-        }),
+        apply_button_unlocked: a.nominee_pool?.apply_button_unlocked ?? false,
+        exception_flags: a.screening_data ? JSON.stringify(a.screening_data) : null,
+        contributionCount: contributions.length,
+        contributions: contributions.map((c) => ({
+          share_acres: dec(c.share_acres),
+          claimant_name: c.form_i_claim?.claimant_name || 'Family Member',
+          plot_number: c.form_i_claim?.plot_id || 'Plot',
+        })),
+        entry_ts: String(a.entry_ts),
+        updt_ts: a.updt_ts ? String(a.updt_ts) : null,
       }
     })
 

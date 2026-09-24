@@ -17,7 +17,6 @@ const envSchema = z.object({
   // Global Toggles
   GLOBAL_OTP_ENABLED: z.string().optional().transform(v => v !== 'false'),
   NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
-  ENCRYPTION_SECRET: z.string().default('coalrr_enterprise_secure_key_32b!'),
   
   // Email Variables
   SMTP_HOST: z.string().optional(),

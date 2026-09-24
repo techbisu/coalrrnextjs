@@ -2,8 +2,7 @@
 import { cookies, headers } from 'next/headers'
 import { randomUUID } from 'crypto'
 import { db } from '@/lib/db'
-import { CITIZEN_SESSION_COOKIE, destroyCitizenSession } from '@/lib/citizen-auth'
-import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { securityConfig } from '@/core/config/security.config'
 
 export const SESSION_COOKIE = 'coalrr_session'
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
@@ -16,7 +15,6 @@ export interface AuthUser {
   email: string | null
   mobile: string | null
   name: string
-  aadhaar_hash?: string | null
   designation: string | null
   scope: any // EffectiveScope from UserScopeService
 }
@@ -61,76 +59,57 @@ function touchActivityAsync(sessionId: string, lastActivity: Date): void {
 export const getCurrentUser = cache(async function (): Promise<AuthUser | null> {
   const cookieStore = await cookies()
   const token = cookieStore.get(SESSION_COOKIE)?.value
+  if (!token) return null
 
-  // 1. Check employee session
-  if (token) {
-    const session = await db.auth_session.findUnique({
-      where: { token },
-      include: { user: true },
-    })
-    if (session && session.expires_at >= new Date()) {
-      const u = session.user
+  const session = await db.auth_session.findUnique({
+    where: { token },
+    include: { user: true },
+  })
 
-      // Load full RBAC profile
-      const roles = await authService.getUserRoles(u.id.toString())
-      const permissions = await authService.getUserPermissions(u.id.toString())
+  // 1. Hard expiry check (absolute TTL)
+  if (!session || session.expires_at < new Date()) return null
 
-      // Load Org Scope
-      const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(u.id.toString())
-      const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+  // 2. Inactivity timeout check (sliding window)
+  const isEnterprise = !!session.user.tenant_id
+  const timeoutMs = getInactivityTimeoutMs(isEnterprise)
+  const idleMs = Date.now() - session.last_activity_at.getTime()
+  if (idleMs > timeoutMs) {
+    // Session timed out due to inactivity — destroy and log
+    await db.auth_session.deleteMany({ where: { token } }).catch(() => {})
+    ;(await cookies()).delete(SESSION_COOKIE)
 
-      return {
-        id: u.id.toString(),
-        tenant_id: u.tenant_id,
-        roles,
-        permissions,
-        email: u.email,
-        mobile: u.mobile,
-        name: u.name,
-        aadhaar_hash: u.aadhaar_hash,
-        designation: u.designation,
-        scope,
-      }
-    }
+    // Audit the forced logout — fire-and-forget
+    const ipAddress = await getRealIp().catch(() => undefined)
+    Audit.logCustomAction({
+      activity: 'Session expired (inactivity timeout)',
+      userId: session.user_id.toString(),
+      ipAddress: ipAddress ?? undefined,
+    }).catch(() => {})
+
+    return null
   }
 
-  // 2. Check citizen session (dedicated realm for public citizens)
-  const citizenToken = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
-  if (citizenToken) {
-    const citizenSession = await db.citizen_session.findUnique({
-      where: { token: citizenToken },
-    })
-    if (citizenSession && citizenSession.expires_at >= new Date()) {
-      const account = await db.citizen_account.findUnique({
-        where: { id: citizenSession.citizen_id },
-      })
-      if (account && account.status === 'ACTIVE') {
-        const plainMobile = account.mobile_number_enc
-          ? IdentityCryptoService.decrypt(account.mobile_number_enc)
-          : null
+  // 3. Debounced activity touch — updates last_activity_at in the background
+  touchActivityAsync(session.auth_session_id, session.last_activity_at)
 
-        return {
-          id: account.id,
-          tenant_id: 'public',
-          roles: ['citizen'],
-          permissions: ['citizen:read', 'citizen:write', 'form_i:claim:create', 'form_i:claim:read'],
-          email: null,
-          mobile: plainMobile,
-          name: account.full_name,
-          designation: 'Citizen / Land Owner',
-          scope: {
-            allTenants: false,
-            tenantIds: ['public'],
-            subsidiaryCodes: [],
-            areaCodes: [],
-            projectCodes: [],
-          },
-        }
-      }
-    }
+  const u = session.user
+
+  // Load full RBAC profile
+  const userId = u.user_id.toString()
+  const roles = await authService.getUserRoles(userId)
+  const permissions = await authService.getUserPermissions(userId)
+
+  // Load Org Scope
+  const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId)
+  const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+
+  return {
+    id: userId, tenant_id: u.tenant_id,
+    roles, permissions,
+    email: u.email, mobile: u.mobile, name: u.name,
+    designation: u.designation,
+    scope
   }
-
-  return null
 })
 
 export async function createSession(user_id: string): Promise<AuthUser> {
@@ -197,9 +176,6 @@ export async function destroySession(): Promise<void> {
   }
   cookieStore.delete(SESSION_COOKIE)
 
-  // Also destroy citizen session if any
-  await destroyCitizenSession().catch(() => {})
-
   try {
     const h = await headers()
     const ipAddress = await getRealIp()
@@ -213,6 +189,5 @@ export async function destroySession(): Promise<void> {
     })
   } catch (e) {}
 }
-
 
 

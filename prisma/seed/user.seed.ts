@@ -42,33 +42,19 @@ export async function seedUsers(db: PrismaClient) {
     });
   }
 
-  // Pick area/mine consistently: the trg_val_mine_area trigger requires a
-  // UNIT-scope mine to belong to the scope's area_cd, so prefer an existing
-  // mine's own area over an arbitrary first row.
-  let mine = await db.mine.findFirst();
-  let area = mine?.area_cd
-    ? await db.area.findFirst({ where: { area_cd: mine.area_cd } })
-    : null;
+  let area = await db.area.findFirst();
   if (!area) {
-    area = await db.area.findFirst();
-    if (!area) {
-      area = await db.area.create({
-        data: {
-          area_cd: 'AREA-01',
-          area_en: 'Kajora Area',
-          is_active: true,
-          state_lgd: state.state_lgd,
-        },
-      });
-    }
-    if (mine && !mine.area_cd) {
-      mine = await db.mine.update({
-        where: { mine_cd: mine.mine_cd },
-        data: { area_cd: area.area_cd },
-      });
-    }
+    area = await db.area.create({
+      data: {
+        area_cd: 'AREA-01',
+        area_en: 'Kajora Area',
+        is_active: true,
+        state_lgd: state.state_lgd,
+      },
+    });
   }
 
+  let mine = await db.mine.findFirst();
   if (!mine) {
     mine = await db.mine.create({
       data: {

@@ -55,55 +55,6 @@ export async function POST(req: NextRequest) {
       return badRequest(
         'Apex executive roles (director, cmd, board) do not perform digital workflow transitions directly. External paper sanctions must be recorded by authorized vetting/nodal officers.'
       );
-<<<<<<< HEAD
-
-      if (!transitionResult.ok) {
-        return badRequest(transitionResult.reason || 'Workflow transition blocked by rules/guards');
-      }
-
-      newStateStr = transitionResult.newState!;
-
-      // 4. Update domain entity if land acquisition module
-      if (
-        normalizeModuleCode(moduleCode) === MODULE_CODES.LAND_SCHEDULE ||
-        entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
-      ) {
-        const proposal = await acqProposalRepository.findById(entityId);
-        if (proposal) {
-          if (parsed.data.target_mines || area_cd) {
-            proposal.update({
-              adjacentCollieries: parsed.data.target_mines,
-              areaOffice: area_cd,
-            });
-          }
-          const newProposalState = ProposalState.fromString(newStateStr);
-          proposal.transitionTo(newProposalState, String(authUser.id), comments);
-          await acqProposalRepository.save(proposal);
-
-          // Drain and publish Domain Events (CRITICAL FIX FOR STATE REACTIVITY)
-          const domainEvents = proposal.clearDomainEvents();
-          for (const event of domainEvents) {
-            const eventPayload = typeof (event as any).toPayload === 'function' 
-              ? (event as any).toPayload() 
-              : (event as any).payload || (event as any).data || {};
-            const proposalIdStr = typeof (proposal.id as any)?.value === 'string' 
-              ? (proposal.id as any).value 
-              : String(proposal.id);
-
-            await EventBus.publish({
-              event_name: event.event_type,
-              module: 'land-acquisition',
-              user_id: String(authUser.id),
-              data: {
-                ...eventPayload,
-                proposal_id: proposalIdStr
-              }
-            });
-          }
-        }
-      }
-=======
->>>>>>> biswajit
     }
 
     if (normalizedModule === MODULE_CODES.LAND_SCHEDULE) {

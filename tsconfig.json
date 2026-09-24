@@ -24,27 +24,13 @@
       }
     ],
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@/components/ui/*": [
-        "./src/shared/components/ui/*"
-      ],
-      "@/hooks/*": [
-        "./src/shared/hooks/*"
-      ],
-      "@/authorization/*": [
-        "./src/core/authorization/*"
-      ],
-      "@/audit/*": [
-        "./src/core/audit/*"
-      ],
-      "@/notifications/*": [
-        "./src/core/notifications/*"
-      ],
-      "@/lib/engines/workflow/*": [
-        "./src/core/workflow/*"
-      ]
+      "@/*": ["./src/*"],
+      "@/components/ui/*": ["./src/shared/components/ui/*"],
+      "@/hooks/*": ["./src/shared/hooks/*"],
+      "@/authorization/*": ["./src/core/authorization/*"],
+      "@/audit/*": ["./src/core/audit/*"],
+      "@/notifications/*": ["./src/core/notifications/*"],
+      "@/lib/engines/workflow/*": ["./src/core/workflow/*"]
     }
   },
   "include": [
@@ -56,7 +42,6 @@
   ],
   "exclude": [
     "node_modules",
-    ".next/dev",
     "src/lib/generated",
     "upload",
     "examples",

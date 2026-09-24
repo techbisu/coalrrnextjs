@@ -4,7 +4,6 @@ import { PrismaPlotRepository } from '@/infrastructure/persistence/repositories/
 import { GetClaimsUseCase } from '@/application/use-cases/land-acquisition/claims/GetClaimsUseCase'
 import { SubmitClaimUseCase } from '@/application/use-cases/land-acquisition/claims/SubmitClaimUseCase'
 import { UpdateDraftClaimUseCase } from '@/application/use-cases/land-acquisition/claims/UpdateDraftClaimUseCase'
-import { IssuePossessionNoticeUseCase } from '@/application/use-cases/land-acquisition/claims/IssuePossessionNoticeUseCase'
 import { GetPlotsUseCase } from '@/application/use-cases/land-acquisition/GetPlotsUseCase'
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
@@ -15,7 +14,6 @@ const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
   submitClaimUseCase: SubmitClaimUseCase | undefined
   updateDraftClaimUseCase: UpdateDraftClaimUseCase | undefined
-  issuePossessionNoticeUseCase: IssuePossessionNoticeUseCase | undefined
   getPlotsUseCase: GetPlotsUseCase | undefined
   transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
@@ -24,8 +22,23 @@ const globalForLandDI = globalThis as unknown as {
 export const claimRepository = new PrismaClaimRepository()
 export const plotRepository = new PrismaPlotRepository()
 
-export const getClaimsUseCase = new GetClaimsUseCase(new PrismaClaimRepository())
-export const submitClaimUseCase = new SubmitClaimUseCase(new PrismaClaimRepository(), new PrismaPlotRepository())
-export const updateDraftClaimUseCase = new UpdateDraftClaimUseCase(new PrismaClaimRepository())
-export const issuePossessionNoticeUseCase = new IssuePossessionNoticeUseCase()
-export const getPlotsUseCase = new GetPlotsUseCase(new PrismaPlotRepository())
+export const getClaimsUseCase = globalForLandDI.getClaimsUseCase ?? new GetClaimsUseCase(claimRepository)
+export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
+export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
+export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
+export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
+
+// Register the Land Acquisition prerequisite plugin once at startup.
+// This is the ONLY place where module-specific prerequisite logic is connected to the core.
+if (!globalForLandDI.plotPrerequisiteRegistered) {
+  entityPrerequisiteRegistry.register(new PlotSchedulePrerequisitePlugin(plotRepository))
+  globalForLandDI.plotPrerequisiteRegistered = true
+}
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForLandDI.getClaimsUseCase = getClaimsUseCase
+  globalForLandDI.submitClaimUseCase = submitClaimUseCase
+  globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
+  globalForLandDI.getPlotsUseCase = getPlotsUseCase
+  globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
+}

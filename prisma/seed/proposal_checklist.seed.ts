@@ -4,10 +4,19 @@ import { MODULE_CODES } from '@/core/config/module-codes.config'
 export async function seedProposalChecklist(db: PrismaClient) {
   console.log('🌱 Seeding checklist_requirement_rule [PROJECT & LAND_SCHEDULE] synchronized from DB...')
 
-  // Canonical module code (src/core/config/module-codes.config.ts).
-  // The app queries checklist rules with module_code = MODULE_CODES.LAND_SCHEDULE;
-  // 'LAND_ACQ_PROPOSAL' is a legacy alias that normalizes to LAND_SCHEDULE.
-  const MODULE = 'LAND_SCHEDULE'
+  // 1. Ensure app_modules entry for PROJECT exists for referential integrity
+  await db.app_modules.upsert({
+    where: { module_code: MODULE_CODES.PROJECT },
+    update: { name: 'Project Master & GIS', is_active: true },
+    create: {
+      module_code: MODULE_CODES.PROJECT,
+      name: 'Project Master & GIS',
+      description: 'Locked baseline, statutory clearances, GIS boundary',
+      is_active: true,
+      entry_by: 'system',
+      updt_by: 'system',
+    },
+  })
 
   const MODULE = MODULE_CODES.LAND_SCHEDULE
   const PROJECT_MODULE = MODULE_CODES.PROJECT

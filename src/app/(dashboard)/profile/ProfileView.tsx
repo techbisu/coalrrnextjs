@@ -20,8 +20,7 @@ import {
 } from '@/shared/components/ui/dialog'
 import {
   User, Mail, Phone, Briefcase, Building2, MapPin, ShieldCheck,
-  KeyRound, Pencil, Loader2, CalendarDays, Globe, Lock, ArrowLeft,
-  CreditCard, Eye, EyeOff
+  KeyRound, Pencil, Loader2, CalendarDays, Globe, Lock
 } from 'lucide-react'
 import { BackButton } from '@/shared/components/ui/back-button'
 import { cn } from '@/lib/utils'
@@ -37,10 +36,6 @@ interface ProfileUser {
   tenant_name: string | null
   entry_ts: Date
   isOnline?: boolean
-  pan_number?: string | null
-  pan_masked?: string | null
-  kyc_status?: string | null
-  date_of_birth?: string | null
 }
 
 interface Scope {
@@ -67,7 +62,6 @@ interface ProfileViewProps {
   initialOtpEnabled?: boolean
   globalOtpEnabled?: boolean
   readOnly?: boolean
-  isCitizen?: boolean
 }
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
@@ -303,12 +297,10 @@ export function ProfileView({
   notificationPrefs = [],
   initialOtpEnabled = true,
   globalOtpEnabled = true,
-  readOnly = false,
-  isCitizen = false
+  readOnly = false 
 }: ProfileViewProps) {
   const router = useRouter()
   const [user, setUser] = React.useState(initialUser)
-  const [showPan, setShowPan] = React.useState(false)
 
   React.useEffect(() => {
     setUser(initialUser)
@@ -336,7 +328,7 @@ export function ProfileView({
         {!readOnly && (
           <div className="flex items-center gap-2">
             <EditBioDialog user={user} onSuccess={handleBioSave} />
-            {!isCitizen && <ChangePasswordDialog />}
+            <ChangePasswordDialog />
           </div>
         )}
       </div>
@@ -409,46 +401,6 @@ export function ProfileView({
           <SectionCard title="Personal Information" icon={User} description="Your basic contact and identity details">
             <div className="divide-y">
               <InfoRow icon={User} label="Full Name" value={user.name} />
-              {user.pan_number && (
-                <div className="flex items-start justify-between py-3">
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
-                      <CreditCard className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">PAN Card Number</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="font-mono text-sm font-semibold tracking-wider">
-                          {showPan ? user.pan_number : (user.pan_masked || user.pan_number)}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowPan(!showPan)}
-                          aria-label={showPan ? 'Hide PAN' : 'Show PAN'}
-                        >
-                          {showPan ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                  {user.kyc_status && (
-                    <Badge variant="outline" className={cn(
-                      'text-xs mt-1 font-medium',
-                      user.kyc_status === 'VERIFIED'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
-                        : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
-                    )}>
-                      KYC {user.kyc_status}
-                    </Badge>
-                  )}
-                </div>
-              )}
-              {user.date_of_birth && (
-                <InfoRow icon={CalendarDays} label="Date of Birth" value={user.date_of_birth} />
-              )}
               <InfoRow icon={Briefcase} label="Designation" value={user.designation} />
               <InfoRow icon={Mail} label="Email Address" value={user.email} />
               <InfoRow icon={Phone} label="Mobile Number" value={user.mobile} />
@@ -461,8 +413,8 @@ export function ProfileView({
             {!scope ? (
               <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground gap-2">
                 <MapPin className="h-8 w-8 opacity-30" />
-                <p className="text-sm">{isCitizen ? 'Public Citizen jurisdiction' : 'No active scope assignment found.'}</p>
-                <p className="text-xs">{isCitizen ? 'Citizen claims & documents are scoped to owner land records.' : 'Contact your administrator to assign an area or mine.'}</p>
+                <p className="text-sm">No active scope assignment found.</p>
+                <p className="text-xs">Contact your administrator to assign an area or mine.</p>
               </div>
             ) : (
               <div className="divide-y">
@@ -507,7 +459,7 @@ export function ProfileView({
           </SectionCard>
 
           {/* Security */}
-          {!readOnly && !isCitizen && (
+          {!readOnly && (
             <SectionCard title="Security" icon={Lock} description="Manage your login password">
               <div className="flex items-center justify-between py-2">
                 <div>
@@ -515,17 +467,6 @@ export function ProfileView({
                   <p className="text-xs text-muted-foreground">Last changed: date not tracked. Change regularly to stay secure.</p>
                 </div>
                 <ChangePasswordDialog />
-              </div>
-            </SectionCard>
-          )}
-          {!readOnly && isCitizen && (
-            <SectionCard title="Security & Authentication" icon={Lock} description="Citizen portal authentication mechanism">
-              <div className="flex items-center justify-between py-2">
-                <div>
-                  <p className="text-sm font-medium">OTP Authentication</p>
-                  <p className="text-xs text-muted-foreground">Citizen account is authenticated via Mobile OTP and identity credentials.</p>
-                </div>
-                <Badge variant="outline" className="text-xs text-green-700 bg-green-50 dark:bg-green-950/40 border-green-200">OTP Verified</Badge>
               </div>
             </SectionCard>
           )}

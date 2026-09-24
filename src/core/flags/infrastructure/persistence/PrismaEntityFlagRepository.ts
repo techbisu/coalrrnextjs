@@ -3,13 +3,8 @@ import { IEntityFlagRepository } from '../../interfaces/IEntityFlagRepository'
 import { EntityFlagRecord, SetEntityFlagOptions, SetEntityFlagParams } from '../../types/entity-flag.types'
 
 export class PrismaEntityFlagRepository implements IEntityFlagRepository {
-  private get flagDb() {
-    return (db as any).entity_flag
-  }
-
   async get(entityType: string, entityId: string, flagCode: string): Promise<EntityFlagRecord | null> {
-    if (!this.flagDb) return null
-    const record = await this.flagDb.findUnique({
+    const record = await db.entity_flag.findUnique({
       where: {
         entity_type_entity_id_flag_code: {
           entity_type: entityType,
@@ -22,8 +17,7 @@ export class PrismaEntityFlagRepository implements IEntityFlagRepository {
   }
 
   async getAll(entityType: string, entityId: string): Promise<EntityFlagRecord[]> {
-    if (!this.flagDb) return []
-    const records = await this.flagDb.findMany({
+    const records = await db.entity_flag.findMany({
       where: {
         entity_type: entityType,
         entity_id: entityId,
@@ -66,9 +60,7 @@ export class PrismaEntityFlagRepository implements IEntityFlagRepository {
       entryBy = 'system',
     } = params
 
-    if (!this.flagDb) return { id: 'temp', entity_type: entityType, entity_id: entityId, flag_code: flagCode, flag_value: flagValue, source, is_overridden: isOverridden, override_reason: overrideReason, entry_by: entryBy, entry_ts: new Date(), updt_by: entryBy, updt_ts: new Date() } as EntityFlagRecord
-
-    const record = await this.flagDb.upsert({
+    const record = await db.entity_flag.upsert({
       where: {
         entity_type_entity_id_flag_code: {
           entity_type: entityType,
@@ -98,8 +90,7 @@ export class PrismaEntityFlagRepository implements IEntityFlagRepository {
 
   async delete(entityType: string, entityId: string, flagCode: string): Promise<boolean> {
     try {
-      if (!this.flagDb) return false
-      await this.flagDb.delete({
+      await db.entity_flag.delete({
         where: {
           entity_type_entity_id_flag_code: {
             entity_type: entityType,
@@ -115,8 +106,7 @@ export class PrismaEntityFlagRepository implements IEntityFlagRepository {
   }
 
   async exists(entityType: string, entityId: string, flagCode: string): Promise<boolean> {
-    if (!this.flagDb) return false
-    const count = await this.flagDb.count({
+    const count = await db.entity_flag.count({
       where: {
         entity_type: entityType,
         entity_id: entityId,

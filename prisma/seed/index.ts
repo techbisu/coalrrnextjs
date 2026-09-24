@@ -24,9 +24,23 @@ import { seedAcquMode } from './acqu_mode.seed'
 import { seedMilestoneDefinitions } from './milestone_definition.seed'
 import { seedCaptchaConfig } from './captcha_config.seed'
 import { seedProposalChecklist } from './proposal_checklist.seed'
-import { seedAppModules } from './app_modules.seed'
-import { seedWorkflowStates } from './workflow_states.seed'
-import { seedWorkflowTransitions } from './workflow_transitions.seed'
+import { seedWorkflowActionHistory } from './workflow_action_history.seed'
+import { seedDocumentTemplate } from './document_template.seed'
+import { seedDocumentTemplateSignature } from './document_template_signature.seed'
+
+const db = createRawPrismaClient()
+
+async function main() {
+  console.log('🌱 COALRR Master Seed Orchestrator')
+  console.log('-----------------------------------')
+
+  try {
+    // 1. Core configs and lookups
+    await seedSysConfig(db)
+    await seedTranslations(db)
+    await seedCaptchaConfig(db)
+    await seedAcquMode(db)
+    await seedMilestoneDefinitions(db)
     await seedProposalChecklist(db)
     // Workflow state machines (LAND_SCHEDULE_CBA/_DP/_RFCTLARR + terminals) are
     // seeded exclusively by db/migrations/M32_FINAL_m2_land_acquisition.sql —
@@ -53,7 +67,6 @@ import { seedWorkflowTransitions } from './workflow_transitions.seed'
     await seedAuthOtpNotifications(db)
 
     // 5. Operational Data (Order matters for FKs)
-    await seedCitizenPortal(db)
     // await seedFormIClaim(db)
     // await seedCompensationPayroll(db)
     // await seedLandSchedule(db)
@@ -72,10 +85,6 @@ import { seedWorkflowTransitions } from './workflow_transitions.seed'
   }
 }
 
-export { main as seedMain }
-
-// Run when executed directly OR when imported by the seed runner
-// (scripts/run-seed.cjs via jiti) — `require.main` is undefined under jiti.
-if (require.main === module || !process.env.SEED_SKIP_AUTO_RUN) {
+if (require.main === module) {
   main()
 }

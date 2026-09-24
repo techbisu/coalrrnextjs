@@ -47,34 +47,8 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Home, UserPlus, Briefcase, UserCheck, Settings, ShieldCheck, Database, Globe, MapPin, CreditCard
 }
 
-const NAV_ITEMS = [
-  { key: 'dashboard', icon: 'LayoutDashboard', portals: ['ecl', 'public'], module: 'Core' },
-  { key: 'project-master', icon: 'Map', portals: ['ecl'], module: 'Module 1' },
-  { key: 'paf-census', icon: 'Users', portals: ['ecl'], module: 'Module 1' },
-  { key: 'rnr-asset', icon: 'Home', portals: ['ecl'], module: 'Module 1' },
-  { key: 'acquisition', icon: 'FileText', portals: ['ecl'], module: 'Module 2' },
-  { key: 'form-i-wizard', icon: 'ClipboardList', portals: ['ecl', 'public'], module: 'Module 3' },
-  { key: 'nomination-claim-form-d', icon: 'UserCheck', portals: ['public'], module: 'Module 3', label: 'Nomination Form D' },
-  { key: 'nomination', icon: 'UserPlus', portals: ['ecl', 'public'], module: 'Module 3' },
-  { key: 'payroll-builder', icon: 'Calculator', portals: ['ecl'], module: 'Module 4' },
-  { key: 'payment-ledger', icon: 'Lock', portals: ['ecl'], module: 'Module 4' },
-  { key: 'employment', icon: 'Briefcase', portals: ['ecl', 'public'], module: 'Module 5' },
-  { key: 'workflow-inbox', icon: 'Inbox', portals: ['ecl'], module: 'Core' },
-  { key: 'admin-settings', icon: 'Settings', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
-  { key: 'admin-audit', icon: 'ClipboardList', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
-  { key: 'admin-users', icon: 'Users', portals: ['ecl'], module: 'Admin', permission: 'admin.users.view' },
-  { key: 'admin-roles', icon: 'ShieldCheck', portals: ['ecl'], module: 'Admin', permission: 'admin.roles.view' },
-  { key: 'admin-master', icon: 'Database', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
-  { key: 'admin-localization', icon: 'Globe', portals: ['ecl'], module: 'Admin', permission: 'project.view' },
-]
-
 export const ROUTE_MAP: Record<string, string> = {
   'dashboard': '/',
-  'acquisition': '/proposals',
-  'payroll-builder': '/payrolls',
-  'form-i-wizard': '/claims',
-  'nomination-claim-form-d': '/claims/nomination-form-d',
-  'project-master': '/projects',
   'workflow-inbox': '/workflows',
   'project-master': '/projects',
   'acquisition': '/proposals',
@@ -157,17 +131,11 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const tRoles = useAppTranslation()
   const { resolvedTheme, setTheme } = useTheme()
 
-  const [mounted, setMounted] = React.useState(false)
-
   React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  React.useEffect(() => {
-    if (mounted && !isLoading && !user && pathname && pathname !== '/') {
+    if (!isLoading && !user && pathname !== '/') {
       router.replace('/')
     }
-  }, [mounted, user, isLoading, pathname, router])
+  }, [user, isLoading, pathname, router])
 
   // Auto-scroll the active menubar section into view on route change. Reads
   // the rendered data-section-active markers (DOM, not state) so it stays
@@ -205,8 +173,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const getActiveState = (key: string) => {
     const expectedPath = ROUTE_MAP[key] || `/${key}`
     if (expectedPath === '/') return pathname === '/'
-    if (key === 'form-i-wizard') return pathname === '/claims'
-    return pathname === expectedPath || pathname.startsWith(expectedPath + '/')
+    return pathname.startsWith(expectedPath)
   }
 
   const visibleNav = NAV_ITEMS.filter((item) => {

@@ -22,7 +22,6 @@ export interface WizardShellProps {
   stepStates?: StepState[]
   onSubmit?: () => void
   submitting?: boolean
-  isSubmitDisabled?: boolean
   submitLabel?: string
   nextLabel?: string
   backLabel?: string
@@ -41,7 +40,6 @@ export function WizardShell({
   stepStates,
   onSubmit,
   submitting,
-  isSubmitDisabled = false,
   submitLabel = 'Submit Claim',
   nextLabel = 'Next',
   backLabel = 'Back',
@@ -140,12 +138,7 @@ export function WizardShell({
             {safeCurrent + 1} / {steps.length}
           </div>
           {isLast ? (
-            <Button
-              type="button"
-              onClick={onSubmit}
-              disabled={submitting || isSubmitDisabled}
-              className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
-            >
+            <Button type="button" onClick={onSubmit} disabled={submitting} className="bg-brand hover:bg-brand/90">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {submitLabel}
             </Button>

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 
 export interface Column<T> {
   key: string
-  header: React.ReactNode | (() => React.ReactNode)
+  header: string
   render?: (row: T) => React.ReactNode
   sortable?: boolean
   className?: string
@@ -194,7 +194,7 @@ export function DataTable<T>({
                         c.align === 'right' && 'flex-row-reverse',
                       )}
                     >
-                      {typeof c.header === 'function' ? c.header() : c.header}
+                      {c.header}
                       {sort?.key === c.key ? (
                         <ChevronsUpDown className="h-3 w-3 text-warning" />
                       ) : (
@@ -202,7 +202,7 @@ export function DataTable<T>({
                       )}
                     </button>
                   ) : (
-                    typeof c.header === 'function' ? c.header() : c.header
+                    c.header
                   )}
                 </TableHead>
               ))}

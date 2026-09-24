@@ -19,8 +19,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     let user_id = 'anonymous';
     let user_name = 'Anonymous User';
     let userPermissions: string[] = [];
-    let userRoles: string[] = [];
-    let userTenantId: string | null = null;
+
+    if (token) {
+      // Validate token (mocked logic for Signed URLs)
+      const payload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
+      if (payload.exp < Date.now()) {
+        return new NextResponse('Token Expired', { status: 403 });
+      }
+      user_id = 'guest-via-token';
+      user_name = 'External Guest';
+    } else {
+      // Validate active session
+      const user = await getCurrentUser();
+      if (!user) return new NextResponse('Unauthorized', { status: 401 });
+      user_id = user.id;
+      user_name = user.name;
+      userPermissions = user.permissions || [];
     }
 
     // 2. Fetch File
@@ -39,14 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         userPermissions.includes('document.download_docx') ||
         userPermissions.includes('document.edit') ||
         userPermissions.includes('document.generate') ||
-        userPermissions.includes('claim.view') ||
-        userPermissions.includes('claim.create') ||
-        userPermissions.includes('*') ||
-        userTenantId === 'public' ||
-        userRoles.some((r: string) => {
-          const rl = r.toLowerCase();
-          return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('citizen');
-        });
+        isPrivileged({ permissions: userPermissions });
 
       if (!canDownloadDocx) {
         return new NextResponse('Forbidden: Requires permission (document.download_docx or document.edit) to download editable DOCX files.', { status: 403 });
@@ -59,8 +66,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         buffer = await PdfService.convertToPdf(buffer);
         mime_type = 'application/pdf';
         original_name = original_name.replace(/\.docx?$/i, '.pdf');
-      } catch (e: any) {
-        console.error('DOCX to PDF conversion error:', e);
+      } catch (e) {
+        console.error('DOCX to PDF conversion failed during preview:', e);
       }
     }
 

@@ -23,10 +23,10 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       db.plot_schedule.findMany({ include: { mouza: true, land_plot: true, plot_schedule_land_type: { include: { landtype: true } } } }),
       db.form_i_claim.findMany(),
       db.compensation_payroll.findMany({ include: { compensation_payroll_line: true } }), // removed invalid mst_project include
-      db.form_d_ledger_entry.findMany({ orderBy: { paid_at: 'desc' } }),
-      db.nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
-      db.employment_application.findMany(),
-      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }), // claims.grievance
+      db.form_d_ledger.findMany({ orderBy: { paid_at: 'desc' } }),
+      db.employment_nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
+      db.application.findMany(),
+      db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }),
       db.workflow_review_task.findMany({ orderBy: { entry_ts: 'desc' } }),
     ])
 

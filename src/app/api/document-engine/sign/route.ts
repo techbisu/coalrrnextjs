@@ -14,10 +14,6 @@ export async function POST(req: NextRequest) {
     'proposal.view',
     'acquisition.view',
     'project.view',
-    'claim.view',
-    'claim.create',
-    'dashboard.view',
-    '*',
   ])
   if ('error' in auth) {
     // auth.error is already a typed Response (401 no-session / 403 no-permission)
@@ -79,44 +75,20 @@ export async function POST(req: NextRequest) {
     const sortedRules = [...sigReq.allRules].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
     const existingSigs = Array.isArray(instance.signature_data_json) ? (instance.signature_data_json as any[]) : []
 
-    const targetRuleNorm = targetPerm.includes('.')
-      ? targetPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-      : targetPerm.replace(/[-_]/g, '').toLowerCase()
-
-    // 4. Validate that the requested signature is configured on the template
-    const isValidRule = sigReq.allRules.some(rule => {
-      const ruleNorm = rule.sig_permission.includes('.')
-        ? rule.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-        : rule.sig_permission.replace(/[-_]/g, '').toLowerCase()
-      return rule.sig_permission === targetPerm || ruleNorm === targetRuleNorm
-    })
-
-    if (!isValidRule) {
-      return badRequest(`Signature '${targetPerm}' is not configured for this document template`)
+    // 4. Validate that the requested signature is actually required for the current workflow state
+    const isRequiredForCurrentState = sigReq.currentStageRequiredRules.some(
+      rule => rule.sig_permission === targetPerm
+    )
+    if (!isRequiredForCurrentState && !sigReq.fullyCompleted) {
+      return badRequest(`Signature '${targetPerm}' is not required for the current workflow state`)
     }
 
     // 5. Sequential Step Validation — enforce display_order ordering
-    const targetRuleIndex = sortedRules.findIndex(r => {
-      const rNorm = r.sig_permission.includes('.')
-        ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-        : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
-      return r.sig_permission === targetPerm || rNorm === targetRuleNorm
-    })
-
+    const targetRuleIndex = sortedRules.findIndex(r => r.sig_permission === targetPerm)
     if (targetRuleIndex > 0) {
       for (let k = 0; k < targetRuleIndex; k++) {
         const prev = sortedRules[k]
-        const prevNorm = prev.sig_permission.includes('.')
-          ? prev.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : prev.sig_permission.replace(/[-_]/g, '').toLowerCase()
-        const isPrevSigned = existingSigs.some(s => {
-          const sPerm = s.sig_permission || s.role || ''
-          const sNorm = sPerm.includes('.')
-            ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-            : sPerm.replace(/[-_]/g, '').toLowerCase()
-          return sPerm === prev.sig_permission || sNorm === prevNorm
-        })
-        if (prev.is_required && !isPrevSigned) {
+        if (prev.is_required && !existingSigs.some(s => s.sig_permission === prev.sig_permission)) {
           return badRequest(`Sequential error: Step ${k + 1} (${prev.sig_permission}) must be signed before step ${targetRuleIndex + 1}`)
         }
       }
@@ -125,17 +97,10 @@ export async function POST(req: NextRequest) {
     const userName = auth.user.name || auth.user.email || 'Authorized Signee'
     const designation = auth.user.designation || (auth.user.roles?.[0] ? auth.user.roles[0].replace(/_/g, ' ') : 'Officer')
     const signedAtIso = new Date().toISOString()
-    const dateStr = new Date(signedAtIso).toLocaleDateString('en-IN')
-    const formattedSignatureText = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${userName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
+    const formattedSignatureText = `Digitally Signed By\n${userName}\n${designation}, ECL\n${signedAtIso}`
 
     const updatedSigs = [
-      ...existingSigs.filter((s: any) => {
-        const sPerm = s.sig_permission || s.role || ''
-        const sNorm = sPerm.includes('.')
-          ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : sPerm.replace(/[-_]/g, '').toLowerCase()
-        return sPerm !== targetPerm && sNorm !== targetRuleNorm
-      }),
+      ...existingSigs.filter((s: any) => s.sig_permission !== targetPerm),
       {
         role: targetPerm,
         sig_permission: targetPerm,

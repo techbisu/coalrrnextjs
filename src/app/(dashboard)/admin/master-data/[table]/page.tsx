@@ -19,7 +19,7 @@ export default async function MasterDataPage({ params }: { params: Promise<{ tab
   const config = MASTER_REGISTRY[tableName]
 
   if (!config) {
-    notFound()
+    throw new Error(`Table not found in registry. Requested: "${tableName}". Available keys: ${Object.keys(MASTER_REGISTRY).join(', ')}`)
   }
 
   const result = await getMasterDataUseCase.execute(config.modelName)
