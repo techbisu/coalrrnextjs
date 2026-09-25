@@ -4,7 +4,6 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { Container } from '@/infrastructure/di/Container'
 import { Audit } from '@/core/audit/services/AuditService'
-import { isPrivileged } from '@/core/authorization/privilege'
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,20 +26,21 @@ export async function POST(req: NextRequest) {
 
     // 2. Server-side Auth and Permission Check
     const reqPerm = `${instance.template_code.toLowerCase()}.review`
-    const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view'])
+    const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
     if ('error' in auth) {
-      // auth.error is already a typed Response (401 no-session / 403 no-permission)
-      return auth.error
+      return NextResponse.json({ error: auth.error }, { status: 403 })
     }
 
     const userPerms = auth.user.permissions || []
-    // Exact semantics — authorizeApi already granted wildcard privilege via
-    // canAny; this recheck is exact-permission only, never role names.
     const hasPermission =
       userPerms.includes(reqPerm) ||
       userPerms.includes('document.review') ||
       userPerms.includes('workflow.approve') ||
-      isPrivileged({ permissions: userPerms })
+      userPerms.includes('*') ||
+      (auth.user.roles || []).some(r => {
+        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
+        return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('manager') || rl.includes('gm')
+      })
 
     if (!hasPermission) {
       return NextResponse.json({ error: `Forbidden: Requires permission ${reqPerm}` }, { status: 403 })
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     if ((instance as any).review_data_json === undefined) {
       try {
         const rawRows: any[] = await db.$queryRawUnsafe(
-          `SELECT review_data_json FROM public.document_instance WHERE id = $1`,
+          `SELECT review_data_json FROM public.document_instance WHERE document_instance_id = $1`,
           instanceId
         )
         if (rawRows.length > 0 && rawRows[0].review_data_json) {

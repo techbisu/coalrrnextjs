@@ -33,6 +33,8 @@ export async function GET() {
           full_name: citizen.full_name,
           pan_number: citizen.pan_number,
           pan_last4: citizen.pan_last4,
+          pan_hash: citizen.pan_hash,
+          owner_id: citizen.owner_id,
           father_husband_name: citizen.father_husband_name,
           gender: citizen.gender,
           date_of_birth: citizen.date_of_birth,

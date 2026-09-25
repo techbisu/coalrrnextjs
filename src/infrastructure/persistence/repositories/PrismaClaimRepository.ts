@@ -1,7 +1,8 @@
 import { UserScopeService } from "@/core/authorization/services/UserScopeService";
 import { db } from "@/lib/db";
 import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRepository";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
 
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
@@ -14,7 +15,45 @@ export class PrismaClaimRepository implements IClaimRepository {
     });
 
     const owners = await db.land_owner.findMany();
-    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]));
+    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash?.trim(), o]));
+
+    const accounts = await db.account.findMany({
+      select: {
+        id: true,
+        owner_id: true,
+        pan_hash: true,
+        full_name: true,
+        pan_number_enc: true,
+        date_of_birth: true,
+        father_husband_name: true,
+        gender: true,
+        mobile_number_enc: true,
+      },
+    });
+
+    const accountById = new Map<string, any>();
+    const accountByOwnerId = new Map<string, any>();
+    const accountByPanHash = new Map<string, any>();
+    const accountByLegacyHash = new Map<string, any>();
+    const decryptedPanMap = new Map<string, string>();
+
+    for (const a of accounts) {
+      if (a.id) accountById.set(a.id.toLowerCase().trim(), a);
+      if (a.owner_id) accountByOwnerId.set(a.owner_id.toLowerCase().trim(), a);
+      if (a.pan_hash) accountByPanHash.set(a.pan_hash.toLowerCase().trim(), a);
+
+      if (a.pan_number_enc) {
+        try {
+          const plainPan = IdentityCryptoService.decrypt(a.pan_number_enc);
+          if (plainPan) {
+            const cleanPan = plainPan.trim().toUpperCase();
+            decryptedPanMap.set(a.id, cleanPan);
+            const legHash = createHash("sha256").update(`PAN:${cleanPan}`).digest("hex").slice(0, 16).toLowerCase();
+            accountByLegacyHash.set(legHash, a);
+          }
+        } catch {}
+      }
+    }
 
     const attachments = await db.file_attachment.findMany({
       where: { entity_type: "form_i_claim" },
@@ -32,20 +71,45 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     return claims.map((c) => {
-      const owner: any = ownerMap.get(c.citizen_id_hash);
+      const owner: any = ownerMap.get(c.citizen_id_hash?.trim());
+      let acc: any = null;
+      if (c.citizen_id) acc = accountById.get(String(c.citizen_id).toLowerCase().trim());
+      if (!acc && c.owner_id) acc = accountByOwnerId.get(String(c.owner_id).toLowerCase().trim());
+      if (!acc && c.citizen_id_hash) {
+        const h = String(c.citizen_id_hash).toLowerCase().trim();
+        acc = accountByPanHash.get(h) || accountByLegacyHash.get(h);
+      }
+      if (!acc && (c as any).meta) {
+        try {
+          const metaObj = typeof (c as any).meta === "string" ? JSON.parse((c as any).meta) : (c as any).meta;
+          if (metaObj?.pan_hash) acc = accountByPanHash.get(String(metaObj.pan_hash).toLowerCase().trim());
+          if (!acc && metaObj?.legacy_pan_hash) acc = accountByLegacyHash.get(String(metaObj.legacy_pan_hash).toLowerCase().trim());
+          if (!acc && metaObj?.pan) {
+            const stdH = IdentityCryptoService.hashPAN(metaObj.pan)?.toLowerCase();
+            if (stdH) acc = accountByPanHash.get(stdH);
+          }
+        } catch {}
+      }
+
+      const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || null;
+
       return {
         ...c,
-        claimant_name: owner?.full_name || (c as any).claimant_name || null,
-        father_husband_name: (owner as any)?.father_husband_name || (c as any).father_husband_name || null,
+        citizen_id: c.citizen_id || acc?.id || null,
+        owner_id: c.owner_id || acc?.owner_id || null,
+        pan_number: plainPan,
+        claimant_name: acc?.full_name || owner?.full_name || (c as any).claimant_name || null,
+        father_husband_name: acc?.father_husband_name || (owner as any)?.father_husband_name || (c as any).father_husband_name || null,
+        gender: acc?.gender || (owner as any)?.gender || (c as any).gender || null,
+        date_of_birth: acc?.date_of_birth || (owner as any)?.date_of_birth || (c as any).date_of_birth || null,
+        photo_doc_id: c.photo_doc_id || null,
         present_address: (owner as any)?.present_address || (c as any).present_address || null,
         permanent_address: (owner as any)?.permanent_address || (c as any).permanent_address || null,
         occupation: (owner as any)?.occupation || (c as any).occupation || null,
-        gender: (owner as any)?.gender || (c as any).gender || null,
         nationality: (owner as any)?.nationality || (c as any).nationality || 'Indian',
         religion: (owner as any)?.religion || (c as any).religion || null,
         caste_category: (owner as any)?.caste_category || (c as any).caste_category || null,
-        primary_mobile_no: (owner as any)?.primary_mobile_no || (c as any).primary_mobile_no || null,
-        date_of_birth: (owner as any)?.date_of_birth || (c as any).date_of_birth || null,
+        primary_mobile_no: (acc?.mobile_number_enc ? IdentityCryptoService.decrypt(acc.mobile_number_enc) : null) || (owner as any)?.primary_mobile_no || (c as any).primary_mobile_no || null,
         bank_name: (owner as any)?.bank_name || (c as any).bank_name || null,
         bank_branch: (owner as any)?.bank_branch || (c as any).bank_branch || null,
         bank_account_number: (owner as any)?.bank_account_number || (c as any).bank_account_number || null,
@@ -73,6 +137,30 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
     if (!claim) return null;
+
+    let citizenAcc: any = null;
+    if (claim.citizen_id) {
+      citizenAcc = await db.account.findUnique({ where: { id: claim.citizen_id } }).catch(() => null);
+    }
+    if (!citizenAcc && claim.citizen_id_hash) {
+      citizenAcc = await db.account.findUnique({ where: { pan_hash: claim.citizen_id_hash } }).catch(() => null);
+    }
+    if (!citizenAcc && (claim as any).meta) {
+      try {
+        const metaObj = typeof (claim as any).meta === "string" ? JSON.parse((claim as any).meta) : (claim as any).meta;
+        if (metaObj?.pan_hash) {
+          citizenAcc = await db.account.findUnique({ where: { pan_hash: metaObj.pan_hash } }).catch(() => null);
+        }
+      } catch {}
+    }
+
+    let plainPan = "";
+    if (citizenAcc?.pan_number_enc) {
+      try {
+        plainPan = IdentityCryptoService.decrypt(citizenAcc.pan_number_enc) || "";
+      } catch {}
+    }
+
     const land_owner = claim.citizen_id_hash
       ? await db.land_owner.findUnique({
           where: { pan_hash: claim.citizen_id_hash },
@@ -93,27 +181,30 @@ export class PrismaClaimRepository implements IClaimRepository {
     return {
       ...claim,
       land_owner,
-      claimant_name: land_owner?.full_name || (claim as any).claimant_name || null,
-      father_husband_name: (land_owner as any)?.father_husband_name || (claim as any).father_husband_name || null,
+      citizen_account: citizenAcc,
+      pan_number: plainPan || null,
+      claimant_name: citizenAcc?.full_name || land_owner?.full_name || (claim as any).claimant_name || null,
+      father_husband_name: citizenAcc?.father_husband_name || (land_owner as any)?.father_husband_name || (claim as any).father_husband_name || null,
       present_address: (land_owner as any)?.present_address || (claim as any).present_address || null,
       permanent_address: (land_owner as any)?.permanent_address || (claim as any).permanent_address || null,
       occupation: (land_owner as any)?.occupation || (claim as any).occupation || null,
-      gender: (land_owner as any)?.gender || (claim as any).gender || null,
+      gender: citizenAcc?.gender || (land_owner as any)?.gender || (claim as any).gender || null,
       nationality: (land_owner as any)?.nationality || (claim as any).nationality || 'Indian',
       religion: (land_owner as any)?.religion || (claim as any).religion || null,
       caste_category: (land_owner as any)?.caste_category || (claim as any).caste_category || null,
-      primary_mobile_no: (land_owner as any)?.primary_mobile_no || (claim as any).primary_mobile_no || null,
+      primary_mobile_no: (citizenAcc?.mobile_number_enc ? IdentityCryptoService.decrypt(citizenAcc.mobile_number_enc) : null) || (land_owner as any)?.primary_mobile_no || (claim as any).primary_mobile_no || null,
       bank_name: (land_owner as any)?.bank_name || (claim as any).bank_name || null,
       bank_branch: (land_owner as any)?.bank_branch || (claim as any).bank_branch || null,
       bank_account_number: (land_owner as any)?.bank_account_number || (claim as any).bank_account_number || null,
       bank_ifsc: (land_owner as any)?.bank_ifsc || (claim as any).bank_ifsc || null,
-      date_of_birth: (land_owner as any)?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
+      date_of_birth: citizenAcc?.date_of_birth || (land_owner as any)?.date_of_birth || metaDecl?.date_of_birth || (claim as any).date_of_birth || null,
       village_lgd: (land_owner as any)?.village_lgd ? String((land_owner as any).village_lgd) : (metaDecl?.village_lgd ? String(metaDecl.village_lgd) : null),
       state_lgd: (land_owner as any)?.state_lgd ? String((land_owner as any).state_lgd) : (metaDecl?.state_lgd ? String(metaDecl.state_lgd) : null),
       district_lgd: (land_owner as any)?.district_lgd ? String((land_owner as any).district_lgd) : (metaDecl?.district_lgd ? String(metaDecl.district_lgd) : null),
       block_lgd: (land_owner as any)?.block_lgd ? String((land_owner as any).block_lgd) : (metaDecl?.block_lgd ? String(metaDecl.block_lgd) : null),
       mouza_lgd: metaDecl?.mouza_lgd ? String(metaDecl.mouza_lgd) : null,
       pincode: (land_owner as any)?.pincode || metaDecl?.pincode || null,
+      photo_doc_id: claim.photo_doc_id || null,
       signed_form_i_doc_id:
         signedAtt?.file_id || (claim as any).signed_form_i_doc_id || null,
       dispute_doc_id: disputeAtt?.file_id || q12?.doc_id || null,
@@ -127,7 +218,10 @@ export class PrismaClaimRepository implements IClaimRepository {
   ): Promise<any | null> {
     return db.form_i_claim.findFirst({
       where: {
-        citizen_id_hash,
+        OR: [
+          { citizen_id_hash },
+          { meta: { contains: citizen_id_hash } },
+        ],
         form_i_claim_plot: {
           some: {
             OR: [{ plot_schedule_id: plot_id }, { plot_no: plot_id }],
@@ -169,8 +263,28 @@ export class PrismaClaimRepository implements IClaimRepository {
       bank_ifsc,
       ...claimData
     } = data;
+    const resolvedEpicEnc = epic_no_enc || (data.epicNo ? IdentityCryptoService.encrypt(data.epicNo) : (data.epic_no ? IdentityCryptoService.encrypt(data.epic_no) : null));
     const payload = {
       ...claimData,
+      claimant_name: claimant_name || claimData.claimant_name || null,
+      father_husband_name: father_husband_name || claimData.father_husband_name || null,
+      present_address: present_address || claimData.present_address || null,
+      permanent_address: permanent_address || claimData.permanent_address || null,
+      bank_name: bank_name || claimData.bank_name || null,
+      bank_branch: bank_branch || claimData.bank_branch || null,
+      bank_account_number: bank_account_number || claimData.bank_account_number || null,
+      bank_ifsc: bank_ifsc || claimData.bank_ifsc || null,
+      pincode: pincode || claimData.pincode || null,
+      state_lgd: state_lgd || claimData.state_lgd || null,
+      district_lgd: district_lgd || claimData.district_lgd || null,
+      block_lgd: block_lgd || claimData.block_lgd || null,
+      village_lgd: village_lgd || claimData.village_lgd || null,
+      occupation: occupation || claimData.occupation || null,
+      gender: gender || claimData.gender || null,
+      religion: religion || claimData.religion || null,
+      citizen_id: data.citizen_id || claimData.citizen_id || null,
+      owner_id: data.owner_id || claimData.owner_id || null,
+      epic_no_enc: resolvedEpicEnc || claimData.epic_no_enc || null,
       id: (claimData.id && String(claimData.id).trim()) || randomUUID(),
       ...(plots && Array.isArray(plots) && plots.length > 0
         ? {
@@ -397,6 +511,33 @@ export class PrismaClaimRepository implements IClaimRepository {
       updt_by: "system",
       updt_ts: new Date(),
     };
+
+    if (claimant_name !== undefined) updatePayload.claimant_name = claimant_name;
+    if (father_husband_name !== undefined) updatePayload.father_husband_name = father_husband_name;
+    if (present_address !== undefined) updatePayload.present_address = present_address;
+    if (permanent_address !== undefined) updatePayload.permanent_address = permanent_address;
+    if (occupation !== undefined) updatePayload.occupation = occupation;
+    if (gender !== undefined) updatePayload.gender = gender;
+    if (nationality !== undefined) updatePayload.nationality = nationality;
+    if (religion !== undefined) updatePayload.religion = religion;
+    if (caste_category !== undefined) updatePayload.caste_category = caste_category;
+    if (bank_name !== undefined) updatePayload.bank_name = bank_name;
+    if (epic_no_enc !== undefined) {
+      updatePayload.epic_no_enc = epic_no_enc;
+    } else if (data.epicNo) {
+      updatePayload.epic_no_enc = IdentityCryptoService.encrypt(data.epicNo);
+    } else if (data.epic_no) {
+      updatePayload.epic_no_enc = IdentityCryptoService.encrypt(data.epic_no);
+    }
+    if (bank_branch !== undefined) updatePayload.bank_branch = bank_branch;
+    if (bank_account_number !== undefined) updatePayload.bank_account_number = bank_account_number;
+    if (bank_ifsc !== undefined) updatePayload.bank_ifsc = bank_ifsc;
+    if (pincode !== undefined) updatePayload.pincode = pincode;
+    if (state_lgd !== undefined) updatePayload.state_lgd = state_lgd;
+    if (district_lgd !== undefined) updatePayload.district_lgd = district_lgd;
+    if (block_lgd !== undefined) updatePayload.block_lgd = block_lgd;
+    if (village_lgd !== undefined) updatePayload.village_lgd = village_lgd;
+    if (data.photo_doc_id !== undefined) updatePayload.photo_doc_id = data.photo_doc_id;
 
     if (data.signed_form_i_doc_id && !data.state) {
       updatePayload.state = "UnitSubmitted";

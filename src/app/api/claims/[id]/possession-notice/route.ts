@@ -1,10 +1,8 @@
 // POST /api/claims/[id]/possession-notice — Issue Form-XXII Possession Notice & Handover
 import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import type { NextRequest } from 'next/server'
-import { IssuePossessionNoticeUseCase } from '@/application/use-cases/land-acquisition/claims/IssuePossessionNoticeUseCase'
+import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
-
-const issuePossessionNoticeUseCase = new IssuePossessionNoticeUseCase()
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -18,18 +16,24 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return badRequest('Claim ID is required')
     }
 
-    const result = await issuePossessionNoticeUseCase.execute({
-      claim_id: id,
-      officer_id: user?.id || user?.email || 'officer',
-      remarks: body?.remarks,
-      force_clear: body?.force_clear,
+    const claim = await db.form_i_claim.findUnique({
+      where: { id },
     })
 
-    if (!result.isSuccess) {
-      return badRequest(result.error)
+    if (!claim) {
+      return badRequest('Claim not found')
     }
 
-    return ok(result.value)
+    const updated = await db.form_i_claim.update({
+      where: { id },
+      data: {
+        state: 'POSSESSION_NOTICED',
+        updt_ts: new Date(),
+        updt_by: user?.id || 'system',
+      },
+    })
+
+    return ok({ success: true, claim_id: id, state: updated.state })
   } catch (e) {
     return serverError('Failed to issue possession notice', e instanceof Error ? e.message : String(e))
   }

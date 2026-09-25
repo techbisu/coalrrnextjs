@@ -130,23 +130,49 @@ export function ClaimReviewCertifyView({
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-          <div>
-            <span className="text-muted-foreground block text-[11px]">Full Name</span>
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
-              {claim.claimant_name || "N/A"}
-            </span>
+        <div className="flex flex-col sm:flex-row gap-4">
+          {/* Passport Photo Frame */}
+          <div className="shrink-0 flex sm:flex-col items-center justify-center p-2 rounded-lg border bg-muted/20 w-full sm:w-28 text-center space-y-1">
+            {claim.photo_doc_id ? (
+              <img
+                src={`/api/files/${claim.photo_doc_id}/download`}
+                alt="Land Loser Passport Photo"
+                className="h-28 w-24 object-cover rounded-md border border-slate-300 dark:border-slate-700 shadow-2xs"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <div className="h-28 w-24 rounded-md border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900/50 text-slate-400">
+                <span className="text-[10px] font-semibold text-center px-1">No Photo</span>
+              </div>
+            )}
+            <span className="text-[9px] text-muted-foreground font-medium block">Passport Photo</span>
           </div>
-          <div>
-            <span className="text-muted-foreground block text-[11px]">Father / Husband Name</span>
-            <span className="font-medium text-slate-800 dark:text-slate-200">
-              {claim.father_husband_name || "N/A"}
-            </span>
-          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs flex-1">
+            <div>
+              <span className="text-muted-foreground block text-[11px]">Full Name</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                {claim.claimant_name || "N/A"}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground block text-[11px]">Father / Husband Name</span>
+              <span className="font-medium text-slate-800 dark:text-slate-200">
+                {claim.father_husband_name || "N/A"}
+              </span>
+            </div>
           <div>
             <span className="text-muted-foreground block text-[11px]">PAN</span>
             <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300">
               {claim.pan_number || "N/A"}
+            </span>
+          </div>
+          <div>
+            <span className="text-muted-foreground block text-[11px]">Date of Birth (DOB)</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
+              {claim.date_of_birth || "N/A"}
             </span>
           </div>
           <div>
@@ -162,7 +188,7 @@ export function ClaimReviewCertifyView({
           <div>
             <span className="text-muted-foreground block text-[11px]">Gender / Caste Category</span>
             <span className="font-medium">
-              {claim.gender || "Male"} ({claim.caste_category || "General"})
+              {(claim.gender === "M" ? "Male" : claim.gender === "F" ? "Female" : claim.gender) || "Male"} ({claim.caste_category || "General"})
             </span>
           </div>
           <div>
@@ -187,6 +213,7 @@ export function ClaimReviewCertifyView({
           </div>
         </div>
       </div>
+    </div>
 
       {/* 2. Land Acquisition Plot Schedule Table */}
       <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs">

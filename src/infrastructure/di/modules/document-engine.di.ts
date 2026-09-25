@@ -33,8 +33,14 @@ export const generateDocumentUseCase = globalForDocEngineDI.generateDocumentUseC
   resolverRegistry
 )
 
-if (process.env.NODE_ENV !== 'production') {
+// In development, clear singletons on reload so resolver and generator updates are picked up immediately
+if (process.env.NODE_ENV === 'development') {
+  globalForDocEngineDI.startDocumentWorkspaceUseCase = undefined
+  globalForDocEngineDI.saveDocumentFormUseCase = undefined
+  globalForDocEngineDI.generateDocumentUseCase = undefined
+} else if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.startDocumentWorkspaceUseCase = startDocumentWorkspaceUseCase
   globalForDocEngineDI.saveDocumentFormUseCase = saveDocumentFormUseCase
   globalForDocEngineDI.generateDocumentUseCase = generateDocumentUseCase
 }
+

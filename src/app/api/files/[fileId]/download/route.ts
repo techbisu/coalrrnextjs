@@ -62,14 +62,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       }
     }
 
-    // 2.5 Convert DOCX to PDF if requested as preview or forced PDF
-    if ((isPreview || forcePdf) && isDocx) {
+    // 2.5 Convert DOCX to PDF ONLY when explicitly requested as forced PDF (e.g. Download PDF button)
+    if (forcePdf && isDocx) {
       try {
         buffer = await PdfService.convertToPdf(buffer);
         mime_type = 'application/pdf';
         original_name = original_name.replace(/\.docx?$/i, '.pdf');
       } catch (e) {
-        console.error('DOCX to PDF conversion failed during preview:', e);
+        console.error('DOCX to PDF conversion failed during download:', e);
       }
     }
 

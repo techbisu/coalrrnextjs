@@ -22,7 +22,7 @@ const globalForLandDI = globalThis as unknown as {
 export const claimRepository = new PrismaClaimRepository()
 export const plotRepository = new PrismaPlotRepository()
 
-export const getClaimsUseCase = globalForLandDI.getClaimsUseCase ?? new GetClaimsUseCase(claimRepository)
+export const getClaimsUseCase = new GetClaimsUseCase(claimRepository)
 export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
 export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
 export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
@@ -36,7 +36,6 @@ if (!globalForLandDI.plotPrerequisiteRegistered) {
 }
 
 if (process.env.NODE_ENV !== 'production') {
-  globalForLandDI.getClaimsUseCase = getClaimsUseCase
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
   globalForLandDI.getPlotsUseCase = getPlotsUseCase

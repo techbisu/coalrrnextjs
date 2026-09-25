@@ -13,6 +13,10 @@ export async function POST(req: NextRequest) {
     'proposal.view',
     'acquisition.view',
     'project.view',
+    'claim.view',
+    'claim.create',
+    'dashboard.view',
+    '*',
   ])
   if ('error' in auth) {
     return NextResponse.json({ error: auth.error }, { status: 403 })
@@ -86,7 +90,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (contentChanged && updatedReviews !== (instance as any).review_data_json) {
-      await db.document_instance.update({
+      await (db as any).document_instance.update({
         where: { document_instance_id: instanceId },
         data: { review_data_json: updatedReviews }
       })

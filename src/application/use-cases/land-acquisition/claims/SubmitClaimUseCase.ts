@@ -11,6 +11,12 @@ export interface SubmitClaimDTO {
   // Auth & Identity
   authType?: 'pan' | 'aadhaar' | 'epic'
   panNumber?: string
+  pan_number?: string
+  identifier?: string
+  citizen_id_hash?: string
+  pan_hash?: string
+  citizen_id?: string
+  owner_id?: string
   aadhaarNumber?: string
   epicNo?: string
   entry_by?: string
@@ -88,12 +94,17 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return Fail(issueMsg)
       }
 
-      const pan_no = req.panNumber?.trim().toUpperCase()
-      if (!pan_no) {
+      const pan_no = (req.panNumber || req.pan_number || req.identifier || '')?.trim().toUpperCase()
+      if (!pan_no && !req.citizen_id_hash && !req.pan_hash) {
         return Fail('PAN Number is mandatory for claim verification')
       }
 
-      const citizen_id_hash = createHash('sha256').update(`PAN:${pan_no}`).digest('hex').slice(0, 16)
+      const legacyHash = pan_no ? createHash('sha256').update(`PAN:${pan_no}`).digest('hex').slice(0, 16) : null
+      const stdPanHash = pan_no ? IdentityCryptoService.hashPAN(pan_no) : (req.pan_hash || null)
+      const citizen_id_hash = stdPanHash || legacyHash || req.citizen_id_hash
+      if (!citizen_id_hash) {
+        return Fail('Unable to resolve citizen identity hash')
+      }
       const epic_no = req.epicNo?.trim().toUpperCase() || null
 
       // Prepare plot_entries list: either passed directly as array in req.plot_entries, or constructed from top-level fields
@@ -220,10 +231,54 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         },
       ]
 
+      let resolvedCitizenId = req.citizen_id || null
+      let resolvedOwnerId = req.owner_id || null
+      if (!resolvedCitizenId && (stdPanHash || req.user_id)) {
+        try {
+          const acc = await db.account.findFirst({
+            where: {
+              OR: [
+                ...(stdPanHash ? [{ pan_hash: stdPanHash }] : []),
+                ...(req.user_id ? [{ id: req.user_id }] : []),
+              ],
+            },
+          })
+          if (acc) {
+            resolvedCitizenId = acc.id
+            if (acc.owner_id && !resolvedOwnerId) resolvedOwnerId = acc.owner_id
+          }
+        } catch {}
+      }
+
       const claim = await this.claimRepository.create({
         id: randomUUID(),
         claim_code,
         citizen_id_hash,
+        meta: JSON.stringify({
+          pan_hash: stdPanHash,
+          legacy_pan_hash: legacyHash,
+          pan: pan_no,
+        }),
+        citizen_id: resolvedCitizenId,
+        owner_id: resolvedOwnerId,
+        claimant_name: parseResult.data.claimant_name || req.claimant_name || req.user_name || null,
+        father_husband_name: parseResult.data.father_husband_name || req.father_husband_name || null,
+        present_address: parseResult.data.present_address || req.present_address || null,
+        permanent_address: parseResult.data.permanent_address || req.permanent_address || null,
+        bank_name: parseResult.data.bank_name || req.bank_name || null,
+        bank_branch: parseResult.data.bank_branch || req.bank_branch || null,
+        bank_account_number: parseResult.data.bank_account_number || req.bank_account_number || null,
+        bank_ifsc: parseResult.data.bank_ifsc || req.bank_ifsc || null,
+        state_lgd: parseResult.data.state_lgd || req.state_lgd || null,
+        district_lgd: parseResult.data.district_lgd || req.district_lgd || null,
+        block_lgd: parseResult.data.block_lgd || req.block_lgd || null,
+        village_lgd: parseResult.data.village_lgd || req.village_lgd || null,
+        pincode: parseResult.data.pincode || req.pincode || null,
+        occupation: parseResult.data.occupation || req.occupation || null,
+        gender: parseResult.data.gender || req.gender || null,
+        religion: parseResult.data.religion || req.religion || null,
+        caste_category: parseResult.data.caste_category || req.caste_category || null,
+        epic_no_enc,
         entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
         photo_doc_id: parseResult.data.photo_doc_id,
         passbook_doc_id: parseResult.data.passbook_doc_id,

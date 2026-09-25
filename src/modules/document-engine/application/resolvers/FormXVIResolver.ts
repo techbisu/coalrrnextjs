@@ -254,96 +254,29 @@ export class FormXVIResolver implements IDocumentResolver {
     const valD = sanitizePoint(certification.not_government_or_vested_land);
     const valE = sanitizePoint(certification.not_under_master_plan_rehabilitation);
 
-    // 5. Construct Result Payload (Template placeholders + Canonical JSON structure)
-    const fields: Record<string, any> = {
-      // Template docxtemplater tags
-      AreaName: areaName || 'N/A',
-      MineName: mineName || 'N/A',
-      ProjectName: projectName,
-      ProjectWorkingPanel: projectWorkingPanel,
-      ProposalNo: proposalNo,
-      QuantumOfLand: proposalArea.toFixed(4),
-      ApprovalNo: approvalNo,
-      TenancyLandArea: tenancyLand.toFixed(4),
-      GovernmentLandArea: govtLand.toFixed(4),
-      PattaLandArea: pattaLand.toFixed(4),
-
-      // Five-Point Certification Placeholders (All key variations guaranteed to output Yes/No)
-      valA,
-      valB,
-      valC,
-      valD,
-      valE,
-
-      EclNotPreviouslyAcquired: valA,
-      NotAcquiredByErstwhileManagement: valB,
-      NotAffectedBeforeNationalization: valC,
-      NotGovernmentOrVestedLand: valD,
-      NotUnderMasterPlanRehabilitation: valE,
-
-      CertPointA: valA,
-      CertPointB: valB,
-      CertPointC: valC,
-      CertPointD: valD,
-      CertPointE: valE,
-
-      PointA: valA,
-      PointB: valB,
-      PointC: valC,
-      PointD: valD,
-      PointE: valE,
-
-      CertA: valA,
-      CertB: valB,
-      CertC: valC,
-      CertD: valD,
-      CertE: valE,
-
-      Cert1: valA,
-      Cert2: valB,
-      Cert3: valC,
-      Cert4: valD,
-      Cert5: valE,
-
-      ecl_not_previously_acquired: valA,
-      not_acquired_by_erstwhile_management: valB,
-      not_affected_before_nationalization: valC,
-      not_government_or_vested_land: valD,
-      not_under_master_plan_rehabilitation: valE,
-
-      GovtAcquisitionStatusText: govtAcquisitionStatusText,
-
-      // Signatories placeholders (Populated during signature execution in GenerateDocumentUseCase)
-      SurveyorSignature: '',
-      ManagerSignature: '',
-      ProjectOfficerSignature: '',
-
-      // Standard logical contract fields
-      area_name: areaName || 'N/A',
-      mine_name: mineName || 'N/A',
-      project_name_or_working_panel: projectWorkingPanel,
-      proposal_no: proposalNo,
-      quantum_of_land: proposalArea.toFixed(4),
-      approval_no: approvalNo,
-
-      tenancy_land_acres: tenancyLand.toFixed(4),
-      government_land_acres: govtLand.toFixed(4),
-      patta_government_land_acres: pattaLand.toFixed(4),
-
-      certification,
-      competent_authority_approval: competentAuthorityApproval,
-      government_land_acquisition_status: govtLandAcquisitionStatus,
-      govt_acquisition_status_text: govtAcquisitionStatusText,
-
-      signatories: [
-        { slot: 1, role: 'form_xvi.sign.surveyor', label: 'Surveyor', placeholder: 'SurveyorSignature' },
-        { slot: 2, role: 'form_xvi.sign.manager', label: 'Manager', placeholder: 'ManagerSignature' },
-        { slot: 3, role: 'form_xvi.sign.agent', label: 'Agent / Project Officer', placeholder: 'ProjectOfficerSignature' },
-      ],
-    }
-
+    // 5. Construct Result Payload (Exact placeholders matching Form-XVI-Template.docx)
     return {
-      fields,
+      fields: {
+        AreaName: areaName || 'N/A',
+        MineName: mineName || 'N/A',
+        ProjectWorkingPanel: projectWorkingPanel,
+        ProposalNo: proposalNo,
+        QuantumOfLand: proposalArea.toFixed(4),
+        ApprovalNo: approvalNo,
+        TenancyLandArea: tenancyLand.toFixed(4),
+        GovernmentLandArea: govtLand.toFixed(4),
+        PattaLandArea: pattaLand.toFixed(4),
+
+        EclNotPreviouslyAcquired: valA,
+        NotAcquiredByErstwhileManagement: valB,
+        NotAffectedBeforeNationalization: valC,
+        NotGovernmentOrVestedLand: valD,
+        NotUnderMasterPlanRehabilitation: valE,
+
+        SurveyorSignature: '',
+        ManagerSignature: '',
+        ProjectOfficerSignature: '',
+      },
       tables: {},
     }
   }

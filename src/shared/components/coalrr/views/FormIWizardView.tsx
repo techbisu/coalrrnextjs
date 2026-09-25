@@ -220,17 +220,36 @@ export function FormIWizardView() {
       if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
         const uId = (user.id || "").toLowerCase().trim();
         const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
+        const uPanNo = ((user as any).pan_number || "").toUpperCase().trim();
         const uOwnerId = ((user as any).owner_id || "").toLowerCase().trim();
 
         const cCitizenId = (c.citizen_id || "").toLowerCase().trim();
         const cEntryBy = (c.entry_by || "").toLowerCase().trim();
         const cOwnerId = (c.owner_id || "").toLowerCase().trim();
         const cPanHash = (c.citizen_id_hash || "").toLowerCase().trim();
+        const cMetaStr = typeof c.meta === "string" ? c.meta.toLowerCase() : JSON.stringify(c.meta || {}).toLowerCase();
 
-        const matchesCitizenId = uId && cCitizenId && cCitizenId === uId;
-        const matchesEntryBy = uId && cEntryBy && cEntryBy === uId;
-        const matchesOwnerId = uOwnerId && cOwnerId && cOwnerId === uOwnerId;
-        const matchesPanHash = uPanHash && cPanHash && cPanHash === uPanHash;
+        const matchesCitizenId = Boolean(uId && cCitizenId && cCitizenId === uId);
+        const matchesEntryBy = Boolean(uId && cEntryBy && cEntryBy === uId);
+        const matchesOwnerId = Boolean(uOwnerId && cOwnerId && cOwnerId === uOwnerId);
+
+        let matchesPanHash = false;
+        if (uPanHash) {
+          if (cPanHash && (cPanHash === uPanHash || uPanHash.includes(cPanHash) || cPanHash.includes(uPanHash))) {
+            matchesPanHash = true;
+          }
+          if (cMetaStr && cMetaStr.includes(uPanHash)) {
+            matchesPanHash = true;
+          }
+        }
+        if (uPanNo) {
+          if (cMetaStr && cMetaStr.includes(uPanNo.toLowerCase())) {
+            matchesPanHash = true;
+          }
+          if (c.pan_number && c.pan_number.toUpperCase().trim() === uPanNo) {
+            matchesPanHash = true;
+          }
+        }
 
         if (!matchesCitizenId && !matchesEntryBy && !matchesOwnerId && !matchesPanHash) {
           return false;
@@ -295,7 +314,7 @@ export function FormIWizardView() {
 
       return true;
     });
-  }, [claims, searchQuery, statusFilter, projectFilter, projects]);
+  }, [claims, searchQuery, statusFilter, projectFilter, projects, isCitizen, user]);
 
   // Handler for Batch Form 2 Generation (Generates 1 Single Combined Form 2 for all selected claims together!)
   const handleGenerateForm2Batch = async () => {
@@ -761,22 +780,57 @@ export function FormIWizardView() {
                         header: t("registry.col_land_loser", "Land Loser"),
                         sortable: true,
                         render: (r) => (
-                          <div>
-                            <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">{r.claimant_name}</div>
-                            {r.pan_number ? (
-                              <div className="text-[10px] text-muted-foreground font-mono">
-                                PAN: {r.pan_number}
+                          <div className="flex items-center gap-2.5">
+                            {r.photo_doc_id ? (
+                              <img
+                                src={`/api/files/${r.photo_doc_id}/download`}
+                                alt={r.claimant_name || "Applicant"}
+                                className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+                                {(r.claimant_name?.[0] || "U").toUpperCase()}
                               </div>
-                            ) : r.pan_number_masked ? (
-                              <div className="text-[10px] text-muted-foreground font-mono">
-                                PAN: {r.pan_number_masked}
+                            )}
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
+                                <span>{r.claimant_name}</span>
+                                {r.gender && (
+                                  <span className="text-[10px] text-muted-foreground font-normal">
+                                    ({r.gender === "M" ? "Male" : r.gender === "F" ? "Female" : r.gender})
+                                  </span>
+                                )}
                               </div>
-                            ) : null}
-                            {r.epic_no ? (
-                              <div className="text-[10px] text-muted-foreground font-mono">
-                                EPIC: {r.epic_no}
+                              {r.father_husband_name && (
+                                <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                                  <span className="text-muted-foreground font-medium">S/o, D/o, W/o:</span> {r.father_husband_name}
+                                </div>
+                              )}
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {r.pan_number ? (
+                                  <span className="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1 py-0.2 rounded border border-emerald-200 dark:border-emerald-900">
+                                    PAN: {r.pan_number}
+                                  </span>
+                                ) : r.pan_number_masked ? (
+                                  <span className="text-[10px] font-mono text-muted-foreground">
+                                    PAN: {r.pan_number_masked}
+                                  </span>
+                                ) : null}
+                                {r.date_of_birth && (
+                                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                                    DOB: {r.date_of_birth}
+                                  </span>
+                                )}
                               </div>
-                            ) : null}
+                              {r.epic_no ? (
+                                <div className="text-[10px] text-muted-foreground font-mono">
+                                  EPIC: {r.epic_no}
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
                         ),
                       },

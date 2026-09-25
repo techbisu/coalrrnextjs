@@ -108,7 +108,7 @@ export async function GET() {
 
       result.push({
         batchId: inst.application_id,
-        instanceId: inst.document_instance_id,
+        instanceId: (inst as any).document_instance_id || (inst as any).id,
         status: inst.status || "DRAFT",
         claimIds: ids,
         claimCodes: claimCodes.length > 0 ? claimCodes : ids,

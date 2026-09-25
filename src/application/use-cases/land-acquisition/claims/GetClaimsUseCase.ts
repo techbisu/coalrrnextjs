@@ -5,6 +5,9 @@ import { dec, iso } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { createHash } from 'crypto'
+import fs from 'fs'
+import path from 'path'
 
 export class GetClaimsUseCase implements IUseCase<void, any[]> {
   constructor(private claimRepository: IClaimRepository) {}
@@ -13,7 +16,46 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
     try {
       const claims = await this.claimRepository.findAll()
       const owners = await db.land_owner.findMany()
-      const landOwnerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
+      const landOwnerMap = new Map(owners.map((o: any) => [o.pan_hash?.trim(), o]))
+
+      const accounts = await db.account.findMany({
+        select: {
+          id: true,
+          owner_id: true,
+          pan_hash: true,
+          full_name: true,
+          pan_number_enc: true,
+          date_of_birth: true,
+          father_husband_name: true,
+          gender: true,
+          mobile_number_enc: true,
+        },
+      })
+
+      const accountById = new Map<string, any>()
+      const accountByOwnerId = new Map<string, any>()
+      const accountByPanHash = new Map<string, any>()
+      const accountByLegacyHash = new Map<string, any>()
+      const decryptedPanMap = new Map<string, string>()
+
+      for (const a of accounts) {
+        if (a.id) accountById.set(a.id.toLowerCase().trim(), a)
+        if (a.owner_id) accountByOwnerId.set(a.owner_id.toLowerCase().trim(), a)
+        if (a.pan_hash) accountByPanHash.set(a.pan_hash.toLowerCase().trim(), a)
+
+        if (a.pan_number_enc) {
+          try {
+            const plainPan = IdentityCryptoService.decrypt(a.pan_number_enc)
+            if (plainPan) {
+              const cleanPan = plainPan.trim().toUpperCase()
+              decryptedPanMap.set(a.id, cleanPan)
+              const legHash = createHash('sha256').update(`PAN:${cleanPan}`).digest('hex').slice(0, 16).toLowerCase()
+              accountByLegacyHash.set(legHash, a)
+            }
+          } catch {}
+        }
+      }
+
       const plots = await db.plot_schedule.findMany({
         include: { mouza: true },
       })
@@ -110,33 +152,61 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
         const primaryProposalId = (p as any)?.proposal_id || mappedPlots[0]?.proposal_id || (c as any).proposal_id || null
         const primaryProjectName = primaryProjObj?.name || (primaryProjObj as any)?.proj_name || mappedPlots[0]?.project_name || "Kenda Coal Mine Acquisition Project"
 
+        let acc: any = null
+        if (c.citizen_id) acc = accountById.get(String(c.citizen_id).toLowerCase().trim())
+        if (!acc && c.owner_id) acc = accountByOwnerId.get(String(c.owner_id).toLowerCase().trim())
+        if (!acc && c.citizen_id_hash) {
+          const h = String(c.citizen_id_hash).toLowerCase().trim()
+          acc = accountByPanHash.get(h) || accountByLegacyHash.get(h)
+        }
+        if (!acc && c.meta) {
+          try {
+            const metaObj = typeof c.meta === 'string' ? JSON.parse(c.meta) : c.meta
+            if (metaObj?.pan_hash) acc = accountByPanHash.get(String(metaObj.pan_hash).toLowerCase().trim())
+            if (!acc && metaObj?.legacy_pan_hash) acc = accountByLegacyHash.get(String(metaObj.legacy_pan_hash).toLowerCase().trim())
+            if (!acc && metaObj?.pan) {
+              const stdH = IdentityCryptoService.hashPAN(metaObj.pan)?.toLowerCase()
+              if (stdH) acc = accountByPanHash.get(stdH)
+            }
+          } catch {}
+        }
+
+        const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || IdentityCryptoService.decrypt((owner as any)?.pan_number_enc || c.pan_number_enc) || ''
+        const maskedPan = plainPan ? IdentityCryptoService.mask(plainPan, 'PAN') : ''
+        const photoDocId = c.photo_doc_id || (owner as any)?.photo_doc_id || null
+        const fatherName = acc?.father_husband_name || (owner as any)?.father_husband_name || c.father_husband_name || ''
+        const dob = acc?.date_of_birth || (owner as any)?.date_of_birth || metaDecl?.date_of_birth || (c as any).date_of_birth || ''
+        const gender = acc?.gender || (owner as any)?.gender || c.gender || ''
+        const claimantName = acc?.full_name || owner?.full_name || c.claimant_name || ''
+        const mobileNo = (acc?.mobile_number_enc ? IdentityCryptoService.decrypt(acc.mobile_number_enc) : null) || (owner as any)?.primary_mobile_no || c.primary_mobile_no || ''
+
         return {
           id: c.id,
           project_id: primaryProjectId,
           proposal_id: primaryProposalId,
           project_name: primaryProjectName,
           claim_code: c.claim_code,
-          claimant_name: owner?.full_name || c.claimant_name || '',
-          father_husband_name: (owner as any)?.father_husband_name || c.father_husband_name || '',
+          claimant_name: claimantName,
+          father_husband_name: fatherName,
           present_address: (owner as any)?.present_address || c.present_address || '',
           permanent_address: (owner as any)?.permanent_address || c.permanent_address || '',
           epic_no: IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc) || '',
           epic_no_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc), 'EPIC'),
-          pan_number: IdentityCryptoService.decrypt((owner as any)?.pan_number_enc || c.pan_number_enc) || '',
-          pan_number_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt((owner as any)?.pan_number_enc || c.pan_number_enc), 'PAN'),
+          pan_number: plainPan,
+          pan_number_masked: maskedPan,
+          citizen_id: c.citizen_id || acc?.id || null,
+          owner_id: c.owner_id || acc?.owner_id || null,
+          entry_by: c.entry_by || null,
+          meta: c.meta || null,
           citizen_id_hash: c.citizen_id_hash,
           occupation: (owner as any)?.occupation || c.occupation || '',
-          gender: (owner as any)?.gender || c.gender || '',
-          date_of_birth:
-            (owner as any)?.date_of_birth ||
-            metaDecl?.date_of_birth ||
-            (c as any).date_of_birth ||
-            "",
+          gender: gender,
+          date_of_birth: dob,
           nationality: (owner as any)?.nationality || c.nationality || 'Indian',
           religion: (owner as any)?.religion || c.religion || '',
           caste_category: (owner as any)?.caste_category || c.caste_category || '',
-          primary_mobile_no: (owner as any)?.primary_mobile_no || c.primary_mobile_no || '',
-          photo_doc_id: (owner as any)?.photo_doc_id || c.photo_doc_id,
+          primary_mobile_no: mobileNo,
+          photo_doc_id: photoDocId,
           bank_name: (owner as any)?.bank_name || '',
           bank_branch: (owner as any)?.bank_branch || '',
           bank_account_number: (owner as any)?.bank_account_number || '',
