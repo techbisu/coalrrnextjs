@@ -16,11 +16,74 @@ export class PrismaPlotRepository implements IPlotRepository {
     }
   }
 
-  async findAllPlots(where?: any): Promise<any[]> {
-    return db.plot_schedule.findMany({
-      where,
-      orderBy: [{ plot_no: 'asc' }],
-    })
+  async findAllPlots(criteria?: any): Promise<any[]> {
+    try {
+      const whereClause: any = {
+        OR: [{ del_ts: null }, { del_ts: 0 }],
+      };
+
+      if (criteria?.mouza_lgd) {
+        const val = criteria.mouza_lgd;
+        whereClause.mouza_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.state_lgd) {
+        const val = criteria.state_lgd;
+        whereClause.state_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.district_lgd) {
+        const val = criteria.district_lgd;
+        whereClause.district_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.block_lgd) {
+        const val = criteria.block_lgd;
+        whereClause.block_lgd = typeof val === "bigint" ? val : BigInt(String(val));
+      }
+      if (criteria?.search && String(criteria.search).trim()) {
+        const searchVal = String(criteria.search).trim();
+        whereClause.AND = [
+          {
+            OR: [
+              { plot_no: { contains: searchVal, mode: "insensitive" } },
+              { plot_number: { contains: searchVal, mode: "insensitive" } },
+            ],
+          },
+        ];
+      }
+
+      const takeLimit = criteria?.limit ? Number(criteria.limit) : (criteria?.mouza_lgd ? 500 : 200);
+
+      const plots = await db.plot_schedule.findMany({
+        where: whereClause,
+        take: takeLimit,
+        include: {
+          mouza: true,
+          acq_proposal: true,
+        },
+        orderBy: [{ plot_no: "asc" }],
+      });
+
+      return plots.map((plot) => ({
+        id: String(plot.schedule_id),
+        plot_no: plot.plot_no,
+        plot_number: plot.plot_no || plot.plot_number || `Plot #${plot.schedule_id}`,
+        khata_number: plot.jl_no ? `JL-${plot.jl_no}` : "N/A",
+        mouza: plot.mouza?.mouza_en || (plot.jl_no ? `JL-${plot.jl_no} Mouza` : "Approved Mouza"),
+        mouza_lgd: plot.mouza_lgd ? String(plot.mouza_lgd) : undefined,
+        state_lgd: plot.state_lgd ? String(plot.state_lgd) : undefined,
+        district_lgd: plot.district_lgd ? String(plot.district_lgd) : undefined,
+        block_lgd: plot.block_lgd ? String(plot.block_lgd) : undefined,
+        ps_lgd: plot.ps_lgd ? String(plot.ps_lgd) : undefined,
+        notification_no: plot.acq_proposal?.proposal_no || "ECL/LA/2026/NOT-01",
+        land_type: plot.plot_ty || "Agricultural",
+        area_acres: plot.to_be_acquired_area ? plot.to_be_acquired_area.toString() : "0",
+        exhausted_area_for_jobs: "0",
+        remaining_job_quota: 1,
+        claimCount: 0,
+      }));
+    } catch (err) {
+      console.error("Error fetching plot_schedule rows:", err);
+      return [];
+    }
   }
 
   async countByProposalId(proposalId: string): Promise<number> {
