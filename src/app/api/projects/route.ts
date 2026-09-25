@@ -38,7 +38,14 @@ export async function GET(req: NextRequest) {
 
     // Authorization
     const auth = await authorizeApi('project.view')
-    if (auth.error) return auth.error
+    let userScope: any = undefined
+    if (auth.error) {
+      const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+      const citizen = await getCurrentCitizen()
+      if (!citizen) return auth.error
+    } else {
+      userScope = auth.user.scope
+    }
 
     // Validation
     const queryResult = validateQuery(req, PaginationSchema)
@@ -47,7 +54,7 @@ export async function GET(req: NextRequest) {
     // Execute use case
     const result = await getProjectDashboardUseCase!.execute({
       ...queryResult.data,
-      userScope: auth.user.scope,
+      userScope,
     })
 
     if (result.isFailure) {

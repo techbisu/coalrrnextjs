@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { MASTER_REGISTRY } from '@/core/config/master.config'
 import { getCurrentUser } from '@/lib/auth'
+import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { unauthorized } from '@/app/api/_lib'
 
 /**
@@ -15,14 +16,20 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ table: string }> }
 ) {
+  const { table } = await params
   const user = await getCurrentUser()
-  if (!user) return unauthorized()
+  const citizen = user ? null : await getCurrentCitizen()
+
+  // Standard lookup tables used across forms (state, district, block, village, mouza, caste, etc.)
+  const normalizedTable = table === 'projects' ? 'project' : table.toLowerCase()
+  const isLookupTable = Boolean(MASTER_REGISTRY[normalizedTable])
+
+  if (!user && !citizen && !isLookupTable) {
+    return unauthorized()
+  }
 
   try {
-    const { table } = await params
     const { searchParams } = new URL(req.url)
-
-    const normalizedTable = table === 'projects' ? 'project' : table
     const config = MASTER_REGISTRY[normalizedTable]
     if (!config) {
       return NextResponse.json({ options: [] })
