@@ -82,39 +82,61 @@ export function Wizard({
   // Auto-load logged in citizen profile from citizen.account
   React.useEffect(() => {
     if (initialClaim) return;
-    fetch("/api/profile")
-      .then((res) => {
-        if (!res.ok) return null;
-        return res.json().catch(() => null);
-      })
-      .then((data) => {
-        if (data?.user) {
-          const u = data.user;
-          setCitizenProfile(u);
-          const rawDob = u.date_of_birth
-            ? new Date(u.date_of_birth).toISOString().split("T")[0]
-            : "";
-          let mappedGender = u.gender;
-          if (mappedGender === 'M' || mappedGender === 'MALE' || mappedGender === 'm') mappedGender = 'Male';
-          else if (mappedGender === 'F' || mappedGender === 'FEMALE' || mappedGender === 'f') mappedGender = 'Female';
-          else if (mappedGender === 'T' || mappedGender === 'TRANSGENDER' || mappedGender === 't') mappedGender = 'Transgender';
+    const loadProfile = async () => {
+      try {
+        let u: any = null
+        const res = await fetch("/api/profile")
+        if (res.ok) {
+          const data = await res.json().catch(() => null)
+          if (data?.user) u = data.user
+        }
+        if (!u || !u.pan_number) {
+          const citizenRes = await fetch("/api/citizen/auth/me")
+          if (citizenRes.ok) {
+            const citizenData = await citizenRes.json().catch(() => null)
+            if (citizenData?.citizen) u = citizenData.citizen
+          }
+        }
+        if (u) {
+          setCitizenProfile(u)
+          let rawDob = ""
+          if (u.date_of_birth) {
+            try {
+              rawDob = new Date(u.date_of_birth).toISOString().split("T")[0]
+            } catch {
+              rawDob = String(u.date_of_birth).slice(0, 10)
+            }
+          }
+          let mappedGender = u.gender || ""
+          if (mappedGender === "M" || mappedGender === "MALE" || mappedGender === "m") mappedGender = "Male"
+          else if (mappedGender === "F" || mappedGender === "FEMALE" || mappedGender === "f") mappedGender = "Female"
+          else if (mappedGender === "T" || mappedGender === "TRANSGENDER" || mappedGender === "t") mappedGender = "Transgender"
+
+          const pan = u.pan_number || ""
+          const claimantName = u.name || u.full_name || ""
+          const fatherName = u.father_husband_name || ""
+          const mobile = u.mobile || u.phone_no || ""
 
           setForm((prev) => ({
             ...prev,
-            panNumber: u.pan_number || prev.panNumber,
-            claimant_name: u.name || prev.claimant_name,
-            father_husband_name: u.father_husband_name || prev.father_husband_name,
+            panNumber: pan || prev.panNumber,
+            claimant_name: claimantName || prev.claimant_name,
+            father_husband_name: fatherName || prev.father_husband_name,
             gender: mappedGender || prev.gender,
             date_of_birth: rawDob || prev.date_of_birth,
-            primary_mobile_no: u.mobile || prev.primary_mobile_no,
-          }));
-          if (u.pan_number) {
-            setIdentifier(u.pan_number);
+            primary_mobile_no: mobile || prev.primary_mobile_no,
+          }))
+
+          if (pan) {
+            setIdentifier(pan)
+            setOtpVerified(true)
           }
-          setOtpVerified(true);
         }
-      })
-      .catch(() => {});
+      } catch (err) {
+        console.error("Failed to load citizen profile:", err)
+      }
+    }
+    loadProfile()
   }, [initialClaim]);
 
   // Search by Notification & Location Filters (State ➔ District ➔ Block ➔ Mouza)

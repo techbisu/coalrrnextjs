@@ -18,25 +18,39 @@ export class LookupLandLoserProfileUseCase implements IUseCase<LookupLandLoserDT
 
       let citizen_id_hash = ''
       let landOwner: any = null
+      let citizenAccount: any = null
 
       if (req.authType === 'pan') {
         const panClean = req.identifier.trim().toUpperCase()
-        citizen_id_hash = createHash('sha256').update(`PAN:${panClean}`).digest('hex').slice(0, 16)
+        const hashedPan = IdentityCryptoService.hashPAN(panClean) || ''
+        citizen_id_hash = hashedPan
+        
+        // 1. Check citizen.account first
+        citizenAccount = await db.account.findFirst({
+          where: {
+            OR: [
+              { pan_hash: hashedPan },
+              ...(hashedPan ? [{ pan_hash: { endsWith: panClean.slice(-4) } }] : []),
+            ],
+          },
+        })
+
+        // 2. Check master.land_owner
         landOwner = await db.land_owner.findFirst({
           where: {
             OR: [
-              { pan_hash: citizen_id_hash },
+              { pan_hash: hashedPan },
               { pan_last4: panClean.slice(-4) },
             ],
           },
         })
       } else if (req.authType === 'aadhaar') {
-        citizen_id_hash = createHash('sha256').update(req.identifier.trim()).digest('hex').slice(0, 16)
+        citizen_id_hash = createHash('sha256').update(req.identifier.trim()).digest('hex')
         landOwner = await db.land_owner.findFirst({
           where: { pan_hash: citizen_id_hash },
         })
       } else {
-        citizen_id_hash = createHash('sha256').update(`EPIC:${req.identifier.trim().toUpperCase()}`).digest('hex').slice(0, 16)
+        citizen_id_hash = createHash('sha256').update(`EPIC:${req.identifier.trim().toUpperCase()}`).digest('hex')
         landOwner = null
       }
 
@@ -46,16 +60,25 @@ export class LookupLandLoserProfileUseCase implements IUseCase<LookupLandLoserDT
           OR: [
             ...(citizen_id_hash ? [{ citizen_id_hash }] : []),
             ...(landOwner?.pan_hash ? [{ citizen_id_hash: landOwner.pan_hash }] : []),
+            ...(citizenAccount?.pan_hash ? [{ citizen_id_hash: citizenAccount.pan_hash }] : []),
           ],
         },
         orderBy: { entry_ts: 'desc' },
       })
 
-      if (!landOwner && !priorClaim) {
+      if (!landOwner && !priorClaim && !citizenAccount) {
         return Ok({ exists: false })
       }
 
-      let date_of_birth = ''
+      let date_of_birth = citizenAccount?.date_of_birth || ''
+      let gender = citizenAccount?.gender || ''
+      let father_husband_name = citizenAccount?.father_husband_name || ''
+      let primary_mobile_no = ''
+      if (citizenAccount?.mobile_number_enc) {
+        try {
+          primary_mobile_no = IdentityCryptoService.decrypt(citizenAccount.mobile_number_enc) || ''
+        } catch {}
+      }
       let village_lgd = ''
       let state_lgd = ''
       let district_lgd = ''
@@ -86,13 +109,13 @@ export class LookupLandLoserProfileUseCase implements IUseCase<LookupLandLoserDT
           citizen_id_hash: citizen_id_hash || landOwner?.pan_hash || priorClaim?.citizen_id_hash || '',
           epic_no: c.epic_no || '',
           pan_number: req.authType === 'pan' ? req.identifier.trim().toUpperCase() : (c.pan_number || ''),
-          full_name: landOwner?.full_name || c.claimant_name || '',
-          father_husband_name: c.father_husband_name || '',
+          full_name: citizenAccount?.full_name || landOwner?.full_name || c.claimant_name || '',
+          father_husband_name: father_husband_name || c.father_husband_name || '',
           present_address: c.present_address || '',
           permanent_address: c.permanent_address || '',
           occupation: c.occupation || '',
-          gender: c.gender || '',
-          date_of_birth: c.date_of_birth || date_of_birth,
+          gender: gender || c.gender || '',
+          date_of_birth: date_of_birth || c.date_of_birth || '',
           village_lgd: c.village_lgd || village_lgd,
           state_lgd: c.state_lgd || state_lgd,
           district_lgd: c.district_lgd || district_lgd,
@@ -101,7 +124,7 @@ export class LookupLandLoserProfileUseCase implements IUseCase<LookupLandLoserDT
           nationality: c.nationality || 'Indian',
           religion: c.religion || '',
           caste_category: c.caste_category || '',
-          primary_mobile_no: c.primary_mobile_no || '',
+          primary_mobile_no: primary_mobile_no || c.primary_mobile_no || '',
           bank_name: c.bank_name || priorClaim?.bank_account_number || '',
           bank_branch: c.bank_branch || '',
           bank_account_number: c.bank_account_number || priorClaim?.bank_account_number || '',

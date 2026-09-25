@@ -15,9 +15,12 @@ const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions a
 
 export interface CitizenAuthUser {
   id: string
+  name: string
+  full_name: string
   pan_hash: string
   pan_last4: string
-  full_name: string
+  pan_number?: string | null
+  mobile?: string | null
   father_husband_name?: string | null
   gender?: string | null
   date_of_birth?: string | null
@@ -48,11 +51,23 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
   }
   const pan_last4 = plainPan ? (IdentityCryptoService.panLast4(plainPan) || '') : ''
 
+  let plainMobile: string | null = null
+  if (account.mobile_number_enc) {
+    try {
+      plainMobile = IdentityCryptoService.decrypt(account.mobile_number_enc)
+    } catch {
+      plainMobile = null
+    }
+  }
+
   return {
     id: account.id,
+    name: account.full_name,
+    full_name: account.full_name,
     pan_hash: account.pan_hash,
     pan_last4,
-    full_name: account.full_name,
+    pan_number: plainPan,
+    mobile: plainMobile,
     father_husband_name: (account as any).father_husband_name || null,
     gender: (account as any).gender || null,
     date_of_birth: (account as any).date_of_birth || null,

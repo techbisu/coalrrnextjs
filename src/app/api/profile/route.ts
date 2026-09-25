@@ -1,5 +1,6 @@
 import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
 import { getCurrentUser } from '@/lib/auth'
+import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { db } from '@/lib/db'
 import { z } from 'zod'
 import bcrypt from 'bcrypt'
@@ -22,7 +23,28 @@ async function hashPassword(password: string): Promise<string> {
 
 export async function GET() {
   const user = await getCurrentUser()
-  if (!user) return unauthorized()
+  if (!user) {
+    const citizen = await getCurrentCitizen()
+    if (citizen) {
+      return ok({
+        user: {
+          id: citizen.id,
+          name: citizen.full_name,
+          full_name: citizen.full_name,
+          pan_number: citizen.pan_number,
+          pan_last4: citizen.pan_last4,
+          father_husband_name: citizen.father_husband_name,
+          gender: citizen.gender,
+          date_of_birth: citizen.date_of_birth,
+          mobile: citizen.mobile,
+          kyc_status: citizen.kyc_status,
+          is_citizen: true,
+        },
+        roles: [{ role_id: 999, name: 'citizen', display_name: 'Citizen' }],
+      })
+    }
+    return unauthorized()
+  }
 
   try {
     const fullUser = await db.user.findUnique({
