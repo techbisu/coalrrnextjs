@@ -105,15 +105,20 @@ export class DocumentSignatureRequirementResolver {
       rawRules = []
     }
 
-    // Deduplicate by normalized permission
+    // Deduplicate by (normalized permission, workflow_state): the template table
+    // intentionally stores mode-wise rows sharing one permission key across
+    // acquisition modes (e.g. form_xvi.sign.surveyor under CBA_/DP_/RFCTLARR_
+    // PREPARATION). Collapsing by permission alone would drop mode variants.
     const seen = new Set<string>()
     const rules: SignatureRule[] = []
     for (const r of rawRules) {
       const norm = normalizePerm(r.sig_permission)
-      if (norm && !seen.has(norm)) {
-        seen.add(norm)
-        rules.push(r)
-      }
+      if (!norm) continue
+      const stateKey = (r.workflow_state || '').trim().toLowerCase()
+      const key = `${norm}::${stateKey}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      rules.push(r)
     }
 
     if (rules.length > 0) {
@@ -149,6 +154,47 @@ export class DocumentSignatureRequirementResolver {
           placeholders: r.placeholders,
         }))
     }
+    // Mode-affinity selection: when the template stores multiple rows for one
+    // permission (one per acquisition mode), keep the variant that best matches
+    // the current process phase:
+    //   0 = exact phase, 1 = same mode prefix, 2 = universal (null), 3 = foreign.
+    // Ties resolve to the lower display_order so selection is deterministic.
+    const stateMode = (state: string | null | undefined): string | null => {
+      if (!state) return null
+      return state.trim().toLowerCase().split('_')[0] || null
+    }
+    const currentMode = stateMode(currentState)
+    const affinityRank = (state: string | null | undefined): number => {
+      if (!state) return 2
+      const normalized = state.trim().toLowerCase()
+      if (normalized === currentState.trim().toLowerCase()) return 0
+      const mode = stateMode(state)
+      if (currentMode && mode === currentMode) return 1
+      return 3
+    }
+    const byPerm = new Map<string, SignatureRule[]>()
+    for (const rule of allRules) {
+      const norm = normalizePerm(rule.sig_permission)
+      if (!norm) continue
+      const list = byPerm.get(norm) || []
+      list.push(rule)
+      byPerm.set(norm, list)
+    }
+    allRules = [...byPerm.values()]
+      .map(candidates => {
+        let best = candidates[0]
+        let bestRank = affinityRank(best.workflow_state)
+        for (const candidate of candidates.slice(1)) {
+          const rank = affinityRank(candidate.workflow_state)
+          if (rank < bestRank || (rank === bestRank && candidate.display_order < best.display_order)) {
+            best = candidate
+            bestRank = rank
+          }
+        }
+        return best
+      })
+      .sort((a, b) => a.display_order - b.display_order)
+
     const appliedSigs: any[] = Array.isArray(signatureDataJson) ? signatureDataJson : []
 
     // Build applied signature status list

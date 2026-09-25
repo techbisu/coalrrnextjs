@@ -105,26 +105,9 @@ async function handleWorkspaceRequest(
     orderBy: { display_order: 'asc' },
   });
 
-  const seenPerms = new Set<string>();
-  const sigRules: typeof rawSigRules = [];
-  for (const rule of rawSigRules) {
-    const permKey = rule.sig_permission ? String(rule.sig_permission).trim().toLowerCase() : '';
-    if (permKey && !seenPerms.has(permKey)) {
-      seenPerms.add(permKey);
-      sigRules.push(rule);
-    }
-  }
-
-  const pendingSignatures = (sigRules || []).map((s: any) => ({
-    id: s.id,
-    sig_permission: s.sig_permission || s.role,
-    role: s.sig_permission || s.role,
-    workflow_state: s.workflow_state,
-    is_required: s.is_required,
-    placeholders: s.placeholders,
-  }));
-
-  // 5. Resolve current workflow state
+  // 4b. Resolve current workflow state BEFORE signature selection — signature rules
+  // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup
+  // below must rank candidates against the entity's current phase.
   let currentState = 'Drafting';
   try {
     const { workflowTargetResolverRegistry } = await import('@/core/workflow/resolvers/WorkflowTargetResolverRegistry');
@@ -139,6 +122,61 @@ async function handleWorkspaceRequest(
   } catch (err) {
     console.warn('[WorkspaceRoute] Could not resolve current workflow state:', err);
   }
+
+  // 4c. Mode-aware dedup: document_template_signature intentionally stores one row
+  // per (sig_permission, workflow_state) — acquisition modes share permission keys
+  // but are keyed by different phase codes. First-wins-by-permission would hand a
+  // DP proposal the RFCTLARR surveyor row. Rank candidates by phase affinity:
+  //   0 = exact current phase, 1 = same acquisition mode prefix,
+  //   2 = universal (null state), 3 = foreign mode. Ties -> lower display_order.
+  const stateMode = (state: string | null | undefined): string | null => {
+    if (!state) return null;
+    return state.trim().toLowerCase().split('_')[0] || null;
+  };
+  const currentMode = stateMode(currentState);
+  const stateRank = (state: string | null | undefined): number => {
+    if (!state) return 2;
+    const normalized = state.trim().toLowerCase();
+    if (normalized === currentState.trim().toLowerCase()) return 0;
+    const mode = stateMode(state);
+    if (currentMode && mode === currentMode) return 1;
+    return 3;
+  };
+
+  const candidatesByPerm = new Map<string, typeof rawSigRules>();
+  for (const rule of rawSigRules) {
+    const permKey = rule.sig_permission ? String(rule.sig_permission).trim().toLowerCase() : '';
+    if (!permKey) continue;
+    const list = candidatesByPerm.get(permKey) || [];
+    list.push(rule);
+    candidatesByPerm.set(permKey, list);
+  }
+
+  const sigRules: typeof rawSigRules = [];
+  for (const candidates of candidatesByPerm.values()) {
+    let best = candidates[0];
+    let bestRank = stateRank(best.workflow_state);
+    for (const candidate of candidates.slice(1)) {
+      const rank = stateRank(candidate.workflow_state);
+      if (rank < bestRank || (rank === bestRank && (candidate.display_order ?? 0) < (best.display_order ?? 0))) {
+        best = candidate;
+        bestRank = rank;
+      }
+    }
+    sigRules.push(best);
+  }
+  sigRules.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+
+  const pendingSignatures = (sigRules || []).map((s: any) => ({
+    id: s.id,
+    sig_permission: s.sig_permission || s.role,
+    role: s.sig_permission || s.role,
+    workflow_state: s.workflow_state,
+    is_required: s.is_required,
+    placeholders: s.placeholders,
+  }));
+
+  // currentState was resolved in §4b, before signature selection.
 
   return NextResponse.json({
     success: true,

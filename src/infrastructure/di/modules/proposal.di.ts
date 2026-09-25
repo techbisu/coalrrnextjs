@@ -74,8 +74,14 @@ workflowTargetResolverRegistry.registerResolver({
       select: { current_stage_cd: true, overall_status: true, proposal_no: true, acq_mode_id: true },
     })
     if (!schedule) return null
+    // Prefer the active process instance's phase (mode-scoped, e.g. DP_PREPARATION)
+    // over the machine stage: signature rules are keyed by process phase codes,
+    // while current_stage_cd lives in the Drafting/Submitted namespace.
+    const activeInstance = await db.process_instance.findFirst({
+      where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId, status: 'ACTIVE' },
+    })
     return {
-      currentStateCode: schedule.current_stage_cd || schedule.overall_status || 'Drafting',
+      currentStateCode: activeInstance?.current_phase || schedule.current_stage_cd || schedule.overall_status || 'Drafting',
       workflowCode: resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined),
       title: schedule.proposal_no || `Proposal:${entityId}`,
     }

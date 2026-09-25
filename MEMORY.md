@@ -74,12 +74,12 @@
 - **Active State / Consumers**: `PrismaNomineePoolRepository`, `nomination-form-d`.
 
 ### `document.document_template_signature`
-- **Description**: Statutory digital signature matrix defining required signers, phases, and acquisition mode applicability per statutory document template.
+- **Description**: Statutory digital signature matrix defining required signers, phases, and acquisition mode applicability per statutory document template. One row per `(sig_permission, workflow_state)`: acquisition modes (CBA/DP/RFCTLARR) share permission keys but are keyed by mode-scoped phase codes (e.g. `form_xvi.sign.surveyor` under `CBA_PREPARATION` / `DP_PREPARATION` / `RFCTLARR_PREPARATION`).
 - **Primary Key (PK)**: `signature_rule_id` (`varchar(64)`)
 - **Foreign Keys (FK)**:
   - `template_code` -> `document.document_template(template_code)`
-- **Unique Invariants**: Composite index on `(template_code, role_id, step_index)`
-- **Active State / Consumers**: Migration M55, `document_template_signature.seed.ts`, `SignatureService`, `DocumentEngine`.
+- **Unique Invariants**: Natural uniqueness on `(template_code, sig_permission, workflow_state)` (enforced idempotently by M55 + seeder upsert); composite index on `(template_code, role_id, step_index)`.
+- **Active State / Consumers**: Migration M55, `document_template_signature.seed.ts`, `SignatureService`, `DocumentEngine`, `DocumentSignatureRequirementResolver`, `/api/document-engine/workspace`.
 
 ### `disbursement.form_d_ledger`
 - **Description**: SSoT permanent compensation disbursement ledger enforcing append-only immutability and SHA-256 cryptographic hash-chaining.
@@ -116,6 +116,11 @@
 5. **RBAC & Authorization Invariants**:
    - 20 canonical seeded enterprise roles structured across 4 organizational tiers (Unit, Area, HQ, Apex) plus external citizen.
    - Invariant A2: `Super Administrator` is the sole role holding the `'*'` wildcard permission. `Director` holds operational executive authority across business modules and does not hold `'*'` or `'role.manage'`.
+
+6. **Signature Rule Phase-Keying & Mode-Affinity Resolution**:
+   - Signature rules are keyed by **process phase codes** (`process_instance.current_phase`: `CBA_PREPARATION`, `DP_PREPARATION`, `RFCTLARR_PREPARATION`, ...), NOT by `acq_proposal.current_stage_cd` (`Drafting`/`Submitted` machine-state namespace).
+   - Consumers (`/api/document-engine/workspace`, `DocumentSignatureRequirementResolver`) dedupe/select per `(normalized sig_permission, workflow_state)` with a shared affinity rank: exact current phase = 0, same mode prefix (`state.split('_')[0]`) = 1, universal (`workflow_state IS NULL`) = 2, foreign mode = 3; ties -> lower `display_order`.
+   - Legacy pre-M55 rows (`UnitVerification`, `CrossCollieryVerification`, mixed casing) resolve via the same rank as mode-affine fallbacks until M55 canonicalizes them.
 
 ### Edge Security & Cross-Cutting Architecture
 1. **Next.js Edge Middleware (`src/middleware.ts`)**:
