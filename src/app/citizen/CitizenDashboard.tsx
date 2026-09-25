@@ -73,7 +73,7 @@ export function CitizenDashboard({
 
   async function logout() {
     await fetch('/api/citizen/auth/logout', { method: 'POST' })
-    window.location.href = '/citizen/portal'
+    window.location.href = '/'
   }
 
   const claims = caps?.claims ?? []
@@ -162,7 +162,7 @@ export function CitizenDashboard({
                     <Button
                       size="sm"
                       className="mt-3 bg-amber-600 hover:bg-amber-700 text-white text-xs h-8"
-                      onClick={() => window.location.href = '/citizen/portal'}
+                      onClick={() => window.location.href = '/'}
                     >
                       Complete KYC Now <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Button>
@@ -351,7 +351,7 @@ export function CitizenDashboard({
                       <Button
                         size="sm"
                         className="mt-5 gap-2 text-xs bg-amber-600 hover:bg-amber-700 text-white"
-                        onClick={() => window.location.href = '/citizen/portal'}
+                        onClick={() => window.location.href = '/'}
                       >
                         <ShieldCheck className="h-4 w-4" />
                         Complete KYC to Apply

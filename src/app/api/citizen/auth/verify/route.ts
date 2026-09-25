@@ -67,27 +67,25 @@ export async function POST(req: NextRequest) {
       return badRequest('OTP session has no bound contact — restart login')
     }
 
-    // CASE 1: Standard OTP verification (Step 1.2) without PAN provided yet
+    // CASE 1: Standard OTP verification (Step 1.2 / Login) without PAN provided yet
     if (!pan) {
-      // Check if this mobile already belongs to an active registered citizen
-      let account = await findCitizenByMobile(verifiedMobile)
-      if (!account) {
-        // Auto-provision an active citizen account for this verified mobile
-        const mobileHash = IdentityCryptoService.hashPAN('MOBILE:' + verifiedMobile)!
-        const mobileEnc = IdentityCryptoService.encrypt(verifiedMobile)
-        account = await db.account.create({
-          data: {
-            pan_hash: mobileHash,
-            mobile_number_enc: mobileEnc,
-            full_name: 'Citizen (' + verifiedMobile.slice(-4) + ')',
-            kyc_status: 'PENDING',
-            status: 'ACTIVE',
-            updt_by: 'citizen-portal',
-          } as any,
+      const account = await findCitizenByMobile(verifiedMobile)
+
+      // If this was a registration OTP (purpose = CITIZEN_REGISTER) and no account exists yet:
+      if (!account && dbSession.purpose === 'CITIZEN_REGISTER') {
+        return NextResponse.json({
+          success: true,
+          kyc_required: true,
+          message: 'Mobile verified. Please proceed with PAN & DOB.',
         })
       }
 
-      // Create session token (DB-only) then apply cookies on response
+      // If logging in but account is not registered, restrict access
+      if (!account) {
+        return badRequest('Mobile number is not registered. Please complete registration first.')
+      }
+
+      // Create session token for registered citizen then apply cookies on response
       const sess = await createCitizenSessionToken(account.id)
       const response = NextResponse.json({
         success: true,

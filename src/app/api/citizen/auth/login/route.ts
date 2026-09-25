@@ -18,10 +18,18 @@ export async function POST(req: NextRequest) {
       return badRequest('A valid mobile number is required')
     }
 
-    // Check if the mobile number is already registered
+    const mode = body?.mode ?? 'login'
+
+    // Check if the mobile number is already registered in citizen accounts
     const registered = await findCitizenByMobile(digits)
-    if (body?.mode === 'login' && !registered) {
+
+    // Rule: First register, then login. Unregistered citizens cannot log in.
+    if (mode === 'login' && !registered) {
       return badRequest('Mobile number is not registered. Please register your account first.')
+    }
+
+    if (mode === 'register' && registered) {
+      return badRequest('Mobile number is already registered. Please proceed to login.')
     }
 
     const h = await headers()
@@ -29,7 +37,7 @@ export async function POST(req: NextRequest) {
       null, // no employee user — citizen OTP rides contact_value only
       'citizen-portal',
       digits,
-      'CITIZEN_LOGIN',
+      mode === 'register' ? 'CITIZEN_REGISTER' : 'CITIZEN_LOGIN',
       { ipAddress: (await getRealIp()) ?? undefined, userAgent: h.get('user-agent') ?? undefined }
     )
 
@@ -40,7 +48,7 @@ export async function POST(req: NextRequest) {
       isRegistered: Boolean(registered),
       message: registered
         ? 'OTP sent to your registered mobile number.'
-        : 'OTP sent to your mobile number. Proceed to verify and register.',
+        : 'OTP sent to your mobile number. Proceed to verify and complete registration.',
     })
   } catch (e) {
     return serverError('Failed to send OTP', e instanceof Error ? e.message : String(e))
