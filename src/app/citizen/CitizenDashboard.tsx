@@ -5,13 +5,16 @@ import { useRouter } from 'next/navigation'
 import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
-  Briefcase, Users, BarChart3, ArrowRight, Info, User, MapPin,
+  Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
   FilePlus2, BookOpen, Phone, RefreshCw, Star
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useQuery } from '@tanstack/react-query'
+import { Wizard } from '@/shared/components/coalrr/claims/FormIWizardForm'
+import { fetchPlots } from '@/shared/components/coalrr/claims/ClaimTypes'
 
 interface CapabilityClaim {
   id: string
@@ -59,6 +62,12 @@ export function CitizenDashboard({
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [loading, setLoading] = useState(true)
+  const [showWizard, setShowWizard] = useState(false)
+
+  const { data: plots } = useQuery({
+    queryKey: ['plots'],
+    queryFn: fetchPlots,
+  })
 
   const loadCaps = () => {
     setLoading(true)
@@ -80,6 +89,44 @@ export function CitizenDashboard({
   const shareEntries = caps?.share_register_entries ?? []
   const isKycVerified = kycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
+
+  if (showWizard) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
+        <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowWizard(false)}
+                className="gap-1.5 text-xs text-foreground hover:bg-muted"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back to Dashboard
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                Form-I Claim Wizard
+              </Badge>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-5xl px-4 py-6">
+          <Wizard
+            plots={plots ?? []}
+            initialClaim={null}
+            onDone={() => {
+              setShowWizard(false)
+              loadCaps()
+              toast.success('Form-I claim submitted successfully!')
+            }}
+          />
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
@@ -182,7 +229,7 @@ export function CitizenDashboard({
                   : 'border-border bg-muted/30 opacity-60 cursor-not-allowed'
               )} onClick={() => {
                 if (!isKycVerified) { toast.error('Complete KYC first to file a claim'); return }
-                toast.info('Form-I claim wizard coming soon! Contact your local ECL office to initiate.', { duration: 6000 })
+                setShowWizard(true)
               }}>
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-emerald-100 p-2.5 dark:bg-emerald-900/40 shrink-0">
@@ -317,8 +364,8 @@ export function CitizenDashboard({
                 {isKycVerified && (
                   <Button
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5"
-                    onClick={() => toast.info('Form-I wizard coming soon! Contact your ECL unit office.', { duration: 6000 })}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5 cursor-pointer shadow-sm"
+                    onClick={() => setShowWizard(true)}
                   >
                     <Plus className="h-3.5 w-3.5" /> File New Claim
                   </Button>
@@ -341,8 +388,8 @@ export function CitizenDashboard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                        onClick={() => toast.info('Form-I wizard coming soon! Contact your ECL unit office.', { duration: 6000 })}
+                        className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                        onClick={() => setShowWizard(true)}
                       >
                         <FilePlus2 className="h-4 w-4" />
                         File Form-I Claim
