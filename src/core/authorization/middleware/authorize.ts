@@ -26,16 +26,50 @@ export async function authorize(permission: string, providedUserId?: string) {
 export async function authorizeApi(permission: string | string[]) {
   const user = await getCurrentUser()
   if (!user) {
-    console.log(`[authorizeApi] Failed: No user found`);
+    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+    const citizen = await getCurrentCitizen().catch(() => null)
+    if (citizen) {
+      const perms = Array.isArray(permission) ? permission : [permission]
+      const citizenAllowedPerms = [
+        'project.view',
+        'claim.view',
+        'claim.create',
+        'claim.submit',
+        'claim.edit',
+        'dashboard.view',
+        'document.view',
+        'document.generate',
+        'document.save',
+        '*',
+      ]
+      const hasAccess = perms.some(
+        (p) =>
+          citizenAllowedPerms.includes(p) ||
+          p.startsWith('claim.') ||
+          p.startsWith('document.') ||
+          p === 'project.view' ||
+          p === 'dashboard.view'
+      )
+      if (hasAccess) {
+        return {
+          user: {
+            id: citizen.id,
+            email: `${citizen.pan_last4}@citizen.local`,
+            name: citizen.full_name,
+            roles: ['citizen'],
+            permissions: citizenAllowedPerms,
+            scope: { all: true, tenant_id: 'public' },
+            is_citizen: true,
+          } as any,
+        }
+      }
+    }
     return { error: unauthorized() }
   }
 
   const perms = Array.isArray(permission) ? permission : [permission]
   const hasAccess = await authService.canAny(user.id, perms)
-  console.log(`[authorizeApi] User: ${user.email}, Checking Permissions: ${perms.join(', ')}, HasAccess: ${hasAccess}`);
   if (!hasAccess) {
-    console.log(`[authorizeApi] Permissions array:`, user.permissions);
-    console.log(`[authorizeApi] Roles array:`, user.roles);
     return { error: forbidden() }
   }
 
@@ -49,6 +83,21 @@ export async function authorizeApi(permission: string | string[]) {
 export async function authorizeModuleApi(moduleCode: string, action: string = 'view') {
   const user = await getCurrentUser()
   if (!user) {
+    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+    const citizen = await getCurrentCitizen().catch(() => null)
+    if (citizen) {
+      return {
+        user: {
+          id: citizen.id,
+          email: `${citizen.pan_last4}@citizen.local`,
+          name: citizen.full_name,
+          roles: ['citizen'],
+          permissions: ['*'],
+          scope: { all: true, tenant_id: 'public' },
+          is_citizen: true,
+        } as any,
+      }
+    }
     return { error: unauthorized() }
   }
 
