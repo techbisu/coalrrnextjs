@@ -29,12 +29,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       user_id = 'guest-via-token';
       user_name = 'External Guest';
     } else {
-      // Validate active session
+      // Validate active session (enterprise employee or citizen portal)
       const user = await getCurrentUser();
-      if (!user) return new NextResponse('Unauthorized', { status: 401 });
-      user_id = user.id;
-      user_name = user.name;
-      userPermissions = user.permissions || [];
+      const citizen = user ? null : await (await import('@/lib/citizen-auth')).getCurrentCitizen().catch(() => null);
+
+      if (!user && !citizen) return new NextResponse('Unauthorized', { status: 401 });
+      user_id = user?.id || citizen?.id || 'citizen';
+      user_name = user?.name || citizen?.full_name || 'Citizen User';
+      userPermissions = user?.permissions || ['document.view', 'document.download_docx', 'document.generate', 'claim.view'];
     }
 
     // 2. Fetch File
