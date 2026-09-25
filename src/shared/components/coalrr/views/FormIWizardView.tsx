@@ -122,11 +122,13 @@ export interface Form3RowItem {
 }
 
 import { useAuth } from "@/core/authorization/providers/AuthProvider";
+import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
 // Re-export helpers for backward compatibility
 export { getCleanOnlyPlotNo, ClaimStatusBadge };
 
 export function FormIWizardView() {
+  const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
   const isCitizen = user?.tenant_id === "public";
 
@@ -159,11 +161,6 @@ export function FormIWizardView() {
   const { data: claims, isLoading } = useQuery({
     queryKey: ["claims"],
     queryFn: fetchClaims,
-  });
-
-  const { data: plots } = useQuery({
-    queryKey: ["plots"],
-    queryFn: fetchPlots,
   });
 
   const { data: projects } = useQuery({
@@ -221,23 +218,21 @@ export function FormIWizardView() {
     return claims.filter((c: any) => {
       // 0. Citizen Privacy Isolation Guard
       if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
-        const uEmail = (user.email || "").toLowerCase().trim();
-        const uName = (user.name || "").toLowerCase().trim();
         const uId = (user.id || "").toLowerCase().trim();
-        const uMobile = (user.mobile || "").replace(/\D/g, "");
-        const uAadhaarHash = ((user as any).aadhaar_hash || "").toLowerCase().trim();
+        const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
+        const uOwnerId = ((user as any).owner_id || "").toLowerCase().trim();
 
+        const cCitizenId = (c.citizen_id || "").toLowerCase().trim();
         const cEntryBy = (c.entry_by || "").toLowerCase().trim();
-        const cName = (c.claimant_name || "").toLowerCase().trim();
-        const cMobile = (c.primary_mobile_no || "").replace(/\D/g, "");
-        const cAadhaarHash = (c.citizen_id_hash || "").toLowerCase().trim();
+        const cOwnerId = (c.owner_id || "").toLowerCase().trim();
+        const cPanHash = (c.citizen_id_hash || "").toLowerCase().trim();
 
-        const matchesEntryBy = cEntryBy && (cEntryBy === uId || cEntryBy === uEmail || cEntryBy.includes(uEmail) || uId.includes(cEntryBy));
-        const matchesAadhaarHash = uAadhaarHash && cAadhaarHash && (uAadhaarHash === cAadhaarHash || cAadhaarHash.includes(uAadhaarHash));
-        const matchesName = cName && uName && (cName === uName || cName.includes(uName) || uName.includes(cName));
-        const matchesMobile = cMobile && uMobile && cMobile === uMobile;
+        const matchesCitizenId = uId && cCitizenId && cCitizenId === uId;
+        const matchesEntryBy = uId && cEntryBy && cEntryBy === uId;
+        const matchesOwnerId = uOwnerId && cOwnerId && cOwnerId === uOwnerId;
+        const matchesPanHash = uPanHash && cPanHash && cPanHash === uPanHash;
 
-        if (!matchesEntryBy && !matchesAadhaarHash && !matchesName && !matchesMobile) {
+        if (!matchesCitizenId && !matchesEntryBy && !matchesOwnerId && !matchesPanHash) {
           return false;
         }
       }
@@ -497,7 +492,7 @@ export function FormIWizardView() {
                 className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
               >
                 <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                Form 1 Claims
+                {t("registry.tab_form_i", "Form 1 Claims")}
                 <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
                   {claims?.length || 0}
                 </Badge>
@@ -508,7 +503,7 @@ export function FormIWizardView() {
                 className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
-                Form 2 Inquiry Registry
+                {t("registry.tab_form_ii", "Form 2 Inquiry Registry")}
                 <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
                   {form2BatchesList.length}
                 </Badge>
@@ -519,7 +514,7 @@ export function FormIWizardView() {
                 className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
               >
                 <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
-                Form 3 Allotment
+                {t("registry.tab_form_iii", "Form 3 Allotment")}
               </TabsTrigger>
             </TabsList>
           )}
@@ -527,9 +522,9 @@ export function FormIWizardView() {
           {/* Tab 1: Form-I Claims */}
           <TabsContent value="form_i" className="mt-0 space-y-3">
             <SectionCard
-              title="Form-I Claims Registry"
+              title={t("registry.title", "Form-I Claims Registry")}
               icon={FileText}
-              description="Manage landowner claims, statutory Form-I sheets & Document Engine Workspace"
+              description={t("registry.description", "Manage landowner claims, statutory Form-I sheets & Document Engine Workspace")}
               contentClassName="pt-0 -mt-2"
             >
               <div className="space-y-2">
@@ -557,7 +552,7 @@ export function FormIWizardView() {
                             }}
                             className="h-3.5 w-3.5 rounded border-slate-300 text-teal-600 accent-teal-600 cursor-pointer"
                           />
-                          <span>Select All ({filteredClaims.length})</span>
+                          <span>{t("registry.select_all", "Select All")} ({filteredClaims.length})</span>
                         </label>
                       </div>
                     )}
@@ -565,12 +560,12 @@ export function FormIWizardView() {
                     {/* Search Input (Claim Code / Land Loser Name / EPIC) */}
                     <div className="flex-1 min-w-[180px]">
                       <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
-                        Search Claim Code / Land Loser
+                        {t("registry.search_label", "Search Claim Code / Land Loser")}
                       </Label>
                       <div className="relative">
                         <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
                         <Input
-                          placeholder="Search Claim Code, Name, EPIC..."
+                          placeholder={t("registry.search_placeholder", "Search Claim Code, Name, EPIC...")}
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           className="pl-7 text-xs h-8 bg-white dark:bg-slate-950 border-slate-300"
@@ -589,14 +584,14 @@ export function FormIWizardView() {
                     {/* Project Filter Select */}
                     <div className="w-[170px]">
                       <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
-                        Filter by Project
+                        {t("registry.filter_project", "Filter by Project")}
                       </Label>
                       <select
                         value={projectFilter}
                         onChange={(e) => setProjectFilter(e.target.value)}
                         className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
                       >
-                        <option value="ALL">All Active Projects</option>
+                        <option value="ALL">{t("registry.all_projects", "All Active Projects")}</option>
                         {Array.isArray(projects) &&
                           projects.map((p: any) => (
                             <option key={p.id} value={p.id}>
@@ -609,21 +604,21 @@ export function FormIWizardView() {
                     {/* Status Filter Select */}
                     <div className="w-[170px]">
                       <Label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
-                        Filter by Status
+                        {t("registry.filter_status", "Filter by Status")}
                       </Label>
                       <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-slate-300 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 cursor-pointer"
                       >
-                        <option value="ALL">All Statuses</option>
-                        <option value="FORM_III_GENERATED">Form III Generated</option>
-                        <option value="FORM_II_GENERATED">Form II Generated</option>
-                        <option value="PENDING_UPLOAD">Pending Signed Form-1 Upload</option>
-                        <option value="SUBMITTED">Submitted Form 1</option>
-                        <option value="APPROVED">Form I Approved</option>
-                        <option value="REJECTED">Rejected</option>
-                        <option value="DRAFT">Draft</option>
+                        <option value="ALL">{t("registry.all_statuses", "All Statuses")}</option>
+                        <option value="FORM_III_GENERATED">{t("registry.status_form3", "Form III Generated")}</option>
+                        <option value="FORM_II_GENERATED">{t("registry.status_form2", "Form II Generated")}</option>
+                        <option value="PENDING_UPLOAD">{t("registry.status_pending_upload", "Pending Signed Form-1 Upload")}</option>
+                        <option value="SUBMITTED">{t("registry.status_submitted", "Submitted Form 1")}</option>
+                        <option value="APPROVED">{t("registry.status_approved", "Form I Approved")}</option>
+                        <option value="REJECTED">{t("registry.status_rejected", "Rejected")}</option>
+                        <option value="DRAFT">{t("registry.status_draft", "Draft")}</option>
                       </select>
                     </div>
 
@@ -639,7 +634,7 @@ export function FormIWizardView() {
                         className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 self-end"
                         title="Reset Filters"
                       >
-                        Reset
+                        {t("registry.reset", "Reset")}
                       </Button>
                     )}
                   </div>
@@ -654,7 +649,7 @@ export function FormIWizardView() {
                       }}
                       className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
                     >
-                      <Plus className="h-3.5 w-3.5" /> New Form-I Claim
+                      <Plus className="h-3.5 w-3.5" /> {t("registry.new_claim", "New Form-I Claim")}
                     </Button>
                   </div>
                 </div>
@@ -664,7 +659,7 @@ export function FormIWizardView() {
                   <div className="flex items-center justify-between p-2 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded-md animate-in fade-in duration-200">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 dark:text-teal-200">
                       <CheckSquare className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                      <span>{selectedClaimIds.length} Claim(s) Selected</span>
+                      <span>{selectedClaimIds.length} {t("registry.claims_selected", "Claim(s) Selected")}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
@@ -679,7 +674,7 @@ export function FormIWizardView() {
                         ) : (
                           <FileDown className="h-3.5 w-3.5" />
                         )}
-                        Download Form 1 PDFs ({selectedClaimIds.length})
+                        {t("registry.download_pdfs", "Download Form 1 PDFs")} ({selectedClaimIds.length})
                       </Button>
 
                       <Button
@@ -688,7 +683,7 @@ export function FormIWizardView() {
                         className="h-7 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-1 cursor-pointer"
                         title="Generate 1 Single Combined Form 2 Inquiry sheet for all selected claims together"
                       >
-                        <Sparkles className="h-3.5 w-3.5" /> Generate Form 2
+                        <Sparkles className="h-3.5 w-3.5" /> {t("registry.generate_form2", "Generate Form 2")}
                       </Button>
 
                       <Button
@@ -697,7 +692,7 @@ export function FormIWizardView() {
                         onClick={() => setSelectedClaimIds([])}
                         className="h-7 text-xs text-teal-700 hover:bg-teal-100"
                       >
-                        Deselect
+                        {t("registry.deselect", "Deselect")}
                       </Button>
                     </div>
                   </div>
@@ -753,7 +748,7 @@ export function FormIWizardView() {
                         : []),
                       {
                         key: "claim_code",
-                        header: "Code",
+                        header: t("registry.col_code", "Code"),
                         sortable: true,
                         render: (r) => (
                           <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -763,7 +758,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "claimant_name",
-                        header: "Land Loser",
+                        header: t("registry.col_land_loser", "Land Loser"),
                         sortable: true,
                         render: (r) => (
                           <div>
@@ -787,7 +782,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "plot_count",
-                        header: "Plots",
+                        header: t("registry.col_plots", "Plots"),
                         align: "center",
                         sortable: true,
                         render: (r) => {
@@ -810,7 +805,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "own_share_acres",
-                        header: "Share (ac)",
+                        header: t("registry.col_share", "Share (ac)"),
                         align: "right",
                         sortable: true,
                         render: (r) => (
@@ -821,7 +816,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "state",
-                        header: "Status",
+                        header: t("registry.col_status", "Status"),
                         sortable: true,
                         render: (r) => (
                           <ClaimStatusBadge
@@ -846,10 +841,10 @@ export function FormIWizardView() {
                               variant="outline"
                               className={
                                 days < 0
-                                  ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
-                                  : days < 5
-                                    ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
-                                    : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
+                                    ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
+                                    : days < 5
+                                      ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
+                                      : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
                               }
                             >
                               <Clock className="mr-1 h-2.5 w-2.5" />
@@ -860,7 +855,7 @@ export function FormIWizardView() {
                       },
                       {
                         key: "actions",
-                        header: "Action",
+                        header: t("registry.col_actions", "Action"),
                         align: "center",
                         render: (r) => {
                           const isSignedSubmitted = !!r.signed_form_i_doc_id;
@@ -1254,7 +1249,6 @@ export function FormIWizardView() {
       {/* Mode Views: Wizard / Review / ECL */}
       {mode === "wizard" && (
         <Wizard
-          plots={plots ?? []}
           initialClaim={editingClaim}
           onDone={() => {
             setEditingClaim(null);

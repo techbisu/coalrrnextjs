@@ -59,7 +59,7 @@ export function LandLoserKycStep({
     setIdentifierError(null)
     setChecking(true)
     try {
-      // Optional check if Land Owner profile exists in master.land_owner
+      // Optional check if Land Loser profile exists in land_loser_master
       const res = await fetch(`/api/claims/land-loser/lookup?authType=pan&identifier=${encodeURIComponent(validation.cleanValue)}`)
       const data = await res.json().catch(() => ({}))
 
