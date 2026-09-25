@@ -35,7 +35,12 @@ if (!globalForLandDI.plotPrerequisiteRegistered) {
   globalForLandDI.plotPrerequisiteRegistered = true
 }
 
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV === 'development') {
+  globalForLandDI.submitClaimUseCase = undefined
+  globalForLandDI.updateDraftClaimUseCase = undefined
+  globalForLandDI.getPlotsUseCase = undefined
+  globalForLandDI.transitionClaimStateUseCase = undefined
+} else if (process.env.NODE_ENV !== 'production') {
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
   globalForLandDI.getPlotsUseCase = getPlotsUseCase

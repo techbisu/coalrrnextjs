@@ -1,5 +1,6 @@
 // GET /api/claims — list Form-I claims
 // POST /api/claims — submit a new Form-I claim (wizard final submit; spec §1.2.2 Journey B)
+// Refreshed DI binding
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'

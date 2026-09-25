@@ -264,28 +264,90 @@ export class PrismaClaimRepository implements IClaimRepository {
       ...claimData
     } = data;
     const resolvedEpicEnc = epic_no_enc || (data.epicNo ? IdentityCryptoService.encrypt(data.epicNo) : (data.epic_no ? IdentityCryptoService.encrypt(data.epic_no) : null));
-    const payload = {
-      ...claimData,
-      claimant_name: claimant_name || claimData.claimant_name || null,
-      father_husband_name: father_husband_name || claimData.father_husband_name || null,
+    const citizenId = data.citizen_id || claimData.citizen_id || null;
+    const resolvedFather = father_husband_name || claimData.father_husband_name || null;
+    const resolvedGender = gender || claimData.gender || null;
+    const resolvedDob = date_of_birth || claimData.date_of_birth || null;
+
+    // Sync demographic fields to citizen.account (where father_husband_name, gender, dob belong)
+    if (citizenId && (resolvedFather || resolvedGender || resolvedDob)) {
+      try {
+        await db.account.update({
+          where: { id: citizenId },
+          data: {
+            ...(resolvedFather ? { father_husband_name: resolvedFather } : {}),
+            ...(resolvedGender ? { gender: resolvedGender } : {}),
+            ...(resolvedDob ? { date_of_birth: resolvedDob } : {}),
+          },
+        }).catch(() => null);
+      } catch {}
+    } else if (claimData.citizen_id_hash && (resolvedFather || resolvedGender || resolvedDob)) {
+      try {
+        await db.account.updateMany({
+          where: { pan_hash: claimData.citizen_id_hash.trim() },
+          data: {
+            ...(resolvedFather ? { father_husband_name: resolvedFather } : {}),
+            ...(resolvedGender ? { gender: resolvedGender } : {}),
+            ...(resolvedDob ? { date_of_birth: resolvedDob } : {}),
+          },
+        }).catch(() => null);
+      } catch {}
+    }
+
+    const payload: any = {
+      id: (claimData.id && String(claimData.id).trim()) || randomUUID(),
+      claim_code: claimData.claim_code,
+      proposal_id: claimData.proposal_id || null,
+      share_reg_id: claimData.share_reg_id || null,
+      owner_id: data.owner_id || claimData.owner_id || null,
+      citizen_id: citizenId,
+      acq_mode_id: claimData.acq_mode_id || null,
+      intake_mode: claimData.intake_mode || 'PORTAL',
+      claim_source: claimData.claim_source || 'CITIZEN',
+      payee_type: claimData.payee_type || 'INDIVIDUAL',
+      ownership_source: claimData.ownership_source || 'RECORDED_OWNER',
+      status: claimData.status || claimData.state || 'Drafting',
+      state: claimData.state || 'Drafting',
+      submitted_at: claimData.submitted_at || null,
+      transparency_window_ends_at: claimData.transparency_window_ends_at || null,
+      form_v_eligible: claimData.form_v_eligible ?? false,
+      ecl_approval_status: claimData.ecl_approval_status || null,
+      ecl_approved_at: claimData.ecl_approved_at || null,
+      ecl_approved_by: claimData.ecl_approved_by || null,
+      statutory_declarations: claimData.statutory_declarations || null,
+      photo_doc_id: claimData.photo_doc_id || null,
+      passbook_doc_id: claimData.passbook_doc_id || null,
+      magistrate_affidavit_doc_id: claimData.magistrate_affidavit_doc_id || null,
+      title_deed_doc_id: claimData.title_deed_doc_id || null,
+      entry_by: claimData.entry_by || 'citizen',
+      entry_ts: claimData.entry_ts || new Date(),
+      updt_ts: new Date(),
+      updt_by: claimData.updt_by || null,
+      nationality: nationality || claimData.nationality || null,
+      religion: religion || claimData.religion || null,
+      caste_category: caste_category || claimData.caste_category || null,
+      occupation: occupation || claimData.occupation || null,
+      epic_no_enc: resolvedEpicEnc || claimData.epic_no_enc || null,
       present_address: present_address || claimData.present_address || null,
       permanent_address: permanent_address || claimData.permanent_address || null,
-      bank_name: bank_name || claimData.bank_name || null,
-      bank_branch: bank_branch || claimData.bank_branch || null,
-      bank_account_number: bank_account_number || claimData.bank_account_number || null,
-      bank_ifsc: bank_ifsc || claimData.bank_ifsc || null,
-      pincode: pincode || claimData.pincode || null,
       state_lgd: state_lgd || claimData.state_lgd || null,
       district_lgd: district_lgd || claimData.district_lgd || null,
       block_lgd: block_lgd || claimData.block_lgd || null,
       village_lgd: village_lgd || claimData.village_lgd || null,
-      occupation: occupation || claimData.occupation || null,
-      gender: gender || claimData.gender || null,
-      religion: religion || claimData.religion || null,
-      citizen_id: data.citizen_id || claimData.citizen_id || null,
-      owner_id: data.owner_id || claimData.owner_id || null,
-      epic_no_enc: resolvedEpicEnc || claimData.epic_no_enc || null,
-      id: (claimData.id && String(claimData.id).trim()) || randomUUID(),
+      pincode: pincode || claimData.pincode || null,
+      bank_name: bank_name || claimData.bank_name || null,
+      bank_branch: bank_branch || claimData.bank_branch || null,
+      bank_account_number: bank_account_number || claimData.bank_account_number || null,
+      bank_ifsc: bank_ifsc || claimData.bank_ifsc || null,
+      signed_form_i_doc_id: signed_form_i_doc_id || claimData.signed_form_i_doc_id || null,
+      dispute_doc_id: dispute_doc_id || claimData.dispute_doc_id || null,
+      dispute_doc_type: dispute_doc_type || claimData.dispute_doc_type || null,
+      citizen_id_hash: claimData.citizen_id_hash || null,
+      claimant_name: claimant_name || claimData.claimant_name || null,
+      plot_id: claimData.plot_id || null,
+      own_share_acres: claimData.own_share_acres || null,
+      opted_monetary_in_lieu_of_employment: claimData.opted_monetary_in_lieu_of_employment ?? null,
+      meta: claimData.meta || null,
       ...(plots && Array.isArray(plots) && plots.length > 0
         ? {
             form_i_claim_plot: {
@@ -513,11 +575,9 @@ export class PrismaClaimRepository implements IClaimRepository {
     };
 
     if (claimant_name !== undefined) updatePayload.claimant_name = claimant_name;
-    if (father_husband_name !== undefined) updatePayload.father_husband_name = father_husband_name;
     if (present_address !== undefined) updatePayload.present_address = present_address;
     if (permanent_address !== undefined) updatePayload.permanent_address = permanent_address;
     if (occupation !== undefined) updatePayload.occupation = occupation;
-    if (gender !== undefined) updatePayload.gender = gender;
     if (nationality !== undefined) updatePayload.nationality = nationality;
     if (religion !== undefined) updatePayload.religion = religion;
     if (caste_category !== undefined) updatePayload.caste_category = caste_category;
@@ -546,6 +606,11 @@ export class PrismaClaimRepository implements IClaimRepository {
     delete updatePayload.plots;
     delete updatePayload.plot_entries;
     delete updatePayload.form_i_claim_plot;
+    delete updatePayload.father_husband_name;
+    delete updatePayload.gender;
+    delete updatePayload.date_of_birth;
+    delete updatePayload.epicNo;
+    delete updatePayload.epic_no;
 
     const updatedClaim = await db.form_i_claim.update({
       where: { id },
