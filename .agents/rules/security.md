@@ -22,9 +22,34 @@ trigger: always_on
 - Enforce session expiry/refresh via the existing auth service — don't extend
   sessions indefinitely
 
-## Authorization (RBAC)
-- Every permission/role check goes through AuthorizationService via Container —
-  never a hardcoded `if (user.role === 'admin')` check inline
+## Authorization (RBAC) & Global Role/Permission Guards (MANDATORY)
+- **MANDATORY USAGE OF GLOBAL FUNCTIONS**:
+  EVERY role or permission check across the entire application (client and server) MUST use the canonical reusable functions:
+  - **Server-Side (`@/core/authorization/utils/auth-user-guards`)**:
+    - `hasRole(user, role)` — case- and delimiter-normalized exact role matching against `user.roles`
+    - `hasAnyRole(user, roles)` — checks if user has at least one of the specified roles
+    - `hasAllRoles(user, roles)` — checks if user has all of the specified roles
+    - `hasPermission(user, permission)` — checks permission holding with wildcard `*` privilege bypass via `isPrivileged(user)`
+    - `hasAnyPermission(user, permissions)` — checks if user has any of the specified permissions
+    - `hasAllPermissions(user, permissions)` — checks if user has all of the specified permissions
+  - **Client-Side (`@/core/authorization/hooks` & `@/core/authorization/components`)**:
+    - `useRole()` → `{ hasRole, hasAnyRole, hasAllRoles, roles }` (delegates to auth-user-guards)
+    - `usePermission()` → `{ hasPermission, hasAnyPermission, hasAllPermissions, permissions }` (delegates to auth-user-guards)
+    - Declarative UI components:
+      - `<Can permission="project.edit">` (or `permission={['p1', 'p2']}`)
+      - `<CanAny permissions={['p1', 'p2']}>`
+      - `<Cannot permission="project.delete">`
+      - `<RoleGuard role="Surveyor">` (or `role={['r1', 'r2']}` with `requireAll={true|false}`)
+  - **API Route Guarding (`@/core/authorization/middleware/authorize`)**:
+    - `const auth = await authorizeApi('permission')` (or `authorizeApi(['p1', 'p2'])`): validates user session and permissions, returning standardized 401 `{ error: unauthorized() }` or 403 `{ error: forbidden() }`.
+    - `const auth = await authorizeModuleApi(moduleCode, action)`: dynamic module action guard.
+    - If session is already loaded (`user = await getCurrentUser()`): validate via `hasPermission(user, permission)` or `hasRole(user, role)`.
+- **FORBIDDEN (Zero Tolerance)**:
+  - NEVER write inline role checks: `if (user.role === 'admin')`, `if (user.roles?.includes('...'))`
+  - NEVER write inline permission checks: `if (user.permissions?.includes('...'))`
+  - NEVER use substring/regex checks on role names: `role.includes('admin')` or `/surveyor/i.test(role)`
+  - NEVER fabricate alias dictionaries or bridge tables (e.g. `CANONICAL_ROLE_ALIASES` or `role-affinity.ts`)
+  - NEVER treat hierarchy tiers (`unit_office`, `area_office`, `hq_office`, `board`) as role names — tiers are PERMISSIONS (`tier.*`) resolved via `RoleHierarchyResolver.matches`
 - Enforce authorization on BOTH client (hide UI) AND server (reject request) —
   a client-only permission check is not a security control
 - Check authorization on the SPECIFIC resource being accessed, not just the action

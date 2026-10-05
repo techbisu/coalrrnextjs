@@ -1,7 +1,7 @@
-# COALRR Edge Security & Proxy Architecture (`src/middleware.ts`)
+# COALRR Edge Security & Proxy Architecture (`src/proxy.ts`)
 
 ## 1. Overview
-The COALRR Next.js Edge Middleware acts as the first line of defense for both enterprise users (colliery managers, land officers, HQ directors) and external citizens accessing public claim services. Operating at the Next.js network edge before request routing reaches use cases or database queries, it guarantees deterministic, low-latency security enforcement.
+The COALRR Network Proxy (`src/proxy.ts`, conforming to Next.js 16+ convention, formerly `middleware.ts`) acts as the first line of defense for both enterprise users (colliery managers, land officers, HQ directors) and external citizens accessing public claim services. Operating at the network boundary before request routing reaches use cases or database queries, it guarantees deterministic, low-latency security enforcement.
 
 ---
 
@@ -9,17 +9,25 @@ The COALRR Next.js Edge Middleware acts as the first line of defense for both en
 
 ### 2.1 Enterprise Security Headers (`SecurityHeadersStage.ts`)
 Injected on all non-static responses to mitigate clickjacking, MIME-sniffing, XSS, and unauthorized framing:
-- **`Content-Security-Policy`**: Strictly tuned for Next.js App Router:
+- **`Content-Security-Policy`**: Strictly tuned for Next.js App Router with Route-Aware Anti-Framing & Granular `frame-src`:
   - `default-src 'self'`
   - `base-uri 'self'`
   - `object-src 'none'`
-  - `frame-ancestors 'none'`
+  - **Clickjacking Anti-Framing & CSP `frame-src` Invariants**:
+    - **Default/Normal Routes**: Strict anti-framing (`frame-ancestors 'none'`, `frame-src 'none'`).
+    - **General Document Routes & Download Endpoints (`/documents/*`, `/api/files/*/download`, `/api/claims/*/download`)**: Same-origin framing permitted (`frame-ancestors 'self'`, `frame-src 'self'`), explicitly excluding `blob:` to eliminate arbitrary blob URL embedding vectors.
+    - **Specific Document Viewer Route (`/documents/viewer`)**: Strictly confined route permitting client blob previews (`frame-ancestors 'self'`, `frame-src 'self' blob:`).
   - `script-src 'self' 'unsafe-eval' 'unsafe-inline'`
   - `style-src 'self' 'unsafe-inline'`
-  - `img-src 'self' data: blob:`
+  - `img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com`
   - `font-src 'self' data:`
   - `connect-src 'self'`
-- **`X-Frame-Options`**: `DENY` (prevents UI redressing / clickjacking across all frames).
+- **`X-Frame-Options`**:
+  - `DENY` on all standard routes (blocks all framing).
+  - `SAMEORIGIN` strictly scoped to document viewer and download routes.
+- **Iframe Sandboxing (`DOCUMENT_PREVIEW_IFRAME_SANDBOX`)**:
+  - Enforced across document preview iframes (`FilePreview.tsx`, `DocumentEngine.tsx`) with `sandbox="allow-scripts allow-same-origin allow-popups"`.
+  - Disallows `allow-top-navigation`, `allow-modals`, and unrestricted sandbox escape primitives.
 - **`X-Content-Type-Options`**: `nosniff` (blocks MIME confusion attacks).
 - **`Referrer-Policy`**: `strict-origin-when-cross-origin` (prevents PII leakage in referrers).
 - **`Permissions-Policy`**: `camera=(), microphone=(), geolocation=(self)` (allows plot GIS surveying while locking down unused sensors).

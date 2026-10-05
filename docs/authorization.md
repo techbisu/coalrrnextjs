@@ -100,6 +100,45 @@ Auth failures use the shared `src/app/api/_lib.ts` helpers:
 - Deferred follow-up slice: detail scoping for proposals and the deep-join
   class (rnr-payrolls, disbursement, ledger, possession, milestones, dashboard).
 
+## Permission cache freshness (TTL + admin invalidation)
+
+`AuthorizationService.loadUserContext` caches each user's roles+permissions in
+the in-process `PermissionCache`
+(`src/core/authorization/cache/PermissionCache.ts`). App-level writes
+(`RoleService`, `PrismaRoleRepository`, the user/role admin APIs) invalidate
+eagerly — but **direct DB grant writes (seeds, manual SQL migrations) bypass
+every app-level invalidator**, so without a bound a stale deny/allow can be
+served until the process restarts. Two mechanisms close that gap:
+
+- **TTL (safety net).** Entries expire after
+  `securityConfig.permissionCache.ttlSeconds` (env `PERMISSION_CACHE_TTL_S`,
+  default **60** seconds). After any direct grant write, the new permission
+  state is picked up within one TTL window with no restart.
+- **Admin invalidation (immediate).**
+  `POST /api/authorization/cache` with `{ "scope": "all" }` (everyone) or
+  `{ "scope": "user", "user_id": "46" }` (one user) drops cached contexts
+  instantly. `GET /api/authorization/cache` returns
+  `{ ttl_seconds, entries }` for ops checks. Both are gated on
+  `permission.manage` (fallback `role.manage`; wildcard holders pass via the
+  standard `authorizeApi` path — no inline role checks).
+
+Notes:
+
+- The cache Map is pinned to `globalThis` (`__coalrrPermissionCache`). This
+  is load-bearing: Next.js dev (Turbopack) compiles per-route bundles, so a
+  plain module-level Map yields one instance PER ROUTE and invalidations
+  never reach the instances other routes read (live-verified: a stale allow
+  survived an admin invalidate until the Map was globalThis-pinned).
+- The cache is per-process; in a multi-process/multi-instance production
+deployment the TTL is the only cross-process bound (Redis-backed cache +
+pub/sub invalidation is the tracked upgrade path).
+- Invalidation is still mandatory on app-level grant/revoke writes — the TTL
+is a fallback for out-of-band writes, not a substitute.
+- Live-verified (dev, :3000): direct-SQL grant → stale deny served; admin
+`POST /api/authorization/cache {"scope":"user","user_id":"46"}` → immediate
+200. Direct-SQL revoke → stale allow served; after one TTL window (no
+call, no restart) the deny is served again.
+
 ## Verification
 
 - Unit invariants: `tests/unit/core/authorization/rbac-invariants.test.ts`

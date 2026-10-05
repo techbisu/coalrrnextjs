@@ -13,7 +13,7 @@ import { UpdateRnrPayrollStateSchema } from '@/shared/schemas/rnr-payroll.schema
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.view', 'payroll.view', 'project.view'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await params
     
@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       'workflow.approve',
       'payroll.create',
     ])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await params
     const body = await readJson<Record<string, unknown>>(req)
@@ -84,7 +84,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.create', 'payroll.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await params
     

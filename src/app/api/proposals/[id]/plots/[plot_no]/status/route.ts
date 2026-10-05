@@ -8,7 +8,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; plot_no: string }> }
 ) {
   const auth = await authorizeApi('proposal.edit')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id, plot_no } = await params

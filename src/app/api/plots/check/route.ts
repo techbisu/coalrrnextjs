@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
     // Use authorizeApi to ensure only authenticated users can check
     const { authorizeApi } = await import('@/core/authorization/middleware/authorize');
     const authResult = await authorizeApi('acquisition.edit');
-    if (authResult.error) {
-      return authResult.error;
+    if (!authResult.success) {
+      return authResult.response;
     }
 
     const exists = await acqProposalRepository.checkDuplicatePlots(

@@ -14,8 +14,8 @@ export async function generateMetadata() {
 }
 
 export default async function AuditLogsPage() {
-  const auth = await authorizeApi('audit.view');
-  if (auth.error) redirect('/');
+  const auth = await authorizeApi('*');
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin');
 

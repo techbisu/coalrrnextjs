@@ -17,7 +17,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('project.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const result = await getProjectDetailUseCase.execute({ projectId: id })
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('project.edit')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
 
@@ -74,7 +74,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('project.delete')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
 

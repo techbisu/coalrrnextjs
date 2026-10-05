@@ -8,6 +8,8 @@ import { Languages, Globe } from 'lucide-react';
 
 import { BackButton } from '@/shared/components/ui/back-button';
 import { getTranslations } from 'next-intl/server';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +23,9 @@ interface LocalizationPageProps {
 }
 
 export default async function AdminLocalizationPage({ searchParams }: LocalizationPageProps) {
+  const auth = await authorizeApi('*');
+  if (!auth.success) redirect('/');
+
   const { module: currentModule, search: currentSearch, page: currentPage } = await searchParamsCache.parse(searchParams);
 
   const t = await getTranslations('admin');

@@ -19,6 +19,7 @@ export {
   edgeRateLimiter,
   type EdgeRateLimitTier,
   type EdgeRateLimitResult,
+  type EdgeRateLimitContext,
 } from './EdgeRateLimiter'
 
-export { SecurityHeadersStage, HostValidationStage, CsrfValidationStage } from './stages'
+export { SecurityHeadersStage, isDocumentViewerRoute, isDocumentRoute, isBlobViewerRoute, HostValidationStage, CsrfValidationStage } from './stages'

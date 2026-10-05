@@ -6,7 +6,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(_req: NextRequest) {
   const auth = await authorizeApi('dashboard.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const result = await Container.getSystemDashboardUseCase.execute()

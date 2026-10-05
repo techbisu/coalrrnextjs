@@ -79,6 +79,7 @@ export interface TribunalTransformResult {
   order_id: string
   court_id: string
   previous_type: string
+  skipped_claim_ids?: string[]
 }
 
 export interface ExhaustMonetaryResult {

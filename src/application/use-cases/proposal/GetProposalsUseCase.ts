@@ -60,7 +60,11 @@ export class GetProposalsUseCase implements IUseCase<GetProposalsRequest, any[]>
           projectName: p.project?.projNm || `Project ${p.proj_cd}`,
           ecl_proj_cd: p.project?.eclProjCd || null,
           acq_mode_id: Number(p.acq_mode_id),
-          state: p.overall_status,
+          // Live workflow phase (process_instance.current_phase, overlaid onto
+          // current_stage_cd by the repository) is authoritative for the list
+          // badge — same rule as the detail page; overall_status only advances
+          // at terminal, which left rows stuck on 'Drafting'.
+          state: (p as any).current_stage_cd || p.overall_status,
           proposal_title: p.proposal_no,
           description: p.purpose_justification,
           proposed_by: p.entry_by,

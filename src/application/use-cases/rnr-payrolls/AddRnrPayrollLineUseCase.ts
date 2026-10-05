@@ -2,6 +2,7 @@ import { IUseCase } from '../../../core/interfaces/UseCase.interface';
 import { Ok, Fail, Result } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollLineData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { AddRnrLineSchema, AddRnrLineInput } from '@/shared/schemas/rnr-payroll.schema';
+import { rnrConfig } from '@/core/config/rnr.config';
 import Decimal from 'decimal.js';
 
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
@@ -23,7 +24,7 @@ export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, 
       return Fail('R&R payroll not found');
     }
 
-    if (payroll.state !== 'Drafting') {
+    if (payroll.state !== rnrConfig.payrollStates.DRAFTING) {
       return Fail(`Cannot add line to payroll in state: ${payroll.state}`);
     }
 
@@ -42,6 +43,16 @@ export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, 
 
     const payeeName = input.payee_name || input.beneficiary_name || 'N/A';
     const pafId = input.paf_id || 'PAF_UNLINKED';
+
+    // SOR rate resolution gate (M7-6): master.sor_rate is the authoritative rate
+    // catalog. A sor_rate_code that could not be resolved to a rate must NEVER
+    // silently bill the line at 0.00 — fail closed until the catalog is seeded
+    // (see docs/rnr-payrolls.md "SOR Rate Catalog" backlog).
+    if (input.sor_rate_code != null && input.rate_per_unit == null) {
+      return Fail(
+        `SOR rate '${input.sor_rate_code}' could not be resolved from master.sor_rate. Seed the rate catalog or supply an expert certificate / explicit valuation amount.`
+      );
+    }
 
     // Statutory calculation using Decimal.js (never native JS floating point)
     let amount: string;
@@ -74,7 +85,11 @@ export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, 
         amount,
       };
     } else {
-      amount = '0.00';
+      // M7-6 fail-closed: no valuation basis at all. Silent 0.00 entitlements
+      // are prohibited — every line must trace to a rate, certificate, or valuation.
+      return Fail(
+        'Valuation basis required: provide rate_per_unit (SOR rate book), expert_amount (certificate), or valuation_amount.'
+      );
     }
 
     const entitlementType = input.entitlement_type || input.sor_rate_code || input.line_kind || 'ASSET';

@@ -9,8 +9,8 @@ import { getTranslations } from 'next-intl/server'
 export const dynamic = 'force-dynamic'
 
 export default async function MasterDataPage({ params }: { params: Promise<{ table: string }> }) {
-  const auth = await authorizeApi('project.view') // placeholder permission
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin')
 

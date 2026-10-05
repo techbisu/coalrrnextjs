@@ -8,6 +8,7 @@
  *
  * Stubbed raw SQL calls are marked with TODO(prisma-generate).
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import { db } from '@/lib/db'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type {
@@ -112,15 +113,17 @@ function rowToMember(row: any): PafMemberRow {
 
 export class PrismaPafFamilyRepository implements IPafFamilyRepository {
   /**
-   * Atomically increments the per-proposal PAF ID sequence.
+   * Atomically increments the per-project PAF ID sequence.
    * Uses a PostgreSQL UPSERT for concurrency safety (no lost increments).
+   * Keyed by proj_cd because PAF IDs (PAF/<PROJ_CD>/<SEQ>) are unique per
+   * project, not per proposal (M61 re-key).
    */
-  async allocatePafId(proposalId: string, projCd: string): Promise<Result<string, string>> {
+  async allocatePafId(projCd: string): Promise<Result<string, string>> {
     try {
       const rows = await db.$queryRaw<{ new_seq: number }[]>`
-        INSERT INTO paf.paf_id_sequence (proposal_id, last_seq)
-        VALUES (${proposalId}::uuid, 1)
-        ON CONFLICT (proposal_id) DO UPDATE
+        INSERT INTO paf.paf_id_sequence (proj_cd, last_seq)
+        VALUES (${projCd}, 1)
+        ON CONFLICT (proj_cd) DO UPDATE
           SET last_seq = paf.paf_id_sequence.last_seq + 1
         RETURNING last_seq AS new_seq
       `
@@ -588,7 +591,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
             ...(a.freeze_status ? { freeze_status: freezeStatus } : {}),
             ...(a.justification !== undefined ? { justification: a.justification } : {}),
             updt_by: a.entry_by,
-            updt_ts: BigInt(Date.now()),
+            updt_ts: nowEpoch(),
           },
         })
       }

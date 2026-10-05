@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('project.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const bodyResult = await validateBody(req, GenerateFormXXIISchema)

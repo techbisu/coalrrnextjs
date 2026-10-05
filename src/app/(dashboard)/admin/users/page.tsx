@@ -7,8 +7,8 @@ import { getTranslations } from 'next-intl/server'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ page?: string, q?: string, tab?: 'verified' | 'unverified' }> }) {
-  const auth = await authorizeApi('admin.users.view')
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin')
 

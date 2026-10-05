@@ -40,6 +40,13 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
         "selector": "TSAsExpression[expression.name='db'][typeAnnotation.type='TSAnyKeyword']",
         "message": "Never use `(db as any)`. Use the typed delegate (db.<model>); if a model is missing, run `npx prisma db pull && npx prisma generate` first. See docs/db-audit-report.md (Category C).",
       },
+      {
+        // CR2 / DEC-7: all `*_ts` BigInt columns store epoch SECONDS (DB default
+        // date_part('epoch', now())). BigInt(Date.now()) writes MILLISECONDS —
+        // a 1000x timestamp corruption. Use nowEpoch() from '@/shared/utils/epoch'.
+        "selector": "CallExpression[callee.name='BigInt'] CallExpression[callee.object.name='Date'][callee.property.name='now']",
+        "message": "BigInt(Date.now()) writes epoch MILLISECONDS into *_ts columns that store epoch SECONDS (1000x corruption). Use nowEpoch() from '@/shared/utils/epoch'. See .agents/rules/database.md (CR2 / DEC-7).",
+      },
     ],
     "@typescript-eslint/ban-ts-comment": [
       "error",

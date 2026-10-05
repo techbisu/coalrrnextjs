@@ -4,6 +4,7 @@
  * Pre-lock: hard delete.
  * Post-lock: supersession (audit trail preserved, new row created).
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -42,7 +43,7 @@ export class RemovePafAssetUseCase implements IUseCase<RemovePafAssetRequest, vo
       request.asset_id,
       isLocked,
       request.actor_user_id,
-      BigInt(Date.now()),
+      nowEpoch(),
       request.reason,
     )
   }

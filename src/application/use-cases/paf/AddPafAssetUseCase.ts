@@ -1,6 +1,7 @@
 /**
  * AddPafAssetUseCase
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, PafAssetRow } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -52,7 +53,7 @@ export class AddPafAssetUseCase implements IUseCase<AddPafAssetRequest, PafAsset
       dimensions: (data as any).dimensions ?? null,
       freeze_status: 'PENDING',
       entry_by: request.actor_user_id,
-      entry_ts: BigInt(Date.now()),
+      entry_ts: nowEpoch(),
     })
 
     return result

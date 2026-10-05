@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
+import { ACQ_LAND_SCHEDULE, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 export interface SyncChecklistContextPayload {
   entityId: string // proposal_id
@@ -225,7 +225,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
 
   // For manual flags: entity_flag always wins (human input)
   const resolved_has_disputed_land    = flagMap['is_disputed_land']         ?? false
-  const resolved_has_formal_negotiation = flagMap['has_formal_negotiation'] ?? (Number(proposal.acq_mode_id) === 6)
+  const resolved_has_formal_negotiation = flagMap['has_formal_negotiation'] ?? (Number(proposal.acq_mode_id) === ACQ_MODE_ID.DIRECT_PURCHASE)
   
   // If baseline check says it's breached, it ALWAYS requires board approval.
   // Otherwise, fallback to the user's manual override checkbox in entity_flag (defaults to false if not set).
@@ -246,7 +246,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
     has_formal_negotiation:     resolved_has_formal_negotiation,
     is_cross_colliery,
     acqModeId:            Number(proposal.acq_mode_id),
-    is_rfctlarr:          Number(proposal.acq_mode_id) === 2,
+    is_rfctlarr:          Number(proposal.acq_mode_id) === ACQ_MODE_ID.RFCTLARR,
     is_board_approval_req: resolved_is_board_approval_req,
     stage: proposal.current_stage_cd
   }

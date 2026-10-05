@@ -13,15 +13,8 @@ export async function generateMetadata() {
 }
 
 export default async function PossessionIndexPage({ searchParams }: PageProps) {
-  let auth = await authorizeApi('possession.view')
-  if (auth.error) {
-    auth = await authorizeApi('proposal.view')
-    if (auth.error) {
-      auth = await authorizeApi('acquisition.view')
-    }
-  }
-
-  if (auth.error) {
+  const auth = await authorizeApi(['possession.view', 'proposal.view', 'acquisition.view'])
+  if (!auth.success) {
     redirect('/')
   }
 

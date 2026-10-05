@@ -75,4 +75,5 @@ export interface IRnrPayrollRepository {
   allocateAwardNo(projectId: string): Promise<string>;
   recomputeTotal(payrollId: string): Promise<{ family_count: number; total_award: string }>;
   delete(id: string): Promise<void>;
+  getSorRates?(): Promise<Array<{ code: string; label: string; rate_per_unit: number; unit: string }>>;
 }

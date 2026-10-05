@@ -10,6 +10,7 @@
  * Supersession:
  *   - If an active card exists, marks it as 'REPLACED' and links superseded_by to the new card.
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -58,7 +59,7 @@ export class GeneratePafCardUseCase implements IUseCase<GeneratePafCardRequest, 
       const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase()
       const cardNo = `PAF-CARD-${family.proj_cd}-${cleanPaf}-${request.version[0]}-${randomSuffix}`.slice(0, 60)
 
-      const nowTs = BigInt(Date.now())
+      const nowTs = nowEpoch()
       const issuanceIso = new Date(Number(nowTs)).toISOString()
 
       let cardData: Record<string, unknown>

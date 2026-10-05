@@ -152,7 +152,7 @@ BEGIN
     v_test_proposal,
     'M54-TRIGGER-PROBE',
     v_test_mouza,
-    0.0001, 'CANCELLED', 'm54probe'
+    0.0001, 'DROPPED', 'm54probe'
   ) RETURNING schedule_id INTO v_test_schedule;
 
   SELECT COUNT(*) INTO v_hist_count

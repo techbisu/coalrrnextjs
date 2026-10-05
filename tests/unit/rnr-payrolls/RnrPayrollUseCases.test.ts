@@ -6,6 +6,7 @@ import { PublishRnrAwardUseCase } from '@/application/use-cases/rnr-payrolls/Pub
 import { UpdateRnrPayrollStateUseCase } from '@/application/use-cases/rnr-payrolls/UpdateRnrPayrollStateUseCase';
 import { GetEligibleRnrFamiliesUseCase } from '@/application/use-cases/rnr-payrolls/GetEligibleRnrFamiliesUseCase';
 import { IRnrPayrollRepository, RnrPayrollData, RnrPayrollLineData } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+import { rnrConfig } from '@/core/config/rnr.config';
 
 // Mock Audit service
 vi.mock('@/core/audit/services/AuditService', () => ({
@@ -236,10 +237,39 @@ describe('R&R Payroll Use Cases', () => {
   });
 
   describe('PublishRnrAwardUseCase', () => {
+    it('rejects publish unless payroll is in CmdSanction state (M7-5 gate)', async () => {
+      const createUseCase = new CreateRnrPayrollUseCase(repo);
+      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const payrollId = pRes.value!.id;
+
+      const publishUseCase = new PublishRnrAwardUseCase(repo);
+      const res = await publishUseCase.execute({
+        payroll_id: payrollId,
+        published_by: 'OFFICER_01',
+      });
+
+      expect(res.isFailure).toBe(true);
+      expect(res.error).toContain('CmdSanction');
+    });
+
     it('allocates award number and advances state to RnRAwardApproved', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
       const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
       const payrollId = pRes.value!.id;
+
+      // Walk the canonical machine up to the publish precondition stage (rnrConfig SSoT)
+      const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
+      const chain = [
+        rnrConfig.payrollStates.UNIT_SUBMITTED,
+        rnrConfig.payrollStates.AREA_VETTING,
+        rnrConfig.payrollStates.HQ_VETTING,
+        rnrConfig.payrollStates.DIRECTOR_CONSENT,
+        rnrConfig.payrollStates.CMD_SANCTION,
+      ];
+      for (const stage of chain) {
+        const step = await updateUseCase.execute({ id: payrollId, state: stage });
+        expect(step.isSuccess).toBe(true);
+      }
 
       const publishUseCase = new PublishRnrAwardUseCase(repo);
       const res = await publishUseCase.execute({

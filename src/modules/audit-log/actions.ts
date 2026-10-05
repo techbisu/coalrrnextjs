@@ -6,7 +6,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize';
 export async function fetchAuditLogsAction(filters: any) {
   // Use authorization
   const auth = await authorizeApi('audit.view');
-  if ('error' in auth) {
+  if (!auth.success) {
     throw new Error('Unauthorized');
   }
 

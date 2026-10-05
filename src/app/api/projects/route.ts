@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
 
     // Authorization
     const auth = await authorizeApi('project.view')
+<<<<<<< HEAD
     let userScope: any = undefined
     if (auth.error) {
       const { getCurrentCitizen } = await import('@/lib/citizen-auth')
@@ -46,6 +47,9 @@ export async function GET(req: NextRequest) {
     } else {
       userScope = auth.user.scope
     }
+=======
+    if (!auth.success) return auth.response
+>>>>>>> origin/biswajit
 
     // Validation
     const queryResult = validateQuery(req, PaginationSchema)
@@ -97,7 +101,7 @@ export async function POST(req: NextRequest) {
 
     // Authorization
     const auth = await authorizeApi('project.create')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     // Validation
     const bodyResult = await validateBody(req, CreateProjectSchema)

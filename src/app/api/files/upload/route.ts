@@ -6,9 +6,12 @@ import path from 'path';
 
 export async function POST(request: Request) {
   try {
-    // Get authenticated user — no permission gate; upload access is implicit via authenticated UI flows
+    // Get authenticated user — require authentication, no fallback to 'anonymous'
     const user = await getCurrentUser();
-    const owner_id = user?.id || 'anonymous';
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const owner_id = user.id;
 
     const formData = await request.formData();
     const file = formData.get('file') as File;

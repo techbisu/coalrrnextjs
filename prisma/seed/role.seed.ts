@@ -159,6 +159,11 @@ export const HOTFIX_PERMS = [
   'land_schedule.view',
   'land_schedule.edit',
   'document.download_docx',
+  'claim.certify',
+  'claim.legal_scrutiny',
+  'user.manage',
+  'edx.record',
+  'proposal.reassign',
 ] as const
 
 export const SEEDED_PERMISSIONS = [...CANONICAL_PERMS, ...HOTFIX_PERMS] as const
@@ -198,6 +203,7 @@ export async function seedRole(db: PrismaClient) {
     'employment.view', 'employment.file.workspace.view',
     'file.workspace.view',
     'milestone.view',
+    'dashboard.view',
   ]
 
   const unitOperatorPerms = [
@@ -220,6 +226,7 @@ export async function seedRole(db: PrismaClient) {
     'land_schedule.view', 'land_schedule.edit',
     'compensation.view', 'compensation.edit',
     'document.download_docx',
+    'dashboard.view',
   ]
 
   const areaReviewerPerms = [
@@ -243,6 +250,7 @@ export async function seedRole(db: PrismaClient) {
     'compensation.view', 'compensation.edit', 'compensation.approve',
     'claim.approve',
     'document.download_docx',
+    'dashboard.view',
   ]
 
   const hqApproverPerms = [
@@ -268,6 +276,7 @@ export async function seedRole(db: PrismaClient) {
     'compensation.view', 'compensation.edit', 'compensation.approve',
     'claim.approve',
     'document.download_docx',
+    'dashboard.view',
   ]
 
   // 2. Role Definitions mapped directly to specifications

@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AppointNomineeUseCase } from '@/application/use-cases/employment/AppointNomineeUseCase'
 import { CheckApplicationGatesUseCase } from '@/application/use-cases/employment/CheckApplicationGatesUseCase'
@@ -244,7 +245,7 @@ describe('M10 Employment Appointment: Concurrency & Fail-Closed Gate Tests', () 
         nominee_name: 'Sunil Soren',
         nominee_gender: 'M',
         state: 'WEBSITE_PUBLICATION',
-        publication_expires_ts: BigInt(Date.now() + 100000),
+        publication_expires_ts: nowEpoch() + BigInt(86400),
         nominee_pool: {
           pooled_acreage: '2.2000' as any,
           status: 'THRESHOLD_MET',

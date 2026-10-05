@@ -21,7 +21,7 @@ export async function GET(
 ) {
   return withRequestContext(request, async () => {
     const auth = await authorizeApi('proposal.view');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;
 
@@ -62,7 +62,7 @@ export async function POST(
 ) {
   return withRequestContext(request, async () => {
     const auth = await authorizeApi('proposal.view');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;
     try {

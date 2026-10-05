@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { IPlotRepository, PlotData } from '@/domain/entities/plot/IPlotRepository'
+import { IPlotRepository, PlotData, TagPriorPurchaseParams } from '@/domain/entities/plot/IPlotRepository'
 
 export class PrismaPlotRepository implements IPlotRepository {
   async findById(id: string): Promise<PlotData | null> {
@@ -117,6 +117,40 @@ export class PrismaPlotRepository implements IPlotRepository {
       return db.plot_schedule.count({
         where: { proposal_id: resolvedUuid },
       }).catch(() => 0);
+    });
+  }
+
+  /**
+   * Atomic update of plot_schedule + master.plot_purchase_status (ADR DEC-2)
+   */
+  async tagPriorPurchase(params: TagPriorPurchaseParams): Promise<any> {
+    return await db.$transaction(async (tx) => {
+      // Record attested source in master.plot_purchase_status
+      await tx.$executeRaw`
+        INSERT INTO master.plot_purchase_status (
+          plot_id, gis_plot_id, acquired_area, source_proposal_id, source_schedule_id,
+          purchase_basis, entry_by
+        ) VALUES (
+          ${params.plotId}, ${params.plotId ? BigInt(params.plotId) : BigInt(0)},
+          ${params.priorPurchasedArea}, ${params.proposalId}::uuid, ${params.scheduleId},
+          'CROSS_COLLIERY_ATTESTATION', ${params.userId}
+        )
+      `;
+
+      // Update plot_schedule (available_area and annexure_state are GENERATED STORED in DB)
+      return await tx.plot_schedule.update({
+        where: { schedule_id: params.scheduleId },
+        data: {
+          previously_purchased_area: params.priorPurchasedArea,
+          to_be_acquired_area: params.toBeAcquiredArea,
+          ...(params.acqStatus ? { acq_status: params.acqStatus } : {}),
+          ...(params.possStatus ? { poss_status: params.possStatus } : {}),
+          annexure_b_exhausted_area: params.priorPurchasedArea,
+          annexure_b_source_mine: params.sourceMine,
+          remarks: params.remarks,
+          updt_by: params.userId,
+        },
+      });
     });
   }
 }

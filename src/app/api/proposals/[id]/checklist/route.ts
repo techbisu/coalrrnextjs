@@ -11,7 +11,7 @@ const CHECKABLE_TYPE = ACQ_LAND_SCHEDULE
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id } = await params
 

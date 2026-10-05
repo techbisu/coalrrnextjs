@@ -8,9 +8,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('proposal.view');
-  if (auth.error) {
-    return auth.error;
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     const paramsData = await params;
@@ -37,9 +37,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('proposal.edit');
-  if (auth.error) {
-    return auth.error;
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     const paramsData = await params;
@@ -57,6 +57,18 @@ export async function PATCH(
         return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
       }
       return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    // Auto-complete the ADJACENT_MINES_SELECTED workflow task when adjacent
+    // mines are part of this update (otherwise the task can never complete and
+    // the proposal can never leave the PREPARATION phase).
+    if (body && Array.isArray(body.adjacent_collieries) && body.adjacent_collieries.length > 0) {
+      try {
+        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+        await new LandAcqWorkflowService().onAdjacentMinesSelected(proposalId, Number(auth.user!.id));
+      } catch (wfErr: any) {
+        console.error('[PATCH /api/proposals/:id] adjacent-mines task completion failed:', wfErr);
+      }
     }
 
     return NextResponse.json({ success: true, data: result.value }, { status: 200 });

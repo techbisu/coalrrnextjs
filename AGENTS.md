@@ -29,8 +29,16 @@ Stack: Next.js + Prisma + Postgres. Architecture: Clean Architecture/DDD in src/
 *   **Validation:** one zod schema per entity, shared client+server — validation.md
 *   **Optimization:** think structure/perf before coding — optimization.md
 *   **No Hardcoding:** absolutely NOTHING should be hardcoded statically in the code (magic strings, IDs, UI labels, limits) — always use DB, env, or config.
+*   **Role & Permission Checks:** MUST use canonical `hasRole` & `hasPermission` (and their `hasAny*` / `hasAll*` variants) across the full application (client & server). Inline checks (`===`, `.includes()`, regex, or alias maps) are strictly FORBIDDEN.
 *   **Translations:** every page/module must use i18n, seeded module-wise — translations.md
 *   **Naming Conventions:** strict snake_case for payloads/DB, no camelCase aliases — naming-conventions.md
+
+## Role & Permission Verification (Single Source of Truth)
+*   **Zero Inline Comparison**: NEVER perform inline checks like `user.role === 'admin'`, `user.roles?.includes(...)`, `user.permissions?.includes(...)`, or custom alias maps.
+*   **Server-Side**: MUST use `hasRole(user, role)`, `hasAnyRole(user, roles)`, `hasAllRoles(user, roles)`, `hasPermission(user, permission)`, `hasAnyPermission(user, permissions)`, and `isPrivileged(user)` from `@/core/authorization/utils/auth-user-guards`.
+*   **Client-Side**: MUST use `useRole()` (`hasRole`, `hasAnyRole`, `hasAllRoles`) and `usePermission()` (`hasPermission`, `hasAnyPermission`, `hasAllPermissions`) from `@/core/authorization/hooks`, or declarative UI components `<Can permission="...">`, `<CanAny permissions={[...]}>`, `<Cannot permission="...">`, `<RoleGuard role="...">` from `@/core/authorization/components`.
+*   **API Route Guarding**: API routes MUST use `const auth = await authorizeApi('permission')` (or `authorizeModuleApi(module, action)`) from `@/core/authorization/middleware/authorize` which handles 401/403 responses automatically, or call `hasRole`/`hasPermission` on the session `user` before executing logic.
+*   **Tiers vs Roles**: `unit_office`, `area_office`, `hq_office`, and `board` are **tier permissions** (`tier.*`), not role names. Evaluate workflow routing via `RoleHierarchyResolver.matches(role, requiredRole, permissions)` or tier permission holding, never by inventing role aliases.
 
 ## Do not touch
 *   old_schema.prisma (deprecated)
@@ -58,107 +66,31 @@ Stack: Next.js + Prisma + Postgres. Architecture: Clean Architecture/DDD in src/
 
 ---
 
-# AGENT DEVELOPMENT PROTOCOL
+## Agent Memory Protocol (binding)
 
-This protocol is a mandatory governing instruction set for all AI agents operating within this repository. To eliminate architectural drift, eliminate phantom models, and maintain strict consistency across sessions, the AI must maintain `MEMORY.md` as the authoritative Single Source of Truth (SSoT) for system state, database topology, and business invariants.
+This protocol is a mandatory governing instruction set for all AI agents operating within COALRR (`coalrrnextjs`). To eliminate architectural drift, eliminate phantom models, and maintain strict consistency across sessions, the AI must maintain the `.agent-memory/` directory as the authoritative Single Source of Truth (SSoT) for system state, database topology, business invariants, and architectural decisions.
 
----
+### 1. Agent Memory Architecture (`.agent-memory/`)
+- **`.agent-memory/schema-map.md`**: Single Source of Truth for database catalog topology across all 13 PostgreSQL schemas (`acquisition`, `audit`, `citizen`, `claims`, `disbursement`, `edx`, `employment`, `master`, `paf`, `payroll`, `possession`, `public`, `rnr`). Contains snapshot metadata, migration state, per-schema table registries with PK/FK/model/row mappings, compact FK naming compliance matrix, and the 5-point anomaly appendix. Generated via `scripts/audit/generate-schema-memory.ts`.
+- **`.agent-memory/business-rules.md`**: Append-only registry of active business rules, statutory invariants, calculation precision formulas, and boundary gates (BR-1 through BR-20+). Rules once recorded are never deleted; modifications require formal supersession logging.
+- **`.agent-memory/decisions.md`**: Append-only Architectural Decision Records (ADR DEC-1 through DEC-6+) capturing ratified platform paradigms, data boundaries, and operational guidelines.
 
-## 1. Schema Registry Requirements
+### 2. Mandatory Pre-Edit Inspection
+Before commencing any architectural, database, or domain logic task, the AI MUST:
+1. Read `.agent-memory/schema-map.md` to verify current tables, primary keys, foreign keys, and model mappings in scope.
+2. Read `.agent-memory/business-rules.md` to confirm active business invariants (e.g. BR-1 one job per PAN, BR-2 XOR burn, BR-6 append-only ledger, BR-9 Annexure Golden Invariant $B + C \equiv T$, BR-19 FK naming identity).
+3. Read `.agent-memory/decisions.md` to align with ratified architectural decisions (e.g. DEC-1 develop-on, DEC-2 Clean Architecture layering, DEC-3 realm separation, DEC-4 DB-seeded workflows, DEC-5 JobDispatcherService).
 
-Every database table across all schemas in **[DATABASE_NAME]** must be documented in `MEMORY.md` within a structured **Schema Registry**.
+### 3. Schema & Model Constraints
+- **Zero Phantom Tables**: Never retain a model in `prisma/schema.prisma` if the corresponding physical table does not exist in the database (`PRISMA_ONLY = 0`).
+- **FK Name Identity**: Every foreign key column must identically match the target PK column name ($\text{Column Name}(\text{FK}) \equiv \text{Column Name}(\text{Target PK})$), except for approved whitelist exceptions (`parent_id`, `superseded_by`, actor tracking).
+- **Read-Only Inspection**: Database inspections and audit scripts must remain strictly read-only (SELECTs / `information_schema` / `pg_catalog` only; no ALTER/DROP/UPDATE/INSERT).
 
-### Mandatory Table Entry Format
-Every table entry must strictly follow this structure:
-```markdown
-### [SCHEMA_NAME].[TABLE_NAME]
-- **Description**: [Clear 1-sentence statement of entity domain purpose]
-- **Primary Key (PK)**: `[COLUMN_NAME]` ([DATA_TYPE])
-- **Foreign Keys (FK)**:
-  - `[FK_COLUMN]` -> `[TARGET_SCHEMA].[TARGET_TABLE]([TARGET_COLUMN])` [ON DELETE: CASCADE|SET NULL|RESTRICT]
-- **Unique Invariants**: `[UNIQUE_CONSTRAINT_OR_INDEX_COLUMNS]`
-- **Active State / Consumers**: [List of core repositories/use-cases consuming this table]
-```
+### 4. Mandatory Memory Regeneration & Verification Workflow
+For every change involving schema adjustments, migrations, or domain logic:
+1. **Regenerate Schema Memory**: Execute `npx tsx scripts/audit/generate-schema-memory.ts` to rebuild `.agent-memory/schema-map.md` with fresh snapshot metadata and SHA256 checksum.
+2. **Execute Freshness Test**: Run `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts` to ensure 100% structural and cryptographic compliance.
+3. **Execute Type Check**: Run `npx tsc --noEmit` to confirm zero TypeScript compilation errors.
+4. **Append New Invariants**: Record any newly introduced business rule or architectural decision in `.agent-memory/business-rules.md` or `.agent-memory/decisions.md` following the append-only protocol.
 
-### Constraints:
-- **Zero Phantom Tables**: Never retain a model in the ORM schema or data access layer if the corresponding physical table does not exist in **[DATABASE_NAME]**.
-- **Bidirectional FK Auditing**: Every foreign key declared in the application layer must have its physical constraint status in **[DATABASE_NAME]** verified and recorded.
-- **No Unmapped Tables**: Any table added to a migration or seed script must be immediately cataloged in `MEMORY.md`.
-
----
-
-## 2. Business Logic Documentation Standards
-
-Core business rules, state machines, and calculations must be formally captured in `MEMORY.md` under a dedicated **Business Rules Engine** section before or during feature execution.
-
-### Documentation Requirements:
-1. **State Machine Invariants**:
-   - Document all legal state transitions for lifecycle-bearing entities (e.g., `Drafting -> UnderReview -> Approved -> Locked`).
-   - Explicitly list lock conditions (e.g., fields made immutable upon transition).
-2. **Formulae & Calculation Precision**:
-   - Record mathematical definitions, rounding algorithms, monetary units, and fractional area precision thresholds.
-3. **Authorization & Boundary Gates**:
-   - Document permission keys, multi-tenant boundaries, and role-based action filters governing the domain logic.
-4. **Integration Reactions & Jobs**:
-   - Document asynchronous side effects (e.g., domain events, audit trail dispatches, background jobs) triggered by mutations.
-
----
-
-## 3. The Cleanup Protocol
-
-Before commencing any new development, refactoring, or schema modification, the AI MUST execute a **Mandatory Deprecation & Cleanup Audit**.
-
-### Imperative Cleanup Directives:
-1. **Deprecation Identification**:
-   - Scan schemas and source code for deprecated markers: `_legacy`, `_old`, `_bak`, `_temp`, or obsolete prototype endpoints.
-2. **Strict Ban on Redundant/Dead Code**:
-   - The AI is strictly **PROHIBITED** from keeping dormant, commented-out, or superseded code "for reference."
-   - If a table, column, use-case, or endpoint is replaced by a newer standard (e.g., consolidated into an SSoT entity), the superseded entity must be explicitly scheduled for deletion.
-3. **Safe Removal Execution**:
-   - Verify that target tables have zero live rows or that existing data is non-production/migrated.
-   - Generate standalone drop DDL (e.g., `DROP TABLE IF EXISTS [SCHEMA_NAME].[TABLE_NAME] CASCADE;`).
-   - Remove dead ORM models, relations, resolvers, and repositories.
-   - Run typechecking and tests to confirm zero regressions before proceeding with new feature work.
-
----
-
-## 4. Memory Maintenance Workflow
-
-The AI must strictly adhere to the following sequence for every task involving architectural, database, or domain logic changes.
-
-```
-+-----------------------------------------------------------------------------------+
-|  STEP 1: PRE-EDIT MEMORY INSPECTION                                               |
-|  - Read MEMORY.md to understand active topology, rules, and deprecated items.     |
-+-----------------------------------------------------------------------------------+
-                                         │
-                                         ▼
-+-----------------------------------------------------------------------------------+
-|  STEP 2: RUN CLEANUP PROTOCOL                                                     |
-|  - Check for obsolete or superseded tables, columns, or logic in scope.           |
-|  - Flag/remove dead components; confirm zero phantom models.                      |
-+-----------------------------------------------------------------------------------+
-                                         │
-                                         ▼
-+-----------------------------------------------------------------------------------+
-|  STEP 3: ATOMIC MEMORY UPDATE (MANDATORY BEFORE CODE FINALIZATION)                |
-|  - Update MEMORY.md with new tables, PKs, FKs, constraints, and business rules.   |
-|  - Explicitly mark deprecated elements as [DEPRECATED / SCHEDULED FOR REMOVAL].   |
-+-----------------------------------------------------------------------------------+
-                                         │
-                                         ▼
-+-----------------------------------------------------------------------------------+
-|  STEP 4: EXECUTE CODE & DDL CHANGES                                               |
-|  - Apply schema adjustments and implement domain use-cases following clean arch.  |
-|  - Sync ORM client and repository delegates.                                      |
-+-----------------------------------------------------------------------------------+
-                                         │
-                                         ▼
-+-----------------------------------------------------------------------------------+
-|  STEP 5: VERIFICATION & SYNCHRONIZATION AUDIT                                     |
-|  - Execute full test suite and type check (npx tsc --noEmit).                     |
-|  - Confirm physical DB, ORM schema, code repositories, and MEMORY.md are synced. |
-+-----------------------------------------------------------------------------------+
-```
-
-> **CRITICAL DIRECTIVE**: `MEMORY.md` must be updated **before** finalizing any commit, pull request, or user task handoff. A code change without corresponding synchronization in `MEMORY.md` is considered incomplete and rejected.
+> **CRITICAL DIRECTIVE**: A code or schema change without corresponding synchronization in `.agent-memory/` and passing verification tests is considered incomplete and rejected.

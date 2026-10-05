@@ -8,7 +8,7 @@ import { transferAnnuitySuccessorUseCase, Container } from '@/infrastructure/di/
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('disbursement.annuity.manage')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson<{
       schedule_id: string

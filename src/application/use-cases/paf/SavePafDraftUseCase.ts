@@ -4,6 +4,7 @@
  * Partial PATCH on a PAF family (INTAKE or FIELDSURVEY only).
  * PAN cannot be changed via PATCH — it must go through a new registration (supersession).
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -34,7 +35,7 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
     // Build a flat patch object from step data
     const patch: Record<string, unknown> = {
       updt_by: request.actor_user_id,
-      updt_ts: BigInt(Date.now()),
+      updt_ts: nowEpoch(),
     }
 
     const s1 = parsed.data.step1
@@ -82,7 +83,7 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
     // Step 2: Members
     const s2 = (request as any).step2
     if (s2?.members && Array.isArray(s2.members)) {
-      const nowTs = BigInt(Date.now())
+      const nowTs = nowEpoch()
       const memberDtos = s2.members.map((m: any) => ({
         member_id: m.member_id || uuid(),
         paf_id: request.paf_id,
@@ -105,7 +106,7 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
     // Step 3: Assets
     const s3 = (request as any).step3
     if (s3?.assets && Array.isArray(s3.assets)) {
-      const nowTs = BigInt(Date.now())
+      const nowTs = nowEpoch()
       const assetDtos = s3.assets.map((a: any) => ({
         asset_id: a.asset_id || uuid(),
         paf_id: request.paf_id,

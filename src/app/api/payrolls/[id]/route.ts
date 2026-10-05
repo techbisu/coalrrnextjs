@@ -1,6 +1,7 @@
-import { ok, badRequest, notFound, serverError, readJson } from '../../_lib'
+import { ok, badRequest, notFound, forbidden, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import {
   getPayrollByIdUseCase,
   updatePayrollFactorUseCase,
@@ -14,7 +15,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function GET(_req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('payroll.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const result = await getPayrollByIdUseCase.execute(id)
@@ -82,7 +83,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const requiredPermission = ACTION_PERMISSIONS[body.action]
     if (!requiredPermission) return badRequest('Unknown action')
     const auth = await authorizeApi(requiredPermission)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     if (body.action === 'update_factor') {
       const result = await updatePayrollFactorUseCase.execute({ id, multiplication_factor: body.multiplication_factor })
@@ -147,6 +148,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (body.action === 'sign_antidup') {
       if (!body.role || !body.signature_date) {
         return badRequest('role and signature_date are required')
+      }
+      if (!hasRole(auth.user, body.role) && !isPrivileged(auth.user)) {
+        return forbidden(`User does not possess the required statutory role: ${body.role}`)
       }
       const result = await signAntiDuplicationCertUseCase.execute({
         payroll_id: id,

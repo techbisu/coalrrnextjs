@@ -4,18 +4,27 @@ import { ok, badRequest, serverError } from '@/app/api/_lib';
 import { normalizeModuleCode, MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config';
 import { z } from 'zod';
 import { EventBus } from '@/core/notifications/EventBus';
-import { isPrivileged } from '@/core/authorization/privilege';
+import { isPrivileged, hasAnyRole, hasPermission } from '@/core/authorization/utils/auth-user-guards';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
   entityType: z.string().min(1),
   entityId: z.string().min(1),
-  transition: z.string().min(1), // Target Phase code
+  transition: z.string().min(1), // Target Phase code, 'forward', or 'return_to_previous'
   role: z.string().optional(),
   comments: z.string().optional(),
   area_cd: z.string().optional(),
   mine_cd: z.string().optional(),
   unit_cd: z.string().optional(),
+  // Section 4.3: routing mode. AUTO (default) = system routes to the computed
+  // desks/users; SUGGEST = forwarder picks WITHIN the computed set;
+  // OVERRIDE = privileged reassign outside the set (always timeline-logged).
+  mode: z.enum(['auto', 'suggest', 'override']).default('auto'),
+  assignees: z.array(z.union([z.string(), z.number()])).optional(),
+  overrideTarget: z
+    .object({ userId: z.number().int().positive(), reason: z.string().min(3) })
+    .optional(),
+  // DEPRECATED free-form recipient picking: rejected unless override mode.
   target_user_id: z.string().optional(),
   target_role: z.string().optional(),
   target_mines: z.array(z.string()).optional(),
@@ -35,23 +44,44 @@ export async function POST(req: NextRequest) {
       entityType,
       entityId,
       transition: targetPhase, // For the new engine, this is the target phase
-      role: providedRole,
       comments,
+      mode,
+      assignees: requestedAssignees,
+      overrideTarget,
       target_user_id,
       target_role,
     } = parsed.data;
 
+    // Section 4.3: free-form target_user_id is DEPRECATED for ROUTE picking —
+    // the route is computed by the TransitionRouter. Only override mode may
+    // pin a user (overrideTarget, permission-gated, timeline-logged). The
+    // intra-phase Form-VII signature circulation keeps its ad-hoc task
+    // mechanism (it assigns parallel signature tasks, it does not pick routes).
+    const isIntraPhaseTransition = targetPhase === 'intra_phase_forward' || targetPhase === 'forward_for_signature';
+    if (target_user_id && mode !== 'override' && !isIntraPhaseTransition) {
+      return badRequest(
+        'target_user_id is deprecated: use mode=auto (system routes), mode=suggest with `assignees` (pick within the computed set), or mode=override with overrideTarget+reason (privileged reassign).'
+      );
+    }
+    // `role` from the request body is intentionally ignored (spoofable); kept
+    // in the zod schema only for backward client compatibility.
+
     const normalizedModule = normalizeModuleCode(moduleCode);
     const auth = await authorizeModuleApi(normalizedModule, 'transition');
-    if ('error' in auth) {
-      return NextResponse.json({ error: auth.error }, { status: 403 });
+    if (!auth.success) {
+      return auth.response;
     }
 
     const userId = auth.user.id;
-    const userRole = providedRole || auth.user.roles?.[0] || 'unit_office';
+    // Authorization & attribution use ONLY the server-resolved roles of the
+    // authenticated user (model_has_role → role). The client-supplied `role`
+    // field is NEVER trusted — it previously allowed role spoofing past the
+    // phase gate (e.g. a Land Clerk posting role: 'GM LRE').
+    const serverRoles: string[] = auth.user.roles || [];
+    const userRole = serverRoles[0] || 'unit_office';
 
     // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers
-    if (['director', 'cmd', 'board'].includes(userRole.toLowerCase())) {
+    if (hasAnyRole(auth.user, ['director', 'cmd', 'board'])) {
       return badRequest(
         'Apex executive roles (director, cmd, board) do not perform digital workflow transitions directly. External paper sanctions must be recorded by authorized vetting/nodal officers.'
       );
@@ -61,14 +91,44 @@ export async function POST(req: NextRequest) {
        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
        const landAcqSvc = new LandAcqWorkflowService();
 
-       let assignedUserIds: number[] = [];
-       if (target_user_id) {
-          const parsedId = parseInt(target_user_id, 10);
-          if (isNaN(parsedId) || parsedId <= 0) {
-            return badRequest('target_user_id must be a valid positive integer');
-          }
-          assignedUserIds = [parsedId];
+       // ── Server-side role gate (defense in depth; mirrors the snapshot's isAllowed) ──
+       // The current phase's workflow_task.assigned_role values define who may act on it.
+       // Unauthorized roles get an explicit 403 listing the required roles; privileged
+       // users pass (same pattern as the payroll branch's required_roles check).
+       {
+         const { db: gateDb } = await import('@/lib/db');
+         const gateInstance = await gateDb.process_instance.findFirst({
+           where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+           select: { id: true, current_phase: true },
+         });
+         if (gateInstance) {
+           const phaseRoleRows = await gateDb.workflow_task.findMany({
+             where: {
+               process_instance_id: gateInstance.id,
+               phase_code: gateInstance.current_phase,
+               assigned_role: { not: null },
+             },
+             select: { assigned_role: true },
+             distinct: ['assigned_role'],
+           });
+           const requiredRoles = phaseRoleRows.map(r => r.assigned_role as string);
+           if (requiredRoles.length > 0) {
+             const authUser = {
+               ...auth.user,
+               roles: [...(auth.user.roles || []), ...(userRole ? [userRole] : [])],
+             };
+             const isAuthorized = isPrivileged(authUser) || hasAnyRole(authUser, requiredRoles);
+             if (!isAuthorized) {
+               const userRolesDisplay = authUser.roles && authUser.roles.length > 0 ? authUser.roles.join(', ') : userRole || 'none';
+               return NextResponse.json({
+                 error: `Your role(s) '${userRolesDisplay}' cannot act on phase '${gateInstance.current_phase}'. Required role(s): ${requiredRoles.join(', ')}.`,
+               }, { status: 403 });
+             }
+           }
+         }
        }
+
+       let assignedUserIds: number[] = [];
 
        if (targetPhase === 'intra_phase_forward' || targetPhase === 'forward_for_signature') {
           // INTRA-PHASE ROUTING: Keep same phase, assign next person dynamically.
@@ -148,7 +208,10 @@ export async function POST(req: NextRequest) {
        }
 
        if (targetPhase === 'forward') {
-          // DB-driven phase chain lookup: current phase → next phase via required_for_transition
+          // DB-driven phase chain lookup: current phase → next phase via required_for_transition.
+          // M59 unified spine: chain targets mix GROUP codes (DP_DOCKET_ISSUED) and
+          // STATE codes (NegotiationInProgress), so current_phase may hold either —
+          // resolve by group_code first, then by workflow_state_code.
           if (instance) {
             const currentGroup = await db.process_step_group.findFirst({
               where: {
@@ -159,6 +222,18 @@ export async function POST(req: NextRequest) {
             });
             if (currentGroup?.required_for_transition) {
               realTargetPhase = currentGroup.required_for_transition;
+            } else {
+              const byState = await db.process_step_group.findFirst({
+                where: {
+                  workflow_state_code: instance.current_phase,
+                  process_code: { in: allowedProcessCodes },
+                  is_active: true,
+                },
+                orderBy: { display_order: 'asc' },
+              });
+              if (byState?.required_for_transition) {
+                realTargetPhase = byState.required_for_transition;
+              }
             }
           }
        } else if (targetPhase === 'return_to_previous') {
@@ -178,6 +253,120 @@ export async function POST(req: NextRequest) {
           realTargetPhase = prevGroup.group_code;
        }
 
+       // 'forward' that survived both chain lookups means the current phase is
+       // terminal (no required_for_transition) or no active instance exists —
+       // a clean 400, never a router 500 (BR-21 boundary, not a crash).
+       if (realTargetPhase === 'forward') {
+         return badRequest(`Cannot forward: phase '${instance?.current_phase ?? 'unknown'}' has no next stage in the workflow chain.`);
+       }
+
+       // ── Section 4: route computation + mode handling (after target resolution) ──
+       // AUTO (default): the TransitionRouter computes desks + scoped assignees
+       // for the resolved target state; the system routes (zero clicks).
+       // SUGGEST: the forwarder's assignees must be within the computed set.
+       // OVERRIDE: privileged-only reassign with mandatory reason, ALWAYS
+       // timeline-logged (never silent). Non-privileged attempts get 403.
+       let routeWarnings: string[] = [];
+       const { TransitionRouter } = await import('@/core/workflow/services/TransitionRouter');
+       const router = new TransitionRouter();
+
+       let computedUserIds: number[] | null = null;
+       if (targetPhase === 'return_to_previous') {
+         const returnRoute = await router.resolveReturnRoute({
+           entityId,
+           targetStateOrPhase: realTargetPhase,
+           actorUserId: Number(userId),
+         });
+         routeWarnings = returnRoute.warnings;
+         computedUserIds = returnRoute.assignees.map(a => a.userId);
+         if (mode === 'auto') {
+           assignedUserIds = computedUserIds;
+         }
+       } else if (targetPhase !== 'intra_phase_forward' && targetPhase !== 'forward_for_signature') {
+         const forwardRoute = await router.resolveRoute({
+           entityType,
+           entityId,
+           targetStateOrPhase: realTargetPhase,
+           actorUserId: Number(userId),
+           intent: 'forward',
+         });
+         routeWarnings = forwardRoute.warnings;
+         computedUserIds = forwardRoute.assignees.map(a => a.userId);
+         if (mode === 'auto') {
+           assignedUserIds = computedUserIds;
+         }
+       }
+
+       if (mode === 'suggest') {
+         if (!requestedAssignees || requestedAssignees.length === 0) {
+           return badRequest('mode=suggest requires `assignees` (choose within the computed set — GET route-preview returns it).');
+         }
+         // Section 4.6: picks OUTSIDE the computed set are rejected — the
+         // forwarder adjusts within routing's computation, never beyond it.
+         if (computedUserIds) {
+           const outside = requestedAssignees
+             .map(a => Number(a))
+             .filter(id => !computedUserIds!.includes(id));
+           if (outside.length > 0) {
+             return badRequest(
+               `mode=suggest rejected: user(s) ${outside.join(', ')} are not in the computed recipient set for this transition. Use override mode (privileged, logged) to route outside the set.`
+             );
+           }
+         }
+         assignedUserIds = requestedAssignees.map(a => Number(a));
+       }
+
+       if (mode === 'override') {
+         if (!overrideTarget || !overrideTarget.reason) {
+           return badRequest('mode=override requires overrideTarget { userId, reason }. Overrides are always timeline-logged.');
+         }
+         {
+           const { hasPermission: hp } = await import('@/core/authorization/utils/auth-user-guards');
+           const mayOverride = hp(auth.user, '*') || hp(auth.user, 'proposal.reassign');
+           if (!mayOverride) {
+             return NextResponse.json(
+               { error: "Forbidden: override requires permission 'proposal.reassign' (or '*'). Assignment never grants authority." },
+               { status: 403 }
+             );
+           }
+         }
+         assignedUserIds = [overrideTarget.userId];
+       }
+
+       // ── CR1 permission gate (BR-23 / BR-26 clause 2): the canonical FSM
+       // transition's required_permission must be held by the actor — 403 on
+       // miss. Assignment and role proximity never substitute (assignment ≠
+       // authority). Missing required_permission blocks the move (BR-21).
+       if (instance) {
+         const { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance, resolveTargetFsmState } =
+           await import('@/core/workflow/services/WorkflowTransitionAuthority');
+         const gateMachine = await resolveWorkflowCodeForInstance(entityType, entityId, normalizedModule);
+         const gateFromState = await resolveCurrentFsmStateForInstance(gateMachine, instance.current_phase);
+         if (gateFromState) {
+           const gateTargetState = await resolveTargetFsmState(gateMachine, realTargetPhase);
+           const fsmRow = await db.workflow_transitions.findFirst({
+             where: {
+               workflow_code: gateMachine,
+               from_state: gateFromState,
+               to_state: gateTargetState,
+               is_active: true,
+             },
+             select: { transition_name: true, required_permission: true },
+           });
+           if (fsmRow) {
+             if (!fsmRow.required_permission) {
+               return badRequest(`Transition '${fsmRow.transition_name}' has no required_permission configured (BR-26 clause 2). Transition blocked.`);
+             }
+             if (!hasPermission(auth.user, fsmRow.required_permission)) {
+               return NextResponse.json(
+                 { error: `Forbidden: transition '${fsmRow.transition_name}' requires permission '${fsmRow.required_permission}'. Assignment does not grant authority.` },
+                 { status: 403 }
+               );
+             }
+           }
+         }
+       }
+
        const result = await landAcqSvc.forwardToPhase(
          entityId,
          realTargetPhase,
@@ -192,8 +381,45 @@ export async function POST(req: NextRequest) {
        }
 
        const transitionLabel = targetPhase === 'return_to_previous' ? 'return_to_previous' : 'forward';
-       await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE', entity_id: entityId, user_id: String(userId), data: { transition: transitionLabel, toPhase: realTargetPhase, comments } });
-       return ok({ success: true, message: targetPhase === 'return_to_previous' ? 'Returned to previous stage' : 'Workflow advanced successfully', toState: realTargetPhase });
+
+       // Section 4.2: an OVERRIDE is ALWAYS logged to the timeline (never silent).
+       if (mode === 'override') {
+         const { timelineService } = await import('@/core/workflow/services/TimelineService');
+         const { db: logDb } = await import('@/lib/db');
+         const logInstance = await logDb.process_instance.findFirst({
+           where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+           select: { id: true },
+         });
+         if (logInstance) {
+           await timelineService.recordEvent({
+             processInstanceId: logInstance.id,
+             eventType: 'ROUTE_OVERRIDE',
+             eventCategory: 'WORKFLOW',
+             actorUserId: Number(userId),
+             actorRole: userRole,
+             fromPhase: instance?.current_phase ?? undefined,
+             toPhase: realTargetPhase,
+             targetUserId: assignedUserIds[0],
+             message: `Route override by ${userRole}: pinned user ${assignedUserIds[0]} outside/within computed set. Reason: ${overrideTarget?.reason}`,
+             metadataJson: {
+               mode,
+               override_user_id: assignedUserIds[0],
+               override_reason: overrideTarget?.reason,
+               target_phase: realTargetPhase,
+             },
+           });
+         }
+       }
+
+       await EventBus.publish({ event_name: 'WORKFLOW_UPDATED', module: 'LAND_SCHEDULE', entity_id: entityId, user_id: String(userId), data: { transition: transitionLabel, toPhase: realTargetPhase, comments, mode } });
+       return ok({
+         success: true,
+         message: targetPhase === 'return_to_previous' ? 'Returned to previous stage' : 'Workflow advanced successfully',
+         toState: realTargetPhase,
+         mode,
+         routedAssignees: assignedUserIds,
+         warnings: routeWarnings,
+       });
     }
 
     if (normalizedModule === MODULE_CODES.COMPENSATION_PAYROLL) {
@@ -212,37 +438,41 @@ export async function POST(req: NextRequest) {
          return badRequest(`Compensation payroll ${entityId} not found`);
        }
 
-       const { db } = await import('@/lib/db');
+       const { workflowTransitionRepository } = await import('@/infrastructure/persistence/repositories/PrismaWorkflowTransitionRepository');
 
-       // Query canonical workflow transition from public.workflow_transitions
-       const transitions = await db.$queryRaw<any[]>`
-         SELECT id, from_state, to_state, trigger, required_roles, guard_conditions
-         FROM public.workflow_transitions
-         WHERE module_code = ${MODULE_CODES.COMPENSATION_PAYROLL}
-           AND from_state = ${payroll.state}
-           AND (trigger = ${targetPhase} OR to_state = ${targetPhase})
-           AND is_active = true
-         LIMIT 1
-       `;
+       // Query canonical workflow transition via domain repository (ADR DEC-2)
+       const transition = await workflowTransitionRepository.findTransition({
+         workflowCode: MODULE_CODES.COMPENSATION_PAYROLL,
+         fromState: payroll.state,
+         target: targetPhase,
+       });
 
-       if (!transitions || transitions.length === 0) {
+       if (!transition) {
          return badRequest(
            `Invalid transition: no active transition found for ${MODULE_CODES.COMPENSATION_PAYROLL} from state '${payroll.state}' with trigger/target '${targetPhase}'.`
          );
        }
 
-       const transition = transitions[0];
+       // ── CR1 permission gate (BR-23 / BR-26 clause 2): 403 on missing
+       // permission; missing required_permission config blocks (BR-21).
+       if (!transition.required_permission) {
+         return badRequest(`Transition '${transition.transition_name}' has no required_permission configured (BR-26 clause 2). Transition blocked.`);
+       }
+       if (!hasPermission(auth.user, transition.required_permission)) {
+         return NextResponse.json(
+           { error: `Forbidden: transition '${transition.transition_name}' requires permission '${transition.required_permission}'. Assignment does not grant authority.` },
+           { status: 403 }
+         );
+       }
+
        const nextState = transition.to_state;
 
-       // Role authorization against transition required_roles
-       const reqRoles: string[] = Array.isArray(transition.required_roles) ? transition.required_roles : [];
+       // Role authorization against transition required_role
+       const reqRoles: string[] = transition.required_role ? [transition.required_role] : [];
        if (reqRoles.length > 0) {
-         const userRolesList = [userRole.toLowerCase(), ...(auth.user.roles || []).map((r: string) => r.toLowerCase())];
          // required_role is ROUTING (A8): exact role.name match, plus a
          // VISIBLE privileged override — the task still shows its real assignee.
-         const isAuthorized =
-           isPrivileged(auth.user) ||
-           reqRoles.some((r) => userRolesList.includes(r.toLowerCase()));
+         const isAuthorized = isPrivileged(auth.user) || hasAnyRole(auth.user, reqRoles);
          if (!isAuthorized) {
            return badRequest(
              `Transition to '${nextState}' requires one of the following roles: [${reqRoles.join(', ')}]. Current role: '${userRole}'.`
@@ -304,7 +534,7 @@ export async function POST(req: NextRequest) {
        history.push({
          from: payroll.state,
          to: nextState,
-         trigger: transition.trigger,
+         trigger: transition.transition_name,
          by_user_id: String(userId),
          role: userRole,
          comments: comments || null,
@@ -321,7 +551,7 @@ export async function POST(req: NextRequest) {
          entity_id: entityId,
          user_id: String(userId),
          data: {
-           transition: transition.trigger,
+           transition: transition.transition_name,
            fromState: payroll.state,
            toState: nextState,
            comments,

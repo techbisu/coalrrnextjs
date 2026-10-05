@@ -1,7 +1,20 @@
 import { authService } from '@/infrastructure/di/Container'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { unauthorized, forbidden } from '@/app/api/_lib'
 import { isPrivileged } from '@/core/authorization/privilege'
+import type { NextResponse } from 'next/server'
+
+export type AuthorizeApiSuccess = {
+  success: true
+  user: AuthUser
+}
+
+export type AuthorizeApiFailure = {
+  success: false
+  response: NextResponse
+}
+
+export type AuthorizeApiResult = AuthorizeApiSuccess | AuthorizeApiFailure
 
 /**
  * Route protection middleware for API route handlers and Server Actions.
@@ -23,9 +36,10 @@ export async function authorize(permission: string, providedUserId?: string) {
  * API-friendly version that returns a Next.js Response if unauthorized,
  * or returns the user if authorized.
  */
-export async function authorizeApi(permission: string | string[]) {
+export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
+<<<<<<< HEAD
     const { getCurrentCitizen } = await import('@/lib/citizen-auth')
     const citizen = await getCurrentCitizen().catch(() => null)
     if (citizen) {
@@ -72,24 +86,39 @@ export async function authorizeApi(permission: string | string[]) {
       }
     }
     return { error: unauthorized() }
+=======
+    const res = unauthorized()
+    return { success: false, response: res }
+>>>>>>> origin/biswajit
   }
 
   const perms = Array.isArray(permission) ? permission : [permission]
   const hasAccess = await authService.canAny(user.id, perms)
+<<<<<<< HEAD
   if (!hasAccess) {
     return { error: forbidden() }
+=======
+
+  if (!hasAccess) {
+    if (process.env.DEBUG_AUTH === 'true') {
+      console.debug(`[authorizeApi] Access denied: userId=${user.id}, required=${perms.join(',')}`)
+    }
+    const res = forbidden()
+    return { success: false, response: res }
+>>>>>>> origin/biswajit
   }
 
-  return { user }
+  return { success: true, user }
 }
 
 /**
  * Module-aware API authorization that dynamically resolves required permissions
  * from module code and action (e.g. 'view', 'edit', 'sign', 'transition').
  */
-export async function authorizeModuleApi(moduleCode: string, action: string = 'view') {
+export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
+<<<<<<< HEAD
     const { getCurrentCitizen } = await import('@/lib/citizen-auth')
     const citizen = await getCurrentCitizen().catch(() => null)
     if (citizen) {
@@ -106,20 +135,25 @@ export async function authorizeModuleApi(moduleCode: string, action: string = 'v
       }
     }
     return { error: unauthorized() }
+=======
+    const res = unauthorized()
+    return { success: false, response: res }
+>>>>>>> origin/biswajit
   }
 
   // Privilege override = holding the wildcard permission (exact — never a
   // role-name heuristic; see docs/authorization.md).
   if (isPrivileged(user)) {
-    return { user }
+    return { success: true, user }
   }
 
   const { PermissionResolver } = await import('@/core/authorization/services/PermissionResolver')
   const hasAccess = PermissionResolver.hasPermission(user, moduleCode, action)
 
   if (!hasAccess) {
-    return { error: forbidden() }
+    const res = forbidden()
+    return { success: false, response: res }
   }
 
-  return { user }
+  return { success: true, user }
 }

@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import { describe, it, expect, vi } from 'vitest'
 import { GeneratePafCardUseCase } from '@/application/use-cases/paf/GeneratePafCardUseCase'
 import { Ok, Fail } from '@/core/result/Result'
@@ -175,13 +176,13 @@ describe('GeneratePafCardUseCase', () => {
       card_no: 'PAF-CARD-TEST-0001-I-ORIG',
       card_type: 'ORIGINAL',
       card_status: 'ACTIVE',
-      issued_ts: BigInt(Date.now() - 100000),
+      issued_ts: nowEpoch() - BigInt(100000),
       issued_by: 'officer-1',
       card_data: { version: 'IDENTITY' },
       qr_code_data: null,
       superseded_by: null,
       entry_by: 'officer-1',
-      entry_ts: BigInt(Date.now() - 100000),
+      entry_ts: nowEpoch() - BigInt(100000),
     }
 
     const familyDetail = {

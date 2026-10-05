@@ -15,6 +15,7 @@ import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericCh
 import { formatINR, formatNumber } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
+import { rnrConfig } from '@/core/config/rnr.config'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -85,18 +86,6 @@ export const RNR_STATE_META: Record<string, StateMeta> = {
     icon: 'CheckCircle2',
     description: 'Statutory R&R award sanctioned and convergence ready',
   },
-  Published: {
-    label: 'Published',
-    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
-    icon: 'CheckCircle2',
-    description: 'Published in official gazette & public notice portals',
-  },
-  Returned: {
-    label: 'Returned',
-    color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',
-    icon: 'AlertTriangle',
-    description: 'Returned to previous stage for statutory rectifications',
-  },
   Rejected: {
     label: 'Rejected',
     color: 'bg-destructive-soft text-destructive-soft-foreground border-destructive dark:bg-destructive-soft dark:text-destructive-soft-foreground',
@@ -106,40 +95,36 @@ export const RNR_STATE_META: Record<string, StateMeta> = {
 }
 
 function getTransitionsForState(state: string): AvailableTransition[] {
+  // Canonical matrix mirrors rnrConfig.transitions (SSoT): a "return" moves
+  // BACK to the prior stage — no standalone Returned/Published/Cancelled
+  // states exist in the RNR_PAYROLL machine (M37 remapped them away).
   const map: Record<string, AvailableTransition[]> = {
     Drafting: [
       { name: 'UnitSubmitted', label: 'Submit to Area Office', role: 'unit_office' },
     ],
     UnitSubmitted: [
       { name: 'AreaVetting', label: 'Commence Area Vetting', role: 'area_office' },
-      { name: 'Returned', label: 'Return to Unit Office', role: 'area_office' },
+      { name: 'Drafting', label: 'Return to Draft', role: 'area_office' },
     ],
     AreaVetting: [
       { name: 'HqVetting', label: 'Forward to HQ Vetting', role: 'area_office' },
-      { name: 'Returned', label: 'Return to Unit Office', role: 'area_office' },
+      { name: 'UnitSubmitted', label: 'Return to Unit Office', role: 'area_office' },
     ],
     HqVetting: [
       { name: 'DirectorConsent', label: 'Recommend for Director Consent', role: 'gm_finance' },
-      { name: 'Returned', label: 'Return to Area Office', role: 'gm_finance' },
+      { name: 'AreaVetting', label: 'Return to Area Office', role: 'gm_finance' },
     ],
     DirectorConsent: [
       { name: 'CmdSanction', label: 'Submit for CMD Sanction', role: 'gm_land' },
-      { name: 'Returned', label: 'Return to HQ Vetting', role: 'gm_land' },
+      { name: 'HqVetting', label: 'Return to HQ Vetting', role: 'gm_land' },
     ],
     CmdSanction: [
       { name: 'RnRAwardApproved', label: 'Sanction R&R Award', role: 'gm_land' },
-      { name: 'Returned', label: 'Return to Director', role: 'gm_land' },
+      { name: 'DirectorConsent', label: 'Return to Director', role: 'gm_land' },
+      { name: 'Rejected', label: 'Reject Award', role: 'gm_land' },
     ],
-    RnRAwardApproved: [
-      { name: 'Published', label: 'Publish Award', role: 'gm_land' },
-    ],
-    Returned: [
-      { name: 'UnitSubmitted', label: 'Resubmit for Vetting', role: 'unit_office' },
-      { name: 'Drafting', label: 'Return to Draft', role: 'unit_office' },
-    ],
+    RnRAwardApproved: [],
     Rejected: [],
-    Published: [],
-    Cancelled: [],
   }
   return map[state] ?? []
 }
@@ -271,7 +256,7 @@ async function fetchPafRecords(): Promise<PafRecord[]> {
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 export function RnrAssetView() {
-  const [selectedId, setSelectedId] = React.useState<string | null>(null)
+  const [explicitPayrollId, setExplicitPayrollId] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProjectId, setSelectedProjectId] = React.useState('')
@@ -311,18 +296,14 @@ export function RnrAssetView() {
     queryFn: fetchDynamicRates,
   })
 
+  // Auto-select first payroll — derived fallback (no effect-setState cascade)
+  const selectedId = explicitPayrollId ?? payrolls?.[0]?.id ?? null
+
   const { data: payroll, isLoading: payrollLoading } = useQuery({
     queryKey: ['rnr-payroll', selectedId],
     queryFn: () => fetchRnrPayroll(selectedId!),
     enabled: !!selectedId,
   })
-
-  // Auto-select first payroll
-  React.useEffect(() => {
-    if (!selectedId && payrolls && payrolls.length > 0) {
-      setSelectedId(payrolls[0].id)
-    }
-  }, [selectedId, payrolls])
 
   // ── Mutations ──
   const createMutation = useMutation({
@@ -340,7 +321,7 @@ export function RnrAssetView() {
     },
     onSuccess: (p: RnrPayroll) => {
       toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to project ${p.projectName || p.project_id}` })
-      setSelectedId(p.id)
+      setExplicitPayrollId(p.id)
       setCreateDialogOpen(false)
       setSelectedProjectId('')
       qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
@@ -444,7 +425,7 @@ export function RnrAssetView() {
   const timelineStages: StageStep[] = React.useMemo(() => {
     const currentState = payroll?.state ?? 'Drafting'
     const currentOrder = RNR_ORDERED_STAGES.indexOf(currentState as any)
-    const isApprovedOrPublished = currentState === 'RnRAwardApproved' || currentState === 'Published'
+    const isApprovedOrPublished = currentState === 'RnRAwardApproved'
 
     return RNR_ORDERED_STAGES.map((code, idx) => {
       let status: 'done' | 'current' | 'pending' | 'skipped' = 'pending'
@@ -527,7 +508,7 @@ export function RnrAssetView() {
             payrolls.map((p) => (
               <button
                 key={p.id}
-                onClick={() => setSelectedId(p.id)}
+                onClick={() => setExplicitPayrollId(p.id)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   p.id === selectedId
                     ? 'border-warning bg-warning-soft text-warning-soft-foreground shadow-sm dark:bg-warning-soft dark:text-warning-soft-foreground'
@@ -627,7 +608,7 @@ export function RnrAssetView() {
                   checkableId={payroll.id}
                   title="R&R Statutory Checklist & Clearances"
                   description="Enforces statutory clearance gates, valuation proofs, and verification checklists"
-                  readonly={payroll.state === 'RnRAwardApproved' || payroll.state === 'Published'}
+                  readonly={payroll.state === 'RnRAwardApproved'}
                   onChanged={() => {
                     qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
                   }}
@@ -1561,8 +1542,10 @@ function PublicationConvergenceTab({
   payroll: RnrPayroll
   onOpenPublishModal: () => void
 }) {
-  const isAwardApproved = payroll.state === 'RnRAwardApproved' || payroll.state === 'Published'
-  const isPublished = payroll.state === 'Published'
+  // M7-5 canonical gates: publication is invoked FROM CmdSanction and the
+  // machine terminates at RnRAwardApproved — no standalone 'Published' state.
+  const isAwardApproved = payroll.state === rnrConfig.payrollStates.RNR_AWARD_APPROVED
+  const canPublish = payroll.state === rnrConfig.publishPreconditionState
 
   let metaObj: any = {}
   try {
@@ -1581,7 +1564,7 @@ function PublicationConvergenceTab({
         icon={Award}
         description="Official award reference allocated upon CMD statutory sanction"
         action={
-          isAwardApproved && !isPublished && (
+          canPublish && (
             <Button size="sm" className="bg-brand hover:bg-brand/90 text-white" onClick={onOpenPublishModal}>
               <Award className="mr-1.5 h-4 w-4" />
               Publish Award

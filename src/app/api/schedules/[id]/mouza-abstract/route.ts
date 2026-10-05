@@ -5,12 +5,9 @@ import { getMouzaAbstractUseCase } from '@/infrastructure/di/Container';
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, ctx: Ctx) {
-  let auth = await authorizeApi('proposal.view');
-  if (auth.error) {
-    auth = await authorizeApi('acquisition.view');
-  }
-  if (auth.error) {
-    return auth.error;
+  const auth = await authorizeApi(['proposal.view', 'acquisition.view']);
+  if (!auth.success) {
+    return auth.response;
   }
 
   try {

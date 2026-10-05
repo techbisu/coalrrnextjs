@@ -8,7 +8,7 @@ import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 export async function GET() {
   try {
     const auth = await authorizeApi('payroll.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     // A6: announced behavior change — scoped users see only their org's payrolls.
     const result = await getPayrollsUseCase.execute({ scope: auth.user.scope })
@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('payroll.create')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid body')

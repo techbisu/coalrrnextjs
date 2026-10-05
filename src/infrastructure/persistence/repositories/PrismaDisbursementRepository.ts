@@ -27,6 +27,7 @@ import {
   VALID_ORDER_TRANSITIONS,
   DisbursementOrderStatus,
 } from '@/core/config/disbursement.config'
+import { Audit } from '@/core/audit/services/AuditService'
 
 export class PrismaDisbursementRepository implements IDisbursementRepository {
   async findOrderById(orderId: string): Promise<DisbursementOrderDTO | null> {
@@ -464,27 +465,55 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     `
 
     // Finding C.2: Update claim state to 'TribunalDeposited' (DO NOT unfreeze possession here!)
+    // Observability: $executeRaw returns affected row count so missing claim
+    // records (0 rows) and real failures are warn-logged with claim_id context
+    // for reconciliation, without failing the whole tribunal transformation.
+    const skippedClaimIds: string[] = []
     if (order && order.lines && order.lines.length > 0) {
       for (const line of order.lines) {
         if (line.claim_id) {
           try {
-            await db.$queryRaw`
+            const affected = await db.$executeRaw`
               UPDATE claims.form_i_claim
               SET state = 'TribunalDeposited', updt_ts = now(), updt_by = ${actor}
               WHERE id = ${line.claim_id};
             `
-          } catch {
-            try {
-              await db.$queryRaw`
-                UPDATE public.form_i_claim
-                SET state = 'TribunalDeposited', updt_ts = now(), updt_by = ${actor}
-                WHERE id = ${line.claim_id};
-              `
-            } catch {
-              // ignore
+            if (Number(affected) === 0) {
+              skippedClaimIds.push(line.claim_id)
+              console.warn(
+                '[PrismaDisbursementRepository] transformToTribunal: claim update skipped (0 rows, possible missing record)',
+                { orderId, courtId, claim_id: line.claim_id, actor }
+              )
             }
+          } catch (err) {
+            skippedClaimIds.push(line.claim_id)
+            console.warn('[PrismaDisbursementRepository] transformToTribunal: claim update failed', {
+              orderId,
+              courtId,
+              claim_id: line.claim_id,
+              actor,
+              error: err instanceof Error ? err.message : String(err),
+            })
           }
         }
+      }
+      if (skippedClaimIds.length > 0) {
+        console.warn(
+          '[PrismaDisbursementRepository] transformToTribunal: claim reconciliation needed (some claim states not updated)',
+          {
+            orderId,
+            courtId,
+            actor,
+            skipped_count: skippedClaimIds.length,
+            skipped_claim_ids: skippedClaimIds,
+          }
+        )
+        Audit.logCustomAction({
+          activity: `TRIBUNAL_CLAIM_UPDATE_SKIPPED: Order ${orderId} transformed to tribunal, but ${skippedClaimIds.length} claim record(s) were not updated: [${skippedClaimIds.join(', ')}]`,
+          userId: String(actor),
+        }).catch((err) => {
+          console.warn('[PrismaDisbursementRepository] Failed to audit-log skipped claim updates:', err)
+        })
       }
     }
 
@@ -493,6 +522,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       order_id: orderId,
       court_id: courtId,
       previous_type: prevType,
+      skipped_claim_ids: skippedClaimIds,
     }
   }
 

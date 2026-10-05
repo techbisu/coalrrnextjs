@@ -219,7 +219,22 @@ export async function GET(req: NextRequest) {
   const applicationId = searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || '';
 
   try {
+<<<<<<< HEAD
     return await handleWorkspace(templateCode, applicationId, {}, auth.user);
+=======
+    const auth = await authorizeApi('project.view');
+    if (!auth.success) {
+      return auth.response
+    }
+
+    const { searchParams } = new URL(req.url);
+    const templateCode = searchParams.get('templateCode');
+    const applicationId = searchParams.get('applicationId');
+    const scheduleId = searchParams.get('scheduleId');
+    const contextId = searchParams.get('contextId');
+
+    return await handleWorkspaceRequest(templateCode, applicationId, scheduleId, auth.user, contextId);
+>>>>>>> origin/biswajit
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI GET] Error:', err);
     return serverError(err.message || 'Failed to fetch document workspace');
@@ -233,6 +248,15 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+<<<<<<< HEAD
+=======
+    const auth = await authorizeApi('project.view');
+    if (!auth.success) {
+      return auth.response
+    }
+
+    const { searchParams } = new URL(req.url);
+>>>>>>> origin/biswajit
     const body = await req.json().catch(() => ({}));
     const { searchParams } = new URL(req.url);
 

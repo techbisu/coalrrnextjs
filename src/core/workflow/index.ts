@@ -20,6 +20,9 @@ export { ManualMilestoneService } from './services/ManualMilestoneService'
 export { WorkflowActionHistoryService } from './services/WorkflowActionHistoryService'
 export { StepTrackingService } from './services/StepTrackingService'
 export { AssignmentService } from './services/AssignmentService'
+export { WorkflowSnapshotQueryService, workflowSnapshotQueryService } from './services/WorkflowSnapshotQueryService'
+export { WorkflowRepairService, workflowRepairService } from './services/WorkflowRepairService'
+export type { WorkflowRepairRequest, WorkflowRepairResult } from './services/WorkflowRepairService'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type {

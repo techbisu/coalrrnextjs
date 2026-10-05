@@ -14,7 +14,7 @@ export default async function ProjectsPage() {
   // We authorize the user on the server BEFORE rendering the client component.
   const auth = await authorizeApi('project.view')
   
-  if (auth.error) {
+  if (!auth.success) {
     redirect('/')
   }
 

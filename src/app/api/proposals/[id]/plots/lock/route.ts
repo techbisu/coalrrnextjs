@@ -17,7 +17,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('proposal.edit')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id: proposalId } = await params
 

@@ -25,6 +25,8 @@ export interface StageStep {
   label: string
   status: 'done' | 'current' | 'pending' | 'skipped'
   order?: number
+  /** Optional stage-specific description rendered under the stage title. */
+  description?: string
 }
 
 export interface UnifiedWorkflowTimelineProps {
@@ -317,7 +319,7 @@ export function UnifiedWorkflowTimeline({
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Initial proposal drafting, title clearance verification, and compliance assembly in progress.
+                    {currentStageObj?.description || 'Tasks, signatures and clearances for this stage are tracked below.'}
                   </p>
                 </div>
 

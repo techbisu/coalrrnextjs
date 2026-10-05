@@ -13,6 +13,7 @@
  * Auto-links paf_family_member.owner_id when a member's PAN matches a master.land_owner record.
  * Transitions census_state: 'AWAITING_CENSUS' -> 'VERIFICATION'.
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, CreateMemberDto, CreateAssetDto } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -53,7 +54,7 @@ export class MergeCensusIntoPafUseCase implements IUseCase<MergeCensusIntoPafReq
         return Fail('paf.invalid_state_for_merge')
       }
 
-      const nowTs = BigInt(Date.now())
+      const nowTs = nowEpoch()
 
       // 3. Step 2: Merge Members & Auto-link owner_id
       if (request.step2?.members && request.step2.members.length > 0) {

@@ -4,24 +4,16 @@
  * Translation keys used for all validation errors.
  */
 import { z } from 'zod';
+import { rnrConfig } from '@/core/config/rnr.config';
 
-export const RnrPayrollStateEnum = z.enum([
-  'Drafting',
-  'UnitSubmitted',
-  'AreaVetting',
-  'HqVetting',
-  'DirectorConsent',
-  'CmdSanction',
-  'RnRAwardApproved',
-  'Rejected',
-  // Backward compatibility states:
-  'Submitted',
-  'UnderReview',
-  'Approved',
-  'Returned',
-  'Cancelled',
-  'Published',
-]);
+/**
+ * Canonical R&R payroll state enum — DERIVED from rnrConfig.payrollStates
+ * (the DB-seeded RNR_PAYROLL machine), never hand-listed (CR4 / M7-9).
+ * Legacy M37 vocabulary (Submitted/UnderReview/Approved/Returned/Cancelled/
+ * Published) is intentionally rejected: those states violate the
+ * rnr.payroll.state CHECK constraint and would bypass the stage machine.
+ */
+export const RnrPayrollStateEnum = z.enum(rnrConfig.payrollStateValues);
 
 export type RnrPayrollState = z.infer<typeof RnrPayrollStateEnum>;
 

@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('disbursement.execute')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const body = await readJson<{

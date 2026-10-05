@@ -11,7 +11,7 @@ const CHECKABLE_TYPE = ACQ_LAND_SCHEDULE
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.edit')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id, requirementId } = await params
 

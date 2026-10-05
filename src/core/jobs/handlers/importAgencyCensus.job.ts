@@ -15,6 +15,7 @@
  * - Generates 'IDENTITY' PAF Card for newly created families.
  * - Updates / records EDX exchange 'AGENCY_CENSUS'.
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import Papa from 'papaparse'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, CreateMemberDto, CreateAssetDto } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -438,7 +439,7 @@ export async function importAgencyCensusJob(
         is_dependent: m.is_dependent ?? true,
         owner_id: mOwnerId,
         entry_by: uploadedBy,
-        entry_ts: BigInt(Date.now()),
+        entry_ts: nowEpoch(),
       })
     }
 
@@ -501,7 +502,7 @@ export async function importAgencyCensusJob(
         freeze_status: freezeStatus,
         justification: a.justification ?? null,
         entry_by: uploadedBy,
-        entry_ts: BigInt(Date.now()),
+        entry_ts: nowEpoch(),
       })
     }
 
@@ -621,7 +622,7 @@ export async function importAgencyCensusJob(
 
     // 9. Case C: New Record Creation
     // Allocate PAF ID atomically
-    const allocRes = await repo.allocatePafId(proposalId, projCd)
+    const allocRes = await repo.allocatePafId(projCd)
     if (allocRes.isFailure) {
       errors.push({ row: rowNum, error: allocRes.error, headPan: pan_last4 })
       continue
@@ -633,7 +634,7 @@ export async function importAgencyCensusJob(
       aadhaarHashable = hashAadhaar(row.aadhaar.trim())
     }
 
-    const nowTs = BigInt(Date.now())
+    const nowTs = nowEpoch()
     const familyProps: PafFamilyProps = {
       paf_id: newPafId,
       proposal_id: proposalId,
@@ -714,7 +715,7 @@ export async function importAgencyCensusJob(
   // 10. Ingest for EDX Exchange 'AGENCY_CENSUS'
   if (dbClient?.exchange) {
     try {
-      const nowBigInt = BigInt(Date.now())
+      const nowBigInt = nowEpoch()
       const outcomeCode =
         errors.length === 0
           ? 'COMPLETED'

@@ -1,0 +1,227 @@
+/**
+ * Section 4.1 unit suite (M2 readiness mission, flexible forward/return).
+ *
+ * Pins the TransitionRouter contract against an in-memory projection of the
+ * tables it reads: scope modes (same-tier unit / level-up area / adjacent-mine
+ * MULTI_TARGET / RETURN), vacant desks (never strand), and BR-21 fail-loud
+ * behaviour (missing scope facts / unresolvable target state).
+ *
+ * Only `@/lib/db` is mocked. The real WorkflowTransitionAuthority resolvers
+ * run against the same mock db, so the machine/state resolution path is
+ * exercised end to end (workflow_code → states → group mapping).
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+vi.mock('@/lib/db', () => {
+  const users = [
+    { user_id: 1, name: 'Unit Clerk 4103', email: 'landclerk@coalrr.gov.in' },
+    { user_id: 2, name: 'Area LO 4101', email: 'area@coalrr.gov.in' },
+    { user_id: 4, name: 'Adjacent Clerk M999', email: 'adj.landclerk@coalrr.gov.in' },
+  ]
+  return {
+    db: {
+      acq_proposal: {
+        findUnique: vi.fn(async ({ where }: any) => {
+          if (where.proposal_id === 'p1') {
+            return { area_cd: '4101', mine_cd: '4103', cross_colliery_cds: ['M999'], workflow_code: 'LAND_SCHEDULE_CBA' }
+          }
+          if (where.proposal_id === 'p2') {
+            return { area_cd: '4101', mine_cd: '4103', cross_colliery_cds: ['MEMPTY'], workflow_code: 'LAND_SCHEDULE_CBA' }
+          }
+          if (where.proposal_id === 'pnull') {
+            return { area_cd: null, mine_cd: null, cross_colliery_cds: [], workflow_code: 'LAND_SCHEDULE_CBA' }
+          }
+          return null
+        }),
+      },
+      workflow_states: {
+        findFirst: vi.fn(async ({ where }: any) => ({ state_code: where.state_code })),
+      },
+      process_step_group: {
+        findFirst: vi.fn(async () => null),
+        findMany: vi.fn(async ({ where }: any) => {
+          if (where.workflow_state_code === 'UnitSubmitted') return [{ group_code: 'CBA_UNIT_VERIFICATION' }]
+          if (where.workflow_state_code === 'AreaVetting') return [{ group_code: 'CBA_AREA_VERIFICATION' }]
+          return []
+        }),
+      },
+      process_step_definition: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const group = where.process_step_group?.group_code
+          if (group === 'CBA_UNIT_VERIFICATION') {
+            return [{ required_role: 'Colliery Manager' }, { required_role: 'Project Agent' }]
+          }
+          if (group === 'CBA_AREA_VERIFICATION') return [{ required_role: 'Area Land Officer' }]
+          return []
+        }),
+      },
+      mine: {
+        findUnique: vi.fn(async ({ where }: any) => ({ mine_cd: where.mine_cd, area_cd: '4999' })),
+      },
+      model_has_role: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const role = where.role?.name
+          if (role === 'Colliery Manager' || role === 'Project Agent') {
+            return [{ model_id: '1' }, { model_id: '4' }] // holders on both mines
+          }
+          if (role === 'Area Land Officer') return [{ model_id: '2' }]
+          return []
+        }),
+      },
+      user: {
+        findMany: vi.fn(async ({ where }: any) => {
+          const ids: number[] = where.user_id?.in ?? []
+          const scope = where.user_org_scopes?.some ?? null
+          return users.filter(u => {
+            if (!ids.includes(u.user_id)) return false
+            if (!scope) return true // HQ: unscoped
+            if (scope.mine_cd === '4103') return u.user_id === 1
+            if (scope.mine_cd === 'M999') return u.user_id === 4
+            if (scope.area_cd === '4101') return u.user_id === 2
+            return false
+          })
+        }),
+      },
+      timeline_event: { findMany: vi.fn(async () => []) },
+      process_instance: { findFirst: vi.fn(async () => ({ id: 'inst-1' })) },
+      $queryRawUnsafe: vi.fn(async (_sql: string, role: string) => {
+        if (role === 'Area Land Officer') return [{ tier: 'tier.area_office' }]
+        return [{ tier: 'tier.unit_office' }]
+      }),
+    },
+  }
+})
+
+import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
+import { clearWorkflowAuthorityCaches } from '@/core/workflow/services/WorkflowTransitionAuthority'
+
+describe('TransitionRouter (Section 4.1)', () => {
+  let router: TransitionRouter
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    clearWorkflowAuthorityCaches()
+    router = new TransitionRouter()
+  })
+
+  it("same-tier forward: unit desks scope to the entity's own mine", async () => {
+    const route = await router.resolveRoute({
+      entityType: 'acq_land_schedule',
+      entityId: 'p1',
+      targetStateOrPhase: 'UnitSubmitted',
+      actorUserId: 1,
+    })
+    expect(route.machineCode).toBe('LAND_SCHEDULE_CBA')
+    expect(route.targetGroups).toEqual(['CBA_UNIT_VERIFICATION'])
+    expect(route.desks.map(d => d.role).sort()).toEqual(['Colliery Manager', 'Project Agent'])
+    for (const desk of route.desks) {
+      expect(desk.scope).toEqual({ level: 'UNIT', areaCd: '4101', mineCd: '4103' })
+      expect(desk.scopeMode).toBe('SAME_TIER')
+      expect(desk.assignees.map(a => a.userId)).toEqual([1])
+      expect(desk.vacant).toBe(false)
+    }
+    expect(route.assignees.every(a => a.userId === 1)).toBe(true)
+    expect(route.suggestions.length).toBeGreaterThan(0)
+    expect(route.warnings).toEqual([])
+  })
+
+  it("level-up forward: area desks scope to the entity's area", async () => {
+    const route = await router.resolveRoute({
+      entityType: 'acq_land_schedule',
+      entityId: 'p1',
+      targetStateOrPhase: 'AreaVetting',
+      actorUserId: 2,
+    })
+    expect(route.desks).toHaveLength(1)
+    expect(route.desks[0].role).toBe('Area Land Officer')
+    expect(route.desks[0].scopeMode).toBe('LEVEL_UP')
+    expect(route.desks[0].scope).toEqual({ level: 'AREA', areaCd: '4101', mineCd: null })
+    expect(route.desks[0].assignees.map(a => a.userId)).toEqual([2])
+    expect(route.assignees.map(a => a.userId)).toEqual([2])
+  })
+
+  it('MULTI_TARGET: unit desks re-scope to each adjacent mine in cross_colliery_cds', async () => {
+    const routes = await router.resolveMultiTargetRoute({
+      entityId: 'p1',
+      targetStateOrPhase: 'UnitSubmitted',
+      actorUserId: 1,
+    })
+    expect(routes).toHaveLength(1)
+    expect(routes[0].scopeMode).toBe('MULTI_TARGET')
+    expect(routes[0].desks.length).toBeGreaterThan(0)
+    expect(routes[0].desks.every(d => d.scope.mineCd === 'M999')).toBe(true)
+    expect(routes[0].desks.every(d => d.scope.areaCd === '4999')).toBe(true)
+    // Both mock desks are unit-tier: each re-scopes to M999 and finds the
+    // adjacent-mine holder (flatMap over 2 desks × 1 holder = [4, 4]).
+    expect(routes[0].assignees.map(a => a.userId)).toEqual([4, 4])
+    // Return routing uses flatMap too — assert set semantics separately.
+    expect(new Set(routes[0].assignees.map(a => a.userId))).toEqual(new Set([4]))
+  })
+
+  it('vacant desk on an adjacent mine: zero assignees + warning, never strands', async () => {
+    const routes = await router.resolveMultiTargetRoute({
+      entityId: 'p2', // cross_colliery_cds = ['MEMPTY'] — mock has no holder there
+      targetStateOrPhase: 'UnitSubmitted',
+      actorUserId: 1,
+    })
+    expect(routes[0].desks.every(d => d.vacant)).toBe(true)
+    expect(routes[0].desks.every(d => d.assignees.length === 0)).toBe(true)
+    expect(routes[0].warnings.join(' ')).toMatch(/Vacant desk/)
+  })
+
+  it('RETURN: last forward-INTO actor is pinned as the top suggestion', async () => {
+    const { db } = await import('@/lib/db')
+    ;(db.timeline_event.findMany as any).mockResolvedValueOnce([
+      { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'Area Land Officer' },
+    ])
+    const route = await router.resolveReturnRoute({
+      entityId: 'p1',
+      targetStateOrPhase: 'AreaVetting',
+      actorUserId: 3,
+    })
+    expect(route.scopeMode).toBe('RETURN')
+    expect(route.suggestions[0]).toEqual({ userId: 2, name: 'Area LO 4101', role: 'Area Land Officer' })
+    // Full computed desk set stays intact — the pin is display parity only.
+    expect(route.desks).toHaveLength(1)
+    expect(route.desks[0].role).toBe('Area Land Officer')
+  })
+
+  it('BR-21: proposal missing area/mine fails loud, never silently unscoped', async () => {
+    await expect(
+      router.resolveRoute({
+        entityType: 'acq_land_schedule',
+        entityId: 'pnull',
+        targetStateOrPhase: 'UnitSubmitted',
+        actorUserId: 1,
+      }),
+    ).rejects.toThrow(/lacks area_cd\/mine_cd/)
+  })
+
+  it('BR-21: target state unresolvable on the machine fails loud', async () => {
+    const { db } = await import('@/lib/db')
+    ;(db.workflow_states.findFirst as any).mockResolvedValueOnce(null)
+    await expect(
+      router.resolveRoute({
+        entityType: 'acq_land_schedule',
+        entityId: 'p1',
+        targetStateOrPhase: 'NotARealState',
+        actorUserId: 1,
+      }),
+    ).rejects.toThrow(/no workflow state/)
+  })
+
+  it('BR-21: unknown proposal id fails loud (authority resolver gate)', async () => {
+    // resolveWorkflowCodeForInstance throws first on the missing row (seed
+    // invariant); the router's own loadEntityScope throw is the DB-defect
+    // variant covered by the missing-scope test above. Either way: loud.
+    await expect(
+      router.resolveRoute({
+        entityType: 'acq_land_schedule',
+        entityId: 'missing',
+        targetStateOrPhase: 'UnitSubmitted',
+        actorUserId: 1,
+      }),
+    ).rejects.toThrow(/Workflow code unresolved|not found/)
+  })
+})

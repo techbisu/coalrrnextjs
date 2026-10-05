@@ -462,11 +462,12 @@ export class PrismaPossessionRepository implements IPossessionRepository {
 
   async hasPattaClaims(proposalId: string): Promise<boolean> {
     try {
-      // 1. Check if any share register entry for this proposal is PATTA_HOLDER
+      // 1. Check if any share register entry linked to this proposal's plot schedule is PATTA_HOLDER
       const shareRows = await db.$queryRaw<any[]>`
         SELECT 1 FROM claims.share_register sr
-        WHERE sr.proposal_id = ${proposalId}::uuid
-          AND sr.owner_type = 'PATTA_HOLDER'
+        JOIN acquisition.plot_schedule ps ON ps.schedule_id = sr.schedule_id
+        WHERE ps.proposal_id = ${proposalId}::uuid
+          AND UPPER(COALESCE(sr.owner_type, '')) = 'PATTA_HOLDER'
         LIMIT 1;
       `.catch(() => [] as any[]);
       if (shareRows && shareRows.length > 0) return true;
@@ -477,20 +478,44 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         JOIN acquisition.plot_schedule_land_type pslt ON pslt.schedule_id = ps.schedule_id
         JOIN master.land_type lt ON lt.landt_id = pslt.landt_id
         WHERE ps.proposal_id = ${proposalId}::uuid
-          AND (UPPER(lt.type_name) LIKE '%PATTA%' OR UPPER(lt.category) = 'PATTA')
+          AND (UPPER(COALESCE(lt.type_name, '')) LIKE '%PATTA%' OR UPPER(COALESCE(lt.category, '')) = 'PATTA')
         LIMIT 1;
       `.catch(() => [] as any[]);
       if (plotRows && plotRows.length > 0) return true;
 
-      // 3. Check claims.form_i_claim or public.form_i_claim
-      const claimRows = await db.$queryRaw<any[]>`
+      // 3. Check public.form_i_claim strictly constrained to this proposal's plot schedule
+      const publicClaimRows = await db.$queryRaw<any[]>`
         SELECT 1 FROM public.form_i_claim fic
         WHERE fic.plot_id IN (
           SELECT schedule_id::text FROM acquisition.plot_schedule WHERE proposal_id = ${proposalId}::uuid
-        ) AND (UPPER(fic.claim_type) LIKE '%PATTA%' OR UPPER(fic.owner_type) = 'PATTA_HOLDER')
+        )
+        AND (
+          UPPER(COALESCE(fic.claim_type, '')) LIKE '%PATTA%'
+          OR UPPER(COALESCE(fic.owner_type, '')) = 'PATTA_HOLDER'
+          OR UPPER(COALESCE(fic.ownership_source, '')) LIKE '%PATTA%'
+        )
         LIMIT 1;
       `.catch(() => [] as any[]);
-      if (claimRows && claimRows.length > 0) return true;
+      if (publicClaimRows && publicClaimRows.length > 0) return true;
+
+      // 4. Check claims.form_i_claim strictly constrained to this proposal's plot schedule via form_i_claim_plot
+      const claimsClaimRows = await db.$queryRaw<any[]>`
+        SELECT 1 FROM claims.form_i_claim fic
+        JOIN claims.form_i_claim_plot ficp ON ficp.form_i_claim_id = fic.id
+        WHERE ficp.plot_schedule_id IN (
+          SELECT schedule_id::text FROM acquisition.plot_schedule WHERE proposal_id = ${proposalId}::uuid
+        )
+        AND (
+          UPPER(COALESCE(fic.ownership_source, '')) LIKE '%PATTA%'
+          OR EXISTS (
+            SELECT 1 FROM master.land_owner lo
+            WHERE lo.owner_id = fic.owner_id
+              AND UPPER(COALESCE(lo.owner_type, '')) LIKE '%PATTA%'
+          )
+        )
+        LIMIT 1;
+      `.catch(() => [] as any[]);
+      if (claimsClaimRows && claimsClaimRows.length > 0) return true;
 
       return false;
     } catch {

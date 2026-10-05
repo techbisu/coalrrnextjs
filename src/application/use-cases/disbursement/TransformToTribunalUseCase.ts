@@ -72,6 +72,7 @@ export class TransformToTribunalUseCase implements IUseCase<TransformToTribunalR
           court_id,
           reason,
           previous_type: transformResult.previous_type,
+          skipped_claim_ids: transformResult.skipped_claim_ids,
         },
       })
 

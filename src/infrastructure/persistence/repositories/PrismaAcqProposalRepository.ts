@@ -678,40 +678,76 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         }
       }
     });
-    
+
+    // Live workflow phase overlay (same rule as getProposalDetailsWithPlots):
+    // list badges must show process_instance.current_phase — overall_status only
+    // advances at terminal, so legacy rows go stale. One batched query, no N+1
+    // (process_instance is @@unique([entity_type, entity_id]) — one row per proposal).
+    const proposalIds = props.map(p => p.proposal_id);
+    if (proposalIds.length > 0) {
+      const liveInstances = await db.process_instance.findMany({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: { in: proposalIds } },
+        select: { entity_id: true, current_phase: true },
+      });
+      const phaseByEntity = new Map<string, string>();
+      for (const pi of liveInstances) {
+        if (pi.current_phase) phaseByEntity.set(pi.entity_id, pi.current_phase);
+      }
+      for (const p of props) {
+        const livePhase = phaseByEntity.get(p.proposal_id);
+        if (livePhase) (p as any).current_stage_cd = livePhase;
+      }
+    }
+
     return props;
   }
   async getProposalDetailsWithPlots(proposalId: string): Promise<any> {
-    const prop = await db.acq_proposal.findUnique({
-      where: { proposal_id: proposalId },
-      include: {
-        area: true,
-        mine: true,
-        project: {
-          include: {
-            approvals: {
-              include: {
-                locations: true
-              }
-            }
-          }
+    // Polymorphic link (entity_type + entity_id, no FK relation) means the
+    // live process instance cannot be included — fetch it in parallel.
+    const [prop, liveInstance] = await Promise.all([
+      db.acq_proposal.findUnique({
+        where: { proposal_id: proposalId },
+        include: {
+          area: true,
+          mine: true,
+          project: {
+            include: {
+              approvals: {
+                include: {
+                  locations: true,
+                },
+              },
+            },
+          },
+          plot_schedule: {
+            include: {
+              mouza: true,
+              plot_schedule_land_type: {
+                include: {
+                  landtype: true,
+                  sub_landtype: true,
+                },
+              },
+            },
+          },
         },
-        plot_schedule: {
-          include: {
-            mouza: true,
-            plot_schedule_land_type: {
-              include: {
-                landtype: true,
-                sub_landtype: true
-              }
-            }
-          }
-        }
-      }
-    });
+      }),
+      db.process_instance.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: proposalId },
+        select: { current_phase: true, status: true },
+      }),
+    ]);
+    if (!prop) return prop;
+
+    // Live workflow phase overlay: process_instance.current_phase is the
+    // authoritative stage for the detail header — overall_status/current_stage_cd
+    // only advance at terminal (legacy rows can be stale), so mirror the live
+    // phase onto current_stage_cd for every consumer of this read path.
+    if (liveInstance?.current_phase) {
+      (prop as any).current_stage_cd = liveInstance.current_phase;
+    }
     return prop;
   }
-
   async getPlotsByProposalId(proposalId: string): Promise<PlotScheduleDTO[]> {
     const plots = await db.plot_schedule.findMany({
       where: {
@@ -1211,3 +1247,5 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     });
   }
 }
+
+// Force recompile: live workflow phase overlay (badge fix)

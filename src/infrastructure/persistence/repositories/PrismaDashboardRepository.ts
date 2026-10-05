@@ -24,7 +24,7 @@ export class PrismaDashboardRepository implements IDashboardRepository {
       db.form_i_claim.findMany(),
       db.compensation_payroll.findMany({ include: { compensation_payroll_line: true } }), // removed invalid mst_project include
       db.form_d_ledger.findMany({ orderBy: { paid_at: 'desc' } }),
-      db.employment_nominee_pool.findMany({ include: { nominee_pool_contribution: { include: { form_i_claim: true } } } }),
+      db.employment_nominee_pool.findMany({ include: { nominee_pool_contribution: true } }),
       db.application.findMany(),
       db.grievance.findMany({ orderBy: { sla_due_at: 'asc' } }),
       db.workflow_review_task.findMany({ orderBy: { entry_ts: 'desc' } }),

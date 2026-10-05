@@ -21,6 +21,14 @@ export const WorkflowRecipientsQuerySchema = z.object({
   allowSelf: z.coerce.boolean().optional().default(false),
 })
 
+export const WorkflowRepairSchema = z.object({
+  moduleCode: z.string().min(1, 'validation.required'),
+  entityType: z.string().min(1, 'validation.required'),
+  entityId: z.string().min(1, 'validation.required'),
+}).strict()
+
 export type CompleteStepInput = z.infer<typeof CompleteStepSchema>
 export type StepStatusQueryInput = z.infer<typeof StepStatusQuerySchema>
 export type WorkflowRecipientsQueryInput = z.infer<typeof WorkflowRecipientsQuerySchema>
+export type WorkflowRepairInput = z.infer<typeof WorkflowRepairSchema>
+

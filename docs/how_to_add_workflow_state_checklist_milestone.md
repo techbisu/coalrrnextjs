@@ -37,97 +37,120 @@ Before writing any code or database scripts, verify compliance with these mandat
 
 ---
 
-## Part 1: How to Add a New Workflow State & Transition Rules
+## Part 1: How to Add a New Workflow State & Transition Rules (2-Level Model)
+
+Under COALRR's 2-Level Hierarchical Architecture, adding a statutory state requires two database registrations:
+1. The macro statutory state in `public.workflow_states` and its FSM transitions in `public.workflow_transitions`.
+2. The operational micro step group in `public.process_step_group` anchored via `workflow_state_code`.
 
 ### Step 1.1: Register the State in `public.workflow_states` SQL
 
 Insert the state record into PostgreSQL `public.workflow_states`:
 
 ```sql
--- Insert new workflow state into catalogue
+-- Insert new workflow state into authoritative catalogue
 INSERT INTO public.workflow_states (
-  state_code, 
-  state_name, 
-  module_code, 
-  description, 
-  responsible_role, 
-  is_terminal, 
-  display_order
+  state_id,
+  workflow_code,
+  state_code,
+  label,
+  description,
+  color,
+  icon,
+  step_order,
+  is_terminal,
+  is_active,
+  entry_by,
+  entry_ts,
+  updt_ts
 ) VALUES (
-  'LegalVetting',                           -- State Code (mirrors acq_proposal.current_stage_cd)
-  'Legal Vetting & Title Verification',     -- State Name
-  'LAND_SCHEDULE',                          -- Module Code (MODULE_CODES.LAND_SCHEDULE)
+  gen_random_uuid(),
+  'LAND_SCHEDULE_CBA',                      -- Canonical machine code
+  'LegalVetting',                           -- State Code (matches acq_proposal.overall_status)
+  'Legal Vetting & Title Verification',     -- UI Display Label
   'Routed to HQ Legal Cell for Title Search clearance',
-  'hod_legal',                              -- Responsible Role
+  'amber',                                  -- UI Badge Color
+  'Scale',                                  -- Lucide Icon
+  45,                                       -- State Step Order
   false,                                    -- Is Terminal State?
-  45                                        -- UI Timeline Display Order
-) ON CONFLICT (state_code) DO UPDATE SET
-  state_name = EXCLUDED.state_name,
-  responsible_role = EXCLUDED.responsible_role;
+  true,                                     -- Is Active
+  'system-seed',
+  NOW(),
+  NOW()
+) ON CONFLICT (workflow_code, state_code) DO UPDATE SET
+  label = EXCLUDED.label,
+  description = EXCLUDED.description;
 ```
 
 ---
 
-### Step 1.2: Define Transition Graph Rows in `public.workflow_transitions` SQL
+### Step 1.2: Anchor Operational Phase Group (`public.process_step_group`)
 
-Define permissible inbound and outbound transitions in `public.workflow_transitions`. Workflows can be registered generally (`LAND_SCHEDULE`) or mode-specifically (`LAND_SCHEDULE_CBA_ACT`, `LAND_SCHEDULE_DIRECT_PURCHASE`):
+Every state in `workflow_states` must anchor one or more operational step groups via `workflow_state_code` ($N \text{ groups} : 1 \text{ state}$):
+
+```sql
+-- Insert operational step group anchored to the macro state
+INSERT INTO public.process_step_group (
+  id,
+  process_code,
+  group_code,
+  group_label,
+  required_for_transition,
+  display_order,
+  is_active,
+  workflow_state_code,
+  entry_by,
+  entry_ts,
+  updt_ts
+) VALUES (
+  gen_random_uuid(),
+  'LAND_SCHEDULE',
+  'CBA_LEGAL_VETTING',
+  'Legal Vetting Phase',
+  'HqParallelVetting',
+  45,
+  true,
+  'LegalVetting',                           -- Anchors to public.workflow_states.state_code
+  'system-seed',
+  NOW(),
+  NOW()
+);
+```
+
+---
+
+### Step 1.3: Define Transition Graph Rows with `required_permission`
+
+Define permissible transitions in `public.workflow_transitions`. In accordance with BR-26 (Invariant 2), all transitions must carry a non-null statutory `required_permission`:
 
 ```sql
 -- CBA Act Mode Transition: AreaVetting -> LegalVetting
 INSERT INTO public.workflow_transitions (
-  workflow_code, 
-  from_state, 
-  to_state, 
-  action_label, 
-  allowed_roles, 
-  required_guards, 
-  routing_type
+  transition_id,
+  workflow_code,
+  from_state,
+  to_state,
+  transition_name,
+  label,
+  required_permission,
+  step_order,
+  is_active,
+  entry_by,
+  entry_ts,
+  updt_ts
 ) VALUES (
-  'LAND_SCHEDULE_CBA_ACT',                 -- Resolved workflow code (Mode 1 CBA Act)
+  gen_random_uuid(),
+  'LAND_SCHEDULE_CBA',                     -- Canonical machine code
   'AreaVetting',                           -- From State
   'LegalVetting',                          -- To State
+  'forward_to_legal',                      -- Transition Name
   'Forward to HQ Legal',                   -- UI Action Button Label
-  '{"area_office", "admin"}',              -- Allowed Roles
-  '{"ChecklistFullySatisfiedGuard"}',       -- Required Compliance Guards
-  'FORCED'                                 -- FORCED or USER_CHOICE
-);
-
--- CBA Act Mode Transition: LegalVetting -> HqParallelVetting
-INSERT INTO public.workflow_transitions (
-  workflow_code, 
-  from_state, 
-  to_state, 
-  action_label, 
-  allowed_roles, 
-  required_guards, 
-  routing_type
-) VALUES (
-  'LAND_SCHEDULE_CBA_ACT',
-  'LegalVetting',
-  'HqParallelVetting',
-  'Approve Title & Forward to HQ Parallel',
-  '{"hod_legal", "admin"}',
-  '{}',
-  'FORCED'
-);
-
--- Intra-State Routing Loop (Forwarding to specific user/role within LegalVetting)
-INSERT INTO public.workflow_transitions (
-  workflow_code, 
-  from_state, 
-  to_state, 
-  action_label, 
-  allowed_roles, 
-  required_guards, 
-  routing_type
-) VALUES (
-  'LAND_SCHEDULE_CBA_ACT',
-  'LegalVetting',
-  'LegalVetting',                           -- Self-loop state transition
-  'Assign to Legal Officer',
-  '{"hod_legal"}',
-  '{}',
-  'USER_CHOICE'                             -- Dynamic recipient picker in UI
+  'proposal.approve',                      -- Statutory permission required
+  45,
+  true,
+  'system-seed',
+  NOW(),
+  NOW()
 );
 ```
 
@@ -154,7 +177,7 @@ INSERT INTO public.workflow_transitions (
 
 ## Part 2: How to Add a New Checklist Requirement Rule (Mode-Wise)
 
-Checklist rules live in `master.checklist_requirement_rule` and dynamically evaluate against entity properties via `show_if`.
+Following Migration M59, the legacy static `master.checklist` table (226 dead rows) is permanently dropped. Dynamic checklist requirements live in `master.checklist_requirement_rule` and evaluate against entity context using standard AST grammar via `ConditionEvaluator.ts`.
 
 ### Step 2.1: Add Checklist Rule Record in SQL
 
@@ -169,33 +192,38 @@ INSERT INTO master.checklist_requirement_rule (
   is_mandatory,
   show_if,
   input_schema,
-  inherit_from
+  inherit_from,
+  entry_by
 ) VALUES (
   gen_random_uuid(),
   'PROP_CL_015',                                           -- Unique requirement code
   'LAND_SCHEDULE',                                         -- MODULE_CODES.LAND_SCHEDULE
   'Landowner Title Search Report (13 Years)',               -- Title
   'Chain of title documents verified by empanelled advocate',
-  'document_upload',                                       -- Requirement Type: document_upload | form_fill | generated_document
+  'document',                                              -- Requirement Type
   true,                                                    -- Is Mandatory?
-  '{"acq_mode_id": 6}',                                     -- Mode 6 Direct Purchase Only!
-  '{"allowed_types": ["application/pdf"], "max_size_mb": 15}', -- Input validation schema
-  NULL                                                     -- Parent inheritance config if applicable
+  '{"field": "acq_mode_id", "op": "eq", "value": 6}'::jsonb, -- Standard AST grammar: Mode 6 Direct Purchase Only!
+  '{"allowed_types": ["application/pdf"], "max_size_mb": 15}'::jsonb,
+  NULL,
+  'system-seed'
 );
 ```
 
+> [!IMPORTANT]
+> **Context Fields Declaration**: The field evaluated in `show_if` (e.g. `acq_mode_id`) MUST be explicitly declared in `public.process_definition.config_json.context_fields` for that process to prevent silent-false evaluation bugs.
+
 ---
 
-### Step 2.2: Mode-Wise `show_if` Configuration Guide
+### Step 2.2: Mode-Wise `show_if` AST Configuration Guide
 
-The `show_if` JSON field controls dynamic visibility:
+The `show_if` JSON field uses standard AST grammar (`{ op, field, value }`):
 
-| Acquisition Mode | Mode ID (`acq_mode_id`) | Example `show_if` JSON |
+| Acquisition Mode | Mode ID (`acq_mode_id`) | Canonical AST `show_if` JSON |
 | :--- | :--- | :--- |
-| **CBA Act** | `1` | `'{"acq_mode_id": 1}'` |
-| **RFCTLARR Act** | `2` | `'{"acq_mode_id": 2}'` |
-| **Direct Purchase** | `6` | `'{"acq_mode_id": 6}'` |
-| **Universal (All Modes)** | All | `NULL` (renders across all acquisition modes) |
+| **CBA Act** | `1` | `'{"field": "acq_mode_id", "op": "eq", "value": 1}'::jsonb` |
+| **RFCTLARR Act** | `2` | `'{"field": "acq_mode_id", "op": "eq", "value": 2}'::jsonb` |
+| **Direct Purchase** | `6` | `'{"field": "acq_mode_id", "op": "eq", "value": 6}'::jsonb` |
+| **Universal (All Modes)** | All | `NULL` (renders unconditionally across all modes) |
 
 ---
 
@@ -211,51 +239,78 @@ If a checklist item at the proposal level should automatically inherit clearance
   }
 }
 ```
-When `GetChecklistStatusUseCase` evaluates this rule, it searches `checklist_submission` for `PROJ_CL_002` under the parent project ID. If approved, the proposal item status resolves automatically to `AUTO_SATISFIED`.
+When `GetChecklistStatusUseCase` evaluates this rule, it searches `public.checklist_submission` for `PROJ_CL_002` under the parent project ID. If approved, the proposal item status resolves automatically to `AUTO_SATISFIED`.
 
 ---
 
 ## Part 3: How to Add a New Statutory Milestone & Prerequisite Rules
 
-Milestones are configured per acquisition mode in `src/core/config/milestone.config.ts`.
+Milestones are 100% database-driven in `public.milestone_definition` and `public.milestone_dependency`. Hardcoded milestone arrays in code are strictly forbidden (DEC-4, BR-26 Invariant 4).
 
-### Step 3.1: Update `milestone.config.ts`
+All land milestones must be partitioned by canonical machine codes: `LAND_SCHEDULE_CBA` (23), `LAND_SCHEDULE_DP` (5), or `LAND_SCHEDULE_RFCTLARR` (8). Generic `LAND_SCHEDULE` milestone definitions and synonyms are permanently purged.
 
-Add the milestone definition and any prerequisite statutory dependencies:
+### Step 3.1: Insert Milestone Definition
 
-```ts
-// src/core/config/milestone.config.ts
-export const milestoneConfig = {
-  // Direct Purchase (DP) Milestones
-  DP: [
-    { id: 'SALE_DEED_REGISTRATION', label: 'Sale Deed Registration', requires: [] },
-    { id: 'STAMP_DUTY_CLEARANCE', label: 'Stamp Duty Clearance', requires: ['SALE_DEED_REGISTRATION'] },
-    // NEW MILESTONE ADDED BELOW:
-    { id: 'REGISTRATION_INDEX_II', label: 'Sub-Registrar Index-II Entry', requires: ['STAMP_DUTY_CLEARANCE'] },
-  ],
-
-  // CBA Act Statutory Milestones
-  CBA: [
-    { id: 'SECTION_4_NOTIFICATION', label: 'Section 4 Gazette Notification', requires: [], triggersTransition: 'advance_to_sec7_prep' },
-    { id: 'SECTION_7_NOTIFICATION', label: 'Section 7 Gazette Notification', requires: ['SECTION_4_NOTIFICATION'] },
-    { id: 'SECTION_9_NOTIFICATION', label: 'Section 9 Gazette Notification', requires: ['SECTION_7_NOTIFICATION'] },
-    { id: 'SECTION_11_NOTIFICATION', label: 'Section 11 Declaration', requires: ['SECTION_9_NOTIFICATION'] },
-    // NEW MILESTONE ADDED BELOW:
-    { id: 'SPECIAL_LAND_ACQ_AWARD', label: 'SLAO Compensation Award Issued', requires: ['SECTION_11_NOTIFICATION'] },
-  ],
-
-  allowedRoles: ['admin', 'super_admin', 'area_gm', 'unit_office', 'legal_officer']
-} as const;
+```sql
+-- Insert milestone into canonical machine (e.g. CBA Act)
+INSERT INTO public.milestone_definition (
+  id,
+  module_code,
+  milestone_code,
+  name,
+  description,
+  entity_type,
+  is_active,
+  entryby
+) VALUES (
+  gen_random_uuid(),
+  'LAND_SCHEDULE_CBA',                      -- Canonical machine code
+  'SPECIAL_LAND_ACQ_AWARD',                 -- Unique milestone code
+  'SLAO Compensation Award Issued',         -- UI Display Name
+  'Special Land Acquisition Officer statutory award declaration',
+  'acq_land_schedule',                      -- CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+  true,
+  'system-seed'
+);
 ```
 
 ---
 
-### Step 3.2: How `ManualMilestoneService` Validates Prerequisites
+### Step 3.2: Insert Milestone Dependency (Prerequisite Rules)
 
-When a user attempts to record `SECTION_7_NOTIFICATION`, `ManualMilestoneService`:
-1. Fetches existing milestone history for entity `acq_land_schedule`.
-2. Inspects `requires: ['SECTION_4_NOTIFICATION']`.
-3. Rejects recording with `Result.fail("Missing prerequisite milestones: Section 4 Gazette Notification")` if `SECTION_4_NOTIFICATION` is not in history.
+```sql
+-- SLAO Award REQUIRES Section 11 Notification first
+INSERT INTO public.milestone_dependency (
+  milestone_id,
+  required_milestone_id,
+  condition_type,
+  is_required,
+  entryby
+)
+SELECT
+  m_target.id,
+  m_req.id,
+  'REQUIRED',
+  true,                                     -- Hard blocking prerequisite
+  'system-seed'
+FROM public.milestone_definition m_target
+CROSS JOIN public.milestone_definition m_req
+WHERE m_target.milestone_code = 'SPECIAL_LAND_ACQ_AWARD'
+  AND m_req.milestone_code = 'SECTION_11_NOTIFICATION';
+```
+
+---
+
+### Step 3.3: Canonical Milestone Code Family
+
+Always use the canonical milestone code family:
+- `SECTION_4_NOTIFICATION`: Section 4 Gazette Notification
+- `SECTION_7_NOTIFICATION`: Section 7 Gazette Notification
+- `SECTION_9_NOTIFICATION`: Section 9 Gazette Notification (Triggers Satellite Freeze & Fork)
+- `SECTION_11_NOTIFICATION`: Section 11 Gazette Declaration
+- `MUTATION_COMPLETED`: Final record of rights / land revenue record mutation
+
+Roles performing milestone recording must use Title Case roles matching `public.role.name` (e.g. `'Area General Manager'`, `'Surveyor'`, `'Land Clerk'`).
 
 ---
 

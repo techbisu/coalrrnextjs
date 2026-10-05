@@ -186,6 +186,12 @@ export function WorkflowActionCommandCenter({
         ? '/api/workflow/transition'
         : `/api/proposals/${proposalId}/transition`
 
+      // Section 4.3 contract: mode + assignees (system routes by default).
+      // Intra-phase signature circulation may pin a user via the legacy field
+      // (the API keeps that narrow exception); macro transitions let AUTO
+      // route unless the officer explicitly picked someone from the
+      // pre-populated computed list.
+      const pickedUser = targetUserId ? Number(targetUserId) : undefined;
       const payload = moduleCode
         ? {
             moduleCode,
@@ -194,9 +200,10 @@ export function WorkflowActionCommandCenter({
             transition: transition.name,
             role: transition.role || undefined,
             comments,
+            mode: (transition.recipient?.required && pickedUser ? 'suggest' : 'auto') as 'auto' | 'suggest',
+            assignees: pickedUser ? [pickedUser] : undefined,
             area_cd: areaCd,
             target_mines: targetMines.length > 0 ? targetMines : undefined,
-            target_user_id: targetUserId,
             target_role: targetRole,
             recommendations: recommendations.length > 0 ? recommendations : undefined,
           }
@@ -346,19 +353,7 @@ export function WorkflowActionCommandCenter({
                           </option>
                         ))}
                         {(!waitingTasks || waitingTasks.length === 0) && (
-                          <>
-                            <option value="Land Clerk">Land Clerk</option>
-                            <option value="Unit Surveyor">Unit Surveyor</option>
-                            <option value="Colliery Manager">Colliery Manager</option>
-                            <option value="Project Agent">Project Agent</option>
-                            <option value="Area Land Officer">Area Land Officer</option>
-                            <option value="Area General Manager">Area General Manager</option>
-                            <option value="Area Land Cell Member">Area Land Cell Member</option>
-                            <option value="GM Planning">GM Planning</option>
-                            <option value="GM Safety">GM Safety</option>
-                            <option value="GM Finance">GM Finance</option>
-                            <option value="GM LRE">GM LRE</option>
-                          </>
+                          <option value="">No role-based tasks waiting in this stage</option>
                         )}
                       </select>
                     </div>

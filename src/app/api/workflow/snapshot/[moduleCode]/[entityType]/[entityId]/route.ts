@@ -9,13 +9,28 @@ export async function GET(
 ) {
   try {
     const { moduleCode, entityType, entityId } = await params;
+
+    if (!moduleCode || !entityType || !entityId) {
+      return NextResponse.json(
+        { error: 'Missing required parameters: moduleCode, entityType, and entityId are required' },
+        { status: 400 }
+      );
+    }
+
     const authUser = await getCurrentUser();
 
+    // Authorization context is built ONLY from the server-resolved identity.
+    // The client's x-user-role header may SELECT among the user's own roles
+    // (UI convenience for multi-role officers) but can never INJECT a role the
+    // user does not hold — foreign header values are ignored.
     const providedRole = req.headers.get('x-user-role');
+    const serverRoles: string[] = authUser?.roles || [];
+    const requestedRole = providedRole && serverRoles.some(r => r.toLowerCase() === providedRole.toLowerCase())
+      ? providedRole
+      : undefined;
     const userRoleCandidates = [
-      ...(authUser?.roles || []),
-      ...(authUser?.designation ? [authUser.designation] : []),
-      ...(providedRole ? [providedRole] : [])
+      ...serverRoles,
+      ...(authUser?.designation ? [authUser.designation] : [])
     ];
 
     const { RoleHierarchyResolver } = await import('@/core/authorization/services/RoleHierarchyResolver');
@@ -28,8 +43,9 @@ export async function GET(
       RoleHierarchyResolver.matches(r, 'board', userPerms)
     );
 
-    const userRole = matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
+    const userRole = requestedRole || matchingRole || userRoleCandidates.find((r) => r && r !== 'unit_office') || userRoleCandidates[0] || 'unit_office';
     const userId = authUser?.id;
+    const numericUserId = userId && !isNaN(Number(userId)) ? Number(userId) : undefined;
     const userName = authUser?.name;
     const userEmail = authUser?.email ?? undefined;
 
@@ -41,7 +57,7 @@ export async function GET(
       entityType,
       entityId,
       {
-        userId: userId ? Number(userId) : undefined,
+        userId: numericUserId,
         userName,
         userEmail,
         role: userRole,
@@ -61,11 +77,18 @@ export async function GET(
       }
     );
 
+    if (snapshot.currentState.stateCode === 'NOT_FOUND') {
+      return NextResponse.json(
+        { error: `Workflow entity not found for ${entityType}/${entityId}` },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(snapshot);
   } catch (error: any) {
     console.error('[WorkflowSnapshotAPI] Error generating snapshot:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to generate workflow snapshot' },
+      { error: error?.message || 'Failed to generate workflow snapshot' },
       { status: 500 }
     );
   }

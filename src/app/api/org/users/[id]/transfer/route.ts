@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { transferUserUseCase } from '@/infrastructure/di/Container';
-import { getCurrentUser } from '@/lib/auth';
 import { ScopeLevel } from '@/lib/generated/prisma/client';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await authorizeApi(['org.manage', 'user.manage']);
+    if (!auth.success) return auth.response;
     
     const { id } = await params;
     const body = await req.json();
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       newMineCd: body.newMineCd,
       transferOrderNo: body.transferOrderNo,
       effectiveFrom: body.effectiveFrom ? new Date(body.effectiveFrom) : new Date(),
-      assignerId: user.id
+      assignerId: auth.user.id
     });
     
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -28,3 +28,4 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
+

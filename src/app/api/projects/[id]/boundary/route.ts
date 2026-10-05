@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('project.edit')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
 

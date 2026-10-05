@@ -8,7 +8,7 @@ import { employmentConfig } from '@/core/config/employment.config'
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi(['pool.contribute', 'pool.create', 'employment.apply'])
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const body = await readJson<{
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
           }
         }
         if (!projCd) {
-          const projectClient = (tx as any).Project ?? tx.project
+          const projectClient = tx.project
           const anyProj = await projectClient.findFirst().catch(() => null)
           projCd = anyProj?.projCd || 'PROJ_001'
         }

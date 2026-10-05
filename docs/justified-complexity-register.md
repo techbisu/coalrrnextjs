@@ -23,6 +23,7 @@
 | **J11** | Append-only supersession chains on financial records | Audit-trail requirement; PRD §12.4, §18.3 | `paf_asset.superseded_by`; `form_d_ledger.prev_hash`; append-only entitlement ledger | Mandated |
 | **J12** | The three mode-keyed state machines as *DB-seeded* config (not code) | Architectural decision: machines are SSOT, editable without deploy | `public.workflow_states` (**101 rows**), `public.workflow_transitions` (**116 rows**); `module-codes.config.ts` `resolveWorkflowCode()` fail-loud | Mandated. Any state merge (P7) is a **data migration**, not a code edit |
 | **J13** | Citizen/enterprise identity separation also implies **separate auth middleware and tables** | Same as J7 | `auth_session` (7 rows) vs `otp_session` (8 rows); `citizen.get_capabilities()` | Mandated |
+| **J14** | Epoch-**seconds** BigInt timestamp convention: single-origin `nowEpoch()` helper + the `aprvCd` millisecond carve-out | Data-integrity mandate (every `*_ts` DDL default is `EXTRACT(EPOCH …)::BIGINT`); **DEC-7** | `src/shared/utils/epoch.ts` — `nowEpoch()` deliberately computes `ms` in a local so the DEC-7 lint selector (which bans `Date.now()` nested inside `BigInt(...)`) never flags the sanctioned origin; `PrismaProjectRepository` `aprvCd` business-key generator keeps millisecond entropy behind an **inline** lint disable (file-wide suppression forbidden) | Mandated. Simplification PRs must not remove either carve-out; both carry inline justification comments citing DEC-7 |
 
 ---
 

@@ -1,9 +1,13 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
-import { Container } from '@/infrastructure/di/Container'
+import { Container, resolverRegistry } from '@/infrastructure/di/Container'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+<<<<<<< HEAD
+=======
+import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
+>>>>>>> origin/biswajit
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi([
@@ -17,9 +21,15 @@ export async function POST(req: NextRequest) {
     'dashboard.view',
     '*',
   ])
+<<<<<<< HEAD
   if ('error' in auth) {
     return NextResponse.json({ error: auth.error }, { status: 403 })
   }
+=======
+  if (!auth.success) {
+      return auth.response
+    }
+>>>>>>> origin/biswajit
 
   try {
     const body = await req.json()
@@ -41,6 +51,7 @@ export async function POST(req: NextRequest) {
     if (!instance) return badRequest('Document instance not found')
 
     // 1. Server-side Permission Validation (Strict Security Guard)
+<<<<<<< HEAD
     const userPerms = auth.user.permissions || []
     const userRoles = auth.user.roles || []
 
@@ -52,6 +63,12 @@ export async function POST(req: NextRequest) {
         const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
         return rl.includes('admin') || rl.includes('super')
       })
+=======
+    const isAuthorized =
+      // Exact semantics: the specific signature permission, the generic sign
+      // permission, or wildcard privilege — never a role-name heuristic.
+      hasAnyPermission(auth.user, [targetPerm, 'document.sign'])
+>>>>>>> origin/biswajit
 
     if (!isAuthorized) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })
@@ -128,6 +145,19 @@ export async function POST(req: NextRequest) {
     const dateStr = new Date(signedAtIso).toLocaleDateString('en-IN')
     const formattedSignatureText = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${userName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
 
+    let signedPayloadHash: string | undefined = undefined;
+    try {
+      const resolver = resolverRegistry.getResolver(instance.template_code);
+      const resolvedData = await resolver.resolve(instance.application_id!, {
+        form_data: (instance.form_data as any) || {},
+        context_id: instance.context_id || undefined,
+      });
+      const { DocumentFingerprintService } = await import('@/modules/document-engine/domain/services/DocumentFingerprintService');
+      signedPayloadHash = DocumentFingerprintService.computeResolverPayloadHash(resolvedData);
+    } catch (hashErr) {
+      console.warn('[sign/route] Could not compute signedPayloadHash on sign:', hashErr);
+    }
+
     const updatedSigs = [
       ...existingSigs.filter((s: any) => {
         const sPerm = s.sig_permission || s.role || ''
@@ -144,6 +174,7 @@ export async function POST(req: NextRequest) {
         userId: auth.user.id,
         userName,
         userDesignation: designation,
+        signedPayloadHash,
       }
     ]
 

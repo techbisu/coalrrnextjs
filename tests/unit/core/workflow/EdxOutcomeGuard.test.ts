@@ -2,6 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EdxOutcomeGuard } from '@/core/workflow/guards/EdxOutcomeGuard'
 import { EdxFactsLoader, EdxFact } from '@/core/workflow/loaders/EdxFactsLoader'
 
+// Group-code → macro-state resolution probe (walk-hardened guard).
+vi.mock('@/lib/db', () => ({
+  db: {
+    process_step_group: {
+      findFirst: vi.fn(async ({ where }: any) =>
+        where.group_code === 'Section4Hq' ? { workflow_state_code: 'GazetteS4Pending' } : null),
+    },
+  },
+}))
+
 describe('EdxOutcomeGuard', () => {
   let mockLoader: EdxFactsLoader
   let guard: EdxOutcomeGuard
@@ -20,6 +30,15 @@ describe('EdxOutcomeGuard', () => {
     expect(result.isSuccess).toBe(true)
     expect(result.value).toBe(true)
     expect(mockLoader.loadFacts).not.toHaveBeenCalled()
+  })
+
+  it('resolves a MICRO group code to its MACRO state requirement (walk finding)', async () => {
+    // 'Section4Hq' is a step group anchored to GazetteS4Pending — the
+    // statutory gate must apply even when the caller passes the group code.
+    factsStore = {}
+    const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'Section4Hq')
+    expect(result.isSuccess).toBe(false)
+    expect(result.error).toContain('MOC_GAZETTE_S4')
   })
 
   it('blocks GazetteS4Pending when MOC_GAZETTE_S4 exchange is missing', async () => {

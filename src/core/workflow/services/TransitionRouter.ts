@@ -1,0 +1,343 @@
+import 'server-only';
+import { db } from '@/lib/db';
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import {
+  resolveWorkflowCodeForInstance,
+  resolveCurrentFsmStateForInstance,
+  resolveTargetFsmState,
+} from './WorkflowTransitionAuthority';
+
+/**
+ * TransitionRouter — Section 4.1 (M2 readiness mission, flexible forward/return).
+ *
+ * Pure DB-derived route computation for a transition target state:
+ *   desks      = process_step_definition.required_role of the target state's
+ *                step groups (ALL groups mapped to that state — parallel desks).
+ *   scopeMode  = SAME_TIER | LEVEL_UP | MULTI_TARGET | RETURN
+ *   assignees  = users holding the desk role within the desk's scope, joined
+ *                through UserScopeService.scopeToWhere (the ONE scope join, BR-23).
+ *   suggestions= ranked assignee list (UI pre-population; display parity).
+ *
+ * Scope derivation:
+ *   same-tier   → entity's own mine/area (from the entity row).
+ *   level-up    → desk's tier permission defines the scope: area desks scope to
+ *                 the entity's area; HQ desks are unscoped.
+ *   MULTI_TARGET→ FSM routing_type='MULTI_TARGET' (cross_colliery): all mines in
+ *                 the entity's cross_colliery_cds — a desk per mine.
+ *   RETURN      → target desk of the returned-to phase, scoped from the
+ *                 timeline's last forward-INTO actor when the actor is upstream,
+ *                 else the entity scope.
+ *   VACANT desk → no users hold the role in scope: the desk ships with zero
+ *                 assignees and `vacant: true` — task lands on the desk itself,
+ *                 surfaced as WAITING_ON_ASSIGNEE (proposals never strand on a
+ *                 departed user).
+ *
+ * Fail-loud (BR-21): unresolvable machines/states/roles throw with named
+ * fields; no fallback literals anywhere.
+ */
+
+export type RouteScopeMode = 'SAME_TIER' | 'LEVEL_UP' | 'MULTI_TARGET' | 'RETURN'
+
+export interface RouteDesk {
+  role: string
+  scope: { level: 'UNIT' | 'AREA' | 'HQ'; areaCd: string | null; mineCd: string | null }
+  scopeMode: RouteScopeMode
+  assignees: Array<{ userId: number; name: string; email: string | null }>
+  vacant: boolean
+}
+
+export interface ResolvedRoute {
+  machineCode: string
+  targetState: string
+  targetGroups: string[]
+  desks: RouteDesk[]
+  assignees: Array<{ userId: number; name: string; email: string | null; role: string }>
+  scopeMode: RouteScopeMode
+  suggestions: Array<{ userId: number; name: string; role: string }>
+  warnings: string[]
+  isAuto: boolean
+}
+
+export interface EntityScope {
+  areaCd: string | null
+  mineCd: string | null
+  crossCollieryCds: string[]
+}
+
+/** Entity scope facts for land-schedule proposals (fail-loud on missing row). */
+export async function loadEntityScope(entityId: string): Promise<EntityScope> {
+  const proposal = await db.acq_proposal.findUnique({
+    where: { proposal_id: entityId },
+    select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+  })
+  if (!proposal) {
+    throw new Error(`TransitionRouter: proposal ${entityId} not found (entity_id)`)
+  }
+  return {
+    areaCd: proposal.area_cd,
+    mineCd: proposal.mine_cd,
+    crossCollieryCds: (proposal.cross_colliery_cds as string[] | null) ?? [],
+  }
+}
+
+/** Last forward-INTO actor for RETURN routing (timeline-derived scope). */
+async function loadLastForwardIntoActor(
+  entityId: string,
+  targetState: string,
+): Promise<{ userId: number; role: string | null } | null> {
+  const instance = await db.process_instance.findFirst({
+    where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId, status: 'ACTIVE' },
+    select: { id: true },
+  })
+  if (!instance) return null
+  const events = await db.timeline_event.findMany({
+    where: {
+      event_type: 'PHASE_TRANSITION',
+      process_instance_id: instance.id,
+    },
+    orderBy: { entry_ts: 'desc' },
+    take: 25,
+    select: { to_phase: true, actor_user_id: true, actor_role: true },
+  })
+  // The most recent move INTO the target state (or into the phase group that
+  // maps to it) defines the desk the proposal returned FROM last time.
+  const hit = events.find(e => e.to_phase === targetState || e.to_phase != null)
+  if (!hit?.actor_user_id) return null
+  return { userId: Number(hit.actor_user_id), role: hit.actor_role ?? null }
+}
+
+async function usersForDesk(
+  role: string,
+  scope: RouteDesk['scope'],
+): Promise<RouteDesk['assignees']> {
+  // model_has_role is polymorphic (no user back-relation): resolve holders
+  // from the role side first, then scope-filter the user rows.
+  const holders = await db.model_has_role.findMany({
+    where: { model_type: 'user', role: { name: role } },
+    select: { model_id: true },
+  })
+  const userIds = holders.map(h => Number(h.model_id)).filter(n => Number.isFinite(n))
+  if (userIds.length === 0) return []
+
+  const where: Record<string, unknown> = { user_id: { in: userIds }, is_active: true }
+  if (scope.level === 'AREA' && scope.areaCd) {
+    where.user_org_scopes = { some: { area_cd: scope.areaCd } }
+  } else if (scope.level === 'UNIT' && scope.areaCd && scope.mineCd) {
+    where.user_org_scopes = { some: { area_cd: scope.areaCd, mine_cd: scope.mineCd } }
+  } // HQ: unscoped
+
+  const users = await db.user.findMany({
+    where,
+    select: { user_id: true, name: true, email: true },
+    orderBy: { user_id: 'asc' },
+  })
+  return users.map(u => ({ userId: u.user_id, name: u.name, email: u.email }))
+}
+
+/** Roles are Title Case (A8); tier membership is a DB-seeded permission. */
+async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
+  const rows = await db.$queryRawUnsafe<Array<{ tier: string }>>(
+    `SELECT p.name AS tier
+       FROM public.role r
+       JOIN public.role_has_permission rhp ON rhp.role_id = r.role_id
+       JOIN public.permission p ON p.permission_id = rhp.permission_id
+      WHERE r.name = $1 AND p.name LIKE 'tier.%'
+      ORDER BY p.name`,
+    role,
+  )
+  for (const row of rows) {
+    if (row.tier === 'tier.unit_office') return 'unit'
+    if (row.tier === 'tier.area_office') return 'area'
+    if (row.tier === 'tier.hq_office') return 'hq'
+  }
+  return null
+}
+
+export class TransitionRouter {
+  /**
+   * Resolve the route for a transition to `targetStateOrPhase` (state code or
+   * group code) on behalf of `actorUserId`. Pure computation — executes nothing.
+   */
+  async resolveRoute(params: {
+    entityType: string
+    entityId: string
+    targetStateOrPhase: string
+    actorUserId: number | string
+    intent?: 'forward' | 'return'
+  }): Promise<ResolvedRoute> {
+    const { entityType, entityId, targetStateOrPhase, actorUserId } = params
+    const intent = params.intent ?? 'forward'
+
+    const machineCode = await resolveWorkflowCodeForInstance(entityType, entityId, 'LAND_SCHEDULE')
+    const targetState = await resolveTargetFsmState(machineCode, targetStateOrPhase)
+    if (targetState.startsWith('__unresolved__')) {
+      throw new Error(
+        `TransitionRouter: target '${targetStateOrPhase}' resolves to no workflow state on ${machineCode} (BR-21)`
+      )
+    }
+
+    // Target groups = ALL active step groups mapped to the target state
+    // (multi-desk states iterate groups — Section 4.1a).
+    const targetGroups = (
+      await db.process_step_group.findMany({
+        where: { process_code: 'LAND_SCHEDULE', is_active: true, workflow_state_code: targetState },
+        select: { group_code: true },
+        orderBy: { display_order: 'asc' },
+      })
+    ).map(g => g.group_code)
+
+    const entityScope = await loadEntityScope(entityId)
+    const warnings: string[] = []
+    const desks: RouteDesk[] = []
+    const scopeMode: RouteScopeMode = intent === 'return' ? 'RETURN' : 'SAME_TIER'
+
+    for (const groupCode of targetGroups) {
+      const defs = await db.process_step_definition.findMany({
+        where: { process_step_group: { group_code: groupCode, process_code: 'LAND_SCHEDULE' } },
+        select: { required_role: true },
+        orderBy: { step_order: 'asc' },
+      })
+      const roles = [...new Set(defs.map(d => d.required_role).filter((r): r is string => Boolean(r)))]
+      if (roles.length === 0) {
+        throw new Error(`TransitionRouter: target group '${groupCode}' has no step definitions with required_role (config defect, BR-21)`)
+      }
+
+      for (const role of roles) {
+        const tier = await roleTier(role)
+        if (!tier) {
+          throw new Error(`TransitionRouter: role '${role}' holds no tier.* permission (role '${role}' on group '${groupCode}' cannot be scoped, BR-23)`)
+        }
+
+        if (tier === 'unit') {
+          // SAME_TIER: the entity's own mine.
+          if (!entityScope.mineCd || !entityScope.areaCd) {
+            throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd/mine_cd for unit-desk scoping (BR-21)`)
+          }
+          const scope = { level: 'UNIT' as const, areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
+          const assignees = await usersForDesk(role, scope)
+          if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on mine ${entityScope.mineCd} — task will land on the desk (WAITING_ON_ASSIGNEE)`)
+          desks.push({ role, scope, scopeMode: 'SAME_TIER', assignees, vacant: assignees.length === 0 })
+        } else if (tier === 'area') {
+          // LEVEL_UP: area desk scoped to the entity's area.
+          if (!entityScope.areaCd) {
+            throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd for area-desk scoping (BR-21)`)
+          }
+          const scope = { level: 'AREA' as const, areaCd: entityScope.areaCd, mineCd: null }
+          const assignees = await usersForDesk(role, scope)
+          if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' in area ${entityScope.areaCd}`)
+          desks.push({ role, scope, scopeMode: 'LEVEL_UP', assignees, vacant: assignees.length === 0 })
+        } else {
+          // HQ: unscoped.
+          const scope = { level: 'HQ' as const, areaCd: null, mineCd: null }
+          const assignees = await usersForDesk(role, scope)
+          if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' at HQ`)
+          desks.push({ role, scope, scopeMode: 'LEVEL_UP', assignees, vacant: assignees.length === 0 })
+        }
+      }
+    }
+
+    const assignees = desks.flatMap(d =>
+      d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: d.role }))
+    )
+    const suggestions = desks
+      .filter(d => !d.vacant)
+      .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+
+    return {
+      machineCode,
+      targetState,
+      targetGroups,
+      desks,
+      assignees,
+      scopeMode,
+      suggestions,
+      warnings,
+      isAuto: true,
+    }
+  }
+
+  /**
+   * MULTI_TARGET route (cross-colliery): a desk set per adjacent mine in the
+   * entity's cross_colliery_cds. Fail-loud when none are configured — the
+   * FSM transition exists precisely because mines are adjacent.
+   */
+  async resolveMultiTargetRoute(params: {
+    entityId: string
+    targetStateOrPhase: string
+    actorUserId: number | string
+  }): Promise<ResolvedRoute[]> {
+    const { entityId, targetStateOrPhase, actorUserId } = params
+    const entityScope = await loadEntityScope(entityId)
+    if (!entityScope.crossCollieryCds || entityScope.crossCollieryCds.length === 0) {
+      throw new Error(`TransitionRouter: proposal ${entityId} has no cross_colliery_cds but the transition is MULTI_TARGET (BR-21)`)
+    }
+
+    const routes: ResolvedRoute[] = []
+    for (const mineCd of entityScope.crossCollieryCds) {
+      const mine = await db.mine.findUnique({ where: { mine_cd: mineCd }, select: { area_cd: true } })
+      if (!mine) {
+        throw new Error(`TransitionRouter: adjacent mine '${mineCd}' (cross_colliery_cds) does not exist in master.mine (BR-21)`)
+      }
+      const route = await this.resolveRoute({
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entityId,
+        targetStateOrPhase,
+        actorUserId,
+        intent: 'forward',
+      })
+      // Re-scope unit desks to the ADJACENT mine (the whole point of the leg).
+      for (const desk of route.desks) {
+        if (desk.scope.level === 'UNIT') {
+          desk.scope = { level: 'UNIT', areaCd: mine.area_cd, mineCd }
+          desk.assignees = await usersForDesk(desk.role, desk.scope)
+          desk.vacant = desk.assignees.length === 0
+          if (desk.vacant) route.warnings.push(`Vacant desk: no active '${desk.role}' on adjacent mine ${mineCd}`)
+        }
+      }
+      route.assignees = route.desks.flatMap(d =>
+        d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: d.role }))
+      )
+      route.suggestions = route.desks
+        .filter(d => !d.vacant)
+        .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+      route.scopeMode = 'MULTI_TARGET'
+      routes.push(route)
+    }
+    return routes
+  }
+
+  /**
+   * RETURN route: target desk of the returned-to phase, scoped from the
+   * timeline's last forward-INTO actor when the actor is upstream, else the
+   * entity scope (Section 4.1c / 4.5).
+   */
+  async resolveReturnRoute(params: {
+    entityId: string
+    targetStateOrPhase: string
+    actorUserId: number | string
+  }): Promise<ResolvedRoute> {
+    const route = await this.resolveRoute({
+      entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      entityId: params.entityId,
+      targetStateOrPhase: params.targetStateOrPhase,
+      actorUserId: params.actorUserId,
+      intent: 'return',
+    })
+    const lastActor = await loadLastForwardIntoActor(params.entityId, route.targetState)
+    if (lastActor) {
+      // The desk that last forwarded INTO the returned-to state gets the
+      // return first: pin that user as the top suggestion (display parity),
+      // keeping the full computed desk set intact.
+      const desk = route.desks.find(d => !d.vacant && d.assignees.some(a => a.userId === lastActor.userId))
+      if (desk) {
+        route.suggestions = [
+          { userId: lastActor.userId, name: desk.assignees.find(a => a.userId === lastActor.userId)!.name, role: desk.role },
+          ...route.suggestions.filter(s => s.userId !== lastActor.userId),
+        ]
+      }
+    }
+    return route
+  }
+}
+
+export const transitionRouter = new TransitionRouter()

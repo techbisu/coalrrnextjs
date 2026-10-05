@@ -1,23 +1,19 @@
-import libre from 'libreoffice-convert'
-import { promisify } from 'util'
+export * from './IPdfConversionAdapter';
+export * from './LibreOfficeConversionAdapter';
+export * from './WatermarkQrBakingService';
 
-const convertAsync = promisify(libre.convert)
+import { LibreOfficeConversionAdapter } from './LibreOfficeConversionAdapter';
 
 export class PdfService {
+  private static readonly adapter = new LibreOfficeConversionAdapter();
+
   /**
-   * Converts a DOCX buffer to a PDF buffer using libreoffice-convert.
-   * Requires LibreOffice to be installed and available in PATH on the host.
+   * Converts a DOCX buffer to a PDF buffer using LibreOfficeConversionAdapter.
+   * Fails loud per BR-21 if LibreOffice is not installed.
    * @param docxBuffer Binary buffer of the generated DOCX
    * @returns Binary buffer of the PDF
    */
   static async convertToPdf(docxBuffer: Buffer): Promise<Buffer> {
-    try {
-      // Ext is the target extension
-      const pdfBuffer = await convertAsync(docxBuffer, '.pdf', undefined)
-      return pdfBuffer
-    } catch (e) {
-      console.error('Error converting DOCX to PDF:', e)
-      throw new Error('PDF conversion failed')
-    }
+    return this.adapter.convert(docxBuffer);
   }
 }

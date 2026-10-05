@@ -11,7 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(req: NextRequest) {
   const auth = await authorizeApi(['milestone.view', 'proposal.view', 'workflow.view'])
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { searchParams } = req.nextUrl

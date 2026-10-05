@@ -6,7 +6,7 @@ import { disbursementRepository } from '@/infrastructure/di/modules/disbursement
 export async function GET() {
   try {
     const auth = await authorizeApi('disbursement.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const result = await disbursementRepository.verifyLedgerChain()
     return ok(result)

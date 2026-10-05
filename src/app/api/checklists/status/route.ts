@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 
     // 2. Mandatory Auth Check (Dynamic per Module)
     const auth = await authorizeModuleApi(moduleCode, 'view')
-    if ('error' in auth) return auth.error
+    if (!auth.success) return auth.response
 
     // 3. Execute UseCase
     const result = await Container.getChecklistStatusUseCase!.execute({

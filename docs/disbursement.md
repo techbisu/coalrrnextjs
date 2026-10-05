@@ -44,6 +44,7 @@ Each payment order is evaluated **independently**:
   - Associated claims transition to `'TribunalDeposited'`.
   - Funds are deposited into the designated District Legal Tribunal court account (`master.court_account`).
   - **Possession Unfreeze Timing**: Possession freeze (`POSSESSION_FROZEN` in `disbursement.workflow_freeze`) is **cleared upon execution** (when public funds are actually deposited to the court account), not during transformation.
+  - **Claim-sync observability**: per-line `claims.form_i_claim → 'TribunalDeposited'` updates run via `$executeRaw` so the affected-row count is checked; `0-row` (missing claim record) and real failures are `console.warn`-logged with `{ orderId, courtId, claim_id, actor }` plus a summary (`skipped_count`, `skipped_claim_ids`) for reconciliation, without failing the transformation.
 
 ### 2.5 Execution Gate (Finding A.3 Four-Eyes Dual-Control)
 Execution is strictly gated on `FINANCE_APPROVED` status only. Orders in `DRAFT`, `CONVERGENCE_VERIFIED`, and `FAILED_EXECUTION` cannot be executed directly and are rejected with `order_not_finance_approved`. This eliminates emergency bypasses and guarantees two-man rule separation between convergence verification and payment release across all order types (including TRIBUNAL).

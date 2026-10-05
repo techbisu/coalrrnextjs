@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '@/core/result/Result';
 import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
 import { DispatchPossessionSchema, DispatchPossessionInput } from '@/shared/schemas/possession.schema';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
 
 export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInput, PossessionRecordEntity> {
@@ -27,9 +28,9 @@ export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInp
       // 2. Statutory Prerequisite Verification: M3 Form-II (13-Point Land Use Certificate)
       // Form-II is owned and issued by M3 upon Title Clearance.
       // Covers modes 1 (CBA), 2 (RFCTLARR), and modes 3/4 (Govt Transfer/Lease) if proposal has patta claims.
-      const acqMode = gateStatus.acq_mode_id ?? 1;
-      const isCbaOrRfctlarr = acqMode === 1 || acqMode === 2;
-      const isGovtMode = acqMode === 3 || acqMode === 4;
+      const acqMode = gateStatus.acq_mode_id ?? ACQ_MODE_ID.CBA;
+      const isCbaOrRfctlarr = acqMode === ACQ_MODE_ID.CBA || acqMode === ACQ_MODE_ID.RFCTLARR;
+      const isGovtMode = acqMode === ACQ_MODE_ID.GOVT_TRANSFER || acqMode === ACQ_MODE_ID.LEASE_GOVT;
 
       let requiresFormIi = isCbaOrRfctlarr;
       if (isGovtMode) {

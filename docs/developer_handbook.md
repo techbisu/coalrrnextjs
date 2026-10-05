@@ -296,8 +296,8 @@ Uses Prisma with strict foreign keys, cascading soft deletes, and composite indi
 
 ---
 
-## 29. Middleware
-Next.js `middleware.ts`. Protects `/api/*` and `/(dashboard)/*` at the edge using JWT verification.
+## 29. Network Proxy (formerly Middleware)
+Next.js `src/proxy.ts` (Next.js 16+ convention). Protects routes, enforces security headers, host validation, inactivity timeouts, and sliding-window rate limiting.
 
 ---
 

@@ -182,7 +182,11 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
           ))
         : [],
       acq_mode_id: Number(data.acq_mode_id),
-      state: data.overall_status,
+      // Live workflow phase is the authoritative status for the detail header:
+      // the repository overlays process_instance.current_phase onto
+      // current_stage_cd (overall_status only changes at terminal, which left
+      // the badge stuck on 'Drafting' through the whole lifecycle).
+      state: (data as any).current_stage_cd || data.overall_status,
       proposal_title: data.proposal_no,
       description: data.purpose_justification || '',
       proposed_by: data.entry_by || '',

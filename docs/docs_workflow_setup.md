@@ -11,23 +11,28 @@
 
 ---
 
-## How the Task-Driven Workflow Engine Works
+## How the Task-Driven Workflow Engine Works (2-Level Hierarchical Model)
 
-The **Task-Driven Workflow Engine** ([`TaskWorkflowEngine.ts`](file:///d:/coalrrnextjs/src/core/workflow/TaskWorkflowEngine.ts)) orchestrates macro-phases (e.g. `INITIATION`, `SECTION_4`, `SECTION_7`, `SECTION_9`, `SECTION_11`), driven by step definitions and runtime tasks stored in PostgreSQL:
+The **Task-Driven Workflow Engine** ([`TaskWorkflowEngine.ts`](file:///d:/coalrrnextjs/src/core/workflow/TaskWorkflowEngine.ts)) coordinates statutory state machines with desk-level operational tasks via a **2-Level Hierarchical State/Phase Architecture**:
+
+1. **Macro Level (`public.workflow_states`)**: Tracks statutory progress via `acquisition.acq_proposal.overall_status` (widened to `VARCHAR(50)` in M59). There are 101 canonical states in the database across 9 state machines.
+2. **Micro Level (`public.process_step_group`)**: Operational step groups anchored via foreign key `workflow_state_code` to `workflow_states.state_code` ($N \text{ groups} : 1 \text{ state}$).
+3. **Dual Progression**: `TaskWorkflowEngine` advances `current_phase` across micro step groups. It advances macro `overall_status` only upon last-group exhaustion for the given state.
+4. **Dual Authority Model**: FSM state transitions strictly require statutory `required_permission` from `public.workflow_transitions` (e.g. `proposal.submit`, `proposal.approve`, `proposal.escalate`, `payroll.forward`). Step-group hops require desk-tier role permissions and zero pending blocking tasks (`is_blocking: true`).
 
 ```
-process_definition       → Process template (process_code, module_code, name)
+process_definition       → Process template (process_code, module_code, name, config_json)
 process_instance         → Active polymorphic process instance (entity_type, entity_id, current_phase, status)
-process_step_group       → Macro-phase group definitions (group_code, process_code, is_active)
-process_step_definition   → Task templates per phase (step_label, task_type, required_role, is_mandatory, show_if, step_order)
+process_step_group       → Operational step groups (group_code, process_code, workflow_state_code FK, is_active)
+process_step_definition  → Task templates per group (step_label, task_type, required_role, is_mandatory, show_if, step_order)
 workflow_task            → Live runtime tasks assigned to users/roles (process_instance_id, phase_code, status, is_blocking)
 timeline_event           → Unified immutable audit feed (process_instance_id, event_type, from_phase, to_phase, actor_user_id)
 ```
 
 ### Engine Execution Pipeline:
-1. **Initial Spawning (`spawnPhaseTasks`)**: When an entity enters a macro-phase, the engine reads `process_step_group` $\rightarrow$ `process_step_definition` templates, evaluates `show_if` rules against live `FactResolver` facts, and bulk-inserts `workflow_task` rows.
+1. **Initial Spawning (`spawnPhaseTasks`)**: When an entity enters an operational phase, the engine reads `process_step_group` $\rightarrow$ `process_step_definition` templates, evaluates `show_if` rules against live `FactResolver` facts using AST grammar (`{ op, field, value }`), and bulk-inserts `workflow_task` rows.
 2. **Task Completion (`completeTask`)**: When a user completes a task or a domain event fires (e.g., plot added, checklist satisfied), the engine marks the `workflow_task` as `COMPLETED` and records a `TASK_COMPLETED` event in `timeline_event`.
-3. **Phase Advancement (`transitionPhase`)**: Before advancing `current_phase` on `process_instance`, the engine checks that zero blocking tasks (`is_blocking: true`, `status: 'PENDING'`) remain. Once cleared, it advances `current_phase`, logs a `PHASE_TRANSITION` event, and automatically spawns tasks for the new phase.
+3. **Phase Advancement (`transitionPhase`)**: Before advancing `current_phase` on `process_instance`, the engine checks that zero blocking tasks (`is_blocking: true`, `status: 'PENDING'`) remain. Once cleared, it advances `current_phase`, logs a `PHASE_TRANSITION` event, and automatically spawns tasks for the new phase. If the exhausted group is the final group for the current macro state, it advances `overall_status`.
 
 ---
 
@@ -89,18 +94,20 @@ VALUES
 
 ---
 
-## Step 2 — Define Macro-Phase Groups (`process_step_group`)
+## Step 2 — Define Operational Phase Groups (`process_step_group`)
 
 **Table:** `public.process_step_group`
 
+Every operational step group must anchor to a valid macro FSM state via `workflow_state_code` (referencing `public.workflow_states.state_code`):
+
 ```sql
--- Step 2: Insert macro-phase groups
+-- Step 2: Insert operational phase groups anchored to macro FSM states
 INSERT INTO public.process_step_group
-  (id, process_code, group_code, group_label, group_order, is_active, entry_by, entry_ts, updt_ts)
+  (id, process_code, group_code, group_label, group_order, is_active, workflow_state_code, entry_by, entry_ts, updt_ts)
 VALUES
-  (gen_random_uuid(), 'FOREST_CLEARANCE', 'INITIATION',    'Phase 1: Application Preparation', 1, true, 'system', NOW(), NOW()),
-  (gen_random_uuid(), 'FOREST_CLEARANCE', 'DFO_REVIEW',    'Phase 2: DFO Review & Vetting',    2, true, 'system', NOW(), NOW()),
-  (gen_random_uuid(), 'FOREST_CLEARANCE', 'PCCF_REVIEW',   'Phase 3: PCCF Final Clearance',    3, true, 'system', NOW(), NOW());
+  (gen_random_uuid(), 'FOREST_CLEARANCE', 'INITIATION',    'Phase 1: Application Preparation', 1, true, 'Drafting',      'system', NOW(), NOW()),
+  (gen_random_uuid(), 'FOREST_CLEARANCE', 'DFO_REVIEW',    'Phase 2: DFO Review & Vetting',    2, true, 'DfoReviewing',  'system', NOW(), NOW()),
+  (gen_random_uuid(), 'FOREST_CLEARANCE', 'PCCF_REVIEW',   'Phase 3: PCCF Final Clearance',    3, true, 'PccfReviewing', 'system', NOW(), NOW());
 ```
 
 ---
@@ -307,33 +314,60 @@ CBA_PREPARATION → CBA_UNIT_VERIFICATION → CBA_CROSS_COLLIERY → CBA_AREA_VE
 | `CBA_BOARD_ESCALATION` | 2 | GM LRE, CMD |
 | `CBA_FINAL_APPROVAL` | 3 | CMD, Area GM, GM LRE |
 
-#### Direct Purchase — `acq_mode_id = 6`
+#### Direct Purchase — `acq_mode_id = 6` (`LAND_SCHEDULE_DP`, 19 States)
+
+Post-sanction divergence: Direct Purchase replaces CBA gazette notifications with private negotiation, deed execution, compensation, and mutation:
 
 ```
-INITIATION → DP_PREPARATION → DP_AREA_REVIEW → DP_HQ_REVIEW
-→ DP_CMD_APPROVAL → AdministrativeApproved → Section4Unit → ...
+DP_PREPARATION (Drafting) → DP_AREA_REVIEW (AreaVetting) → DP_HQ_REVIEW (HqVetting)
+→ DP_CMD_APPROVAL (CmdSanctionPending) → AdministrativeApproval
+→ DP_DOCKET_ISSUED (DocketIssued)
+→ DP_NEGOTIATION (NegotiationInProgress)
+→ DP_RATE_FINALIZATION (RateFinalized)
+→ DP_DEED_EXECUTION (DeedExecutionPending)
+→ DP_COMPENSATION (CompensationPending)
+→ DP_MUTATION (MutationPending)
+→ Published / Rejected (Terminal)
 ```
 
-| Phase | Steps | Roles |
-|-------|-------|-------|
-| `DP_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) |
-| `DP_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager |
-| `DP_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE |
-| `DP_CMD_APPROVAL` | 1 | GM LRE |
+| Phase | Steps | Roles | FSM State Anchor |
+|-------|-------|-------|------------------|
+| `DP_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) | `Drafting` |
+| `DP_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager | `AreaVetting` |
+| `DP_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE | `HqVetting` |
+| `DP_CMD_APPROVAL` | 1 | GM LRE | `CmdSanctionPending` |
+| `DP_DOCKET_ISSUED` | 1 | Land Clerk | `DocketIssued` |
+| `DP_NEGOTIATION` | 1 | Area Land Officer | `NegotiationInProgress` |
+| `DP_RATE_FINALIZATION` | 1 | Area General Manager | `RateFinalized` |
+| `DP_DEED_EXECUTION` | 1 | Land Clerk | `DeedExecutionPending` |
+| `DP_COMPENSATION` | 1 | Area Finance Manager | `CompensationPending` |
+| `DP_MUTATION` | 1 | Revenue Clerk | `MutationPending` |
 
-#### RFCTLARR Act — `acq_mode_id = 2`
+#### RFCTLARR Act — `acq_mode_id = 2` (`LAND_SCHEDULE_RFCTLARR`, 17 States)
+
+Post-sanction divergence: RFCTLARR replaces CBA gazette notifications with State LA application, cost deposit, Section 19 declaration, and mutation:
 
 ```
-INITIATION → RFCTLARR_PREPARATION → RFCTLARR_AREA_REVIEW → RFCTLARR_HQ_REVIEW
-→ RFCTLARR_CMD_APPROVAL → AdministrativeApproved → Section4Unit → ...
+RFCTLARR_PREPARATION (Drafting) → RFCTLARR_AREA_REVIEW (AreaVetting) → RFCTLARR_HQ_REVIEW (HqVetting)
+→ RFCTLARR_CMD_APPROVAL (CmdSanctionPending) → AdministrativeApproval
+→ RFCTLARR_STATE_LA_APP (StateLaApplicationPending)
+→ RFCTLARR_COST_DEPOSIT (CostDepositPending)
+→ RFCTLARR_SEC19_NOTIFICATION (Sec19Pending - FORK)
+→ Sec19Published
+→ RFCTLARR_MUTATION (MutationPending)
+→ Published / Rejected (Terminal)
 ```
 
-| Phase | Steps | Roles |
-|-------|-------|-------|
-| `RFCTLARR_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) |
-| `RFCTLARR_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager |
-| `RFCTLARR_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE |
-| `RFCTLARR_CMD_APPROVAL` | 1 | GM LRE |
+| Phase | Steps | Roles | FSM State Anchor |
+|-------|-------|-------|------------------|
+| `RFCTLARR_PREPARATION` | 6 | Land Clerk (4), Unit Surveyor (2) | `Drafting` |
+| `RFCTLARR_AREA_REVIEW` | 2 | Area Land Cell Member, Area General Manager | `AreaVetting` |
+| `RFCTLARR_HQ_REVIEW` | 4 | GM Planning, Safety, Finance, LRE | `HqVetting` |
+| `RFCTLARR_CMD_APPROVAL` | 1 | GM LRE | `CmdSanctionPending` |
+| `RFCTLARR_STATE_LA_APP` | 1 | Land Clerk | `StateLaApplicationPending` |
+| `RFCTLARR_COST_DEPOSIT` | 1 | Area Finance Manager | `CostDepositPending` |
+| `RFCTLARR_SEC19_NOTIFICATION` | 1 | Area Land Officer | `Sec19Pending` |
+| `RFCTLARR_MUTATION` | 1 | Revenue Clerk | `MutationPending` |
 
 ### Step Definitions — DP_PREPARATION Example
 
@@ -348,18 +382,26 @@ INITIATION → RFCTLARR_PREPARATION → RFCTLARR_AREA_REVIEW → RFCTLARR_HQ_REV
 
 ### Signature Rules (`document_template_signature`)
 
-Signature rules are stored per `workflow_state` (phase group code). The sign route looks up the user's RBAC permissions against the `sig_permission` column.
+In accordance with BR-26 (Invariant 5) and Migration M59, `document_template_signature.workflow_state` references canonical FSM `workflow_states.state_code` rather than operational step group codes:
 
-| Form | Stage | Permissions |
-|------|-------|-------------|
-| FORM_VII | `CBA_PREPARATION` | `form_vii.sign.purchasing_land_clerk`, `form_vii.sign.purchasing_survey_officer` |
-| FORM_VII | `CBA_UNIT_VERIFICATION` | `form_vii.sign.purchasing_project_manager`, `.purchasing_project_agent`, `.purchasing_area_land_officer`, `.purchasing_area_gm` |
-| FORM_VII | `CBA_CROSS_COLLIERY` | `form_vii.sign.adjacent_*` (6 roles) |
-| FORM_VII | `DP_PREPARATION` | `form_vii.sign.purchasing_land_clerk`, `form_vii.sign.purchasing_survey_officer` |
-| FORM_XVI | `CBA_PREPARATION` | `form_xvi.sign.surveyor` |
-| FORM_XVI | `DP_PREPARATION` | `form_xvi.sign.surveyor` |
-| FORM_XXII | `CBA_AREA_VERIFICATION` | `form_xxii.sign.area_land_cell_member`, `form_xxii.sign.area_gm` |
-| FORM_XXII | `DP_AREA_REVIEW` | `form_xxii.sign.area_land_cell_member`, `form_xxii.sign.area_gm` |
+| Form | Canonical `workflow_state` | Permissions |
+|------|---------------------------|-------------|
+| FORM_VII | `Drafting` | `form_vii.sign.purchasing_land_clerk`, `form_vii.sign.purchasing_survey_officer` |
+| FORM_VII | `UnitSubmitted` | `form_vii.sign.purchasing_project_manager`, `.purchasing_project_agent`, `.purchasing_area_land_officer`, `.purchasing_area_gm` |
+| FORM_VII | `CrossCollieryVerification` | `form_vii.sign.adjacent_*` (6 roles) |
+| FORM_XVI | `Drafting` | `form_xvi.sign.surveyor` |
+| FORM_XXII | `AreaVetting` | `form_xxii.sign.area_land_cell_member`, `form_xxii.sign.area_gm` |
+
+### Statutory Transition Permissions (`workflow_transitions.required_permission`)
+
+All 116 transitions in `public.workflow_transitions` carry non-null `required_permission` constraints. Advancing macro FSM states strictly requires statutory user authority:
+- `proposal.submit` / `proposal.approve` / `proposal.escalate` / `proposal.return` / `proposal.reject`
+- `payroll.forward` / `payroll.return` / `payroll.reject`
+- Newly seeded core permissions (with `guard_name = 'web'`):
+  - `claim.certify`: Certify plot eligibility and boundaries in Form-I claims
+  - `claim.legal_scrutiny`: Legal scrutiny and vetting on claims
+  - `org.manage`: Organizational structure and colliery hierarchy management
+  - `user.manage`: User administration, roles, and credential governance
 
 ### Checklist Requirements
 

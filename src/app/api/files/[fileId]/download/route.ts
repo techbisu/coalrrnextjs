@@ -5,7 +5,8 @@ import { downloadFileUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { uploadConfig } from '@/core/config/upload.config';
-import { isPrivileged } from '@/core/authorization/privilege';
+import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards';
+import { verifyAndScopeDownloadToken } from '@/core/authorization/utils/signed-token';
 
 export async function GET(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const file_id = (await params).fileId;
@@ -18,17 +19,65 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     // 1. Permission Check
     let user_id = 'anonymous';
     let user_name = 'Anonymous User';
-    let userPermissions: string[] = [];
+    let user: any = null;
+    let tokenPayload: any = null;
 
     if (token) {
-      // Validate token (mocked logic for Signed URLs)
-      const payload = JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
-      if (payload.exp < Date.now()) {
-        return new NextResponse('Token Expired', { status: 403 });
+      // 1.1 Verify token cryptographic signature and enforce token-scoped authorization
+      const requestedFormat = forcePdf ? 'pdf' : url.searchParams.get('format') || undefined;
+      const verification = verifyAndScopeDownloadToken(token, {
+        requestedFileId: file_id,
+        isPreview,
+        requestedFormat,
+      });
+
+      if (!verification.valid) {
+        return new NextResponse(verification.error || 'Forbidden', { status: verification.status });
       }
-      user_id = 'guest-via-token';
-      user_name = 'External Guest';
+
+      tokenPayload = verification.payload!;
+
+      const userObj = typeof tokenPayload.user === 'object' && tokenPayload.user !== null ? tokenPayload.user : {};
+      user_id = tokenPayload.userId || tokenPayload.user_id || tokenPayload.sub || userObj.id || 'guest-via-token';
+      user_name = tokenPayload.userName || tokenPayload.user_name || tokenPayload.name || userObj.name || 'External Guest';
+
+      const tokenRoles = Array.isArray(tokenPayload.roles)
+        ? tokenPayload.roles
+        : Array.isArray(userObj.roles)
+          ? userObj.roles
+          : [];
+
+      const tokenPermissions: string[] = Array.isArray(tokenPayload.permissions)
+        ? [...tokenPayload.permissions]
+        : Array.isArray(tokenPayload.perms)
+          ? [...tokenPayload.perms]
+          : Array.isArray(userObj.permissions)
+            ? [...userObj.permissions]
+            : [];
+
+      // Token policy: if token explicitly allows raw DOCX or has DOCX download scope
+      if (
+        tokenPayload.allowRawDocx === true ||
+        tokenPayload.allowDocx === true ||
+        tokenPayload.scope === 'raw_docx' ||
+        tokenPayload.scope === 'document.download_docx' ||
+        tokenPayload.scope === '*' ||
+        tokenPayload.action === 'download_docx' ||
+        userObj.allowRawDocx === true
+      ) {
+        if (!tokenPermissions.includes('document.download_docx')) {
+          tokenPermissions.push('document.download_docx');
+        }
+      }
+
+      user = {
+        id: user_id,
+        name: user_name,
+        roles: tokenRoles,
+        permissions: tokenPermissions,
+      };
     } else {
+<<<<<<< HEAD
       // Validate active session (enterprise employee or citizen portal)
       const user = await getCurrentUser();
       const citizen = user ? null : await (await import('@/lib/citizen-auth')).getCurrentCitizen().catch(() => null);
@@ -37,6 +86,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       user_id = user?.id || citizen?.id || 'citizen';
       user_name = user?.name || citizen?.full_name || 'Citizen User';
       userPermissions = user?.permissions || ['document.view', 'document.download_docx', 'document.generate', 'claim.view'];
+=======
+      // Validate active session
+      user = await getCurrentUser();
+      if (!user) return new NextResponse('Unauthorized', { status: 401 });
+      user_id = user.id;
+      user_name = user.name;
+>>>>>>> origin/biswajit
     }
 
     // 2. Fetch File
@@ -51,17 +107,26 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     // 2.2 Dual Format Download Security Guard: Raw .docx download permission check
     const isRequestingRawDocx = isDocx && !forcePdf && !isPreview;
     if (isRequestingRawDocx) {
-      const canDownloadDocx =
-        userPermissions.includes('document.download_docx') ||
-        userPermissions.includes('document.edit') ||
-        userPermissions.includes('document.generate') ||
-        isPrivileged({ permissions: userPermissions });
+      // Enforce format-level token policy and scope
+      if (token && tokenPayload) {
+        const docxScopeCheck = verifyAndScopeDownloadToken(token, {
+          requestedFileId: file_id,
+          isPreview,
+          isRequestingRawDocx: true,
+        });
+        if (!docxScopeCheck.valid) {
+          return new NextResponse(docxScopeCheck.error || 'Forbidden', { status: docxScopeCheck.status });
+        }
+      }
+
+      const canDownloadDocx = hasAnyPermission(user, ['document.download_docx', 'document.edit', 'document.generate']);
 
       if (!canDownloadDocx) {
         return new NextResponse('Forbidden: Requires permission (document.download_docx or document.edit) to download editable DOCX files.', { status: 403 });
       }
     }
 
+<<<<<<< HEAD
     // 2.5 Convert DOCX to PDF ONLY when explicitly requested as forced PDF (e.g. Download PDF button)
     if (forcePdf && isDocx) {
       try {
@@ -70,11 +135,50 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         original_name = original_name.replace(/\.docx?$/i, '.pdf');
       } catch (e) {
         console.error('DOCX to PDF conversion failed during download:', e);
+=======
+    // 2.3 Look up if file belongs to a document instance
+    const docInstance = await db.document_instance.findFirst({
+      where: {
+        OR: [
+          { generated_docx_path: file_id },
+          { pdf_file_id: file_id }
+        ]
+      }
+    });
+
+    let docStatusHeader = 'UP_TO_DATE';
+
+    // 2.5 Serve Pre-baked PDF if available, or convert if non-instance document
+    if (isPreview || forcePdf) {
+      if (docInstance?.pdf_file_id) {
+        // Version-keyed immutable artifact: Serve pre-baked PDF directly from storage
+        if (docInstance.pdf_file_id !== file_id) {
+          const pdfResult = await downloadFileUseCase.execute({ fileId: docInstance.pdf_file_id, userId: user_id });
+          if (pdfResult.isSuccess && pdfResult.value) {
+            buffer = pdfResult.value.buffer;
+            mime_type = 'application/pdf';
+            original_name = original_name.replace(/\.docx?$/i, '.pdf');
+          }
+        }
+        if (docInstance.pdf_status === 'GENERATING' || docInstance.pdf_status === 'STALE') {
+          docStatusHeader = 'REGENERATING';
+        }
+      } else if (isDocx) {
+        // Fallback for standalone DOCX without pre-baked PDF
+        try {
+          buffer = await PdfService.convertToPdf(buffer);
+          mime_type = 'application/pdf';
+          original_name = original_name.replace(/\.docx?$/i, '.pdf');
+        } catch (e) {
+          console.error('DOCX to PDF conversion failed during preview:', e);
+        }
+>>>>>>> origin/biswajit
       }
     }
 
-    // 4. Dynamic Watermarking & QR Code for PDFs (skipped only if explicitly preview)
-    if (mime_type === 'application/pdf' && !isPreview) {
+    // 4. Dynamic Watermarking & QR Code for PDFs (skipped if preview OR if already baked into instance)
+    const isPreBakedInstancePdf = docInstance && docInstance.pdf_file_id === file_id;
+    if (mime_type === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
       try {
         const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
         const pdfDoc = await PDFDocument.load(buffer);
@@ -139,13 +243,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       }
     }
 
-    // 5. Stream response
+    // 5. Stream response with appropriate cache and status headers
+    const responseHeaders: Record<string, string> = {
+      'Content-Type': mime_type,
+      'Content-Disposition': `inline; filename="${original_name}"`,
+      'Cache-Control': isPreview ? 'no-cache, no-store, must-revalidate' : 'private, max-age=60',
+    };
+
+    if (docInstance?.pdf_fingerprint) {
+      responseHeaders['ETag'] = `"${docInstance.pdf_fingerprint}"`;
+      responseHeaders['X-Coalrr-Doc-Status'] = docStatusHeader;
+    }
+
     return new NextResponse(new Uint8Array(buffer), {
-      headers: {
-        'Content-Type': mime_type,
-        'Content-Disposition': `inline; filename="${original_name}"`, 
-        'Cache-Control': isPreview ? 'no-cache, no-store, must-revalidate' : 'private, max-age=60',
-      },
+      headers: responseHeaders,
     });
   } catch (error: any) {
     console.error('Download Error:', error);

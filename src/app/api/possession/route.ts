@@ -12,8 +12,8 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize';
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi(['possession.view', 'proposal.view', 'acquisition.view']);
-    if (auth.error) {
-      return auth.error;
+    if (!auth.success) {
+      return auth.response;
     }
 
     const { searchParams } = new URL(req.url);
@@ -116,9 +116,9 @@ export async function POST(req: NextRequest) {
 
     if (action === 'dispatch') {
       const auth = await authorizeApi('possession.dispatch');
-      if (auth.error) {
-        return auth.error;
-      }
+      if (!auth.success) {
+      return auth.response;
+    }
       const result = await dispatchPossessionUseCase.execute(payload);
       if (!result.isSuccess) {
         return NextResponse.json({ error: result.error }, { status: 400 });
@@ -128,9 +128,9 @@ export async function POST(req: NextRequest) {
 
     if (action === 'sync') {
       const auth = await authorizeApi('mobile.sync.submit');
-      if (auth.error) {
-        return auth.error;
-      }
+      if (!auth.success) {
+      return auth.response;
+    }
       const result = await syncPossessionOfflineCaptureUseCase.execute(payload);
       if (!result.isSuccess) {
         return NextResponse.json({ error: result.error }, { status: 400 });
@@ -140,9 +140,9 @@ export async function POST(req: NextRequest) {
 
     if (action === 'lock') {
       const auth = await authorizeApi('possession.sign_manager');
-      if (auth.error) {
-        return auth.error;
-      }
+      if (!auth.success) {
+      return auth.response;
+    }
       const result = await lockPossessionUseCase.execute(payload);
       if (!result.isSuccess) {
         return NextResponse.json({ error: result.error }, { status: 400 });

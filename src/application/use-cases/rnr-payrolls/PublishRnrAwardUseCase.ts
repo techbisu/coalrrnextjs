@@ -2,6 +2,7 @@ import { IUseCase } from '../../../core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { PublishRnrAwardSchema, PublishRnrAwardInput } from '@/shared/schemas/rnr-payroll.schema';
+import { rnrConfig } from '@/core/config/rnr.config';
 import { Audit } from '@/core/audit/services/AuditService';
 
 export type PublishRnrAwardDto = PublishRnrAwardInput;
@@ -21,8 +22,16 @@ export class PublishRnrAwardUseCase implements IUseCase<PublishRnrAwardDto, RnrP
       return Fail('R&R payroll not found');
     }
 
-    if (payroll.state === 'RnRAwardApproved' || payroll.state === 'AwardPublished') {
-      return Fail('Award is already published');
+    // M7-5 publish gate: the award may ONLY be published from CmdSanction and
+    // lands in the terminal RnRAwardApproved state (rnrConfig SSoT). The legacy
+    // 'AwardPublished' vocabulary never existed in this machine — dead check removed.
+    if (payroll.state === rnrConfig.payrollStates.RNR_AWARD_APPROVED) {
+      return Fail('Award is already sanctioned and published');
+    }
+    if (payroll.state !== rnrConfig.publishPreconditionState) {
+      return Fail(
+        `Award can be published only from ${rnrConfig.publishPreconditionState} state (current state: ${payroll.state})`
+      );
     }
 
     // Concurrency-safe allocation of permanent R&R award number (RNR/<projCd>/<seq>)

@@ -5,10 +5,17 @@ import { generateDocumentUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 export async function POST(req: NextRequest) {
+<<<<<<< HEAD
   const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
   if ('error' in auth) {
     return auth.error
   }
+=======
+  const auth = await authorizeApi('project.view')
+  if (!auth.success) {
+      return auth.response;
+    }
+>>>>>>> origin/biswajit
 
   try {
     const body = await req.json()

@@ -11,7 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi('disbursement.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
     const { searchParams } = new URL(req.url)
     const proposalId = searchParams.get('proposal_id') ?? undefined
     const limit = Math.min(
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('disbursement.create')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
     const body = await readJson<{
       project_id?: string
       plot_id?: string

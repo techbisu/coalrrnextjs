@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ id: string, attachmentId: string }> }
 
 export async function DELETE(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.edit') // Require update permission to delete documents
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id, attachmentId } = await params
 

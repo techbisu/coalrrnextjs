@@ -20,6 +20,7 @@ vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn().mockResolvedValue({
+    success: true,
     user: { id: 'test-user-id', email: 'test@coalrr.com', name: 'Test User' },
   }),
 }))

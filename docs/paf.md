@@ -13,7 +13,7 @@ The PAF Census Register module replaces the legacy flat `paf_census_record` with
   - `paf.paf_card` (PAF identity card with QR verification data, card type CHECK ('ORIGINAL', 'DUPLICATE', 'REPLACEMENT'), lifecycle status CHECK ('ACTIVE', 'EXPIRED', 'REVOKED', 'REPLACED'), and self-referencing `superseded_by`)
   - `public.bank_account` (Universal PAN-keyed bank account entity shared across M3, M4, M6, M7, M8; stores AES-256-GCM encrypted account number `account_number_enc`, masked display `account_number_mask`, origin `source`, and scan reference `verification_file_id`)
 - **Foreign Keys:** `owner_id` on `paf.paf_family` and `paf.paf_family_member` links to `master.land_owner(owner_id)` with `ON DELETE SET NULL`.
-- **Database Remediation Migration:** Applied via `db/migrations/M46_paf_phase1_remediation.sql`.
+- **Database Remediation Migrations:** `db/migrations/M46_paf_phase1_remediation.sql` (Phase 1 normalization), `db/migrations/M62_paf_family_fk_remediation.sql` (adds the long-missing `fk_paf_family_proposal` / `fk_paf_family_project` FKs with orphan preflight abort), `db/migrations/M63_paf_id_sequence_rekey.sql` (re-keys the PAF id sequence from `proposal_id` to `proj_cd` — DEC-8 / BR-27), `db/migrations/M64_paf_id_sequence_pk_rename.sql` (✅ APPLIED 2026-09-29: cosmetic PK rename `paf_id_sequence_new_pkey` → `paf_id_sequence_pkey`).
 - **Concurrency:** `paf.paf_id_sequence` handles atomic increments per project code to generate unique PAF IDs (e.g., `PAF/<PROJ_CD>/<SEQ>`).
 - **Compatibility Views:** Canonical DDD views (`paf.family`, `paf.family_member`, `paf.asset`, `paf.card`, `paf.id_sequence`) map transparently to physical `paf.paf_*` tables.
 

@@ -6,9 +6,9 @@ import { CreateProposalSchema } from '@/shared/schemas/proposal.schema';
 export async function POST(request: NextRequest) {
   // 1. Authorization: Verify the user has proposal.create permission
   const auth = await authorizeApi('proposal.create');
-  if (auth.error) {
-    return auth.error;
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     // 2. Input Validation (Zod safeParse per validation.md)
@@ -73,9 +73,9 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const auth = await authorizeApi('proposal.view');
-  if (auth.error) {
-    return auth.error;
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     const result = await getProposalsUseCase.execute({ 

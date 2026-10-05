@@ -25,13 +25,21 @@ interface WindowBucket {
   resetAt: number
 }
 
+export interface EdgeRateLimitContext {
+  hasEnterpriseSession?: boolean
+  hasCitizenSession?: boolean
+}
+
 export class EdgeRateLimiter {
   private store = new Map<string, WindowBucket>()
 
   /**
-   * Determine rate limit tier for a given pathname.
+   * Determine rate limit tier for a given pathname and optional session context.
    */
-  getTierForPath(pathname: string): EdgeRateLimitTier | null {
+  getTierForPath(
+    pathname: string,
+    context?: EdgeRateLimitContext
+  ): EdgeRateLimitTier | null {
     if (
       pathname.startsWith('/api/auth') ||
       pathname === '/api/users/login' ||
@@ -40,8 +48,16 @@ export class EdgeRateLimiter {
       return 'auth'
     }
 
-    if (pathname.startsWith('/api/citizen')) {
+    if (pathname.startsWith('/api/upload')) {
+      return 'upload'
+    }
+
+    if (pathname.startsWith('/api/citizen') || context?.hasCitizenSession) {
       return 'citizen'
+    }
+
+    if (context?.hasEnterpriseSession) {
+      return 'enterprise'
     }
 
     // Protect all public API mutation or lookup routes

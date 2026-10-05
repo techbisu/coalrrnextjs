@@ -16,6 +16,16 @@ import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
+import { resolveTargetFsmState } from '@/core/workflow/services/WorkflowTransitionAuthority'
+import { resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { sealDossierUseCase, SEAL_TRIGGER_STATES } from '@/core/workflow/services/SealDossierUseCase'
+
+/**
+ * Run-completion terminals (CR2-b): the ONLY states whose arrival closes the
+ * process instance. AdministrativeApproval is terminal-FLAGGED as a gate (M58)
+ * but the run continues through gazette/deed/mutation — never closes there.
+ */
+const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
 import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { FactResolver } from '@/core/flags/services/FactResolver'
@@ -68,6 +78,16 @@ export class LandAcqWorkflowService {
     try {
       const initialPhase = await resolveInitialPhase(acqModeId)
 
+      // 0. Derive + persist the canonical workflow machine (BR-21 seed
+      // invariant): every acq_proposal must carry its workflow_code so
+      // transition authority, routing, snapshots and terminality resolve.
+      // resolveWorkflowCode FAILS LOUD for unseeded modes.
+      const canonicalMachine = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, acqModeId)
+      await db.acq_proposal.update({
+        where: { proposal_id: proposalId },
+        data: { workflow_code: canonicalMachine },
+      })
+
       // 1. Get or create the process_instance
       const instanceResult = await processInstanceService.getOrCreateInstance(
         CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -101,10 +121,23 @@ export class LandAcqWorkflowService {
         return Fail(`Failed to spawn initial workflow tasks: ${spawnResult.error}`)
       }
 
-      // Sync proposal current_stage_cd with the initial workflow phase code
+      // Resolve FSM state for initialPhase
+      const initialGroup = await db.process_step_group.findFirst({
+        where: {
+          OR: [
+            { group_code: initialPhase },
+            { workflow_state_code: initialPhase },
+          ],
+          is_active: true,
+        },
+        select: { workflow_state_code: true },
+      });
+      const initialFsmState = initialGroup?.workflow_state_code || initialPhase;
+
+      // Sync proposal current_stage_cd with the initial workflow FSM state code
       await db.acq_proposal.update({
         where: { proposal_id: proposalId },
-        data: { current_stage_cd: initialPhase }
+        data: { current_stage_cd: initialFsmState }
       })
 
       return Ok({ instanceId: instance.id, phase: initialPhase, tasksSpawned: spawnResult.value!.spawned })
@@ -260,6 +293,56 @@ export class LandAcqWorkflowService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  // 3b. Auto-Complete: ADJACENT_MINES_SELECTED → complete cross-colliery selection task
+  // ════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Called when the proposal's adjacent mines/collieries are selected & saved.
+   * Auto-completes the ADJACENT_MINES_SELECTED DATA_ENTRY task (without this,
+   * the task can never complete and the proposal can never leave PREPARATION).
+   */
+  async onAdjacentMinesSelected(proposalId: string, actorUserId: number): Promise<Result<void>> {
+    try {
+      const instance = await db.process_instance.findFirst({
+        where: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          status: 'ACTIVE',
+        },
+      })
+      if (!instance) return Ok(undefined)
+
+      const task = await db.workflow_task.findFirst({
+        where: {
+          process_instance_id: instance.id,
+          status: 'PENDING',
+          OR: [
+            {
+              metadata_json: { path: ['action_code'], equals: 'ADJACENT_MINES_SELECTED' },
+            },
+            {
+              task_label: { contains: 'Adjacent Mines', mode: 'insensitive' },
+            },
+            {
+              task_label: { contains: 'cross colliery', mode: 'insensitive' },
+            },
+          ],
+        },
+      })
+      if (!task) return Ok(undefined) // Already completed or not yet spawned
+
+      return await taskWorkflowEngine.completeTask({
+        taskId: task.workflow_task_id ?? (task as any).id,
+        completedBy: actorUserId,
+        justification: `Auto-completed: Adjacent mines selected for cross-colliery verification`,
+      })
+    } catch (e: any) {
+      console.error('[LandAcqWorkflowService] onAdjacentMinesSelected error:', e)
+      return Fail(e.message ?? 'Failed to complete adjacent mines task')
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
   // 4. Auto-Complete: COST_CALC_SUBMITTED → complete cost calculation task
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -279,22 +362,24 @@ export class LandAcqWorkflowService {
       if (!instance) return Ok(undefined)
 
       // Find pending cost calculation task
-      let task = await db.workflow_task.findFirst({
+      const task = await db.workflow_task.findFirst({
         where: {
           process_instance_id: instance.id,
           status: 'PENDING',
-          task_type: 'COST_CALC',
+          OR: [
+            { metadata_json: { path: ['action_code'], equals: 'COST_CALC_SUBMITTED' } },
+            { task_type: 'COST_CALC' },
+            {
+              task_type: 'DATA_ENTRY',
+              OR: [
+                { metadata_json: { path: ['action_code'], equals: 'COST_CALC_SUBMITTED' } },
+                { task_label: { contains: 'Cost', mode: 'insensitive' } },
+              ],
+            },
+            { task_label: { contains: 'Cost', mode: 'insensitive' } },
+          ],
         },
       })
-      if (!task) {
-        task = await db.workflow_task.findFirst({
-          where: {
-            process_instance_id: instance.id,
-            status: 'PENDING',
-            task_label: { contains: 'Cost', mode: 'insensitive' },
-          },
-        })
-      }
       if (!task) return Ok(undefined)
 
       return await taskWorkflowEngine.completeTask({
@@ -404,6 +489,48 @@ export class LandAcqWorkflowService {
       })
       if (!instance) return Fail('No active workflow found for this proposal')
 
+      // ── CR4 dossier seal pre-assert (BEFORE any state change) ──
+      // Entering an apex paper-sanction state requires an INTACT dossier
+      // seal: the sanction must be recorded against a frozen dossier, never
+      // a moving one. No seal yet → take it right here at the boundary (zero
+      // mutations between seal and entry). BROKEN seal (dossier mutated after
+      // seal) → refuse loudly; void (Super Admin) + re-forward is the only
+      // way through, and voiding invalidates the prior approval exchange.
+      {
+        const proposalForSeal = await db.acq_proposal.findUnique({
+          where: { proposal_id: proposalId },
+          select: { workflow_code: true },
+        })
+        if (!proposalForSeal?.workflow_code) {
+          return Fail(`acq_proposal ${proposalId} has no workflow_code (seed invariant violated); cannot evaluate dossier seal`)
+        }
+        const sealTargetState = await resolveTargetFsmState(proposalForSeal.workflow_code, targetPhase)
+        if (!sealTargetState.startsWith('__unresolved__') && SEAL_TRIGGER_STATES[sealTargetState]) {
+          const sealGate = await sealDossierUseCase.verifySeal({
+            entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+            entityId: proposalId,
+            processInstanceId: instance.id,
+          })
+          if (sealGate.isFailure) return Fail(String(sealGate.error))
+          if (sealGate.value.exists && !sealGate.value.voided && !sealGate.value.intact) {
+            return Fail(
+              `Dossier seal is BROKEN: the dossier was mutated after it was sealed for '${sealTargetState}'. Void the seal (Super Admin) and re-forward to re-seal; the prior approval, if any, is void.`
+            )
+          }
+          if (!sealGate.value.exists || sealGate.value.voided) {
+            const sealed = await sealDossierUseCase.seal({
+              entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+              entityId: proposalId,
+              triggerState: sealTargetState,
+              actorUserId,
+              actorRole,
+              processInstanceId: instance.id,
+            })
+            if (!sealed.isSuccess) return Fail(String(sealed.error))
+          }
+        }
+      }
+
       // Resolve live facts for conditional task filtering
       const resolver = buildFactResolver()
       const factsResult = await resolver.resolveFacts(
@@ -424,32 +551,61 @@ export class LandAcqWorkflowService {
       )
 
       if (transitionResult.isSuccess) {
-        // Resolve terminal status from workflow_states via the shared cached getter
-        // (fail-safe fallback inside ConfigCacheService if the table is unreachable)
-        const terminalStates = await ConfigCacheService.getTerminalStates();
-        const isTerminal = terminalStates.has(targetPhase);
-
-        // Map terminal phase → overall_status
-        let overallStatusUpdate: string | undefined;
-        if (isTerminal) {
-          if (targetPhase === 'Rejected' || targetPhase === 'Cancelled') {
-            overallStatusUpdate = targetPhase === 'Rejected' ? 'REJECTED' : 'CANCELLED';
-          } else {
-            overallStatusUpdate = 'APPROVED';
-          }
+        // Resolve canonical FSM state (BR-21, fail-loud): state-code hit first,
+        // then process_step_group.workflow_state_code mapping. NO literal
+        // fallback — an unresolvable target is a config defect, not a pass.
+        const proposalRow = await db.acq_proposal.findUnique({
+          where: { proposal_id: proposalId },
+          select: { workflow_code: true },
+        });
+        if (!proposalRow?.workflow_code) {
+          return Fail(`acq_proposal ${proposalId} has no workflow_code (seed invariant violated); cannot resolve canonical FSM state`);
+        }
+        const directState = await db.workflow_states.findFirst({
+          where: { workflow_code: proposalRow.workflow_code, state_code: targetPhase, is_active: true },
+          select: { state_code: true },
+        });
+        let canonicalFsmState: string | null = directState?.state_code ?? null;
+        if (!canonicalFsmState) {
+          const targetGroup = await db.process_step_group.findFirst({
+            where: {
+              group_code: targetPhase,
+              process_code: { in: [proposalRow.workflow_code, 'LAND_SCHEDULE'] },
+              is_active: true,
+            },
+            select: { workflow_state_code: true },
+          });
+          canonicalFsmState = targetGroup?.workflow_state_code ?? null;
+        }
+        if (!canonicalFsmState) {
+          return Fail(`Target phase '${targetPhase}' resolves to no canonical workflow state on ${proposalRow.workflow_code} — forward refused (BR-21)`);
         }
 
+        // Spine sync (E2/T2A): overall_status mirrors the canonical FSM state on
+        // EVERY forward; run-completion terminals map to the legacy summary codes.
+        const overallStatusUpdate: string =
+          canonicalFsmState === 'Published' ? 'APPROVED'
+          : canonicalFsmState === 'Rejected' ? 'REJECTED'
+          : canonicalFsmState;
+
+        // CR2(b) — instance closure happens ONLY on run-completion terminals
+        // (Published★ / Rejected★). AdministrativeApproval is terminal-FLAGGED
+        // as a GATE (M58: the apex sanction is recorded there), but the run
+        // continues through gazette/deed/mutation phases — closing the instance
+        // here would strand every proposal mid-chain.
+        const isRunComplete = RUN_COMPLETION_TERMINAL_STATES.has(canonicalFsmState);
+
         await db.$transaction([
-          // 1. Sync proposal current_stage_cd + overall_status at terminal
+          // 1. Sync proposal spine with canonical FSM state on EVERY forward
           db.acq_proposal.update({
             where: { proposal_id: proposalId },
             data: {
-              current_stage_cd: targetPhase,
-              ...(overallStatusUpdate ? { overall_status: overallStatusUpdate } : {}),
+              current_stage_cd: canonicalFsmState,
+              overall_status: overallStatusUpdate,
             },
           }),
-          // 2. If terminal, mark process instance as COMPLETED
-          ...(isTerminal ? [
+          // 2. Only on run completion, mark process instance as COMPLETED
+          ...(isRunComplete ? [
             db.process_instance.update({
               where: { id: instance.id },
               data: { status: 'COMPLETED', completed_at: new Date() },

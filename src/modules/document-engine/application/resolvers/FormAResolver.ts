@@ -22,6 +22,7 @@ export class FormAResolver implements IDocumentResolver {
     try {
       const cleanId = String(applicationId || '').trim()
 
+<<<<<<< HEAD
       // Fetch nomination pool record with linked contributions and plots
       const poolDelegate = (db as any).employment_nominee_pool || (db as any).nominee_pool
       const pool = poolDelegate
@@ -44,9 +45,36 @@ export class FormAResolver implements IDocumentResolver {
                   },
                 },
               },
+=======
+    // Fetch nomination pool record with linked contributions and plots
+      // Schema-honest: contribution -> claim via form_i_claim_id ?? share_register.claim_id (no @relation).
+      const pool = await db.employment_nominee_pool.findFirst({
+        where: {
+          OR: [
+            { pool_id: cleanId },
+            { nominee_name: cleanId },
+            { nominee_pan_hash: cleanId },
+          ],
+        },
+        include: {
+          nominee_pool_contribution: {
+            include: {
+              share_register: true,
+>>>>>>> origin/biswajit
             },
           })
         : null
+
+      // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
+      const formAContribs = pool?.nominee_pool_contribution ?? []
+      const formAClaimIds = [...new Set(formAContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+      const formAClaimRows = formAClaimIds.length
+        ? await db.form_i_claim.findMany({
+            where: { id: { in: formAClaimIds } },
+            include: { form_i_claim_plot: true },
+          })
+        : []
+      const formAClaimMap = new Map(formAClaimRows.map((c) => [c.id, c]))
 
       if (!pool) {
         return {
@@ -67,8 +95,16 @@ export class FormAResolver implements IDocumentResolver {
       }
 
       const p = pool as any
+<<<<<<< HEAD
       const contributions = p.nominee_pool_contribution || []
       const plotContributions = p.nominee_plot_contribution || []
+=======
+      const contributions = formAContribs.map((c: any) => ({
+        ...c,
+        form_i_claim: formAClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+      }))
+      const plotContributions = p.nomineePlotContributions || p.nominee_plot_contribution || []
+>>>>>>> origin/biswajit
 
       // Primary claim and claimant information
       const claims = contributions.map((c: any) => c.form_i_claim).filter(Boolean)

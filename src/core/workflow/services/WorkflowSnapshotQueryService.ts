@@ -1,5 +1,10 @@
 import 'server-only';
 import { db } from '@/lib/db';
+import { isPrivileged } from '@/core/authorization/privilege';
+import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards';
+import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance } from './WorkflowTransitionAuthority';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
@@ -20,36 +25,29 @@ export class WorkflowSnapshotQueryService {
       userEmail?: string;
       role?: string;
       user?: any;
+    },
+    options?: {
+      allowRepair?: boolean;
     }
   ): Promise<WorkflowSnapshot> {
-    let instance = await db.process_instance.findFirst({
+    if (options?.allowRepair) {
+      const { workflowRepairService } = await import('./WorkflowRepairService');
+      await workflowRepairService.repairWorkflow({
+        moduleCode,
+        entityType,
+        entityId,
+        userId: context.userId,
+        role: context.role,
+      });
+    }
+
+    const instance = await db.process_instance.findFirst({
       where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
     });
 
     if (!instance) {
-      console.warn(`[WorkflowSnapshot] No active process instance found for ${entityType}/${entityId}. Attempting auto-spawn/fallback...`);
-      try {
-        if (moduleCode === 'LAND_SCHEDULE') {
-          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-          const landAcqSvc = new LandAcqWorkflowService();
-          await landAcqSvc.initProposalWorkflow(entityId, 1, context.userId || 1);
-        } else if (moduleCode === 'PAF_CENSUS' || entityType === 'paf_family') {
-          const { PafWorkflowService } = await import('@/modules/paf/services/PafWorkflowService');
-          const pafSvc = new PafWorkflowService();
-          await pafSvc.initPafWorkflow(entityId, String(context.userId || 1));
-        }
-      } catch (spawnErr: any) {
-        console.warn(`[WorkflowSnapshot] Auto-spawn not applicable or failed for ${moduleCode}/${entityId}:`, spawnErr?.message);
-      }
-
-      instance = await db.process_instance.findFirst({
-        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
-      });
-
-      if (!instance) {
-        // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
-        return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
-      }
+      // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
+      return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
     }
 
     // 1. Fetch Timeline Events
@@ -59,31 +57,10 @@ export class WorkflowSnapshotQueryService {
     });
 
     // 2. Fetch Tasks
-    let tasks = await db.workflow_task.findMany({
+    const tasks = await db.workflow_task.findMany({
       where: { process_instance_id: instance.id },
       orderBy: { entry_ts: 'asc' },
     });
-
-    // Self-healing: If we have an instance but 0 tasks for the current phase,
-    // it probably means the instance was created before the seed script was run,
-    // or the phase was reset/corrupted. Re-run init to spawn current-phase tasks.
-    const hasCurrentPhaseTasks = tasks.some(t => t.phase_code === instance.current_phase);
-    if (!hasCurrentPhaseTasks && moduleCode === 'LAND_SCHEDULE') {
-      console.warn(`[WorkflowSnapshot] Instance ${instance.id} has 0 tasks. Auto-healing...`);
-      const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-      const landAcqSvc = new LandAcqWorkflowService();
-      
-      const proposal = await db.acq_proposal.findUnique({ where: { proposal_id: entityId }});
-      const acqModeId = proposal?.acq_mode_id ? Number(proposal.acq_mode_id) : 1;
-      
-      await landAcqSvc.initProposalWorkflow(entityId, acqModeId, context.userId || 1);
-      
-      // refetch tasks
-      tasks = await db.workflow_task.findMany({
-        where: { process_instance_id: instance.id },
-        orderBy: { entry_ts: 'asc' },
-      });
-    }
 
     const assignments: WorkflowAssignmentNode[] = [];
     
@@ -93,6 +70,14 @@ export class WorkflowSnapshotQueryService {
       AREA_REVIEW: 'Area Level Review',
       HQ_REVIEW: 'Headquarters Parallel Review',
       CMD_APPROVAL: 'CMD / Board Approval',
+      DP_PREPARATION: 'Preparation',
+      DP_AREA_REVIEW: 'Area Level Review',
+      DP_HQ_REVIEW: 'Headquarters Parallel Review',
+      DP_CMD_APPROVAL: 'CMD / Board Approval',
+      RFCTLARR_PREPARATION: 'Preparation',
+      RFCTLARR_AREA_REVIEW: 'Area Level Review',
+      RFCTLARR_HQ_REVIEW: 'Headquarters Parallel Review',
+      RFCTLARR_CMD_APPROVAL: 'CMD / Board Approval',
       // CBA phases
       CBA_PREPARATION: 'Preparation',
       CBA_UNIT_VERIFICATION: 'Unit Verification',
@@ -119,9 +104,22 @@ export class WorkflowSnapshotQueryService {
     };
 
     const currentPhase = instance.current_phase;
-    const currentPhaseName = phaseNames[currentPhase] || currentPhase;
+    const currentPhaseName = phaseNames[currentPhase] || currentPhase.replace(/_/g, ' ');
 
     // Map tasks to PendingActions — only include CURRENT phase tasks
+    // Viewer's real role candidates (session roles + resolved context role) —
+    // used for task classification and transition gating below.
+    const userRoles: string[] = [
+      ...((context.user?.roles as string[] | undefined) || []),
+      ...(context.role ? [context.role] : []),
+    ];
+    // AuthUserSubject for the shared role guards (isPrivileged/hasRole/hasAnyRole)
+    const authUser = {
+      ...(context.user || {}),
+      roles: userRoles,
+      permissions: (context.user?.permissions as string[] | undefined) || [],
+    };
+
     const allCurrentPhasePending: WorkflowPendingAction[] = tasks
       .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase)
       // Filter out orphan ad-hoc tasks without sig_permission (created by intra_phase_forward)
@@ -146,38 +144,14 @@ export class WorkflowSnapshotQueryService {
          }
          
          const isMe = t.assigned_user_id === context.userId;
-         // If no user ID is assigned (role-based), check if user's role matches the task's required_role
-         let roleMatch = false;
-         if (!t.assigned_user_id && t.assigned_role && context.role) {
-           const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '');
-           const userRole = norm(context.role);
-           const taskRole = norm(t.assigned_role);
-           // Direct normalized match
-           if (userRole === taskRole) {
-             roleMatch = true;
-           } else {
-             // Map DB role names to canonical required_role keys for matching
-             // Alias map: normalized DB role name -> list of normalized required_role values it matches
-             const roleAliases: Record<string, string[]> = {
-               'collierymanager': ['collierymanager', 'projectmanager'],
-               'projectmanager': ['collierymanager', 'projectmanager'],
-               'projectagent': ['projectagent', 'collieryagent'],
-               'collieryagent': ['projectagent', 'collieryagent'],
-               'arealandofficer': ['arealandofficer', 'areaofficer'],
-               'areaofficer': ['arealandofficer', 'areaofficer'],
-               'areageneralmanager': ['areagm', 'areageneralmanager'],
-               'areagm': ['areagm', 'areageneralmanager'],
-               'landclerk': ['landclerk'],
-               'surveyor': ['surveyor', 'unitofficer'],
-               'unitofficer': ['surveyor', 'unitofficer'],
-               'arealandcellmember': ['arealandcellmember'],
-               'unitoffice': ['collierymanager', 'projectmanager', 'projectagent', 'collieryagent', 'surveyor', 'landclerk', 'unitofficer'],
-               'areaoffice': ['arealandofficer', 'areaofficer', 'areagm', 'areageneralmanager', 'arealandcellmember'],
-             };
-             const userAliases = roleAliases[userRole] || [userRole];
-             roleMatch = userAliases.includes(taskRole);
-           }
-         }
+         // Role-based task: the viewer satisfies the task's assigned_role via the
+         // shared alias map (single source of truth with the transition route).
+         // Step definitions store display names ('Unit Surveyor') that differ
+         // from DB role.name ('Surveyor') — plain equality would hide the task
+         // from its real assignee, so both the guard AND the alias map must pass.
+         const roleMatch = !t.assigned_user_id && !!t.assigned_role
+           ? hasRole(authUser, t.assigned_role)
+           : false;
 
          return {
            id: t.workflow_task_id,
@@ -259,19 +233,89 @@ export class WorkflowSnapshotQueryService {
     const allPhasesInOrder = [...new Set(tasks.map(t => t.phase_code).filter(Boolean))];
     if (!allPhasesInOrder.includes(currentPhase)) allPhasesInOrder.push(currentPhase);
 
+    // Step-group metadata (descriptions & definitions) for stage rendering — queried once.
+    // Machine resolution: land-schedule entities live on mode-specific machines
+    // (_CBA/_DP/_RFCTLARR); groups are keyed by the base process_code. The
+    // canonical FSM state of a group comes from the unified spine column (M59).
+    const machineCode = await resolveWorkflowCodeForInstance(
+      entityType,
+      entityId,
+      moduleCode
+    );
+    const allGroups = await db.process_step_group.findMany({
+      where: { process_code: 'LAND_SCHEDULE', is_active: true },
+      select: {
+        group_code: true,
+        required_for_transition: true,
+        workflow_state_code: true,
+        description: true,
+        process_step_definition: {
+          select: { required_role: true },
+          orderBy: { step_order: 'asc' },
+        },
+      },
+    });
+
     for (const phase of allPhasesInOrder) {
       const phaseTasks = tasks.filter(t => t.phase_code === phase);
       const phaseEvents = eventsByPhase.get(phase) || [];
       const isCurrentPhase = phase === currentPhase;
       const allPhaseTasksDone = phaseTasks.length > 0 && phaseTasks.every(t => t.status === 'COMPLETED');
       const hasPending = phaseTasks.some(t => t.status === 'PENDING');
-      
+
+      const getTaskSemanticKey = (t: typeof phaseTasks[0]): string => {
+        const meta = (t.metadata_json as any) || {};
+        const key =
+          meta.action_code ||
+          meta.checklist_code ||
+          meta.milestone_code ||
+          meta.template_code ||
+          meta.document_type ||
+          meta.sig_permission ||
+          t.task_label ||
+          '';
+        return `${t.task_type}::${String(key).trim().toLowerCase()}`;
+      };
+
+      const completedKeys = new Set(
+        phaseTasks.filter(t => t.status === 'COMPLETED').map(getTaskSemanticKey)
+      );
+
+      // A pending task is considered a stale duplicate only if an identical task has already been completed in this phase
+      const hasGenuinePending = phaseTasks.some(
+        t => t.status === 'PENDING' && !completedKeys.has(getTaskSemanticKey(t))
+      );
+
       const phaseStatus: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrentPhase 
         ? 'CURRENT' 
-        : allPhaseTasksDone ? 'COMPLETED' : hasPending ? 'WAITING' : 'COMPLETED';
+        : allPhaseTasksDone
+          ? 'COMPLETED'
+          : hasGenuinePending
+            ? 'WAITING'
+            : hasPending && completedKeys.size > 0
+              ? 'COMPLETED' // Stale duplicate pending tasks where the semantic task was already completed
+              : hasPending
+                ? 'WAITING'
+                : 'COMPLETED';
 
-      // Map phase events to action items with CLEAN labels
-      const phaseActions: WorkflowActionItem[] = phaseEvents.map(ev => {
+      // Map phase events to action items with CLEAN labels.
+      // DEDUPE: the legacy task-spawn loop wrote hundreds of duplicate
+      // TASK_COMPLETED events (386 on one proposal) — each for a *different*
+      // duplicate task_id but the same semantic task (label + completer).
+      // Collapse to one entry per (event_type, task label, completer) — keeping
+      // the earliest — so Action History shows real distinct actions. Events
+      // without a task_id (transitions) are never collapsed.
+      const seenEventKeys = new Set<string>();
+      const distinctPhaseEvents = phaseEvents.filter(ev => {
+        if (!ev.task_id) return true;
+        const metaKey = (ev.metadata_json as any) || {};
+        const label = metaKey.task_label || metaKey.description || ev.message || '';
+        const key = `${ev.event_type}::${String(label).toLowerCase().trim()}`;
+        if (seenEventKeys.has(key)) return false;
+        seenEventKeys.add(key);
+        return true;
+      });
+      const phaseActions: WorkflowActionItem[] = distinctPhaseEvents.map(ev => {
         const meta = (ev.metadata_json as any) || {};
         let displayLabel = meta.task_label || ev.event_type;
 
@@ -311,32 +355,56 @@ export class WorkflowSnapshotQueryService {
         };
       });
 
-      // For historical phases, show completed tasks as pendingActions with COMPLETED status
-      const historicalPending: WorkflowPendingAction[] = phaseTasks
-        .filter(t => t.status === 'COMPLETED')
+      // For non-current phases:
+      // Include completed tasks (with COMPLETED status).
+      // If the phase is WAITING, also include genuine pending tasks (with PENDING / WAITING_ON_ASSIGNEE status).
+      const nonCurrentPending: WorkflowPendingAction[] = phaseTasks
+        .filter(t => {
+          if (t.status === 'COMPLETED') return true;
+          if (t.status === 'PENDING' && phaseStatus === 'WAITING') {
+            return !completedKeys.has(getTaskSemanticKey(t));
+          }
+          return false;
+        })
         .map(t => {
-          const meta = t.metadata_json as any || {};
+          const meta = (t.metadata_json as any) || {};
+          const isPending = t.status === 'PENDING';
           return {
             id: t.workflow_task_id,
             type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
             code: t.task_type,
             label: t.task_label || t.task_type,
-            status: 'COMPLETED' as const,
-            classification: 'COMPLETED' as const,
+            status: isPending ? ('PENDING' as const) : ('COMPLETED' as const),
+            classification: isPending ? ('WAITING_ON_ASSIGNEE' as const) : ('COMPLETED' as const),
             requiredRole: t.assigned_role || undefined,
             isAuthorizedForCurrentUser: false,
-            metadata: meta
+            metadata: meta,
           };
         });
 
       // Only include actionable pendingActions for current phase
-      const nodePendingActions = isCurrentPhase ? pendingActions : historicalPending;
+      const nodePendingActions = isCurrentPhase ? pendingActions : nonCurrentPending;
+
+      // Real assignee identity for this phase — resolved from the phase's own
+      // workflow_task rows (NOT the viewer): prefer the concrete assigned user
+      // (designation shown as the role), fall back to the assigned role.
+      const group = allGroups.find(g => g.group_code === phase);
+      const stageDescription = group?.description || undefined;
+      const phaseUserTask = phaseTasks.find(t => t.assigned_user_id != null);
+      const phaseRoleTask = phaseTasks.find(t => !!t.assigned_role);
+      const phaseAssignedUser = phaseUserTask?.assigned_user_id != null
+        ? resolvedUsers[Number(phaseUserTask.assigned_user_id)]
+        : undefined;
+      const phaseAssignedRole = phaseUserTask?.assigned_role || phaseRoleTask?.assigned_role || phaseAssignedUser?.designation || undefined;
 
       assignments.push({
         id: 'phase-' + phase,
         stageName: phaseNames[phase] || phase,
-        assignedRole: context.role || 'unit_office',
-        assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
+        stageDescription,
+        assignedRole: phaseAssignedRole || 'Unassigned',
+        assignedUser: phaseAssignedUser
+          ? { id: phaseAssignedUser.id, name: phaseAssignedUser.name }
+          : undefined,
         status: phaseStatus,
         actions: phaseActions,
         pendingActions: nodePendingActions
@@ -350,8 +418,46 @@ export class WorkflowSnapshotQueryService {
     const currentPhaseBlockingCount = allCurrentPhasePending.filter(a => {
       const task = tasks.find(t => t.workflow_task_id === a.id);
       return task?.is_blocking && a.status !== 'COMPLETED';
-    }).length;
-    const isTerminal = currentPhase === 'FinalApproved' || currentPhase === 'COMPLETED';
+    }).length;    let terminalStates = new Set<string>();
+    try {
+      terminalStates = await ConfigCacheService.getTerminalStates();
+    } catch (e: any) {
+      console.warn('[WorkflowSnapshot] Failed to get getTerminalStates() from cache/DB:', e?.message);
+    }
+    // Machine-aware terminality: map the current phase (group code or state
+    // code) to its canonical FSM state first (CR2-b/F′), then consult the
+    // DB-seeded terminal set. The hardcoded 'AdministrativeApproved'/'FinalApproved'
+    // literals are GONE — a phase that maps to a terminal state is terminal,
+    // exactly as the FSM declares; nothing else is.
+    const currentCanonicalState =
+      (await resolveCurrentFsmStateForInstance(machineCode, currentPhase)) ?? currentPhase;
+    const isTerminal =
+      terminalStates.has(currentCanonicalState) || currentPhase === 'COMPLETED';
+
+    // Phase role constraint: union of assigned_role across the current phase's
+    // tasks (PENDING + COMPLETED) — the phase's defining role set for gating.
+    const phaseRoles = [...new Set(
+      tasks
+        .filter(t => t.phase_code === currentPhase && !!t.assigned_role)
+        .map(t => t.assigned_role as string)
+    )];    // Dynamically resolve a phase's desk role from database (BR-21, fail-honest):
+    // 1. Live workflow tasks in DB for this phase (assigned_role)
+    // 2. Template process_step_definition in DB for this phase group
+    // 3. null — the display layer renders 'Unassigned'; enforcement layers
+    //    (engine/route permission gates) decide authority independently.
+    // NO literal fallback: a fabricated role would misroute display and mask
+    // config defects.
+    const resolveRoleForPhase = (phase: string | null | undefined): string | null => {
+      if (!phase) return null;
+      const phaseTask = tasks.find(t => t.phase_code === phase && !!t.assigned_role);
+      if (phaseTask?.assigned_role) return phaseTask.assigned_role;
+
+      const group = allGroups.find(g => g.group_code === phase);
+      const defRole = group?.process_step_definition?.find(d => Boolean(d.required_role))?.required_role;
+      return defRole ?? null;
+    };
+
+    const currentPhaseRequiredRole = phaseRoles[0] || resolveRoleForPhase(currentPhase) || 'Unassigned';
 
     // INTRA-PHASE FORWARDING: Allowed when user's own tasks are completed (even if others are pending)
     const intraPhasePhases = [
@@ -362,14 +468,19 @@ export class WorkflowSnapshotQueryService {
       'Section11Unit', 'Section11Area', 'Section11Hq'
     ];
     if (actionableByMeCount === 0 && !isTerminal && intraPhasePhases.includes(currentPhase)) {
+      const nextWaitingTask = allCurrentPhasePending.find(
+        a => a.classification === 'WAITING_ON_ASSIGNEE' && a.status !== 'COMPLETED' && !!a.requiredRole
+      );
+      const nextIntraPhaseRole = nextWaitingTask?.requiredRole || currentPhaseRequiredRole;
+
       availableTransitions.push({
          transitionId: 'intra_phase_forward',
          name: 'intra_phase_forward',
          label: 'Forward for Next Signature',
          fromState: currentPhase,
          toState: 'INTRA_PHASE',
-         requiredRole: context.role || 'unit_office',
-         isAllowed: true,
+         requiredRole: currentPhaseRequiredRole,
+         isAllowed: isPrivileged(authUser) || phaseRoles.length === 0 || hasAnyRole(authUser, phaseRoles),
          recipient: {
            required: true,
            selectionType: 'USER',
@@ -377,55 +488,57 @@ export class WorkflowSnapshotQueryService {
          destination: {
            state: 'INTRA_PHASE',
            label: 'Next Signatory',
-           targetRole: context.role || 'unit_office',
+           targetRole: nextIntraPhaseRole,
          },
-         reason: { required: true },
+         reason: { required: false },
          supportingDocument: { allowed: true, required: false },
       });
     }
 
     // MACRO-PHASE FORWARDING: Only allowed when ALL blocking tasks in the current phase are done
-    if (currentPhaseBlockingCount === 0 && !isTerminal) {
-       // Include recipient config so the UI shows a user picker for assigning the next stage's tasks
-       availableTransitions.push({
-          transitionId: 'forward',
-          name: 'forward',
-          label: 'Forward to Next Stage',
-          fromState: currentPhase,
-          toState: 'NEXT',
-          requiredRole: context.role || 'unit_office',
-          isAllowed: true,
-          recipient: {
-            required: true,
-            selectionType: 'USER',
-          },
-          destination: {
-            state: 'NEXT',
-            label: 'Next Stage Assignee',
-            targetRole: context.role || 'unit_office',
-          },
-          reason: {
-            required: true,
-          },
-          supportingDocument: {
-            allowed: true,
-            required: false,
-          },
-       });
-     }
+    if (currentPhaseBlockingCount === 0 && !isTerminal) {       const currentGroup = allGroups.find(g => g.group_code === currentPhase);
+       const nextPhase = currentGroup?.required_for_transition || null;
+       if (nextPhase && nextPhase !== 'NONE') {
+         const nextStageRole = resolveRoleForPhase(nextPhase);
+
+         // Include recipient config so the UI shows a user picker for assigning the next stage's tasks
+         availableTransitions.push({
+            transitionId: 'forward',
+            name: 'forward',
+            label: 'Forward to Next Stage',
+            fromState: currentPhase,
+            toState: 'NEXT',
+            requiredRole: currentPhaseRequiredRole,
+            isAllowed: isPrivileged(authUser) || phaseRoles.length === 0 || hasAnyRole(authUser, phaseRoles),
+            recipient: {
+              required: true,
+              selectionType: 'USER',
+            },
+            destination: {
+              state: 'NEXT',
+              label: 'Next Stage Assignee',
+              targetRole: nextStageRole ?? undefined,
+            },
+            reason: {
+              required: false,
+            },
+            supportingDocument: {
+              allowed: true,
+              required: false,
+            },
+         });
+       }
+    }
 
 
     // RETURN TO PREVIOUS STAGE
-    const allGroups = await db.process_step_group.findMany({
-      where: { process_code: 'LAND_SCHEDULE', is_active: true },
-      select: { group_code: true, required_for_transition: true }
-    });
+    // (allGroups queried earlier, before the assignments loop)
     const isFirstPhase = !allGroups.some(g => g.required_for_transition === currentPhase);
     
     if (!isTerminal && !isFirstPhase) {
       const prevGroup = allGroups.find(g => g.required_for_transition === currentPhase);
       const previousPhase = prevGroup?.group_code || null;
-      const previousPhaseName = previousPhase ? (phaseNames[previousPhase] || previousPhase) : 'Previous Stage';
+      const previousPhaseName = previousPhase ? (phaseNames[previousPhase] || previousPhase.replace(/_/g, ' ')) : 'Previous Stage';
       
       if (previousPhase) {
         availableTransitions.push({
@@ -434,8 +547,8 @@ export class WorkflowSnapshotQueryService {
           label: 'Return to ' + previousPhaseName,
           fromState: currentPhase,
           toState: previousPhase,
-          requiredRole: context.role || 'unit_office',
-          isAllowed: true,
+          requiredRole: currentPhaseRequiredRole,
+          isAllowed: isPrivileged(authUser) || phaseRoles.length === 0 || hasAnyRole(authUser, phaseRoles),
           recipient: { required: false, selectionType: 'USER' },
           destination: { state: previousPhase, label: 'Return to ' + previousPhaseName, targetRole: undefined },
           reason: { required: true },
@@ -447,12 +560,52 @@ export class WorkflowSnapshotQueryService {
     const completedCount = tasks.filter(t => t.status === 'COMPLETED' && t.phase_code === currentPhase).length;
     const waitingOnOthersCount = allCurrentPhasePending.filter(a => a.classification === 'WAITING_ON_ASSIGNEE').length;
 
-    // ── Compute nextSuggestedRecipient from WAITING_ON_ASSIGNEE tasks ─────
+    // ── nextSuggestedRecipient: PROJECTION of the TransitionRouter (Section 4.4) ──
+    // Display reads what routing decided — never independent logic. For an
+    // available forward, the route's computed desks/suggestions populate the
+    // suggestion (vacant desks surface through warnings); the WAITING_ON_
+    // ASSIGNEE tasks (past routing outcomes, incl. vacant desks) are the
+    // fallback projection when no forward is available.
     const nextWaitingTasks = allCurrentPhasePending
       .filter(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.status !== 'COMPLETED');
-    
+
     let nextSuggestedRecipient: { role?: string; reason?: string; count: number } | null = null;
-    if (nextWaitingTasks.length > 0) {
+    const forwardAvailable = currentPhaseBlockingCount === 0 && !isTerminal;
+    if (forwardAvailable) {
+      try {
+        const currentGroupForRoute = allGroups.find(g => g.group_code === currentPhase);
+        const nextPhaseForRoute = currentGroupForRoute?.required_for_transition || null;
+        if (nextPhaseForRoute && nextPhaseForRoute !== 'NONE') {
+          const { transitionRouter } = await import('./TransitionRouter');
+          const route = await transitionRouter.resolveRoute({
+            entityType,
+            entityId,
+            targetStateOrPhase: nextPhaseForRoute,
+            actorUserId: context.userId ?? 0,
+            intent: 'forward',
+          });
+          if (route.suggestions.length > 0) {
+            nextSuggestedRecipient = {
+              role: route.suggestions[0].role,
+              reason: route.warnings[0] ?? `Route computed: ${route.targetGroups.join(', ')}`,
+              count: route.suggestions.length,
+            };
+          } else if (route.desks.length > 0) {
+            // Vacant desk: badge data comes straight from the route.
+            nextSuggestedRecipient = {
+              role: route.desks[0].role,
+              reason: route.warnings[0] ?? 'Vacant desk — task lands on the desk itself',
+              count: 0,
+            };
+          }
+        }
+      } catch (e: any) {
+        // Display projection must never break the snapshot; the POST route
+        // enforces fail-loud routing at execution time.
+        console.warn('[WorkflowSnapshot] route projection failed:', e?.message);
+      }
+    }
+    if (!nextSuggestedRecipient && nextWaitingTasks.length > 0) {
       const firstWaiting = nextWaitingTasks[0];
       nextSuggestedRecipient = {
         role: firstWaiting.requiredRole || undefined,
@@ -482,19 +635,19 @@ export class WorkflowSnapshotQueryService {
         label: currentPhaseName,
         color: 'blue',
         stepOrder: 1,
-        isTerminal: currentPhase === 'CBA_SECTION_11'
+        isTerminal
       },
       currentAssignment: {
-        assignedRole: context.role || 'unit_office',
+        assignedRole: context.role || 'Unassigned',
         assignedUser: context.userId ? { id: context.userId, name: context.userName || '' } : undefined,
         // The current user 'is assigned' when they hold a pending task in the active phase
         // (directly, or via their role's unassigned WAITING_ON_ASSIGNEE tasks).
         isCurrentUserAssigned:
           actionableByMeCount > 0 ||
-          allCurrentPhasePending.some(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.requiredRole && context.role &&
-            a.requiredRole.toLowerCase().replace(/[-_\s]/g, '') === context.role.toLowerCase().replace(/[-_\s]/g, '')),
+          allCurrentPhasePending.some(a => a.classification === 'WAITING_ON_ASSIGNEE' && a.requiredRole && hasRole(authUser, a.requiredRole)),
         pendingActions
       },
+      pendingActions,
       assignments,
       availableTransitions,
       pendingWorkSummary: {
@@ -504,7 +657,7 @@ export class WorkflowSnapshotQueryService {
         blockedCount: 0
       },
       currentUserCapabilities: {
-        canPerformTransition: allPendingDone,
+        canPerformTransition: allPendingDone && (isPrivileged(authUser) || phaseRoles.length === 0 || hasAnyRole(authUser, phaseRoles)),
         canSignPendingDocument: false,
         canRecordMilestone: false,
         activeRole: context.role
@@ -532,7 +685,36 @@ export class WorkflowSnapshotQueryService {
     let isTerminal = false;
 
     // 1. Resolve domain state based on entityType / moduleCode
-    if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
+    if (moduleCode === 'LAND_SCHEDULE' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || entityType === 'acq_land_schedule') {
+      try {
+        const proposal = await db.acq_proposal.findUnique({
+          where: { proposal_id: entityId },
+          select: { proposal_id: true, current_stage_cd: true, overall_status: true }
+        }).catch(() => null);
+
+        if (proposal) {
+          stateCode = proposal.current_stage_cd || 'INITIATION';
+          const fallbackPhaseNames: Record<string, string> = {
+            INITIATION: 'Proposal Initiation & Drafting',
+            CBA_PREPARATION: 'Preparation',
+            DP_PREPARATION: 'Preparation',
+            RFCTLARR_PREPARATION: 'Preparation',
+          };
+          stateLabel = fallbackPhaseNames[stateCode] || stateCode.replace(/_/g, ' ');
+          // Run-completion terminals only (CR2-b): AdministrativeApproval is a
+          // terminal-FLAGGED GATE — the run continues past it into gazette/deed.
+          isTerminal =
+            proposal.overall_status === 'APPROVED' ||
+            proposal.overall_status === 'REJECTED' ||
+            ['Published', 'Rejected', 'Cancelled'].includes(stateCode);
+        } else {
+          stateCode = 'NOT_FOUND';
+          stateLabel = 'Entity Not Found';
+        }
+      } catch (err) {
+        console.warn('[WorkflowSnapshot] Fallback: failed to fetch acq_proposal', err);
+      }
+    } else if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
       try {
         const record = await (db as any).record.findFirst({
           where: {
@@ -624,7 +806,7 @@ export class WorkflowSnapshotQueryService {
       }
     } else if (moduleCode === 'PROJECT' || entityType === 'project') {
       try {
-        const proj = await (db as any).project.findFirst({
+        const proj = await db.project.findFirst({
           where: { projCd: entityId }
         });
         if (proj) {
@@ -680,7 +862,7 @@ export class WorkflowSnapshotQueryService {
     const currentAssignmentNode: WorkflowAssignmentNode = {
       id: `assignment-${stateCode}`,
       stageName: stateLabel,
-      assignedRole: context.role || 'unit_office',
+      assignedRole: context.role || 'Unassigned',
       assignedUser: context.userId ? { id: context.userId, name: context.userName || 'Assigned User' } : undefined,
       status: 'CURRENT',
       actions,
@@ -704,6 +886,7 @@ export class WorkflowSnapshotQueryService {
         recommendations: []
       },
       assignments: [currentAssignmentNode],
+      pendingActions: [],
       availableTransitions: [],
       pendingWorkSummary: {
         actionableByMeCount: 0,

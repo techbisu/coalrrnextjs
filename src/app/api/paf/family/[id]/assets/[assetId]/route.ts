@@ -6,7 +6,7 @@ import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string; assetId: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const pafId = decodeURIComponent((await params).id)
     const body = await req.json().catch(() => ({}))
@@ -29,7 +29,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string; assetId: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { assetId } = await params
     const body = await req.json()

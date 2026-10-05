@@ -19,6 +19,7 @@ export async function seedGrievance(db: PrismaClient) {
       complainant_name: 'Neighbor: Durga Prasad',
       description: 'Boundary dispute on northern edge of plot P-102; claims overlap with adjoining tenancy land.',
       sla_due_at: new Date(Date.now() + 6 * 86400000),
+      entry_by: 'system',
       updt_ts: new Date()
     },
   })

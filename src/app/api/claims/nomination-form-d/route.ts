@@ -8,11 +8,13 @@ import { nomineeClaimSchema } from '@/shared/schemas/nominee-claim.schema'
 import { randomUUID, createHash } from 'crypto'
 
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    const user = 'user' in auth ? auth.user : null
+    if (!auth.success) return auth.response
+    const user = auth.user
 
     const claimsResult = await getClaimsUseCase.execute()
     if (!claimsResult.isSuccess) {
@@ -21,8 +23,15 @@ export async function GET() {
 
     let allClaims = claimsResult.value || []
 
+<<<<<<< HEAD
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public' or citizen role)
     if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
+=======
+    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
+    if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
+      const userEmail = (user.email || '').toLowerCase().trim()
+      const userName = (user.name || '').toLowerCase().trim()
+>>>>>>> origin/biswajit
       const userId = (user.id || '').toLowerCase().trim()
       const userPanHash = (user.pan_hash || user.aadhaar_hash || '').toLowerCase().trim()
       let userLegacyHash = ''
@@ -171,6 +180,68 @@ export async function GET() {
       }
     }
 
+<<<<<<< HEAD
+=======
+    // Fetch all submitted nomination pools for the Submitted Form-A list view
+    const submittedPools = await db.employment_nominee_pool.findMany({
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+        application: true,
+      },
+      orderBy: { updt_ts: 'desc' },
+    })
+
+    // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
+    const ndAllContribs = submittedPools.flatMap((p) => p.nominee_pool_contribution ?? [])
+    const ndClaimIds = [...new Set(ndAllContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+    const ndClaimRows = ndClaimIds.length
+      ? await db.form_i_claim.findMany({
+          where: { id: { in: ndClaimIds } },
+          select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+        })
+      : []
+    const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
+
+    const owners = await db.land_owner.findMany()
+    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
+
+    const submittedNominations = submittedPools.map((pool) => {
+      const contributions = (pool.nominee_pool_contribution ?? []).map((c: any) => ({
+        ...c,
+        form_i_claim: ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+      }))
+      const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
+      const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
+
+      const claimantNames = Array.from(new Set(claims.map((c: any) => {
+        const o: any = ownerMap.get(c.citizen_id_hash)
+        return o?.full_name || c.claimant_name
+      }).filter(Boolean))).join(', ') || 'N/A'
+      const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
+      const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
+
+      return {
+        id: pool.pool_id,
+        nominee_name: pool.nominee_name,
+        relationship_with_landloser: pool.relationship_with_landloser || 'Son',
+        signed_form_a_doc_id: (pool as any).signed_form_a_doc_id || null,
+        pooled_acreage: Number(pool.pooled_acreage ?? 0),
+        apply_button_unlocked: pool.apply_button_unlocked,
+        claimant_name: claimantNames,
+        claim_code: claimCodes,
+        plot_numbers: plotNumbers,
+        entry_ts: pool.entry_ts,
+        updt_ts: pool.updt_ts,
+        has_application: Array.isArray(pool.application) && pool.application.length > 0,
+        plots_count: allPlots.length,
+      }
+    })
+
+>>>>>>> origin/biswajit
     return ok({
       claims: eligibleClaims,
       plots: eligiblePlots,
@@ -185,6 +256,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await authorizeApi(['pool.contribute', 'pool.create', 'employment.apply', '*'])
+    if (!auth.success) return auth.response
+
     const body = await readJson<any>(req)
     const parseResult = nomineeClaimSchema.safeParse(body)
     if (!parseResult.success) {
@@ -292,3 +366,26 @@ export async function POST(req: NextRequest) {
     return serverError('Failed to record nomination', e.message || String(e))
   }
 }
+<<<<<<< HEAD
+=======
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const auth = await authorizeApi(['pool.file.workspace.upload', 'pool.contribute', 'employment.apply', '*'])
+    if (!auth.success) return auth.response
+
+    const body = await readJson<{ pool_id: string; signed_form_a_doc_id: string }>(req)
+    if (!body || !body.pool_id || !body.signed_form_a_doc_id) {
+      return badRequest('pool_id and signed_form_a_doc_id are required')
+    }
+    await db.$executeRawUnsafe(
+      `UPDATE public.nominee_pool SET signed_form_a_doc_id = $1, updt_ts = NOW() WHERE id = $2`,
+      body.signed_form_a_doc_id,
+      body.pool_id
+    )
+    return ok({ success: true, pool_id: body.pool_id, signed_form_a_doc_id: body.signed_form_a_doc_id })
+  } catch (e: any) {
+    return serverError('Failed to update signed Form-A document', e.message || String(e))
+  }
+}
+>>>>>>> origin/biswajit

@@ -8,7 +8,7 @@ import { AddRnrLineSchema } from '@/shared/schemas/rnr-payroll.schema'
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.assemble', 'rnr.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await params
     const body = await readJson<Record<string, unknown>>(req)
