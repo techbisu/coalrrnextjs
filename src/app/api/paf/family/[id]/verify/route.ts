@@ -6,7 +6,7 @@ import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.VERIFY)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const pafId = decodeURIComponent((await params).id)
     const body = await req.json().catch(() => ({}))

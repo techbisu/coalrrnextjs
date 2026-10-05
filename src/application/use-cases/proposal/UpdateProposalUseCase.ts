@@ -7,6 +7,7 @@ import { IProposalRepository } from '@/domain/entities/proposal'
 import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
 import { NotFoundException } from '@/core/errors'
+import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
 
 export interface UpdateProposalRequest {
   proposalId: string
@@ -26,7 +27,8 @@ export interface UpdateProposalResponse {
 
 export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, UpdateProposalResponse> {
   constructor(
-    private readonly proposalRepository: IProposalRepository
+    private readonly proposalRepository: IProposalRepository,
+    private readonly landAcqWorkflowService: LandAcqWorkflowService = new LandAcqWorkflowService()
   ) {}
 
   async execute(request: UpdateProposalRequest): Promise<Result<UpdateProposalResponse>> {
@@ -75,6 +77,12 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
     // 5.5 Dispatch Checklist Context Sync (to catch adjacent collieries flag updates)
     const { jobDispatcher } = await import('@/core/jobs/services/JobDispatcherService')
     await jobDispatcher.dispatch('syncChecklistContext', { entityId: proposal.id })
+
+    // 5.6 Auto-complete adjacent mines workflow task if adjacent collieries were provided
+    if (request.adjacent_collieries !== undefined) {
+      const actorId = parseInt(request.user_id, 10) || 1
+      await this.landAcqWorkflowService.onAdjacentMinesSelected(proposal.id, actorId)
+    }
 
     // 6. Return response
     return Ok({

@@ -2,14 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { assignUserScopeUseCase, listUserScopeHistoryUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 import { ScopeLevel } from '@/lib/generated/prisma/client';
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
+import { hasAnyPermission, isPrivileged } from '@/core/authorization/utils/auth-user-guards';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     
-    // Auth check: must be admin or viewing own
     const { id } = await params;
+    
+    if (!isPrivileged(user) && !hasAnyPermission(user, ['org.view', 'user.view']) && user.id !== id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     
     const result = await listUserScopeHistoryUseCase.execute({ userId: id });
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -22,9 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    // Must check if user is HQ admin, omitted for brevity
+    const auth = await authorizeApi(['org.manage', 'user.manage']);
+    if (!auth.success) return auth.response;
     
     const { id } = await params;
     const body = await req.json();
@@ -34,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       scopeLevel: body.scopeLevel as ScopeLevel,
       areaCd: body.areaCd,
       mineCd: body.mineCd,
-      assignerId: user.id
+      assignerId: auth.user.id
     });
     
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 });
@@ -44,3 +48,4 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }
+

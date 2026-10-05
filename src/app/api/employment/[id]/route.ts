@@ -6,7 +6,7 @@ import { employmentLedgerTemporalService } from '@/modules/employment/services/E
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi(['employment.approve', 'employment.reject', 'workflow.approve'])
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params
@@ -59,20 +59,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('employment.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params
+    // Schema-honest: contribution -> claim via form_i_claim_id ?? share_register.claim_id (no @relation).
+    const contribInclude = {
+      include: {
+        share_register: true,
+      },
+    } as const
     let app = await db.application.findUnique({
       where: { application_id: id },
       include: {
         nominee_pool: {
           include: {
-            nominee_pool_contribution: {
-              include: {
-                form_i_claim: true,
-              },
-            },
+            nominee_pool_contribution: contribInclude,
           },
         },
       },
@@ -84,11 +86,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         include: {
           nominee_pool: {
             include: {
-              nominee_pool_contribution: {
-                include: {
-                  form_i_claim: true,
-                },
-              },
+              nominee_pool_contribution: contribInclude,
             },
           },
         },
@@ -97,7 +95,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     if (!app) return notFound('Employment application not found')
 
-    const projectClient = (db as any).Project ?? db.project
+    const projectClient = db.project
     const project = await projectClient.findUnique({ where: { projCd: app.project_id } })
     const temporal = await employmentLedgerTemporalService.getApplicationTemporalStatus(app.application_id)
 

@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     }
 
     const auth = await authorizeModuleApi(parsed.data.entityType, 'edit')
-    if ('error' in auth) {
-      return auth.error
+    if (!auth.success) {
+      return auth.response
     }
 
     const currentUserId = Number(auth.user.id)

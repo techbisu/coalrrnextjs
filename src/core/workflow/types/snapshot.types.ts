@@ -86,6 +86,8 @@ export interface WorkflowRecommendationItem {
 export interface WorkflowAssignmentNode {
   readonly id: string;
   readonly stageName: string;
+  /** Optional stage-specific description from process_step_group. */
+  readonly stageDescription?: string;
   readonly assignedRole: string;
   readonly assignedUser?: {
     readonly id: string | number;
@@ -187,5 +189,6 @@ export interface WorkflowSnapshot {
   } | null;
   readonly currentUserCapabilities: CurrentUserCapabilities;
   readonly pendingWorkSummary?: PendingWorkSummary;
+  readonly pendingActions: readonly WorkflowPendingAction[];
   readonly updatedAt: string;
 }

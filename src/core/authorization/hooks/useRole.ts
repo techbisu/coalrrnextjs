@@ -1,29 +1,31 @@
 'use client'
 
-import { useAuth } from '@/authorization/providers/AuthProvider'
+import { useAuth } from '@/core/authorization/providers/AuthProvider'
+import {
+  hasRole as checkHasRole,
+  hasAnyRole as checkHasAnyRole,
+  hasAllRoles as checkHasAllRoles,
+} from '@/core/authorization/utils/auth-user-guards'
 
 export function useRole() {
   const { user } = useAuth()
 
   const hasRole = (role: string) => {
-    if (!user) return false
-    return user.roles.includes(role)
+    return checkHasRole(user, role)
   }
 
   const hasAnyRole = (roles: string[]) => {
-    if (!user) return false
-    return roles.some(r => user.roles.includes(r))
+    return checkHasAnyRole(user, roles)
   }
 
   const hasAllRoles = (roles: string[]) => {
-    if (!user) return false
-    return roles.every(r => user.roles.includes(r))
+    return checkHasAllRoles(user, roles)
   }
 
   return {
     hasRole,
     hasAnyRole,
     hasAllRoles,
-    roles: user?.roles || []
+    roles: user?.roles || [],
   }
 }

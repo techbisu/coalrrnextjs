@@ -41,7 +41,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
 
       const pool = app.nominee_pool
       const contributions = pool?.nominee_pool_contribution ?? []
-      const projectClient = (db as any).Project ?? db.project
+      const projectClient = db.project
       const project = await projectClient.findUnique({
         where: { projCd: app.project_id },
       })
@@ -165,7 +165,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       })
 
       // ── Gate 7: Project Employment Quota Remaining ──
-      const totalSanctioned = Number(project?.total_emp_sanctioned ?? 50)
+      const totalSanctioned = Number(project?.totalEmpSanctioned ?? 50)
       const consumedCount = await db.entitlement_ledger.count({
         where: {
           proj_cd: app.project_id,

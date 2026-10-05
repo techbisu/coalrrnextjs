@@ -11,7 +11,7 @@ const compService = new CompensationCalculationService()
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi(['proposal.view', 'payroll.view', 'project.view'])
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const body = await readJson<{

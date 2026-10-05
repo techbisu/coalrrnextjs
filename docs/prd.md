@@ -72,14 +72,20 @@ The **fork** occurs at acquisition notification (S-9/S-19/Deed execution), spawn
 
 | # | Invariant | Enforcement |
 |---|---|---|
-| 1 | One job per PAN, ever, across all projects and years | Append-only entitlement ledger + DB trigger |
-| 2 | Money OR job per share (XOR) | Entitlement ledger + revocation reactions |
-| 3 | One payment per payroll line, ever | UNIQUE idempotency key on Form-D |
-| 4 | Possession before payment (except DP) | Convergence guard checks |
-| 5 | Per-payee convergence | Per-order, per-line evaluation (never global) |
-| 6 | Append-only financial ledger | Three enforcement layers: no update/delete use cases, no edit permission, DB REVOKE UPDATE/DELETE | |
-| 7 | Permanent job serial | Atomic sequence allocation inside row-lock |
-| 8 | Statutory publication windows | workflow_freeze |
+| 1 | One job per PAN, ever, across all projects and years | Append-only entitlement ledger + DB trigger (BR-1) |
+| 2 | Money OR job per share (XOR) | Entitlement ledger + revocation reactions (BR-2) |
+| 3 | One payment per payroll line, ever | UNIQUE idempotency key on Form-D (BR-3) |
+| 4 | Possession before payment (except DP) | Convergence guard checks (BR-4) |
+| 5 | Per-payee convergence | Per-order, per-line evaluation, never global (BR-5) |
+| 6 | Append-only financial ledger | Three enforcement layers: no update/delete use cases, no edit permission, DB REVOKE UPDATE/DELETE (BR-6) |
+| 7 | Permanent job serial | Atomic sequence allocation inside row-lock (BR-7) |
+| 8 | Statutory publication windows | workflow_freeze + background sweeps (BR-8) |
+| 9 | FK column name identity | Column Name(FK) ≡ Column Name(Target PK) across all 95 foreign keys (BR-19, DEC-6) |
+| 10 | Configuration consistency & DB purge | Step groups anchored to FSM states, zero synonym milestones, AST condition evaluation, zero dead legacy rows (BR-26) |
+
+> [!NOTE]
+> **Catalog Verification Baseline (M59 / Phase 2 Remediation)**:
+> The PostgreSQL database catalog comprises exactly **13 schemas, 133 base tables, 8 views, and 95 foreign keys** (93 fully compliant with PK/FK naming identity, 2 approved self-referential exceptions, 0 violations). The legacy table `master.checklist` (226 rows) has been permanently dropped and purged in favor of the dynamic process platform (`master.checklist_requirement_rule` and `public.process_step_definition`).
 
 ---
 
@@ -178,8 +184,11 @@ The system defines 20 canonical statutory roles configured in `prisma/seed/role.
 
 ### 4.2 Schema Architecture
 
+The database catalog is partitioned across 13 PostgreSQL schemas containing 133 base tables, 8 views, and 95 foreign keys:
+
 | Schema | Purpose | Key Tables |
 |---|---|---|
+| `public` | Core RBAC, platform state machines, process definitions, checklist engine, document template signatures | user, role, permission, workflow_states, workflow_transitions, process_definition, process_step_group, process_step_definition, milestone_definition, document_template_signature |
 | `master` | Reference data, persons, plots, rates, parties | project, land_owner, khatian, land_plot, comp_rate_config, bank_account, mutation |
 | `acquisition` | Land acquisition proposals and plot schedules | acq_proposal, plot_schedule, mode_fork_reaction |
 | `claims` | Citizen claims and share register | share_register, form_i_claim, notification_publication, grievance |
@@ -189,9 +198,13 @@ The system defines 20 canonical statutory roles configured in `prisma/seed/role.
 | `paf` | PAF census | paf_family, paf_family_member, paf_asset, paf_card |
 | `possession` | Physical possession records | record, mobile_device, sync_outbox |
 | `disbursement` | Payment, ledger, entitlement | order, order_line, form_d_ledger, entitlement_ledger, workflow_freeze, annuity_schedule |
-| `employment` | Nominee pool and employment applications | nominee_pool, pool_contribution, application, job_serial_sequence |
+| `employment` | Nominee pool and employment applications | nominee_pool, nominee_pool_contribution, application, application_sequence, job_serial_sequence |
 | `edx` | External paper-world exchanges | exchange |
 | `audit` | System audit | activity_log, application_log |
+
+> [!IMPORTANT]
+> **Dynamic Process Platform vs. Legacy Checklist**:
+> The legacy static table `master.checklist` (226 rows) has been **permanently dropped** (Migration M59). Dynamic checklist requirements and operational execution steps are managed exclusively through the dynamic process platform: rules in `master.checklist_requirement_rule` evaluated via standard AST condition syntax, and task definitions in `public.process_step_definition` mapped to operational step groups (`public.process_step_group`).
 
 ---
 
@@ -258,41 +271,101 @@ Draft → Form-XXII Submitted → Form-XXII Approved → Baseline Locked (irreve
 
 Manage the complete land acquisition lifecycle from drafting to publication, with mode-aware workflows and four mode-specific endings.
 
-### 6.2 Workflow Machines (9 State Machines / 101 States in DB)
+### 6.2 The 9 Canonical Workflow State Machines (101 States in Database)
 
-The platform's unified state engine manages **9 discrete workflow state machines** encompassing **101 states** seeded in `public.workflow_states` and governed by `public.workflow_transitions` across modules (Project Master, Land Acquisition Proposals, Citizen Claims, Land Compensation, Physical Possession, PAF Census, Disbursement Orders, Nominee Pooling, and Employment Verification).
+The platform's unified state engine manages **9 discrete workflow state machines** encompassing **101 states** seeded in `public.workflow_states` and governed by `public.workflow_transitions` (BR-20, BR-26, DEC-4). Hardcoded transition arrays in frontend or service code are strictly prohibited; `TaskWorkflowEngine` dynamically resolves states and transitions directly from the database catalog (cached via `ConfigCacheService`):
 
-Within Module M2 (Land Acquisition Proposal), 3 mode-specific workflow state machines (comprising 59 states) govern proposal progression:
+| Machine Code | Module & Regime | State Count | Terminal States |
+|---|---|---|---|
+| `PROJECT` | M1: Project Baseline Master | 4 | `Locked` |
+| `LAND_SCHEDULE_CBA` | M2: Land Acquisition (CBA Act 1957) | 23 | `Published`, `Rejected` |
+| `LAND_SCHEDULE_DP` | M2: Land Acquisition (Direct Purchase) | 19 | `Published`, `Rejected` |
+| `LAND_SCHEDULE_RFCTLARR` | M2: Land Acquisition (RFCTLARR 2013) | 17 | `Published`, `Rejected` |
+| `CLAIM` | M3: Citizen Land Claims | 8 | `PaymentEligible`, `TribunalDeposited`, `Rejected` |
+| `COMPENSATION` | M4: Land Compensation Awards | 8 | `AwardPublished`, `Rejected` |
+| `PAF` | M6: Project Affected Family Census | 6 | `PAF_LOCKED` |
+| `POSSESSION` | M5: Physical Possession | 8 | `SIGNED_LOCKED`, `POSSESSION_REVOKED` |
+| `PAYROLL` | M7: R&R Asset Payroll | 8 | `Approved`, `Rejected` |
 
-#### LAND_SCHEDULE_CBA (23 states)
+Within Module M2 (Land Acquisition Proposal), 3 mode-specific workflow state machines (comprising 59 states) govern proposal progression from initial drafting through statutory approvals to gazette publication or registered deed execution:
 
+#### 1. LAND_SCHEDULE_CBA (23 states)
+Statutory Coal Bearing Areas (Acquisition and Development) Act 1957 lifecycle:
 ```
 Drafting → UnitSubmitted → CrossCollieryVerification → Reconciled → AreaVetting
 → HqVetting → DirectorConsentPending → CmdSanctionPending → AdministrativeApproval
-→ [GazetteS4 → GazetteS4Published → Sec7Preparation → GazetteS7Pending → GazetteS7Published → CensusInProgress → GazetteS9Pending → GazetteS9Published → GazetteS11Pending → GazetteS11Published → MutationPending] → Published★ |
-BoardEscalation, Rejected★ |
+→ GazetteS4Pending → GazetteS4Published → Sec7Preparation → GazetteS7Pending
+→ GazetteS7Published → CensusInProgress → GazetteS9Pending → GazetteS9Published
+→ GazetteS11Pending → GazetteS11Published → MutationPending → Published★
+[Branch: BoardEscalation | Rejection: Rejected★]
 ```
 
-#### LAND_SCHEDULE_DP (19 states)
-
+#### 2. LAND_SCHEDULE_DP (19 states)
+Consensual Direct Purchase private negotiation lifecycle:
 ```
-Drafting → ... → AdministrativeApproval → DocketIssued → NegotiationInProgress → RateFinalized → DeedExecutionPending → DeedExecuted⚡ → CompensationPending → MutationPending → Published★ |
-```
-
-#### LAND_SCHEDULE_RFCTLARR (17 states)
-
-```
-Drafting → ... → AdministrativeApproval → StateLaApplicationPending → CostDepositPending → Sec19Pending → Sec19Published⚡ → MutationPending → Published★ |
+Drafting → UnitSubmitted → CrossCollieryVerification → Reconciled → AreaVetting
+→ HqVetting → DirectorConsentPending → CmdSanctionPending → AdministrativeApproval
+→ DocketIssued → NegotiationInProgress → RateFinalized → DeedExecutionPending
+→ DeedExecuted⚡ → CompensationPending → MutationPending → Published★
+[Branch: BoardEscalation | Rejection: Rejected★]
 ```
 
-### 6.3 Mode-Aware Resolution
+#### 3. LAND_SCHEDULE_RFCTLARR (17 states)
+Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act 2013 lifecycle:
+```
+Drafting → UnitSubmitted → CrossCollieryVerification → Reconciled → AreaVetting
+→ HqVetting → DirectorConsentPending → CmdSanctionPending → AdministrativeApproval
+→ StateLaApplicationPending → CostDepositPending → Sec19Pending → Sec19Published⚡
+→ MutationPending → Published★
+[Branch: BoardEscalation | Rejection: Rejected★]
+```
+
+### 6.3 The 2-Level Hierarchical State/Phase Architecture & Mode Resolution
+
+#### 6.3.1 Three-Level Operational Hierarchy
+The platform decouples macro-level legal status from operational workflow tasks across three architectural tiers:
+
+1. **Level 1 (Macro): Canonical FSM State (`public.workflow_states`)**:
+   Tracks the statutory legal status in `acquisition.acq_proposal.overall_status` (widened to `VARCHAR(50)` in Migration M59 to prevent runtime string truncation of long state codes such as `CrossCollieryVerification` or `StateLaApplicationPending`). Macro state transitions are governed strictly by `public.workflow_transitions`.
+2. **Level 2 (Micro): Operational Step Groups (`public.process_step_group`)**:
+   Represents desk work packages and operational stages (e.g. `CBA_INITIATION`, `DP_NEGOTIATION`, `RFCTLARR_COST_DEPOSIT`), mapped $N:1$ to canonical FSM states via `workflow_state_code`. `TaskWorkflowEngine` tracks operational progress in `process_instance.current_phase`. Operational transitions advance freely across step groups belonging to the same macro state. `acq_proposal.overall_status` advances to the next FSM state only upon the completion and exhaustion of all mandatory step groups mapped to the active state.
+3. **Level 3 (Tasks): Actionable Task Definitions (`public.process_step_definition`)**:
+   Defines individual operational checklist items, signature ceremonies, and upload requirements under each step group, assigned to specific roles (`required_role`) and conditionally spawned based on AST `show_if` rules.
+
+#### 6.3.2 Two-Level Authority Model
+Authorization is strictly bifurcated between macro statutory transitions and micro desk movements:
+- **Macro FSM Transitions**: Require statutory permissions explicitly defined on `public.workflow_transitions.required_permission` (e.g. `proposal.approve`, `proposal.submit`, `proposal.escalate`, `proposal.reject`, `payroll.forward`).
+- **Micro Step-Group Hops**: Handled by `TaskWorkflowEngine`, requiring the destination group's office tier permissions (evaluated via `RoleHierarchyResolver` against `unit_office`, `area_office`, `hq_office`, `board`) PLUS zero pending blocking tasks (`workflow_task.is_blocking = true`).
+
+#### 6.3.3 Post-Sanction Operational Divergence
+Prior to Administrative Sanction (`AdministrativeApproval`), all three acquisition modes share common internal vetting stages (Drafting, Unit Submission, Form-VII Cross-Colliery Verification, Area Vetting, HQ Vetting, and Board/CMD Approvals). 
+
+Upon achieving `AdministrativeApproval`, the operational pipelines diverge completely to match their statutory regimes, permanently remediating the legacy architectural defect where DP and RFCTLARR copied CBA's Section 4/7/9/11 notification chain:
+- **Direct Purchase (DP)**: Proceeds through dedicated operational groups anchored to FSM states:
+  - `DP_DOCKET_ISSUED` (`DocketIssued`)
+  - `DP_NEGOTIATION` (`NegotiationInProgress`)
+  - `DP_RATE_FINALIZATION` (`RateFinalized`)
+  - `DP_DEED_EXECUTION` (`DeedExecutionPending` $\to$ `DeedExecuted`)
+  - `DP_COMPENSATION` (`CompensationPending`)
+  - `DP_MUTATION` (`MutationPending` $\to$ `Published`)
+- **RFCTLARR Act**: Proceeds through dedicated statutory application and deposit groups:
+  - `RFCTLARR_STATE_LA_APP` (`StateLaApplicationPending`)
+  - `RFCTLARR_COST_DEPOSIT` (`CostDepositPending`)
+  - `RFCTLARR_SEC19_NOTIFICATION` (`Sec19Pending` $\to$ `Sec19Published`)
+  - `RFCTLARR_MUTATION` (`MutationPending` $\to$ `Published`)
+- **CBA Act**: Executes the full statutory Central Government gazette chain (`Section4Unit/Area/Hq`, `Section7Unit/Area/Hq`, `Section9Unit/Area/Hq`, `Section11Unit/Area/Hq`, `MutationPending` $\to$ `Published`).
+
+#### 6.3.4 Acquisition Mode Resolution
+Proposal creation dynamically determines the governing workflow machine code via `resolveWorkflowCode()`:
 
 ```typescript
 resolveWorkflowCode('LAND_SCHEDULE', acqModeId) →
-  mode 1 (CBA) → 'LAND_SCHEDULE_CBA'
-  mode 2 (RFCTLARR) → 'LAND_SCHEDULE_RFCTLARR'
-  modes 3/4/5/6 → 'LAND_SCHEDULE_DP'
+  mode 1 (CBA Act 1957)          → 'LAND_SCHEDULE_CBA'
+  mode 2 (RFCTLARR Act 2013)      → 'LAND_SCHEDULE_RFCTLARR'
+  modes 3, 4, 5, 6 (Direct/Govt) → 'LAND_SCHEDULE_DP'
 ```
+
+All three modes initialize uniformly in canonical state `'Drafting'` (`step_order = 1`), with initial step group mapped to `workflow_state_code = 'Drafting'`.
 
 ### 6.4 Fork Event
 
@@ -348,7 +421,22 @@ This database-level invariant ensures that no application bug or stale cache can
 | GOVT | No (0 jobs) | Red |
 | FOREST | No (0 jobs) | Red |
 
-### 6.8 EDX Exchange Types (M2)
+### 6.8 Canonical Milestone Code Family & Machine Partitioning
+
+Milestones track critical statutory achievements across the land acquisition lifecycle. Under Migration M59 and BR-26, the milestone platform enforces a strict canonical reference canon and machine partitioning:
+
+#### 6.8.1 Milestone Reference Canon
+The platform standardizes on an authoritative canonical code family, having permanently purged legacy synonym codes:
+- **Canonical Code Family**: `SECTION_4_NOTIFICATION`, `SECTION_7_NOTIFICATION`, `SECTION_9_NOTIFICATION`, `SECTION_11_NOTIFICATION`, and `MUTATION_COMPLETED`.
+- **Permanent Purge of Legacy Synonyms**: All historical synonym variants (`CBA_SECTION_4_NOTIFICATION`, `CBA_SECTION_7_NOTIFICATION`, `CBA_SECTION_9_NOTIFICATION`, `CBA_SECTION_11_DECLARATION`, `MUTATION_COMPLETE`) along with their dependent edges in `public.milestone_dependency` have been completely purged from the database.
+
+#### 6.8.2 Machine Partitioning
+Milestone definitions are strictly partitioned by canonical workflow machine codes in `public.milestone_definition(module_code)`, prohibiting generic, un-prefixed `LAND_SCHEDULE` definitions:
+- **`LAND_SCHEDULE_CBA` (23 milestones)**: Covers the full statutory CBA Act 1957 lifecycle, anchoring the canonical notification sequence (`SECTION_4_NOTIFICATION`, `SECTION_7_NOTIFICATION`, `SECTION_9_NOTIFICATION`, `SECTION_11_NOTIFICATION`, and `MUTATION_COMPLETED`) alongside colliery verification, committee vetting, and gazette publication milestones.
+- **`LAND_SCHEDULE_RFCTLARR` (8 milestones)**: Dedicated to RFCTLARR 2013 statutory proceedings (`RFCTLARR_SIA_NOTIFICATION`, `RFCTLARR_SECTION_11_PRELIMINARY`, `RFT_STATE_LA_APPLIED`, `RFT_COST_DEPOSITED`, `RFCTLARR_SECTION_19_DECLARATION`, `RFT_S19_NOTIFIED`, `RFCTLARR_SECTION_23_AWARD`, `RFT_MUTATION_COMPLETE`).
+- **`LAND_SCHEDULE_DP` (5 milestones)**: Dedicated to consensual private purchase milestones (`DP_DOCKET_ISSUED`, `DP_DEED_EXECUTED`, `SALE_DEED_REGISTRATION`, `DP_COMPENSATION_PAID`, `DP_MUTATION_COMPLETE`).
+
+### 6.9 EDX Exchange Types (M2)
 
 | Exchange | Description | SLA |
 |---|---|---|
@@ -692,6 +780,14 @@ FORMING → THRESHOLD_MET → CONSUMED (permanent)
 
 Nominee becomes a land loser → owner_id linked via `findLandOwnerByPanHash()`.
 
+### 13.6 Database Foreign Key Topology
+
+Contributions in `employment.nominee_pool_contribution` enforce physical foreign keys exclusively to:
+- `pool_id` $\rightarrow$ `employment.nominee_pool(pool_id)`
+- `share_reg_id` $\rightarrow$ `claims.share_register(share_reg_id)`
+
+*(Note: There is no direct physical foreign key constraint to `claims.form_i_claim`. Any claim linkage is via scalar `form_i_claim_id` or resolved via `claims.share_register`. Prisma cannot provide a relation `form_i_claim` on `employment_nominee_pool_contribution`. Canonical read (Option i, 2026-10-01): `include: { share_register: true }` + one batched `form_i_claim.findMany({ where: { id: { in: ids } } })` keyed by `form_i_claim_id ?? share_register.claim_id`; `npx tsc --noEmit` clean.)*
+
 ---
 
 ## 14. Module M10 — Employment Verification
@@ -705,7 +801,7 @@ Verify nominee eligibility and appoint them for one job from the project quota.
 | # | Gate | Source |
 |---|---|---|
 | 1 | Pool ≥ 2.00 acres, status = THRESHOLD_MET | nominee_pool |
-| 2 | All contributions ACTIVE | pool_contribution |
+| 2 | All contributions ACTIVE | nominee_pool_contribution |
 | 3 | Application state = WEBSITE_PUBLICATION | application |
 | 4 | 21-day window cleared | publication_data |
 | 5 | Female counselling (if gender = 'F') | female_counselling_data |
@@ -773,6 +869,28 @@ exhaustForMonetary(shareRegId, payrollLineId, panHash, actor)
 consumeForEmployment(projCd, appId, poolId, acres, jobs, actor)
 checkPoolThreshold(poolId) → {pooledAcres, thresholdMet}
 ```
+
+### 15.4 Canonical Milestone Specifications & Cross-Module Progression Engine
+
+Milestones provide cross-module synchronization points connecting proposal notifications, claims intake, compensation awards, and possession handover.
+
+#### 15.4.1 Official Canonical Milestone Code Family
+All milestone triggers, timeline renders, and event publications strictly adhere to the canonical milestone code family:
+- `SECTION_4_NOTIFICATION`: Central Government preliminary notification under CBA Act Section 4(1).
+- `SECTION_7_NOTIFICATION`: Central Government notification under CBA Act Section 7(1) declaring intention to prospect.
+- `SECTION_9_NOTIFICATION`: Central Government declaration of substantial acquisition under CBA Act Section 9(1).
+- `SECTION_11_NOTIFICATION`: Central Government statutory vesting declaration under CBA Act Section 11(1).
+- `MUTATION_COMPLETED`: Final record of rights mutation in favor of Eastern Coalfields Limited (ECL).
+
+All legacy synonym variants (`CBA_SECTION_4_NOTIFICATION`, `CBA_SECTION_7_NOTIFICATION`, `CBA_SECTION_9_NOTIFICATION`, `CBA_SECTION_11_DECLARATION`, `MUTATION_COMPLETE`) are permanently purged from database tables and application logic (BR-26).
+
+#### 15.4.2 Canonical Machine Partitioning
+Milestone definitions are strictly partitioned by canonical machine codes in `public.milestone_definition(module_code)`:
+- `LAND_SCHEDULE_CBA` (23 milestones)
+- `LAND_SCHEDULE_RFCTLARR` (8 milestones)
+- `LAND_SCHEDULE_DP` (5 milestones)
+
+Generic un-prefixed `LAND_SCHEDULE` milestone definitions are strictly prohibited.
 
 ---
 
@@ -869,7 +987,7 @@ All external actors interact via paper. The system compiles dossiers, tracks SLA
 
 | Requirement | Target |
 |---|---|
-| Database | 139+ tables across 13 schemas |
+| Database | 133 base tables and 8 views across 13 schemas (95 foreign keys) |
 | Master data volume | 10,000+ mouzas |
 | Peak transactions | 5000/hour |
 | Background jobs | BullMQ Redis-backed |
@@ -890,7 +1008,9 @@ All external actors interact via paper. The system compiles dossiers, tracks SLA
 
 ## 18. Database Design Standards
 
-### 18.1 Naming Convention
+### 18.1 Naming Convention & Foreign Key Identity (BR-19, DEC-6)
+
+Every table and column in the catalog adheres strictly to `docs/database-naming-convention.md`:
 
 | Domain | PK Pattern | FK Pattern |
 |---|---|---|
@@ -900,54 +1020,99 @@ All external actors interact via paper. The system compiles dossiers, tracks SLA
 | Configuration | `<entity>_code` | `<entity>_code` |
 | Identity hashes | `<entity>_hash` | N/A (never FK) |
 | Temporal chains | `<entity>_id` | `superseded_by` |
-| Audit actors | `<entity>_id` | `<entity>_by` |
+| Audit actors | `<entity>_id` | `<entity>_by` (or `entry_by`/`updt_by`) |
 
-### 18.2 Constraints
+#### Foreign Key Column Name Identity Invariant (BR-19)
+Every foreign key column in PostgreSQL identically matches the column name of the target primary key:
+$$\text{Column Name}(\text{FK}) \equiv \text{Column Name}(\text{Target PK})$$
+Generic bare `id` primary keys are strictly prohibited. Approved exceptions are limited to self-referential hierarchies (`parent_id`, `superseded_by`) and actor tracking (`entry_by`, `updt_by`, `completed_by`). Verified at 95 foreign keys (93 compliant, 2 approved exceptions, 0 violations).
+
+### 18.2 Column Specifications & Lifecycle Columns
+- **Proposal Lifecycle State (`overall_status`)**: Formally defined as `VARCHAR(50)` on `acquisition.acq_proposal` to accommodate long canonical FSM state identifiers (e.g. `CrossCollieryVerification`, `StateLaApplicationPending`, `DirectorConsentPending`). Runtime truncation at standard string widths is prevented at the schema level.
+- **Workflow State Code Linking**: `public.process_step_group.workflow_state_code` (`VARCHAR(80)`) enforces mandatory mapping of operational step groups to canonical macro states in `public.workflow_states`.
+- **Workflow Transition Authority**: `public.workflow_transitions.required_permission` (`VARCHAR(100)`) mandates explicit statutory permissions for every FSM transition edge (zero NULLs permitted).
+
+### 18.3 Dynamic Process Platform & Condition Evaluation (BR-26)
+Following the permanent dropping of `master.checklist` (226 rows), process rules and checklist requirements are governed by dynamic catalog definitions:
+- **Standard AST Condition Grammar**: All `show_if` rules in `master.checklist_requirement_rule` and `public.process_step_definition` must conform to standard AST grammar evaluated by `ConditionEvaluator` (`src/core/rules/ConditionEvaluator.ts`):
+  - Leaf Condition: `{"field": "<fact_key>", "op": "eq"|"neq"|"gt"|"gte"|"lt"|"lte"|"in"|"notin", "value": <literal>}`
+  - Logical Compositions: `{"and": [ ... ]}` and `{"or": [ ... ]}`
+  - Non-standard JSON constructs (e.g. JsonLogic `{ "==": ... }`, arbitrary key-value pairs without operators) are strictly prohibited.
+- **Process Context Registration (`context_fields`)**: Every process definition in `public.process_definition` must declare all fact keys evaluated in its rules within `config_json.context_fields` (e.g. `acq_mode_id`, `workflow_code`, `has_forest_land`, `has_tribal_land` for `LAND_SCHEDULE`). Fact resolvers ensure runtime hydration of declared context keys.
+- **Document Template Signatures**: In `public.document_template_signature`, the column `workflow_state` strictly references canonical `workflow_states.state_code` (e.g. `Drafting`, `UnitSubmitted`, `CrossCollieryVerification`, `AreaVetting`), prohibiting obsolete process step group codes.
+
+### 18.4 Constraints & Data Integrity
 
 | Constraint | Purpose |
 |---|---|
 | CHECK(status IN...) | Lifecycle enforcement |
-| UNIQUE(share_reg_id) | Anti-double-award |
-| UNIQUE(paf_asset_id) | Anti-double-R&R |
-| UNIQUE(idempotency_key) | Anti-double-pay |
-| CHECK(threshold_met = pooled >= 2.0) | Pool integrity |
-| FK from share_reg_id | Referential integrity |
+| UNIQUE(share_reg_id) | Anti-double-award (BR-3) |
+| UNIQUE(paf_asset_id) | Anti-double-R&R (BR-3) |
+| UNIQUE(idempotency_key) | Anti-double-pay on Form-D ledger (BR-3) |
+| CHECK(threshold_met = pooled >= 2.0) | Nominee pool integrity (BR-10) |
+| FK from share_reg_id | Referential integrity between modules |
 
-### 18.3 Audit
+### 18.5 Audit & Immutable Ledgers
 
 | Standard | Rule |
 |---|---|
 | `entry_by` | User ID only |
-| `entry_ts` | Epoch BigInt |
-| Form-D ledger | Append-only (DB REVOKE) |
-| Possession records | Append-only after SIGNED_LOCKED |
-| Supersession | New records with superseded_by chain |
+| `entry_ts` | Epoch BigInt / UTC Timestamp |
+| Form-D ledger | Append-only (DB `REVOKE UPDATE, DELETE ON disbursement.form_d_ledger`) (BR-6) |
+| Possession records | Append-only after `SIGNED_LOCKED` (BR-16) |
+| Supersession | New records with `superseded_by` chain |
 
 ---
 
-## 19. Security Requirements
+## 19. Security Requirements & RBAC Architecture
 
-### 19.1 RBAC
+### 19.1 Enterprise Role-Based Access Control (RBAC)
 
-14 enterprise roles across 4 tiers (Unit/Area/HQ/System) + 3 citizen roles.
+The enterprise security architecture defines **20 canonical statutory roles** structured across four administrative tiers (Unit, Area, HQ, Board/Apex) and external citizens (configured in `prisma/seed/role.seed.ts`, as detailed in §3.1).
 
-### 19.2 PII Protection
+#### 19.1.1 Zero Inline Comparison Invariant
+The platform strictly prohibits any ad-hoc or inline string comparisons for authorization checks (e.g. `user.role === 'Admin'`, `user.roles.includes('...')`, or regex substring matching). Substring-based role matching is an eradicated vulnerability class.
+All authorization across UI components, Server Actions, API routes, and application use cases must exclusively invoke canonical guards:
+- **`hasRole(user, roleName)`**: Exact Title Case comparison (normalized for whitespace and case).
+- **`hasAnyRole(user, roleNames)`**: Checks if the user holds at least one of the specified roles.
+- **`hasPermission(user, permKey)`**: Checks specific granular permission key; automatically returns `true` for elevated subjects via `isPrivileged()`.
+- **`hasAnyPermission(user, permKeys)`**: Checks if the user holds any of the specified permissions (with `isPrivileged()` override).
+- **`isPrivileged(user)`**: Evaluates elevated administrator status; evaluates strictly to `true` iff the user holds the `'*'` wildcard permission. Role names alone NEVER grant privilege (Invariant A2, BR-15).
+- **`authorizeApi(permissionKey)`**: Standard API / Server Action middleware guard validating active session, verifying user status, and asserting the target permission.
 
-| Data Type | Protection |
-|---|---|
-| PAN | HMAC-SHA256 hash + last4 |
-| Bank details | AES-256-GCM encrypted |
-| Aadhaar | HMAC-SHA256 hash + last4 |
-| Mobile | HMAC-SHA256 hash + last4 |
+#### 19.1.2 Title Case Role Invariant (A8 Tripwire)
+In compliance with the A8 tripwire rule, all role references in application code, guards, and configuration tables must identically match canonical **Title Case** `public.role.name`:
+- Mandatory Examples: `'Land Clerk'`, `'Area General Manager'`, `'Area Land Officer'`, `'Surveyor'`, `'Colliery Manager'`, `'Project Agent'`, `'GM LRE'`, `'Director'`, `'Super Administrator'`.
+- All legacy lowercase snake_case variants in `public.process_step_definition.required_role` (e.g. `'land_clerk'`, `'area_gm'`, `'area_land_officer'`, `'surveyor'`) have been permanently rewritten to Title Case in Migration M59 (BR-26). Automated CI tests assert that zero lowercase role keys exist in the catalog.
 
-### 19.3 Data Integrity
+#### 19.1.3 Wildcard Privilege Separation (Invariant A2)
+The `'*'` wildcard permission is strictly reserved for the `Super Administrator` system role. Executive authority roles (including `Director` and `GM LRE`) possess broad statutory permissions across domain modules but are strictly excluded from `'*'` and `'role.manage'`, ensuring clean separation between executive operational governance and RBAC security administration (BR-15).
+
+### 19.2 Clean Architecture Repository Encapsulation (DEC-2)
+
+In strict accordance with DEC-2 and Domain-Driven Design layering:
+- **Direct SQL / Prisma Queries Strictly Forbidden**: Next.js route handlers (`src/app/api/`), server actions, and UI components are strictly prohibited from issuing raw SQL queries or invoking Prisma client queries directly.
+- **Repository Encapsulation**: All database interactions, raw queries, and transaction management must be encapsulated within dedicated domain repository implementations (`src/infrastructure/repositories/`).
+- **Dependency Inversion**: Application use cases depend solely on abstract domain repository interfaces (`src/domain/` or `src/modules/*/interfaces/`), resolved via dependency injection (`Container.ts`).
+- **Cryptographic & Realm Separation (DEC-3)**: Public citizen portal routes (`/portal/`, `/api/citizen/`) operate in an isolated realm (`citizen.account`, `citizen.session`, `coalrr_citizen_session`) completely decoupled from enterprise internal staff sessions (`public.user`, `coalrr_session`).
+
+### 19.3 PII Protection (DPDP Act 2023)
+
+| Data Type | Protection | Enforcement Layer |
+|---|---|---|
+| PAN | HMAC-SHA256 deterministic hash (`pan_hash`) + masked last4 | `IdentityCryptoService`, Zod schemas (BR-14) |
+| Bank Details | AES-256-GCM authenticated encryption (`bank_details_enc`) | Decrypt audit-logged, key in secure vault |
+| Aadhaar | HMAC-SHA256 deterministic hash (`aadhaar_hash`) + masked last4 | `IdentityCryptoService` |
+| Mobile Phone | HMAC-SHA256 hash + masked display | Citizen auth layer |
+
+### 19.4 Data Integrity & Cryptographic Audit
 
 | Invariant | Enforcement |
 |---|---|
-| FK naming | FK column = referenced PK column |
-| Hash chain | SHA-256 chain on Form-D |
-| Row hash | SHA-256 per entry |
-| Idempotency | UNIQUE constraint on key |
+| FK Naming Identity | Column Name(FK) ≡ Column Name(Target PK) across all 95 foreign keys (BR-19, DEC-6) |
+| Cryptographic Hash Chain | SHA-256 running hash chain on `disbursement.form_d_ledger` (`row_hash = sha256(prev_hash + ...)`) (BR-6) |
+| Row Hash Verification | Immutable ledger trigger `trg_ledger_hash` computing cryptographic proof |
+| Idempotency Key | `UNIQUE(idempotency_key)` on Form-D ledger preventing duplicate payments (BR-3) |
 
 ---
 
@@ -1067,25 +1232,31 @@ Right 4 cols: ApprovalPanel + WorkflowTimeline + ModuleKPI
 
 ### Appendix A: Permission Matrix
 
-| Permission | Roles |
-|---|---|
-| payroll.view | Surveyor, Land Cell, AGM, HQ roles |
-| payroll.create | Surveyor, Land Clerk |
-| payroll.sign_antidup | Surveyor, Land Clerk, Manager, Agent |
-| payroll.area_vet | Land Cell, AGM |
-| payroll.hq_vet | GM Planning, GM Finance, GM LRE |
-| payroll.award.publish | AGM, GM LRE |
-| claim.view | Surveyor, Land Cell, AGM, HQ |
-| claim.publish | AGM |
-| paf.record | Surveyor (field) |
-| paf.lock | AGM |
-| possession.dispatch | Land Clerk, Area Land Officer, AGM |
-| possession.sign_manager | Colliery Manager |
-| disbursement.execute | Finance Officer |
-| employment.appoint | HQ Personnel only |
-| edx.dispatch | GM LRE |
-| edx.record | GM LRE |
-| ledger.view | All (read-only) |
+All permissions in the COALRR platform are registered under the canonical `'web'` guard namespace (Single-Guard Invariant A11). Permissions are mapped to canonical Title Case roles:
+
+| Permission | Guard | Assigned Canonical Roles |
+|---|---|---|
+| payroll.view | web | Surveyor, Area Land Cell Member, Area General Manager, HQ Roles |
+| payroll.create | web | Surveyor, Land Clerk |
+| payroll.sign_antidup | web | Surveyor, Land Clerk, Colliery Manager, Project Agent |
+| payroll.area_vet | web | Area Land Officer, Area Land Cell Member, Area General Manager |
+| payroll.hq_vet | web | GM Planning, GM Finance, GM LRE |
+| payroll.award.publish | web | Area General Manager, GM LRE, Director |
+| claim.view | web | Surveyor, Land Clerk, Area Land Officer, Area Land Cell Member, Area General Manager, HQ Roles |
+| claim.certify | web | Surveyor, Land Clerk (also Area Land Officer, GM LRE, Director, Super Administrator) |
+| claim.legal_scrutiny | web | Legal Officer, Area Land Officer (also Land Officer LRE, GM LRE, Director, Super Administrator) |
+| claim.publish | web | Area General Manager, GM LRE |
+| paf.record | web | Surveyor (field) |
+| paf.lock | web | Area General Manager, GM LRE |
+| possession.dispatch | web | Land Clerk, Area Land Officer, Area General Manager |
+| possession.sign_manager | web | Colliery Manager |
+| disbursement.execute | web | Area Finance Manager, GM Finance |
+| employment.appoint | web | HQ Personnel / Director (Apex) |
+| edx.dispatch | web | GM LRE, Land Officer LRE |
+| edx.record | web | GM LRE, Land Officer LRE |
+| ledger.view | web | All enterprise roles (read-only audit) |
+| org.manage | web | Super Administrator, Director Tech (also GM LRE) |
+| user.manage | web | Super Administrator, Director Tech (also GM LRE) |
 
 ### Appendix B: Statutory Rate Configuration
 
@@ -1101,7 +1272,7 @@ Right 4 cols: ApprovalPanel + WorkflowTimeline + ModuleKPI
 
 | Rule | Enforcement |
 |---|---|
-| FK column = PK column | CI check script |
+| FK column = PK column | CI check script (`schema-memory-fresh.test.ts`, BR-19) |
 | MODULE_CODES constants | AGENTS.md |
 | Epoch BigInt timestamps | AGENTS.md |
 | PAN hash + last4 | AGENTS.md |
@@ -1109,10 +1280,21 @@ Right 4 cols: ApprovalPanel + WorkflowTimeline + ModuleKPI
 ### Appendix D: Database Schema Overview
 
 ```
-13 schemas, 139+ tables, 89 FKs, 89% @relation coverage
+13 schemas, 133 base tables, 8 views, 95 foreign keys
 Schemas: acquisition, audit, citizen, claims, disbursement, edx,
-                    employment, master, paf, payroll, possession, public, rnr
+         employment, master, paf, payroll, possession, public, rnr
 ```
+
+#### Remediation & Verification Highlights (Phases 0–3, Migration M59)
+1. **Catalog Counts Verified**: Exactly 133 base tables, 8 views, and 95 foreign keys (93 compliant with FK/PK name identity, 2 approved self-referential exceptions, 0 violations).
+2. **Legacy Table Purge**: Legacy static table `master.checklist` (226 rows) permanently dropped with zero orphan dependencies, superseded by `master.checklist_requirement_rule` and `public.process_step_definition`.
+3. **M59 Consistency Schema Fields**:
+   - `public.process_step_group.workflow_state_code VARCHAR(80)`: Mandatory link anchoring micro step groups to canonical FSM macro states (zero NULLs on active groups).
+   - `public.workflow_transitions.required_permission VARCHAR(100)`: Explicit statutory authority for every FSM transition edge (zero NULLs).
+   - `acquisition.acq_proposal.overall_status VARCHAR(50)`: Expanded width accommodating long descriptive FSM states (`CrossCollieryVerification`, `StateLaApplicationPending`, etc.).
+   - `public.process_definition.config_json.context_fields`: Array of declared fact keys required for rule evaluation (`acq_mode_id`, `workflow_code`, etc.).
+   - Standard AST grammar on `master.checklist_requirement_rule.show_if` (`field`, `op`, `value`).
+   - Milestone definition partitioning: 23 CBA, 8 RFCTLARR, 5 DP milestones in `public.milestone_definition(module_code)` with zero generic `LAND_SCHEDULE` records and 5 synonyms permanently deleted.
 
 ---
 

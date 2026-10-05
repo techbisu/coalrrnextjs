@@ -11,7 +11,7 @@ const appointNomineeUseCase = new AppointNomineeUseCase()
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi(['employment.appoint', 'employment.approve'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const body = await readJson<{

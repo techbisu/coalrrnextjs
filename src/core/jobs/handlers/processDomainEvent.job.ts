@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import { processNotificationEvent } from './processNotificationEvent.job'
 import { invalidateContextualDocumentsHandler } from './invalidateContextualDocuments.job'
 import { onDisbursementCompletedReaction } from './onDisbursementCompleted.reaction'
@@ -44,14 +45,14 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
       `.catch(() => [] as any[])
 
       if (!existingPub || existingPub.length === 0) {
-        const nowMs = BigInt(Date.now())
-        const expiresMs = BigInt(Date.now() + 21 * 24 * 60 * 60 * 1000)
+        const nowTs = nowEpoch()
+        const expiresTs = nowEpoch() + BigInt(21 * 24 * 60 * 60)
         const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
         await db.$executeRaw`
           INSERT INTO claims.notification_publication (
             publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
           ) VALUES (
-            'CLAIM_INTAKE', 'acq_land_schedule', ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowMs}, ${expiresMs}, false, ${gazetteRef}
+            'CLAIM_INTAKE', 'acq_land_schedule', ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef}
           );
         `.catch(() => {})
       }

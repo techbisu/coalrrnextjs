@@ -18,11 +18,8 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    let auth = await authorizeApi('proposal.view')
-    if (auth.error) {
-      auth = await authorizeApi('acquisition.view')
-    }
-    if (auth.error) return auth.error
+    const auth = await authorizeApi(['proposal.view', 'acquisition.view'])
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     
@@ -55,7 +52,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     }
 
     const auth = await authorizeApi('acquisition.edit')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     

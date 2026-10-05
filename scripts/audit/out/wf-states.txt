@@ -1,0 +1,155 @@
+﻿
+=== Workflow: COMPENSATION_PAYROLL (8 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state             Γöé label                 Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'Drafting'        Γöé 'Drafting'            Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'UnitSubmitted'   Γöé 'Unit Submitted'      Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'AreaVetting'     Γöé 'Area Vetting'        Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'HqVetting'       Γöé 'HQ Vetting'          Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'DirectorConsent' Γöé 'Director Consent'    Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'CmdSanction'     Γöé 'CMD Sanction'        Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'AwardPublished'  Γöé 'Award Published'     Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 99    Γöé 'Rejected'        Γöé 'Rejected (Terminal)' Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: DISBURSEMENT (6 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state                  Γöé label                   Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'DRAFT'                Γöé 'Draft'                 Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'CONVERGENCE_VERIFIED' Γöé 'Convergence Verified'  Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'FINANCE_APPROVED'     Γöé 'Finance Approved'      Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'EXECUTED'             Γöé 'Executed'              Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'RECONCILED'           Γöé 'Reconciled (Terminal)' Γöé undefined Γöé true     Γöé
+Γöé 5       Γöé 6     Γöé 'FAILED_EXECUTION'     Γöé 'Failed Execution'      Γöé undefined Γöé false    Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: EMPLOYMENT_APP (9 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state                 Γöé label                  Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'POOLING'             Γöé 'Pooling'              Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'THRESHOLD_MET'       Γöé 'Threshold Met'        Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'FORM_V_SUBMITTED'    Γöé 'Form-V Submitted'     Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'UNIT_VERIFICATION'   Γöé 'Unit Verification'    Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'AREA_VERIFICATION'   Γöé 'Area Verification'    Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'HQ_SCREENING'        Γöé 'HQ Screening'         Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'WEBSITE_PUBLICATION' Γöé 'Website Publication'  Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 8     Γöé 'APPOINTED'           Γöé 'Appointed (Terminal)' Γöé undefined Γöé true     Γöé
+Γöé 8       Γöé 9     Γöé 'REJECTED'            Γöé 'Rejected (Terminal)'  Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: LAND_SCHEDULE_CBA (23 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state                       Γöé label                         Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'Drafting'                  Γöé 'Drafting'                    Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'UnitSubmitted'             Γöé 'Unit Submitted'              Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'CrossCollieryVerification' Γöé 'Cross-Colliery Verification' Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'Reconciled'                Γöé 'Reconciled'                  Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'AreaVetting'               Γöé 'Area Vetting'                Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'HqVetting'                 Γöé 'HQ Vetting'                  Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'DirectorConsentPending'    Γöé 'Director Consent (File Out)' Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 8     Γöé 'CmdSanctionPending'        Γöé 'CMD Sanction (File Out)'     Γöé undefined Γöé false    Γöé
+Γöé 8       Γöé 9     Γöé 'AdministrativeApproval'    Γöé 'Administrative Approval'     Γöé undefined Γöé false    Γöé
+Γöé 9       Γöé 10    Γöé 'BoardEscalation'           Γöé 'Board Escalation'            Γöé undefined Γöé false    Γöé
+Γöé 10      Γöé 11    Γöé 'GazetteS4Pending'          Γöé 'Gazette S-4 Pending'         Γöé undefined Γöé false    Γöé
+Γöé 11      Γöé 12    Γöé 'GazetteS4Published'        Γöé 'Gazette S-4 Published'       Γöé undefined Γöé false    Γöé
+Γöé 12      Γöé 13    Γöé 'Sec7Preparation'           Γöé 'Section 7 Preparation'       Γöé undefined Γöé false    Γöé
+Γöé 13      Γöé 14    Γöé 'GazetteS7Pending'          Γöé 'Gazette S-7 Pending'         Γöé undefined Γöé false    Γöé
+Γöé 14      Γöé 15    Γöé 'GazetteS7Published'        Γöé 'Gazette S-7 Published'       Γöé undefined Γöé false    Γöé
+Γöé 15      Γöé 16    Γöé 'CensusInProgress'          Γöé 'Census In Progress'          Γöé undefined Γöé false    Γöé
+Γöé 16      Γöé 17    Γöé 'GazetteS9Pending'          Γöé 'Gazette S-9 Pending'         Γöé undefined Γöé false    Γöé
+Γöé 17      Γöé 18    Γöé 'GazetteS9Published'        Γöé 'Gazette S-9 Published'       Γöé undefined Γöé false    Γöé
+Γöé 18      Γöé 19    Γöé 'GazetteS11Pending'         Γöé 'Gazette S-11 Pending'        Γöé undefined Γöé false    Γöé
+Γöé 19      Γöé 20    Γöé 'GazetteS11Published'       Γöé 'Gazette S-11 Published'      Γöé undefined Γöé false    Γöé
+Γöé 20      Γöé 21    Γöé 'MutationPending'           Γöé 'Mutation Pending'            Γöé undefined Γöé false    Γöé
+Γöé 21      Γöé 99    Γöé 'Published'                 Γöé 'Published (Terminal)'        Γöé undefined Γöé true     Γöé
+Γöé 22      Γöé 99    Γöé 'Rejected'                  Γöé 'Rejected (Terminal)'         Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: LAND_SCHEDULE_DP (19 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state                       Γöé label                         Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'Drafting'                  Γöé 'Drafting'                    Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'UnitSubmitted'             Γöé 'Unit Submitted'              Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'CrossCollieryVerification' Γöé 'Cross-Colliery Verification' Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'Reconciled'                Γöé 'Reconciled'                  Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'AreaVetting'               Γöé 'Area Vetting'                Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'HqVetting'                 Γöé 'HQ Vetting'                  Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'DirectorConsentPending'    Γöé 'Director Consent (File Out)' Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 8     Γöé 'CmdSanctionPending'        Γöé 'CMD Sanction (File Out)'     Γöé undefined Γöé false    Γöé
+Γöé 8       Γöé 9     Γöé 'AdministrativeApproval'    Γöé 'Administrative Approval'     Γöé undefined Γöé false    Γöé
+Γöé 9       Γöé 10    Γöé 'BoardEscalation'           Γöé 'Board Escalation'            Γöé undefined Γöé false    Γöé
+Γöé 10      Γöé 11    Γöé 'DocketIssued'              Γöé 'Docket Issued'               Γöé undefined Γöé false    Γöé
+Γöé 11      Γöé 12    Γöé 'NegotiationInProgress'     Γöé 'Negotiation In Progress'     Γöé undefined Γöé false    Γöé
+Γöé 12      Γöé 13    Γöé 'RateFinalized'             Γöé 'Rate Finalized'              Γöé undefined Γöé false    Γöé
+Γöé 13      Γöé 14    Γöé 'DeedExecutionPending'      Γöé 'Deed Execution Pending'      Γöé undefined Γöé false    Γöé
+Γöé 14      Γöé 15    Γöé 'DeedExecuted'              Γöé 'Deed Executed (FORK)'        Γöé undefined Γöé false    Γöé
+Γöé 15      Γöé 16    Γöé 'CompensationPending'       Γöé 'Compensation Pending'        Γöé undefined Γöé false    Γöé
+Γöé 16      Γöé 17    Γöé 'MutationPending'           Γöé 'Mutation Pending'            Γöé undefined Γöé false    Γöé
+Γöé 17      Γöé 99    Γöé 'Published'                 Γöé 'Published (Terminal)'        Γöé undefined Γöé true     Γöé
+Γöé 18      Γöé 99    Γöé 'Rejected'                  Γöé 'Rejected (Terminal)'         Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: LAND_SCHEDULE_RFCTLARR (17 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state                       Γöé label                          Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'Drafting'                  Γöé 'Drafting'                     Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'UnitSubmitted'             Γöé 'Unit Submitted'               Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'CrossCollieryVerification' Γöé 'Cross-Colliery Verification'  Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'Reconciled'                Γöé 'Reconciled'                   Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'AreaVetting'               Γöé 'Area Vetting'                 Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'HqVetting'                 Γöé 'HQ Vetting'                   Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'DirectorConsentPending'    Γöé 'Director Consent (File Out)'  Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 8     Γöé 'CmdSanctionPending'        Γöé 'CMD Sanction (File Out)'      Γöé undefined Γöé false    Γöé
+Γöé 8       Γöé 9     Γöé 'AdministrativeApproval'    Γöé 'Administrative Approval'      Γöé undefined Γöé false    Γöé
+Γöé 9       Γöé 10    Γöé 'BoardEscalation'           Γöé 'Board Escalation'             Γöé undefined Γöé false    Γöé
+Γöé 10      Γöé 11    Γöé 'StateLaApplicationPending' Γöé 'State LA Application Pending' Γöé undefined Γöé false    Γöé
+Γöé 11      Γöé 12    Γöé 'CostDepositPending'        Γöé 'Cost Deposit Pending'         Γöé undefined Γöé false    Γöé
+Γöé 12      Γöé 13    Γöé 'Sec19Pending'              Γöé 'Section 19 Pending'           Γöé undefined Γöé false    Γöé
+Γöé 13      Γöé 14    Γöé 'Sec19Published'            Γöé 'Section 19 Published (FORK)'  Γöé undefined Γöé false    Γöé
+Γöé 14      Γöé 15    Γöé 'MutationPending'           Γöé 'Mutation Pending'             Γöé undefined Γöé false    Γöé
+Γöé 15      Γöé 99    Γöé 'Rejected'                  Γöé 'Rejected (Terminal)'          Γöé undefined Γöé true     Γöé
+Γöé 16      Γöé 99    Γöé 'Published'                 Γöé 'Published (Terminal)'         Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: PAF_CENSUS (4 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state              Γöé label                    Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 10    Γöé 'PAF_INTAKE'       Γöé 'Intake (Draft)'         Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 20    Γöé 'PAF_FIELDSURVEY'  Γöé 'Field Survey Submitted' Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 30    Γöé 'PAF_VERIFICATION' Γöé 'Verification'           Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 40    Γöé 'PAF_LOCKED'       Γöé 'Locked'                 Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: POSSESSION (7 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state               Γöé label                   Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'AWAITING_DISPATCH' Γöé 'Awaiting Dispatch'     Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'DISPATCHED'        Γöé 'Field Team Dispatched' Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'CAPTURED'          Γöé 'GPS + Photos Captured' Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'GEOTAG_VERIFIED'   Γöé 'Geotag Verified'       Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'SIGNED_LOCKED'     Γöé 'Signed & Locked'       Γöé undefined Γöé true     Γöé
+Γöé 5       Γöé 6     Γöé 'INCOMPLETE'        Γöé 'Incomplete'            Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'REJECTED'          Γöé 'Rejected'              Γöé undefined Γöé false    Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+=== Workflow: RNR_PAYROLL (8 states) ===
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé order Γöé state              Γöé label                 Γöé initial   Γöé terminal Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 1     Γöé 'Drafting'         Γöé 'Drafting'            Γöé undefined Γöé false    Γöé
+Γöé 1       Γöé 2     Γöé 'UnitSubmitted'    Γöé 'Unit Submitted'      Γöé undefined Γöé false    Γöé
+Γöé 2       Γöé 3     Γöé 'AreaVetting'      Γöé 'Area Vetting'        Γöé undefined Γöé false    Γöé
+Γöé 3       Γöé 4     Γöé 'HqVetting'        Γöé 'HQ Vetting'          Γöé undefined Γöé false    Γöé
+Γöé 4       Γöé 5     Γöé 'DirectorConsent'  Γöé 'Director Consent'    Γöé undefined Γöé false    Γöé
+Γöé 5       Γöé 6     Γöé 'CmdSanction'      Γöé 'CMD Sanction'        Γöé undefined Γöé false    Γöé
+Γöé 6       Γöé 7     Γöé 'RnRAwardApproved' Γöé 'R&R Award Approved'  Γöé undefined Γöé false    Γöé
+Γöé 7       Γöé 99    Γöé 'Rejected'         Γöé 'Rejected (Terminal)' Γöé undefined Γöé true     Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ

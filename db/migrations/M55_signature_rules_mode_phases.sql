@@ -50,7 +50,7 @@ UPDATE public.document_template_signature
 SET workflow_state = 'CBA_PREPARATION', updt_ts = now()
 WHERE template_code = 'FORM_VII'
   AND sig_permission IN ('form_vii.sign.purchasing_land_clerk', 'form_vii.sign.purchasing_survey_officer')
-  AND workflow_state IN ('UnitSubmitted', 'UNIT_VERIFICATION', 'UnitVerification');
+  AND workflow_state IN ('Drafting', 'UnitSubmitted', 'UNIT_VERIFICATION', 'UnitVerification');
 
 -- FORM_VII purchasing stage-2 roles (manager / agent / area_land_officer / area_gm)
 UPDATE public.document_template_signature
@@ -73,7 +73,7 @@ WHERE template_code = 'FORM_VII'
 UPDATE public.document_template_signature
 SET workflow_state = 'CBA_PREPARATION', updt_ts = now()
 WHERE template_code = 'FORM_XVI'
-  AND workflow_state IN ('UnitSubmitted', 'UNIT_VERIFICATION', 'UnitVerification');
+  AND workflow_state IN ('Drafting', 'UnitSubmitted', 'UNIT_VERIFICATION', 'UnitVerification');
 
 -- FORM_XXII — area review / clearance stage
 UPDATE public.document_template_signature
@@ -173,23 +173,45 @@ INSERT INTO public.document_template_signature
   (template_code, sig_permission, workflow_state, placeholders, is_required, display_order, entry_ts, updt_ts, entry_by)
 SELECT src.template_code, src.sig_permission, src.workflow_state, src.placeholders, true, src.display_order, now(), now(), 'm55-seed'
 FROM (VALUES
-  -- FORM_XVI manager/agent for DP & RFCTLARR (surveyor rows already exist)
+  -- FORM_VII Stage 1 DP & RFCTLARR (clerk & surveyor)
+  ('FORM_VII', 'form_vii.sign.purchasing_land_clerk', 'DP_PREPARATION',
+     '{"placeholder_key":"PurchasingLandClerkSignature","label":"Land Clerk/Amin/Rev.Inspector (Purchasing Mine)"}'::jsonb, 1),
+  ('FORM_VII', 'form_vii.sign.purchasing_survey_officer', 'DP_PREPARATION',
+     '{"placeholder_key":"PurchasingSurveyOfficerSignature","label":"Surveyor/Survey Officer (Purchasing Mine)"}'::jsonb, 2),
+  ('FORM_VII', 'form_vii.sign.purchasing_land_clerk', 'RFCTLARR_PREPARATION',
+     '{"placeholder_key":"PurchasingLandClerkSignature","label":"Land Clerk/Amin/Rev.Inspector (Purchasing Mine)"}'::jsonb, 1),
+  ('FORM_VII', 'form_vii.sign.purchasing_survey_officer', 'RFCTLARR_PREPARATION',
+     '{"placeholder_key":"PurchasingSurveyOfficerSignature","label":"Surveyor/Survey Officer (Purchasing Mine)"}'::jsonb, 2),
+
+  -- FORM_XVI surveyor, manager, agent for DP & RFCTLARR
+  ('FORM_XVI', 'form_xvi.sign.surveyor', 'DP_PREPARATION',
+     '{"placeholder_key":"SurveyorSignature","label":"Surveyor"}'::jsonb, 1),
   ('FORM_XVI', 'form_xvi.sign.manager', 'DP_PREPARATION',
      '{"placeholder_key":"ManagerSignature","label":"Manager"}'::jsonb, 2),
   ('FORM_XVI', 'form_xvi.sign.agent', 'DP_PREPARATION',
      '{"placeholder_key":"ProjectOfficerSignature","label":"Agent / Project Officer"}'::jsonb, 3),
+
+  ('FORM_XVI', 'form_xvi.sign.surveyor', 'RFCTLARR_PREPARATION',
+     '{"placeholder_key":"SurveyorSignature","label":"Surveyor"}'::jsonb, 1),
   ('FORM_XVI', 'form_xvi.sign.manager', 'RFCTLARR_PREPARATION',
      '{"placeholder_key":"ManagerSignature","label":"Manager"}'::jsonb, 2),
   ('FORM_XVI', 'form_xvi.sign.agent', 'RFCTLARR_PREPARATION',
      '{"placeholder_key":"ProjectOfficerSignature","label":"Agent / Project Officer"}'::jsonb, 3),
-  -- FORM_VII purchasing_survey_officer missing DP row (clerk row exists)
-  ('FORM_VII', 'form_vii.sign.purchasing_survey_officer', 'DP_PREPARATION',
-     '{"placeholder_key":"PurchasingSurveyOfficerSignature","label":"Surveyor/Survey Officer (Purchasing Mine)"}'::jsonb, 2),
-  -- FORM_XXII area_land_officer missing DP & RFCTLARR rows
+
+  -- FORM_XXII area_land_cell_member, area_land_officer, area_gm for DP & RFCTLARR
+  ('FORM_XXII', 'form_xxii.sign.area_land_cell_member', 'DP_AREA_REVIEW',
+     '{"placeholder_key":"AreaLandCellMemberSignature","label":"Area Land Cell Member"}'::jsonb, 1),
   ('FORM_XXII', 'form_xxii.sign.area_land_officer', 'DP_AREA_REVIEW',
      '{"placeholder_key":"AreaLandOfficerSignature","label":"Area Land Dealing Officer"}'::jsonb, 2),
+  ('FORM_XXII', 'form_xxii.sign.area_gm', 'DP_AREA_REVIEW',
+     '{"placeholder_key":"AreaGeneralManagerSignature","label":"Area General Manager"}'::jsonb, 3),
+
+  ('FORM_XXII', 'form_xxii.sign.area_land_cell_member', 'RFCTLARR_AREA_REVIEW',
+     '{"placeholder_key":"AreaLandCellMemberSignature","label":"Area Land Cell Member"}'::jsonb, 1),
   ('FORM_XXII', 'form_xxii.sign.area_land_officer', 'RFCTLARR_AREA_REVIEW',
-     '{"placeholder_key":"AreaLandOfficerSignature","label":"Area Land Dealing Officer"}'::jsonb, 2)
+     '{"placeholder_key":"AreaLandOfficerSignature","label":"Area Land Dealing Officer"}'::jsonb, 2),
+  ('FORM_XXII', 'form_xxii.sign.area_gm', 'RFCTLARR_AREA_REVIEW',
+     '{"placeholder_key":"AreaGeneralManagerSignature","label":"Area General Manager"}'::jsonb, 3)
 ) AS src(template_code, sig_permission, workflow_state, placeholders, display_order)
 WHERE NOT EXISTS (
   SELECT 1 FROM public.document_template_signature d

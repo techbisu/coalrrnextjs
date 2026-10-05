@@ -27,7 +27,7 @@ import { runWithRequestContext } from '@/core/context/RequestContext'
  *   export async function POST(req: NextRequest) {
  *     return withRequestContext(req, async () => {
  *       const auth = await authorizeApi('project.create')
- *       if (auth.error) return auth.error
+ *       if (!auth.success) return auth.response
  *       // ... all db calls here carry userId / IP / UA automatically
  *     })
  *   }

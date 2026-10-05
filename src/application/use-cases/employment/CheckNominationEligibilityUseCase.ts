@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
 import { db } from '@/lib/db';
+import { employmentConfig } from '@/core/config/employment.config';
 
 export interface EligibilityRequest {
   pool_id?: string;
@@ -32,7 +33,9 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
       const application = await db.application.findFirst({
         where: {
           nominee_pan_hash: nomineePan,
-          state: { in: ['APPROVED', 'COMPLETED', 'APPOINTED'] }
+          // Canonical employment machine terminal state only (employmentConfig.appStates).
+          // APPROVED/COMPLETED never occur in this machine — dead-vocabulary check aligned.
+          state: { in: [employmentConfig.appStates.APPOINTED] }
         }
       });
       if (application) {
@@ -67,12 +70,11 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
     }
 
     if (request.claim_id) {
-      // form_i_claim_plot is @@ignore in schema.prisma (raw-SQL-only during PR-5 cut-over), so no typed delegate exists.
-      // The `?.` keeps this a graceful no-op until the model is un-ignored and typed.
-      // eslint-disable-next-line no-restricted-syntax -- raw-SQL-only model (see M51/audit report)
-      const monetaryPlot = await (db as any).form_i_claim_plot?.findFirst({
+      // Field 15 (opted_monetary_in_lieu) lives only on claims.form_i_claim_plot pre-payment;
+      // this is the BR-2 XOR pre-check. Typed delegate — model is present in schema.prisma.
+      const monetaryPlot = await db.form_i_claim_plot.findFirst({
         where: { form_i_claim_id: request.claim_id, opted_monetary_in_lieu: true }
-      }) ?? null;
+      });
 
       if (monetaryPlot) {
         return Result.ok({ eligible: false, reason: 'nomination.monetary_in_lieu_opted' });

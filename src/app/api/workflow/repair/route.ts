@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { WorkflowRepairSchema } from '@/shared/schemas/step-tracking.schema';
+import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService';
+
+/**
+ * POST /api/workflow/repair — Explicit repair endpoint for workflow state healing.
+ * Decoupled from read-only snapshot queries to eliminate race conditions and poll-induced writes.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const authUser = await getCurrentUser();
+    if (!authUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const parseResult = WorkflowRepairSchema.safeParse(body);
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: 'Invalid repair request', details: parseResult.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const { moduleCode, entityType, entityId } = parseResult.data;
+    const userId = authUser.id && !isNaN(Number(authUser.id)) ? Number(authUser.id) : undefined;
+
+    const result = await workflowRepairService.repairWorkflow({
+      moduleCode,
+      entityType,
+      entityId,
+      userId,
+      role: authUser.roles?.[0],
+    });
+
+    if (result.isFailure) {
+      return NextResponse.json({ error: String(result.error) }, { status: 400 });
+    }
+
+    return NextResponse.json({ ok: true, ...result.value });
+  } catch (error: any) {
+    console.error('[WorkflowRepairAPI] Error executing repair:', error);
+    return NextResponse.json(
+      { error: error?.message || 'Failed to execute workflow repair' },
+      { status: 500 }
+    );
+  }
+}

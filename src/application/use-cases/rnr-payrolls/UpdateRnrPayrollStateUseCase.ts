@@ -2,26 +2,7 @@
 import { Result, Ok, Fail } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { UpdateRnrPayrollStateSchema } from '@/shared/schemas/rnr-payroll.schema';
-
-const VALID_TRANSITIONS: Record<string, string[]> = {
-  // M37 workflow states
-  Drafting: ['UnitSubmitted', 'Submitted', 'Cancelled'],
-  UnitSubmitted: ['AreaVetting', 'UnderReview', 'Returned', 'Cancelled'],
-  AreaVetting: ['HqVetting', 'Returned', 'Cancelled'],
-  HqVetting: ['DirectorConsent', 'Returned', 'Cancelled'],
-  DirectorConsent: ['CmdSanction', 'Returned', 'Cancelled'],
-  CmdSanction: ['RnRAwardApproved', 'Approved', 'Returned', 'Cancelled'],
-  RnRAwardApproved: ['Published', 'Returned'],
-
-  // Backward compatibility states
-  Submitted: ['UnderReview', 'AreaVetting', 'Returned', 'Cancelled'],
-  UnderReview: ['Approved', 'HqVetting', 'Rejected', 'Returned', 'Cancelled'],
-  Approved: ['Published', 'RnRAwardApproved', 'Returned'],
-  Returned: ['UnitSubmitted', 'Submitted', 'Drafting', 'Cancelled'],
-  Rejected: [],
-  Cancelled: [],
-  Published: [],
-};
+import { rnrConfig, RnrPayrollState } from '@/core/config/rnr.config';
 
 export interface UpdateRnrPayrollStateDto {
   id: string;
@@ -50,7 +31,8 @@ export class UpdateRnrPayrollStateUseCase implements IUseCase<UpdateRnrPayrollSt
     const input = parsed.data;
 
     if (input.state && input.state !== existing.state) {
-      const allowed = VALID_TRANSITIONS[existing.state] ?? [];
+      const allowed: readonly string[] =
+        rnrConfig.transitions[existing.state as RnrPayrollState] ?? [];
       if (!allowed.includes(input.state)) {
         return Fail(`Cannot transition from ${existing.state} to ${input.state}`);
       }

@@ -7,8 +7,8 @@ import { Button } from '@/shared/components/ui/button'
 import { getTranslations } from 'next-intl/server'
 
 export default async function MasterDataLandingPage() {
-  const auth = await authorizeApi('project.view')
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin')
 

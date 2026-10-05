@@ -8,7 +8,7 @@ import { processMonthlyAnnuitiesUseCase, Container } from '@/infrastructure/di/C
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('disbursement.annuity.manage')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson<{
       proposal_id?: string

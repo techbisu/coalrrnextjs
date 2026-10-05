@@ -7,7 +7,7 @@ import { CheckEligibilitySchema } from '@/shared/schemas/nominee-pool.schema'
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi(['pool.view', 'pool.create', 'citizen.formA.submit'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson(req)
     const parsed = CheckEligibilitySchema.safeParse(body)

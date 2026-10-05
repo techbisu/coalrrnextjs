@@ -9,9 +9,9 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('acquisition.view')
-  if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   const { id } = await params
 
@@ -36,9 +36,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('acquisition.view')
-  if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   const { id } = await params
 

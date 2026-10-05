@@ -1,7 +1,20 @@
 import { authService } from '@/infrastructure/di/Container'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { unauthorized, forbidden } from '@/app/api/_lib'
 import { isPrivileged } from '@/core/authorization/privilege'
+import type { NextResponse } from 'next/server'
+
+export type AuthorizeApiSuccess = {
+  success: true
+  user: AuthUser
+}
+
+export type AuthorizeApiFailure = {
+  success: false
+  response: NextResponse
+}
+
+export type AuthorizeApiResult = AuthorizeApiSuccess | AuthorizeApiFailure
 
 /**
  * Route protection middleware for API route handlers and Server Actions.
@@ -23,47 +36,51 @@ export async function authorize(permission: string, providedUserId?: string) {
  * API-friendly version that returns a Next.js Response if unauthorized,
  * or returns the user if authorized.
  */
-export async function authorizeApi(permission: string | string[]) {
+export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
-    console.log(`[authorizeApi] Failed: No user found`);
-    return { error: unauthorized() }
+    const res = unauthorized()
+    return { success: false, response: res }
   }
 
   const perms = Array.isArray(permission) ? permission : [permission]
   const hasAccess = await authService.canAny(user.id, perms)
-  console.log(`[authorizeApi] User: ${user.email}, Checking Permissions: ${perms.join(', ')}, HasAccess: ${hasAccess}`);
+
   if (!hasAccess) {
-    console.log(`[authorizeApi] Permissions array:`, user.permissions);
-    console.log(`[authorizeApi] Roles array:`, user.roles);
-    return { error: forbidden() }
+    if (process.env.DEBUG_AUTH === 'true') {
+      console.debug(`[authorizeApi] Access denied: userId=${user.id}, required=${perms.join(',')}`)
+    }
+    const res = forbidden()
+    return { success: false, response: res }
   }
 
-  return { user }
+  return { success: true, user }
 }
 
 /**
  * Module-aware API authorization that dynamically resolves required permissions
  * from module code and action (e.g. 'view', 'edit', 'sign', 'transition').
  */
-export async function authorizeModuleApi(moduleCode: string, action: string = 'view') {
+export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
-    return { error: unauthorized() }
+    const res = unauthorized()
+    return { success: false, response: res }
   }
 
   // Privilege override = holding the wildcard permission (exact — never a
   // role-name heuristic; see docs/authorization.md).
   if (isPrivileged(user)) {
-    return { user }
+    return { success: true, user }
   }
 
   const { PermissionResolver } = await import('@/core/authorization/services/PermissionResolver')
   const hasAccess = PermissionResolver.hasPermission(user, moduleCode, action)
 
   if (!hasAccess) {
-    return { error: forbidden() }
+    const res = forbidden()
+    return { success: false, response: res }
   }
 
-  return { user }
+  return { success: true, user }
 }

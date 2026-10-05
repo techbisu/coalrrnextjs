@@ -13,7 +13,7 @@ export async function POST(
 ) {
   return withRequestContext(request, async () => {
     const auth = await authorizeApi('proposal.addplot');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
     const userId = auth.user?.id || auth.user?.email || auth.user?.name || 'system';
 
   try {

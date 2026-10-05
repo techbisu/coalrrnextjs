@@ -2,11 +2,15 @@
 import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
+    const auth = await authorizeApi('claim.certify');
+    if (!auth.success) return auth.response;
+
     const { id } = await ctx.params
     const body = await readJson<any>(req)
 

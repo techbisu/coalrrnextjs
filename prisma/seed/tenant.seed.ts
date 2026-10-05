@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedTenant(db: PrismaClient) {
@@ -17,8 +18,8 @@ export async function seedTenant(db: PrismaClient) {
     await db.tenant.create({
       data: {
         ...defaultTenant,
-        entryTs: BigInt(Date.now()),
-        updtTs: BigInt(Date.now()),
+        entryTs: nowEpoch(),
+        updtTs: nowEpoch(),
       }
     })
   }

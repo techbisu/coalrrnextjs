@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '@/core/result/Result';
 import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
 import { LockPossessionSchema, LockPossessionInput } from '@/shared/schemas/possession.schema';
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 
 export class LockPossessionUseCase implements IUseCase<LockPossessionInput, PossessionRecordEntity> {
   constructor(private repo: IPossessionRepository) {}
@@ -41,8 +42,8 @@ export class LockPossessionUseCase implements IUseCase<LockPossessionInput, Poss
 
       // 3. Mode-aware signature checks
       const acqMode = await this.repo.findProposalAcqMode(record.proposal_id);
-      const isCbaOrRfctlarr = acqMode === 1 || acqMode === 2;
-      const isDirectPurchase = acqMode === 6;
+      const isCbaOrRfctlarr = acqMode === ACQ_MODE_ID.CBA || acqMode === ACQ_MODE_ID.RFCTLARR;
+      const isDirectPurchase = acqMode === ACQ_MODE_ID.DIRECT_PURCHASE;
 
       if (isCbaOrRfctlarr) {
         if (!input.collector_signed || !input.collector_signed_name || !input.collector_proof_file_id) {

@@ -23,14 +23,18 @@ flowchart TD
 ```
 
 - **Core Engine (`src/lib/engines/docx`)**: Pure, stateless `.docx` generation logic with `nullGetter()` protection.
-- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `SaveDocumentDocumentUseCase`).
-- **API Layer (`src/app/api/document-engine`)**: Secure REST API endpoints orchestrating Use Cases (`/workspace`, `/generate`, `/sign`, `/save-form`, `/review`).
-- **Shared UI (`src/shared/components/coalrr/DocumentWorkspaceModal.tsx`)**: Reusable platform UI workspace with dynamic forms, document review history card, auto-collapsible panels, sequential signature workflows, and dual format downloads.
-- **File Management & HTML Preview (`FilePreview.tsx`)**: Renders `.docx` documents instantly in-browser using `mammoth.convertToHtml()`.
-- **Database Persistence & Primary Key Safety (`document_instance`)**:
-  - The persistence model in PostgreSQL/Prisma uses `document_instance_id` (`UUID`, `@id @default(uuid())`) as its primary key.
-  - To prevent ORM invocation errors (`Invalid db.document_instance.create() invocation: Unknown argument id`), `PrismaAuditExtension.ts` intercepts insertions, auto-assigns `document_instance_id = args.data.id || args.data.document_instance_id || crypto.randomUUID()`, and strips any stray `args.data.id` properties.
-  - Guarded by unit test `tests/unit/core/audit/document-instance-audit.test.ts`.
+- **Conversion & Watermark Pipeline (`src/lib/engines/pdf`)**:
+  - `LibreOfficeConversionAdapter`: Headless `soffice` conversion with dedicated temporary user profile isolation (`-env:UserInstallation=...`), fail-loud binary detection, and concurrency limited to max 2 concurrent jobs.
+  - `WatermarkQrBakingService`: Stamps statutory watermark (`DRAFT` vs `APPROVED` / `SIGNED`) and verification QR code into PDF buffer at generation time before storing.
+- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `SaveDocumentFormUseCase`).
+- **Domain Services (`src/modules/document-engine/domain/services`)**:
+  - `DocumentFingerprintService`: Computes deterministic SHA-256 content fingerprint over template code, template version hash, form data, signatures, reviews, status, and resolver payload hash.
+  - Statutory Signature Integrity Gate: Content edits post-signing automatically invalidate prior signatures, reset status to `DRAFT`, and invalidate review approvals.
+- **API Layer (`src/app/api/document-engine`)**: Secure REST API endpoints orchestrating Use Cases (`/workspace`, `/generate`, `/sign`, `/save-form`, `/review`, `/instances/[instanceId]/preview`).
+- **Shared UI & Client Viewer (`FilePreview.tsx`)**: Renders native PDF preview iframe with background regenerating badge and realtime SSE reload on `DOCUMENT_PDF_READY` (zero reliance on legacy client-side `mammoth`).
+- **Database Persistence (`document_instance`)**:
+  - Includes authoritative PDF pipeline columns added in Migration `M65`: `pdf_file_id`, `pdf_fingerprint`, `pdf_status`, `pdf_generated_ts`, `pdf_error_details`.
+  - Guarded by unit test `tests/unit/core/audit/document-instance-audit.test.ts` and `tests/unit/document-engine/signature-integrity-gate.test.ts`.
 
 ---
 
@@ -211,5 +215,6 @@ To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLAR
 | `/api/document-engine/save-form` | `POST` | `document.edit` | Saves dynamic form fields; invalidates stale reviews on content change. |
 | `/api/document-engine/review` | `POST` | `template_code.review` / `document.review` | Records `APPROVED` or `REVISION_REQUESTED` decision in `review_data_json`. |
 | `/api/document-engine/sign` | `POST` | `document_template_signature.sig_permission` | Validates sequential step order & applies digital signature entry. |
-| `/api/files/[fileId]/download?format=pdf` | `GET` | `project.view` | Streams watermarked PDF with verification QR code. |
+| `/api/document-engine/instances/[instanceId]/preview` | `GET` | `project.view` | Serves version-keyed pre-baked PDF preview. Returns stale immediately on mismatch with `X-Coalrr-Doc-Status: REGENERATING` while enqueuing background regen. |
+| `/api/files/[fileId]/download?format=pdf` | `GET` | `project.view` | Streams pre-baked or converted watermarked PDF with verification QR code. |
 | `/api/files/[fileId]/download` | `GET` | `document.download_docx` / `document.edit` | Streams raw editable `.docx` file (enforces HTTP 403 when unauthorized). |

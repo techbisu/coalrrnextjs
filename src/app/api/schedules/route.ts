@@ -10,11 +10,8 @@ import { CreateProposalSchema } from '@/core/validation/schemas/proposal.schema'
 
 export async function GET() {
   try {
-    let auth = await authorizeApi('proposal.view')
-    if (auth.error) {
-      auth = await authorizeApi('acquisition.view')
-    }
-    if (auth.error) return auth.error
+    const auth = await authorizeApi(['proposal.view', 'acquisition.view'])
+    if (!auth.success) return auth.response
 
     const user = await getCurrentUser()
     const result = await getProposalsUseCase.execute({ scope: user?.scope })
@@ -29,7 +26,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('acquisition.create')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const user = await getCurrentUser()
     if (!user) return badRequest('user not found')

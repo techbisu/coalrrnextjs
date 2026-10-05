@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { IChecklistRepository } from '../interfaces/IChecklistRepository'
 import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
+import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 
 export interface UpdateChecklistSubmissionRequest {
   moduleCode: string;
@@ -26,6 +27,15 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
       if (!chkId) {
         return Result.fail('chk_id is required');
       }
+
+      // CR4 dossier seal: checklist submissions are whitelist dossier
+      // artifacts — mutating them under an active seal breaks the seal.
+      const sealGate = await sealDossierUseCase.assertMutationAllowed({
+        checkableType: req.checkableType,
+        checkableId: req.checkableId,
+        mutation: 'checklist_submission',
+      });
+      if (sealGate.isFailure) return Result.fail(String(sealGate.error));
 
       let targetType = req.checkableType;
       let targetId = req.checkableId;

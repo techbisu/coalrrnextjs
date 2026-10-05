@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 
 export async function GET() {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const roles = await db.role.findMany({
@@ -25,7 +25,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const body = await readJson(req)

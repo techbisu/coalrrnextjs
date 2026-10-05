@@ -5,13 +5,40 @@ import { randomUUID } from "crypto";
 
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
+    // Schema-honest: form_i_claim has no back-relation to contributions.
+    // Fetch contributions separately and attach by form_i_claim_id ?? share_register.claim_id.
     const claims = await db.form_i_claim.findMany({
       include: {
-        nominee_pool_contribution: true,
         form_i_claim_plot: true,
       },
       orderBy: { entry_ts: "desc" },
     });
+
+    const claimIds = claims.map((c) => c.id);
+    const shareRegIds = [...new Set(claims.map((c) => c.share_reg_id).filter(Boolean))] as string[];
+    const contribs = claimIds.length
+      ? await db.employment_nominee_pool_contribution.findMany({
+          where: {
+            OR: [
+              { form_i_claim_id: { in: claimIds } },
+              ...(shareRegIds.length ? [{ share_reg_id: { in: shareRegIds } } as const] : []),
+            ],
+          },
+          include: { share_register: true },
+        })
+      : [];
+    const contribsByClaim = new Map<string, any[]>();
+    for (const cb of contribs) {
+      for (const key of [cb.form_i_claim_id, cb.share_register?.claim_id].filter(Boolean) as string[]) {
+        const arr = contribsByClaim.get(key) ?? [];
+        arr.push(cb);
+        contribsByClaim.set(key, arr);
+      }
+    }
+    const claimsWithContribs = claims.map((c) => ({
+      ...c,
+      nominee_pool_contribution: contribsByClaim.get(c.id) ?? [],
+    }));
 
     const owners = await db.land_owner.findMany();
     const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]));
@@ -31,7 +58,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       }
     }
 
-    return claims.map((c) => {
+    return claimsWithContribs.map((c) => {
       const owner: any = ownerMap.get(c.citizen_id_hash);
       return {
         ...c,

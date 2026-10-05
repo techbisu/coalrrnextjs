@@ -22,7 +22,8 @@ export class FormAResolver implements IDocumentResolver {
     try {
       const cleanId = String(applicationId || '').trim()
 
-      // Fetch nomination pool record with linked contributions and plots
+    // Fetch nomination pool record with linked contributions and plots
+      // Schema-honest: contribution -> claim via form_i_claim_id ?? share_register.claim_id (no @relation).
       const pool = await db.employment_nominee_pool.findFirst({
         where: {
           OR: [
@@ -34,16 +35,23 @@ export class FormAResolver implements IDocumentResolver {
         include: {
           nominee_pool_contribution: {
             include: {
-              form_i_claim: {
-                include: {
-                  form_i_claim_plot: true,
-                },
-              },
+              share_register: true,
             },
           },
           application: true,
         },
       })
+
+      // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
+      const formAContribs = pool?.nominee_pool_contribution ?? []
+      const formAClaimIds = [...new Set(formAContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+      const formAClaimRows = formAClaimIds.length
+        ? await db.form_i_claim.findMany({
+            where: { id: { in: formAClaimIds } },
+            include: { form_i_claim_plot: true },
+          })
+        : []
+      const formAClaimMap = new Map(formAClaimRows.map((c) => [c.id, c]))
 
       if (!pool) {
         return {
@@ -64,7 +72,10 @@ export class FormAResolver implements IDocumentResolver {
       }
 
       const p = pool as any
-      const contributions = p.nominee_pool_contribution || []
+      const contributions = formAContribs.map((c: any) => ({
+        ...c,
+        form_i_claim: formAClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+      }))
       const plotContributions = p.nomineePlotContributions || p.nominee_plot_contribution || []
 
       // Primary claim and claimant information

@@ -60,7 +60,7 @@ vi.mock('@/core/flags/services/FactResolver', () => ({
 }))
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
-  authorizeApi: vi.fn().mockResolvedValue({ user: { id: 'uuid-user-123', email: 'officer@example.com' } }),
+  authorizeApi: vi.fn().mockResolvedValue({ success: true, user: { id: 'uuid-user-123', email: 'officer@example.com' } }),
 }))
 
 vi.mock('@/infrastructure/di/Container', () => ({

@@ -18,13 +18,11 @@ export class InternalNominateUseCase implements IUseCase<any, any> {
 
     // INTERNAL path: resolve share acres from form_i_claim_plot (RoR reference).
     // No Form-I exists for this path — form_i_claim_id will be NULL.
-    // form_i_claim_plot is @@ignore in schema.prisma (raw-SQL-only during PR-5 cut-over), so no typed delegate exists.
-    // The `?.` + .catch(() => null) keeps this graceful until the model is un-ignored and typed.
-    // eslint-disable-next-line no-restricted-syntax -- raw-SQL-only model (see M51/audit report)
-    const sharePlot = await (db as any).form_i_claim_plot?.findFirst({
+    // Typed delegate — model is present in schema.prisma (share_reg_id → claims.share_register).
+    const sharePlot = await db.form_i_claim_plot.findFirst({
       where: { share_reg_id: data.share_reg_id },
       select: { own_share_acres: true },
-    }).catch(() => null);
+    });
     if (!sharePlot || sharePlot.own_share_acres == null) {
       return Result.fail('SHARE_NOT_FOUND_IN_REGISTER');
     }

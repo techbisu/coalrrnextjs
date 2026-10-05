@@ -10,16 +10,20 @@ const thresholdCalc = new NomineePoolThresholdCalculator()
 
 export async function GET(_req: NextRequest) {
   const auth = await authorizeApi('employment.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     // Query M40-aligned application table under @@schema("employment")
+    // NOTE (schema-honest): employment_nominee_pool_contribution has NO
+    // @relation to form_i_claim (scalar form_i_claim_id only). Traverse via
+    // the real FK share_reg_id -> share_register, then batch-fetch claims by
+    // contribution.form_i_claim_id ?? share_register.claim_id.
     const apps = await db.application.findMany({
       include: {
         nominee_pool: {
           include: {
             nominee_pool_contribution: {
-              include: { form_i_claim: true },
+              include: { share_register: true },
             },
           },
         },
@@ -27,8 +31,16 @@ export async function GET(_req: NextRequest) {
       orderBy: { entry_ts: 'desc' },
     })
 
+    // Batched claim lookup for all contributions across all apps (1 query).
+    const allContribs = apps.flatMap((a) => a.nominee_pool?.nominee_pool_contribution ?? [])
+    const claimIds = [...new Set(allContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+    const claimRows = claimIds.length
+      ? await db.form_i_claim.findMany({ where: { id: { in: claimIds } }, select: { id: true, claimant_name: true, plot_id: true } })
+      : []
+    const claimMap = new Map(claimRows.map((c) => [c.id, c]))
+
     const projectIds = [...new Set(apps.map((a) => a.project_id))]
-    const projectClient = (db as any).Project ?? db.project
+    const projectClient = db.project
     const projects = await projectClient.findMany({ where: { projCd: { in: projectIds } } })
     const projectMap = new Map<string, any>(projects.map((p: any) => [p.projCd, p]))
 
@@ -76,11 +88,14 @@ export async function GET(_req: NextRequest) {
         apply_button_unlocked: a.nominee_pool?.apply_button_unlocked ?? false,
         exception_flags: a.screening_data ? JSON.stringify(a.screening_data) : null,
         contributionCount: contributions.length,
-        contributions: contributions.map((c) => ({
-          share_acres: dec(c.share_acres),
-          claimant_name: c.form_i_claim?.claimant_name || 'Family Member',
-          plot_number: c.form_i_claim?.plot_id || 'Plot',
-        })),
+        contributions: contributions.map((c) => {
+          const claim = claimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') as any
+          return {
+            share_acres: dec(c.share_acres),
+            claimant_name: claim?.claimant_name || 'Family Member',
+            plot_number: claim?.plot_id || 'Plot',
+          }
+        }),
         entry_ts: String(a.entry_ts),
         updt_ts: a.updt_ts ? String(a.updt_ts) : null,
       }

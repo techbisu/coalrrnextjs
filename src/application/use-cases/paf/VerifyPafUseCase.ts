@@ -5,6 +5,7 @@
  * Guards: no FLAGGED assets without justification.
  * Transitions FIELDSURVEY → VERIFICATION.
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -40,7 +41,7 @@ export class VerifyPafUseCase implements IUseCase<VerifyPafRequest, { new_state:
     }
 
     // Mark PAN verified first
-    const ts = BigInt(Date.now())
+    const ts = nowEpoch()
     const markResult = await this.repo.markPanVerified(request.paf_id, request.actor_user_id, ts)
     if (markResult.isFailure) return Fail(markResult.error)
 

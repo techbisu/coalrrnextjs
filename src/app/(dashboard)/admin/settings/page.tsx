@@ -5,9 +5,8 @@ import { SettingsView } from './SettingsView'
 import { getTranslations } from 'next-intl/server'
 
 export default async function SettingsPage() {
-  // Only Super Administrators or those with specific config permissions
-  const auth = await authorizeApi('project.view') // using project.view temporarily as a placeholder for admin access
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin')
 

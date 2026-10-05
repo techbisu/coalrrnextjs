@@ -109,7 +109,7 @@ The M40 migration resolved six fundamental schema anomalies to ensure statutory 
 │ 1. Aadhaar Hash Purged         │ nominee_aadhaar_hash removed; PAN SHA-256 is sole key │
 │ 2. Stored Counter Removed      │ total_emp_completed writes purged; derived from M8     │
 │ 3. Nomination Source Added     │ nomination_source (PORTAL / ASSISTED / INTERNAL)      │
-│ 4. Relational Foreign Keys     │ share_reg_id FK and form_i_claim_id FK enforced       │
+│ 4. Relational Foreign Keys     │ share_reg_id FK enforced; form_i_claim_id scalar      │
 │ 5. 9-State CHECK Constraint    │ Rigid workflow state enum on employment.application   │
 │ 6. Public Compatibility Views  │ Shims created on public.* pointing to employment.*    │
 └────────────────────────────────┴───────────────────────────────────────────────────────┘
@@ -118,9 +118,10 @@ The M40 migration resolved six fundamental schema anomalies to ensure statutory 
 1. **Aadhaar Purge & PAN Sole Identity:** Purged `nominee_aadhaar_hash`. In accordance with statutory directives and Supreme Court privacy guidelines, `nominee_pan_hash CHAR(64)` is the sole cross-project identity key.
 2. **Elimination of Stored Quota Counters:** Deprecated manual updates to `master.project.total_emp_completed`. All quota calculations are dynamically derived from `disbursement.entitlement_ledger`.
 3. **Nomination Source Tracking:** Added `nomination_source` (`PORTAL`, `ASSISTED`, `INTERNAL`) on `employment.nominee_pool_contribution` to trace whether an entry originated from online self-service, clerk assistance, or internal records.
-4. **Referential Integrity Constraints:** Added strict foreign keys:
-   - `share_reg_id` $\rightarrow$ `claims.share_register(id)`
-   - `form_i_claim_id` $\rightarrow$ `public.form_i_claim(id)` (nullable for internal nominations).
+4. **Referential Integrity Constraints:** Enforced physical foreign keys on `employment.nominee_pool_contribution`:
+   - `pool_id` $\rightarrow$ `employment.nominee_pool(pool_id)`
+   - `share_reg_id` $\rightarrow$ `claims.share_register(share_reg_id)`
+   - *(Note: In PostgreSQL database `employment.nominee_pool_contribution` only has physical foreign keys to `employment.nominee_pool` and `claims.share_register`. There is no direct physical foreign key constraint to `claims.form_i_claim`. Any claim linkage is via scalar `form_i_claim_id` or resolved via `claims.share_register`; Prisma cannot provide a relation `form_i_claim` on `employment_nominee_pool_contribution`. Canonical read (Option i, 2026-10-01): `include: { share_register: true }` + one batched `form_i_claim.findMany({ where: { id: { in: ids } } })` keyed by `form_i_claim_id ?? share_register.claim_id`; `npx tsc --noEmit` clean.)*
 5. **Canonical 9-State CHECK Constraint:** Standardized `employment.application.state` to:
    - `POOLING`
    - `THRESHOLD_MET`

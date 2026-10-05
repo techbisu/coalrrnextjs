@@ -58,7 +58,9 @@ export async function GET() {
           khatian_no: p.khatian_no,
           own_share_acres: p.own_share_acres,
           total_ror_area: p.total_ror_area,
-          opted_monetary: p.opted_monetary_in_lieu_of_employment,
+          // Plot-level Field 15 column is opted_monetary_in_lieu (the claim-level
+          // name opted_monetary_in_lieu_of_employment does not exist on plots).
+          opted_monetary: p.opted_monetary_in_lieu,
           title_approval_status: p.title_approval_status,
         })),
       })),

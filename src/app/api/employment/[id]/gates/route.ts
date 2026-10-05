@@ -9,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('employment.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params

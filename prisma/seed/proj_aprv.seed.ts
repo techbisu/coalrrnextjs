@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 
 export async function seedProjAprv(db: PrismaClient) {
@@ -75,8 +76,8 @@ export async function seedProjAprv(db: PrismaClient) {
       await db.projAprv.create({
         data: {
           ...a,
-          entryTs: BigInt(Date.now()),
-          updtTs: BigInt(Date.now()),
+          entryTs: nowEpoch(),
+          updtTs: nowEpoch(),
         }
       })
     }

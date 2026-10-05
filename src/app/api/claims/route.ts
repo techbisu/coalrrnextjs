@@ -5,6 +5,7 @@ import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
 
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 
 export async function GET() {
   try {
@@ -20,7 +21,7 @@ export async function GET() {
     let claims = result.value || []
 
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return claims matching User ID entry_by or Aadhaar Hash / Mobile / Name!
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
+    if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
       const userId = (user.id || '').toLowerCase().trim()

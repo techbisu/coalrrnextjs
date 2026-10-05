@@ -79,6 +79,19 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+/** DB role name → workflow actor-role bucket (pure; shared by tabs + timeline). */
+function mapUserRole(rawRole?: string): string {
+  if (!rawRole) return 'unit_office'
+  const lower = rawRole.toLowerCase()
+  if (lower.includes('unit')) return 'unit_office'
+  if (lower.includes('area')) return 'area_office'
+  if (lower.includes('lre') || lower.includes('planning')) return 'gm_planning'
+  if (lower.includes('finance')) return 'gm_finance'
+  if (lower.includes('director')) return 'director'
+  if (lower.includes('cmd')) return 'cmd'
+  return 'unit_office'
+}
+
 function scrollToEl(el: HTMLElement | null): void {
   if (!el) return
   el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
@@ -101,18 +114,6 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
   const [chosenTab, setChosenTab] = React.useState<'checklist' | 'plots' | 'milestones' | null>(null)
   const [selectedTransition, setSelectedTransition] = React.useState<WorkflowTransitionOption | null>(null)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
-
-  const mapUserRole = (rawRole?: string) => {
-    if (!rawRole) return 'unit_office'
-    const lower = rawRole.toLowerCase()
-    if (lower.includes('unit')) return 'unit_office'
-    if (lower.includes('area')) return 'area_office'
-    if (lower.includes('lre') || lower.includes('planning')) return 'gm_planning'
-    if (lower.includes('finance')) return 'gm_finance'
-    if (lower.includes('director')) return 'director'
-    if (lower.includes('cmd')) return 'cmd'
-    return 'unit_office'
-  }
 
   const actorRole = mapUserRole(user?.roles?.[0])
 
@@ -671,17 +672,19 @@ function LimitsTab({ schedule }: { schedule: ScheduleDetail }) {
 
 // ─── Tab 4: Timeline ─────────────────────────────────────────────────────
 function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
+  const { user } = useAuth()
   const { data: snapshot } = useWorkflowSnapshot(
     MODULE_CODES.LAND_SCHEDULE,
     CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
     schedule.id,
-    'unit_office'
+    mapUserRole(user?.roles?.[0])
   )
 
   const stages: StageStep[] = snapshot?.assignments && snapshot.assignments.length > 0
     ? snapshot.assignments.map(a => ({
         code: a.id.replace('assignment-', ''),
         label: a.stageName,
+        description: a.stageDescription,
         status: a.status === 'CURRENT' ? 'current' : a.status === 'COMPLETED' ? 'done' : 'pending'
       }))
     : [{ code: schedule.state, label: schedule.state, status: 'current' }]

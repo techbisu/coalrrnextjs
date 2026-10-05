@@ -15,7 +15,7 @@ export interface IDocumentInstanceRepository {
   findLatestByTemplateAndApplication(templateCode: string, applicationId: string, contextId?: string): Promise<DocumentInstanceWithTemplate | null>
   /** Find all instances for an application, ordered by updt_ts desc */
   findManyByApplicationId(applicationId: string): Promise<DocumentInstanceLight[]>
-  create(data: Omit<document_instance, 'document_instance_id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance>
+  create(data: Partial<document_instance> & { template_code: string; application_id: string }): Promise<document_instance>
   update(id: string, data: Partial<document_instance>): Promise<document_instance>
   addAuditLog(log: any): Promise<any>
 }

@@ -3,11 +3,9 @@ import { authorizeApi } from '@/authorization/middleware/authorize'
 import { permissionService } from '@/infrastructure/di/Container'
 
 export async function GET() {
-  const authRole = await authorizeApi('role.manage')
-  const authPerm = await authorizeApi('permission.manage')
-
-  if (authRole.error && authPerm.error) {
-    return authRole.error
+  const auth = await authorizeApi(['role.manage', 'permission.manage'])
+  if (!auth.success) {
+    return auth.response
   }
 
   try {

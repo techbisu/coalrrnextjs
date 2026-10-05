@@ -219,7 +219,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Settings',
     description: 'Platform configuration, feature switches, and environment parameters',
     portals: ['ecl'],
-    requiredPermission: 'project.view',
+    requiredPermission: '*',
     section: 'admin',
   },
   {
@@ -229,7 +229,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'ClipboardList',
     description: 'System-wide immutable audit trail and security compliance records',
     portals: ['ecl'],
-    requiredPermission: 'project.view',
+    requiredPermission: '*',
     section: 'admin',
   },
   {
@@ -239,7 +239,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Users',
     description: 'Staff directory, account credentials, and tenant assignment',
     portals: ['ecl'],
-    requiredPermission: 'admin.users.view',
+    requiredPermission: '*',
     section: 'admin',
   },
   {
@@ -249,7 +249,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'ShieldCheck',
     description: 'RBAC authorization matrix and statutory approval limits',
     portals: ['ecl'],
-    requiredPermission: 'admin.roles.view',
+    requiredPermission: '*',
     section: 'admin',
   },
   {
@@ -259,7 +259,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Database',
     description: 'Revenue mouza catalogs, land classes, and statutory schedules',
     portals: ['ecl'],
-    requiredPermission: 'project.view',
+    requiredPermission: '*',
     section: 'admin',
   },
   {
@@ -269,7 +269,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Globe',
     description: 'Multi-lingual translation catalogs and regional dialect dictionaries',
     portals: ['ecl'],
-    requiredPermission: 'project.view',
+    requiredPermission: '*',
     section: 'admin',
   },
 ]

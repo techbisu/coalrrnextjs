@@ -110,7 +110,7 @@ export interface IPafFamilyRepository {
    * Atomically increments the per-proposal sequence and returns the new PAF ID string.
    * Must be called inside the same transaction as family creation.
    */
-  allocatePafId(proposalId: string, projCd: string): Promise<Result<string, string>>
+  allocatePafId(projCd: string): Promise<Result<string, string>>
 
   /** Create family + initial assets/members in a single transaction */
   create(props: PafFamilyProps): Promise<Result<PafFamilyDetail, string>>

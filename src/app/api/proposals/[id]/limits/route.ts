@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function GET(req: NextRequest, { params }: Ctx) {
   const { id } = await params
   const auth = await authorizeApi('proposal.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     // Get proposal to find project_id

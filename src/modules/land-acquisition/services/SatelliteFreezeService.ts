@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import crypto from 'crypto'
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
@@ -43,7 +44,7 @@ export class SatelliteFreezeService {
       )
       const imageryHash = crypto.createHash('sha256').update(plotData).digest('hex')
       const imageryPath = `/storage/satellite/${proposalId}/${eventCode}.tif`
-      const capturedTs = BigInt(Date.now())
+      const capturedTs = nowEpoch()
 
       // 3. Upsert into master.satellite_freeze
       try {

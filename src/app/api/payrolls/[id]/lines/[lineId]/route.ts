@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string; lineId: string }> }
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('payroll.edit')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id, lineId } = await ctx.params
     const result = await deletePayrollLineUseCase.execute({ id, lineId })

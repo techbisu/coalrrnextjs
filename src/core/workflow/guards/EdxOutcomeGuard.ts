@@ -1,4 +1,5 @@
 import { Result, Ok, Fail } from '@/core'
+import { db } from '@/lib/db'
 import { edxFactsLoader, EdxFactsLoader } from '../loaders/EdxFactsLoader'
 
 export interface PhaseEdxRule {
@@ -116,7 +117,20 @@ export class EdxOutcomeGuard {
       return Ok(true)
     }
 
-    const requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
+    // Walk-hardened resolution: callers may pass the MICRO group code
+    // (Section4Hq, CBA_PREPARATION, …) while the statutory requirements are
+    // keyed by the MACRO FSM state (GazetteS4Pending, Drafting, …). Resolve
+    // group → workflow_state_code first; fall back to the literal key.
+    let requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
+    if (!requirement) {
+      const group = await db.process_step_group.findFirst({
+        where: { group_code: currentPhase, is_active: true, workflow_state_code: { not: null } },
+        select: { workflow_state_code: true },
+      })
+      if (group?.workflow_state_code) {
+        requirement = PHASE_EDX_REQUIREMENTS[group.workflow_state_code]
+      }
+    }
     if (!requirement) {
       return Ok(true)
     }

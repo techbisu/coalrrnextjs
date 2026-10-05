@@ -7,9 +7,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('proposal.view')
-  if (auth.error) {
-    return auth.error
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     const { id } = await params
@@ -51,9 +51,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await authorizeApi('proposal.edit')
-  if (auth.error) {
-    return auth.error
-  }
+  if (!auth.success) {
+      return auth.response;
+    }
 
   try {
     const { id } = await params
@@ -86,13 +86,17 @@ export async function PATCH(
 
     // Auto-complete workflow task if present
     try {
-      const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-      const landAcqSvc = new LandAcqWorkflowService();
-      
-      const { getCurrentUser } = await import('@/lib/auth');
-      const user = await getCurrentUser().catch(() => null);
-      if (user) {
-        await landAcqSvc.onCostCalcSubmitted(id, Number(user.id));
+      const rawUserId = auth.user?.id;
+      const numericUserId = rawUserId !== undefined && rawUserId !== null && !isNaN(Number(rawUserId))
+        ? Number(rawUserId)
+        : null;
+
+      if (numericUserId !== null) {
+        const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
+        const landAcqSvc = new LandAcqWorkflowService();
+        await landAcqSvc.onCostCalcSubmitted(id, numericUserId);
+      } else {
+        console.warn(`[ProposalCostSheetAPI] Skipping workflow onCostCalcSubmitted: invalid or missing numeric user ID for proposal ${id}`, { userId: rawUserId });
       }
     } catch(err) {
        console.error('Failed to auto-complete cost calc task', err);

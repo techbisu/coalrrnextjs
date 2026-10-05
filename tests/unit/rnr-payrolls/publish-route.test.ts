@@ -44,7 +44,7 @@ function postRoute(body: unknown, routeId: string = ROUTE_ID): Promise<Response>
 describe('POST /api/rnr-payrolls/[id]/publish — server-side identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(authorizeApi).mockResolvedValue({ user: AUTH_USER } as never);
+    vi.mocked(authorizeApi).mockResolvedValue({ success: true, user: AUTH_USER } as never);
     vi.mocked(publishRnrAwardUseCase.execute).mockResolvedValue({
       isSuccess: true,
       value: { rr_award_no: 'RNR/PRJ001/0001' },
@@ -99,7 +99,8 @@ describe('POST /api/rnr-payrolls/[id]/publish — server-side identity', () => {
 
   it('rejects unauthenticated callers before any business logic', async () => {
     vi.mocked(authorizeApi).mockResolvedValue({
-      error: new Response(null, { status: 401 }),
+      success: false,
+      response: new Response(null, { status: 401 }),
     } as never);
 
     const res = await postRoute({ published_by: 'SPOOFED_ACTOR' });

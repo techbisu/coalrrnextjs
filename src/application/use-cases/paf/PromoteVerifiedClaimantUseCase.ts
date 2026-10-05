@@ -7,6 +7,7 @@
  *
  * Uses IClaimRepository and IPafFamilyRepository (no direct Prisma db access).
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
@@ -95,14 +96,14 @@ export class PromoteVerifiedClaimantUseCase implements IUseCase<PromoteVerifiedC
       }
 
       // 5. Allocate PAF ID
-      const allocResult = await this.pafRepo.allocatePafId(proposalId, projCd)
+      const allocResult = await this.pafRepo.allocatePafId(projCd)
       if (allocResult.isFailure) {
         return Fail(allocResult.error)
       }
       const pafId = allocResult.value
 
       // 6. Build and persist family record
-      const nowTs = BigInt(Date.now())
+      const nowTs = nowEpoch()
       const props: PafFamilyProps = {
         paf_id: pafId,
         proposal_id: proposalId,

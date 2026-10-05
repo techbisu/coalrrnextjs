@@ -5,6 +5,7 @@
  * Allocates PAF ID atomically, hashes PAN, checks for duplicates,
  * and registers the family.
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -89,7 +90,7 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     // Cross-proposal warning is a soft check — registration proceeds, UI shows banner
 
     // 4. Allocate PAF ID (atomic upsert to sequence table)
-    const allocResult = await this.repo.allocatePafId(proposal_id, projCd)
+    const allocResult = await this.repo.allocatePafId(projCd)
     if (allocResult.isFailure) return Fail(allocResult.error)
     const pafId = allocResult.value
 
@@ -100,7 +101,7 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     }
 
     // 6. Build family entity (validates business rules)
-    const nowTs = BigInt(Date.now())
+    const nowTs = nowEpoch()
     const familyResult = PafFamily.create({
       paf_id: pafId,
       proposal_id,

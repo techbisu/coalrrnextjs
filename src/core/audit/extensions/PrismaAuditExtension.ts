@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import { randomUUID } from 'node:crypto'
 import { Prisma } from '@/lib/generated/prisma/client'
 import { auditConfig } from '@/core/config/audit.config'
@@ -51,14 +52,14 @@ function injectAuditFields(
         else if (!(args.data as any).entry_by) (args.data as any).entry_by = 'system';
       }
       if (resolver.hasField(model, 'entry_ts') && !(args.data as any).entry_ts)
-        (args.data as any).entry_ts = isBigIntEntry ? BigInt(Date.now()) : new Date()
+        (args.data as any).entry_ts = isBigIntEntry ? nowEpoch() : new Date()
     }
     if (resolver.hasField(model, 'updt_by')) {
       if (userId) (args.data as any).updt_by = userId;
       else if (!(args.data as any).updt_by) (args.data as any).updt_by = 'system';
     }
     if (resolver.hasField(model, 'updt_ts') && !(args.data as any).updt_ts)
-      (args.data as any).updt_ts = isBigIntUpdt ? BigInt(Date.now()) : new Date()
+      (args.data as any).updt_ts = isBigIntUpdt ? nowEpoch() : new Date()
   }
 }
 

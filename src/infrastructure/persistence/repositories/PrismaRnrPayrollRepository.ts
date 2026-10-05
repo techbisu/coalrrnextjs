@@ -849,6 +849,25 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     return { family_count: familyCount, total_award: totalAwardStr };
   }
 
+  async getSorRates(): Promise<Array<{ code: string; label: string; rate_per_unit: number; unit: string }>> {
+    const rows = await db.$queryRaw<Array<{ rate_code: string; label?: string; rate_per_unit: number | string; unit?: string }>>`
+      SELECT rate_code, rate_code AS label, rate_per_unit, 'unit' AS unit
+      FROM master.sor_rate
+      WHERE effective_from <= CURRENT_DATE
+        AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+      ORDER BY rate_code ASC
+    `;
+    if (rows && rows.length > 0) {
+      return rows.map((r) => ({
+        code: r.rate_code,
+        label: r.label || r.rate_code,
+        rate_per_unit: Number(r.rate_per_unit),
+        unit: r.unit || 'unit',
+      }));
+    }
+    return [];
+  }
+
   async delete(id: string): Promise<void> {
     try {
       await db.$executeRaw`DELETE FROM rnr.payroll_line WHERE payroll_id = ${id}`;

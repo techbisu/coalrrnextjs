@@ -5,7 +5,10 @@ import { getCurrentUser } from '@/lib/auth';
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
-    const owner_id = user?.id || 'anonymous';
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const owner_id = user.id;
 
     const body = await request.json();
     const { file_id, entity_type, entity_id, module } = body;

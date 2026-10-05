@@ -58,7 +58,8 @@ The project reference on `employment.nominee_pool` is `proj_cd VARCHAR(30)`:
 
 Contributions are anchored in statutory land ownership records:
 - `share_reg_id TEXT/UUID` on `employment.nominee_pool_contribution` is a **mandatory foreign key** referencing `claims.share_register(share_reg_id)`.
-- `form_i_claim_id` is optional and nullable (it is absent in the `INTERNAL` nomination path where ECL officers contribute verified shares directly).
+- `form_i_claim_id` is an optional, nullable scalar column (no direct physical foreign key constraint to `claims.form_i_claim`). In the PostgreSQL database, `employment.nominee_pool_contribution` only has physical FKs to `employment.nominee_pool` and `claims.share_register`. Prisma therefore does not expose a `form_i_claim` relation on `employment_nominee_pool_contribution` (relational `include: { form_i_claim: ... }` is invalid).
+- **Canonical contribution → claim access pattern (Option i, schema-honest, 2026-10-01):** `include: { share_register: true }`, then one batched `form_i_claim.findMany({ where: { id: { in: ids } } })` keyed by `contribution.form_i_claim_id ?? share_register.claim_id`. Applied in `src/app/api/employment/route.ts`, `src/app/api/employment/[id]/route.ts`, `src/app/api/employment/apply/route.ts`, `src/app/api/claims/nomination-form-d/route.ts`, `PrismaClaimRepository.findAll`, `FormAResolver`. `npx tsc --noEmit` clean (0 errors).
 - A specific land share can be contributed at most once to a given pool: `UNIQUE(pool_id, share_reg_id)`.
 
 ### 2.5 Real-Time Progress via Database Trigger (`trg_pool_progress`) & CHECK (`chk_threshold_met`)
@@ -220,7 +221,7 @@ Prisma model: `employment_nominee_pool_contribution` (mapped via `@@map("nominee
 | `id` | `UUID` | `PK`, `default: gen_random_uuid()` | Contribution ID |
 | `pool_id` | `UUID` | `NOT NULL`, `FK → employment.nominee_pool` | Parent pool |
 | `share_reg_id` | `UUID/TEXT` | `NOT NULL`, `FK → claims.share_register` | Mandatory link to verified share |
-| `form_i_claim_id` | `TEXT` | `NULL`, `FK → public.form_i_claim(id)` | Optional link to claim |
+| `form_i_claim_id` | `TEXT` | `NULL` (scalar column) | Optional scalar link to claim (no physical DB FK constraint to `claims.form_i_claim`; Prisma relation cannot be included). Canonical read: `include: { share_register: true }` + batched `form_i_claim.findMany` keyed by `form_i_claim_id ?? share_register.claim_id` (Option i, 2026-10-01) |
 | `owner_id` | `TEXT/UUID` | `NULL` | Contributing landowner |
 | `plot_id` | `TEXT/UUID` | `NULL` | Contributing land plot |
 | `share_acres` | `DECIMAL(10,4)`| `default: 0` | Contributed acreage |

@@ -4,7 +4,7 @@ import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 
 export async function GET(req: Request) {
   const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const url = new URL(req.url)
   url.pathname = '/api/paf/family'
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const auth = await authorizeApi(PAF_PERMISSIONS.CREATE)
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const url = new URL(req.url)
   url.pathname = '/api/paf/family'

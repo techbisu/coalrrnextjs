@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('proposal.approve')
-    if ('error' in auth) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const formData = await req.formData()

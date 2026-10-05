@@ -1,32 +1,31 @@
 'use client'
 
-import { useAuth } from '@/authorization/providers/AuthProvider'
+import { useAuth } from '@/core/authorization/providers/AuthProvider'
+import {
+  hasPermission as checkHasPermission,
+  hasAnyPermission as checkHasAnyPermission,
+  hasAllPermissions as checkHasAllPermissions,
+} from '@/core/authorization/utils/auth-user-guards'
 
 export function usePermission() {
   const { user } = useAuth()
-  
+
   const hasPermission = (permission: string) => {
-    if (!user) return false
-    if (user.roles?.includes('Super Administrator')) return true
-    return user.permissions.includes(permission)
+    return checkHasPermission(user, permission)
   }
 
   const hasAnyPermission = (permissions: string[]) => {
-    if (!user) return false
-    if (user.roles?.includes('Super Administrator')) return true
-    return permissions.some(p => user.permissions.includes(p))
+    return checkHasAnyPermission(user, permissions)
   }
 
   const hasAllPermissions = (permissions: string[]) => {
-    if (!user) return false
-    if (user.roles?.includes('Super Administrator')) return true
-    return permissions.every(p => user.permissions.includes(p))
+    return checkHasAllPermissions(user, permissions)
   }
 
   return {
     hasPermission,
     hasAnyPermission,
     hasAllPermissions,
-    permissions: user?.permissions || []
+    permissions: user?.permissions || [],
   }
 }

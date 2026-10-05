@@ -7,7 +7,7 @@ import { getEligibleRnrFamiliesUseCase } from '@/infrastructure/di/Container'
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi(['rnr.view', 'rnr.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)
     const proposal_id = searchParams.get('proposal_id')

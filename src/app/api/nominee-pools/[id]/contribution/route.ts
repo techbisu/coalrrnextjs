@@ -7,7 +7,7 @@ import { AddContributionSchema, RevokeContributionSchema } from '@/shared/schema
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(['pool.contribute', 'citizen.formA.submit'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await params
     const body = (await readJson<Record<string, any>>(req)) || {}
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi('pool.revoke_contribution')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson(req)
     const parsed = RevokeContributionSchema.safeParse(body)

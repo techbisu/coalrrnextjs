@@ -13,8 +13,8 @@ export async function generateMetadata() {
 
 export default async function AdminUserProfilePage({ params }: { params: Promise<{ id: string }> }) {
   // Check admin authorization
-  const auth = await authorizeApi('role.manage')
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const { id } = await params
 

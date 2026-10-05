@@ -6,7 +6,7 @@ import { getEligibleSharesUseCase } from '@/infrastructure/di/Container';
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi('payroll.view');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
     const { searchParams } = new URL(req.url);
     const proposalId = searchParams.get('proposal_id');

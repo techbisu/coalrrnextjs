@@ -14,14 +14,14 @@ export async function POST(req: NextRequest) {
     'acquisition.view',
     'project.view',
   ])
-  if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
+  if (!auth.success) {
+    return auth.response
   }
 
   try {
     const body = await req.json()
     const { instanceId, formData } = body
-    
+
     if (!instanceId || !formData) {
       return badRequest('instanceId and formData are required')
     }
@@ -29,12 +29,12 @@ export async function POST(req: NextRequest) {
     // 1. Fetch instance and template
     const instance = await db.document_instance.findUnique({ where: { document_instance_id: instanceId } })
     if (!instance) return badRequest("Instance not found")
-    
+
     // 2. Fetch template fields from document_template_field table
     const fields = await db.document_template_field.findMany({
       where: { template_code: instance.template_code, is_active: true }
     })
-    
+
     // 3. Build dynamic Zod schema with passthrough
     let parsedData = formData
     if (fields.length > 0) {
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
         is_required: f.is_required,
         show_if: f.show_if ? f.show_if : undefined
       }))).passthrough()
-      
+
       const parseResult = schema.safeParse(formData)
       if (parseResult.success) {
         parsedData = parseResult.data
@@ -58,7 +58,9 @@ export async function POST(req: NextRequest) {
     const contentChanged = oldFormDataStr !== newFormDataStr
 
     let updatedReviews = (instance as any).review_data_json
-    let updatedSigs = instance.signature_data_json
+    const existingSigs = Array.isArray(instance.signature_data_json)
+      ? (instance.signature_data_json as any[])
+      : []
 
     if (contentChanged) {
       // Invalidate review approvals if form content changed after approval
@@ -70,8 +72,13 @@ export async function POST(req: NextRequest) {
         updatedReviews = existingReviews.map((r: any) => ({
           ...r,
           decision: 'INVALIDATED_DUE_TO_CONTENT_CHANGE',
+          reason: 'CONTENT_MUTATION_POST_SIGNATURE',
           invalidatedAt: new Date().toISOString()
         }))
+      }
+
+      if (existingSigs.length > 0) {
+        console.warn(`[save-form] Content mutation detected for instance ${instanceId}. Invalidating ${existingSigs.length} prior signatures per BR-27.`)
       }
     }
 
@@ -85,14 +92,29 @@ export async function POST(req: NextRequest) {
       return serverError(result.error as string)
     }
 
-    if (contentChanged && updatedReviews !== (instance as any).review_data_json) {
-      await db.document_instance.update({
-        where: { document_instance_id: instanceId },
-        data: { review_data_json: updatedReviews }
-      })
+    if (contentChanged) {
+      const updateData: any = {}
+
+      // SECURITY INVARIANT (BR-27): Content modification invalidates prior digital attestations
+      if (existingSigs.length > 0) {
+        updateData.signature_data_json = []
+        updateData.status = 'DRAFT'
+        updateData.pdf_status = 'STALE'
+      }
+
+      if (updatedReviews !== (instance as any).review_data_json) {
+        updateData.review_data_json = updatedReviews
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await db.document_instance.update({
+          where: { document_instance_id: instanceId },
+          data: updateData
+        })
+      }
     }
 
-    return ok({ success: true, contentChanged })
+    return ok({ success: true, contentChanged, signaturesInvalidated: contentChanged && existingSigs.length > 0 })
   } catch (error: any) {
     console.error('Error saving form data:', error)
     return serverError('Failed to save form data', error.message)

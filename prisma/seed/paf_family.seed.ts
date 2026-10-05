@@ -1,3 +1,4 @@
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { PanNumber } from '../../src/domain/value-objects/PanNumber'
 
@@ -57,7 +58,7 @@ export async function seedPafFamily(db: PrismaClient) {
           census_state: 'INTAKE',
           source: 'SEED',
           entry_by: 'system',
-          entry_ts: BigInt(Date.now()),
+          entry_ts: nowEpoch(),
         },
       })
     }

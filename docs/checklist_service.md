@@ -9,10 +9,10 @@ The Checklist Service Module is a shared, enterprise-grade generic service desig
 The service operates on four core principles:
 
 1. **Context Resolution (`ChecklistContextRegistry` & `GenericEntityContextResolver`)**:
-   The service uses a registry pattern. By default, it uses the `GenericEntityContextResolver` which dynamically queries the DB based on the `process_definition.config_json.context_fields` definition. This allows any module's checklist to evaluate dynamic rules without writing any TypeScript code.
+   The service uses a registry pattern. By default, it uses the `GenericEntityContextResolver` which dynamically queries the DB based on the `process_definition.config_json.context_fields` definition. This allows any module's checklist to evaluate dynamic rules without writing any TypeScript code. Owning process definitions MUST declare all evaluated context fields in `config_json.context_fields` to prevent silent-false evaluation bugs.
 
-2. **Dynamic Rule Evaluation (`show_if`)**:
-   Checklist items are configured in the `master.checklist_requirement_rule` table to conditionally appear based on the state of the entity. For example, a "Forest Clearance" checklist item only appears if `context.has_wildlife_sanctuary === true`.
+2. **Dynamic AST Rule Evaluation (`show_if`)**:
+   Checklist items are configured in the `master.checklist_requirement_rule` table to conditionally appear based on the state of the entity. Following the permanent dropping of the legacy static `master.checklist` table (226 dead rows) in Migration M59, all checklist evaluation executes via typed AST expressions (`{ op, field, value }`) evaluated by `ConditionEvaluator.ts` (`src/core/flags/evaluators/ConditionEvaluator.ts`). For example, a rule renders if `{"field": "acq_mode_id", "op": "eq", "value": 2}`.
 
 3. **Enterprise Integrations**:
    - **FileManager Integration**: Physical file uploads are handled via the central `file-management` module (`DocumentUploadField` + `DocumentUploader`), persisting records to `file_record`, scanning viruses, linking via `/api/files/link`, and generating download links.
@@ -31,15 +31,28 @@ With the migration to a fully DB-driven architecture, the legacy pattern of writ
 Instead, the `GenericEntityContextResolver` dynamically fetches context fields by reading the `process_definition` table:
 
 ```json
-// Example process_definition.config_json
+// Authoritative process_definition.config_json (LAND_SCHEDULE)
 {
   "context_table": "acq_proposal",
-  "context_id_field": "proposal_id",
-  "context_fields": ["land_area_ha", "acq_mode_id", "current_stage_cd"]
+  "context_id_field": "id",
+  "context_fields": [
+    "acq_mode_id",
+    "acq_mode",
+    "workflow_code",
+    "has_forest_land",
+    "has_tenancy_land",
+    "has_government_or_patta_land",
+    "has_tribal_land",
+    "has_debottar_land",
+    "has_disputed_land",
+    "is_cross_colliery",
+    "current_state",
+    "current_stage_cd"
+  ]
 }
 ```
 
-The Checklist engine takes these fields and evaluates the `show_if` JSON conditions in the `checklist_requirement_rule` table. Custom TS resolvers can still be registered in `ChecklistContextRegistry` if complex computed properties are strictly necessary, but they are no longer required for standard CRUD.
+The Checklist engine takes these fields and evaluates the AST `show_if` conditions in the `master.checklist_requirement_rule` table. Custom TS resolvers can still be registered in `ChecklistContextRegistry` if complex computed properties are strictly necessary, but they are no longer required for standard CRUD.
 
 ---
 

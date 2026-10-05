@@ -10,11 +10,18 @@ Its primary purpose is to provide an immutable, sequential audit trail of extern
 ## 2. Core Entities
 
 The service is fully database-driven and interacts directly with the following tables:
-- **`milestone_definition`**: Stores the catalogue of possible milestones per module (`module_code`, `entity_type`, `name`).
+- **`milestone_definition`**: Stores the catalogue of possible milestones per canonical module machine (`module_code`, `entity_type`, `name`). Milestones are strictly partitioned by machine: `LAND_SCHEDULE_CBA` (23), `LAND_SCHEDULE_DP` (5), `LAND_SCHEDULE_RFCTLARR` (8). Generic `LAND_SCHEDULE` milestone definitions and legacy synonyms (`CBA_SECTION_4_NOTIFICATION`, `CBA_SECTION_7_NOTIFICATION`, `CBA_SECTION_9_NOTIFICATION`, `CBA_SECTION_11_DECLARATION`, `MUTATION_COMPLETE`) are permanently purged.
 - **`milestone_dependency`**: Stores the required sequence (prerequisites) between milestones.
-- **`manual_milestone`**: Stores the actual user submissions (e.g., Section 4 recorded on a specific date).
+- **`manual_milestone`**: Stores the actual user submissions (e.g., `SECTION_4_NOTIFICATION` recorded on a specific date).
 - **`deadline_tracker`**: A utility table designed to track deadlines associated with these milestones.
 - **`proposal_snapshot`**: Whenever a manual milestone is recorded against a proposal, a point-in-time snapshot of the proposal is captured for historical auditing.
+
+### Canonical Milestone Code Family
+- `SECTION_4_NOTIFICATION`: Section 4 Gazette Notification
+- `SECTION_7_NOTIFICATION`: Section 7 Gazette Notification
+- `SECTION_9_NOTIFICATION`: Section 9 Gazette Notification (Triggers Satellite Freeze & Fork)
+- `SECTION_11_NOTIFICATION`: Section 11 Gazette Declaration
+- `MUTATION_COMPLETED`: Final record of rights / land revenue record mutation
 
 ---
 

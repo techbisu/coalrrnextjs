@@ -6,7 +6,7 @@ import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const pafId = decodeURIComponent((await params).id)
     const result = await getPafFamilyUseCase.execute({ paf_id: pafId })
@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const pafId = decodeURIComponent((await params).id)
     const body = await req.json()
@@ -51,7 +51,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.EDIT)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const pafId = decodeURIComponent((await params).id)
     const body = await req.json().catch(() => ({}))

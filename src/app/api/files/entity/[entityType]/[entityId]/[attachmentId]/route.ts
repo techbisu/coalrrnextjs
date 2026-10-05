@@ -36,7 +36,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     const { entityType, entityId, attachmentId } = await ctx.params
     const unlinkPerm = resolveUnlinkPermission(entityType)
     const auth = await authorizeApi(unlinkPerm)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const attachment = await db.file_attachment.findUnique({
       where: { file_attachment_id: attachmentId },

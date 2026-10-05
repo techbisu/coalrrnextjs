@@ -6,8 +6,8 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    if ('error' in auth && auth.error) {
-      return auth.error
+    if (!auth.success) {
+      return auth.response
     }
 
     const url = new URL(req.url)

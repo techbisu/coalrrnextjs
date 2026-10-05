@@ -12,18 +12,18 @@
 
 ## How the Checklist Engine Works
 
-The checklist system is driven by a single table:
+Following the permanent dropping of the legacy static table `master.checklist` (226 dead rows) in Migration M59, the checklist compliance system is 100% dynamic and database-driven:
 
 ```
-master.checklist_requirement_rule  → defines what items exist, their type, conditions, display order
-public.checklist_submission        → stores user's responses/completions per entity
+master.checklist_requirement_rule  → defines what items exist, their type, AST conditions, display order
+public.checklist_submission        → stores user's responses/completions per entity (foreign-keyed via chk_id UUID)
 ```
 
 When `GenericChecklistWorkspace` renders, it:
-1. Loads rules for `module_code = MODULE_CODES.YOUR_MODULE` from `checklist_requirement_rule`
-2. Evaluates `show_if` JSON rule against the entity's context (from `process_definition.config_json`)
-3. Renders only items where `show_if` passes (or where `show_if` is null = always show)
-4. Marks items green/complete when a `checklist_submission` row exists with `status = 'COMPLETED'`
+1. Loads rules for `module_code = MODULE_CODES.YOUR_MODULE` from `master.checklist_requirement_rule`.
+2. Evaluates typed AST `show_if` rules (`{ op, field, value }`) via `ConditionEvaluator.ts` against the entity context (which must be declared in `process_definition.config_json.context_fields`).
+3. Renders only items where `show_if` passes (or where `show_if` is null = always show).
+4. Marks items green/complete when a `public.checklist_submission` row exists with `status IN ('COMPLETED', 'SUBMITTED', 'APPROVED')`.
 
 **Zero TypeScript changes for new checklist items — only DB inserts.**
 
@@ -160,19 +160,20 @@ VALUES
 To manually seed or test a completed checklist submission for an entity:
 
 ```sql
--- Insert a completed submission for a document checklist item
+-- Insert a completed submission for a document checklist item (chk_id is UUID FK)
 INSERT INTO public.checklist_submission
-  (id, chk_code, checkable_id, checkable_type, status, user_id, user_input_json, updt_ts)
-VALUES
-  (gen_random_uuid(),
-   'CL-FC-01',                               -- chk_code from checklist_requirement_rule
-   '11111111-1111-1111-1111-111111111111',   -- entity ID (e.g., Proposal ID)
-   'forest_clearance',                        -- CHECKABLE_ENTITY_TYPES.FOREST_CLEARANCE
-   'COMPLETED',                               -- status: 'COMPLETED' or 'PENDING'
-   'user_system_admin',
-   '{"file_id": "file_fc_01_pdf", "file_name": "Forest_Application_Signed.pdf"}',
-   NOW());
-```
+  (id, chk_id, checkable_id, checkable_type, status, user_id, user_input_json, updt_ts)
+SELECT
+  gen_random_uuid(),
+  r.chk_id,                                 -- chk_id UUID FK referencing master.checklist_requirement_rule
+  '11111111-1111-1111-1111-111111111111',   -- entity ID (e.g., Proposal ID)
+  'forest_clearance',                        -- CHECKABLE_ENTITY_TYPES.FOREST_CLEARANCE
+  'COMPLETED',                               -- status: 'COMPLETED' or 'PENDING'
+  'user_system_admin',
+  '{"file_id": "file_fc_01_pdf", "file_name": "Forest_Application_Signed.pdf"}'::jsonb,
+  NOW()
+FROM master.checklist_requirement_rule r
+WHERE r.chk_code = 'CL-FC-01';
 ```
 
 ---
@@ -342,7 +343,7 @@ When a user submits a checklist item, a row is created in `public.checklist_subm
 ```
 checkable_type  = CHECKABLE_ENTITY_TYPES.FOREST_CLEARANCE  ('forest_clearance')
 checkable_id    = <the entity UUID>
-requirement_id  = <chk_id UUID from checklist_requirement_rule>
+chk_id          = <chk_id UUID from master.checklist_requirement_rule>
 status          = 'COMPLETED' | 'SUBMITTED' | 'APPROVED'
 ```
 

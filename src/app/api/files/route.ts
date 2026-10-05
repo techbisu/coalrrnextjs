@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 export async function GET(request: Request) {
   try {
     const user = await getCurrentUser();
-    // We remove the hard 401 so it matches the upload route behavior which allows anonymous in some environments
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');

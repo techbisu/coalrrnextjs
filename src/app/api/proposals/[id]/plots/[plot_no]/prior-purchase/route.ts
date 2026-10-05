@@ -4,6 +4,7 @@ import { withRequestContext } from '@/app/api/_server';
 import { PriorPurchaseTaggingSchema } from '@/core/validation/schemas/plot-schedule.schema';
 import { PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { db } from '@/lib/db';
+import { plotRepository } from '@/infrastructure/di/modules/land.di';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 
 export async function PATCH(
@@ -13,7 +14,7 @@ export async function PATCH(
   return withRequestContext(request, async () => {
     // Amendment A6: caller must have edit access (adjacent colliery role or proposal editor)
     const auth = await authorizeApi('proposal.edit');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
     try {
       const { id, plot_no } = await params;
@@ -104,36 +105,19 @@ export async function PATCH(
 
       const userId = auth.user?.id || 'system';
 
-      // Atomic update of plot_schedule + master.plot_purchase_status
-      const result = await db.$transaction(async (tx) => {
-        // Record attested source in master.plot_purchase_status
-        await tx.$executeRaw`
-          INSERT INTO master.plot_purchase_status (
-            plot_id, gis_plot_id, acquired_area, source_proposal_id, source_schedule_id,
-            purchase_basis, entry_by
-          ) VALUES (
-            ${plot.plot_id}, ${plot.plot_id ? BigInt(plot.plot_id) : BigInt(0)},
-            ${P}, ${proposal.proposal_id}::uuid, ${plot.schedule_id},
-            'CROSS_COLLIERY_ATTESTATION', ${userId}
-          )
-        `;
-
-        // Update plot_schedule (available_area and annexure_state are GENERATED STORED in DB)
-        const updated = await tx.plot_schedule.update({
-          where: { schedule_id: plot.schedule_id },
-          data: {
-            previously_purchased_area: P,
-            to_be_acquired_area: finalToAcquire,
-            acq_status: finalAcqStatus,
-            poss_status: finalPossStatus,
-            annexure_b_exhausted_area: P,
-            annexure_b_source_mine: source_mine || (plot as any).annexure_b_source_mine,
-            remarks: remarks || plot.remarks,
-            updt_by: userId
-          }
-        });
-
-        return updated;
+      // Atomic update of plot_schedule + master.plot_purchase_status via PlotRepository (ADR DEC-2)
+      const result = await plotRepository.tagPriorPurchase({
+        plotId: plot.plot_id ? String(plot.plot_id) : null,
+        gisPlotId: plot.plot_id ?? undefined,
+        scheduleId: plot.schedule_id,
+        proposalId: proposal.proposal_id,
+        priorPurchasedArea: P,
+        toBeAcquiredArea: finalToAcquire,
+        acqStatus: finalAcqStatus,
+        possStatus: finalPossStatus,
+        sourceMine: source_mine || (plot as any).annexure_b_source_mine,
+        remarks: remarks || plot.remarks,
+        userId,
       });
 
       // Audit log

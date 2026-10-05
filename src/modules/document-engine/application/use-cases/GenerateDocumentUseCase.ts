@@ -4,18 +4,27 @@ import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepos
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
 import { ResolverRegistry } from '../ResolverRegistry'
 import { DocxGeneratorEngine } from '@/lib/engines'
-import { uploadFileUseCase, deleteFileUseCase } from '@/infrastructure/di/Container'
+import { uploadFileUseCase, deleteFileUseCase } from '@/infrastructure/di/modules/file.di'
+import { IPdfConversionAdapter, LibreOfficeConversionAdapter, WatermarkQrBakingService } from '@/lib/engines/pdf'
+import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
+import { EventBus } from '@/core/notifications/EventBus'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export interface GenerateDocumentDTO {
   instanceId: string
 }
 
 export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, any> {
+  private readonly pdfAdapter: IPdfConversionAdapter
+
   constructor(
     private readonly instanceRepository: IDocumentInstanceRepository,
     private readonly templateRepository: IDocumentTemplateRepository,
-    private readonly resolverRegistry: ResolverRegistry
-  ) {}
+    private readonly resolverRegistry: ResolverRegistry,
+    pdfAdapter?: IPdfConversionAdapter
+  ) {
+    this.pdfAdapter = pdfAdapter ?? new LibreOfficeConversionAdapter()
+  }
 
   async execute(request: GenerateDocumentDTO): Promise<Result<any>> {
     try {
@@ -30,12 +39,37 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       // 1. Resolve fields
       const resolver = this.resolverRegistry.getResolver(template.template_code)
       const resolvedData = await resolver.resolve(instance.application_id!, { 
-        form_data: instance.form_data || {},
-        context_id: instance.context_id
+        form_data: (instance.form_data as any) || {},
+        context_id: instance.context_id || undefined
       })
+
+      // 2. Statutory Signature Integrity Gate:
+      // Verify whether content drifted post-signature
+      const currentPayloadHash = DocumentFingerprintService.computeResolverPayloadHash(resolvedData)
+      let signatures = Array.isArray(instance.signature_data_json) ? [...(instance.signature_data_json as any[])] : []
+      let signatureDriftDetected = false
+
+      if (signatures.length > 0) {
+        const validSignatures = signatures.filter((sig: any) => {
+          if (sig.signedPayloadHash && sig.signedPayloadHash !== currentPayloadHash) {
+            console.warn(`[GenerateDocumentUseCase] Signature payload hash mismatch for role '${sig.sig_permission || sig.role}'. Stripping invalid attestation.`);
+            signatureDriftDetected = true;
+            return false;
+          }
+          return true;
+        })
+
+        if (signatureDriftDetected) {
+          signatures = validSignatures;
+          // Invalidate signatures in database and reset status to DRAFT to prevent digital forgery
+          await this.instanceRepository.update(instanceId, {
+            signature_data_json: validSignatures as any,
+            status: 'DRAFT',
+          });
+        }
+      }
       
-      // 2. Inject Signatures into resolvedData.fields via Template Repository Rules (100% Generic)
-      const signatures = Array.isArray(instance.signature_data_json) ? instance.signature_data_json : []
+      // 3. Inject Valid Signatures into resolvedData.fields via Template Repository Rules
       const sigRules = await this.templateRepository.findSignatureRules(template.template_code)
 
       for (const sig of signatures as { role?: string; sig_permission?: string; signatureText: string; signedAt?: string }[]) {
@@ -60,58 +94,169 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         }
       }
 
-      // 3. Save Final Snapshot (final_fields_json, resolver_tables_json)
+      // 4. Save Final Snapshot (final_fields_json, resolver_tables_json)
       await this.instanceRepository.update(instanceId, {
         final_fields_json: resolvedData.fields as any,
         resolver_tables_json: resolvedData.tables as any
       })
 
-      // 4. Capture existing file reference for safe post-upload cleanup
-      const oldFileId = instance.generated_docx_path
+      // 5. Capture existing file references for single-instance cleanup
+      const oldDocxFileId = instance.generated_docx_path
+      const oldPdfFileId = (instance as any).pdf_file_id
 
-      // 5. Generate the document buffer using the Core Engine
+      // 6. Generate the DOCX buffer using the Core Engine
       const mergedPayload = {
         ...(resolvedData.fields as any),
         ...(resolvedData.tables as any),
       }
-      const buf = DocxGeneratorEngine.generate(template.storage_path, mergedPayload)
+      const docxBuf = DocxGeneratorEngine.generate(template.storage_path, mergedPayload)
 
-      // 6. Save new generated file via uploadFileUseCase FIRST
-      const originalName = `${template.template_code}_${instance.application_id}.docx`
+      // 7. Save new DOCX file via uploadFileUseCase FIRST
+      const docxFileName = `${template.template_code}_${instance.application_id}.docx`
       
-      const uploadResult = await uploadFileUseCase.execute({
-          buffer: buf,
-          originalName: originalName,
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          sizeBytes: buf.length,
-          ownerId: 'docx_engine',
-          entityType: 'document_instance',
-          entityId: instance.document_instance_id,
-          module: 'docxengine',
-          isActive: false
+      const docxUploadResult = await uploadFileUseCase.execute({
+        buffer: docxBuf,
+        originalName: docxFileName,
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        sizeBytes: docxBuf.length,
+        ownerId: 'docx_engine',
+        entityType: 'document_instance',
+        entityId: instance.document_instance_id,
+        module: 'docxengine',
+        isActive: false
       })
       
-      if (uploadResult.isFailure) {
-          return Fail(uploadResult.error as string)
+      if (docxUploadResult.isFailure) {
+        return Fail(docxUploadResult.error as string)
       }
       
-      const savedFileId = uploadResult.value?.id
-      
-      // 7. Update document_instance with new authoritative file ID
-      await this.instanceRepository.update(instance.document_instance_id, {
-          generated_docx_path: savedFileId
+      const savedDocxFileId = docxUploadResult.value?.id
+
+      // 8. Compute Canonical Document Fingerprint
+      const templateVerHash = DocumentFingerprintService.computeTemplateVersionHash(template)
+      const fingerprint = DocumentFingerprintService.computeFingerprint({
+        templateCode: template.template_code,
+        templateVerHash,
+        formData: instance.form_data,
+        signatureData: signatures,
+        reviewData: instance.review_data_json,
+        status: signatureDriftDetected ? 'DRAFT' : instance.status,
+        resolverPayloadHash: currentPayloadHash,
       })
+
+      // 9. Dual Output: Convert DOCX to PDF and Bake Watermark & Verification QR
+      let savedPdfFileId: string | null = null
+      let pdfStatus: 'READY' | 'FAILED' = 'FAILED'
+      let pdfErrorDetails: string | null = null
+
+      try {
+        const rawPdfBuf = await this.pdfAdapter.convert(docxBuf)
+        const bakedPdfBuf = await WatermarkQrBakingService.bake(rawPdfBuf, {
+          status: signatureDriftDetected ? 'DRAFT' : instance.status,
+          instanceId: instance.document_instance_id,
+          applicationId: instance.application_id,
+        })
+
+        const pdfFileName = `${template.template_code}_${instance.application_id}.pdf`
+        const pdfUploadResult = await uploadFileUseCase.execute({
+          buffer: bakedPdfBuf,
+          originalName: pdfFileName,
+          mimeType: 'application/pdf',
+          sizeBytes: bakedPdfBuf.length,
+          ownerId: 'pdf_engine',
+          entityType: 'document_instance',
+          entityId: instance.document_instance_id,
+          module: 'pdfengine',
+          isActive: true
+        })
+
+        if (pdfUploadResult.isSuccess && pdfUploadResult.value?.id) {
+          savedPdfFileId = pdfUploadResult.value.id
+          pdfStatus = 'READY'
+        } else {
+          pdfErrorDetails = (pdfUploadResult.error as string) || 'Failed to store baked PDF artifact'
+        }
+      } catch (pdfErr: any) {
+        // PDF Conversion Failure Isolation: DOCX generation still succeeded!
+        console.error(`[GenerateDocumentUseCase] PDF conversion/baking failed for ${instanceId}:`, pdfErr)
+        pdfErrorDetails = pdfErr.message || String(pdfErr)
+      }
+
+      // 10. Update document_instance with Authoritative Artifact References
+      if (pdfStatus === 'READY' && savedPdfFileId) {
+        await this.instanceRepository.update(instance.document_instance_id, {
+          generated_docx_path: savedDocxFileId,
+          pdf_file_id: savedPdfFileId,
+          pdf_fingerprint: fingerprint,
+          pdf_status: 'READY',
+          pdf_generated_ts: nowEpoch(),
+          pdf_error_details: null,
+        } as any)
+      } else {
+        // PDF failed: preserve existing stale pdf_file_id for viewing continuity
+        await this.instanceRepository.update(instance.document_instance_id, {
+          generated_docx_path: savedDocxFileId,
+          pdf_status: 'FAILED',
+          pdf_error_details: pdfErrorDetails,
+        } as any)
+      }
       
-      // 8. Safely cleanup old file ONLY AFTER new file is successfully stored & updated in DB
-      if (oldFileId && oldFileId !== savedFileId) {
+      // 11. Single-Instance Replacement: Clean up old files cleanly
+      if (oldDocxFileId && oldDocxFileId !== savedDocxFileId) {
         try {
-          await deleteFileUseCase.execute({ fileId: oldFileId })
+          await deleteFileUseCase.execute({ fileId: oldDocxFileId })
         } catch (delErr: any) {
           console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous docx file:', delErr.message)
         }
       }
 
-      return Ok({ fileId: savedFileId })
+      if (savedPdfFileId && oldPdfFileId && oldPdfFileId !== savedPdfFileId) {
+        try {
+          await deleteFileUseCase.execute({ fileId: oldPdfFileId })
+        } catch (delErr: any) {
+          console.warn('[GenerateDocumentUseCase] Cleanup warning: Failed to delete previous pdf file:', delErr.message)
+        }
+      }
+
+      // 12. Transactional Outbox Events
+      await EventBus.publish({
+        event_name: 'DOCUMENT_GENERATED',
+        module: 'DOCUMENT_ENGINE',
+        entity_id: instance.document_instance_id,
+        data: {
+          instanceId: instance.document_instance_id,
+          templateCode: instance.template_code,
+          applicationId: instance.application_id,
+          fileId: savedDocxFileId,
+          pdfFileId: savedPdfFileId,
+          fingerprint,
+          status: instance.status,
+        },
+      })
+
+      if (pdfStatus === 'READY' && savedPdfFileId) {
+        await EventBus.publish({
+          event_name: 'DOCUMENT_PDF_READY',
+          module: 'DOCUMENT_ENGINE',
+          entity_id: instance.document_instance_id,
+          data: {
+            instanceId: instance.document_instance_id,
+            templateCode: instance.template_code,
+            applicationId: instance.application_id,
+            fileId: savedPdfFileId,
+            fingerprint,
+            status: instance.status,
+          },
+        })
+      }
+
+      return Ok({ 
+        fileId: savedDocxFileId, 
+        docxFileId: savedDocxFileId,
+        pdfFileId: savedPdfFileId,
+        fingerprint,
+        pdfStatus
+      })
     } catch (error: any) {
       console.error('Document Generation Failed:', error)
       return Fail(error.message)

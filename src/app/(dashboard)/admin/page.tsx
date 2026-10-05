@@ -3,8 +3,8 @@ import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 
 export default async function AdminDashboardPage() {
-  const auth = await authorizeApi('project.view')
-  if (auth.error) redirect('/')
+  const auth = await authorizeApi('*')
+  if (!auth.success) redirect('/')
 
   const t = await getTranslations('admin')
 

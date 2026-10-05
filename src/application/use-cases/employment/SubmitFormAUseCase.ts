@@ -16,14 +16,12 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
     }
     const data = parsed.data;
 
-    // PORTAL path: verify share register entry exists for this share_reg_id
-    // form_i_claim_plot is @@ignore in schema.prisma (raw-SQL-only during PR-5 cut-over), so no typed delegate exists.
-    // The `?.` + .catch(() => null) keeps this graceful until the model is un-ignored and typed.
-    // eslint-disable-next-line no-restricted-syntax -- raw-SQL-only model (see M51/audit report)
-    const sharePlot = await (db as any).form_i_claim_plot?.findFirst({
+    // PORTAL path: verify share register entry exists for this share_reg_id.
+    // Typed delegate — model is present in schema.prisma; Field 15 drives the BR-2 XOR guard below.
+    const sharePlot = await db.form_i_claim_plot.findFirst({
       where: { share_reg_id: data.share_reg_id },
       select: { own_share_acres: true, opted_monetary_in_lieu: true }
-    }).catch(() => null);
+    });
 
     const requestedAcres = new Decimal(data.share_acres);
     if (requestedAcres.lte(0)) {

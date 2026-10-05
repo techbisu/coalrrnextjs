@@ -7,7 +7,7 @@ import { ListPafFamiliesQuerySchema } from '@/shared/schemas/paf.schema'
 export async function POST(req: Request) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.CREATE)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await req.json()
     const result = await registerPafFamilyUseCase.execute({
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)
     const rawParams = Object.fromEntries(searchParams.entries())

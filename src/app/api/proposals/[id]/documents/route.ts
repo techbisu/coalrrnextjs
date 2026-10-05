@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.view')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id } = await params
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.edit')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   const { id } = await params
 

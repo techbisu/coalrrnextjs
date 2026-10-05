@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { isPrivileged } from '@/core/authorization/privilege'
+import { hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { Can } from '@/core/authorization/components/Can'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useTheme } from 'next-themes'
 import { Moon, Sun } from 'lucide-react'
@@ -179,7 +181,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
   const visibleNav = NAV_ITEMS.filter((item) => {
     if (!(item.portals as readonly string[]).includes(user.tenant_id ?? 'public')) return false;
     // Privilege = wildcard permission (exact predicate shared with the server).
-    if (item.requiredPermission && !isPrivileged(user) && !user.permissions?.includes(item.requiredPermission)) return false;
+    if (item.requiredPermission && !hasPermission(user, item.requiredPermission)) return false;
     return true;
   })
 
@@ -574,14 +576,16 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
 
                 {/* Administration */}
                 {adminItems.length > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <div className="px-2 pt-2 pb-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                        {t('nav.administration', 'Administration')}
-                      </p>
+                  <Can permission="*">
+                    <div className="flex flex-col gap-1">
+                      <div className="px-2 pt-2 pb-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
+                          {t('nav.administration', 'Administration')}
+                        </p>
+                      </div>
+                      {adminItems.map(renderNavItem)}
                     </div>
-                    {adminItems.map(renderNavItem)}
-                  </div>
+                  </Can>
                 )}
 
                 {/* ECL Scope Card */}

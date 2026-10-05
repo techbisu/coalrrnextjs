@@ -9,11 +9,13 @@ import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { randomUUID, createHash } from 'crypto'
 
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    const user = 'user' in auth ? auth.user : null
+    if (!auth.success) return auth.response
+    const user = auth.user
 
     const claimsResult = await getClaimsUseCase.execute()
     if (!claimsResult.isSuccess) {
@@ -23,7 +25,7 @@ export async function GET() {
     let allClaims = claimsResult.value || []
 
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
+    if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
       const userId = (user.id || '').toLowerCase().trim()
@@ -137,14 +139,7 @@ export async function GET() {
       include: {
         nominee_pool_contribution: {
           include: {
-            form_i_claim: {
-              select: {
-                id: true,
-                claim_code: true,
-                citizen_id_hash: true,
-                form_i_claim_plot: true,
-              },
-            },
+            share_register: true,
           },
         },
         application: true,
@@ -152,11 +147,25 @@ export async function GET() {
       orderBy: { updt_ts: 'desc' },
     })
 
+    // Batched claim lookup (contribution.form_i_claim_id ?? share_register.claim_id).
+    const ndAllContribs = submittedPools.flatMap((p) => p.nominee_pool_contribution ?? [])
+    const ndClaimIds = [...new Set(ndAllContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+    const ndClaimRows = ndClaimIds.length
+      ? await db.form_i_claim.findMany({
+          where: { id: { in: ndClaimIds } },
+          select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+        })
+      : []
+    const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
+
     const owners = await db.land_owner.findMany()
     const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
 
     const submittedNominations = submittedPools.map((pool) => {
-      const contributions = pool.nominee_pool_contribution || []
+      const contributions = (pool.nominee_pool_contribution ?? []).map((c: any) => ({
+        ...c,
+        form_i_claim: ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+      }))
       const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
       const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
 
@@ -199,6 +208,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await authorizeApi(['pool.contribute', 'pool.create', 'employment.apply', '*'])
+    if (!auth.success) return auth.response
+
     const body = await readJson<any>(req)
     const parseResult = nomineeClaimSchema.safeParse(body)
     if (!parseResult.success) {
@@ -375,6 +387,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await authorizeApi(['pool.file.workspace.upload', 'pool.contribute', 'employment.apply', '*'])
+    if (!auth.success) return auth.response
+
     const body = await readJson<{ pool_id: string; signed_form_a_doc_id: string }>(req)
     if (!body || !body.pool_id || !body.signed_form_a_doc_id) {
       return badRequest('pool_id and signed_form_a_doc_id are required')

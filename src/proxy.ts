@@ -1,12 +1,14 @@
 /**
- * Next.js Edge Middleware — COALRR Enterprise & Public Gatekeeper
+ * Next.js Network Proxy (formerly Edge Middleware) — COALRR Enterprise & Public Gatekeeper
  *
- * Implements Step 5: Edge Security & Proxy Stream:
+ * Implements Step 5: Network Boundary Security & Proxy Stream:
  * 1. Security Headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer & Permissions Policy)
  * 2. Host Header Validation (Anti-Host Header Poisoning via app.config.ts)
- * 3. Edge Sliding-Window Rate Limiting (Sensitive auth & portal endpoints)
+ * 3. Sliding-Window Rate Limiting (Sensitive auth & portal endpoints)
  * 4. Session Inactivity Tracking (Sliding idle timeout enforcement & cookie invalidation)
  * 5. Route Matcher (Excludes static assets, next images, and static formats)
+ *
+ * Conforms to Next.js 16+ "proxy" file convention (formerly middleware.ts).
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -73,7 +75,7 @@ function getSessionTimestamp(req: NextRequest, isCitizen: boolean): number | nul
   return null
 }
 
-export function middleware(req: NextRequest): NextResponse {
+export function proxy(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl
 
   // 1. Bypass static assets
@@ -87,29 +89,7 @@ export function middleware(req: NextRequest): NextResponse {
     return hostCheck.response
   }
 
-  // 3. Edge Rate Limiting on sensitive routes
-  const rateLimitTier = edgeRateLimiter.getTierForPath(pathname)
-  if (rateLimitTier) {
-    const clientIp = edgeRateLimiter.getClientIp(req)
-    const rateLimit = edgeRateLimiter.check(clientIp, rateLimitTier)
-
-    if (!rateLimit.allowed) {
-      const response = NextResponse.json(
-        {
-          error: 'Too Many Requests',
-          message: 'Rate limit exceeded. Please try again later.',
-        },
-        { status: 429 }
-      )
-      response.headers.set('Retry-After', String(rateLimit.retryAfter ?? 60))
-      response.headers.set('X-RateLimit-Limit', String(rateLimit.limit))
-      response.headers.set('X-RateLimit-Remaining', '0')
-      response.headers.set('X-RateLimit-Reset', String(Math.ceil(rateLimit.resetAt / 1000)))
-      return SecurityHeadersStage.apply(req, response)
-    }
-  }
-
-  // 4. Session Inactivity Tracking
+  // 3. Session Inactivity Tracking
   const sessionCookie = req.cookies.get(authConfig.cookies.session)?.value
   const citizenCookie = req.cookies.get(authConfig.cookies.citizenSession)?.value
   const hasActiveSession = Boolean(sessionCookie || citizenCookie)
@@ -154,6 +134,42 @@ export function middleware(req: NextRequest): NextResponse {
     }
   }
 
+  // 4. Rate Limiting on sensitive routes & APIs
+  const rateLimitTier = edgeRateLimiter.getTierForPath(pathname, {
+    hasEnterpriseSession: Boolean(sessionCookie),
+    hasCitizenSession: isCitizen,
+  })
+
+  if (rateLimitTier) {
+    const clientIp = edgeRateLimiter.getClientIp(req)
+    // Rate limit identifier: for authenticated users, isolate quota per user session so
+    // office NAT gateways and localhost dev do not throttle multiple tabs/users.
+    // For auth and unauthenticated routes, track by client IP for anti-abuse & brute-force prevention.
+    const identifier =
+      rateLimitTier === 'enterprise' && sessionCookie
+        ? `sess_${sessionCookie}`
+        : rateLimitTier === 'citizen' && citizenCookie
+        ? `cit_${citizenCookie}`
+        : clientIp
+
+    const rateLimit = edgeRateLimiter.check(identifier, rateLimitTier)
+
+    if (!rateLimit.allowed) {
+      const response = NextResponse.json(
+        {
+          error: 'Too Many Requests',
+          message: 'Rate limit exceeded. Please try again later.',
+        },
+        { status: 429 }
+      )
+      response.headers.set('Retry-After', String(rateLimit.retryAfter ?? 60))
+      response.headers.set('X-RateLimit-Limit', String(rateLimit.limit))
+      response.headers.set('X-RateLimit-Remaining', '0')
+      response.headers.set('X-RateLimit-Reset', String(Math.ceil(rateLimit.resetAt / 1000)))
+      return SecurityHeadersStage.apply(req, response)
+    }
+  }
+
   // 5. Proceed with request
   const response = NextResponse.next()
 
@@ -175,6 +191,9 @@ export function middleware(req: NextRequest): NextResponse {
   // 6. Apply Security Headers
   return SecurityHeadersStage.apply(req, response)
 }
+
+// Backward-compatible alias if needed during transition
+export const middleware = proxy
 
 export const config = {
   matcher: [

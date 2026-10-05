@@ -4,7 +4,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { Container } from '@/infrastructure/di/Container'
 import { Audit } from '@/core/audit/services/AuditService'
-import { isPrivileged } from '@/core/authorization/privilege'
+import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,21 +28,15 @@ export async function POST(req: NextRequest) {
     // 2. Server-side Auth and Permission Check
     const reqPerm = `${instance.template_code.toLowerCase()}.review`
     const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view'])
-    if ('error' in auth) {
-      // auth.error is already a typed Response (401 no-session / 403 no-permission)
-      return auth.error
+    if (!auth.success) {
+      return auth.response
     }
 
-    const userPerms = auth.user.permissions || []
     // Exact semantics — authorizeApi already granted wildcard privilege via
     // canAny; this recheck is exact-permission only, never role names.
-    const hasPermission =
-      userPerms.includes(reqPerm) ||
-      userPerms.includes('document.review') ||
-      userPerms.includes('workflow.approve') ||
-      isPrivileged({ permissions: userPerms })
+    const hasPerm = hasAnyPermission(auth.user, [reqPerm, 'document.review', 'workflow.approve'])
 
-    if (!hasPermission) {
+    if (!hasPerm) {
       return NextResponse.json({ error: `Forbidden: Requires permission ${reqPerm}` }, { status: 403 })
     }
 

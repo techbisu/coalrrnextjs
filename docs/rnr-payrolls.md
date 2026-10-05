@@ -73,17 +73,24 @@ Calculations are executed with arbitrary precision using `decimal.js` with 28 di
 
 ---
 
-## 3. The 7-Stage Enterprise Workflow Spine
+## 3. Canonical 8-State Payroll Machine
 
-M7 implements the canonical M37 7-stage approval spine governing R&R compensation awards:
-1. `Drafting` (Unit office assembling lines from census-LOCKED + PAN-verified families)
-2. `UnitSubmitted` (Locked and forwarded for Area Vetting)
-3. `AreaVetting` (Field & SOR verification)
-4. `HqVetting` (General Management & Finance committee vetting)
-5. `DirectorConsent` (Technical & Financial concurrence)
-6. `CmdSanction` (CMD award sanction + permanent award sequence allocation `RNR/<projCd>/<seq>`)
-7. `RnRAwardApproved` (Award sanctioned; convergence-ready for M8 disbursement; non-terminal)
-8. `Published` (Public notice website/village pasting registered)
+M7 payrolls run the DB-seeded canonical **8-state `RNR_PAYROLL` machine** (`public.workflow_states`, `workflow_code = 'RNR_PAYROLL'`), enforced by the `rnr.payroll.state` CHECK constraint, mirrored in `src/core/config/rnr.config.ts` (`rnrConfig.payrollStates` / `transitions` / `terminalStates`), and CI-guarded by `tests/unit/config/config-consistency.test.ts` (BR-20 / BR-26). State literals are NEVER hand-listed — derive them via `rnrConfig.payrollStateValues`.
+
+The legacy M37 vocabulary (`Submitted`, `UnderReview`, `Approved`, `Returned`, `Cancelled`, `Published`) was remapped away by migration M37 and must not resurface: a "return" transitions BACK to the previous stage (no standalone `Returned` state) and publication is a **transition**, not a state.
+
+| # | State | Stage meaning | Allowed transitions |
+|---|-------|---------------|---------------------|
+| 1 | `Drafting` | Unit office assembling lines from census-LOCKED + PAN-verified families | `UnitSubmitted` |
+| 2 | `UnitSubmitted` | Locked and forwarded for Area vetting | `AreaVetting`, `Drafting` (return) |
+| 3 | `AreaVetting` | Field & SOR verification (area office) | `HqVetting`, `UnitSubmitted` (return) |
+| 4 | `HqVetting` | General Management & Finance committee vetting (HQ office) | `DirectorConsent`, `AreaVetting` (return) |
+| 5 | `DirectorConsent` | Technical & financial concurrence (board) | `CmdSanction`, `HqVetting` (return) |
+| 6 | `CmdSanction` | CMD award sanction; `rr_award_no` supplied + permanent award sequence `RNR/<projCd>/<seq>` allocated | `RnRAwardApproved`, `DirectorConsent` (return), `Rejected` |
+| 7 | `RnRAwardApproved` | **Terminal** — award sanctioned; convergence-ready for M8 disbursement | — |
+| 8 | `Rejected` | **Terminal** — award rejected at CMD sanction | — |
+
+**Publish gate (M7-5):** `PublishRnrAwardUseCase` runs ONLY from `CmdSanction` (`rnrConfig.publishPreconditionState`) and advances the award to `RnRAwardApproved` once the website-notice + village-pasting evidence is registered. Publishing from any other state is rejected fail-loud.
 
 ---
 

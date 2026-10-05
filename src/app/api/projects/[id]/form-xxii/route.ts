@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> }
  */
 export async function GET(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('project.view')
-  if ('error' in auth) return auth.error
+  if (!auth.success) return auth.response
 
   const { id: project_id } = await params
 

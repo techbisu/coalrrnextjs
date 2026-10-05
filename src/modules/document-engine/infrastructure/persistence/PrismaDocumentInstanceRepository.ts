@@ -52,7 +52,7 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     })
   }
 
-  async create(data: Omit<document_instance, 'document_instance_id' | 'entry_ts' | 'updt_ts' | 'entry_by' | 'updt_by'>): Promise<document_instance> {
+  async create(data: Partial<document_instance> & { template_code: string; application_id: string }): Promise<document_instance> {
     const createData = { ...data } as any;
     if (!createData.document_instance_id) createData.document_instance_id = createData.id || randomUUID();
     delete createData.id;

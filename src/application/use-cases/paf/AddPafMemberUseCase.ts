@@ -1,6 +1,7 @@
 /**
  * AddPafMemberUseCase
  */
+import { nowEpoch } from '@/shared/utils/epoch';
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, PafMemberRow } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -62,7 +63,7 @@ export class AddPafMemberUseCase implements IUseCase<AddPafMemberRequest, PafMem
       pan_last4,
       is_dependent: data.is_dependent ?? true,
       entry_by: request.actor_user_id,
-      entry_ts: BigInt(Date.now()),
+      entry_ts: nowEpoch(),
     })
   }
 }

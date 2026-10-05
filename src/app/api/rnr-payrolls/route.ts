@@ -9,7 +9,7 @@ import { CreateRnrPayrollSchema } from '@/shared/schemas/rnr-payroll.schema'
 export async function GET() {
   try {
     const auth = await authorizeApi(['rnr.view', 'payroll.view', 'project.view'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const result = await getRnrPayrollsUseCase.execute()
     
@@ -27,7 +27,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi(['rnr.create', 'payroll.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await readJson<Record<string, unknown>>(req)
     if (!body) return badRequest('Invalid body')

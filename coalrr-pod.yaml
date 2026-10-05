@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coalrr-pod
+spec:
+  containers:
+    # 1. PostgreSQL Database Container
+    - name: coalrr-postgres
+      image: docker.io/library/postgres:16-alpine
+      env:
+        - name: POSTGRES_DB
+          value: coalrr_db
+        - name: POSTGRES_USER
+          value: coalrr_admin
+        - name: POSTGRES_PASSWORD
+          value: StrongPassword123
+      volumeMounts:
+        - mountPath: /var/lib/postgresql/data
+          name: pgdata
+
+    # 2. Redis Cache & BullMQ Queue Container
+    - name: coalrr-redis
+      image: docker.io/library/redis:7-alpine
+      command: ["redis-server", "--appendonly", "yes"]
+      volumeMounts:
+        - mountPath: /data
+          name: redisdata
+
+    # 3. Next.js Standalone Application Container
+    - name: coalrr-app
+      image: localhost/coalrr-app:latest
+      env:
+        - name: NODE_ENV
+          value: production
+        - name: PORT
+          value: "3000"
+        - name: HOSTNAME
+          value: "0.0.0.0"
+        - name: DATABASE_URL
+          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
+        - name: REDIS_URL
+          value: redis://localhost:6379
+        - name: STORAGE_PROVIDER
+          value: LOCAL
+        - name: PAN_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-1
+        - name: AADHAAR_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-2
+        - name: NEXT_PUBLIC_APP_URL
+          value: http://localhost:3000
+      ports:
+        - containerPort: 3000
+          hostPort: 3000
+      volumeMounts:
+        - mountPath: /app/uploads
+          name: uploads
+
+  volumes:
+    - name: pgdata
+      persistentVolumeClaim:
+        claimName: coalrr_pgdata
+    - name: redisdata
+      persistentVolumeClaim:
+        claimName: coalrr_redisdata
+    - name: uploads
+      persistentVolumeClaim:
+        claimName: coalrr_uploads

@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { authorizeApi } from '@/core/authorization/middleware/authorize';
 
 // GET /api/document-engine/form-iii-registry
 // Fetches all FORM_III document instances from PostgreSQL DB for Tab 3 Employment & Compensation Allotment Registry persistence & signature status
 export async function GET() {
   try {
+    const auth = await authorizeApi('project.view')
+    if (!auth.success) return auth.response
     const instances = await db.document_instance.findMany({
       where: { template_code: "FORM_III" },
       orderBy: { entry_ts: "desc" },

@@ -27,6 +27,7 @@ import { seedProposalChecklist } from './proposal_checklist.seed'
 import { seedWorkflowActionHistory } from './workflow_action_history.seed'
 import { seedDocumentTemplate } from './document_template.seed'
 import { seedDocumentTemplateSignature } from './document_template_signature.seed'
+import { seedM2WalkWorld } from './m2_walk.seed'
 
 const db = createRawPrismaClient()
 
@@ -59,6 +60,9 @@ async function main() {
     // 3. IAM (Users & Roles)
     await seedUsers(db)
     await seedRole(db)
+    // M2 readiness mission (T1): adjacent-mine desks, wrong-area negatives,
+    // role re-anchor after the seedRole wipe. Runs AFTER seedRole by design.
+    await seedM2WalkWorld(db)
     
     // 4. Events & Notifications
     await seedEventRegistry(db)

@@ -11,6 +11,7 @@ import {
   DialogFooter,
 } from '@/shared/components/ui/dialog'
 import { Button } from '@/shared/components/ui/button'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Checkbox } from '@/shared/components/ui/checkbox'
@@ -68,23 +69,23 @@ export function SignLockPossessionModal({
   // Validation errors
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  const isCbaOrRfctlarr = acqModeId === 1 || acqModeId === 2
-  const isDirectPurchase = acqModeId === 6
-  const isGovtOrForest = [3, 4, 5].includes(acqModeId)
+  const isCbaOrRfctlarr = acqModeId === ACQ_MODE_ID.CBA || acqModeId === ACQ_MODE_ID.RFCTLARR
+  const isDirectPurchase = acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE
+  const isGovtOrForest = [ACQ_MODE_ID.GOVT_TRANSFER, ACQ_MODE_ID.LEASE_GOVT, ACQ_MODE_ID.FOREST_DIVERSION].includes(acqModeId as any)
 
   const modeBadgeText = (() => {
     switch (acqModeId) {
-      case 1:
+      case ACQ_MODE_ID.CBA:
         return 'CBA (A&D) Act (Mode 1)'
-      case 2:
+      case ACQ_MODE_ID.RFCTLARR:
         return 'RFCTLARR Act (Mode 2)'
-      case 3:
+      case ACQ_MODE_ID.GOVT_TRANSFER:
         return 'Govt Transfer (Mode 3)'
-      case 4:
+      case ACQ_MODE_ID.LEASE_GOVT:
         return 'Govt Lease (Mode 4)'
-      case 5:
+      case ACQ_MODE_ID.FOREST_DIVERSION:
         return 'Forest Diversion (Mode 5)'
-      case 6:
+      case ACQ_MODE_ID.DIRECT_PURCHASE:
         return 'Direct Purchase (Mode 6)'
       default:
         return `Acquisition Mode ${acqModeId}`

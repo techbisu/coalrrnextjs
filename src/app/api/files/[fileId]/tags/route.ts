@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const permission = resolveUploadPermission(entityType)
 
     const auth = await authorizeApi(permission)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { fileId } = await ctx.params
     const body = await req.json()

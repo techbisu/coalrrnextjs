@@ -27,7 +27,7 @@ const SKIP_DIRS = new Set([
 ]);
 
 const TYPED_PERMISSION_PREFIX =
-  /^(project|acquisition|proposal|payroll|pool|employment|form_|disbursement|ledger|admin|file|citizen|claim|rnr|workflow|audit|dashboard|milestone|possession|mobile|user|role|permission|document|edx|compensation|land_schedule|payment)\./;
+  /^(land|project|acquisition|proposal|payroll|pool|employment|form_|disbursement|ledger|admin|file|citizen|claim|rnr|workflow|audit|dashboard|milestone|possession|mobile|user|role|permission|document|edx|compensation|land_schedule|payment)\./;
 
 const LITERAL_REGEX = /['"]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"]/g;
 
@@ -147,7 +147,10 @@ describe('Permission-Diff Invariant', () => {
         file.content.includes('authorizeModuleApi') ||
         file.path.endsWith('PermissionResolver.ts') ||
         file.content.includes('document.download_docx') ||
-        file.content.includes('hasPermission');
+        file.content.includes('hasPermission') ||
+        file.content.includes('usePermission') ||
+        file.content.includes('can(') ||
+        file.content.includes('canAny(');
       if (!isAuthz) continue;
 
       const regex = new RegExp(LITERAL_REGEX.source, LITERAL_REGEX.flags);

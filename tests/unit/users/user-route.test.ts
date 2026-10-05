@@ -32,7 +32,7 @@ vi.mock('@/lib/db', () => ({
 describe('GET /api/users/[id] Route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(authorizeApi).mockResolvedValue({ user: { id: 'admin-1' } } as never);
+    vi.mocked(authorizeApi).mockResolvedValue({ success: true, user: { id: 'admin-1' } } as never);
   });
 
   it('should return user details with id when numId is valid', async () => {

@@ -199,7 +199,7 @@ CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION   // = 'employment_application'
  | `id` | `UUID PK` | Primary key (`gen_random_uuid()`) |
  | `pool_id` | `UUID` | FK → `employment.nominee_pool(pool_id)` |
  | `share_reg_id` | `UUID/TEXT` | FK → `claims.share_register(share_reg_id)` — DB-enforced mandatory anchor |
- | `form_i_claim_id` | `UUID/TEXT NULL` | FK → `public.form_i_claim(id)` — optional/nullable |
+ | `form_i_claim_id` | `UUID/TEXT NULL` | Optional scalar reference (no physical DB FK to `claims.form_i_claim`; Prisma relation cannot be included). Canonical read (Option i, 2026-10-01): `include: { share_register: true }` + batched `form_i_claim.findMany` keyed by `form_i_claim_id ?? share_register.claim_id` |
  | `owner_id` | `UUID NULL` | Contributor (land owner or heir) |
  | `share_acres` | `NUMERIC(10,4)` | Acres contributed from this share |
  | `nomination_source` | `VARCHAR(20)` | `PORTAL` / `ASSISTED` / `INTERNAL` |
@@ -344,7 +344,7 @@ This migration performs:
 2. Adds bio-data columns to `employment.application`: `nominee_dob DATE`, `nominee_education VARCHAR(100)`, `nominee_address TEXT`, `nominee_phone VARCHAR(15)`
 3. Adds `nomination_source VARCHAR(20)` to `employment.nominee_pool_contribution`
 4. Adds DB-level FK: `nominee_pool_contribution.share_reg_id → claims.share_register(share_reg_id)`
-5. Adds DB-level nullable FK: `nominee_pool_contribution.form_i_claim_id → public.form_i_claim(id)`
+5. Retains `nominee_pool_contribution.form_i_claim_id` as a scalar column (no physical DB FK constraint to `claims.form_i_claim`; FKs on `nominee_pool_contribution` are strictly to `employment.nominee_pool` and `claims.share_register`)
 6. Adds `job_serial_no INTEGER NULL` and `job_serial_code VARCHAR(50) NULL` to `disbursement.entitlement_ledger`
 7. Adds 9-value CHECK constraint on `employment.application.state`
 8. Drops `is_female_counselled BOOLEAN` column from `employment.application` (if it exists) — JSONB presence is the sole gate

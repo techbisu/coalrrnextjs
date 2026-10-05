@@ -18,12 +18,8 @@ interface PageProps {
 }
 
 export default async function ProposalsPage({ searchParams }: PageProps) {
-  let auth = await authorizeApi('proposal.view')
-  if (auth.error) {
-    auth = await authorizeApi('acquisition.view')
-  }
-
-  if (auth.error) {
+  const auth = await authorizeApi(['proposal.view', 'acquisition.view'])
+  if (!auth.success) {
     redirect('/')
   }
 

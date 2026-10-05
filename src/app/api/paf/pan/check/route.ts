@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     }
 
     const auth = await authorizeApi(PAF_PERMISSIONS.CREATE)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const body = await req.json()
     const parsed = PanCheckRequestSchema.safeParse(body)

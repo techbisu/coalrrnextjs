@@ -7,7 +7,7 @@ import { Container, updateRnrPayrollLineUseCase, deleteRnrPayrollLineUseCase } f
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; lineId: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.assemble', 'rnr.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id, lineId } = await params
     const body = await readJson<Record<string, unknown>>(req)
@@ -45,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string; lineId: string }> }) {
   try {
     const auth = await authorizeApi(['rnr.assemble', 'rnr.create'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id, lineId } = await params
     

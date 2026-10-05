@@ -334,6 +334,9 @@ export class PrismaProjectRepository implements IProjectRepository {
     
     let aprvCd = existingAprv?.aprvCd;
     if (!existingAprv) {
+      // NOT a timestamp: aprvCd is a business surrogate key where millisecond
+      // precision maximises uniqueness/ordering. nowEpoch() deliberately NOT used.
+      // eslint-disable-next-line no-restricted-syntax -- business key generator, see docs/justified-complexity-register.md
       aprvCd = BigInt(Date.now());
       await db.projAprv.create({
         data: {

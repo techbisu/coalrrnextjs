@@ -1,5 +1,6 @@
 'use server'
 
+import { nowEpoch } from '@/shared/utils/epoch';
 import { createMasterDataUseCase, updateMasterDataUseCase } from '@/infrastructure/di/Container'
 import { revalidatePath } from 'next/cache'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
@@ -8,12 +9,12 @@ import { auditQueue as AuditQueue } from '@/infrastructure/di/Container'
 
 export async function createMasterRecord(modelName: string, data: any) {
   const auth = await authorizeApi('acquisition.edit')
-  if (auth.error) throw new Error('Unauthorized')
+  if (!auth.success) throw new Error('Unauthorized')
 
   // Inject audit fields — entry_ts is BigInt (epoch ms), entry_by is user name/id
   const enrichedData = {
     ...data,
-    entry_ts: BigInt(Date.now()),
+    entry_ts: nowEpoch(),
     entry_by: auth.user.name ?? auth.user.id,
   }
 
@@ -41,12 +42,12 @@ export async function createMasterRecord(modelName: string, data: any) {
 
 export async function updateMasterRecord(modelName: string, pkField: string, id: any, data: any) {
   const auth = await authorizeApi('acquisition.edit')
-  if (auth.error) throw new Error('Unauthorized')
+  if (!auth.success) throw new Error('Unauthorized')
 
   // Inject update audit fields
   const enrichedData = {
     ...data,
-    updt_ts: BigInt(Date.now()),
+    updt_ts: nowEpoch(),
     updt_by: auth.user.name ?? auth.user.id,
   }
 

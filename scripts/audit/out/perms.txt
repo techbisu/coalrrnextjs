@@ -1,0 +1,209 @@
+﻿Total permissions in DB: 204
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé name                                         Γöé module                 Γöé group_name                 Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé '*'                                          Γöé null                   Γöé null                       Γöé
+Γöé 1       Γöé 'acquisition.annexure.verify'                Γöé null                   Γöé null                       Γöé
+Γöé 2       Γöé 'acquisition.approve'                        Γöé null                   Γöé null                       Γöé
+Γöé 3       Γöé 'acquisition.create'                         Γöé null                   Γöé null                       Γöé
+Γöé 4       Γöé 'acquisition.edit'                           Γöé null                   Γöé null                       Γöé
+Γöé 5       Γöé 'acquisition.file.workspace.unlink'          Γöé null                   Γöé null                       Γöé
+Γöé 6       Γöé 'acquisition.file.workspace.upload'          Γöé null                   Γöé null                       Γöé
+Γöé 7       Γöé 'acquisition.file.workspace.view'            Γöé null                   Γöé null                       Γöé
+Γöé 8       Γöé 'acquisition.gazette.record'                 Γöé null                   Γöé null                       Γöé
+Γöé 9       Γöé 'acquisition.mutation.record'                Γöé null                   Γöé null                       Γöé
+Γöé 10      Γöé 'acquisition.view'                           Γöé null                   Γöé null                       Γöé
+Γöé 11      Γöé 'admin.permissions.manage'                   Γöé null                   Γöé null                       Γöé
+Γöé 12      Γöé 'admin.permissions.view'                     Γöé null                   Γöé null                       Γöé
+Γöé 13      Γöé 'admin.roles.manage'                         Γöé null                   Γöé null                       Γöé
+Γöé 14      Γöé 'admin.roles.view'                           Γöé null                   Γöé null                       Γöé
+Γöé 15      Γöé 'admin.users.manage'                         Γöé null                   Γöé null                       Γöé
+Γöé 16      Γöé 'admin.users.view'                           Γöé null                   Γöé null                       Γöé
+Γöé 17      Γöé 'audit.export'                               Γöé 'audit'                Γöé 'Audit & Security'         Γöé
+Γöé 18      Γöé 'audit.view'                                 Γöé 'audit'                Γöé 'Audit & Security'         Γöé
+Γöé 19      Γöé 'citizen.formA.submit'                       Γöé null                   Γöé null                       Γöé
+Γöé 20      Γöé 'citizen.pool.view.own'                      Γöé null                   Γöé null                       Γöé
+Γöé 21      Γöé 'claim.approve'                              Γöé null                   Γöé null                       Γöé
+Γöé 22      Γöé 'claim.create'                               Γöé 'claim'                Γöé 'M3: Form-I Claims'        Γöé
+Γöé 23      Γöé 'claim.edit'                                 Γöé 'claim'                Γöé 'M3: Form-I Claims'        Γöé
+Γöé 24      Γöé 'claim.verify'                               Γöé 'claim'                Γöé 'M3: Form-I Claims'        Γöé
+Γöé 25      Γöé 'claim.view'                                 Γöé 'claim'                Γöé 'M3: Form-I Claims'        Γöé
+Γöé 26      Γöé 'compensation.approve'                       Γöé null                   Γöé null                       Γöé
+Γöé 27      Γöé 'compensation.edit'                          Γöé null                   Γöé null                       Γöé
+Γöé 28      Γöé 'compensation.view'                          Γöé null                   Γöé null                       Γöé
+Γöé 29      Γöé 'dashboard.view'                             Γöé 'dashboard'            Γöé 'Dashboard'                Γöé
+Γöé 30      Γöé 'disbursement.annuity.manage'                Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 31      Γöé 'disbursement.approve'                       Γöé null                   Γöé null                       Γöé
+Γöé 32      Γöé 'disbursement.approve_finance'               Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 33      Γöé 'disbursement.create'                        Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 34      Γöé 'disbursement.decrypt_bank'                  Γöé null                   Γöé null                       Γöé
+Γöé 35      Γöé 'disbursement.execute'                       Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 36      Γöé 'disbursement.file.workspace.upload'         Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 37      Γöé 'disbursement.file.workspace.view'           Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 38      Γöé 'disbursement.reconcile'                     Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 39      Γöé 'disbursement.tribunal.record'               Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 40      Γöé 'disbursement.view'                          Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 41      Γöé 'document.download'                          Γöé 'document'             Γöé 'document Engine'          Γöé
+Γöé 42      Γöé 'document.download_docx'                     Γöé null                   Γöé null                       Γöé
+Γöé 43      Γöé 'document.edit'                              Γöé null                   Γöé null                       Γöé
+Γöé 44      Γöé 'document.generate'                          Γöé 'document'             Γöé 'document Engine'          Γöé
+Γöé 45      Γöé 'document.preview'                           Γöé 'document'             Γöé 'document Engine'          Γöé
+Γöé 46      Γöé 'document.review'                            Γöé null                   Γöé null                       Γöé
+Γöé 47      Γöé 'document.sign'                              Γöé 'document'             Γöé 'document Engine'          Γöé
+Γöé 48      Γöé 'document.view'                              Γöé 'document'             Γöé 'document Engine'          Γöé
+Γöé 49      Γöé 'edx.dispatch'                               Γöé null                   Γöé null                       Γöé
+Γöé 50      Γöé 'edx.record'                                 Γöé null                   Γöé null                       Γöé
+Γöé 51      Γöé 'employment.apply'                           Γöé 'employment'           Γöé 'M10: Employment'          Γöé
+Γöé 52      Γöé 'employment.appoint'                         Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 53      Γöé 'employment.approve'                         Γöé 'employment'           Γöé 'M10: Employment'          Γöé
+Γöé 54      Γöé 'employment.area_verify'                     Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 55      Γöé 'employment.file.workspace.upload'           Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 56      Γöé 'employment.file.workspace.view'             Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 57      Γöé 'employment.form_v.submit'                   Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 58      Γöé 'employment.hq_screen'                       Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 59      Γöé 'employment.pool.create'                     Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 60      Γöé 'employment.pool.view'                       Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 61      Γöé 'employment.publish'                         Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 62      Γöé 'employment.reject'                          Γöé 'employment'           Γöé 'M10: Employment'          Γöé
+Γöé 63      Γöé 'employment.serial.view'                     Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 64      Γöé 'employment.unit_verify'                     Γöé 'EMPLOYMENT_APP'       Γöé null                       Γöé
+Γöé 65      Γöé 'employment.view'                            Γöé 'employment'           Γöé 'M10: Employment'          Γöé
+Γöé 66      Γöé 'file.delete'                                Γöé 'file'                 Γöé 'File Management'          Γöé
+Γöé 67      Γöé 'file.download'                              Γöé 'file'                 Γöé 'File Management'          Γöé
+Γöé 68      Γöé 'file.share'                                 Γöé 'file'                 Γöé 'File Management'          Γöé
+Γöé 69      Γöé 'file.upload'                                Γöé 'file'                 Γöé 'File Management'          Γöé
+Γöé 70      Γöé 'file.workspace.unlink'                      Γöé null                   Γöé null                       Γöé
+Γöé 71      Γöé 'file.workspace.upload'                      Γöé null                   Γöé null                       Γöé
+Γöé 72      Γöé 'file.workspace.view'                        Γöé null                   Γöé null                       Γöé
+Γöé 73      Γöé 'form_vii.sign.adjacent_area_gm'             Γöé null                   Γöé null                       Γöé
+Γöé 74      Γöé 'form_vii.sign.adjacent_area_land_officer'   Γöé null                   Γöé null                       Γöé
+Γöé 75      Γöé 'form_vii.sign.adjacent_land_clerk'          Γöé null                   Γöé null                       Γöé
+Γöé 76      Γöé 'form_vii.sign.adjacent_project_agent'       Γöé null                   Γöé null                       Γöé
+Γöé 77      Γöé 'form_vii.sign.adjacent_project_manager'     Γöé null                   Γöé null                       Γöé
+Γöé 78      Γöé 'form_vii.sign.adjacent_survey_officer'      Γöé null                   Γöé null                       Γöé
+Γöé 79      Γöé 'form_vii.sign.purchasing_area_gm'           Γöé null                   Γöé null                       Γöé
+Γöé 80      Γöé 'form_vii.sign.purchasing_area_land_officer' Γöé null                   Γöé null                       Γöé
+Γöé 81      Γöé 'form_vii.sign.purchasing_land_clerk'        Γöé null                   Γöé null                       Γöé
+Γöé 82      Γöé 'form_vii.sign.purchasing_project_agent'     Γöé null                   Γöé null                       Γöé
+Γöé 83      Γöé 'form_vii.sign.purchasing_project_manager'   Γöé null                   Γöé null                       Γöé
+Γöé 84      Γöé 'form_vii.sign.purchasing_survey_officer'    Γöé null                   Γöé null                       Γöé
+Γöé 85      Γöé 'form_xvi.sign.agent'                        Γöé ''                     Γöé ''                         Γöé
+Γöé 86      Γöé 'form_xvi.sign.manager'                      Γöé ''                     Γöé ''                         Γöé
+Γöé 87      Γöé 'form_xvi.sign.surveyor'                     Γöé ''                     Γöé ''                         Γöé
+Γöé 88      Γöé 'form_xxii.sign.area_gm'                     Γöé null                   Γöé null                       Γöé
+Γöé 89      Γöé 'form_xxii.sign.area_land_cell_member'       Γöé null                   Γöé null                       Γöé
+Γöé 90      Γöé 'form_xxii.sign.area_land_officer'           Γöé null                   Γöé null                       Γöé
+Γöé 91      Γöé 'land_schedule.edit'                         Γöé null                   Γöé null                       Γöé
+Γöé 92      Γöé 'land_schedule.view'                         Γöé null                   Γöé null                       Γöé
+Γöé 93      Γöé 'ledger.export'                              Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 94      Γöé 'ledger.view'                                Γöé 'DISBURSEMENT'         Γöé null                       Γöé
+Γöé 95      Γöé 'milestone.view'                             Γöé null                   Γöé null                       Γöé
+Γöé 96      Γöé 'mobile.device.register'                     Γöé null                   Γöé null                       Γöé
+Γöé 97      Γöé 'mobile.sync.submit'                         Γöé null                   Γöé null                       Γöé
+Γöé 98      Γöé 'nomination.create'                          Γöé 'nomination'           Γöé 'M9: Nominee Package'      Γöé
+Γöé 99      Γöé 'nomination.track'                           Γöé 'nomination'           Γöé 'M9: Nominee Package'      Γöé
+Γöé 100     Γöé 'nomination.view'                            Γöé 'nomination'           Γöé 'M9: Nominee Package'      Γöé
+Γöé 101     Γöé 'notification.manage'                        Γöé 'notification'         Γöé 'Notifications'            Γöé
+Γöé 102     Γöé 'notification.view'                          Γöé 'notification'         Γöé 'Notifications'            Γöé
+Γöé 103     Γöé 'paf.census'                                 Γöé 'paf'                  Γöé 'M6: PAF Census'           Γöé
+Γöé 104     Γöé 'paf.create'                                 Γöé 'paf'                  Γöé 'M6: PAF Census'           Γöé
+Γöé 105     Γöé 'paf.delete'                                 Γöé 'paf'                  Γöé 'M6: PAF Census'           Γöé
+Γöé 106     Γöé 'paf.edit'                                   Γöé 'paf'                  Γöé 'M6: PAF Census'           Γöé
+Γöé 107     Γöé 'paf.file.workspace.unlink'                  Γöé 'PAF_CENSUS'           Γöé null                       Γöé
+Γöé 108     Γöé 'paf.file.workspace.upload'                  Γöé 'PAF_CENSUS'           Γöé null                       Γöé
+Γöé 109     Γöé 'paf.file.workspace.view'                    Γöé 'PAF_CENSUS'           Γöé null                       Γöé
+Γöé 110     Γöé 'paf.lock'                                   Γöé 'PAF_CENSUS'           Γöé null                       Γöé
+Γöé 111     Γöé 'paf.verify'                                 Γöé 'PAF_CENSUS'           Γöé null                       Γöé
+Γöé 112     Γöé 'paf.view'                                   Γöé 'paf'                  Γöé 'M6: PAF Census'           Γöé
+Γöé 113     Γöé 'payment.create'                             Γöé 'payment'              Γöé 'M8: Payment Ledger'       Γöé
+Γöé 114     Γöé 'payment.seal'                               Γöé 'payment'              Γöé 'M8: Payment Ledger'       Γöé
+Γöé 115     Γöé 'payment.view'                               Γöé 'payment'              Γöé 'M8: Payment Ledger'       Γöé
+Γöé 116     Γöé 'payroll.approve'                            Γöé 'payroll'              Γöé 'M4: Compensation Payroll' Γöé
+Γöé 117     Γöé 'payroll.area_vet'                           Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 118     Γöé 'payroll.award.publish'                      Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 119     Γöé 'payroll.create'                             Γöé 'payroll'              Γöé 'M4: Compensation Payroll' Γöé
+Γöé 120     Γöé 'payroll.edit'                               Γöé 'payroll'              Γöé 'M4: Compensation Payroll' Γöé
+Γöé 121     Γöé 'payroll.file.workspace.unlink'              Γöé null                   Γöé null                       Γöé
+Γöé 122     Γöé 'payroll.file.workspace.upload'              Γöé null                   Γöé null                       Γöé
+Γöé 123     Γöé 'payroll.file.workspace.view'                Γöé null                   Γöé null                       Γöé
+Γöé 124     Γöé 'payroll.hq_vet'                             Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 125     Γöé 'payroll.reject'                             Γöé 'payroll'              Γöé 'M4: Compensation Payroll' Γöé
+Γöé 126     Γöé 'payroll.sign_antidup'                       Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 127     Γöé 'payroll.valuation.request'                  Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 128     Γöé 'payroll.valuation.verify'                   Γöé 'COMPENSATION_PAYROLL' Γöé null                       Γöé
+Γöé 129     Γöé 'payroll.view'                               Γöé 'payroll'              Γöé 'M4: Compensation Payroll' Γöé
+Γöé 130     Γöé 'permission.manage'                          Γöé 'permission'           Γöé 'Administration'           Γöé
+Γöé 131     Γöé 'permission.view'                            Γöé 'permission'           Γöé 'Administration'           Γöé
+Γöé 132     Γöé 'pool.contribute'                            Γöé null                   Γöé null                       Γöé
+Γöé 133     Γöé 'pool.create'                                Γöé null                   Γöé null                       Γöé
+Γöé 134     Γöé 'pool.file.workspace.upload'                 Γöé null                   Γöé null                       Γöé
+Γöé 135     Γöé 'pool.file.workspace.view'                   Γöé null                   Γöé null                       Γöé
+Γöé 136     Γöé 'pool.nominate.internal'                     Γöé null                   Γöé null                       Γöé
+Γöé 137     Γöé 'pool.revoke_contribution'                   Γöé null                   Γöé null                       Γöé
+Γöé 138     Γöé 'pool.view'                                  Γöé null                   Γöé null                       Γöé
+Γöé 139     Γöé 'pool.view.own'                              Γöé null                   Γöé null                       Γöé
+Γöé 140     Γöé 'possession.capture'                         Γöé null                   Γöé null                       Γöé
+Γöé 141     Γöé 'possession.dispatch'                        Γöé null                   Γöé null                       Γöé
+Γöé 142     Γöé 'possession.file.workspace.upload'           Γöé null                   Γöé null                       Γöé
+Γöé 143     Γöé 'possession.file.workspace.view'             Γöé null                   Γöé null                       Γöé
+Γöé 144     Γöé 'possession.record_collector'                Γöé null                   Γöé null                       Γöé
+Γöé 145     Γöé 'possession.sign_manager'                    Γöé null                   Γöé null                       Γöé
+Γöé 146     Γöé 'possession.verify_geotag'                   Γöé null                   Γöé null                       Γöé
+Γöé 147     Γöé 'possession.view'                            Γöé null                   Γöé null                       Γöé
+Γöé 148     Γöé 'project.create'                             Γöé 'project'              Γöé 'M1: Project Master'       Γöé
+Γöé 149     Γöé 'project.delete'                             Γöé 'project'              Γöé 'M1: Project Master'       Γöé
+Γöé 150     Γöé 'project.edit'                               Γöé 'project'              Γöé 'M1: Project Master'       Γöé
+Γöé 151     Γöé 'project.file.workspace.unlink'              Γöé null                   Γöé null                       Γöé
+Γöé 152     Γöé 'project.file.workspace.upload'              Γöé null                   Γöé null                       Γöé
+Γöé 153     Γöé 'project.file.workspace.view'                Γöé null                   Γöé null                       Γöé
+Γöé 154     Γöé 'project.lock'                               Γöé 'project'              Γöé 'M1: Project Master'       Γöé
+Γöé 155     Γöé 'project.view'                               Γöé 'project'              Γöé 'M1: Project Master'       Γöé
+Γöé 156     Γöé 'proposal.addplot'                           Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 157     Γöé 'proposal.approve'                           Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 158     Γöé 'proposal.create'                            Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 159     Γöé 'proposal.delete'                            Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 160     Γöé 'proposal.edit'                              Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 161     Γöé 'proposal.escalate'                          Γöé 'proposal'             Γöé null                       Γöé
+Γöé 162     Γöé 'proposal.file.workspace.unlink'             Γöé null                   Γöé null                       Γöé
+Γöé 163     Γöé 'proposal.file.workspace.upload'             Γöé null                   Γöé null                       Γöé
+Γöé 164     Γöé 'proposal.file.workspace.view'               Γöé null                   Γöé null                       Γöé
+Γöé 165     Γöé 'proposal.reject'                            Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 166     Γöé 'proposal.return'                            Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 167     Γöé 'proposal.sign'                              Γöé null                   Γöé null                       Γöé
+Γöé 168     Γöé 'proposal.view'                              Γöé 'proposal'             Γöé 'M2: Land Acquisition'     Γöé
+Γöé 169     Γöé 'report.export'                              Γöé 'report'               Γöé 'Reports'                  Γöé
+Γöé 170     Γöé 'report.view'                                Γöé 'report'               Γöé 'Reports'                  Γöé
+Γöé 171     Γöé 'rnr.approve'                                Γöé 'rnr'                  Γöé 'M7: R&R Assets'           Γöé
+Γöé 172     Γöé 'rnr.area_vet'                               Γöé null                   Γöé null                       Γöé
+Γöé 173     Γöé 'rnr.assemble'                               Γöé null                   Γöé null                       Γöé
+Γöé 174     Γöé 'rnr.award.publish'                          Γöé null                   Γöé null                       Γöé
+Γöé 175     Γöé 'rnr.create'                                 Γöé 'rnr'                  Γöé 'M7: R&R Assets'           Γöé
+Γöé 176     Γöé 'rnr.edit'                                   Γöé 'rnr'                  Γöé 'M7: R&R Assets'           Γöé
+Γöé 177     Γöé 'rnr.file.workspace.upload'                  Γöé null                   Γöé null                       Γöé
+Γöé 178     Γöé 'rnr.file.workspace.view'                    Γöé null                   Γöé null                       Γöé
+Γöé 179     Γöé 'rnr.hq_vet'                                 Γöé null                   Γöé null                       Γöé
+Γöé 180     Γöé 'rnr.reject'                                 Γöé 'rnr'                  Γöé 'M7: R&R Assets'           Γöé
+Γöé 181     Γöé 'rnr.valuation.request'                      Γöé null                   Γöé null                       Γöé
+Γöé 182     Γöé 'rnr.valuation.verify'                       Γöé null                   Γöé null                       Γöé
+Γöé 183     Γöé 'rnr.view'                                   Γöé 'rnr'                  Γöé 'M7: R&R Assets'           Γöé
+Γöé 184     Γöé 'role.assign'                                Γöé 'role'                 Γöé 'Administration'           Γöé
+Γöé 185     Γöé 'role.create'                                Γöé 'role'                 Γöé 'Administration'           Γöé
+Γöé 186     Γöé 'role.delete'                                Γöé 'role'                 Γöé 'Administration'           Γöé
+Γöé 187     Γöé 'role.edit'                                  Γöé 'role'                 Γöé 'Administration'           Γöé
+Γöé 188     Γöé 'role.manage'                                Γöé null                   Γöé null                       Γöé
+Γöé 189     Γöé 'role.view'                                  Γöé 'role'                 Γöé 'Administration'           Γöé
+Γöé 190     Γöé 'settings.update'                            Γöé 'settings'             Γöé 'Administration'           Γöé
+Γöé 191     Γöé 'settings.view'                              Γöé 'settings'             Γöé 'Administration'           Γöé
+Γöé 192     Γöé 'tier.area_office'                           Γöé null                   Γöé null                       Γöé
+Γöé 193     Γöé 'tier.board'                                 Γöé null                   Γöé null                       Γöé
+Γöé 194     Γöé 'tier.hq_office'                             Γöé null                   Γöé null                       Γöé
+Γöé 195     Γöé 'tier.unit_office'                           Γöé null                   Γöé null                       Γöé
+Γöé 196     Γöé 'user.create'                                Γöé 'user'                 Γöé 'Administration'           Γöé
+Γöé 197     Γöé 'user.delete'                                Γöé 'user'                 Γöé 'Administration'           Γöé
+Γöé 198     Γöé 'user.edit'                                  Γöé 'user'                 Γöé 'Administration'           Γöé
+Γöé 199     Γöé 'user.view'                                  Γöé 'user'                 Γöé 'Administration'           Γöé
+Γöé 200     Γöé 'workflow.approve'                           Γöé 'workflow'             Γöé 'Cross-Module Workflow'    Γöé
+Γöé 201     Γöé 'workflow.reject'                            Γöé 'workflow'             Γöé 'Cross-Module Workflow'    Γöé
+Γöé 202     Γöé 'workflow.return'                            Γöé 'workflow'             Γöé 'Cross-Module Workflow'    Γöé
+Γöé 203     Γöé 'workflow.view'                              Γöé 'workflow'             Γöé 'Cross-Module Workflow'    Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ

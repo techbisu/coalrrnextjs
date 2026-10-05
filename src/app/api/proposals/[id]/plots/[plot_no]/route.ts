@@ -15,7 +15,7 @@ export async function GET(
   const paramsData = await params;
   
   const auth = await authorizeApi('proposal.view');
-  if (auth.error) return auth.error;
+  if (!auth.success) return auth.response;
 
   try {
     const plot = await db.plot_schedule.findUnique({
@@ -84,7 +84,7 @@ export async function PUT(
     const plotId = paramsData.plot_no;
 
     const auth = await authorizeApi('proposal.addplot');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
   try {
     const proposal = await db.acq_proposal.findUnique({
@@ -210,7 +210,7 @@ export async function DELETE(
     const proposalId = paramsData.id;
     
     const auth = await authorizeApi('proposal.addplot');
-    if (auth.error) return auth.error;
+    if (!auth.success) return auth.response;
 
   try {
     const proposal = await db.acq_proposal.findUnique({

@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params
@@ -22,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params

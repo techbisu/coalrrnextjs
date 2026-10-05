@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { middleware, config } from '@/middleware'
+import { proxy, proxy as middleware, config } from '@/proxy'
 import { edgeRateLimiter } from '@/infrastructure/security/EdgeRateLimiter'
 import { authConfig } from '@/core/config/auth.config'
 
@@ -39,7 +39,7 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
   })
 
   describe('1. Security Headers', () => {
-    it('applies all mandatory enterprise security headers to responses', () => {
+    it('applies strict anti-framing defaults to standard routes', () => {
       const req = createRequest('http://localhost:3000/dashboard')
       const res = middleware(req)
 
@@ -52,13 +52,15 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
       expect(csp).toContain("base-uri 'self'")
       expect(csp).toContain("object-src 'none'")
       expect(csp).toContain("frame-ancestors 'none'")
+      expect(csp).toContain("frame-src 'self'")
+      expect(csp).not.toContain("frame-src 'self' blob:")
       expect(csp).toContain("script-src 'self' 'unsafe-eval' 'unsafe-inline'")
       expect(csp).toContain("style-src 'self' 'unsafe-inline'")
-      expect(csp).toContain("img-src 'self' data: blob:")
+      expect(csp).toContain("img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com")
       expect(csp).toContain("font-src 'self' data:")
       expect(csp).toContain("connect-src 'self'")
 
-      // Standard framing and sniffing protection
+      // Strict anti-framing and sniffing protection
       expect(res.headers.get('X-Frame-Options')).toBe('DENY')
       expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
       expect(res.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
@@ -75,6 +77,53 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
       // Fingerprinting headers stripped
       expect(res.headers.get('X-Powered-By')).toBeNull()
       expect(res.headers.get('Server')).toBeNull()
+    })
+
+    it('allows same-origin framing without blob: on document and download routes', () => {
+      const documentRoutes = [
+        'http://localhost:3000/documents',
+        'http://localhost:3000/documents/report-123',
+        'http://localhost:3000/api/files/test-file-123/download',
+        'http://localhost:3000/api/files/test-file-123/download?preview=true',
+        'http://localhost:3000/api/claims/claim-001/download',
+        'http://localhost:3000/api/claims/nomination-form-d/download-form-a',
+      ]
+
+      for (const route of documentRoutes) {
+        const req = createRequest(route)
+        const res = middleware(req)
+
+        expect(res.status).toBe(200)
+
+        const csp = res.headers.get('Content-Security-Policy')
+        expect(csp).toBeDefined()
+        expect(csp).toContain("frame-ancestors 'self'")
+        expect(csp).toContain("frame-src 'self'")
+        expect(csp).not.toContain("frame-src 'self' blob:")
+        expect(csp).not.toContain("frame-ancestors 'none'")
+        expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
+      }
+    })
+
+    it('limits frame-src self blob: strictly to the specific viewer route', () => {
+      const viewerRoutes = [
+        'http://localhost:3000/documents/viewer',
+        'http://localhost:3000/documents/viewer/file-abc',
+      ]
+
+      for (const route of viewerRoutes) {
+        const req = createRequest(route)
+        const res = middleware(req)
+
+        expect(res.status).toBe(200)
+
+        const csp = res.headers.get('Content-Security-Policy')
+        expect(csp).toBeDefined()
+        expect(csp).toContain("frame-ancestors 'self'")
+        expect(csp).toContain("frame-src 'self' blob:")
+        expect(csp).not.toContain("frame-ancestors 'none'")
+        expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN')
+      }
     })
   })
 
@@ -158,6 +207,36 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
         createRequest(authUrl, { headers: { 'x-forwarded-for': ip2 } })
       )
       expect(allowedRes.status).toBe(200)
+    })
+
+    it('applies enterprise tier and isolates quotas per session cookie for authenticated requests', () => {
+      const enterpriseUrl = 'http://localhost:3000/api/master-data/lookup/mine?ignore_scope=true'
+      const session1 = 'enterprise-user-session-1'
+      const session2 = 'enterprise-user-session-2'
+
+      // Enterprise user 1 makes requests beyond unauthenticated limit (which is 60 or 30)
+      for (let i = 0; i < 65; i++) {
+        const res = middleware(
+          createRequest(enterpriseUrl, {
+            cookies: {
+              [authConfig.cookies.session]: session1,
+              [authConfig.cookies.sessionTimestamp]: Date.now().toString(),
+            },
+          })
+        )
+        expect(res.status).toBe(200)
+      }
+
+      // Enterprise user 2 on the same IP is completely unaffected
+      const res2 = middleware(
+        createRequest(enterpriseUrl, {
+          cookies: {
+            [authConfig.cookies.session]: session2,
+            [authConfig.cookies.sessionTimestamp]: Date.now().toString(),
+          },
+        })
+      )
+      expect(res2.status).toBe(200)
     })
   })
 

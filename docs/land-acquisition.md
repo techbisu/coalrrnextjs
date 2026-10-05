@@ -74,11 +74,17 @@ The proposal workspace page is structured into focused, single-responsibility ch
 
 ## Checklist Service Architecture (`master.checklist_requirement_rule` & `public.checklist_submission`)
 
+- **Dropping of Legacy `master.checklist` (M59)**:
+  - The static `master.checklist` table (226 dead rows) was permanently dropped in Migration M59.
+  - Checklist compliance is dynamically resolved via `master.checklist_requirement_rule` and `public.process_step_definition`.
 - **Database Model Mapping & Standard Constants**:
   - `master.checklist_requirement_rule`: Primary key is `chk_id` (`UUID`), unique requirement code is `chk_code` (`VarChar(50)`).
-  - `public.checklist_submission`: `chk_id` FK references `checklist_requirement_rule.chk_id` (aligned from `requirement_id` in M52). `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
+  - `public.checklist_submission`: `chk_id` FK references `checklist_requirement_rule.chk_id` (aligned from `requirement_id` in M52, satisfying BR-19 and ADR DEC-6). `checkable_type` MUST match `ACQ_LAND_SCHEDULE` (`'acq_land_schedule'` imported from `@/core/config/module-codes.config.ts`).
   - **Multi-Tier Caching**: Checklist rules are cached via `ConfigCacheService` (L1 Process RAM + L2 Redis) to avoid DB load.
   - **Single Source of Truth Validation**: Rule metadata is validated with `ChecklistRequirementRuleSchema` in `src/shared/schemas/checklist-rule.schema.ts`.
+- **Dynamic AST Grammar & Context Fields (`show_if`)**:
+  - Condition evaluation uses typed Abstract Syntax Tree (AST) expressions (`{ op, field, value }`) evaluated by `ConditionEvaluator.ts`.
+  - The owning process definition (`LAND_SCHEDULE` in `public.process_definition`) explicitly declares evaluated context fields in `config_json.context_fields` (`acq_mode_id`, `acq_mode`, `workflow_code`, `has_forest_land`, `has_tenancy_land`, etc.) to prevent silent-false evaluation bugs.
 - **Mode-Wise Filtering (`show_if`)**:
   - **Direct Purchase (`acq_mode_id = 6`)**: Renders 11 Universal Core items + 2 Direct Purchase items (*Landowner Title Search Report 13 Years* & *Tripartite Rate Valuation Committee Minutes*) + Form VII & Form XXII. Suppresses all CBA statutory forms (Form II, III, VIII, XVI, XXIV, 1A/1B) and RFCTLARR Board copies.
   - **CBA Act (`acq_mode_id = 1`)**: Renders Sec 4, Sec 7 Gazette Notifications, Form XVI 5-Point Certificate, Form II, Form III, Form VIII, Form XXIV, Form 1A/1B.
@@ -88,50 +94,68 @@ The proposal workspace page is structured into focused, single-responsibility ch
 - **Single File Record Rule**: Regenerating a form (Form-VII, Form-XXII) for a `document_instance` automatically deletes the previous file record and physical file (`deleteFileUseCase`) before saving the new buffer.
 - Prevents file record duplication and orphaned storage files.
 
-## Proposal Lifecycle — Workflow Engine Phases
+## Proposal Lifecycle — 2-Level Hierarchical State/Phase Architecture
 
-**Canonical workflow-code namespace:** every LAND_SCHEDULE proposal's `workflow_code` is one of `LAND_SCHEDULE_CBA` (mode 1), `LAND_SCHEDULE_RFCTLARR` (mode 2), or `LAND_SCHEDULE_DP` (modes 3–6, which conclude by negotiated deed rather than gazette notification). The mapping is owned solely by `resolveWorkflowCode()` in `src/core/config/module-codes.config.ts` and fails loud on unseeded modes. The state machines themselves are seeded exclusively by `db/migrations/M32_FINAL_m2_land_acquisition.sql` — the TypeScript `workflow_states`/`workflow_transitions` seeds were removed to keep the DB the single source of truth (legacy `LAND_SCHEDULE_1/2/6` codes are retired).
+COALRR enforces a **2-Level Hierarchical State/Phase Architecture** that bridges high-level statutory compliance with granular desk-level operations:
+1. **Macro Level (`public.workflow_states`)**: Tracks statutory progress via `acquisition.acq_proposal.overall_status` (widened to `VARCHAR(50)` in Migration M59 to prevent runtime truncation). There are 101 canonical states across the 9 state machines.
+2. **Micro Level (`public.process_step_group`)**: Defines operational step groups anchored via foreign key `workflow_state_code` to `workflow_states.state_code` ($N \text{ groups} : 1 \text{ state}$).
+3. **Dual-Tier Progression**: `TaskWorkflowEngine` advances `current_phase` across micro step groups. It advances macro `overall_status` only upon last-group exhaustion for the given state.
+4. **Dual Authority Model**: Macro FSM transitions strictly require statutory `required_permission` configured on `public.workflow_transitions` (e.g. `proposal.submit`, `proposal.approve`, `proposal.escalate`). Micro step-group hops require desk-tier role permissions plus zero pending blocking tasks (`is_blocking: true`).
 
-All three acquisition modes use the `LAND_SCHEDULE` process definition with different phase groups. Phase routing is DB-driven via `process_step_group.required_for_transition`, and the **initial phase per mode is DB-driven via `master.acqu_mode.initial_phase_cd`** (added by `db/migrations/M33_initial_phase_flags.sql`). Terminal phases are determined solely by `workflow_states.is_terminal` (cached via `ConfigCacheService.getTerminalStates()`) — no hardcoded terminal list exists in code.
+**Canonical workflow-code namespace:** every LAND_SCHEDULE proposal's `workflow_code` is one of `LAND_SCHEDULE_CBA` (mode 1, 23 states), `LAND_SCHEDULE_RFCTLARR` (mode 2, 17 states), or `LAND_SCHEDULE_DP` (modes 3–6, 19 states). Mode resolution is owned solely by `resolveWorkflowCode()` in `src/core/config/module-codes.config.ts` and fails loud on unseeded modes. Initial state is `Drafting` across all three modes.
 
-### CBA (A&D) Act 1957 — `acq_mode_id = 1`
+All three acquisition modes use the `LAND_SCHEDULE` process definition. Phase routing is DB-driven via `process_step_group.required_for_transition`, and the **initial phase per mode is DB-driven via `master.acqu_mode.initial_phase_cd`** (seeded by `db/migrations/M33_initial_phase_flags.sql`). Terminal phases are determined solely by `workflow_states.is_terminal` (cached via `ConfigCacheService.getTerminalStates()`).
 
-```
-CBA_PREPARATION (6 tasks: Land Clerk)
-  → CBA_UNIT_VERIFICATION (6 tasks: CM, Agent, ALO, AGM)
-  → CBA_CROSS_COLLIERY (6 tasks: Adjacent colliery signatories)
-  → CBA_AREA_VERIFICATION (2 tasks: Area Land Cell, Area GM)
-  → CBA_HQ_VERIFICATION (4 tasks: GM Planning, Safety, Finance, LRE)
-  → CBA_BOARD_ESCALATION (2 tasks: GM LRE, CMD)
-  → CBA_FINAL_APPROVAL (3 tasks: CMD, Area GM, GM LRE)
-  → AdministrativeApproved
-  → Section4Unit → Section4Area → Section4Hq
-  → Section7Unit → Section7Area → Section7Hq
-  → Section9Unit → Section9Area → Section9Hq
-  → Section11Unit → Section11Area → Section11Hq
-  → FinalApproved
-```
-
-### Direct Purchase — `acq_mode_id = 6`
+### CBA (A&D) Act 1957 — `acq_mode_id = 1` (`LAND_SCHEDULE_CBA`, 23 States)
 
 ```
-INITIATION (2 tasks: Land Clerk)
-  → DP_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
-  → DP_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
-  → DP_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
-  → DP_CMD_APPROVAL (1 task: GM LRE)
-  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+CBA_PREPARATION (Drafting)
+  → CBA_UNIT_VERIFICATION (UnitSubmitted)
+  → CBA_CROSS_COLLIERY (CrossCollieryVerification)
+  → CBA_AREA_VERIFICATION (AreaVetting)
+  → CBA_HQ_VERIFICATION (HqVetting)
+  → CBA_BOARD_ESCALATION (BoardEscalation)
+  → CBA_FINAL_APPROVAL (AdministrativeApproval)
+  → Section4Unit → Section4Area → Section4Hq (GazetteS4Pending)
+  → Section7Unit (Sec7Preparation) → Section7Area → Section7Hq (GazetteS7Pending)
+  → Section9Unit → Section9Area → Section9Hq (GazetteS9Pending - FORK & Satellite Freeze)
+  → Section11Unit → Section11Area → Section11Hq (GazetteS11Pending)
+  → Published / Rejected (Terminal)
 ```
 
-### RFCTLARR Act 2013 — `acq_mode_id = 2`
+### Direct Purchase — `acq_mode_id = 6` (`LAND_SCHEDULE_DP`, 19 States)
+*Post-sanction divergence: Direct Purchase replaces CBA gazette notifications with private docket negotiation, deed execution, and mutation:*
 
 ```
-INITIATION (2 tasks: Land Clerk)
-  → RFCTLARR_PREPARATION (6 tasks: Land Clerk, Unit Surveyor)
-  → RFCTLARR_AREA_REVIEW (2 tasks: Area Land Cell, Area GM)
-  → RFCTLARR_HQ_REVIEW (4 tasks: GM Planning, Safety, Finance, LRE)
-  → RFCTLARR_CMD_APPROVAL (1 task: GM LRE)
-  → AdministrativeApproved → Section4/7/9/11 → FinalApproved
+DP_PREPARATION (Drafting)
+  → DP_AREA_REVIEW (AreaVetting)
+  → DP_HQ_REVIEW (HqVetting)
+  → DP_CMD_APPROVAL (CmdSanctionPending)
+  → AdministrativeApproval
+  → DP_DOCKET_ISSUED (DocketIssued)
+  → DP_NEGOTIATION (NegotiationInProgress)
+  → DP_RATE_FINALIZATION (RateFinalized)
+  → DP_DEED_EXECUTION (DeedExecutionPending)
+  → DP_COMPENSATION (CompensationPending)
+  → DP_MUTATION (MutationPending)
+  → Published / Rejected (Terminal)
+```
+
+### RFCTLARR Act 2013 — `acq_mode_id = 2` (`LAND_SCHEDULE_RFCTLARR`, 17 States)
+*Post-sanction divergence: RFCTLARR replaces CBA gazette notifications with State Collector requisition, estimated cost deposit, Section 19 declaration, and mutation:*
+
+```
+RFCTLARR_PREPARATION (Drafting)
+  → RFCTLARR_AREA_REVIEW (AreaVetting)
+  → RFCTLARR_HQ_REVIEW (HqVetting)
+  → RFCTLARR_CMD_APPROVAL (CmdSanctionPending)
+  → AdministrativeApproval
+  → RFCTLARR_STATE_LA_APP (StateLaApplicationPending)
+  → RFCTLARR_COST_DEPOSIT (CostDepositPending)
+  → RFCTLARR_SEC19_NOTIFICATION (Sec19Pending - FORK)
+  → Sec19Published
+  → RFCTLARR_MUTATION (MutationPending)
+  → Published / Rejected (Terminal)
 ```
 
 ### Task Types
@@ -209,13 +233,15 @@ Plot schedule additions, edits, deletions, status transitions, and calculation c
 
 ## Database Schema & Audit Standards
 
-- `acq_proposal` — master proposal record (schema: `acquisition`)
-- `plot_schedule` — per-plot schedule rows linked to a proposal (stores plot annexure state: `A`, `B`, or `C`)
-- `plot_schedule_land_type` — land type breakup per plot (`landt_id` and `sub_landt_id` mandatory), including `use_purpose` (e.g., EXCAVATION, SAFETY_ZONE, OB_DUMP, INFRASTRUCTURE, DIVERSION, REHABILITATION, OTHER) used for land-use allocation and Form XXII baseline deviation calculations.
-- `checklist_requirement_rule` & `checklist_submission` — dynamic Checklist Service rules (`chk_id` PK, `chk_code` unique) and user submissions (`public.checklist_submission`).
-- `file_record` & `file_attachment` — central File Manager polymorphic file linking (`public.file_attachment` with `entity_type = 'workflow_action_history'` or `'acq_proposal'`).
-- `manual_milestone` — manual legal and government milestone entries
-- **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt.
+- `acquisition.acq_proposal` — master proposal record with `overall_status VARCHAR(50)` tracking macro FSM state
+- `acquisition.plot_schedule` — per-plot schedule rows linked to a proposal (stores plot annexure state: `A`, `B`, or `C`)
+- `acquisition.plot_schedule_land_type` — land type breakup per plot (`landt_id` and `sub_landt_id` mandatory), including `use_purpose` (e.g., EXCAVATION, SAFETY_ZONE, OB_DUMP, INFRASTRUCTURE, DIVERSION, REHABILITATION, OTHER) used for land-use allocation and Form XXII baseline deviation calculations.
+- `master.checklist_requirement_rule` & `public.checklist_submission` — dynamic Checklist Service rules (`chk_id` PK, `chk_code` unique) and user submissions (`public.checklist_submission` with `chk_id` FK).
+- `public.milestone_definition` & `public.milestone_dependency` — canonical milestone definitions partitioned by machine (`LAND_SCHEDULE_CBA` [23], `LAND_SCHEDULE_DP` [5], `LAND_SCHEDULE_RFCTLARR` [8]). Generic `LAND_SCHEDULE` milestone definitions and legacy synonyms (`CBA_SECTION_4_NOTIFICATION`, etc.) are permanently purged. Canonical milestone codes: `SECTION_4_NOTIFICATION`, `SECTION_7_NOTIFICATION`, `SECTION_9_NOTIFICATION`, `SECTION_11_NOTIFICATION`, and `MUTATION_COMPLETED`.
+- `public.manual_milestone` — manual legal and government milestone entries linked via `entity_type = 'acq_land_schedule'`.
+- `public.file_record` & `public.file_attachment` — central File Manager polymorphic file linking (`public.file_attachment` with `entity_type = 'workflow_action_history'` or `'acq_proposal'`).
+- **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt seconds (`nowEpoch()`, ADR DEC-7).
+- **Database Catalog Baseline**: 13 schemas, 133 base tables, 8 views, 95 foreign keys (verified in CI via `schema-memory-fresh.test.ts`).
 
 ## Annexure A/B/C Classification & Golden Invariant (M53 / Binding Specification §3)
 

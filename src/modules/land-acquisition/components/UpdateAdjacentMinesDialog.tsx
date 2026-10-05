@@ -14,6 +14,7 @@ import { Label } from '@/shared/components/ui/label'
 import { Loader2, MapPin, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { ScheduleDetail } from '../types'
 import { AreaSelect } from '@/shared/components/coalrr/selects/AreaSelect'
 import { MineSelect } from '@/shared/components/coalrr/selects/MineSelect'
@@ -28,6 +29,7 @@ export function UpdateAdjacentMinesDialog({
   children: React.ReactNode
 }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [selectedAreaCd, setSelectedAreaCd] = useState<string>('')
@@ -108,6 +110,9 @@ export function UpdateAdjacentMinesDialog({
       
       toast.success('Adjacent mines updated successfully')
       setOpen(false)
+      queryClient.invalidateQueries({ queryKey: ['workflow-snapshot'] })
+      queryClient.invalidateQueries({ queryKey: ['proposal-detail', schedule.id] })
+      queryClient.invalidateQueries({ queryKey: ['proposal', schedule.id] })
       router.refresh()
     } catch (error: any) {
       toast.error(error.message || 'An error occurred')

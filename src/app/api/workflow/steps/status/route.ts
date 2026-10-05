@@ -6,7 +6,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(request: Request) {
   const auth = await authorizeApi(['workflow.view', 'proposal.view', 'payroll.view', 'project.view'])
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { searchParams } = new URL(request.url)

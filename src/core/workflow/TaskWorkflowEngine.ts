@@ -18,6 +18,8 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
+import { evaluateConditionNode } from '@/core/rules'
+import { resolveActorPermissionNames, resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance, resolveTargetFsmState } from './services/WorkflowTransitionAuthority'
 
 // ─── Step definition type (matches Prisma process_step_definition) ─────────
 interface StepDefinition {
@@ -116,10 +118,14 @@ export class TaskWorkflowEngine {
   ): Promise<Result<{ spawned: number }>> {
     try {
       // 1. Find the phase group template
+      // Support matching by group_code or canonical workflow_state_code
       const group = await db.process_step_group.findFirst({
         where: {
           process_code: processCode,
-          group_code: phaseCode,
+          OR: [
+            { group_code: phaseCode },
+            { workflow_state_code: phaseCode },
+          ],
           is_active: true,
         },
         include: {
@@ -134,20 +140,39 @@ export class TaskWorkflowEngine {
         return Ok({ spawned: 0 })
       }
 
-      // 2. Filter by show_if rules against live facts
+      // 2. Filter by show_if rules against live facts via unified evaluateConditionNode
       const eligibleSteps = group.process_step_definition.filter((step) => {
         if (!step.show_if) return true
-        const rule = step.show_if as Record<string, unknown>
-        return Object.entries(rule).every(([key, val]) => resolvedFacts[key] === val)
+        return evaluateConditionNode(step.show_if, resolvedFacts)
       })
 
       if (eligibleSteps.length === 0) {
         return Ok({ spawned: 0 })
       }
 
+      // IDEMPOTENCY GUARD: if this phase already has tasks, do NOT re-spawn
+      const candidatePhaseCodes = [phaseCode]
+      if (group.workflow_state_code && !candidatePhaseCodes.includes(group.workflow_state_code)) {
+        candidatePhaseCodes.push(group.workflow_state_code)
+      }
+      if (group.group_code && !candidatePhaseCodes.includes(group.group_code)) {
+        candidatePhaseCodes.push(group.group_code)
+      }
+
+      const existingCount = await db.workflow_task.count({
+        where: {
+          process_instance_id: instanceId,
+          phase_code: { in: candidatePhaseCodes },
+        },
+      })
+      if (existingCount > 0) {
+        return Ok({ spawned: 0 })
+      }
+
       // 3. Resolve per-role user assignments
       // If assignedUserIds provided, look up each user's role and match against step required_role.
-      // This ensures the selected user only gets tasks matching their role; others get null (role-based fallback).
+      // Exact matching against normalized canonical role.name per A8 invariant.
+      const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '')
       let roleUserMap: Map<string, number> = new Map()
       if (assignedUserIds.length > 0) {
         // Deduplicate user IDs
@@ -158,47 +183,29 @@ export class TaskWorkflowEngine {
             where: { model_id: { in: uniqueUserIds.map(String) }, model_type: 'user' },
             include: { role: true },
           })
-          // Build role → userId mapping (first user per role wins)
+          // Build normalized canonical role.name → userId mapping (first user per role wins)
           for (const mr of modelRoles) {
             const mrTyped = mr as ModelHasRoleWithRole
             const roleName = mrTyped.role?.name
             const parsed = parseInt(mr.model_id, 10)
             const userId = isNaN(parsed) ? null : parsed
-            if (roleName && !roleUserMap.has(roleName) && userId !== null) {
-              roleUserMap.set(roleName, userId)
+            if (roleName && userId !== null) {
+              const nr = norm(roleName)
+              if (!roleUserMap.has(nr)) {
+                roleUserMap.set(nr, userId)
+              }
             }
-          }
-          // Map RBAC role names to canonical required_role keys used in step definitions
-          // DB roles: "Land Clerk", "Surveyor", "Colliery Manager", "Project Agent",
-          //           "Area Land Cell Member", "Area General Manager", "Area Officer", "Unit Officer"
-          // Step required_role: land_clerk, surveyor, colliery_manager, project_agent,
-          //                     area_land_officer, area_gm, area_land_cell_member
-          for (const [roleName, userId] of [...roleUserMap.entries()]) {
-            const lower = roleName.toLowerCase()
-            if ((lower.includes('land clerk') || lower.includes('revenue inspector')) && !roleUserMap.has('land_clerk')) roleUserMap.set('land_clerk', userId)
-            if ((lower.includes('surveyor') || lower.includes('unit officer')) && !roleUserMap.has('surveyor')) roleUserMap.set('surveyor', userId)
-            if ((lower.includes('colliery manager') || lower.includes('project manager')) && !roleUserMap.has('colliery_manager')) roleUserMap.set('colliery_manager', userId)
-            if ((lower.includes('project agent') || lower.includes('colliery agent')) && !roleUserMap.has('project_agent')) roleUserMap.set('project_agent', userId)
-            if ((lower.includes('area land officer') || lower.includes('area officer') || lower.includes('aldo')) && !roleUserMap.has('area_land_officer')) roleUserMap.set('area_land_officer', userId)
-            if ((lower.includes('area general manager') || lower.includes('area gm') || lower.includes('agm')) && !roleUserMap.has('area_gm')) roleUserMap.set('area_gm', userId)
-            if ((lower.includes('area land cell') || lower.includes('cell member')) && !roleUserMap.has('area_land_cell_member')) roleUserMap.set('area_land_cell_member', userId)
           }
         }
       }
 
       // 4. Batch-resolve role → userId for unmatched roles (prevents N+1 queries)
-      const norm = (s: string) => s.toLowerCase().replace(/[-_\s]/g, '')
       const unmatchedRoles = [...new Set(
         eligibleSteps
           .filter(s => {
             if (!s.required_role) return false
-            // Check if roleUserMap already has a match (exact normalized equality —
-            // substring matching would mis-assign e.g. 'land_officer' to 'area_land_officer')
             const nr = norm(s.required_role)
-            for (const [role] of roleUserMap) {
-              if (norm(role) === nr) return false
-            }
-            return true
+            return !roleUserMap.has(nr)
           })
           .map(s => s.required_role!)
       )]
@@ -222,33 +229,20 @@ export class TaskWorkflowEngine {
       const now = new Date()
       await db.workflow_task.createMany({
         data: eligibleSteps.map((step) => {
-          const requiredRole = (step.required_role || '').toLowerCase()
-          // Try to find a user with matching role; fallback to first provided user; then null
+          const requiredRole = step.required_role || ''
+          const normReqRole = norm(requiredRole)
+
+          // Direct exact match on normalized canonical role.name per A8 invariant
           let assignedUserId: number | null = null
-          if (roleUserMap.size > 0) {
-            // Direct match (normalized)
-            for (const [role, userId] of roleUserMap) {
-              if (norm(role) === norm(requiredRole)) {
-                assignedUserId = userId
-                break
-              }
-            }
-            // Fuzzy match if no direct match (normalized includes)
-            if (!assignedUserId) {
-              for (const [role, userId] of roleUserMap) {
-                const nr = norm(role)
-                const nrr = norm(requiredRole)
-                if (nr.includes(nrr) || nrr.includes(nr)) {
-                  assignedUserId = userId
-                  break
-                }
-              }
-            }
+          if (normReqRole && roleUserMap.has(normReqRole)) {
+            assignedUserId = roleUserMap.get(normReqRole) ?? null
           }
-          // Fallback: batch-resolved DB lookup (normalized keys on both sides)
-          if (!assignedUserId && requiredRole) {
-            assignedUserId = roleFallbackMap.get(norm(requiredRole)) ?? null
+
+          // Fallback: batch-resolved DB lookup (exact normalized match)
+          if (!assignedUserId && normReqRole) {
+            assignedUserId = roleFallbackMap.get(normReqRole) ?? null
           }
+
           // Final fallback: first user in the list (legacy behavior)
           if (!assignedUserId && assignedUserIds.length > 0) {
             const firstId = assignedUserIds[0]
@@ -286,6 +280,12 @@ export class TaskWorkflowEngine {
 
   /**
    * Marks a workflow_task as COMPLETED and records a TASK_COMPLETED timeline event.
+   * Idempotent + race-safe: the PENDING→COMPLETED transition is claimed via a
+   * conditional updateMany, and ONLY the winner records the timeline event —
+   * one task can therefore never produce more than one TASK_COMPLETED event,
+   * regardless of double-clicks, concurrent callers, or retry loops. (Root
+   * cause of the 386-event Action History spam: every duplicate task row each
+   * produced its own completion event; dedupe at the reader was a symptom fix.)
    */
   async completeTask(payload: CompleteTaskPayload): Promise<Result<void>> {
     try {
@@ -296,9 +296,11 @@ export class TaskWorkflowEngine {
         : (payload.completedBy && !isNaN(Number(payload.completedBy)) ? Number(payload.completedBy) : null)
       const updtByStr = typeof payload.completedBy === 'string' && payload.completedBy ? payload.completedBy : undefined
 
-      // 1. Update the task
-      const task = await db.workflow_task.update({
-        where: { workflow_task_id: payload.taskId },
+      // 1. ATOMIC CLAIM: transition PENDING → COMPLETED. count = 0 means the
+      //    task was already completed (or vanished) — idempotent no-op, and
+      //    critically, NO second timeline event is ever written.
+      const claimed = await db.workflow_task.updateMany({
+        where: { workflow_task_id: payload.taskId, status: 'PENDING' },
         data: {
           status: 'COMPLETED',
           completed_by: completedByNum,
@@ -311,6 +313,13 @@ export class TaskWorkflowEngine {
           updt_ts: now,
         },
       })
+      if (claimed.count === 0) {
+        return Ok(undefined)
+      }
+      const task = await db.workflow_task.findUnique({
+        where: { workflow_task_id: payload.taskId },
+      })
+      if (!task) return Ok(undefined)
 
       // 2. Write a timeline_event row
       await timelineService.recordEvent({
@@ -362,6 +371,57 @@ export class TaskWorkflowEngine {
         include: { process_definition: true },
       })
       if (!instance) return Fail('Process instance not found')
+
+      // Retire ALL_TASKS sentinel: guard against treating ALL_TASKS as target phase
+      if (payload.targetPhase === 'ALL_TASKS') {
+        return Fail('Invalid target phase: ALL_TASKS sentinel cannot be used as a transition destination.')
+      }
+
+      // ── CR1 enforcement gate (BR-23, BR-26 clause 2): the FSM transition's
+      // required_permission must be held by the actor. Assignment and role
+      // proximity NEVER substitute for the permission (assignment ≠ authority).
+      // Fail-loud (BR-21): a transition row without a resolvable
+      // required_permission blocks the move — it never degrades to allow.
+      {
+        const machineCode = await resolveWorkflowCodeForInstance(
+          instance.entity_type,
+          instance.entity_id,
+          instance.process_definition.module_code,
+        )
+        const fromState = await resolveCurrentFsmStateForInstance(
+          machineCode,
+          instance.current_phase,
+        )
+        const fsmTransition = fromState
+          ? await db.workflow_transitions.findFirst({
+              where: {
+                workflow_code: machineCode,
+                from_state: fromState,
+                is_active: true,
+                OR: [
+                  { to_state: payload.targetPhase },
+                  { to_state: await resolveTargetFsmState(machineCode, payload.targetPhase) },
+                ],
+              },
+              select: { transition_name: true, to_state: true, required_permission: true },
+            })
+          : null
+        if (fsmTransition) {
+          if (!fsmTransition.required_permission) {
+            return Fail(
+              `Transition '${fsmTransition.transition_name}' (${machineCode}: ${fromState} → ${fsmTransition.to_state}) has no required_permission configured (BR-26 clause 2). Transition blocked.`
+            )
+          }
+          const actorPerms = await resolveActorPermissionNames(payload.actorUserId)
+          if (!actorPerms.has(fsmTransition.required_permission)) {
+            return Fail(
+              `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${fsmTransition.required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
+            )
+          }
+        }
+        // No matching FSM row: the route/guard layer remains responsible for
+        // validating the move (phase groups may route by chain rather than FSM).
+      }
 
       // 2. Enforce the blocking gate
       // For intra-phase forwarding: allow when current user's own tasks are done

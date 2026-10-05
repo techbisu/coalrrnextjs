@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params
@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params
@@ -46,7 +46,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
-  if (auth.error) return auth.error
+  if (!auth.success) return auth.response
 
   try {
     const { id } = await params

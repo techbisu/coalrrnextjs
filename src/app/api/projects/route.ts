@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 
     // Authorization
     const auth = await authorizeApi('project.view')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     // Validation
     const queryResult = validateQuery(req, PaginationSchema)
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     // Authorization
     const auth = await authorizeApi('project.create')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     // Validation
     const bodyResult = await validateBody(req, CreateProjectSchema)

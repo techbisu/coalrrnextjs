@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const { entityType, entityId } = await ctx.params
     const { view } = resolveFilePermissions(entityType)
     const auth = await authorizeApi(view)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const attachments = await db.file_attachment.findMany({
       where: {
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const { entityType, entityId } = await ctx.params
     const { upload } = resolveFilePermissions(entityType)
     const auth = await authorizeApi(upload)
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const contentType = req.headers.get('content-type') || ''
 

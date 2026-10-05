@@ -209,8 +209,8 @@ async function handleWorkspaceRequest(
 export async function GET(req: NextRequest) {
   try {
     const auth = await authorizeApi('project.view');
-    if ('error' in auth) {
-      return auth.error;
+    if (!auth.success) {
+      return auth.response
     }
 
     const { searchParams } = new URL(req.url);
@@ -229,8 +229,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('project.view');
-    if ('error' in auth) {
-      return auth.error;
+    if (!auth.success) {
+      return auth.response
     }
 
     const { searchParams } = new URL(req.url);

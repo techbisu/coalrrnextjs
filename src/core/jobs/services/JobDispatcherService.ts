@@ -16,6 +16,7 @@ import { compensationWindowSweepJob } from '../handlers/compensationWindowSweep.
 import { monthlyAnnuitySweepJob } from '../handlers/monthlyAnnuitySweep.job'
 import { importAgencyCensusJob } from '../handlers/importAgencyCensus.job'
 import { employmentPublicationSweepJob } from '../handlers/employmentPublicationSweep.job'
+import { workflowRepairHandler } from '../handlers/workflowRepair.job'
 
 // Job Registry — add new handlers here, never use magic strings at call sites
 const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
@@ -33,6 +34,7 @@ const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   monthlyAnnuitySweep:     monthlyAnnuitySweepJob,
   importAgencyCensus:      importAgencyCensusJob,
   employmentPublicationSweep: employmentPublicationSweepJob,
+  workflowRepair:          workflowRepairHandler,
 }
 
 import type { Queue } from 'bullmq'

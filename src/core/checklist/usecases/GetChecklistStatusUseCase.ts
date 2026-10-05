@@ -5,6 +5,8 @@ import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
 import { GeneratedDocumentChecklistAdapter } from '../services/GeneratedDocumentChecklistAdapter'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import type { IWorkflowStateRepository } from '@/core/workflow/interfaces/IWorkflowStateRepository'
+import { evaluateConditionNode, extractTargetStageCode } from '@/core/rules'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 export interface GetChecklistStatusRequest {
   moduleCode: string;
@@ -21,112 +23,7 @@ export interface ChecklistStageDTO {
   items: any[];
 }
 
-/**
- * Helper: Normalizes a string by converting it to lowercase and removing all underscores.
- * This bridges camelCase, snake_case, and other casing variations.
- */
-function normalizeString(str: string): string {
-  return str.replace(/_/g, '').toLowerCase();
-}
-
-/**
- * Helper: Resolve field aliases across camelCase, snake_case, and semantic representations
- */
-function getContextFieldValue(context: Record<string, any>, field: string): any {
-  if (context[field] !== undefined) return context[field];
-  
-  const normalizedField = normalizeString(field);
-  
-  // 1. Check for exact match under normalized casing
-  for (const [key, value] of Object.entries(context)) {
-    if (normalizeString(key) === normalizedField) {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Helper: Recursive AST Evaluator for show_if rules
- */
-function evaluateConditionNode(node: any, context: Record<string, any>): boolean {
-  if (!node || typeof node !== 'object') return true;
-
-  // 1. Handle logical 'and' array
-  if (Array.isArray(node.and)) {
-    return node.and.every((child: any) => evaluateConditionNode(child, context));
-  }
-
-  // 2. Handle logical 'or' array
-  if (Array.isArray(node.or)) {
-    return node.or.some((child: any) => evaluateConditionNode(child, context));
-  }
-
-  // 3. Leaf condition with explicit 'field' property
-  const fieldName = node.field;
-  const op = node.op || 'eq';
-  const expectedValue = node.value;
-
-  if (fieldName) {
-    let actualValue = getContextFieldValue(context, fieldName);
-    if (typeof actualValue === 'bigint') actualValue = Number(actualValue);
-
-    switch (op) {
-      case 'eq':
-        return actualValue == expectedValue || String(actualValue) === String(expectedValue);
-      case 'neq':
-        return actualValue != expectedValue && String(actualValue) !== String(expectedValue);
-      case 'in':
-        if (actualValue === undefined || actualValue === null) return false;
-        return Array.isArray(expectedValue) && expectedValue.some(v => v == actualValue || String(v) === String(actualValue));
-      case 'notin':
-        return Array.isArray(expectedValue) && !expectedValue.some(v => v == actualValue || String(v) === String(actualValue));
-      default:
-        return true;
-    }
-  }
-
-  // 4. Fallback for legacy flat key-value map e.g. { acqModeId: [1, 2, 6] }
-  return Object.entries(node).every(([k, v]) => {
-    let actualValue = getContextFieldValue(context, k);
-    if (typeof actualValue === 'bigint') actualValue = Number(actualValue);
-
-    if (Array.isArray(v)) {
-      return v.some((item: any) => item == actualValue || String(item) === String(actualValue));
-    }
-    return actualValue == v || String(actualValue) === String(v);
-  });
-}
-
-/**
- * Helper: Extract target stage code from show_if rule if specified
- */
-function extractTargetStageCode(node: any, currentStateCode: string): string | null {
-  if (!node || typeof node !== 'object') return null;
-  if (Array.isArray(node.and)) {
-    for (const child of node.and) {
-      const res = extractTargetStageCode(child, currentStateCode);
-      if (res) return res;
-    }
-  }
-  if (node.field === 'current_stage_cd' || node.field === 'stage_code' || node.field === 'stage' || node.field === 'current_state') {
-    if (Array.isArray(node.value)) {
-      if (node.value.includes(currentStateCode)) return currentStateCode;
-      return String(node.value[0]);
-    }
-    return String(node.value);
-  }
-  if (node.current_stage_cd || node.stage_code || node.stage || node.current_state) {
-    const val = node.current_stage_cd || node.stage_code || node.stage || node.current_state;
-    if (Array.isArray(val)) {
-      if (val.includes(currentStateCode)) return currentStateCode;
-      return String(val[0]);
-    }
-    return String(val);
-  }
-  return null;
-}
+// AST rule evaluation delegated to @/core/rules (ConditionEvaluator)
 
 export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusRequest, any> {
   constructor(
@@ -165,13 +62,13 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
 
                 // Filter states by acquisition mode to avoid mixing CBA/DP/RFCTLARR stages
         const acqModeId = Number(context.acq_mode_id || context.acqModeId || 0);
-        if (acqModeId === 1 || currentStateCode.startsWith('CBA_')) {
+        if (acqModeId === ACQ_MODE_ID.CBA || currentStateCode.startsWith('CBA_')) {
           // CBA mode: show CBA_* and Section* stages (shared across all modes)
           dbStates = dbStates.filter(s => s.state_code.startsWith('CBA_') || s.state_code.startsWith('Section'));
-        } else if (acqModeId === 6 || currentStateCode.startsWith('DP_')) {
+        } else if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE || currentStateCode.startsWith('DP_')) {
           // DP mode: show only DP_* stages
           dbStates = dbStates.filter(s => s.state_code.startsWith('DP_'));
-        } else if (acqModeId === 2 || currentStateCode.startsWith('RFCTLARR_')) {
+        } else if (acqModeId === ACQ_MODE_ID.RFCTLARR || currentStateCode.startsWith('RFCTLARR_')) {
           // RFCTLARR mode: show only RFCTLARR_* stages
           dbStates = dbStates.filter(s => s.state_code.startsWith('RFCTLARR_'));
         } else {

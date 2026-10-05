@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi(['acquisition.view', 'proposal.view'])
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const mandatoryRules = await db.checklist_requirement_rule.findMany({
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('acquisition.edit')
-    if (auth.error) return auth.error
+    if (!auth.success) return auth.response
 
     const user = await getCurrentUser()
     if (!user) return badRequest('user not found')

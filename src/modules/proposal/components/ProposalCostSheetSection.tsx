@@ -137,6 +137,8 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
     onSuccess: () => {
       toast.success('Cost calculation sheet saved successfully')
       queryClient.invalidateQueries({ queryKey: ['proposal-cost-sheet', proposalId] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-snapshot'] })
+      queryClient.invalidateQueries({ queryKey: ['proposal-detail', proposalId] })
     },
     onError: (err: any) => {
       toast.error(err.message || 'Failed to save cost calculation sheet')

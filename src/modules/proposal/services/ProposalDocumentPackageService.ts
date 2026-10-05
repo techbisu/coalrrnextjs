@@ -2,6 +2,7 @@ import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { uploadFileUseCase, linkFileUseCase, deleteFileUseCase } from '@/infrastructure/di/Container'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 
 export interface UploadDocumentDTO {
   proposalId: string;
@@ -22,7 +23,16 @@ export class ProposalDocumentPackageService {
       // 1. Validate Proposal is not locked from adding documents
       const proposal = await db.acq_proposal.findUnique({ where: { proposal_id: data.proposalId } })
       if (!proposal) return Fail('Proposal not found')
-      
+
+      // CR4 dossier seal: adding artifacts under an active seal breaks the
+      // seal's integrity guarantee — refuse (the dossier was certified for
+      // the apex sanction exactly as sealed).
+      const sealed = await sealDossierUseCase.assertMutationAllowed({
+        checkableType: 'PROPOSAL',
+        checkableId: data.proposalId,
+        mutation: 'document',
+      })
+      if (!sealed.isSuccess) return Fail(String(sealed.error))
       // Basic lock check: if it's already escalated/approved, we might not allow uploads.
       // Assuming state transitions govern this, we just do a basic check here or let the workflow handle it.
       if (['COMPLETED', 'REJECTED', 'CANCELLED'].includes(proposal.overall_status)) {
@@ -103,6 +113,15 @@ export class ProposalDocumentPackageService {
    */
   async removeDocument(proposalId: string, attachmentId: string, userId: string): Promise<Result<boolean>> {
     try {
+      // CR4 dossier seal: removing artifacts under an active seal is the
+      // 'missing' divergence — refuse before touching storage.
+      const sealed = await sealDossierUseCase.assertMutationAllowed({
+        checkableType: 'PROPOSAL',
+        checkableId: proposalId,
+        mutation: 'attachment',
+      })
+      if (!sealed.isSuccess) return Fail(String(sealed.error))
+
       const attachment = await db.file_attachment.findFirst({
         where: { file_attachment_id: attachmentId, entity_id: proposalId, entity_type: 'PROPOSAL' }
       })

@@ -27,14 +27,26 @@ const globalForPrisma = globalThis as unknown as {
   prisma: ExtendedPrismaClient | undefined
 }
 
-// In development, force re-creation if schema migrations or Prisma generate occurred
-if (process.env.NODE_ENV === 'development') {
-  globalForPrisma.prisma = undefined;
-}
-
 export const db = globalForPrisma.prisma ?? createExtendedClient();
 
-// Cache on non-dev environments or preserve singleton in dev after re-creation:
+// Unconditionally preserve on globalThis in all environments (development, test, production).
+// In production server bundles, Next.js chunk boundaries and module re-evaluations share
+// this global singleton to prevent connection churn and PostgreSQL pool exhaustion.
 globalForPrisma.prisma = db;
+
+/**
+ * Safely disconnects and resets the global Prisma client instance.
+ * Intended for test teardown or explicit database connection resets.
+ */
+export async function resetPrismaClient(): Promise<void> {
+  if (globalForPrisma.prisma) {
+    try {
+      await (globalForPrisma.prisma as any).$disconnect?.();
+    } catch {
+      // ignore disconnect errors during teardown
+    }
+    globalForPrisma.prisma = undefined;
+  }
+}
 
 export default db;
