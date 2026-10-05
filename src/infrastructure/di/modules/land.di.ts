@@ -9,6 +9,7 @@ import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugi
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
 
 import { TransitionClaimStateUseCase } from '@/application/use-cases/land-acquisition/claims/TransitionClaimStateUseCase'
+import { ApproveClaimUseCase } from '@/application/use-cases/land-acquisition/claims/ApproveClaimUseCase'
 
 const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
@@ -16,6 +17,7 @@ const globalForLandDI = globalThis as unknown as {
   updateDraftClaimUseCase: UpdateDraftClaimUseCase | undefined
   getPlotsUseCase: GetPlotsUseCase | undefined
   transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
+  approveClaimUseCase: ApproveClaimUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
 }
 
@@ -27,6 +29,7 @@ export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new Subm
 export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
 export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
+export const approveClaimUseCase = globalForLandDI.approveClaimUseCase ?? new ApproveClaimUseCase()
 
 // Register the Land Acquisition prerequisite plugin once at startup.
 // This is the ONLY place where module-specific prerequisite logic is connected to the core.
@@ -40,9 +43,11 @@ if (process.env.NODE_ENV === 'development') {
   globalForLandDI.updateDraftClaimUseCase = undefined
   globalForLandDI.getPlotsUseCase = undefined
   globalForLandDI.transitionClaimStateUseCase = undefined
+  globalForLandDI.approveClaimUseCase = undefined
 } else if (process.env.NODE_ENV !== 'production') {
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
   globalForLandDI.getPlotsUseCase = getPlotsUseCase
   globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
+  globalForLandDI.approveClaimUseCase = approveClaimUseCase
 }

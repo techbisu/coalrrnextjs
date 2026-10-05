@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
@@ -39,6 +40,7 @@ import {
   FileDown,
   Loader2,
   Users,
+  Layers,
 } from "lucide-react";
 import JSZip from "jszip";
 
@@ -503,40 +505,72 @@ export function FormIWizardView() {
     <div className="space-y-3 max-w-7xl mx-auto pb-8">
       {/* List View */}
       {mode === "list" && (
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
+        <div className="space-y-3">
+          {/* Dedicated Header Bar Above Tabs for Share Register (M3 Bridge) */}
           {!isCitizen && (
-            <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
-              <TabsTrigger
-                value="form_i"
-                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
-              >
-                <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                {t("registry.tab_form_i", "Form 1 Claims")}
-                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                  {claims?.length || 0}
-                </Badge>
-              </TabsTrigger>
-
-              <TabsTrigger
-                value="form_ii"
-                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
-                {t("registry.tab_form_ii", "Form 2 Inquiry Registry")}
-                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
-                  {form2BatchesList.length}
-                </Badge>
-              </TabsTrigger>
-
-              <TabsTrigger
-                value="form_iii"
-                className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
-              >
-                <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
-                {t("registry.tab_form_iii", "Form 3 Allotment")}
-              </TabsTrigger>
-            </TabsList>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/40 border rounded-lg p-2.5 px-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 bg-primary/10 text-primary rounded-md">
+                  <Layers className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <span>Proposal Share Register (M3 Statutory Bridge)</span>
+                    <Badge variant="outline" className="text-[10px] px-1 py-0 font-normal">Internal</Badge>
+                  </h4>
+                  <p className="text-[11px] text-muted-foreground">
+                    Pre-populated land parcel shares, RoR ingestion &amp; statutory locking
+                  </p>
+                </div>
+              </div>
+              <Link href="/claims/share-register">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs font-semibold gap-1.5 border-primary/30 text-primary hover:bg-primary/5"
+                >
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <span>Open Share Register →</span>
+                </Button>
+              </Link>
+            </div>
           )}
+
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-3">
+            {!isCitizen && (
+              <TabsList className="w-full grid grid-cols-3 h-10 bg-slate-100 dark:bg-slate-900 p-1 border rounded-lg">
+                <TabsTrigger
+                  value="form_i"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400 shadow-2xs rounded-md"
+                >
+                  <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                  {t("registry.tab_form_i", "Form 1 Claims")}
+                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                    {claims?.length || 0}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="form_ii"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-teal-700 dark:data-[state=active]:text-teal-400 shadow-2xs rounded-md"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                  {t("registry.tab_form_ii", "Form 2 Inquiry Registry")}
+                  <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4 bg-teal-100 text-teal-800 font-bold border border-teal-200">
+                    {form2BatchesList.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger
+                  value="form_iii"
+                  className="gap-2 text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-950 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400 shadow-2xs rounded-md"
+                >
+                  <FileCheck className="h-3.5 w-3.5 text-indigo-600" />
+                  {t("registry.tab_form_iii", "Form 3 Allotment")}
+                </TabsTrigger>
+              </TabsList>
+            )}
 
           {/* Tab 1: Form-I Claims */}
           <TabsContent value="form_i" className="mt-0 space-y-3">
@@ -953,20 +987,18 @@ export function FormIWizardView() {
                                 <Eye className="h-3 w-3" /> View
                               </Button>
 
-                              {!isCitizen && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setViewingClaim(r);
-                                    setMode("ecl_view");
-                                  }}
-                                  className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
-                                  title="ECL View (Detailed 5-Section Profile)"
-                                >
-                                  <FileText className="h-3 w-3" /> ECL View
-                                </Button>
-                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setViewingClaim(r);
+                                  setMode("ecl_view");
+                                }}
+                                className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 shadow-2xs font-medium"
+                                title="ECL View (Detailed 5-Section Profile)"
+                              >
+                                <FileText className="h-3 w-3" /> ECL View
+                              </Button>
 
                               <Button
                                 variant="outline"
@@ -1275,6 +1307,7 @@ export function FormIWizardView() {
             </SectionCard>
           </TabsContent>
         </Tabs>
+        </div>
       )}
 
       {/* Upload Workspace Dialog */}
@@ -1329,7 +1362,7 @@ export function FormIWizardView() {
         />
       )}
 
-      {!isCitizen && mode === "ecl_view" && viewingClaim && (
+      {mode === "ecl_view" && viewingClaim && (
         <ClaimECLView
           claim={viewingClaim}
           onDone={() => setMode("list")}

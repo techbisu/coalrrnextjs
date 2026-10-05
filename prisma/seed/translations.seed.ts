@@ -87,6 +87,20 @@ export async function seedTranslations(db: PrismaClient) {
         cleared: { en: 'cleared' },
         issued_on: { en: 'issued' },
       },
+      captcha: {
+        security_check: { en: 'Security Check', hi: 'सुरक्षा जाँच' },
+        solve_to_continue: { en: 'Solve to continue', hi: 'जारी रखने के लिए हल करें' },
+        auto_fill: { en: 'Auto Fill', hi: 'स्वतः भरें' },
+        auto_fill_title: { en: 'Auto calculate and fill CAPTCHA', hi: 'कैप्चा की स्वतः गणना करें और भरें' },
+        new_challenge: { en: 'Get a new challenge', hi: 'नई चुनौती प्राप्त करें' },
+        passed: { en: 'Security Check Passed', hi: 'सुरक्षा जाँच सफल' },
+        unsolvable: { en: 'Could not auto-calculate CAPTCHA', hi: 'कैप्चा की स्वतः गणना नहीं की जा सकी' },
+      },
+      share_register: {
+        title: { en: 'Proposal Share Register (M3 Statutory Bridge)', hi: 'प्रस्ताव शेयर रजिस्टर (M3 वैधानिक ब्रिज)' },
+        description: { en: 'Connects Land Acquisition plot schedules to Citizen Form-I claims, Compensation Payroll, and Nominee Pooling.', hi: 'भूमि अधिग्रहण प्लॉट अनुसूचियों को नागरिक फॉर्म-I दावों, मुआवज़ा पेरोल और नामांकित पूलिंग से जोड़ता है।' },
+        tab_share_register: { en: 'Share Register & RoR', hi: 'शेयर रजिस्टर एवं आरओआर' },
+      },
       // Shared checklist workspace UI (src/core/checklist/components/*)
       checklist_ui: {
         status_title: { en: 'Compliance & Clearances Status', hi: 'अनुपालन एवं क्लियरेंस स्थिति' },

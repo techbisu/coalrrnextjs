@@ -29,7 +29,7 @@ export async function GET() {
         const claimIds = claims.map((c: any) => c.id)
         const rawDbClaims = await db.form_i_claim.findMany({
           where: { id: { in: claimIds } },
-          select: { id: true, citizen_id: true, owner_id: true, entry_by: true, meta: true },
+          select: { id: true, citizen_id: true, owner_id: true, entry_by: true, meta: true, bank_name: true, bank_branch: true, bank_account_number: true, bank_ifsc: true },
         })
         const rawMap = new Map(rawDbClaims.map((r: any) => [r.id, r]))
         claims = claims.map((c: any) => {
@@ -40,6 +40,10 @@ export async function GET() {
             owner_id: raw?.owner_id || c.owner_id || null,
             entry_by: raw?.entry_by || c.entry_by || null,
             meta: raw?.meta || c.meta || null,
+            bank_name: raw?.bank_name || c.bank_name || null,
+            bank_branch: raw?.bank_branch || c.bank_branch || null,
+            bank_account_number: raw?.bank_account_number || c.bank_account_number || null,
+            bank_ifsc: raw?.bank_ifsc || c.bank_ifsc || null,
           }
         })
       } catch {}

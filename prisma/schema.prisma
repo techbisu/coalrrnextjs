@@ -2682,19 +2682,6 @@ model bank_account {
   updt_by              String? @db.VarChar(64)
   updt_ts              BigInt? @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
 
-  nominee_aadhaar_hash        String?                     @db.Char(64)
-  relationship_with_landloser String?
-  father_husband_name         String?
-  date_of_birth               String?
-  present_address             String?
-  permanent_address           String?
-  gender                      String?
-  caste_category              String?
-  reason_for_nomination       String?
-  nominee_aadhaar_epic        String?
-  nominee_pan_no              String?
-  signed_form_a_doc_id        String?
-  educational_qualification   String?
 
   @@unique([pan_hash, account_number_mask], map: "uq_bank_account_pan_mask_active", where: raw("(is_active = true)"))
   @@index([is_active], map: "idx_bank_account_active")
