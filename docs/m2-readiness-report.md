@@ -4,7 +4,7 @@
 
 ## Verdict
 
-> **PRODUCTION-READY — conditional.** All three full statutory walks pass green end-to-end (creation → AdministrativeApproval → gazette/deed → terminal) with zero 403 gaps, zero silent no-ops, zero fabricated values, zero hand-picked recipients. T3 negatives are green. **Condition:** migrations **M66/M67 must be manually executed as SQL** before production rollout — the walks verified green via the seed mirror (`prisma/seed/m2_walk.seed.ts`), which covers the walk world but is not the migration of record.
+> **PRODUCTION-READY — conditional.** All three full statutory walks pass green end-to-end (creation → AdministrativeApproval → gazette/deed → terminal) with zero 403 gaps, zero silent no-ops, zero fabricated values, zero hand-picked recipients. T3 negatives are green. **Condition: MET (2026-10-05).** Migrations M66/M67 were manually executed; both ran as idempotent no-ops over the identical pre-existing seed rows (grant + all 10 desks present to spec), their in-file assertions passed, and the full walk was re-run **97/97 green post-execution**. The seed-mirror caveat is closed. Additionally, the §2 PermissionCache staleness hazard is resolved (config-driven 60s TTL + gated admin invalidation endpoint + globalThis-pinned store — see docs/authorization.md, DEC-10).
 
 ---
 
@@ -42,7 +42,7 @@ Negative-proof inventory (each observed live on the 400/403 boundary):
 7. **M59 state-code chain targets broke `'forward'` after execution-leg hops** (DP-10 500) — the route's chain lookup matched `group_code = current_phase` only, while the unified spine stores **state codes** as `required_for_transition` (`NegotiationInProgress → RateFinalized`). Route now resolves by group_code first, then by `workflow_state_code`; a `forward` that survives both lookups (terminal phase / no chain) is a clean **400**, never a router 500.
 8. **Harness gaps** — missing `landofficer.lre` persona (the real `Land Officer LRE` desk holder); dossier-populate ordering (must precede the apex-entering forward); N3 probe now drains desk tasks so the observed 400 is specifically the EDX gate; T3 negatives re-aimed at desk-qualified actors (gmplanning) so each hits its intended gate.
 
-**Root-cause note (bare-403 hunt):** the observed DP bare `{"error":"Forbidden"}` was the fallback chain exhausting on desks that pass the phase-role gate but fail `authorizeModuleApi` (`proposal.approve/edit` miss) — fixed by routing execution legs to their real desk holder. `PermissionCache` (15-min in-memory TTL) has no invalidation on direct DB grant writes (seeds/migrations bypass RoleService) — a known dev-loop hazard, documented here; production grant writes go through `RoleService`, which invalidates.
+**Root-cause note (bare-403 hunt):** the observed DP bare `{"error":"Forbidden"}` was the fallback chain exhausting on desks that pass the phase-role gate but fail `authorizeModuleApi` (`proposal.approve/edit` miss) — fixed by routing execution legs to their real desk holder. `PermissionCache` (15-min in-memory TTL) had no invalidation on direct DB grant writes (seeds/migrations bypass RoleService) — **RESOLVED 2026-10-05**: TTL is now config-driven (`PERMISSION_CACHE_TTL_S`, default 60s) and `POST /api/authorization/cache` (gated, zod-validated) invalidates per-user or all without a restart; the cache Map is globalThis-pinned so invalidation reaches every route bundle in Next dev. Live-verified both paths; see docs/authorization.md and DEC-10.
 
 ## 3. Verification Protocol (Agent-Memory Compliance)
 
@@ -50,15 +50,16 @@ Negative-proof inventory (each observed live on the 400/403 boundary):
 |---|---|
 | Unit suites (transition-router 8, transition-modes 10, dossier-seal 11, EdxOutcomeGuard + combined set) | **43/43 green** |
 | Full walk run `--mode=all` | **97/97 green** |
-| Schema memory regenerated (`generate-schema-memory.ts`) + freshness test | 8✓ / 1 skipped (133 tables; data-only migrations → no structural change) |
+| Schema memory regenerated (`generate-schema-memory.ts`) + freshness test | 8✓ / 1 skipped (133 tables; M56 adds partial-unique index `uq_workflow_task_phase_spawn` — SHA256 `c67d9305868612a2a770a3e47b46e080da1492f70c8ecf16d17f69b85ec18332`) |
 | `tsc --noEmit` | **0 errors in M2-owned files.** 1 ambient error in another stream: `src/modules/document-engine/application/use-cases/StartDocumentWorkspaceUseCase.ts` (pdf-pipeline types, M65 companion work — not M2 scope) |
 | DEC-9 recorded in `.agent-memory/decisions.md` | ✓ (dossier seal ratified, walk-verified) |
-| `db/migrations/README.md` registry updated | ✓ (M66/M67 entries with honest pending status) |
+| DEC-10 recorded in `.agent-memory/decisions.md` | ✓ (PermissionCache staleness hazard resolved: config-driven 60s TTL + admin invalidation endpoint + globalThis-pinned store) |
+| `db/migrations/README.md` registry updated | ✓ (M55–M57 + M66/M67 entries — flipped to ✅ APPLIED 2026-10-05 after manual execution + re-verification) |
 
 ## 4. Outstanding Items (honest list)
 
-1. **M66/M67 manual SQL execution** (user, per SQL delivery protocol). Data-only (permission grant + step definitions) — **no DDL**, so `npx prisma db pull && npx prisma generate` is *unnecessary* after execution. Until then, fresh non-seeded environments lack the Unit Surveyor tier grant and execution desks.
-2. **M55/M56/M57** remain awaiting manual execution (pre-existing M2 backlog, registered in the README with their paired code fixes).
+1. ~~M66/M67 manual SQL execution~~ — **DONE 2026-10-05**: executed manually (data-only, no schema pull needed); DB re-probed (grant present, 0 bare groups, BR-23 closure holds) and the full walk re-run **97/97 green**.
+2. ~~M55/M56/M57~~ — **DONE 2026-10-05**: executed manually; DB verification confirmed (M55: 0 triple-dupes, canonical phases present; M56: 0 PENDING task dupe groups, terminal alignment correct, `uq_workflow_task_phase_spawn` index exists; M57: `TASK_COMPLETED` = 13); full walk re-run **97/97 green**; schema memory regenerated (SHA256 `c67d9305868612a2a770a3e47b46e080da1492f70c8ecf16d17f69b85ec18332`); freshness test 8✓/1 skipped.
 3. **Ambient tsc error** in the document-engine stream (listed above) — owned by the M65 workstream, not M2.
 4. M58/M59/M60/M61 are executed and verified live; M60's 5 permissions + grant matrix confirmed via probes.
 
@@ -70,7 +71,7 @@ Negative-proof inventory (each observed live on the 400/403 boundary):
 - `db/migrations/M66_unit_surveyor_tier_grant.sql`, `db/migrations/M67_execution_desk_definitions.sql` — renumbered from M62/M63 (registry collision caught: those numbers were taken by the applied PAF stream).
 - `prisma/seed/m2_walk.seed.ts` — comment references updated to M66/M67.
 - `db/migrations/README.md` — M66/M67 registry rows.
-- `.agent-memory/decisions.md` — DEC-9 appended.
+- `.agent-memory/decisions.md` — DEC-9 + DEC-10 appended.
 - `docs/m2.md` — §5 API rows (transition, route-preview, edx/exchanges) + new §5.1 Dossier Seal section.
 
 **Translations:** no user-facing UI strings were added in this phase (route/harness/test/migration/doc work only) — no i18n updates required; stated per the documentation rule.
