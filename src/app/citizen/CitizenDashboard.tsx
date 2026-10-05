@@ -6,7 +6,7 @@ import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
   Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
-  FilePlus2, BookOpen, Phone, RefreshCw, Star
+  FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -22,6 +22,10 @@ interface CapabilityClaim {
   submitted_at: string | null
   form_v_eligible: boolean
   ecl_approval_status: string | null
+  bank_name?: string | null
+  bank_branch?: string | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
   plots: {
     id: string
     plot_no: string | null
@@ -409,10 +413,20 @@ export function CitizenDashboard({
                             <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
                             <p className="font-mono text-sm font-bold">{c.claim_code}</p>
                           </div>
-                          <span className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', meta.color)}>
-                            {meta.icon}
-                            {meta.label}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', meta.color)}>
+                              {meta.icon}
+                              {meta.label}
+                            </span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowFormI(true)}
+                              className="h-7 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 cursor-pointer"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> View Claim
+                            </Button>
+                          </div>
                         </div>
 
                         <div className="p-5 space-y-3">
@@ -438,6 +452,33 @@ export function CitizenDashboard({
                                   </span>
                                 </div>
                               ))}
+                            </div>
+                          )}
+
+                          {(c.bank_account_number || c.bank_name) && (
+                            <div className="rounded-lg bg-emerald-50/50 border border-emerald-200/60 p-3 text-xs space-y-1.5 dark:bg-emerald-950/20 dark:border-emerald-800/40">
+                              <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                                <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                                Bank Account Details (Disbursement)
+                              </p>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Bank</span>
+                                  <span className="font-semibold text-foreground">{c.bank_name || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Branch</span>
+                                  <span className="font-medium text-foreground">{c.bank_branch || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Account No</span>
+                                  <span className="font-mono font-semibold text-foreground">{c.bank_account_number || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">IFSC</span>
+                                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">{c.bank_ifsc || '—'}</span>
+                                </div>
+                              </div>
                             </div>
                           )}
 

@@ -823,7 +823,7 @@ export function ClaimECLView({
             </h4>
             <p className="text-xs text-muted-foreground mt-1">
               {claimApproved
-                ? `Form-I Claim Code ${claim.claim_code} is APPROVED & finalized in public.form_i_claim database table.`
+                ? `Form-I Claim Code ${claim.claim_code} is APPROVED and legally finalized.`
                 : allPlotsApproved
                 ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. Click below to approve the entire claim.`
                 : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. Approve all plots to unlock overall claim approval.`}
