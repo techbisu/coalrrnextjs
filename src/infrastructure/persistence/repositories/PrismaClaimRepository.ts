@@ -97,8 +97,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       }
     }
 
-<<<<<<< HEAD
-    return claims.map((c) => {
+    return claimsWithContribs.map((c) => {
       const owner: any = ownerMap.get(c.citizen_id_hash?.trim());
       let acc: any = null;
       if (c.citizen_id) acc = accountById.get(String(c.citizen_id).toLowerCase().trim());
@@ -120,11 +119,6 @@ export class PrismaClaimRepository implements IClaimRepository {
       }
 
       const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || null;
-
-=======
-    return claimsWithContribs.map((c) => {
-      const owner: any = ownerMap.get(c.citizen_id_hash);
->>>>>>> origin/biswajit
       return {
         ...c,
         citizen_id: c.citizen_id || acc?.id || null,

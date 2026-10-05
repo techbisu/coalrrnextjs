@@ -96,13 +96,6 @@ export async function POST(req: NextRequest) {
       return serverError(result.error as string)
     }
 
-<<<<<<< HEAD
-    if (contentChanged && updatedReviews !== (instance as any).review_data_json) {
-      await (db as any).document_instance.update({
-        where: { document_instance_id: instanceId },
-        data: { review_data_json: updatedReviews }
-      })
-=======
     if (contentChanged) {
       const updateData: any = {}
 
@@ -123,7 +116,6 @@ export async function POST(req: NextRequest) {
           data: updateData
         })
       }
->>>>>>> origin/biswajit
     }
 
     return ok({ success: true, contentChanged, signaturesInvalidated: contentChanged && existingSigs.length > 0 })

@@ -4,10 +4,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { Container } from '@/infrastructure/di/Container'
 import { Audit } from '@/core/audit/services/AuditService'
-<<<<<<< HEAD
-=======
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
->>>>>>> origin/biswajit
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,23 +27,6 @@ export async function POST(req: NextRequest) {
 
     // 2. Server-side Auth and Permission Check
     const reqPerm = `${instance.template_code.toLowerCase()}.review`
-<<<<<<< HEAD
-    const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
-    if ('error' in auth) {
-      return NextResponse.json({ error: auth.error }, { status: 403 })
-    }
-
-    const userPerms = auth.user.permissions || []
-    const hasPermission =
-      userPerms.includes(reqPerm) ||
-      userPerms.includes('document.review') ||
-      userPerms.includes('workflow.approve') ||
-      userPerms.includes('*') ||
-      (auth.user.roles || []).some(r => {
-        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-        return rl.includes('admin') || rl.includes('super') || rl.includes('officer') || rl.includes('cell') || rl.includes('manager') || rl.includes('gm')
-      })
-=======
     const auth = await authorizeApi([reqPerm, 'document.review', 'workflow.approve', 'proposal.approve', 'acquisition.approve', 'project.view'])
     if (!auth.success) {
       return auth.response
@@ -55,7 +35,6 @@ export async function POST(req: NextRequest) {
     // Exact semantics — authorizeApi already granted wildcard privilege via
     // canAny; this recheck is exact-permission only, never role names.
     const hasPerm = hasAnyPermission(auth.user, [reqPerm, 'document.review', 'workflow.approve'])
->>>>>>> origin/biswajit
 
     if (!hasPerm) {
       return NextResponse.json({ error: `Forbidden: Requires permission ${reqPerm}` }, { status: 403 })

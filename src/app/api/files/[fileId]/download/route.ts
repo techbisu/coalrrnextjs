@@ -77,22 +77,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         permissions: tokenPermissions,
       };
     } else {
-<<<<<<< HEAD
       // Validate active session (enterprise employee or citizen portal)
-      const user = await getCurrentUser();
-      const citizen = user ? null : await (await import('@/lib/citizen-auth')).getCurrentCitizen().catch(() => null);
+      const currentUser = await getCurrentUser();
+      const citizen = currentUser ? null : await (await import('@/lib/citizen-auth')).getCurrentCitizen().catch(() => null);
 
-      if (!user && !citizen) return new NextResponse('Unauthorized', { status: 401 });
-      user_id = user?.id || citizen?.id || 'citizen';
-      user_name = user?.name || citizen?.full_name || 'Citizen User';
-      userPermissions = user?.permissions || ['document.view', 'document.download_docx', 'document.generate', 'claim.view'];
-=======
-      // Validate active session
-      user = await getCurrentUser();
-      if (!user) return new NextResponse('Unauthorized', { status: 401 });
-      user_id = user.id;
-      user_name = user.name;
->>>>>>> origin/biswajit
+      if (!currentUser && !citizen) return new NextResponse('Unauthorized', { status: 401 });
+      if (currentUser) {
+        user = currentUser;
+        user_id = currentUser.id;
+        user_name = currentUser.name;
+      } else if (citizen) {
+        user_id = citizen.id;
+        user_name = citizen.full_name;
+        user = {
+          id: citizen.id,
+          name: citizen.full_name,
+          roles: ['citizen'],
+          permissions: ['document.view', 'document.download_docx', 'document.generate', 'claim.view'],
+        };
+      }
     }
 
     // 2. Fetch File
@@ -126,16 +129,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       }
     }
 
-<<<<<<< HEAD
-    // 2.5 Convert DOCX to PDF ONLY when explicitly requested as forced PDF (e.g. Download PDF button)
-    if (forcePdf && isDocx) {
-      try {
-        buffer = await PdfService.convertToPdf(buffer);
-        mime_type = 'application/pdf';
-        original_name = original_name.replace(/\.docx?$/i, '.pdf');
-      } catch (e) {
-        console.error('DOCX to PDF conversion failed during download:', e);
-=======
     // 2.3 Look up if file belongs to a document instance
     const docInstance = await db.document_instance.findFirst({
       where: {
@@ -172,7 +165,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         } catch (e) {
           console.error('DOCX to PDF conversion failed during preview:', e);
         }
->>>>>>> origin/biswajit
       }
     }
 

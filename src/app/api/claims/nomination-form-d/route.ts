@@ -23,15 +23,10 @@ export async function GET() {
 
     let allClaims = claimsResult.value || []
 
-<<<<<<< HEAD
-    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public' or citizen role)
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
-=======
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
     if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
->>>>>>> origin/biswajit
       const userId = (user.id || '').toLowerCase().trim()
       const userPanHash = (user.pan_hash || user.aadhaar_hash || '').toLowerCase().trim()
       let userLegacyHash = ''
@@ -180,8 +175,6 @@ export async function GET() {
       }
     }
 
-<<<<<<< HEAD
-=======
     // Fetch all submitted nomination pools for the Submitted Form-A list view
     const submittedPools = await db.employment_nominee_pool.findMany({
       include: {
@@ -241,10 +234,10 @@ export async function GET() {
       }
     })
 
->>>>>>> origin/biswajit
     return ok({
       claims: eligibleClaims,
       plots: eligiblePlots,
+      submitted_nominations: submittedNominations,
       total_eligible_count: eligiblePlots.length,
       nominated_count: eligiblePlots.filter((p: any) => p.nominee_info).length,
       pending_nomination_count: eligiblePlots.filter((p: any) => !p.nominee_info).length,
@@ -366,8 +359,6 @@ export async function POST(req: NextRequest) {
     return serverError('Failed to record nomination', e.message || String(e))
   }
 }
-<<<<<<< HEAD
-=======
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -388,4 +379,3 @@ export async function PATCH(req: NextRequest) {
     return serverError('Failed to update signed Form-A document', e.message || String(e))
   }
 }
->>>>>>> origin/biswajit

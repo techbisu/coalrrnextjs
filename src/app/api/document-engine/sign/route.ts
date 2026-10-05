@@ -4,10 +4,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { Container, resolverRegistry } from '@/infrastructure/di/Container'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-<<<<<<< HEAD
-=======
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
->>>>>>> origin/biswajit
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi([
@@ -21,15 +18,9 @@ export async function POST(req: NextRequest) {
     'dashboard.view',
     '*',
   ])
-<<<<<<< HEAD
-  if ('error' in auth) {
-    return NextResponse.json({ error: auth.error }, { status: 403 })
-  }
-=======
   if (!auth.success) {
-      return auth.response
-    }
->>>>>>> origin/biswajit
+    return auth.response
+  }
 
   try {
     const body = await req.json()
@@ -51,24 +42,10 @@ export async function POST(req: NextRequest) {
     if (!instance) return badRequest('Document instance not found')
 
     // 1. Server-side Permission Validation (Strict Security Guard)
-<<<<<<< HEAD
-    const userPerms = auth.user.permissions || []
-    const userRoles = auth.user.roles || []
-
-    const isAuthorized =
-      userPerms.includes(targetPerm) ||
-      userPerms.includes('document.sign') ||
-      userPerms.includes('*') ||
-      userRoles.some((r: string) => {
-        const rl = r.toLowerCase().replace(/[^a-z0-9]/g, '')
-        return rl.includes('admin') || rl.includes('super')
-      })
-=======
     const isAuthorized =
       // Exact semantics: the specific signature permission, the generic sign
       // permission, or wildcard privilege — never a role-name heuristic.
       hasAnyPermission(auth.user, [targetPerm, 'document.sign'])
->>>>>>> origin/biswajit
 
     if (!isAuthorized) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })

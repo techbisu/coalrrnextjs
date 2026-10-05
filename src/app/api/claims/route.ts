@@ -14,7 +14,8 @@ import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guar
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    const user = 'user' in auth ? auth.user : null
+    if (!auth.success) return auth.response
+    const user = auth.user
 
     const result = await getClaimsUseCase.execute()
     
@@ -24,7 +25,7 @@ export async function GET() {
 
     let claims = result.value || []
 
-<<<<<<< HEAD
+
     // Ensure citizen_id, owner_id, entry_by, meta are always present
     if (claims.length > 0 && (!claims[0].citizen_id && !claims[0].meta)) {
       try {
@@ -51,15 +52,11 @@ export async function GET() {
       } catch {}
     }
 
-    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public' or citizen role)
-    // Show only claims matching their PAN hash (both std and legacy), citizen_id, or owner_id.
-    if (user && (user.tenant_id === 'public' || user.roles?.some((r: string) => r.toLowerCase().includes('citizen'))) && !user.roles?.some((r: string) => r.toLowerCase().includes('admin'))) {
-=======
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return claims matching User ID entry_by or Aadhaar Hash / Mobile / Name!
     if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
->>>>>>> origin/biswajit
+
       const userId = (user.id || '').toLowerCase().trim()
       const userPanHash = (user.pan_hash || '').toLowerCase().trim()
       let userLegacyHash = ''

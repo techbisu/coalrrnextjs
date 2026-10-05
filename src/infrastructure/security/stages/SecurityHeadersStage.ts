@@ -20,20 +20,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityConfig } from "@/core/config/security.config";
 
-<<<<<<< HEAD
-// Base CSP directives strictly compatible with Next.js App Router
-const CSP_DIRECTIVES = [
-  // "default-src 'self'",
-  // "base-uri 'self'",
-  // "object-src 'none'",
-  // "frame-ancestors 'none'",
-  // "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
-  // "style-src 'self' 'unsafe-inline'",
-  // "img-src 'self' data: blob:",
-  // "font-src 'self' data:",
-  // "connect-src 'self'",
-].join("; ");
-=======
 /**
  * Check if the given pathname corresponds to the specific viewer route requiring blob: in frame-src.
  */
@@ -118,7 +104,6 @@ function buildCspDirectives(framingMode: 'strict' | 'document' | 'blobViewer'): 
 const STRICT_CSP = buildCspDirectives('strict')
 const DOCUMENT_CSP = buildCspDirectives('document')
 const BLOB_VIEWER_CSP = buildCspDirectives('blobViewer')
->>>>>>> origin/biswajit
 
 export const SecurityHeadersStage = {
   /**
@@ -127,20 +112,6 @@ export const SecurityHeadersStage = {
    * @param req - The incoming NextRequest
    * @param res - The NextResponse to mutate with security headers
    */
-<<<<<<< HEAD
-  apply(_req: NextRequest, res: NextResponse): NextResponse {
-    const cfg = securityConfig.headers;
-
-    // Allow same-origin framing for document preview & PDF iframes
-    res.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
-    res.headers.set("X-Frame-Options", "SAMEORIGIN");
-    res.headers.set("X-Content-Type-Options", "nosniff");
-    res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.headers.set(
-      "Permissions-Policy",
-      "camera=(), microphone=(), geolocation=(self)",
-    );
-=======
   apply(req: NextRequest, res: NextResponse): NextResponse {
     const cfg = securityConfig.headers
     const pathname = req?.nextUrl?.pathname ?? (req?.url ? new URL(req.url).pathname : '/')
@@ -161,7 +132,6 @@ export const SecurityHeadersStage = {
     res.headers.set('X-Content-Type-Options', 'nosniff')
     res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
     res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)')
->>>>>>> origin/biswajit
 
     // HSTS header: applied in production or if configured
     const isProd = process.env.NODE_ENV === "production";

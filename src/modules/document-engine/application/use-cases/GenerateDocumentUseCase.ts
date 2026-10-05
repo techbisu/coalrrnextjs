@@ -5,14 +5,10 @@ import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepos
 import { ResolverRegistry } from '../ResolverRegistry'
 import { DocxGeneratorEngine } from '@/lib/engines'
 import { uploadFileUseCase, deleteFileUseCase } from '@/infrastructure/di/modules/file.di'
-<<<<<<< HEAD
-import { db } from '@/lib/db'
-=======
 import { IPdfConversionAdapter, LibreOfficeConversionAdapter, WatermarkQrBakingService } from '@/lib/engines/pdf'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
->>>>>>> origin/biswajit
 
 export interface GenerateDocumentDTO {
   instanceId: string
@@ -43,13 +39,8 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       // 1. Resolve fields
       const resolver = this.resolverRegistry.getResolver(template.template_code)
       const resolvedData = await resolver.resolve(instance.application_id!, { 
-<<<<<<< HEAD
-        form_data: instance.form_data || {},
-        context_id: (instance as any).context_id
-=======
         form_data: (instance.form_data as any) || {},
         context_id: instance.context_id || undefined
->>>>>>> origin/biswajit
       })
 
       // 2. Statutory Signature Integrity Gate:
@@ -78,11 +69,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         }
       }
       
-<<<<<<< HEAD
-      const signatures = Array.isArray(instance.signature_data_json) ? instance.signature_data_json : []
-=======
       // 3. Inject Valid Signatures into resolvedData.fields via Template Repository Rules
->>>>>>> origin/biswajit
       const sigRules = await this.templateRepository.findSignatureRules(template.template_code)
       let pendingQueue = Array.isArray(instance.resolver_signatures_json) && instance.resolver_signatures_json.length > 0
         ? instance.resolver_signatures_json
@@ -156,18 +143,6 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       // 7. Save new DOCX file via uploadFileUseCase FIRST
       const docxFileName = `${template.template_code}_${instance.application_id}.docx`
       
-<<<<<<< HEAD
-      const uploadResult = await uploadFileUseCase.execute({
-          buffer: buf,
-          originalName: originalName,
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          sizeBytes: buf.length,
-          ownerId: 'docx_engine',
-          entityType: 'document_instance',
-          entityId: (instance as any).document_instance_id || instance.id || instanceId,
-          module: 'docxengine',
-          isActive: true
-=======
       const docxUploadResult = await uploadFileUseCase.execute({
         buffer: docxBuf,
         originalName: docxFileName,
@@ -178,21 +153,12 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         entityId: instance.document_instance_id,
         module: 'docxengine',
         isActive: false
->>>>>>> origin/biswajit
       })
       
       if (docxUploadResult.isFailure) {
         return Fail(docxUploadResult.error as string)
       }
       
-<<<<<<< HEAD
-      const savedFileId = uploadResult.value?.id
-      
-      // 7. Update document_instance with new authoritative file ID
-      const targetInstanceId = (instance as any).document_instance_id || instance.id || instanceId;
-      await this.instanceRepository.update(targetInstanceId, {
-          generated_docx_path: savedFileId
-=======
       const savedDocxFileId = docxUploadResult.value?.id
 
       // 8. Compute Canonical Document Fingerprint
@@ -205,7 +171,6 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         reviewData: instance.review_data_json,
         status: signatureDriftDetected ? 'DRAFT' : instance.status,
         resolverPayloadHash: currentPayloadHash,
->>>>>>> origin/biswajit
       })
 
       // 9. Dual Output: Convert DOCX to PDF and Bake Watermark & Verification QR

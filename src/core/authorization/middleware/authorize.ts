@@ -39,7 +39,6 @@ export async function authorize(permission: string, providedUserId?: string) {
 export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
-<<<<<<< HEAD
     const { getCurrentCitizen } = await import('@/lib/citizen-auth')
     const citizen = await getCurrentCitizen().catch(() => null)
     if (citizen) {
@@ -66,6 +65,7 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
       )
       if (hasAccess) {
         return {
+          success: true,
           user: {
             id: citizen.id,
             email: `${citizen.pan_last4}@citizen.local`,
@@ -85,19 +85,12 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
         }
       }
     }
-    return { error: unauthorized() }
-=======
     const res = unauthorized()
     return { success: false, response: res }
->>>>>>> origin/biswajit
   }
 
   const perms = Array.isArray(permission) ? permission : [permission]
   const hasAccess = await authService.canAny(user.id, perms)
-<<<<<<< HEAD
-  if (!hasAccess) {
-    return { error: forbidden() }
-=======
 
   if (!hasAccess) {
     if (process.env.DEBUG_AUTH === 'true') {
@@ -105,7 +98,6 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
     }
     const res = forbidden()
     return { success: false, response: res }
->>>>>>> origin/biswajit
   }
 
   return { success: true, user }
@@ -118,11 +110,11 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
 export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
-<<<<<<< HEAD
     const { getCurrentCitizen } = await import('@/lib/citizen-auth')
     const citizen = await getCurrentCitizen().catch(() => null)
     if (citizen) {
       return {
+        success: true,
         user: {
           id: citizen.id,
           email: `${citizen.pan_last4}@citizen.local`,
@@ -134,11 +126,8 @@ export async function authorizeModuleApi(moduleCode: string, action: string = 'v
         } as any,
       }
     }
-    return { error: unauthorized() }
-=======
     const res = unauthorized()
     return { success: false, response: res }
->>>>>>> origin/biswajit
   }
 
   // Privilege override = holding the wildcard permission (exact — never a
