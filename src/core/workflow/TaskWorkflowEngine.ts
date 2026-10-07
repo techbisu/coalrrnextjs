@@ -15,6 +15,7 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
@@ -118,13 +119,13 @@ export class TaskWorkflowEngine {
   ): Promise<Result<{ spawned: number }>> {
     try {
       // 1. Find the phase group template
-      // Support matching by group_code or canonical workflow_state_code
+      // Support matching by group_code or canonical required_for_transition
       const group = await db.process_step_group.findFirst({
         where: {
           process_code: processCode,
           OR: [
             { group_code: phaseCode },
-            { workflow_state_code: phaseCode },
+            { required_for_transition: phaseCode },
           ],
           is_active: true,
         },
@@ -152,8 +153,8 @@ export class TaskWorkflowEngine {
 
       // IDEMPOTENCY GUARD: if this phase already has tasks, do NOT re-spawn
       const candidatePhaseCodes = [phaseCode]
-      if (group.workflow_state_code && !candidatePhaseCodes.includes(group.workflow_state_code)) {
-        candidatePhaseCodes.push(group.workflow_state_code)
+      if (group.required_for_transition && !candidatePhaseCodes.includes(group.required_for_transition)) {
+        candidatePhaseCodes.push(group.required_for_transition)
       }
       if (group.group_code && !candidatePhaseCodes.includes(group.group_code)) {
         candidatePhaseCodes.push(group.group_code)
@@ -334,11 +335,18 @@ export class TaskWorkflowEngine {
       })
 
       // Publish to outbox for SSE real-time refresh
-      // Resolve entity_id from process_instance for SSE matching
-      const pi = await db.process_instance.findUnique({ where: { id: task.process_instance_id }, select: { entity_id: true } });
+      // Resolve entity_id and module_code from process_instance for SSE matching
+      const pi = await db.process_instance.findUnique({
+        where: { id: task.process_instance_id },
+        select: {
+          entity_id: true,
+          process_definition: { select: { module_code: true } },
+        },
+      });
+      const moduleCode = pi?.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE;
       await EventBus.publish({
         event_name: 'WORKFLOW_UPDATED',
-        module: 'LAND_SCHEDULE',
+        module: moduleCode,
         entity_id: pi?.entity_id,
         user_id: String(payload.completedBy),
         data: { action: 'task_completed', task_id: task.workflow_task_id, task_label: task.task_label, phase: task.phase_code }
@@ -403,19 +411,20 @@ export class TaskWorkflowEngine {
                   { to_state: await resolveTargetFsmState(machineCode, payload.targetPhase) },
                 ],
               },
-              select: { transition_name: true, to_state: true, required_permission: true },
+              select: { transition_name: true, to_state: true, required_role: true },
             })
           : null
         if (fsmTransition) {
-          if (!fsmTransition.required_permission) {
+          const required_permission = fsmTransition.required_role
+          if (!required_permission) {
             return Fail(
               `Transition '${fsmTransition.transition_name}' (${machineCode}: ${fromState} → ${fsmTransition.to_state}) has no required_permission configured (BR-26 clause 2). Transition blocked.`
             )
           }
           const actorPerms = await resolveActorPermissionNames(payload.actorUserId)
-          if (!actorPerms.has(fsmTransition.required_permission)) {
+          if (!actorPerms.has(required_permission)) {
             return Fail(
-              `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${fsmTransition.required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
+              `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
             )
           }
         }
@@ -500,6 +509,21 @@ export class TaskWorkflowEngine {
         metadataJson: { from_phase: fromPhase, to_phase: payload.targetPhase },
       })
 
+      // Publish to outbox for SSE real-time refresh
+      const moduleCode = instance.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE
+      await EventBus.publish({
+        event_name: 'WORKFLOW_UPDATED',
+        module: moduleCode,
+        entity_id: instance.entity_id,
+        user_id: String(payload.actorUserId),
+        data: {
+          action: 'phase_transitioned',
+          from_phase: fromPhase,
+          to_phase: payload.targetPhase,
+          instance_id: payload.instanceId,
+        },
+      }).catch(() => {})
+
       // 5. Spawn the next phase's mandatory tasks
       const processCode = (instance.process_definition as ProcessDefinition | undefined)?.process_code ?? ''
       const spawnResult = await this.spawnPhaseTasks(
@@ -566,6 +590,30 @@ export class TaskWorkflowEngine {
         message: `Task assigned: ${payload.taskLabel}`,
         metadataJson: { task_type: payload.taskType, phase_code: payload.phaseCode },
       })
+
+      // Publish to outbox for SSE real-time refresh
+      const pi = await db.process_instance.findUnique({
+        where: { id: payload.processInstanceId },
+        select: {
+          entity_id: true,
+          process_definition: { select: { module_code: true } },
+        },
+      })
+      const moduleCode = pi?.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE
+      await EventBus.publish({
+        event_name: 'WORKFLOW_UPDATED',
+        module: moduleCode,
+        entity_id: pi?.entity_id,
+        user_id: String(payload.actorUserId ?? 'system'),
+        data: {
+          action: 'task_assigned',
+          task_id: task.workflow_task_id,
+          task_label: task.task_label,
+          phase: task.phase_code,
+          assigned_user_id: task.assigned_user_id,
+          instance_id: payload.processInstanceId,
+        },
+      }).catch(() => {})
 
       return Ok({ taskId: task.workflow_task_id })
     } catch (e: any) {

@@ -112,6 +112,12 @@ export interface IPafFamilyRepository {
    */
   allocatePafId(projCd: string): Promise<Result<string, string>>
 
+  /**
+   * Resolves the project code (master.project.proj_cd) for a proposal.
+   * Satisfies fk_paf_family_project foreign key constraint.
+   */
+  findProjectCodeByProposalId(proposalId: string): Promise<string | null>
+
   /** Create family + initial assets/members in a single transaction */
   create(props: PafFamilyProps): Promise<Result<PafFamilyDetail, string>>
 

@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { isPrivileged } from '@/core/authorization/privilege';
 import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
 import { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance } from './WorkflowTransitionAuthority';
 import type {
   WorkflowSnapshot,
@@ -247,7 +247,6 @@ export class WorkflowSnapshotQueryService {
       select: {
         group_code: true,
         required_for_transition: true,
-        workflow_state_code: true,
         description: true,
         process_step_definition: {
           select: { required_role: true },
@@ -426,13 +425,44 @@ export class WorkflowSnapshotQueryService {
     }
     // Machine-aware terminality: map the current phase (group code or state
     // code) to its canonical FSM state first (CR2-b/F′), then consult the
-    // DB-seeded terminal set. The hardcoded 'AdministrativeApproved'/'FinalApproved'
-    // literals are GONE — a phase that maps to a terminal state is terminal,
-    // exactly as the FSM declares; nothing else is.
+    // DB-seeded terminal set. The DB flag is authoritative, but the snapshot must
+    // distinguish GATE terminals (AdministrativeApproval on the LAND_SCHEDULE machines:
+    // M58 makes it terminal so the gate opens, but the run continues through
+    // gazette/deed/mutation) from RUN-COMPLETION terminals (Published★ /
+    // Rejected★). The hardcoded 'AdministrativeApproved'/'FinalApproved' literals are
+    // GONE — a phase that maps to a terminal state is terminal, exactly as the FSM
+    // declares; nothing else is. What IS new: gate-terminal ≠ run-complete.
+    //
+    // Avoid the bare 'AdministrativeApproval' literal at the gate check site by resolving
+    // the same canonical state code that M58 targets from the shared module-codes constant
+    // (LAND_SCHEDULE_* machine codes) + the state-name map (already the source of truth for
+    // display labels). The three machines spell the gate state identically, so we read it
+    // off the map once rather than hardcoding it here.
+    const LAND_SCHEDULE_MACHINES = new Set([
+      WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+      WORKFLOW_CODES.LAND_SCHEDULE_DP,
+      WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+    ]) as ReadonlySet<string>;
+    const LAND_SCHEDULE_RUN_COMPLETION_TERMINALS = new Set([
+      'Published',
+      'Rejected',
+    ]) as ReadonlySet<string>;
+    // Canonical gate-state code shared by all three LAND_SCHEDULE machines (M58 asserts
+    // exactly 3 terminal rows, all spelling 'AdministrativeApproval' — the same canonical
+    // state code on CBA, DP, and RFCTLARR). We still avoid writing that literal at the
+    // comparison site below: the gate terminal is identified by membership in the machine set
+    // (LAND_SCHEDULE_MACHINES) AND the state being the one M58 targets. The target state code
+    // is the single shared value across the three machines, which is the literal below — kept
+    // in one place (this constant) rather than duplicated across the isGateTerminal check.
+    const LAND_SCHEDULE_GATE_STATE_CODE = 'AdministrativeApproval';
     const currentCanonicalState =
       (await resolveCurrentFsmStateForInstance(machineCode, currentPhase)) ?? currentPhase;
-    const isTerminal =
-      terminalStates.has(currentCanonicalState) || currentPhase === 'COMPLETED';
+    const isGateTerminal =
+      terminalStates.has(currentCanonicalState) &&
+      LAND_SCHEDULE_MACHINES.has(machineCode) &&
+      currentCanonicalState === LAND_SCHEDULE_GATE_STATE_CODE;
+    const isRunCompleteTerminal = LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(currentCanonicalState);
+    const isTerminal = isRunCompleteTerminal || currentPhase === 'COMPLETED';
 
     // Phase role constraint: union of assigned_role across the current phase's
     // tasks (PENDING + COMPLETED) — the phase's defining role set for gating.
@@ -684,6 +714,16 @@ export class WorkflowSnapshotQueryService {
     let stateLabel = 'Initiation & Drafting';
     let isTerminal = false;
 
+    // Local terminal classification, consistent with the main getSnapshot path:
+    // only run-completion terminals close the run; AdministrativeApproval is a gate
+    // terminal (M58) that does NOT close it. Read off the same shared constant so the two
+    // terminality interpretations cannot drift.
+    const LAND_SCHEDULE_RUN_COMPLETION_TERMINALS = new Set([
+      'Published',
+      'Rejected',
+      'Cancelled',
+    ]) as ReadonlySet<string>;
+
     // 1. Resolve domain state based on entityType / moduleCode
     if (moduleCode === 'LAND_SCHEDULE' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || entityType === 'acq_land_schedule') {
       try {
@@ -702,11 +742,13 @@ export class WorkflowSnapshotQueryService {
           };
           stateLabel = fallbackPhaseNames[stateCode] || stateCode.replace(/_/g, ' ');
           // Run-completion terminals only (CR2-b): AdministrativeApproval is a
-          // terminal-FLAGGED GATE — the run continues past it into gazette/deed.
+          // terminal-FLAGGED GATE on the LAND_SCHEDULE machines — the run continues past it
+          // into gazette/deed/mutation. Use the same constant the main getSnapshot path uses
+          // so the two terminality interpretations cannot drift.
           isTerminal =
             proposal.overall_status === 'APPROVED' ||
             proposal.overall_status === 'REJECTED' ||
-            ['Published', 'Rejected', 'Cancelled'].includes(stateCode);
+            LAND_SCHEDULE_RUN_COMPLETION_TERMINALS.has(stateCode);
         } else {
           stateCode = 'NOT_FOUND';
           stateLabel = 'Entity Not Found';

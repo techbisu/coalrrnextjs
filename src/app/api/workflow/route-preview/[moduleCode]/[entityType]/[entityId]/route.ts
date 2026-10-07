@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { db } from '@/lib/db'
+import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
+import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
+import { UserScopeService } from '@/core/authorization/services/UserScopeService'
+import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
 
 /**
  * GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]
@@ -33,17 +36,12 @@ export async function GET(
     }
 
     // DB scope (BR-23): the caller must hold the proposal within scope.
-    const proposal = await db.acq_proposal.findUnique({
-      where: { proposal_id: entityId },
-      select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
-    })
+    const proposal = await acqProposalRepository.getProposalById(entityId)
     if (!proposal) {
       return NextResponse.json({ error: `Proposal ${entityId} not found` }, { status: 404 })
     }
-    const { UserScopeService } = await import('@/core/authorization/services/UserScopeService')
-    const scope = UserScopeService.buildEffectiveScope(
-      await db.user_org_scope.findMany({ where: { user_id: Number(auth.user.id) } })
-    )
+    const userScopes = await userOrgScopeRepositoryExport.getScopeHistory(auth.user.id)
+    const scope = UserScopeService.buildEffectiveScope(userScopes)
     const inScope =
       scope.level === 'HQ' ||
       (scope.level === 'AREA' && scope.areaIds.includes(proposal.area_cd)) ||
@@ -55,27 +53,16 @@ export async function GET(
       )
     }
 
-    const { TransitionRouter } = await import('@/core/workflow/services/TransitionRouter')
     const router = new TransitionRouter()
 
     const isReturn = transition === 'return_to_previous' || transition === 'return'
     if (isReturn) {
       // Resolve the return target phase from the group chain (same rule as POST).
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
-        select: { current_phase: true },
-      })
+      const instance = await processInstanceService.getActiveInstance(entityType, entityId)
       if (!instance) {
         return NextResponse.json({ error: 'No active workflow instance' }, { status: 404 })
       }
-      const prevGroup = await db.process_step_group.findFirst({
-        where: {
-          required_for_transition: instance.current_phase,
-          process_code: 'LAND_SCHEDULE',
-          is_active: true,
-        },
-        select: { group_code: true },
-      })
+      const prevGroup = await processInstanceService.getPreviousStepGroup(instance.current_phase, ['LAND_SCHEDULE'])
       if (!prevGroup) {
         return NextResponse.json(
           { error: 'Current phase has no previous stage in the workflow chain' },
@@ -94,17 +81,11 @@ export async function GET(
     // to an explicit target state/phase (transition=<stateCode>).
     let targetStateOrPhase = transition
     if (transition === 'forward') {
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
-        select: { current_phase: true },
-      })
+      const instance = await processInstanceService.getActiveInstance(entityType, entityId)
       if (!instance) {
         return NextResponse.json({ error: 'No active workflow instance' }, { status: 404 })
       }
-      const currentGroup = await db.process_step_group.findFirst({
-        where: { group_code: instance.current_phase, process_code: 'LAND_SCHEDULE', is_active: true },
-        select: { required_for_transition: true },
-      })
+      const currentGroup = await processInstanceService.getCurrentStepGroup(instance.current_phase, ['LAND_SCHEDULE'])
       if (!currentGroup?.required_for_transition) {
         return NextResponse.json({ error: 'Current phase has no forward target' }, { status: 400 })
       }

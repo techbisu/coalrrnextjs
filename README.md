@@ -115,6 +115,15 @@ npm run test:ui
    - Layer rules, repository contracts, and DI Container wiring
    - Troubleshooting and operational workflows
 
+3. **[Podman Pod & Container Setup](./docs/podman-setup.md)**
+   - Native rootless Podman setup with Kubernetes Pod YAML (`coalrr-pod.yaml`)
+   - Next.js Standalone, PostgreSQL, Redis, and BullMQ worker container architecture
+   - Local production execution and operational commands
+
+4. **[Job Dispatcher & Background Jobs](./docs/job_dispatcher_docs.md)**
+   - Asynchronous job execution architecture (in-process for dev, BullMQ for prod)
+   - Worker consumer runner (`worker.ts`) and safety-net sweeps
+
 ### Architecture Layers
 
 #### 1. Core Layer (`src/core/`)

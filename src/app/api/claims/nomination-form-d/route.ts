@@ -125,7 +125,7 @@ export async function GET() {
       .map((c: any) => {
         const rawPlots = Array.isArray(c.plots) && c.plots.length > 0 ? c.plots : (Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : [])
         const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
-        
+
         const unoptedShareAcres = unoptedPlots.reduce((sum: number, p: any) => sum + (Number(p.own_share_acres || p.share_acres) || 0), 0)
         const plotNumbersStr = unoptedPlots.map((p: any) => p.display_plot_no || p.plot_no || p.plot_number).filter(Boolean).join(', ')
 
@@ -138,14 +138,14 @@ export async function GET() {
           form_i_claim_plot: unoptedPlots,
           nominee_info: contrib
             ? {
-                id: contrib.id,
-                pool_id: contrib.pool_id,
-                nominee_name: contrib.nominee_pool.nominee_name,
-                pooled_acreage: Number(contrib.nominee_pool.pooled_acreage ?? 0),
-                apply_button_unlocked: contrib.nominee_pool.apply_button_unlocked,
-                share_acres: Number(contrib.share_acres ?? 0),
-                status: 'NOMINATED',
-              }
+              id: contrib.id,
+              pool_id: contrib.pool_id,
+              nominee_name: contrib.nominee_pool.nominee_name,
+              pooled_acreage: Number(contrib.nominee_pool.pooled_acreage ?? 0),
+              apply_button_unlocked: contrib.nominee_pool.apply_button_unlocked,
+              share_acres: Number(contrib.share_acres ?? 0),
+              status: 'NOMINATED',
+            }
             : null,
         }
       })
@@ -193,9 +193,9 @@ export async function GET() {
     const ndClaimIds = [...new Set(ndAllContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
     const ndClaimRows = ndClaimIds.length
       ? await db.form_i_claim.findMany({
-          where: { id: { in: ndClaimIds } },
-          select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
-        })
+        where: { id: { in: ndClaimIds } },
+        select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+      })
       : []
     const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
 

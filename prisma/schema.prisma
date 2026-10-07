@@ -286,8 +286,6 @@ model Project {
   tenant                    Tenant?                   @relation(fields: [tenantId], references: [tenantId], onDelete: NoAction, onUpdate: NoAction, map: "fk_project_tenant")
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
-  paf_family                paf_family[]
-  paf_id_sequence           paf_id_sequence?
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -429,20 +427,6 @@ model background_job {
   @@schema("public")
 }
 
-model captcha_audit_log {
-  id         String   @id
-  action     String
-  ip_address String?
-  purpose    String
-  timestamp  DateTime @default(now())
-  entry_ts   DateTime @default(now())
-  updt_ts    DateTime
-  entry_by   String?
-  updt_by    String?
-
-  @@schema("public")
-}
-
 model captcha_challenge {
   id              String   @id
   expected_answer String
@@ -472,72 +456,6 @@ model captcha_config {
   entry_by                String?
   updt_by                 String?
 
-  @@schema("public")
-}
-
-model compensation_payroll {
-  id                        String                      @id
-  project_id                String
-  payroll_code              String
-  multiplication_factor     Decimal                     @default(1.0000) @db.Decimal(6, 4)
-  state                     String                      @default("Drafting")
-  landowner_count           Int                         @default(0)
-  total_award               Decimal                     @default(0.00) @db.Decimal(15, 2)
-  meta                      String?
-  entry_ts                  DateTime                    @default(now())
-  updt_ts                   DateTime
-  entry_by                  String?
-  updt_by                   String?
-  proposal_id               String?                     @db.Uuid
-  acq_mode_id               BigInt?
-  award_no                  String?                     @unique(map: "uq_compensation_payroll_award_no", where: raw("(award_no IS NOT NULL)")) @db.VarChar(50)
-  is_s14_agreed             Boolean                     @default(false)
-  acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
-  acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
-  compensation_payroll_line compensation_payroll_line[]
-
-  @@index([project_id], map: "idx_compensation_payroll_project")
-  @@index([state], map: "idx_compensation_payroll_state")
-  @@index([proposal_id], map: "idx_compensation_payroll_proposal", where: raw("(proposal_id IS NOT NULL)"))
-  @@schema("public")
-}
-
-model compensation_payroll_line {
-  id                       String               @id
-  payroll_id               String
-  landowner_name           String
-  plot_reference           String
-  land_value               Decimal              @db.Decimal(15, 2)
-  asset_value              Decimal              @db.Decimal(15, 2)
-  solatium_amount          Decimal              @default(0.00) @db.Decimal(15, 2)
-  escalation_amount        Decimal              @default(0.00) @db.Decimal(15, 2)
-  total_award              Decimal              @default(0.00) @db.Decimal(15, 2)
-  years_since_notification Int                  @default(0)
-  formula_snapshot         String
-  entry_ts                 DateTime             @default(now())
-  updt_ts                  DateTime
-  entry_by                 String?
-  updt_by                  String?
-  share_reg_id             String?              @unique(map: "uq_compensation_payroll_line_share", where: raw("(share_reg_id IS NOT NULL)"))
-  claim_id                 String?
-  form_i_claim_plot_id     String?              @db.VarChar(36)
-  owner_id                 String?              @db.VarChar(64)
-  payee_pan_hash           String?              @db.Char(64)
-  payee_pan_last4          String?              @db.VarChar(4)
-  payee_type               String?              @default("INDIVIDUAL") @db.VarChar(20)
-  monetary_in_lieu         Boolean?             @default(false)
-  plot_no                  String?              @db.VarChar(30)
-  khatian_no               String?              @db.VarChar(20)
-  mouza_lgd                BigInt?
-  own_share_acres          Decimal?             @default(0.0000) @db.Decimal(10, 4)
-  base_market_value        Decimal?             @default(0.00) @db.Decimal(18, 2)
-  escalation_from_ts       BigInt?
-  rate_snapshot            Json?
-  valuation_cert_file_ids  String[]             @default([])
-  form_i_claim             form_i_claim?        @relation(fields: [claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  compensation_payroll     compensation_payroll @relation(fields: [payroll_id], references: [id])
-
-  @@index([payroll_id], map: "idx_compensation_payroll_line_payroll")
   @@schema("public")
 }
 
@@ -585,17 +503,9 @@ model document_instance {
   review_data_json         Json?
   context_id               String?
   context_type             String?           @default("proposal")
-  pdf_file_id              String?           @db.VarChar(64)
-  pdf_fingerprint          String?           @db.VarChar(64)
-  pdf_status               String?           @default("NONE") @db.VarChar(20)
-  pdf_generated_ts         BigInt?
-  pdf_error_details        String?
-  file_record              file_record?      @relation(fields: [pdf_file_id], references: [file_id], onUpdate: NoAction)
   document_template        document_template @relation(fields: [template_code], references: [template_code])
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
-  @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
-  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY ((ARRAY['STALE'::character varying, 'GENERATING'::character varying])::text[]))"))
   @@schema("public")
 }
 
@@ -688,19 +598,18 @@ model file_attachment {
 }
 
 model file_record {
-  file_id           String              @id
-  original_name     String
-  owner_id          String?
-  tags              String?
-  checksum          String?             @unique
-  entry_ts          DateTime            @default(now())
-  updt_ts           DateTime
-  entry_by          String?
-  updt_by           String?
-  is_active         Boolean             @default(true)
-  document_instance document_instance[]
-  file_attachment   file_attachment[]
-  file_version      file_version[]
+  file_id         String            @id
+  original_name   String
+  owner_id        String?
+  tags            String?
+  checksum        String?           @unique
+  entry_ts        DateTime          @default(now())
+  updt_ts         DateTime
+  entry_by        String?
+  updt_by         String?
+  is_active       Boolean           @default(true)
+  file_attachment file_attachment[]
+  file_version    file_version[]
 
   @@schema("public")
 }
@@ -984,24 +893,6 @@ model role_has_permission {
   @@schema("public")
 }
 
-model signed_url_log {
-  id             String    @id
-  signature_hash String    @unique
-  url_path       String
-  entity_id      String?
-  action         String?
-  expires_at     DateTime
-  is_one_time    Boolean   @default(false)
-  is_consumed    Boolean   @default(false)
-  consumed_at    DateTime?
-  entry_ts       DateTime  @default(now())
-  updt_ts        DateTime
-  entry_by       String?
-  updt_by        String?
-
-  @@schema("public")
-}
-
 model user {
   email                   String?                   @unique
   mobile                  String?                   @unique
@@ -1274,7 +1165,7 @@ model acq_proposal {
   total_employment_cost_est  Decimal?               @db.Decimal(18, 2)
   revenue_plan_doc_id        BigInt?
   current_stage_cd           String                 @default("DOCKET_PREP") @db.VarChar(30)
-  overall_status             String                 @default("DRAFT") @db.VarChar(50)
+  overall_status             String                 @default("DRAFT") @db.VarChar(20)
   tot_acq_area               Decimal?               @db.Decimal(12, 4)
   tot_aprv_area              Decimal?               @db.Decimal(12, 4)
   entry_by                   String                 @db.VarChar(20)
@@ -1319,9 +1210,8 @@ model acq_proposal {
   plot_schedule              plot_schedule[]
   order                      order[]
   mutation                   mutation[]
-  paf_family                 paf_family[]
-  record                     record[]
   compensation_payroll       compensation_payroll[]
+  record                     record[]
   payroll                    payroll[]
 
   @@index([acq_mode_id, current_stage_cd, overall_status], map: "idx_acq_proposal_mode_stage")
@@ -1460,7 +1350,6 @@ model workflow_transitions {
   max_recipients        Int      @default(1)
   require_justification Boolean  @default(false)
   allow_recommendations Boolean  @default(true)
-  required_permission   String?  @db.VarChar(100)
 
   @@unique([workflow_code, transition_name], map: "uq_workflow_transition")
   @@schema("public")
@@ -1504,23 +1393,6 @@ model manual_milestone {
   @@index([entity_type, entity_id], map: "idx_manual_milestone_entity")
   @@index([milestone_type, outcome], map: "idx_manual_milestone_type")
   @@index([entity_type, entity_id, sent_at(sort: Desc)], map: "idx_manual_milestone_entity_sent")
-  @@schema("public")
-}
-
-model proposal_snapshot {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  proposal_id   String    @db.VarChar(64)
-  version       Int       @default(1)
-  snapshot_type String    @db.VarChar(64)
-  data          Json
-  generated_by  String    @db.VarChar(64)
-  entry_ts      DateTime  @default(now()) @db.Timestamptz(6)
-  entry_by      String?   @default("system") @db.VarChar(64)
-  updt_by       String?   @db.VarChar(64)
-  updt_ts       DateTime? @default(now()) @db.Timestamptz(6)
-
-  @@unique([proposal_id, version])
-  @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
   @@schema("public")
 }
 
@@ -1735,7 +1607,6 @@ model workflow_task {
   metadata_json       Json?
   justification       String?
 
-  @@unique([process_instance_id, phase_code, task_label, task_type], map: "uq_workflow_task_phase_spawn", where: raw("((status)::text = 'PENDING'::text)"))
   @@index([process_instance_id, status], map: "idx_wt_instance")
   @@index([assigned_user_id, status], map: "idx_wt_user_status")
   @@index([phase_code, status], map: "idx_wt_phase_status")
@@ -1793,7 +1664,6 @@ model process_step_group {
   entry_ts                DateTime                  @default(now()) @db.Timestamptz(6)
   updt_by                 String?                   @db.VarChar(64)
   updt_ts                 DateTime                  @default(now()) @db.Timestamptz(6)
-  workflow_state_code     String?                   @db.VarChar(80)
   process_step_definition process_step_definition[]
 
   @@unique([process_code, group_code], map: "uq_process_step_group")
@@ -1909,8 +1779,6 @@ model paf_family {
   paf_asset            paf_asset[]
   paf_card             paf_card[]
   land_owner           land_owner?         @relation(fields: [owner_id], references: [owner_id], onUpdate: NoAction, map: "fk_paf_family_owner")
-  project              Project             @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_family_project")
-  acq_proposal         acq_proposal        @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction, map: "fk_paf_family_proposal")
   paf_family           paf_family?         @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
   other_paf_family     paf_family[]        @relation("paf_familyTopaf_family")
   paf_family_member    paf_family_member[]
@@ -1918,7 +1786,6 @@ model paf_family {
   @@unique([proposal_id, pan_hash], map: "uq_paf_pan_per_proposal", where: raw("(superseded_by IS NULL)"))
   @@index([proposal_id], map: "idx_paf_proposal")
   @@index([owner_id], map: "idx_paf_family_owner_id")
-  @@index([proj_cd], map: "idx_paf_family_proj_cd")
   @@schema("paf")
 }
 
@@ -1943,14 +1810,6 @@ model paf_family_member {
   @@unique([paf_id, member_name, relation], map: "uq_paf_member")
   @@index([paf_id], map: "idx_paf_member_family")
   @@index([owner_id], map: "idx_paf_family_member_owner_id")
-  @@schema("paf")
-}
-
-model paf_id_sequence {
-  proj_cd  String  @id @db.VarChar(30)
-  last_seq Int     @default(0)
-  project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
-
   @@schema("paf")
 }
 
@@ -2017,7 +1876,7 @@ model external_exchange_type {
   is_blocking      Boolean    @default(true)
   outcome_schema   Json
   dossier_template String?    @db.VarChar(60)
-  reminder_days    Int[]      @default([])
+  reminder_days    Int[]
   entry_by         String?    @db.VarChar(64)
   entry_ts         BigInt?    @default(dbgenerated("date_part('epoch'::text, now())"))
   exchange         exchange[]
@@ -2305,7 +2164,7 @@ model payroll_line {
   plot_no                 String?     @db.VarChar(30)
   rate_per_unit           Decimal?    @db.Decimal(15, 2)
   expert_amount           Decimal?    @db.Decimal(18, 2)
-  valuation_cert_file_ids String[]    @default([])
+  valuation_cert_file_ids String[]
   vulnerability_flag      String?     @db.VarChar(30)
   asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -2482,7 +2341,7 @@ model order {
 
   @@index([proposal_id], map: "idx_do_proposal")
   @@index([status], map: "idx_do_status")
-  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY ((ARRAY['EXECUTED'::character varying, 'RECONCILED'::character varying])::text[]))"))
+  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY (ARRAY[('EXECUTED'::character varying)::text, ('RECONCILED'::character varying)::text]))"))
   @@index([owner_id], map: "idx_do_owner", where: raw("(owner_id IS NOT NULL)"))
   @@index([payee_pan_hash], map: "idx_do_payee_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("disbursement")
@@ -2491,21 +2350,20 @@ model order {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model order_line {
-  line_id          String          @id
-  order_id         String          @db.Uuid
-  source_module    String          @db.VarChar(30)
+  line_id          String  @id
+  order_id         String  @db.Uuid
+  source_module    String  @db.VarChar(30)
   payroll_id       String
-  payroll_line_id  String          @unique(map: "uq_dol_once")
+  payroll_line_id  String  @unique(map: "uq_dol_once")
   share_reg_id     String?
   claim_id         String?
   paf_id           String?
-  covers_land      Boolean         @default(true)
+  covers_land      Boolean @default(true)
   plots            Json?
-  amount           Decimal         @db.Decimal(18, 2)
+  amount           Decimal @db.Decimal(18, 2)
   ledger_entry_id  String?
-  monetary_in_lieu Boolean         @default(false)
-  share_register   share_register? @relation(fields: [share_reg_id], references: [share_reg_id], onDelete: Restrict, map: "fk_order_line_share_reg")
-  order            order           @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  monetary_in_lieu Boolean @default(false)
+  order            order   @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([order_id], map: "idx_dol_order")
   @@index([payroll_line_id], map: "idx_dol_payroll_line")
@@ -2600,9 +2458,8 @@ model employment_nominee_pool {
   threshold_met_ts            BigInt?
   nominee_pan_last4           String?
   relationship_with_landloser String?
-  owner_id                    String?                                @db.Uuid
+  owner_id                    String?
   application                 application[]
-  land_owner                  land_owner?                            @relation(fields: [owner_id], references: [owner_id], map: "fk_nominee_pool_owner")
   project                     Project                                @relation(fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "nominee_pool_proj_cd_fkey")
   nominee_pool_contribution   employment_nominee_pool_contribution[]
 
@@ -2614,15 +2471,14 @@ model employment_nominee_pool {
 }
 
 model land_owner {
-  owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pan_hash          String                    @unique @db.Char(64)
-  pan_last4         String                    @db.VarChar(4)
-  full_name         String                    @db.VarChar(200)
-  owner_type        String                    @default("PERSON") @db.VarChar(12)
-  owner_code        String?                   @unique @db.VarChar(30)
-  entry_by          String                    @db.VarChar(64)
-  entry_ts          BigInt                    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
-  nominee_pool      employment_nominee_pool[]
+  owner_id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pan_hash          String              @unique @db.Char(64)
+  pan_last4         String              @db.VarChar(4)
+  full_name         String              @db.VarChar(200)
+  owner_type        String              @default("PERSON") @db.VarChar(12)
+  owner_code        String?             @unique @db.VarChar(30)
+  entry_by          String              @db.VarChar(64)
+  entry_ts          BigInt              @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
   khatian_share     khatian_share[]
   mutation          mutation[]
   mutation_share    mutation_share[]
@@ -2818,7 +2674,6 @@ model share_register {
   entry_ts                  BigInt                                 @default(dbgenerated("date_part('epoch'::text, now())"))
   updt_by                   String?                                @db.VarChar(64)
   updt_ts                   BigInt?
-  order_line                order_line[]
   nominee_pool_contribution employment_nominee_pool_contribution[]
 
   @@schema("claims")
@@ -2987,6 +2842,147 @@ model mutation_share {
   @@index([khatian_share_id], map: "idx_mutation_share_khatian")
   @@index([mutation_id], map: "idx_mutation_share_mutation")
   @@schema("master")
+}
+
+model checklist {
+  chk_id           Int      @id(map: "chk_master_new_pkey")
+  chk_description  String?
+  chk_type         String?  @db.VarChar(15)
+  chk_sub_type     String?  @db.VarChar(15)
+  chk_inp_type     String?  @db.VarChar(50)
+  acq_mode_id      BigInt?
+  entry_by         String?  @db.VarChar(10)
+  updt_by          String?  @db.VarChar(10)
+  entry_ts         BigInt?
+  updt_ts          BigInt?
+  is_initial       Boolean?
+  noti_type        String?  @db.VarChar(30)
+  chk_inp_instruc  String?
+  local_vernacular String?
+
+  @@schema("master")
+}
+
+model paf_id_sequence {
+  proposal_id String @id @db.Uuid
+  last_seq    Int    @default(0)
+
+  @@schema("paf")
+}
+
+model captcha_audit_log {
+  id         String   @id
+  action     String
+  ip_address String?
+  purpose    String
+  timestamp  DateTime @default(now())
+  entry_ts   DateTime @default(now())
+  updt_ts    DateTime
+  entry_by   String?
+  updt_by    String?
+
+  @@schema("public")
+}
+
+model proposal_snapshot {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id   String    @db.VarChar(64)
+  version       Int       @default(1)
+  snapshot_type String    @db.VarChar(64)
+  data          Json
+  generated_by  String    @db.VarChar(64)
+  entry_ts      DateTime  @default(now()) @db.Timestamptz(6)
+  entry_by      String?   @default("system") @db.VarChar(64)
+  updt_by       String?   @db.VarChar(64)
+  updt_ts       DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@unique([proposal_id, version])
+  @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
+  @@schema("public")
+}
+
+model signed_url_log {
+  id             String    @id
+  signature_hash String    @unique
+  url_path       String
+  entity_id      String?
+  action         String?
+  expires_at     DateTime
+  is_one_time    Boolean   @default(false)
+  is_consumed    Boolean   @default(false)
+  consumed_at    DateTime?
+  entry_ts       DateTime  @default(now())
+  updt_ts        DateTime
+  entry_by       String?
+  updt_by        String?
+
+  @@schema("public")
+}
+
+model compensation_payroll {
+  id                        String                      @id
+  project_id                String
+  payroll_code              String
+  multiplication_factor     Decimal                     @default(1.0000) @db.Decimal(6, 4)
+  state                     String                      @default("Drafting")
+  landowner_count           Int                         @default(0)
+  total_award               Decimal                     @default(0.00) @db.Decimal(15, 2)
+  meta                      String?
+  entry_ts                  DateTime                    @default(now())
+  updt_ts                   DateTime
+  entry_by                  String?
+  updt_by                   String?
+  proposal_id               String?                     @db.Uuid
+  acq_mode_id               BigInt?
+  award_no                  String?                     @unique(map: "uq_compensation_payroll_award_no", where: raw("(award_no IS NOT NULL)")) @db.VarChar(50)
+  is_s14_agreed             Boolean                     @default(false)
+  acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
+  acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+  compensation_payroll_line compensation_payroll_line[]
+
+  @@index([project_id], map: "idx_compensation_payroll_project")
+  @@index([proposal_id], map: "idx_compensation_payroll_proposal", where: raw("(proposal_id IS NOT NULL)"))
+  @@index([state], map: "idx_compensation_payroll_state")
+  @@schema("payroll")
+}
+
+model compensation_payroll_line {
+  id                       String               @id
+  payroll_id               String
+  landowner_name           String
+  plot_reference           String
+  land_value               Decimal              @db.Decimal(15, 2)
+  asset_value              Decimal              @db.Decimal(15, 2)
+  solatium_amount          Decimal              @default(0.00) @db.Decimal(15, 2)
+  escalation_amount        Decimal              @default(0.00) @db.Decimal(15, 2)
+  total_award              Decimal              @default(0.00) @db.Decimal(15, 2)
+  years_since_notification Int                  @default(0)
+  formula_snapshot         String
+  entry_ts                 DateTime             @default(now())
+  updt_ts                  DateTime
+  entry_by                 String?
+  updt_by                  String?
+  share_reg_id             String?              @unique(map: "uq_compensation_payroll_line_share", where: raw("(share_reg_id IS NOT NULL)"))
+  claim_id                 String?
+  form_i_claim_plot_id     String?              @db.VarChar(36)
+  owner_id                 String?              @db.VarChar(64)
+  payee_pan_hash           String?              @db.Char(64)
+  payee_pan_last4          String?              @db.VarChar(4)
+  payee_type               String?              @default("INDIVIDUAL") @db.VarChar(20)
+  monetary_in_lieu         Boolean?             @default(false)
+  plot_no                  String?              @db.VarChar(30)
+  khatian_no               String?              @db.VarChar(20)
+  mouza_lgd                BigInt?
+  own_share_acres          Decimal?             @default(0.0000) @db.Decimal(10, 4)
+  base_market_value        Decimal?             @default(0.00) @db.Decimal(18, 2)
+  escalation_from_ts       BigInt?
+  rate_snapshot            Json?
+  valuation_cert_file_ids  String[]
+  form_i_claim             form_i_claim?        @relation(fields: [claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  compensation_payroll     compensation_payroll @relation(fields: [payroll_id], references: [id])
+
+  @@index([payroll_id], map: "idx_compensation_payroll_line_payroll")
+  @@schema("payroll")
 }
 
 enum ScopeLevel {

@@ -73,4 +73,18 @@ export class PrismaDocumentQueryService implements IDocumentQueryService {
       orderBy: { schedule_id: 'asc' },
     })
   }
+
+  async getAllMines(): Promise<Array<{ mine_cd: string; mine_en: string }>> {
+    return db.mine.findMany({
+      select: { mine_cd: true, mine_en: true },
+      where: { is_active: true },
+    }).catch(() => [])
+  }
+
+  async getAllAreas(): Promise<Array<{ area_cd: string; area_en: string }>> {
+    return db.area.findMany({
+      select: { area_cd: true, area_en: true },
+      where: { is_active: true },
+    }).catch(() => [])
+  }
 }

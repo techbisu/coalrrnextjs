@@ -42,6 +42,7 @@
   ],
   "exclude": [
     "node_modules",
+    ".kilo",
     "src/lib/generated",
     "upload",
     "examples",

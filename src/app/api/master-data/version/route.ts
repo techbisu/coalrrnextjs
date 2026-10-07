@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { Container } from '@/core/di/Container'
 import { getCurrentUser } from '@/lib/auth'
 import { unauthorized } from '@/app/api/_lib'
 
@@ -18,25 +18,7 @@ export async function GET() {
   if (!user) return unauthorized()
 
   try {
-    // Get max updt_ts from key master tables that change most often.
-    // All updt_ts are BigInt epoch seconds — max gives us the latest change time.
-    const results = await Promise.allSettled([
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.state`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.district`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.block`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.mouza`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.village`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.ps`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.mine`,
-      db.$queryRaw<[{ max: bigint | null }]>`SELECT MAX(updt_ts) as max FROM master.area`,
-    ])
-
-    const maxTs = results
-      .filter((r): r is PromiseFulfilledResult<[{ max: bigint | null }]> => r.status === 'fulfilled')
-      .map(r => r.value[0]?.max ?? BigInt(0))
-      .reduce((a, b) => (a > b ? a : b), BigInt(0))
-
-    const version = String(maxTs)
+    const version = await Container.masterLookupRepository.getLatestMasterVersion()
 
     return NextResponse.json(
       { version },

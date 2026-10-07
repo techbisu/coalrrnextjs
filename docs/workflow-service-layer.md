@@ -1,5 +1,7 @@
 # Task-Driven Workflow Engine Documentation
 
+> **Related Comprehensive Guide**: See also [Workflow Engine & Inbox Architecture](file:///d:/coalrrnextjs/docs/workflow.md) for detailed coverage of the Unified Inbox, `public.workflow_task` anchoring, task interaction ceremonies (Signature, Checklist, Review, Approval), real-time SSE streaming, and `WorkflowEngineServer`.
+
 ## 1. Executive Summary & Capabilities
 
 The **Task-Driven Workflow Engine & Generic Process Platform** orchestrates workflow processes via a **2-Level Hierarchical State/Phase Architecture** that unites statutory state machines with desk-level colliery tasks across all COALRR modules (`LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `FORM_I_CLAIM`, and future modules).

@@ -261,3 +261,14 @@ Prisma model: `employment_nominee_pool_contribution` (mapped via `@@map("nominee
 
 - **`decimal.js`**: Essential for high-precision arithmetic on fractional land holdings (`share_acres`, `pooled_acreage`). Native JavaScript IEEE 754 floating-point numbers produce rounding artifacts (e.g. `0.1 + 0.2 = 0.30000000000000004`) which are strictly unacceptable when checking statutory boundaries like `2.0000` acres.
 - **`crypto`** (`randomUUID`): Standard Node.js crypto module used to generate collision-resistant UUID v4 identifiers for database primary keys.
+
+---
+
+## 8. API Authorization (P0 Security Hardening)
+
+| Endpoint | Guard |
+| :--- | :--- |
+| `GET /api/nominee-pools` | `authorizeApi('pool.view')` |
+| `GET /api/nominee-pools/[id]` | `authorizeApi('pool.view')` |
+
+Both list and detail endpoints previously returned pool data with no authentication. They now reuse the seeded `pool.view` key already used by the sibling `check-eligibility` / `mine` routes. Citizens needing their own pool continue to use `GET /api/nominee-pools/mine` (`citizen.pool.view.own` / `pool.view.own`).

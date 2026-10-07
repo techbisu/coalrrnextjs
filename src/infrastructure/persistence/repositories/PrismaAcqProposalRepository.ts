@@ -2,10 +2,11 @@ import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandType
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export class PrismaAcqProposalRepository implements IProposalRepository {
 
@@ -18,12 +19,39 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
    * The detailed phase is the workflow engine's concern.
    */
   private static async workflowPhaseToState(phaseCd: string): Promise<string> {
-    // Terminal phases → domain terminal states
     const terminalStates = await ConfigCacheService.getTerminalStates();
-    if (terminalStates.has(phaseCd)) {
-      if (phaseCd === 'Rejected' || phaseCd === 'Cancelled') return 'Rejected';
-      return 'Approved'; // Published, FinalApproved, Approved, etc.
+
+    // Reject / Cancel are always domain terminal.
+    if (phaseCd === 'Rejected' || phaseCd === 'Cancelled') return 'Rejected';
+
+    // Published is always a run-completion terminal → domain Approved.
+    if (phaseCd === 'Published') return 'Approved';
+
+    // AdministrativeApproval (M58) is a GATE terminal on the LAND_SCHEDULE machines:
+    // the DB flags it terminal so getTerminalStates() returns it, but arrival there
+    // does NOT complete the run (gazette/deed/mutation follow). Do NOT promote it to
+    // domain Approved — the spine overall_status is not APPROVED at this phase.
+    // Hardcoded literal avoided: the three M58 target codes are the canonical LAND_SCHEDULE
+    // machine codes from WORKFLOW_CODES (single source of truth), not a raw string.
+    const LAND_SCHEDULE_GATE_TERMINALS = new Set([
+      WORKFLOW_CODES.LAND_SCHEDULE_CBA,
+      WORKFLOW_CODES.LAND_SCHEDULE_DP,
+      WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR,
+    ]) as ReadonlySet<string>;
+    // Real gate: the phase code is the shared LAND_SCHEDULE gate state only when (a) the DB
+    // flags it terminal and (b) we are on one of the three LAND_SCHEDULE machines. Both
+    // conditions must hold — the machine set is the scope guard, the state code is the key.
+    if (
+      terminalStates.has(phaseCd) &&
+      LAND_SCHEDULE_GATE_TERMINALS.has(phaseCd)
+    ) {
+      return 'InApproval';
     }
+
+    // DB-seeded terminal that is NOT Published/Rejected/Cancelled and NOT the LAND_SCHEDULE
+    // gate terminal → treat as domain Approved (e.g. FinalApproved on other machines if ever
+    // seeded terminal).
+    if (terminalStates.has(phaseCd)) return 'Approved';
 
     // Draft/legacy phases → domain Drafting (user can still edit)
     const DRAFTING_PHASES = new Set([
@@ -1245,6 +1273,98 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         updt_ts: new Date(),
       })),
     });
+  }
+
+  async getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: {
+        proposal_id: true,
+        overall_status: true,
+        _count: { select: { plot_schedule: true } },
+      },
+    });
+    if (!proposal) return null;
+
+    const flag = await db.entity_flag.findUnique({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flag_code: 'plots_locked',
+        },
+      },
+    }).catch(() => null);
+
+    return {
+      proposal_id: proposal.proposal_id,
+      overall_status: proposal.overall_status,
+      plots_locked: flag?.flag_value === true,
+      plot_count: proposal._count.plot_schedule,
+    };
+  }
+
+  async lockPlotSchedule(proposalId: string): Promise<void> {
+    const now = nowEpoch();
+    await db.acq_proposal.update({
+      where: { proposal_id: proposalId },
+      data: {
+        updt_ts: now,
+      },
+    });
+
+    await db.entity_flag.upsert({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flag_code: 'plots_locked',
+        },
+      },
+      create: {
+        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entity_id: proposalId,
+        flag_code: 'plots_locked',
+        flag_value: true,
+        entry_by: 'system',
+      },
+      update: {
+        flag_value: true,
+        updt_ts: new Date(),
+      },
+    });
+  }
+
+  async checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: { overall_status: true },
+    });
+    if (!proposal) {
+      return { allowed: false, reason: 'NOT_FOUND' };
+    }
+
+    const flag = await db.entity_flag.findUnique({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flag_code: 'plots_locked',
+        },
+      },
+    }).catch(() => null);
+
+    const isPlotsLocked = flag?.flag_value === true;
+    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+
+    if (isPlotsLocked) {
+      return { allowed: false, reason: 'LOCKED' };
+    }
+    if (!isDrafting) {
+      return { allowed: false, reason: 'NOT_DRAFTING' };
+    }
+
+    return { allowed: true };
   }
 }
 

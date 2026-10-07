@@ -136,13 +136,15 @@ Permissions are dynamically resolved based on the `entityType` passed to the com
 - `DELETE /api/files/entity/[entityType]/[entityId]/[attachmentId]`: Unlinks file from entity.
 - `PATCH /api/files/[fileId]/tags`: Updates tags on `file_record`.
 - `GET /api/files/[fileId]/download`: Stream downloads with dynamic security watermarking.
+- `GET /api/dossier/[entityType]/[entityId]/download`: Streams complete dossier docket ZIP (working docket prior to apex entry, sealed archive post-apex entry).
+- `GET /api/proposals/[id]/dossier/download`: Proposal alias route for dossier docket download.
 
 ---
 
 ## 7. Integration Examples
 
 ```tsx
-import { EntityFileManagerTrigger } from '@/shared/components/coalrr';
+import { EntityFileManagerTrigger, DownloadDossierButton } from '@/shared/components/coalrr';
 import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config';
 
 // Render File Workspace button in Proposal view:
@@ -151,6 +153,16 @@ import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config';
   entityId={proposal.id}
   label="Proposal Files & Workspace"
   variant="default"
+/>
+
+// Render Universal Dossier Docket Download button:
+<DownloadDossierButton
+  entityType={ACQ_LAND_SCHEDULE}
+  entityId={proposal.id}
+  scheduleCodeOrRef={proposal.schedule_code}
+  state={proposal.state}
+  hideWhenDrafting={true}
+  variant="outline"
 />
 ```
 

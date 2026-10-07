@@ -1,7 +1,6 @@
-import { db } from '@/lib/db'
 import { createSession } from '@/lib/auth'
-import { createCitizenSession } from '@/lib/citizen-auth'
-import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { createCitizenSession, findCitizenByMobile } from '@/lib/citizen-auth'
+import { adminUserRepository } from '@/infrastructure/di/Container'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { verifyOTP } from '@/lib/otp'
@@ -28,10 +27,10 @@ export async function POST(req: NextRequest) {
 
     // 1. Employee ECL Login (user_id is present)
     if (verification.session.user_id) {
-      const user = await db.user.findUnique({ where: { user_id: verification.session.user_id } })
+      const user = await adminUserRepository.findById(verification.session.user_id)
       if (!user) return badRequest('User not found')
 
-      const authUser = await createSession(user.user_id.toString())
+      const authUser = await createSession(user.id.toString())
 
       return ok({
         user: {
@@ -51,20 +50,8 @@ export async function POST(req: NextRequest) {
       return badRequest('No contact found in OTP session')
     }
 
-    // Find citizen in citizen.account matching decrypted mobile
-    const allCitizens = await db.account.findMany({
-      where: { status: 'ACTIVE' },
-    })
-
-    const matchedCitizen = allCitizens.find((c) => {
-      if (!c.mobile_number_enc) return false
-      try {
-        const dec = IdentityCryptoService.decrypt(c.mobile_number_enc)
-        return dec === verifiedMobile
-      } catch {
-        return false
-      }
-    })
+    // Find citizen in citizen.account matching verified mobile
+    const matchedCitizen = await findCitizenByMobile(verifiedMobile)
 
     if (!matchedCitizen) {
       return ok({
@@ -90,4 +77,3 @@ export async function POST(req: NextRequest) {
     return serverError('OTP Verification failed', e instanceof Error ? e.message : String(e))
   }
 }
-

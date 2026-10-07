@@ -153,4 +153,79 @@ export class PrismaPlotRepository implements IPlotRepository {
       });
     });
   }
+
+  async findPlotForProposal(proposalId: string, plotIdentifier: string): Promise<any | null> {
+    const rawPlotNo = decodeURIComponent(plotIdentifier).trim()
+    const cleanPlotNo = rawPlotNo.replace(/^(LR|RS|CS)\s+/i, '')
+
+    return db.plot_schedule.findFirst({
+      where: {
+        proposal_id: proposalId,
+        OR: [
+          ...(isNaN(Number(rawPlotNo)) ? [] : [{ schedule_id: BigInt(rawPlotNo) }]),
+          { plot_no: rawPlotNo },
+          { plot_number: rawPlotNo },
+          { plot_no: cleanPlotNo },
+          { plot_number: cleanPlotNo },
+        ],
+      },
+    })
+  }
+
+  async updatePlotScheduleStatus(params: {
+    scheduleId: bigint
+    dataToUpdate: {
+      acq_status: string
+      total_poss_area?: number
+      remarks?: string
+    }
+    landTypeAdjustments?: Array<{ land_type_name: string; area_to_acquire: number }>
+    to_be_acquired_area?: number
+    total_ror_area?: number | null
+  }): Promise<any> {
+    const { scheduleId, dataToUpdate, landTypeAdjustments, to_be_acquired_area, total_ror_area } = params
+
+    const updated = await db.plot_schedule.update({
+      where: { schedule_id: scheduleId },
+      data: dataToUpdate,
+    })
+
+    if (Array.isArray(landTypeAdjustments) && landTypeAdjustments.length > 0) {
+      const ltList = await db.plot_schedule_land_type.findMany({
+        where: { schedule_id: scheduleId },
+        include: { landtype: true },
+      })
+
+      for (const adj of landTypeAdjustments) {
+        const match = ltList.find(
+          (lt) => lt.landtype?.land_type?.toLowerCase() === adj.land_type_name.toLowerCase()
+        )
+        if (match) {
+          await db.plot_schedule_land_type.update({
+            where: { schedule_land_type_id: match.schedule_land_type_id },
+            data: { area_to_acquire: Number(adj.area_to_acquire) },
+          })
+        }
+      }
+    } else if (to_be_acquired_area !== undefined && total_ror_area && Number(total_ror_area) > 0) {
+      const netArea = Number(to_be_acquired_area)
+      const totalRor = Number(total_ror_area)
+      const ratio = Math.min(1, Math.max(0, netArea / totalRor))
+
+      const ltList = await db.plot_schedule_land_type.findMany({
+        where: { schedule_id: scheduleId },
+      })
+
+      for (const lt of ltList) {
+        const originalArea = Number(lt.area || 0)
+        const updatedLandTypeAreaToAcquire = Number((originalArea * ratio).toFixed(4))
+        await db.plot_schedule_land_type.update({
+          where: { schedule_land_type_id: lt.schedule_land_type_id },
+          data: { area_to_acquire: updatedLandTypeAreaToAcquire },
+        })
+      }
+    }
+
+    return updated
+  }
 }

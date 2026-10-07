@@ -28,7 +28,7 @@ In Podman, a **Pod** is a group of one or more containers that share the same ne
 │                    │   (Next.js Standalone│                            │
 │                    │    Port 3000)        │                            │
 │                    └───────────┬──────────┘                            │
-│                                │                                       │
+│                                │ (enqueues jobs)                       │
 │             ┌──────────────────┴──────────────────┐                    │
 │             │ (communicates over localhost)       │                    │
 │             ▼                                     ▼                    │
@@ -36,10 +36,16 @@ In Podman, a **Pod** is a group of one or more containers that share the same ne
 │   │  coalrr-postgres  │                 │   coalrr-redis    │          │
 │   │  (Port 5432)      │                 │   (Port 6379)     │          │
 │   └─────────┬─────────┘                 └─────────┬─────────┘          │
-│             │                                     │                    │
+│             │                                     ▲                    │
+│             │                                     │ (consumes jobs)    │
+│             │                           ┌─────────┴─────────┐          │
+│             │                           │   coalrr-worker   │          │
+│             │                           │   (BullMQ Worker) │          │
+│             │                           └─────────┬─────────┘          │
+│             │                                     │ (shared uploads)   │
 └─────────────┼─────────────────────────────────────┼────────────────────┘
               ▼                                     ▼
-     Volume: coalrr_pgdata                 Volume: coalrr_redisdata
+     Volume: coalrr_pgdata                 Volume: coalrr_uploads / redisdata
 ```
 
 ---
@@ -186,6 +192,23 @@ The application is now running at `http://localhost:3000`!
 
 ---
 
+### Step 5.7: Start the BullMQ Worker in the Pod
+
+Start the background worker container to consume and process asynchronous jobs (PDF/DOCX generation, audit log archiving, outbox event sweeps):
+
+```bash
+podman run -d \
+  --pod coalrr-pod \
+  --name coalrr-worker \
+  --restart unless-stopped \
+  --env-file .env.podman \
+  -v coalrr_uploads:/app/uploads:Z \
+  coalrr-app:latest \
+  node worker.js
+```
+
+---
+
 ## 6. One-Command Deployment via Kubernetes YAML (`podman play kube`)
 
 Podman supports declarative pod deployment using standard Kubernetes YAML syntax.
@@ -246,6 +269,27 @@ spec:
         - mountPath: /app/uploads
           name: uploads
 
+    # 4. BullMQ Background Worker Container
+    - name: coalrr-worker
+      image: localhost/coalrr-app:latest
+      command: ["node", "worker.js"]
+      env:
+        - name: NODE_ENV
+          value: production
+        - name: DATABASE_URL
+          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
+        - name: REDIS_URL
+          value: redis://localhost:6379
+        - name: STORAGE_PROVIDER
+          value: LOCAL
+        - name: PAN_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-1
+        - name: AADHAAR_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-2
+      volumeMounts:
+        - mountPath: /app/uploads
+          name: uploads
+
   volumes:
     - name: pgdata
       persistentVolumeClaim:
@@ -277,9 +321,11 @@ podman play kube --down coalrr-pod.yaml
 | **Check Pod Status** | `podman pod ps` |
 | **List Containers in Pod** | `podman ps --pod` |
 | **View App Logs** | `podman logs -f coalrr-app` |
+| **View Worker Logs** | `podman logs -f coalrr-worker` |
 | **View Postgres Logs** | `podman logs -f coalrr-postgres` |
 | **View Redis Logs** | `podman logs -f coalrr-redis` |
 | **Restart App Only** | `podman restart coalrr-app` |
+| **Restart Worker Only** | `podman restart coalrr-worker` |
 | **Restart Entire Pod** | `podman pod restart coalrr-pod` |
 | **Stop Entire Pod** | `podman pod stop coalrr-pod` |
 | **Remove Pod & Containers** | `podman pod rm -f coalrr-pod` |

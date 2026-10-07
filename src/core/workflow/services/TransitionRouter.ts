@@ -180,7 +180,7 @@ export class TransitionRouter {
     // (multi-desk states iterate groups — Section 4.1a).
     const targetGroups = (
       await db.process_step_group.findMany({
-        where: { process_code: 'LAND_SCHEDULE', is_active: true, workflow_state_code: targetState },
+        where: { process_code: 'LAND_SCHEDULE', is_active: true, required_for_transition: targetState },
         select: { group_code: true },
         orderBy: { display_order: 'asc' },
       })

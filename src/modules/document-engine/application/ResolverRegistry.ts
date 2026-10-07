@@ -31,26 +31,17 @@ export class ResolverRegistry {
     // Add other resolvers here
   }
 
+  hasResolver(templateCode: string): boolean {
+    const code = templateCode?.toUpperCase()
+    return this.resolvers.has(code)
+  }
+
   getResolver(templateCode: string): IDocumentResolver {
-    switch (templateCode) {
-      case 'FORM_I':
-        return new FormIResolver()
-      case 'FORM_II':
-        return new FormIIResolver()
-      case 'FORM_III':
-        return new FormIIIResolver()
-      case 'FORM_A':
-        return new FormAResolver()
-      case 'FORM_XXII':
-        return this.queryService ? new FormXXIIResolver(this.queryService) : new FormXXIIResolver()
-      case 'FORM_VII':
-        return this.queryService ? new FormVIIResolver(this.queryService) : new FormVIIResolver()
-      default:
-        const resolver = this.resolvers.get(templateCode)
-        if (!resolver) {
-          return this.queryService ? new FormVIIResolver(this.queryService) : new FormVIIResolver()
-        }
-        return resolver
+    const code = templateCode?.toUpperCase()
+    const resolver = this.resolvers.get(code)
+    if (!resolver) {
+      throw new Error(`Resolver not found for template code: ${templateCode}`)
     }
+    return resolver
   }
 }

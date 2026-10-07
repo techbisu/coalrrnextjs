@@ -68,9 +68,9 @@ export async function resolveCurrentFsmStateForInstance(
       process_code: { in: [machineCode, machineCode.replace(/_CBA|_DP|_RFCTLARR$/, ''), 'LAND_SCHEDULE'] },
       is_active: true,
     },
-    select: { workflow_state_code: true },
+    select: { required_for_transition: true },
   })
-  if (group?.workflow_state_code) return group.workflow_state_code
+  if (group?.required_for_transition) return group.required_for_transition
 
   return null
 }
@@ -96,9 +96,9 @@ export async function resolveTargetFsmState(
       process_code: { in: [machineCode, machineCode.replace(/_CBA|_DP|_RFCTLARR$/, ''), 'LAND_SCHEDULE'] },
       is_active: true,
     },
-    select: { workflow_state_code: true },
+    select: { required_for_transition: true },
   })
-  if (group?.workflow_state_code) return group.workflow_state_code
+  if (group?.required_for_transition) return group.required_for_transition
 
   // Unknown target: return an unmatchable sentinel so the FSM row lookup
   // simply finds nothing (the gate then defers to route-level validation).

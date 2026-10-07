@@ -34,9 +34,12 @@ export const databaseConfig = {
 export function resolveDatabaseUrl(): string {
   const url = env.DATABASE_URL
   if (!url) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      return 'postgresql://postgres:postgres@127.0.0.1:5432/coalrr?schema=public'
+    }
     throw new Error(
       'DATABASE_URL is not set. Prisma 7 requires a connection string for the @prisma/adapter-pg driver adapter.'
     )
   }
   return url
-}
+}

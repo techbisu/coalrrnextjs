@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { IDocumentTemplateRepository, DocumentTemplateWithFields } from '../../domain/IDocumentTemplateRepository'
-import { document_template } from '@prisma/client'
+import type { document_template } from '@/lib/generated/prisma/client'
 
 const DEFAULT_TEMPLATES: Record<string, { name: string; storagePath: string; description: string }> = {
   FORM_I: {
@@ -32,8 +32,12 @@ const DEFAULT_TEMPLATES: Record<string, { name: string; storagePath: string; des
 
 export class PrismaDocumentTemplateRepository implements IDocumentTemplateRepository {
   async findByCode(templateCode: string): Promise<DocumentTemplateWithFields | null> {
-    let result = await db.document_template.findUnique({
-      where: { template_code: templateCode },
+    let result = await db.document_template.findFirst({
+      where: {
+        template_code: {
+          in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()]
+        }
+      },
       include: {
         document_template_field: {
           orderBy: { field_key: 'asc' }
@@ -88,7 +92,11 @@ export class PrismaDocumentTemplateRepository implements IDocumentTemplateReposi
 
   async findSignatureRules(templateCode: string): Promise<any[]> {
     return db.document_template_signature.findMany({
-      where: { template_code: templateCode },
+      where: {
+        template_code: {
+          in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()]
+        }
+      },
       orderBy: { display_order: 'asc' }
     })
   }

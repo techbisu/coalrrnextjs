@@ -3,13 +3,23 @@ import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infr
 import { StartDocumentWorkspaceUseCase } from '@/modules/document-engine/application/use-cases/StartDocumentWorkspaceUseCase'
 import { SaveDocumentFormUseCase } from '@/modules/document-engine/application/use-cases/SaveDocumentFormUseCase'
 import { GenerateDocumentUseCase } from '@/modules/document-engine/application/use-cases/GenerateDocumentUseCase'
+import { GenerateDocumentInstanceUseCase } from '@/modules/document-engine/application/use-cases/GenerateDocumentInstanceUseCase'
+import { ReviewDocumentInstanceUseCase } from '@/modules/document-engine/application/use-cases/ReviewDocumentInstanceUseCase'
 import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
 import { PrismaDocumentQueryService } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentQueryService'
+import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
+
+import { GetDocumentInstancesUseCase } from '@/modules/document-engine/application/use-cases/GetDocumentInstancesUseCase'
+import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { claimRepository } from '@/infrastructure/di/modules/land.di'
 
 const globalForDocEngineDI = globalThis as unknown as {
   startDocumentWorkspaceUseCase: StartDocumentWorkspaceUseCase | undefined
   saveDocumentFormUseCase: SaveDocumentFormUseCase | undefined
   generateDocumentUseCase: GenerateDocumentUseCase | undefined
+  generateDocumentInstanceUseCase: GenerateDocumentInstanceUseCase | undefined
+  reviewDocumentInstanceUseCase: ReviewDocumentInstanceUseCase | undefined
+  getDocumentInstancesUseCase: GetDocumentInstancesUseCase | undefined
 }
 
 export const documentInstanceRepository = new PrismaDocumentInstanceRepository()
@@ -24,7 +34,8 @@ export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentW
 )
 
 export const saveDocumentFormUseCase = globalForDocEngineDI.saveDocumentFormUseCase ?? new SaveDocumentFormUseCase(
-  documentInstanceRepository
+  documentInstanceRepository,
+  documentTemplateRepository
 )
 
 export const generateDocumentUseCase = globalForDocEngineDI.generateDocumentUseCase ?? new GenerateDocumentUseCase(
@@ -33,14 +44,27 @@ export const generateDocumentUseCase = globalForDocEngineDI.generateDocumentUseC
   resolverRegistry
 )
 
-// In development, clear singletons on reload so resolver and generator updates are picked up immediately
-if (process.env.NODE_ENV === 'development') {
-  globalForDocEngineDI.startDocumentWorkspaceUseCase = undefined
-  globalForDocEngineDI.saveDocumentFormUseCase = undefined
-  globalForDocEngineDI.generateDocumentUseCase = undefined
-} else if (process.env.NODE_ENV !== 'production') {
+export const generateDocumentInstanceUseCase = globalForDocEngineDI.generateDocumentInstanceUseCase ?? new GenerateDocumentInstanceUseCase(
+  documentInstanceRepository,
+  jobDispatcher
+)
+
+export const reviewDocumentInstanceUseCase = globalForDocEngineDI.reviewDocumentInstanceUseCase ?? new ReviewDocumentInstanceUseCase(
+  documentInstanceRepository
+)
+
+export const getDocumentInstancesUseCase = globalForDocEngineDI.getDocumentInstancesUseCase ?? new GetDocumentInstancesUseCase(
+  documentInstanceRepository,
+  documentSignatureRequirementResolver,
+  claimRepository
+)
+
+if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.startDocumentWorkspaceUseCase = startDocumentWorkspaceUseCase
   globalForDocEngineDI.saveDocumentFormUseCase = saveDocumentFormUseCase
   globalForDocEngineDI.generateDocumentUseCase = generateDocumentUseCase
+  globalForDocEngineDI.generateDocumentInstanceUseCase = generateDocumentInstanceUseCase
+  globalForDocEngineDI.reviewDocumentInstanceUseCase = reviewDocumentInstanceUseCase
+  globalForDocEngineDI.getDocumentInstancesUseCase = getDocumentInstancesUseCase
 }
 

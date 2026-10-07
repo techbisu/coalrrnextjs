@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { createHash, randomUUID } from 'crypto'
 
 export async function seedNomineePool(db: PrismaClient) {
@@ -7,27 +7,55 @@ export async function seedNomineePool(db: PrismaClient) {
   const claims = await db.form_i_claim.findMany()
   if (claims.length < 3) return
 
-  const existing = await db.nominee_pool.findFirst()
+  const existing = await db.employment_nominee_pool.findFirst()
   if (existing) return
   
-  const hashAadhaar = (n: string) => createHash('sha256').update(n).digest('hex').slice(0, 16)
+  const hashPan = (n: string) => createHash('sha256').update(n).digest('hex')
 
-  const pool = await db.nominee_pool.create({
+  const project = await db.project.findFirst()
+  const projCd = project?.projCd || 'PRJ-DEMO-01'
+
+  const nowEpoch = BigInt(Math.floor(Date.now() / 1000))
+  const pool = await db.employment_nominee_pool.create({
     data: {
-      id: randomUUID(),
-      nominee_aadhaar_hash: hashAadhaar('9999-8888-7777'),
+      pool_id: randomUUID(),
+      proj_cd: projCd,
+      nominee_pan_hash: hashPan('ABCDE1234F'),
       nominee_name: 'Priyanka Sahoo (Nominee)',
       pooled_acreage: '2.2500',
       apply_button_unlocked: true,
-      updt_ts: new Date()
+      entry_by: 'system',
+      entry_ts: nowEpoch,
+      updt_ts: nowEpoch,
     },
   })
   
-  await db.nominee_pool_contribution.create({
-    data: { id: randomUUID(), pool_id: pool.id, form_i_claim_id: claims[0].id, share_acres: '1.2500', updt_ts: new Date() },
+  const shareReg = await db.share_register.findFirst()
+  if (!shareReg) return
+
+  await db.employment_nominee_pool_contribution.create({
+    data: {
+      id: randomUUID(),
+      pool_id: pool.pool_id,
+      share_reg_id: shareReg.share_reg_id,
+      form_i_claim_id: claims[0].id,
+      share_acres: '1.2500',
+      entry_by: 'system',
+      entry_ts: nowEpoch,
+      updt_ts: nowEpoch,
+    },
   })
   
-  await db.nominee_pool_contribution.create({
-    data: { id: randomUUID(), pool_id: pool.id, form_i_claim_id: claims[2].id, share_acres: '1.0000', updt_ts: new Date() },
+  await db.employment_nominee_pool_contribution.create({
+    data: {
+      id: randomUUID(),
+      pool_id: pool.pool_id,
+      share_reg_id: shareReg.share_reg_id,
+      form_i_claim_id: claims[2].id,
+      share_acres: '1.0000',
+      entry_by: 'system',
+      entry_ts: nowEpoch,
+      updt_ts: nowEpoch,
+    },
   })
 }

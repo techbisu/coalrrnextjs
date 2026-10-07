@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { db } from '@/lib/db';
-import { downloadFileUseCase, jobDispatcher, resolverRegistry } from '@/infrastructure/di/Container';
+import { downloadFileUseCase, jobDispatcher, resolverRegistry, documentInstanceRepository } from '@/infrastructure/di/Container';
 import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService';
 
 export async function GET(
@@ -19,11 +18,8 @@ export async function GET(
   }
 
   try {
-    // 1. Fetch document instance with template
-    const instance = await db.document_instance.findUnique({
-      where: { document_instance_id: instanceId },
-      include: { document_template: true },
-    });
+    // 1. Fetch document instance with template via repository
+    const instance = await documentInstanceRepository.findById(instanceId);
 
     if (!instance) {
       return NextResponse.json({ error: 'Document instance not found' }, { status: 404 });
@@ -31,15 +27,9 @@ export async function GET(
 
     // 2. If no PDF exists yet, trigger generation and return 202 GENERATING
     if (!instance.pdf_file_id) {
-      const claim = await db.document_instance.updateMany({
-        where: {
-          document_instance_id: instanceId,
-          pdf_status: { notIn: ['GENERATING'] },
-        },
-        data: { pdf_status: 'GENERATING' },
-      });
+      const claim = await documentInstanceRepository.claimPdfGeneration(instanceId);
 
-      if (claim.count > 0) {
+      if (claim.claimed) {
         await jobDispatcher.dispatch('generateDocument', { instanceId });
       }
 
@@ -91,15 +81,9 @@ export async function GET(
 
     // 4. If Stale: Trigger background regeneration without blocking the viewer!
     if (isStale) {
-      const claim = await db.document_instance.updateMany({
-        where: {
-          document_instance_id: instanceId,
-          pdf_status: { notIn: ['GENERATING'] },
-        },
-        data: { pdf_status: 'GENERATING' },
-      });
+      const claim = await documentInstanceRepository.claimPdfGeneration(instanceId);
 
-      if (claim.count > 0) {
+      if (claim.claimed) {
         await jobDispatcher.dispatch('generateDocument', { instanceId });
       }
     }
@@ -124,11 +108,8 @@ export async function GET(
     });
 
     if (fileResult.isFailure) {
-      // PDF file record missing: trigger regeneration
-      await db.document_instance.update({
-        where: { document_instance_id: instanceId },
-        data: { pdf_status: 'GENERATING' },
-      });
+      // PDF file record missing: trigger regeneration via repository
+      await documentInstanceRepository.setPdfStatus(instanceId, 'GENERATING');
       await jobDispatcher.dispatch('generateDocument', { instanceId });
 
       return NextResponse.json(
@@ -151,8 +132,8 @@ export async function GET(
     } else {
       headers.set('X-Coalrr-Doc-Status', 'UP_TO_DATE');
       headers.set('Cache-Control', 'private, immutable, max-age=31536000');
-      if (instance.pdf_fingerprint) {
-        headers.set('ETag', `"${instance.pdf_fingerprint}"`);
+      if (instance.resolver_version) {
+        headers.set('ETag', `"${instance.resolver_version}"`);
       }
     }
 

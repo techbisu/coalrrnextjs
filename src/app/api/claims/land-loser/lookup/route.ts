@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { LookupLandLoserProfileUseCase } from '@/application/use-cases/land-acquisition/claims/LookupLandLoserProfileUseCase'
 import { validateIdentifier } from '@/shared/schemas/land-loser-kyc.schema'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 const lookupUseCase = new LookupLandLoserProfileUseCase()
 
 export async function GET(req: NextRequest) {
   try {
+    // KYC existence lookup — same claims-module permission array as POST /api/claims.
+    const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
+    if (!auth.success) return auth.response
+
     const { searchParams } = new URL(req.url)
     const authType = (searchParams.get('authType') || 'aadhaar') as 'aadhaar' | 'epic'
     const rawIdentifier = searchParams.get('identifier') || ''

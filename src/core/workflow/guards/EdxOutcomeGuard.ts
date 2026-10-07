@@ -120,15 +120,15 @@ export class EdxOutcomeGuard {
     // Walk-hardened resolution: callers may pass the MICRO group code
     // (Section4Hq, CBA_PREPARATION, …) while the statutory requirements are
     // keyed by the MACRO FSM state (GazetteS4Pending, Drafting, …). Resolve
-    // group → workflow_state_code first; fall back to the literal key.
+    // group → required_for_transition first; fall back to the literal key.
     let requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
     if (!requirement) {
       const group = await db.process_step_group.findFirst({
-        where: { group_code: currentPhase, is_active: true, workflow_state_code: { not: null } },
-        select: { workflow_state_code: true },
+        where: { group_code: currentPhase, is_active: true, required_for_transition: { not: '' } },
+        select: { required_for_transition: true },
       })
-      if (group?.workflow_state_code) {
-        requirement = PHASE_EDX_REQUIREMENTS[group.workflow_state_code]
+      if (group?.required_for_transition) {
+        requirement = PHASE_EDX_REQUIREMENTS[group.required_for_transition]
       }
     }
     if (!requirement) {

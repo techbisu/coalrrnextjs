@@ -31,4 +31,18 @@ export interface IPlotRepository {
   countByProposalId(proposalId: string): Promise<number>
   /** Record prior purchase status in master catalog and update plot_schedule atomically */
   tagPriorPurchase(params: TagPriorPurchaseParams): Promise<any>
+  /** Find a plot schedule row for a proposal by schedule_id or plot_no */
+  findPlotForProposal(proposalId: string, plotIdentifier: string): Promise<any | null>
+  /** Update plot schedule status and land types atomically or sequentially */
+  updatePlotScheduleStatus(params: {
+    scheduleId: bigint
+    dataToUpdate: {
+      acq_status: string
+      total_poss_area?: number
+      remarks?: string
+    }
+    landTypeAdjustments?: Array<{ land_type_name: string; area_to_acquire: number }>
+    to_be_acquired_area?: number
+    total_ror_area?: number | null
+  }): Promise<any>
 }

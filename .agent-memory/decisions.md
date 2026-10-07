@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-6)
+## Ratified Architectural Decisions (DEC-1 through DEC-16)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -151,10 +151,12 @@
   3. **Seal trigger states** (`SEAL_TRIGGER_STATES`): `CmdSanctionPending: 'CMD_SANCTION'` and `AdministrativeApproval: 'CMD_SANCTION'` — the second entry is an idempotent no-op for DP/RF (which seal earlier at CmdSanctionPending) but is the actual CBA apex trigger.
   4. **Seal fires at apex ENTRY** (`forwardToPhase` pre-assert + auto-seal). The dossier must be populated BEFORE the forward that enters the apex state; an empty dossier refuses to seal (BR-21 fail-loud: "refusing to seal an empty dossier").
   5. **VOIDED exchange invisibility.** VOIDED seals/exchanges are excluded from `EdxFactsLoader` facts (no fabricated downstream evidence).
+  6. **On-Demand Polymorphic Docket Export (`getOrCompileDossierZip`)**:
+     Any module (Proposals, Claims, PAF, Employment, R&R Payroll) can export its entire compiled docket on demand. If the entity is sealed post-apex, the byte-carrying sealed ZIP artifact is retrieved directly with manifest verification (`status: 'SEALED'`). If unsealed or actively undergoing review/verification, artifacts (vaultable documents + attachments excluding prior seal ZIPs) are compiled on the fly into a working docket (`status: 'WORKING_DOSSIER'`). Universal UI component `<DownloadDossierButton>` and polymorphic route `/api/dossier/[entityType]/[entityId]/download` make the docket exportable across workflow verification stages without forcing an apex barrier.
 - **Consequences**:
   - Any post-seal dossier mutation outside the whitelist is refused and logged — no silent tampering path.
   - Walk harnesses must populate dossiers before apex-entering forwards (ordering invariant, encoded in `scripts/walks/m2-walk.ts` DP/RF sequences).
-  - Unit coverage: dossier-seal 11/11, transition-router 8/8, transition-modes 10/10, EdxOutcomeGuard suite green.
+  - Unit coverage: dossier-seal 13/13 (including live working docket compilation and apex sealed docket retrieval), transition-router 8/8, transition-modes 10/10, EdxOutcomeGuard suite green.
 
 ---
 
@@ -174,4 +176,142 @@
   - Revocation latency from out-of-band writes is bounded (60s default) instead of unbounded-until-restart.
   - Unit coverage: `tests/unit/core/authorization/permission-cache.test.ts` (16 tests: TTL expiry/config default, invalidate/invalidateAll, route 401/403/400/200).
   - Route files consumed by vitest must import via `@/core/authorization/...` — the `@/authorization/*` tsconfig alias is not resolvable under vitest.
+
+---
+
+### DEC-11: M58/M60/M61 Pending Invariants & CR1/CR2 Coupling Requirements
+- **Date**: 2026-10-05
+- **Status**: **PENDING BINDING** (awaiting manual execution — DO NOT deploy application changes that depend on these migrations until they are applied)
+- **Context**:
+  Three migrations remain ⏳ pending (awaiting manual execution) despite being documented in `db/migrations/README.md` and `docs/m2-readiness-report.md` §4. Their application-level coupling requirements must be treated as binding invariants to prevent production regressions:
+
+  - **M58** (`M58_workflow_states_administrative_approved_insert.sql`): Rewritten 2026-09-29 before first execution — live-FSM probes proved the original INSERT design wrong (all 3 machines already have `AdministrativeApproval` as a live graph node). The rewritten file flips `is_terminal=true` on the 3 canonical rows (CBA/DP/RFCTLARR).
+
+  - **M60** (`M60_transition_permissions_and_chain_alignment.sql`): Seeds 5 permissions (`proposal.submit`, `payroll.forward`, `payroll.return`, `proposal.reassign`, `edx.record`) + grant matrix; realigns CBA_AREA_VERIFICATION linear chain (Board = side-loop); fixes 3 dangling `required_for_transition` refs.
+
+  - **M61** (`M61_resolver_disposition_manual_upload.sql`): Converts 8 active `generated_document` checklist rules with no verified resolver to visible `document` manual-upload items.
+
+- **Decision (CR1/CR2 coupling invariants — binding while pending)**:
+  1. **CR1 (M60 coupling)**: Application-level enforcement of `workflow_transitions.required_permission` (the `hasPermission` gate in `TaskWorkflowEngine.transitionPhase` + `/api/workflow/transition` route) MUST land in the SAME change cycle as M60's permission grants. Enforcement without grants → 403 on every forward transition. Grants without enforcement → inert config. The permission-diff CI guard (`tests/unit/config/permission-diff.test.ts`) asserts both halves stay married.
+
+  2. **CR2-a (M58 pre-assertion)**: M58 pre-asserts that `AdministrativeApproval` has ≥1 outbound transition in ALL 3 machines before flipping `is_terminal=true` — this must hold at execution time or the migration RAISES EXCEPTION and refuses.
+
+  3. **CR2-c (M58/M60 naming clause)**: The FSM-canonical spelling is `AdministrativeApproval` (no "d"). Neither migration creates or permits `AdministrativeApproved` rows — M58 asserts ZERO exist; M60 asserts no misspelled literal persists in `process_step_group` config columns. Application code must not hardcode either spelling.
+
+  4. **M59 prerequisite (M58 dependency)**: M59 (`db_purge_and_reconcile_phase2.sql`) is ✅ APPLIED and cleaned up the `required_for_transition` + `workflow_state_code` namespace that M58/M60 operate on. M58/M60 must not re-introduce the dangling refs M59 removed.
+
+  5. **ConfigCache TTL bound (M58 consumer note, CR2-b)**: `ConfigCacheService.getTerminalStates()` caches for `PERMISSION_CACHE_TTL_S` (default 60s) / `TERMINAL_STATE_CACHE_TTL_S`. Post-execution convergence within one TTL window; no server restart strictly required (DEC-10 cache is globalThis-pinned in dev).
+
+  6. **Deployment ordering invariant**: M60/M61 are data-only (M58 too — flags only). `npx prisma db pull && npx prisma generate` is a no-op safety step for all three (no new columns/Tables). Do NOT deploy application code that calls `hasPermission('proposal.submit')` or `hasPermission('edx.record')` until M60 has been manually executed — the gates would hard-403.
+
+- **Consequences**:
+  - M2 readiness is blocked at the migration layer until M58/M60 are manually executed and re-verified by the full walk (`scripts/walks/m2-walk.ts --mode=all`, 97/97).
+  - The M61 count in `db/migrations/README.md` was corrected from 7 to 8 (SQL `IN` list + assertion A1 both enumerate 8 template codes: FORM_IV/IX/XI [3] + ENQUIRY_REPORT + 4 CBA_SECTION_DRAFT_* [5]).
+  - The M61 SQL header comment (`M61_resolver_disposition_manual_upload.sql`) still reads "7 rules" — a pre-existing discrepancy flagged for the migration author to fix before manual execution.
+  - **Files touched in this pass**: `.agent-memory/decisions.md` (this DEC-11 entry), `docs/m2-readiness-report.md` (§4 corrected M58/M60/M61 pending status + §5 audit row), `db/migrations/README.md` (M61 count 7→8).
+  - **Translations**: N/A — agent-memory + doc corrections only.
+
+---
+
+### DEC-12: Migration-Status CI Gate — README Registry versus Live DB Probes
+- **Date**: 2026-10-05
+- **Status**: **AFFIRMED & IMPLEMENTED** (structural tests green — 8 passed / 2 skipped without live DB)
+- **Context**:
+  Manual verification of migration status is error-prone: the M61 header comment still read "7 rules" (the SQL `IN`-list and assertion A1 both enumerate 8), and pending migrations M58/M60/M61 must be confirmed NOT applied before deploying application code that depends on their grants/states. A reproducible, automated gate prevents stale README claims and prevents deploying dependent code against an un-migrated database.
+- **Decision**:
+  1. **`tests/unit/migrations/migration-status-gate.test.ts`** cross-checks the `db/migrations/README.md` numbering-registry statuses against read-only DB probes (SELECT / `information_schema` / `pg_catalog` only — zero writes).
+  2. **Probe table**: 16 live probes cover M50–M67 (`PROBES` constant). Each probe returns `applied=true` when the migration's DB effects are present. The test asserts: README ✅ APPLIED ⟺ probe.applied = true; README ⏳ pending ⟺ probe.applied = false.
+  3. **Coverage gaps**: 10 numbering-registry M-numbers (M43–M49, M51, M52) have no automated probe — catalogued in `PROBE_COVERAGE_GAPS` with reasons. Withdrawn (M51) and superseded (M52) entries are explicitly excluded from live probes.
+  4. **Two-tier execution**:
+     - Structural tests (registry parsing, M-number uniqueness, file-existence match, status recognition, PROBES↔gap mutual exclusion, full accounting) **always run**.
+     - Live DB tests **skip** when no production-like `DATABASE_URL` is configured (matches `schema-memory-fresh.test.ts` convention: skips on localhost / `postgresql://test:`).
+  5. **Fail-visible**: probe errors are captured per-migration (not thrown) and reported in the assertion message with the evidence string. The test prints a full evidence report to stdout on failure.
+- **Consequences**:
+  - Any drift between a README registry status and the actual DB state is caught in CI before deployment.
+  - Pending migrations (M58/M60/M61) are guarded: if someone manually applies them without updating the README, the probe detects the DB effects and flags the mismatch.
+  - Applied migrations that silently lose their DB effects (rollback, partial deploy) are caught.
+  - The 10 coverage-gap M-numbers are documented but require manual verification or future probe authorship.
+  - **M61 documentation fix applied**: the M61 SQL header comment count was corrected from 7 to 8 (3 header-comment occurrences), matching the `IN` list and assertion A1. This is a documentation-only fix in the migration file itself, not covered by the live-DB probe — the gate probes M61's `updt_by='m61-migration'` absence in `master.checklist_requirement_rule`, which is the functional signal that M61 has not been executed.
+
+---
+
+### DEC-13: Retiring Sequential paf.paf_id_sequence in Favor of Card-Aligned Sample-Code PAF ID
+- **Date**: 2026-10-06
+- **Status**: **AFFIRMED & IMPLEMENTED** (migration M68 generated; prisma schema synced to 131 models; unit tests 89/89 passing)
+- **Context**:
+  Previously, `paf.paf_id_sequence` maintained sequential counters to mint IDs like `PAF/<PROJ_CD>/<SEQ>`. This introduced advisory lock bottlenecks, required `proj_cd` foreign key coupling (`fk_paf_id_sequence_project`), and failed when proposals lacked explicit project codes. Additionally, the PAF module digital card standard specifies an area-traceable sample-code format `XXXX-AAAA-XXXX-XXXX` (e.g. `D763-4101-E9FD-ADC9`).
+- **Decision**:
+  1. **Card-Sample-Code Format**: PAF IDs are minted directly using `PafId.generate(areaCd)` matching `XXXX-AAAA-XXXX-XXXX`. Segment 2 embeds the 4-digit area code (`area_cd`), while segments 1, 3, and 4 provide 48 bits of cryptographic hex entropy ($16^{12} = 2.8 \times 10^{14}$ space).
+  2. **Collision-Free Allocation**: `PrismaPafFamilyRepository.allocatePafId()` verifies candidate IDs directly against `paf.paf_family(paf_id)` with a 5-attempt retry loop.
+  3. **Deprecation & Removal of Sequence Objects**: Table `paf.paf_id_sequence` and compatibility view `paf.id_sequence` are dropped via `db/migrations/M68_drop_paf_id_sequence.sql`.
+  4. **Prisma & Memory Sync**: `model paf_id_sequence` and its Project relation are removed from `prisma/schema.prisma`. `.agent-memory/schema-map.md` and `tests/unit/memory/schema-memory-fresh.test.ts` updated to reflect 132 base tables, 8 views, and 100 foreign keys.
+- **Consequences**:
+  - Eliminates sequence table lock contention and `fk_paf_id_sequence_project` foreign key failures.
+  - Zero phantom models in `schema.prisma`.
+  - 89/89 PAF tests and `schema-memory-fresh.test.ts` pass with 100% compliance.
+
+---
+
+### DEC-14: Schema Alignment — Relocating proposal_snapshot to acquisition and Security Logs to audit
+- **Date**: 2026-10-06
+- **Status**: **AFFIRMED & APPLIED** (migration M69 executed; prisma schema synced; schema memory fresh)
+- **Context**:
+  Domain boundary audit revealed three tables located in `public` that violated domain isolation:
+  1. `public.proposal_snapshot` holds proposal state snapshots of `acquisition.acq_proposal`.
+  2. `public.captcha_audit_log` records captcha verification attempts, IP addresses, and actions.
+  3. `public.signed_url_log` records temporary signed URL generation and access audit entries.
+- **Decision**:
+  1. Relocate `public.proposal_snapshot` to `acquisition.proposal_snapshot` via `ALTER TABLE public.proposal_snapshot SET SCHEMA acquisition;`.
+  2. Relocate `public.captcha_audit_log` to `audit.captcha_audit_log` via `ALTER TABLE public.captcha_audit_log SET SCHEMA audit;`.
+  3. Relocate `public.signed_url_log` to `audit.signed_url_log` via `ALTER TABLE public.signed_url_log SET SCHEMA audit;`.
+  4. Preserved all primary keys, column types, default values, and data rows seamlessly.
+  5. Synchronized `prisma/schema.prisma` (`@@schema("acquisition")` and `@@schema("audit")`) and refreshed `.agent-memory/schema-map.md`.
+- **Consequences**:
+  - Enforces Clean Architecture domain separation: Land Acquisition domain owns all proposal artifacts; Audit domain owns all security logging.
+  - Zero application code regressions; TypeScript compilation (`npx tsc --noEmit`) and schema memory tests pass cleanly.
+
+---
+
+### DEC-15: Unified Document Instance Retrieval and Deprecation of Ad-Hoc Registry Endpoints
+- **Date**: 2026-10-07
+- **Status**: **AFFIRMED & IMPLEMENTED** (type check and tests green)
+- **Context**:
+  Ad-hoc registry endpoints (`/api/document-engine/form-ii-registry` and `/api/document-engine/form-iii-registry`) previously duplicated ~80% of document instance querying logic, hardcoded signature roles bypassing `document_template_signature`, bypassed Clean Architecture Use Cases, and re-computed metrics that domain DOCX resolvers (`FormIIResolver`, `FormIIIResolver`) already calculate and persist in `final_fields_json` / `resolver_tables_json` during document generation.
+- **Decision**:
+  1. **Retire Ad-Hoc Routes**: Deleted `form-ii-registry` and `form-iii-registry` routes.
+  2. **Application Use Case**: Implemented `GetDocumentInstancesUseCase` (`src/modules/document-engine/application/use-cases/GetDocumentInstancesUseCase.ts`) implementing `IUseCase<GetDocumentInstancesDTO, DocumentInstanceSummaryDTO[]>`.
+  3. **Unified Endpoint**: Introduced `GET /api/document-engine/instances?template_code=...` with Zod validation (`getDocumentInstancesQuerySchema`), `authorizeApi('project.view')`, dynamic signature status evaluated via `DocumentSignatureRequirementResolver`, and presentation values sourced from `final_fields_json` / `resolver_tables_json`.
+  4. **Single Source of Truth Constants**: Exported canonical `DOCUMENT_TEMPLATES` dictionary in `src/core/config/document-engine.config.ts`.
+  5. **Client Consumer Alignment**: Updated `ClaimTypes.ts` (`fetchForm2Batches()` and `fetchForm3Batches()`) to query the unified `/instances` endpoint.
+- **Consequences**:
+  - Eliminates code duplication in document instance listing across modules.
+  - Guarantees signature status is 100% DB-driven from `document_template_signature` rather than hardcoded role strings.
+  - Preserves Clean Architecture layering across the Document Engine.
+
+---
+
+### DEC-16: Strict API Route Clean Architecture Layering & Real-Time Event Streaming Pattern
+- **Date**: 2026-10-07
+- **Status**: **AFFIRMED & IMPLEMENTED** (71 direct DB routes remediated across Auth, Workflows, Nominations, Claims, Plots, Documents, Files, Master Data, Health; unit tests 17/17 passing; type check clean)
+- **Context**:
+  Historically, multiple Next.js API routes directly imported Prisma (`db.*`), wrote ad-hoc database queries, implemented inline business logic and validation, and queried legacy or empty tables (`public.workflow_review_task`). This introduced tight coupling to the database, bypassed domain business invariants (BR-1 through BR-20), risked Node.js process Out-Of-Memory (OOM) heap crashes when reducing full collections in memory, and created disconnected user experiences where inboxes appeared blank and updates required manual page reloads.
+- **Decision**:
+  1. **Strict 4-Tier Clean Architecture Layering for API Routes**:
+     Every API route handler (`src/app/api/**/route.ts`) operates solely as an HTTP transport adapter. Route handlers are strictly prohibited from importing or executing Prisma queries directly (`db.*`). Every route MUST:
+     - Enforce canonical RBAC authorization via `authorizeApi('permission')` or `authorizeModuleApi(module, action)`.
+     - Validate incoming parameters and payloads using Zod schemas (`safeParse()`).
+     - Resolve application use cases or repository interfaces through the DI Container (`src/infrastructure/di/Container.ts`).
+     - Translate `Result<T, E>` into standard HTTP responses (`ok()`, `badRequest()`, `forbidden()`, `serverError()`).
+  2. **Workflow Inbox Anchoring to `public.workflow_task`**:
+     All operational desk tasks across all modules are unified onto `public.workflow_task` (eliminating legacy empty table disconnects). Handled through `IWorkflowTaskRepository`, `PrismaWorkflowTaskRepository`, and `GetWorkflowInboxUseCase`. Task types are strictly typed (`SIGNATURE`, `CHECKLIST`, `REVIEW`, `APPROVAL`, `DATA_ENTRY`) and mapped to specific UI interaction ceremonies.
+  3. **Real-Time Outbox Event Streaming (SSE)**:
+     Real-time platform updates are broadcast using Server-Sent Events via `/api/workflow/realtime/stream`, which drains events from `public.outbox_events` (batched up to 500 events per tick). Connected clients subscribe via `useDashboardRealtime`, invalidating React Query cache keys (`['dashboard']`, `['workflow-inbox']`) for instant, zero-refresh synchronization.
+  4. **Database-Level Aggregation & Arbitrary-Precision Math**:
+     Dashboard and KPI queries must execute PostgreSQL-level aggregations (`_count`, `_sum`, `groupBy`) rather than loading collections into Node.js process memory, guaranteeing $O(1)$ constant memory usage. All currency, acreage, and budget computations MUST use Decimal.js (BR-6 / BR-9).
+- **Consequences**:
+  - 100% elimination of rogue direct database calls in API routes.
+  - Complete testability of all business and workflow logic using unit mocks without needing a running database instance.
+  - Instantaneous multi-user UI updates across colliery desks without polling loops.
+  - Provable resistance to Node.js Out-Of-Memory (OOM) failures under production data volumes.
+
 

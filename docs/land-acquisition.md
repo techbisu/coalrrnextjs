@@ -292,6 +292,19 @@ $P$ has exactly two server-mediated write paths — it is never arbitrary user i
   - **M4 Compensation**: `PAY-ALREADY-PURCHASED` blocks creating compensation lines for Annexure B plots.
   - **M1 Project Limits**: Only Annexure C net area ($T - P$) is considered in land limit checks and employment quota calculation (`floor((net_tenancy + net_patta) / 2)`).
 
+## Universal Dossier Docket Download
+
+Reviewing officers across all verification stages (Unit, Cross-Colliery, Area, HQ, Apex Sanction) can download the complete case file archive at any point:
+
+- **UI Component**: `<DownloadDossierButton entityType={ACQ_LAND_SCHEDULE} entityId={schedule.id} scheduleCodeOrRef={schedule.schedule_code} state={schedule.state} hideWhenDrafting />`
+- **Behavior**:
+  - Gated to display once verification starts (`schedule.state !== 'Drafting'`).
+  - Pre-apex sanction: compiles a live **Working Docket** (`dossier-working-<code/ref>.zip`) with all current submissions, generated forms, and attachments.
+  - Apex sanction & beyond: streams the certified **Sealed Docket** (`dossier-seal-<id>.zip`) with cryptographic manifests.
+- **API Endpoints**:
+  - `GET /api/dossier/[entityType]/[entityId]/download` (polymorphic route for all modules)
+  - `GET /api/proposals/[id]/dossier/download` (proposal-specific route)
+
 ## Translations
 
 All user-facing strings use the `land_acquisition` namespace:

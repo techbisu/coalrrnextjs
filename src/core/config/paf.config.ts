@@ -73,8 +73,12 @@ export type PafMemberRelation = (typeof PAF_MEMBER_RELATIONS)[number]
 /** SC/ST/OBC categories */
 export const PAF_SC_ST_OBC_CATEGORIES = ['SC', 'ST', 'OBC', 'GENERAL', 'EWS'] as const
 
-/** PAF ID format: PAF/<PROJ_CD>/<0001> */
-export const PAF_ID_FORMAT_REGEX = /^PAF\/[A-Z0-9_]{1,30}\/\d{4}$/
+/** 
+ * PAF ID format: 
+ * - Card Sample Code Style: XXXX-AAAA-XXXX-XXXX (e.g. D763-4101-E9FD-ADC9 with embedded area code)
+ * - Legacy format: PAF/<PROJ_CD>/<0001>
+ */
+export const PAF_ID_FORMAT_REGEX = /^([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}|PAF\/[A-Z0-9_]{1,30}\/\d{4})$/
 
 /** Minimum dependency years for non-landowner categories */
 export const PAF_MIN_DEPENDENCY_YEARS = 3

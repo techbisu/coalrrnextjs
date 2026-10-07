@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { db } from '@/lib/db'
+import { Container } from '@/infrastructure/di/Container'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 type Ctx = { params: Promise<{ fileId: string }> }
@@ -50,14 +50,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       tagsString = tags
     }
 
-    const updated = await db.file_record.update({
-      where: { file_id: fileId },
-      data: {
-        tags: tagsString,
-        updt_ts: new Date(),
-        updt_by: String(auth.user.id),
-      },
-    })
+    const updated = await Container.fileRepository.updateTags(fileId, tagsString, String(auth.user.id))
 
     return NextResponse.json({
       success: true,

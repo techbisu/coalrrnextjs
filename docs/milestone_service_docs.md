@@ -14,7 +14,7 @@ The service is fully database-driven and interacts directly with the following t
 - **`milestone_dependency`**: Stores the required sequence (prerequisites) between milestones.
 - **`manual_milestone`**: Stores the actual user submissions (e.g., `SECTION_4_NOTIFICATION` recorded on a specific date).
 - **`deadline_tracker`**: A utility table designed to track deadlines associated with these milestones.
-- **`proposal_snapshot`**: Whenever a manual milestone is recorded against a proposal, a point-in-time snapshot of the proposal is captured for historical auditing.
+- **`proposal_snapshot`**: Whenever a manual milestone is recorded against a proposal, a point-in-time snapshot of the proposal is captured for historical auditing (`acquisition.proposal_snapshot`, relocated from public per migration M69).
 
 ### Canonical Milestone Code Family
 - `SECTION_4_NOTIFICATION`: Section 4 Gazette Notification

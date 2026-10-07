@@ -125,3 +125,14 @@ sequenceDiagram
 | **Claim Repository** | [`src/infrastructure/persistence/repositories/PrismaClaimRepository.ts`](file:///d:/COALRR/coalrrnextjs/src/infrastructure/persistence/repositories/PrismaClaimRepository.ts) | Database operations on `form_i_claim` |
 | **Plot Repository** | [`src/infrastructure/persistence/repositories/PrismaPlotRepository.ts`](file:///d:/COALRR/coalrrnextjs/src/infrastructure/persistence/repositories/PrismaPlotRepository.ts) | Database operations on `acquisition.plot_schedule` |
 | **Schema** | [`prisma/schema.prisma`](file:///d:/COALRR/coalrrnextjs/prisma/schema.prisma) | Prisma ORM database models |
+
+---
+
+## 🔒 API Authorization (P0 Security Hardening)
+
+| Endpoint | Guard | Notes |
+| :--- | :--- | :--- |
+| `GET /api/claims/[id]/download` | `getCurrentCitizen()` (ownership-checked) **or** `authorizeApi('claim.view')` | Mirrors the authorization of `GET /api/claims/[id]`: a citizen session may only download Form-I for its own claim (`citizen_id_hash` / `entry_by` match); staff require `claim.view`. |
+| `GET /api/claims/land-loser/lookup` | `authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])` | KYC existence lookup (PAN/Aadhaar/EPIC) is no longer anonymous — uses the same claims-module permission array as `POST /api/claims`. |
+
+Permission keys are seeded RBAC values (see `src/core/authorization/seed/seedRolesAndPermissions.ts`); no hardcoded role names are used.

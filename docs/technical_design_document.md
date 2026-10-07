@@ -864,7 +864,7 @@ CREATE TABLE public.deadline_tracker (
 -- =========================================
 -- TABLE 3: Proposal Snapshot (versioned packages)
 -- =========================================
-CREATE TABLE public.proposal_snapshot (
+CREATE TABLE acquisition.proposal_snapshot ( -- Relocated from public via M69
   id              BIGSERIAL PRIMARY KEY,
   proposal_id     BIGINT       NOT NULL,
   snapshot_type   VARCHAR(100) NOT NULL,    -- 'SUBMISSION_PACKAGE' | 'APPROVED_PACKAGE'

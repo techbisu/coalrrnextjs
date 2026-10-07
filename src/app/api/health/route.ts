@@ -3,7 +3,7 @@
  * Used by load balancers, orchestrators, and monitoring systems.
  */
 import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { Container } from '@/core/di/Container'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,19 +38,9 @@ export async function GET() {
   }
 
   // Check database connection
-  try {
-    const dbStart = Date.now()
-    await db.$queryRaw`SELECT 1`
-    const dbTime = Date.now() - dbStart
-    health.checks.database = {
-      status: 'up',
-      responseTime: dbTime,
-    }
-  } catch (error: any) {
-    health.checks.database = {
-      status: 'down',
-      error: error.message,
-    }
+  const dbHealth = await Container.healthService.checkDatabase()
+  health.checks.database = dbHealth
+  if (dbHealth.status === 'down') {
     health.status = 'unhealthy'
   }
 

@@ -89,10 +89,12 @@ describe('CheckNominationEligibilityUseCase', () => {
     expect(result.value).toEqual({ eligible: false, reason: 'nomination.already_employed' });
   });
 
-  it('Returns ineligible if nominee PAN already has an APPROVED application', async () => {
+  it('Returns ineligible if nominee PAN already has an APPOINTED application (canonical employment machine terminal state)', async () => {
     applications.push({
       nominee_aadhaar_hash: 'pan-123',
-      state: 'APPROVED'
+      // Canonical vocabulary: employmentConfig.appStates.APPOINTED —
+      // 'APPROVED' never occurs in this machine (dead-vocabulary check removed).
+      state: 'APPOINTED'
     });
 
     const result = await useCase.execute({ nominee_pan_hash: 'pan-123' });

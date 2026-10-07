@@ -19,8 +19,8 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
     // PORTAL path: verify share register entry exists for this share_reg_id.
     // Typed delegate — model is present in schema.prisma; Field 15 drives the BR-2 XOR guard below.
     const sharePlot = await db.form_i_claim_plot.findFirst({
-      where: { share_reg_id: data.share_reg_id },
-      select: { own_share_acres: true, opted_monetary_in_lieu: true }
+      where: data.form_i_claim_id ? { form_i_claim_id: data.form_i_claim_id } : { id: data.share_reg_id },
+      select: { own_share_acres: true, opted_monetary_in_lieu_of_employment: true }
     });
 
     const requestedAcres = new Decimal(data.share_acres);
@@ -29,7 +29,7 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
     }
 
     // Guard: if the plot has opted for monetary payout, block contribution
-    if (sharePlot?.opted_monetary_in_lieu) {
+    if (sharePlot?.opted_monetary_in_lieu_of_employment) {
       return Result.fail('nomination.monetary_in_lieu_opted');
     }
 

@@ -54,3 +54,18 @@ This guarantees only one active Redis connection is maintained per process, maki
 When the queue is initialized for the first time in production, the service automatically schedules a **repeatable background job** (`pollOutbox-safety-net`).
 
 This job runs every 60 seconds (configurable via `jobConfig.outboxSafetyNetIntervalMs`) to sweep the database for any orphaned "outbox" rows that were meant to be dispatched but failed due to sudden server crashes or transient network drops. This ensures guaranteed eventual delivery of critical events.
+
+## 6. BullMQ Worker Consumer (`src/core/jobs/worker.ts`)
+To process the jobs enqueued in Redis by the web server in production, a dedicated BullMQ worker process is executed:
+
+- **Source File**: `src/core/jobs/worker.ts`
+- **Build Output**: `.next/standalone/worker.js` (bundled via `npm run build:worker` / `esbuild`)
+- **Execution**: `node worker.js`
+- **Features**:
+  - Automatically imports the shared `jobHandlers` dictionary from `JobDispatcherService.ts`.
+  - Configurable concurrency via `jobConfig.workerConcurrency` (defaults to `5` or `WORKER_CONCURRENCY` env var).
+  - Automatically wraps job execution in `runWithRequestContext({ userId: 'WORKER:<jobName>' })` for consistent audit trail tracking.
+  - Graceful shutdown on `SIGINT` / `SIGTERM` signals via `await worker.close()`.
+- **Podman / Container Deployment**:
+  In `coalrr-pod.yaml`, a dedicated container `coalrr-worker` shares the same `coalrr-app:latest` image and persistent volumes (`coalrr_uploads`), executing `["node", "worker.js"]` alongside PostgreSQL, Redis, and the Next.js app.
+

@@ -1,22 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { startDocumentWorkspaceUseCase } from '@/infrastructure/di/modules/document-engine.di';
+import { startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
 
 const ok = (data: any) => NextResponse.json(data, { status: 200 });
 const badRequest = (error: string) => NextResponse.json({ error }, { status: 400 });
 const serverError = (error: string) => NextResponse.json({ error }, { status: 500 });
 
-async function handleWorkspace(templateCode: string, applicationId: string, extraData: any, user: any) {
+async function handleWorkspace(templateCode: string, applicationId: string, extraData: any, user: any, contextId?: string) {
   if (!templateCode || !applicationId) {
     return badRequest('templateCode and applicationId are required');
   }
 
+  // 1. Execute Clean Architecture Use Case
   const result = await startDocumentWorkspaceUseCase.execute({
     templateCode,
     applicationId,
     extraData: extraData || {},
     userId: user?.id || 'system',
+    contextId,
   });
 
   if (result.isFailure) {
@@ -25,11 +26,11 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
 
   const instance = result.value;
 
-  // Fetch the template fields from document_template_field table
-  let fields = await db.document_template_field.findMany({
-    where: { template_code: templateCode, is_active: true },
-    orderBy: { display_order: 'asc' },
-  });
+  // 2. Fetch template with fields via repository
+  const template = await documentTemplateRepository.findByCode(templateCode);
+
+  // 3. Process template fields
+  const fields = template?.fields || [];
 
   let parsedFields = fields.map((f: any) => ({
     id: f.id,
@@ -42,18 +43,10 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     display_order: f.display_order,
   }));
 
-  // Fetch master dropdown lists for Adjacent Colliery & Area
+  // Fetch dynamic options (collieries / areas) via Clean Query Service
   const [mines, areas] = await Promise.all([
-    db.mine.findMany({
-      where: { is_active: true },
-      select: { mine_cd: true, mine_en: true },
-      orderBy: { mine_en: 'asc' },
-    }),
-    db.area.findMany({
-      where: { is_active: true },
-      select: { area_cd: true, area_en: true },
-      orderBy: { area_en: 'asc' },
-    }),
+    documentQueryService.getAllMines(),
+    documentQueryService.getAllAreas(),
   ]);
 
   const mineOptions = mines.map((m: any) => m.mine_en || m.mine_cd).filter(Boolean);
@@ -108,63 +101,8 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     });
   }
 
-  // Fetch signature rules for template via Prisma ORM (auto-resolved)
-  let sigRules = await db.document_template_signature.findMany({
-    where: { template_code: templateCode },
-    orderBy: { display_order: 'asc' },
-  });
-
-  if ((!sigRules || sigRules.length === 0) && templateCode === 'FORM_II') {
-    const defaultFormIISigs = [
-      {
-        template_code: 'FORM_II',
-        sig_permission: 'form_ii.sign.land_clerk',
-        workflow_state: 'VerificationPending',
-        placeholders: { placeholder_key: 'LandClerkSignature', label: 'Land Clerk / Amin / Rev.Inspector' },
-        is_required: true,
-        display_order: 1,
-      },
-      {
-        template_code: 'FORM_II',
-        sig_permission: 'form_ii.sign.survey_officer',
-        workflow_state: 'VerificationPending',
-        placeholders: { placeholder_key: 'SurveyOfficerSignature', label: 'Surveyor / Survey Officer' },
-        is_required: true,
-        display_order: 2,
-      },
-      {
-        template_code: 'FORM_II',
-        sig_permission: 'form_ii.sign.manager',
-        workflow_state: 'VerificationPending',
-        placeholders: { placeholder_key: 'ManagerSignature', label: 'Colliery / Project Manager' },
-        is_required: true,
-        display_order: 3,
-      },
-      {
-        template_code: 'FORM_II',
-        sig_permission: 'form_ii.sign.project_officer',
-        workflow_state: 'VerificationPending',
-        placeholders: { placeholder_key: 'ProjectOfficerSignature', label: 'Project Officer / Agent' },
-        is_required: true,
-        display_order: 4,
-      },
-    ];
-
-    for (const sig of defaultFormIISigs) {
-      await db.document_template_signature.create({
-        data: {
-          ...sig,
-          entry_ts: new Date(),
-          updt_ts: new Date(),
-        },
-      }).catch(console.error);
-    }
-
-    sigRules = await db.document_template_signature.findMany({
-      where: { template_code: templateCode },
-      orderBy: { display_order: 'asc' },
-    });
-  }
+  // 4. Fetch signature rules for template via repository
+  const sigRules = await documentTemplateRepository.findSignatureRules(templateCode);
 
   const pendingSignatures = templateCode === 'FORM_III' ? [] : (sigRules || []).map((s: any) => ({
     id: s.id,
@@ -175,12 +113,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     placeholders: s.placeholders,
   }));
 
-  let activeGeneratedFileId: string | null = instance.generated_docx_path || null;
-
-  // Fetch document template info
-  const template = await db.document_template.findFirst({
-    where: { template_code: templateCode },
-  });
+  const activeGeneratedFileId: string | null = instance.generated_docx_path || null;
 
   return ok({
     success: true,
@@ -217,9 +150,10 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const templateCode = searchParams.get('templateCode') || searchParams.get('template_code') || '';
   const applicationId = searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || '';
+  const contextId = searchParams.get('contextId') || searchParams.get('context_id') || undefined;
 
   try {
-    return await handleWorkspace(templateCode, applicationId, {}, auth.user);
+    return await handleWorkspace(templateCode, applicationId, {}, auth.user, contextId);
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI GET] Error:', err);
     return serverError(err.message || 'Failed to fetch document workspace');
@@ -238,9 +172,10 @@ export async function POST(req: NextRequest) {
 
     const templateCode = body.templateCode || body.template_code || searchParams.get('templateCode') || '';
     const applicationId = body.applicationId || body.application_id || searchParams.get('applicationId') || searchParams.get('scheduleId') || '';
+    const contextId = body.contextId || body.context_id || searchParams.get('contextId') || searchParams.get('context_id') || undefined;
     const extraData = body.extraData || body.extra_data || {};
 
-    return await handleWorkspace(templateCode, applicationId, extraData, auth.user);
+    return await handleWorkspace(templateCode, applicationId, extraData, auth.user, contextId);
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI POST] Error:', err);
     return serverError(err.message || 'Failed to process document workspace');

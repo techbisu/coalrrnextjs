@@ -1,7 +1,7 @@
 // POST /api/auth/login — Login for ECL (email+password) and citizens (mobile+OTP)
-import { db } from '@/lib/db'
 import { createSession } from '@/lib/auth'
 import { findCitizenByMobile } from '@/lib/citizen-auth'
+import { adminUserRepository, systemConfigRepository } from '@/infrastructure/di/Container'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
@@ -12,31 +12,28 @@ export async function POST(req: NextRequest) {
     const body = await readJson<{ portal?: 'ecl' | 'public'; email?: string; password?: string; mobile?: string; otp?: string }>(req)
     if (body?.portal === 'ecl') {
       if (!body.email || !body.password) return badRequest('email and password required for ECL portal')
-      const user = await db.user.findUnique({ where: { email: body.email } })
-      if (!user || !user.password_hash) return badRequest('Invalid email or password')
+      const user = await adminUserRepository.findByEmail(body.email)
+      if (!user || !user.passwordHash) return badRequest('Invalid email or password')
       
-      const isPasswordValid = await bcrypt.compare(body.password, user.password_hash)
+      const isPasswordValid = await bcrypt.compare(body.password, user.passwordHash)
       if (!isPasswordValid) return badRequest('Invalid email or password')
       
       // Refresh password hash as requested
       const newHash = await bcrypt.hash(body.password, 12)
-      await db.user.update({
-        where: { user_id: user.user_id },
-        data: { password_hash: newHash }
-      })
+      await adminUserRepository.updatePasswordHash(user.id, newHash)
       
       // Check if OTP is globally enabled or enabled for this user
-      const sysConfig = await db.sys_config.findUnique({ where: { key: 'global_otp_enabled' } })
+      const sysConfig = await systemConfigRepository.findByKey('global_otp_enabled')
       const isGlobalOtpEnabled = sysConfig?.value === 'true'
       
-      if (isGlobalOtpEnabled || user.otp_enabled) {
+      if (isGlobalOtpEnabled || user.otpEnabled) {
         const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
         const userAgent = req.headers.get('user-agent') || undefined;
-        const { sessionId, devOtp } = await generateAndSendOTP(user.user_id, 'auth', user.email || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
+        const { sessionId, devOtp } = await generateAndSendOTP(user.id, 'auth', user.email || undefined, 'AUTH_LOGIN', { ipAddress, userAgent })
         return ok({ requireOtp: true, sessionId, devOtp, message: 'OTP sent to your registered contact.' })
       }
 
-      const authUser = await createSession(user.user_id.toString())
+      const authUser = await createSession(user.id.toString())
       return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
     }
     if (body?.portal === 'public') {
@@ -65,4 +62,3 @@ export async function POST(req: NextRequest) {
     return serverError('Login failed', e instanceof Error ? e.message : String(e))
   }
 }
-

@@ -19,4 +19,7 @@ export const jobConfig = {
   // Prod only: BullMQ repeatable safety-net polls orphaned outbox rows every N ms
   // Primary trigger is await EventBus.publish() → dispatch('pollOutbox') — this is the fallback
   outboxSafetyNetIntervalMs: Number(process.env.OUTBOX_SAFETY_NET_INTERVAL_MS ?? 60_000),
+
+  // BullMQ Worker concurrency (parallel jobs per worker process)
+  workerConcurrency: Number(process.env.WORKER_CONCURRENCY ?? 5),
 } as const

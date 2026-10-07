@@ -103,4 +103,12 @@ export class PrismaRoleRepository implements IRoleRepository {
   async findRolesByNames(names: string[]): Promise<IRole[]> {
     return db.role.findMany({ where: { name: { in: names } } })
   }
+
+  async getPermissionsByRoleId(role_id: string): Promise<any[]> {
+    const rolePermissions = await db.role_has_permission.findMany({
+      where: { role_id },
+      include: { permission: true },
+    })
+    return rolePermissions.map(rp => rp.permission)
+  }
 }

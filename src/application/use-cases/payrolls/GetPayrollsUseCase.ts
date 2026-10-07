@@ -74,5 +74,5 @@ export class GetPayrollsUseCase implements IUseCase<GetPayrollsContext | void, a
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e))
     }
-  }
+  }8
 }

@@ -42,6 +42,7 @@ import {
   Users,
   Layers,
 } from "lucide-react";
+// @ts-ignore
 import JSZip from "jszip";
 
 // Modular Sub-Components

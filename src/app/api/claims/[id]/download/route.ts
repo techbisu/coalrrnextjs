@@ -1,12 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { FormIResolver } from '@/modules/document-engine/application/resolvers/FormIResolver'
 import { DocxGeneratorEngine, PdfService } from '@/lib/engines'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { getCurrentCitizen } from '@/lib/citizen-auth'
+import { claimRepository } from '@/infrastructure/di/Container'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { id } = await ctx.params
+
+    // Auth mirror of ../route.ts GET: staff need claim.view; a citizen session
+    // may only download Form-I for its own claim.
+    const citizen = await getCurrentCitizen()
+    let authUser: any = null
+
+    if (!citizen) {
+      const auth = await authorizeApi('claim.view')
+      if (!auth.success) return auth.response
+      authUser = auth.user
+    }
+
+    if (citizen || (authUser && hasRole(authUser, 'citizen') && !isPrivileged(authUser))) {
+      const claim = await claimRepository.findById(id)
+      if (!claim) return new NextResponse('Claim not found', { status: 404 })
+      const matches = citizen
+        ? (claim.citizen_id_hash && claim.citizen_id_hash === citizen.pan_hash) ||
+          (claim.entry_by && claim.entry_by === citizen.id)
+        : (claim.entry_by && (claim.entry_by === authUser.id || claim.entry_by === authUser.email)) ||
+          (claim.citizen_id_hash && authUser.pan_hash && claim.citizen_id_hash === authUser.pan_hash)
+      if (!matches) return new NextResponse('Access denied to this claim', { status: 403 })
+    }
+
     const url = new URL(req.url)
     const format = url.searchParams.get('format') || 'docx' // 'docx' or 'pdf'
 

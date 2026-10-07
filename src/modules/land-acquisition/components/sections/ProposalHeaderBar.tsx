@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
-import { StateBadge, EntityFileManagerTrigger } from '@/shared/components/coalrr'
+import { StateBadge, EntityFileManagerTrigger, DownloadDossierButton } from '@/shared/components/coalrr'
 import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { MODE_META, ScheduleDetail } from '../../types'
@@ -54,8 +54,17 @@ export function ProposalHeaderBar({ schedule }: ProposalHeaderBarProps) {
           </div>
         </div>
 
-        {/* Repository File Trigger */}
-        <div className="shrink-0">
+        {/* Action Controls: Reusable Dossier Docket Download + Repository File Trigger */}
+        <div className="flex items-center gap-2 shrink-0">
+          <DownloadDossierButton
+            entityType={ACQ_LAND_SCHEDULE}
+            entityId={schedule.id}
+            scheduleCodeOrRef={schedule.schedule_code}
+            state={schedule.state}
+            hideWhenDrafting
+            size="sm"
+          />
+
           <EntityFileManagerTrigger
             entityType={ACQ_LAND_SCHEDULE}
             entityId={schedule.id}

@@ -326,4 +326,38 @@
 - **Enforcement Layer**: PostgreSQL Schema + Domain Gate + Dedicated Preview Route + Realtime SSE
 - **Last Verified**: 2026-10-05
 
+---
+
+### BR-21: Dossier Sealing at Apex Entry & On-Demand Polymorphic Working Docket Export
+- **Category**: Statutory Integrity / Case Docket Security & Auditability
+- **Rule Statement**:
+  1. **Apex Entry Sealing Gate**: When an acquisition proposal enters an apex sanction state (`CmdSanctionPending` for DP/RFCTLARR or `AdministrativeApproval` for CBA), `SealDossierUseCase` automatically compiles and cryptographically seals the case docket. Sealing embeds the byte-carrying zip into `file_record` (`dossier-seal-<id>.zip`) with SHA-256 manifests, logged on the proposal timeline (`DOSSIER_SEALED`). An empty docket refuses to seal (fail-loud).
+  2. **Whitelist-Only Post-Seal Mutation**: Once sealed, the docket strictly prohibits modifications outside whitelisted operations (`assertMutationAllowed`), with tampering attempts recorded as `BROKEN`.
+  3. **Universal Working Docket Export**: Before apex entry (any stage where `state !== 'Drafting'`), reviewing officers across any workflow tier can download the complete working docket (`dossier-working-<code/ref>.zip`) on demand via polymorphic route `GET /api/dossier/[entityType]/[entityId]/download` and reusable component `<DownloadDossierButton>`. Prior seal artifacts are excluded from input collections to prevent recursive bloat.
+- **Verification Status**: **HOLDS** (Verified 2026-10-06)
+- **Code & Catalog Evidence**:
+  - Application Service: `src/core/workflow/services/SealDossierUseCase.ts`
+  - Universal Route: `src/app/api/dossier/[entityType]/[entityId]/download/route.ts`
+  - Reusable UI Component: `src/shared/components/coalrr/dossier/DownloadDossierButton.tsx`
+  - Unit Tests: `tests/unit/workflow/dossier-seal.test.ts` (13/13 passing tests)
+- **Enforcement Layer**: Clean Architecture Workflow Use Case + Zod Route Validator + UserScopeService (BR-23)
+- **Last Verified**: 2026-10-06
+
+### BR-29: Mandatory Justification Comment on Every Workflow Forward/Return
+- **Category**: Workflow Auditability / Timeline Integrity
+- **Rule Statement**:
+  1. Every workflow forward/return action through `POST /api/workflow/transition` must carry a non-empty `comments` justification — enforced unconditionally at the zod schema level (missing or whitespace-only → named 400), replacing the former per-flow `require_justification` flag. Task-completion remarks (`/api/workflow/tasks/complete`) are a separate concern and stay optional.
+  2. An optional `supportingFileId` (verified `file_record` id) may accompany the action; it is linked to the action as its `file_attachment` (no re-upload) via `WorkflowActionHistoryService.recordAction({ fileAttachmentId })`.
+  3. All three transition paths — intra-phase (`intra_phase_forward` / `forward_for_signature`), macro forward/return, and payroll transition — persist each action to the polymorphic `workflow_action_history` table with the SPECIFIC transition name as `action`, the actor, the comment, and the attachment id. The timeline read paths (`GET /api/workflow/[moduleCode]/[entityId]/history` and `WorkflowSnapshotQueryService.getSnapshot`, which surfaces `comments` as `justification`) render comment + attachment alongside completed tasks; the engine-level `timeline_event` PHASE_TRANSITION stream is retained in parallel (dual read paths, neither replaces the other).
+  4. Deprecated free-form `target_user_id` recipient picking is rejected outside `override` mode (the only sanctioned path for routing outside the computed desk set).
+- **Verification Status**: **HOLDS** (Verified 2026-10-06)
+- **Code & Catalog Evidence**:
+  - Route & Schema: `src/app/api/workflow/transition/route.ts` (`WorkflowTransitionSchema.comments`, deprecated `target_user_id` guard, 3× `recordAction` call sites)
+  - Persistence Service: `src/core/workflow/services/WorkflowActionHistoryService.ts` (`fileAttachmentId`, widened nullable labels)
+  - Read Path: `src/core/workflow/services/WorkflowSnapshotQueryService.ts` (`justification: h.comments` → `WorkflowActionItem`)
+  - Unit Tests: `tests/unit/workflow/transition-modes.test.ts` (16/16 passing tests)
+- **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter
+- **Last Verified**: 2026-10-06
+
+
 

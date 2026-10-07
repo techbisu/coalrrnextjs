@@ -2,7 +2,6 @@ import 'server-only'
 import { NextResponse } from 'next/server'
 import { assignmentService } from '@/core/workflow/services/AssignmentService'
 import { WorkflowRecipientsQuerySchema } from '@/shared/schemas/step-tracking.schema'
-import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 
 export async function GET(request: Request) {

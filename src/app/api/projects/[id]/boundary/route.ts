@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { authorizeApi } from '@/authorization/middleware/authorize'
-import { db } from '@/lib/db'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { projectRepository } from '@/infrastructure/di/Container'
 import { ok, serverError, notFound, badRequest } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { ProjectBoundarySchema } from '@/core/validation/schemas/project.schema'
@@ -20,19 +20,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       return NextResponse.json({ error: parsed.error.format() }, { status: 400 })
     }
 
-    // Check project exists
-    const project = await db.project.findUnique({ where: { projCd: id }, select: { projCd: true, status: true } })
+    // Check project exists via repository
+    const project = await projectRepository.findById(id)
     if (!project) return notFound('Project not found')
-    if (project.status === 1) return badRequest('Cannot edit a locked baseline')
+    if (project.isLocked()) return badRequest('Cannot edit a locked baseline')
 
-    // Direct Prisma update — boundary is pure metadata, does not touch domain logic
-    await db.project.update({
-      where: { projCd: id },
-      data: {
-        boundary: parsed.data.boundary,
-        updtTs: BigInt(Math.floor(Date.now() / 1000)),
-      },
-    })
+    await projectRepository.updateBoundary(id, parsed.data.boundary)
 
     return ok({ message: 'Boundary saved successfully.' })
   } catch (e: any) {

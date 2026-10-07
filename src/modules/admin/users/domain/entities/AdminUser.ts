@@ -22,6 +22,7 @@ export interface AdminUserProps {
   updtTs: Date
   scope?: { scopeLevel: string; areaCd?: string | null; mineCd?: string | null }
   role?: string
+  otpEnabled?: boolean
 }
 
 export interface CreateAdminUserProps {
@@ -57,6 +58,7 @@ export class AdminUser extends AggregateRoot<number> {
   private _updtTs: Date
   private _scope?: { scopeLevel: string; areaCd?: string | null; mineCd?: string | null }
   private _role?: string
+  private _otpEnabled?: boolean
 
   private constructor(props: AdminUserProps) {
     super(props.id)
@@ -77,6 +79,7 @@ export class AdminUser extends AggregateRoot<number> {
     this._updtTs = props.updtTs
     this._scope = props.scope
     this._role = props.role
+    this._otpEnabled = props.otpEnabled || false
   }
 
   static create(props: CreateAdminUserProps): Result<AdminUser> {
@@ -132,6 +135,13 @@ export class AdminUser extends AggregateRoot<number> {
   get verifiedAt(): Date | null { return this._verifiedAt }
   get scope() { return this._scope }
   get role(): string | undefined { return this._role }
+  get passwordHash(): string | null { return this._passwordHash }
+  get otpEnabled(): boolean { return this._otpEnabled || false }
+
+  updatePasswordHash(newHash: string) {
+    this._passwordHash = newHash
+    this._updtTs = new Date()
+  }
 
   update(props: {
     tenantId?: string | null

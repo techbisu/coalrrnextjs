@@ -27,6 +27,7 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
       entryTs: record.entry_ts,
       updtTs: record.updt_ts,
       role: roleStr,
+      otpEnabled: record.otp_enabled ?? false,
       scope: record.user_org_scopes?.[0] ? {
         scopeLevel: record.user_org_scopes[0].scope_level,
         areaCd: record.user_org_scopes[0].area_cd,
@@ -145,6 +146,39 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     })
 
     return this.mapToDomain({ ...userRecord, userRoles: roles })
+  }
+
+  async findByEmail(email: string): Promise<AdminUser | null> {
+    const userRecord = await db.user.findUnique({ 
+      where: { email },
+      include: {
+        auth_session: {
+          where: { expires_at: { gt: new Date() } },
+          select: { auth_session_id: true }
+        },
+        tenant: true,
+        user_org_scopes: {
+          where: { effective_to: null },
+          take: 1
+        }
+      }
+    })
+
+    if (!userRecord) return null
+
+    const roles = await db.model_has_role.findMany({
+      where: { model_id: userRecord.user_id.toString(), model_type: 'user' },
+      include: { role: true }
+    })
+
+    return this.mapToDomain({ ...userRecord, userRoles: roles })
+  }
+
+  async updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
+    await db.user.update({
+      where: { user_id: userId },
+      data: { password_hash: passwordHash, updt_ts: new Date() }
+    })
   }
   
   async create(user: AdminUser): Promise<AdminUser> {

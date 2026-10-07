@@ -37,6 +37,10 @@ export const updateMineAdjacencyUseCase = globalForAuthDI.updateMineAdjacencyUse
 export const getAdjacentMinesUseCase = globalForAuthDI.getAdjacentMinesUseCase ?? new GetAdjacentMinesUseCase(mineRepository)
 export const userOrgScopeRepositoryExport = globalForAuthDI.userOrgScopeRepository ?? userOrgScopeRepository
 
+export const roleRepositoryExport = roleRepository
+export const permissionRepositoryExport = permissionRepository
+export { roleRepository, permissionRepository }
+
 export const authService = globalForAuthDI.authService ?? new AuthorizationService(roleRepository, permissionRepository)
 export const roleService = globalForAuthDI.roleService ?? new RoleService(roleRepository, permissionRepository)
 export const permissionService = globalForAuthDI.permissionService ?? new PermissionService(permissionRepository)

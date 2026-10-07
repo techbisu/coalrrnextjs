@@ -26,11 +26,12 @@ flowchart TD
 - **Conversion & Watermark Pipeline (`src/lib/engines/pdf`)**:
   - `LibreOfficeConversionAdapter`: Headless `soffice` conversion with dedicated temporary user profile isolation (`-env:UserInstallation=...`), fail-loud binary detection, and concurrency limited to max 2 concurrent jobs.
   - `WatermarkQrBakingService`: Stamps statutory watermark (`DRAFT` vs `APPROVED` / `SIGNED`) and verification QR code into PDF buffer at generation time before storing.
-- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `SaveDocumentFormUseCase`).
+- **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `GenerateDocumentInstanceUseCase`, `SaveDocumentFormUseCase`, `ReviewDocumentInstanceUseCase`, `GetDocumentInstancesUseCase`).
+- **Configuration & Constants (`src/core/config/document-engine.config.ts`)**: Authoritative `DOCUMENT_TEMPLATES` dictionary and page size constraints.
 - **Domain Services (`src/modules/document-engine/domain/services`)**:
   - `DocumentFingerprintService`: Computes deterministic SHA-256 content fingerprint over template code, template version hash, form data, signatures, reviews, status, and resolver payload hash.
   - Statutory Signature Integrity Gate: Content edits post-signing automatically invalidate prior signatures, reset status to `DRAFT`, and invalidate review approvals.
-- **API Layer (`src/app/api/document-engine`)**: Secure REST API endpoints orchestrating Use Cases (`/workspace`, `/generate`, `/sign`, `/save-form`, `/review`, `/instances/[instanceId]/preview`).
+- **API Layer (`src/app/api/document-engine`)**: Secure REST API endpoints orchestrating Use Cases (`/instances`, `/workspace`, `/generate`, `/sign`, `/save-form`, `/review`, `/instances/[instanceId]/preview`). Obsolete ad-hoc registry routes (`form-ii-registry`, `form-iii-registry`) are replaced by the unified `/instances?template_code=...` endpoint.
 - **Shared UI & Client Viewer (`FilePreview.tsx`)**: Renders native PDF preview iframe with background regenerating badge and realtime SSE reload on `DOCUMENT_PDF_READY` (zero reliance on legacy client-side `mammoth`).
 - **Database Persistence (`document_instance`)**:
   - Includes authoritative PDF pipeline columns added in Migration `M65`: `pdf_file_id`, `pdf_fingerprint`, `pdf_status`, `pdf_generated_ts`, `pdf_error_details`.
@@ -194,9 +195,12 @@ Statutory documents fetch dynamic field payloads, tables, and party metadata via
 ### 1. Actively Wired Resolvers (`ResolverRegistry.ts`)
 The `ResolverRegistry` binds core statutory templates to their dedicated resolvers:
 - **`FORM_I`** $\rightarrow$ `FormIResolver.ts`: Resolves claimant details, land schedules, co-sharer shares, and Form-I declaration data.
+- **`FORM_II`** $\rightarrow$ `FormIIResolver.ts`: Statutory Form-II Claim Verification & Award Report (tenancy land assessment, questions 3–13 verification, land parcel splits).
+- **`FORM_III`** $\rightarrow$ `FormIIIResolver.ts`: Statutory Form-III Employment & Compensation Allotment Proposal (board sanction details, nominee allocations, inherited Form-II verification).
 - **`FORM_VII`** $\rightarrow$ `FormVIIResolver.ts`: Resolves purchasing and adjacent colliery boundary data, plot overlaps, and 12-signature joint reconciliation status.
 - **`FORM_XVI`** $\rightarrow$ `FormXVIResolver.ts`: Resolves the 5-point certificate data (CMNA, prior acquisition, Master Plan compliance, tenancy/patta division, PR land limits).
 - **`FORM_XXII`** $\rightarrow$ `FormXXIIResolver.ts`: Resolves Project Master baseline land-use recommendations and baseline area deviation breakdowns.
+- **`FORM_A`** $\rightarrow$ `FormAResolver.ts`: Resolves PAF baseline census and socio-economic survey data.
 
 ### 2. Statutory Forms Inventory (Preserved for Production Workflows)
 To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLARR 2013, and Direct Purchase modes, the system maintains a complete library of 29 domain resolvers in `src/modules/document-engine/application/resolvers/`:
@@ -210,6 +214,7 @@ To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLAR
 
 | Endpoint | Method | Permission | Description |
 | :--- | :--- | :--- | :--- |
+| `/api/document-engine/instances` | `GET` | `project.view` | Queries document instances by `template_code` (e.g. `FORM_II`, `FORM_III`) and optional `application_id`. Returns enriched summary DTO with dynamic signature status evaluated via `DocumentSignatureRequirementResolver` and resolved fields. |
 | `/api/document-engine/workspace` | `GET` / `POST` | `proposal.view` / `document.edit` | Initializes workspace draft, returns fields, signatures, review data. Accepts optional `contextId` (e.g. adjacent mine cd) to isolate target-specific forms. |
 | `/api/document-engine/generate` | `POST` | `document.generate` | Resolves fields, applies signatures, compiles `.docx` buffer. |
 | `/api/document-engine/save-form` | `POST` | `document.edit` | Saves dynamic form fields; invalidates stale reviews on content change. |
@@ -218,3 +223,4 @@ To support the full statutory acquisition lifecycle across CBA Act 1957, RFCTLAR
 | `/api/document-engine/instances/[instanceId]/preview` | `GET` | `project.view` | Serves version-keyed pre-baked PDF preview. Returns stale immediately on mismatch with `X-Coalrr-Doc-Status: REGENERATING` while enqueuing background regen. |
 | `/api/files/[fileId]/download?format=pdf` | `GET` | `project.view` | Streams pre-baked or converted watermarked PDF with verification QR code. |
 | `/api/files/[fileId]/download` | `GET` | `document.download_docx` / `document.edit` | Streams raw editable `.docx` file (enforces HTTP 403 when unauthorized). |
+

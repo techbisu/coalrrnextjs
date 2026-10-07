@@ -73,7 +73,7 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
       // Field 15 (opted_monetary_in_lieu) lives only on claims.form_i_claim_plot pre-payment;
       // this is the BR-2 XOR pre-check. Typed delegate — model is present in schema.prisma.
       const monetaryPlot = await db.form_i_claim_plot.findFirst({
-        where: { form_i_claim_id: request.claim_id, opted_monetary_in_lieu: true }
+        where: { form_i_claim_id: request.claim_id, opted_monetary_in_lieu_of_employment: true }
       });
 
       if (monetaryPlot) {

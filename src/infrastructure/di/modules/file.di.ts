@@ -17,7 +17,7 @@ const globalForFileDI = globalThis as unknown as {
   downloadFileUseCase: DownloadFileUseCase | undefined
 }
 
-const fileRepository = new PrismaFileRepository()
+export const fileRepository = new PrismaFileRepository()
 const storageProvider = uploadConfig.storageProvider === 'S3' ? new S3StorageProvider() : localStorageProvider
 const virusScanner = new ClamAVScanner()
 

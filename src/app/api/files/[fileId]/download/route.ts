@@ -1,9 +1,8 @@
 import { PdfService } from '@/lib/engines';
 import QRCode from 'qrcode';
 import { NextResponse } from 'next/server';
-import { downloadFileUseCase } from '@/infrastructure/di/Container';
+import { downloadFileUseCase, Container } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
-import { db } from '@/lib/db';
 import { uploadConfig } from '@/core/config/upload.config';
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards';
 import { verifyAndScopeDownloadToken } from '@/core/authorization/utils/signed-token';
@@ -130,30 +129,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     }
 
     // 2.3 Look up if file belongs to a document instance
-    const docInstance = await db.document_instance.findFirst({
-      where: {
-        OR: [
-          { generated_docx_path: file_id },
-          { pdf_file_id: file_id }
-        ]
-      }
-    });
+    const docInstance = await Container.documentInstanceRepository.findByFileId(file_id);
 
     let docStatusHeader = 'UP_TO_DATE';
 
     // 2.5 Serve Pre-baked PDF if available, or convert if non-instance document
     if (isPreview || forcePdf) {
-      if (docInstance?.pdf_file_id) {
+      const pdfTarget = docInstance?.generated_pdf_id || docInstance?.generated_pdf_path;
+      if (pdfTarget) {
         // Version-keyed immutable artifact: Serve pre-baked PDF directly from storage
-        if (docInstance.pdf_file_id !== file_id) {
-          const pdfResult = await downloadFileUseCase.execute({ fileId: docInstance.pdf_file_id, userId: user_id });
+        if (pdfTarget !== file_id) {
+          const pdfResult = await downloadFileUseCase.execute({ fileId: pdfTarget, userId: user_id });
           if (pdfResult.isSuccess && pdfResult.value) {
             buffer = pdfResult.value.buffer;
             mime_type = 'application/pdf';
             original_name = original_name.replace(/\.docx?$/i, '.pdf');
           }
         }
-        if (docInstance.pdf_status === 'GENERATING' || docInstance.pdf_status === 'STALE') {
+        if (docInstance?.status === 'GENERATING') {
           docStatusHeader = 'REGENERATING';
         }
       } else if (isDocx) {
@@ -169,7 +162,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     }
 
     // 4. Dynamic Watermarking & QR Code for PDFs (skipped if preview OR if already baked into instance)
-    const isPreBakedInstancePdf = docInstance && docInstance.pdf_file_id === file_id;
+    const isPreBakedInstancePdf = docInstance && (docInstance.generated_pdf_id === file_id || docInstance.generated_pdf_path === file_id);
     if (mime_type === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
       try {
         const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
@@ -242,8 +235,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       'Cache-Control': isPreview ? 'no-cache, no-store, must-revalidate' : 'private, max-age=60',
     };
 
-    if (docInstance?.pdf_fingerprint) {
-      responseHeaders['ETag'] = `"${docInstance.pdf_fingerprint}"`;
+    if (docInstance?.resolver_version) {
+      responseHeaders['ETag'] = `"${docInstance.resolver_version}"`;
       responseHeaders['X-Coalrr-Doc-Status'] = docStatusHeader;
     }
 

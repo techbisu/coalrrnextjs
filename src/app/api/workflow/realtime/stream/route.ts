@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
 
   const encoder = new TextEncoder();
   let lastCheckedTime = new Date();
+  let processedIdsAtLastTime = new Set<string>();
   let closed = false;
 
   const customStream = new ReadableStream({
@@ -40,38 +41,72 @@ export async function GET(req: NextRequest) {
           return;
         }
         try {
-          // Check for recent events in outbox_events table
-          const recentEvents = await db.outbox_events.findMany({
-            where: {
-              created_at: { gt: lastCheckedTime },
-              ...(entityType && entityId
-                ? {
-                    payload: {
-                      path: ['entity_id'],
-                      equals: entityId,
-                    },
-                  }
-                : {}),
-            },
-            take: 5,
-            orderBy: { created_at: 'asc' },
-          });
+          // Check for recent events in outbox_events table, draining all events in batches of 50
+          let hasMore = true;
+          let burstLimit = 10; // Up to 500 events drained per 2-second tick in high-burst scenarios
+          let totalBatchesFound = 0;
 
-          if (recentEvents.length > 0) {
-            lastCheckedTime = recentEvents[recentEvents.length - 1].created_at;
-
-            const eventData = JSON.stringify({
-              events: recentEvents.map((e) => ({
-                id: e.id,
-                eventName: e.event_name,
-                module: e.module,
-                payload: e.payload,
-              })),
-              timestamp: new Date().toISOString(),
+          while (hasMore && !closed && burstLimit > 0) {
+            burstLimit--;
+            const recentEvents = await db.outbox_events.findMany({
+              where: {
+                OR: [
+                  { created_at: { gt: lastCheckedTime } },
+                  {
+                    created_at: lastCheckedTime,
+                    id: { notIn: Array.from(processedIdsAtLastTime) },
+                  },
+                ],
+                ...(entityType && entityId
+                  ? {
+                      payload: {
+                        path: ['entity_id'],
+                        equals: entityId,
+                      },
+                    }
+                  : {}),
+              },
+              take: 50,
+              orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
             });
 
-            safeEnqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
-          } else {
+            if (recentEvents.length > 0) {
+              totalBatchesFound++;
+              const newestTime = recentEvents[recentEvents.length - 1].created_at;
+              if (newestTime.getTime() > lastCheckedTime.getTime()) {
+                lastCheckedTime = newestTime;
+                processedIdsAtLastTime = new Set(
+                  recentEvents
+                    .filter((e) => e.created_at.getTime() === newestTime.getTime())
+                    .map((e) => e.id)
+                );
+              } else {
+                for (const e of recentEvents) {
+                  processedIdsAtLastTime.add(e.id);
+                }
+              }
+
+              const eventData = JSON.stringify({
+                events: recentEvents.map((e) => ({
+                  id: e.id,
+                  eventName: e.event_name,
+                  module: e.module,
+                  payload: e.payload,
+                })),
+                timestamp: new Date().toISOString(),
+              });
+
+              safeEnqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
+
+              if (recentEvents.length < 50) {
+                hasMore = false;
+              }
+            } else {
+              hasMore = false;
+            }
+          }
+
+          if (totalBatchesFound === 0) {
             // Keepalive ping
             safeEnqueue(encoder.encode(`: ping\n\n`));
           }

@@ -25,6 +25,9 @@ import { DeletePlotUseCase } from '@/application/use-cases/proposal/DeletePlotUs
 import { ApproveBoardDeviationUseCase } from '@/application/use-cases/proposal/ApproveBoardDeviationUseCase'
 import { GetMouzaAbstractUseCase } from '@/application/use-cases/proposal/GetMouzaAbstractUseCase'
 import { UpdateProposalCostSheetUseCase } from '@/application/use-cases/proposal/UpdateProposalCostSheetUseCase'
+import { LockPlotScheduleUseCase } from '@/application/use-cases/proposal/LockPlotScheduleUseCase'
+import { UpdatePlotScheduleStatusUseCase } from '@/application/use-cases/proposal/UpdatePlotScheduleStatusUseCase'
+import { plotRepository } from './land.di'
 import { ProposalDocumentPackageService } from '@/modules/proposal/services/ProposalDocumentPackageService'
 
 const globalForProposalDI = globalThis as unknown as {
@@ -42,6 +45,8 @@ const globalForProposalDI = globalThis as unknown as {
   updatePlotUseCase: UpdatePlotUseCase | undefined
   deletePlotUseCase: DeletePlotUseCase | undefined
   approveBoardDeviationUseCase: ApproveBoardDeviationUseCase | undefined
+  lockPlotScheduleUseCase: LockPlotScheduleUseCase | undefined
+  updatePlotScheduleStatusUseCase: UpdatePlotScheduleStatusUseCase | undefined
   proposalDocumentPackageService: ProposalDocumentPackageService | undefined
 }
 
@@ -171,6 +176,14 @@ export const updateProposalCostSheetUseCase =
   globalForProposalDI.updateProposalCostSheetUseCase ??
   new UpdateProposalCostSheetUseCase(acqProposalRepository)
 
+export const lockPlotScheduleUseCase =
+  globalForProposalDI.lockPlotScheduleUseCase ??
+  new LockPlotScheduleUseCase(acqProposalRepository)
+
+export const updatePlotScheduleStatusUseCase =
+  globalForProposalDI.updatePlotScheduleStatusUseCase ??
+  new UpdatePlotScheduleStatusUseCase(acqProposalRepository, plotRepository)
+
 export const proposalDocumentPackageService =
   globalForProposalDI.proposalDocumentPackageService ??
   new ProposalDocumentPackageService()
@@ -190,5 +203,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.updatePlotUseCase = updatePlotUseCase
   globalForProposalDI.deletePlotUseCase = deletePlotUseCase
   globalForProposalDI.approveBoardDeviationUseCase = approveBoardDeviationUseCase
+  globalForProposalDI.lockPlotScheduleUseCase = lockPlotScheduleUseCase
+  globalForProposalDI.updatePlotScheduleStatusUseCase = updatePlotScheduleStatusUseCase
   globalForProposalDI.proposalDocumentPackageService = proposalDocumentPackageService
 }

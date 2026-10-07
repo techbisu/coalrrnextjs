@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { Container } from '@/core/di/Container'
 import { MASTER_REGISTRY } from '@/core/config/master.config'
 import { getCurrentUser } from '@/lib/auth'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
@@ -35,7 +35,7 @@ export async function GET(
       return NextResponse.json({ options: [] })
     }
 
-    const modelName = config.modelName as keyof typeof db
+    const modelName = config.modelName
     const primaryKey = config.primaryKey
 
     // Auto-detect label column (usually _en or name)
@@ -104,21 +104,13 @@ export async function GET(
       return filters
     }
 
-    let records: any[]
-    try {
-      records = await (db as any)[modelName].findMany({
-        where: buildWhere(true),
-        take: 2000, // generous upper bound for client-side filtering
-        orderBy: { [labelKey]: 'asc' },
-      })
-    } catch {
-      // Fallback: retry with Number instead of BigInt
-      records = await (db as any)[modelName].findMany({
-        where: buildWhere(false),
-        take: 2000,
-        orderBy: { [labelKey]: 'asc' },
-      })
-    }
+    const records = await Container.masterLookupRepository.findLookupRecords({
+      modelName,
+      whereWithBigInt: buildWhere(true),
+      whereWithNumber: buildWhere(false),
+      orderBy: { [labelKey]: 'asc' },
+      take: 2000,
+    })
 
     const options = records.map((r: any) => ({
       value: String(r[primaryKey]), // BigInt → string safely

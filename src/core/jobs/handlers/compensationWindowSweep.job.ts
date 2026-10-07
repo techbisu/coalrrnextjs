@@ -32,7 +32,7 @@ export async function compensationWindowSweepJob(
       cp.project_id,
       cp.meta
     FROM public.deadline_tracker dt
-    JOIN public.compensation_payroll cp ON cp.id = dt.entity_id
+    JOIN payroll.compensation_payroll cp ON cp.id = dt.entity_id
     WHERE dt.entity_type = ${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
       AND dt.deadline_type = 'CLAIM_WINDOW_60_DAYS'
       AND dt.due_date <= CURRENT_DATE

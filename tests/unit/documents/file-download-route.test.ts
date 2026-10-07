@@ -12,6 +12,11 @@ vi.mock('@/infrastructure/di/Container', () => ({
   downloadFileUseCase: {
     execute: vi.fn(),
   },
+  Container: {
+    documentInstanceRepository: {
+      findByFileId: vi.fn().mockResolvedValue(null),
+    },
+  },
 }));
 
 vi.mock('@/lib/engines', () => ({

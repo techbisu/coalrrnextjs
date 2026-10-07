@@ -1,9 +1,14 @@
 import { ok, notFound, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getNomineePoolDetailUseCase } from '@/infrastructure/di/Container'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    // Reuses the seeded pool.view key from check-eligibility/mine siblings.
+    const auth = await authorizeApi('pool.view')
+    if (!auth.success) return auth.response
+
     const { id } = await params
     const result = await getNomineePoolDetailUseCase.execute({ id })
 

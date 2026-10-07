@@ -19,7 +19,7 @@ import { employmentPublicationSweepJob } from '../handlers/employmentPublication
 import { workflowRepairHandler } from '../handlers/workflowRepair.job'
 
 // Job Registry — add new handlers here, never use magic strings at call sites
-const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
+export const jobHandlers: Record<string, (payload: any) => Promise<any>> = {
   auditLog:                auditLogHandler,
   expireCaptchas:          expireCaptchasHandler,
   processNotificationEvent: processNotificationEvent,

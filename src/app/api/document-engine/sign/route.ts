@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       entityType,
     } = body
     const targetPerm = sig_permission || providedRole
-    
+
     if (!instanceId || !targetPerm || !signatureText) {
       return badRequest('instanceId, sig_permission (or role), and signatureText are required')
     }
@@ -163,6 +163,18 @@ export async function POST(req: NextRequest) {
     // Queue background generation job via JobDispatcherService
     try {
       await Container.jobDispatcher.dispatch('generateDocument', { instanceId })
+
+      // AUTO-COMPLETE WORKFLOW TASK (Task-Driven Engine)
+      // NOTE: entityType is optional — looks up the process_instance via entity_id only.
+      if (instance.application_id) {
+        await Container.workflowTaskService.completeSignatureTaskForEntity({
+          entityId: instance.application_id,
+          templateCode: instance.template_code,
+          userId: Number(auth.user.id),
+          userName,
+        });
+      }
+
     } catch (dispatchErr: any) {
       console.error(`[POST /api/document-engine/sign] Dispatch failed for ${instanceId}:`, dispatchErr)
       await Container.documentInstanceRepository.update(instanceId, { status: 'DRAFT' } as any)
