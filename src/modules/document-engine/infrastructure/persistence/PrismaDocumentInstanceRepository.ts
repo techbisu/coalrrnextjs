@@ -13,23 +13,29 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
   }
 
   async findDraft(templateCode: string, applicationId: string, contextId?: string): Promise<document_instance | null> {
+    const trimmed = contextId?.trim() || null
     return db.document_instance.findFirst({
       where: {
         template_code: templateCode,
         application_id: applicationId,
         status: { in: ['DRAFT', 'QUEUED'] },
-        context_id: contextId || null
+        ...(trimmed
+          ? { context_id: trimmed }
+          : { OR: [{ context_id: null }, { context_id: '' }] })
       },
       orderBy: { updt_ts: 'desc' }
     })
   }
 
   async findLatestByTemplateAndApplication(templateCode: string, applicationId: string, contextId?: string): Promise<DocumentInstanceWithTemplate | null> {
+    const trimmed = contextId?.trim() || null
     return db.document_instance.findFirst({
       where: {
         template_code: templateCode,
         application_id: applicationId,
-        context_id: contextId || null
+        ...(trimmed
+          ? { context_id: trimmed }
+          : { OR: [{ context_id: null }, { context_id: '' }] })
       },
       include: { document_template: true },
       orderBy: { entry_ts: 'desc' }
@@ -74,9 +80,23 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     const createData = { ...data } as any;
     if (!createData.document_instance_id) createData.document_instance_id = createData.id || randomUUID();
     delete createData.id;
-    return db.document_instance.create({
-      data: createData
-    })
+    try {
+      return await db.document_instance.create({
+        data: createData
+      });
+    } catch (err: any) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        const existing = await this.findLatestByTemplateAndApplication(
+          createData.template_code,
+          createData.application_id,
+          createData.context_id || undefined
+        );
+        if (existing) {
+          return existing;
+        }
+      }
+      throw err;
+    }
   }
 
   async update(id: string, data: Partial<document_instance>): Promise<document_instance> {

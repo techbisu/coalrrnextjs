@@ -23,25 +23,28 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
     try {
       const { templateCode, applicationId, extraData = {}, userId = 'system', contextId } = request
       
-      // 1. Check for existing draft and refresh its resolver fields
-      const existingDraft = await this.instanceRepository.findDraft(templateCode, applicationId, contextId)
-      if (existingDraft) {
-        const resolver = this.resolverRegistry.getResolver(templateCode)
-        const resolvedData = await resolver.resolve(applicationId, { form_data: existingDraft.form_data || extraData })
-        
-        await this.instanceRepository.update(existingDraft.document_instance_id, {
-          resolver_fields_json: resolvedData.fields as any,
-          resolver_tables_json: resolvedData.tables as any,
-          form_data: { ...(existingDraft.form_data as any), ...extraData }
-        })
+      // 1. Check for existing instance and refresh its resolver fields if draft
+      const existingInstance = await this.instanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId)
+      if (existingInstance) {
+        if (['DRAFT', 'QUEUED'].includes(existingInstance.status)) {
+          const resolver = this.resolverRegistry.getResolver(templateCode)
+          const resolvedData = await resolver.resolve(applicationId, { form_data: existingInstance.form_data || extraData })
+          
+          await this.instanceRepository.update(existingInstance.document_instance_id, {
+            resolver_fields_json: resolvedData.fields as any,
+            resolver_tables_json: resolvedData.tables as any,
+            form_data: { ...(existingInstance.form_data as any), ...extraData }
+          })
 
-        // Dispatch background docx generation via JobDispatcherService
-        const { jobDispatcher } = await import('@/infrastructure/di/Container')
-        await this.instanceRepository.update(existingDraft.document_instance_id, { status: 'QUEUED' })
-        await jobDispatcher.dispatch('generateDocument', { instanceId: existingDraft.document_instance_id })
-        
-        const refreshedDraft = await this.instanceRepository.findById(existingDraft.document_instance_id)
-        return Ok(refreshedDraft || existingDraft)
+          // Dispatch background docx generation via JobDispatcherService
+          const { jobDispatcher } = await import('@/infrastructure/di/Container')
+          await this.instanceRepository.update(existingInstance.document_instance_id, { status: 'QUEUED' })
+          await jobDispatcher.dispatch('generateDocument', { instanceId: existingInstance.document_instance_id })
+          
+          const refreshedDraft = await this.instanceRepository.findById(existingInstance.document_instance_id)
+          return Ok(refreshedDraft || existingInstance)
+        }
+        return Ok(existingInstance)
       }
 
       // 2. Validate template

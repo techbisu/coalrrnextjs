@@ -24,7 +24,7 @@ async function handleWorkspaceRequest(
 
   // 2. Fetch or initialize document instance via repository
   const effectiveAppId = applicationId || scheduleId || 'default-draft-app';
-  let instance = await Container.documentInstanceRepository.findDraft(
+  let instance: any = await Container.documentInstanceRepository.findLatestByTemplateAndApplication(
     template.template_code,
     effectiveAppId,
     contextId || undefined
