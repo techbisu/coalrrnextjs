@@ -21,7 +21,7 @@ If a landowner challenges the acquisition in a tribunal, the organization must b
 Historically, systems achieve non-repudiation by performing a "Full Snapshot":
 1. When Section 7 is recorded, the application queries all 5,000 plots for the proposal.
 2. It serializes them into a massive JSON object.
-3. It saves that JSON blob into a `proposal_snapshot` table.
+3. It saves that JSON blob into a `proposal_snapshot` table (located in the `acquisition` schema, `acquisition.proposal_snapshot`).
 
 **The Flaw:** If you record Section 4, Section 7, Section 9, and Section 11 for the same proposal, you are storing the exact same 5,000 plots four different times. This leads to exponential database bloat and severe API performance degradation (timeouts).
 

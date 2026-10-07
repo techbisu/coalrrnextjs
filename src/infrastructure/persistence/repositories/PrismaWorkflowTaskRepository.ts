@@ -344,4 +344,17 @@ export class PrismaWorkflowTaskRepository implements IWorkflowTaskRepository {
         : null,
     }
   }
+
+  async getDistinctRolesForPhase(processInstanceId: string, phaseCode: string): Promise<string[]> {
+    const rows = await db.workflow_task.findMany({
+      where: {
+        process_instance_id: processInstanceId,
+        phase_code: phaseCode,
+        assigned_role: { not: null },
+      },
+      select: { assigned_role: true },
+      distinct: ['assigned_role'],
+    })
+    return rows.map(r => r.assigned_role as string).filter(Boolean)
+  }
 }

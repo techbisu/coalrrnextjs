@@ -43,6 +43,7 @@ import { StateBadge, CollapsibleSectionCard } from '@/shared/components/coalrr'
 import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
+import { PafCardModal } from '@/modules/paf/components/card'
 import { timeAgo } from '@/lib/utils/formatters'
 
 export interface PafFamilyDetailViewProps {
@@ -57,6 +58,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
 
   // State for Justification Modal
   const [justificationModalOpen, setJustificationModalOpen] = useState(false)
+  const [cardModalOpen, setCardModalOpen] = useState(false)
   const [selectedAsset, setSelectedAsset] = useState<any | null>(null)
   const [justificationText, setJustificationText] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)

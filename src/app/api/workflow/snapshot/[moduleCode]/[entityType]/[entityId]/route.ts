@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { db } from '@/lib/db';
 import { workflowSnapshotQueryService } from '@/core/workflow/services/WorkflowSnapshotQueryService';
 
 export async function GET(

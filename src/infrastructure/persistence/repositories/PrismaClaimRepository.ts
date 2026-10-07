@@ -487,6 +487,21 @@ export class PrismaClaimRepository implements IClaimRepository {
     await syncFileAttachments(id, data);
     return updatedClaim;
   }
+
+  async findByIdsOrCodes(ids: string[]): Promise<any[]> {
+    if (!ids || ids.length === 0) return [];
+    return db.form_i_claim.findMany({
+      where: {
+        OR: [
+          { id: { in: ids } },
+          { claim_code: { in: ids } },
+        ],
+      },
+      include: {
+        form_i_claim_plot: true,
+      },
+    });
+  }
 }
 
 async function syncFileAttachments(claimId: string, data: any) {

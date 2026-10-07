@@ -34,6 +34,7 @@ class MockProjectRepository implements IProjectRepository {
   updateProjectLocations = vi.fn()
   syncProjectDocuments = vi.fn()
   approveFormXXII = vi.fn()
+  updateBoundary = vi.fn()
 }
 
 describe('CreateProjectUseCase', () => {

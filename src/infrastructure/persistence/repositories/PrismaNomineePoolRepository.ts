@@ -1,11 +1,15 @@
 import { db } from '@/lib/db'
 import { Decimal } from 'decimal.js'
-import { randomUUID } from 'crypto'
+import { randomUUID, createHash } from 'crypto'
+import { nowEpoch } from '@/shared/utils/epoch'
+import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { 
   INomineePoolRepository, 
   PoolDashboardDto, 
   CreatePoolInput, 
-  AddContributionInput 
+  AddContributionInput,
+  NominateEmploymentInput,
+  FormDNominationInput
 } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 
@@ -238,6 +242,496 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       revokedCount++
     }
     return revokedCount
+  }
+
+  async nominateClaim(data: NominateEmploymentInput): Promise<any> {
+    const { nomineeHash, nomineeName, relationship, claimId, shareAcres, shareRegId, projCd, actorId } = data
+
+    return db.$transaction(async (tx) => {
+      const claim = await tx.form_i_claim.findUnique({ where: { id: claimId } })
+      if (!claim) {
+        throw new Error('Claim not found')
+      }
+
+      const shareAcresDec = new Decimal(shareAcres.toString())
+      if (shareAcresDec.lte(0)) {
+        throw new Error('Share acres must be greater than 0')
+      }
+      if (shareAcresDec.gt(new Decimal(claim.own_share_acres as any))) {
+        throw new Error('Cannot contribute more than own share')
+      }
+
+      let pool = await tx.employment_nominee_pool.findFirst({
+        where: { nominee_pan_hash: nomineeHash },
+      })
+
+      const now = nowEpoch()
+
+      if (!pool) {
+        let targetProjCd = projCd
+        if (!targetProjCd && claim.plot_id) {
+          const schedule = await tx.plot_schedule.findFirst({
+            where: { plot_no: claim.plot_id },
+            include: { acq_proposal: true },
+          }).catch(() => null)
+          if (schedule?.acq_proposal?.proj_cd) {
+            targetProjCd = schedule.acq_proposal.proj_cd
+          }
+        }
+        if (!targetProjCd) {
+          const anyProj = await tx.project.findFirst().catch(() => null)
+          targetProjCd = anyProj?.projCd || 'PROJ_001'
+        }
+
+        pool = await tx.employment_nominee_pool.create({
+          data: {
+            pool_id: randomUUID(),
+            proj_cd: targetProjCd || 'PROJ_001',
+            nominee_pan_hash: nomineeHash,
+            nominee_name: nomineeName,
+            relationship_with_landloser: relationship || null,
+            pooled_acreage: 0,
+            status: employmentConfig.poolStatuses.FORMING,
+            apply_button_unlocked: false,
+            threshold_met: false,
+            entry_by: actorId || 'system',
+            entry_ts: now,
+            updt_ts: now,
+          },
+        })
+      }
+
+      const existingContrib = await tx.employment_nominee_pool_contribution.findFirst({
+        where: {
+          pool_id: pool.pool_id,
+          form_i_claim_id: claim.id,
+        },
+      })
+
+      if (existingContrib) {
+        throw new Error('This claim has already contributed to this nominee pool')
+      }
+
+      let resolvedShareRegId = shareRegId
+      if (!resolvedShareRegId) {
+        const sr = await tx.share_register.findFirst({
+          where: { claim_id: claim.id },
+        }).catch(() => null)
+        if (sr) {
+          resolvedShareRegId = sr.share_reg_id
+        } else {
+          const anySr = await tx.share_register.findFirst().catch(() => null)
+          if (anySr) {
+            resolvedShareRegId = anySr.share_reg_id
+          } else {
+            const newSrId = randomUUID()
+            await tx.share_register.create({
+              data: {
+                share_reg_id: newSrId,
+                proposal_id: randomUUID(),
+                schedule_id: BigInt(1),
+                acq_mode_id: BigInt(1),
+                plot_id: BigInt(1),
+                claim_id: claim.id,
+                entry_by: actorId || 'system',
+                entry_ts: now,
+              },
+            }).catch(() => null)
+            resolvedShareRegId = newSrId
+          }
+        }
+      }
+
+      await tx.employment_nominee_pool_contribution.create({
+        data: {
+          id: randomUUID(),
+          pool_id: pool.pool_id,
+          share_reg_id: resolvedShareRegId,
+          form_i_claim_id: claim.id,
+          plot_id: claim.plot_id || null,
+          share_acres: shareAcresDec.toString(),
+          status: employmentConfig.contributionStatuses.ACTIVE,
+          nomination_source: employmentConfig.nominationSources.PORTAL,
+          entry_by: actorId || 'system',
+          entry_ts: now,
+          updt_ts: now,
+        },
+      })
+
+      const newPooledAcreage = new Decimal(pool.pooled_acreage.toString()).plus(shareAcresDec)
+      const isThresholdMet = newPooledAcreage.gte(employmentConfig.minPoolAcreage)
+      pool = await tx.employment_nominee_pool.update({
+        where: { pool_id: pool.pool_id },
+        data: {
+          pooled_acreage: newPooledAcreage.toString(),
+          apply_button_unlocked: isThresholdMet,
+          threshold_met: isThresholdMet,
+          status: isThresholdMet
+            ? employmentConfig.poolStatuses.THRESHOLD_MET
+            : employmentConfig.poolStatuses.FORMING,
+          updt_ts: now,
+        },
+      })
+
+      await tx.form_i_claim.update({
+        where: { id: claim.id },
+        data: { state: 'Nominated' },
+      })
+
+      return {
+        ...pool,
+        id: pool.pool_id,
+        entry_ts: pool.entry_ts ? Number(pool.entry_ts) : null,
+        updt_ts: pool.updt_ts ? Number(pool.updt_ts) : null,
+        threshold_met_ts: pool.threshold_met_ts ? Number(pool.threshold_met_ts) : null,
+        consumed_ts: pool.consumed_ts ? Number(pool.consumed_ts) : null,
+      }
+    })
+  }
+
+  async saveNominationFormD(data: FormDNominationInput): Promise<any> {
+    const {
+      claimId,
+      nomineeName,
+      relationshipWithLandloser,
+      nomineeAadhaarEpic,
+      nomineePanNo,
+      panNo,
+      nominatedShareAcres,
+      plotAllocations = [],
+      selectedPlotIds = [],
+      plotId,
+      actorId = 'system',
+    } = data
+
+    const claim = await db.form_i_claim.findUnique({
+      where: { id: claimId },
+      include: { form_i_claim_plot: true },
+    })
+
+    if (!claim) {
+      throw new Error('Form-I Claim not found')
+    }
+
+    let plotIds: string[] = []
+    if (plotAllocations.length > 0) {
+      plotIds = plotAllocations.map((a: any) => a.plot_id).filter(Boolean)
+    } else if (selectedPlotIds.length > 0) {
+      plotIds = selectedPlotIds
+    } else if (plotId) {
+      plotIds = [plotId]
+    }
+
+    const dbPlots = plotIds.length > 0
+      ? await db.form_i_claim_plot.findMany({
+          where: { id: { in: plotIds } },
+          include: { form_i_claim: true },
+        })
+      : []
+
+    const validPlots = dbPlots.length > 0 ? dbPlots : (claim.form_i_claim_plot || [])
+
+    const allocationsMap = new Map<string, any>()
+    plotAllocations.forEach((a: any) => {
+      if (a.plot_id) allocationsMap.set(a.plot_id, a)
+    })
+
+    let computedTotalShareAcres = 0
+    const claimShareMap = new Map<string, number>()
+
+    for (const p of validPlots) {
+      const alloc = allocationsMap.get(p.id)
+      const allocShare = alloc?.allocated_share_acres !== undefined && !isNaN(Number(alloc.allocated_share_acres))
+        ? Number(alloc.allocated_share_acres)
+        : Number(p.own_share_acres || 0)
+
+      const cId = p.form_i_claim_id || claim.id
+      computedTotalShareAcres += allocShare
+      claimShareMap.set(cId, (claimShareMap.get(cId) || 0) + allocShare)
+    }
+
+    if (computedTotalShareAcres === 0) {
+      computedTotalShareAcres = Number(nominatedShareAcres || 1.0)
+    }
+
+    const nomineeHash = createHash('sha256')
+      .update(nomineeAadhaarEpic.trim().toUpperCase())
+      .digest('hex')
+
+    const now = nowEpoch()
+    const panLast4 = (nomineePanNo || panNo || '').trim().slice(-4) || null
+
+    let pool = await db.employment_nominee_pool.findFirst({
+      where: { nominee_pan_hash: nomineeHash },
+    })
+
+    const isThresholdMet = computedTotalShareAcres >= 2.0
+
+    if (!pool) {
+      pool = await db.employment_nominee_pool.create({
+        data: {
+          pool_id: randomUUID(),
+          nominee_pan_hash: nomineeHash,
+          proj_cd: '00',
+          nominee_name: nomineeName,
+          relationship_with_landloser: relationshipWithLandloser || 'Son',
+          nominee_pan_last4: panLast4,
+          pooled_acreage: computedTotalShareAcres,
+          apply_button_unlocked: isThresholdMet,
+          threshold_met: isThresholdMet,
+          status: isThresholdMet ? employmentConfig.poolStatuses.THRESHOLD_MET : employmentConfig.poolStatuses.FORMING,
+          entry_by: actorId,
+          entry_ts: now,
+          updt_ts: now,
+        },
+      })
+    } else {
+      pool = await db.employment_nominee_pool.update({
+        where: { pool_id: pool.pool_id },
+        data: {
+          nominee_name: nomineeName,
+          relationship_with_landloser: relationshipWithLandloser || 'Son',
+          nominee_pan_last4: panLast4,
+          pooled_acreage: computedTotalShareAcres,
+          apply_button_unlocked: isThresholdMet,
+          threshold_met: isThresholdMet,
+          status: isThresholdMet ? employmentConfig.poolStatuses.THRESHOLD_MET : employmentConfig.poolStatuses.FORMING,
+          updt_ts: now,
+        },
+      })
+    }
+
+    for (const [cId, share] of claimShareMap.entries()) {
+      const existingContrib = await db.employment_nominee_pool_contribution.findFirst({
+        where: { pool_id: pool.pool_id, form_i_claim_id: cId },
+      })
+      if (existingContrib) {
+        await db.employment_nominee_pool_contribution.update({
+          where: { id: existingContrib.id },
+          data: { share_acres: share, updt_ts: now },
+        })
+      } else {
+        await db.employment_nominee_pool_contribution.create({
+          data: {
+            share_reg_id: cId,
+            pool_id: pool.pool_id,
+            form_i_claim_id: cId,
+            share_acres: share,
+            entry_by: actorId,
+            updt_ts: now,
+          },
+        })
+      }
+    }
+
+    return pool
+  }
+
+  async updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void> {
+    await db.file_attachment.upsert({
+      where: {
+        file_id_entity_type_entity_id: {
+          file_id: signedFormADocId,
+          entity_type: 'NOMINEE_POOL',
+          entity_id: poolId,
+        },
+      },
+      create: {
+        file_attachment_id: randomUUID(),
+        file_id: signedFormADocId,
+        entity_type: 'NOMINEE_POOL',
+        entity_id: poolId,
+        module: 'EMPLOYMENT',
+        attached_by: actorId ?? 'system',
+        updt_ts: new Date(),
+      },
+      update: {
+        updt_ts: new Date(),
+      },
+    })
+  }
+
+  async getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any> {
+    let allClaims = await db.form_i_claim.findMany({
+      include: {
+        form_i_claim_plot: true,
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+
+    if (userFilter?.isCitizen) {
+      const userEmail = (userFilter.userEmail || '').toLowerCase().trim()
+      const userId = (userFilter.userId || '').toLowerCase().trim()
+      const userAadhaarHash = (userFilter.userAadhaarHash || '').toLowerCase().trim()
+
+      allClaims = allClaims.filter((c: any) => {
+        const entryBy = (c.entry_by || '').toLowerCase().trim()
+        const citizenIdHash = (c.citizen_id_hash || '').toLowerCase().trim()
+
+        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
+        const matchesAadhaar = userAadhaarHash && citizenIdHash && (userAadhaarHash === citizenIdHash || citizenIdHash.includes(userAadhaarHash))
+
+        return matchesEntryBy || matchesAadhaar
+      })
+    }
+
+    const form3Instances = await db.document_instance.findMany({
+      where: { template_code: 'FORM_III' },
+      select: { application_id: true },
+    })
+    const form3ClaimIdsSet = new Set<string>()
+    for (const inst of form3Instances) {
+      if (inst.application_id) {
+        inst.application_id.split(',').map((s) => s.trim()).filter(Boolean).forEach((id) => form3ClaimIdsSet.add(id))
+      }
+    }
+
+    const contributions = await db.employment_nominee_pool_contribution.findMany({
+      include: {
+        nominee_pool: true,
+      },
+    })
+    const contributionMap = new Map(
+      contributions.map((c) => [c.form_i_claim_id, c])
+    )
+
+    const eligibleClaims = allClaims
+      .filter((c: any) => {
+        const isApproved = c.state === 'APPROVED' || c.ecl_approval_status === 'APPROVED' || c.is_approved === true
+        const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c?.claim_code)
+
+        const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []
+        const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
+
+        return isApproved && hasForm3 && unoptedPlots.length > 0
+      })
+      .map((c: any) => {
+        const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []
+        const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
+        
+        const unoptedShareAcres = unoptedPlots.reduce((sum: number, p: any) => sum + (Number(p.own_share_acres || (p as any).share_acres) || 0), 0)
+        const plotNumbersStr = unoptedPlots.map((p: any) => (p as any).display_plot_no || p.plot_no || (p as any).plot_number).filter(Boolean).join(', ')
+
+        const contrib = contributionMap.get(c.id)
+        return {
+          ...c,
+          own_share_acres: unoptedShareAcres > 0 ? unoptedShareAcres : c.own_share_acres,
+          plot_number: plotNumbersStr || c.plot_number,
+          plots: unoptedPlots,
+          form_i_claim_plot: unoptedPlots,
+          nominee_info: contrib
+            ? {
+                id: contrib.id,
+                pool_id: contrib.pool_id,
+                nominee_name: contrib.nominee_pool.nominee_name,
+                pooled_acreage: Number(contrib.nominee_pool.pooled_acreage ?? 0),
+                apply_button_unlocked: contrib.nominee_pool.apply_button_unlocked,
+                share_acres: Number(contrib.share_acres ?? 0),
+                status: 'NOMINATED',
+              }
+            : null,
+        }
+      })
+
+    const eligiblePlots: any[] = []
+    for (const c of eligibleClaims) {
+      const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []
+      const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
+
+      for (const p of unoptedPlots) {
+        eligiblePlots.push({
+          plot_id: p.id,
+          claim_id: c.id,
+          claim_code: c?.claim_code,
+          claimant_name: c.claimant_name,
+          plot_number: (p as any).display_plot_no || p.plot_no || (p as any).plot_number || c.plot_number,
+          mouza: (p as any).mouza || c.mouza || 'N/A',
+          khatian_no: (p as any).khatian_no || c.khatian_no || 'N/A',
+          own_share_acres: Number(p.own_share_acres || (p as any).share_acres || 0) || Number(c.own_share_acres || 0),
+          can_handover_possession: c.can_handover_possession !== false,
+          opted_monetary_in_lieu_of_employment: false,
+          form3_generated: true,
+          nominee_info: c.nominee_info,
+        })
+      }
+    }
+
+    const submittedPools = await db.employment_nominee_pool.findMany({
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+        application: true,
+      },
+      orderBy: { updt_ts: 'desc' },
+    })
+
+    const poolIds = submittedPools.map((p) => p.pool_id)
+    const signedAttachments = poolIds.length > 0
+      ? await db.file_attachment.findMany({
+          where: {
+            entity_type: 'NOMINEE_POOL',
+            entity_id: { in: poolIds },
+          },
+        })
+      : []
+    const signedDocMap = new Map(signedAttachments.map((a) => [a.entity_id, a.file_id]))
+
+    const ndAllContribs = submittedPools.flatMap((p) => p.nominee_pool_contribution ?? [])
+    const ndClaimIds = [...new Set(ndAllContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
+    const ndClaimRows = ndClaimIds.length
+      ? await db.form_i_claim.findMany({
+          where: { id: { in: ndClaimIds } },
+          select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+        })
+      : []
+    const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
+
+    const owners = await db.land_owner.findMany()
+    const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
+
+    const submittedNominations = submittedPools.map((pool) => {
+      const poolContribs = (pool.nominee_pool_contribution ?? []).map((c: any) => ({
+        ...c,
+        form_i_claim: ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+      }))
+      const claims = poolContribs.map((c) => c.form_i_claim).filter(Boolean)
+      const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
+
+      const claimantNames = Array.from(new Set(claims.map((c: any) => {
+        const o: any = ownerMap.get(c.citizen_id_hash)
+        return o?.full_name || c.claimant_name
+      }).filter(Boolean))).join(', ') || 'N/A'
+      const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
+      const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
+
+      return {
+        id: pool.pool_id,
+        nominee_name: pool.nominee_name,
+        relationship_with_landloser: pool.relationship_with_landloser || 'Son',
+        signed_form_a_doc_id: signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null,
+        pooled_acreage: Number(pool.pooled_acreage ?? 0),
+        apply_button_unlocked: pool.apply_button_unlocked,
+        claimant_name: claimantNames,
+        claim_code: claimCodes,
+        plot_numbers: plotNumbers,
+        entry_ts: pool.entry_ts,
+        updt_ts: pool.updt_ts,
+        has_application: Array.isArray(pool.application) && pool.application.length > 0,
+        plots_count: allPlots.length,
+      }
+    })
+
+    return {
+      claims: eligibleClaims,
+      plots: eligiblePlots,
+      submitted_nominations: submittedNominations,
+      total_eligible_count: eligiblePlots.length,
+      nominated_count: eligiblePlots.filter((p: any) => p.nominee_info).length,
+      pending_nomination_count: eligiblePlots.filter((p: any) => !p.nominee_info).length,
+    }
   }
 }
 

@@ -25,6 +25,12 @@ vi.mock('@/lib/db', () => ({
     },
     process_step_group: {
       findMany: vi.fn(),
+      // FSM state resolution (resolveCurrentFsmStateForInstance) — null →
+      // callers fall back to currentPhase.
+      findFirst: vi.fn(async () => null),
+    },
+    workflow_states: {
+      findFirst: vi.fn(async () => null),
     },
     user: {
       findMany: vi.fn(),
@@ -44,6 +50,15 @@ vi.mock('@/core/config/cache/ConfigCacheService', () => ({
 describe('Workflow Snapshot Route & Service Robustness', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: any acq_proposal lookup resolves a proposal carrying the
+    // workflow_code seed invariant (BR-21/M34); tests override as needed.
+    vi.mocked(db.acq_proposal.findUnique).mockImplementation(
+      ((async ({ where }: any) => ({
+        proposal_id: where?.proposal_id ?? 'unknown',
+        workflow_code: 'LAND_SCHEDULE_DP',
+        overall_status: 'IN_PROGRESS',
+      })) as any)
+    );
   });
 
   describe('1. API Route Parameter & Error Handling', () => {

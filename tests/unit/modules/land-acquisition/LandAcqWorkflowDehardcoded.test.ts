@@ -28,6 +28,16 @@ vi.mock('@/lib/db', () => ({
     acqu_mode: {
       findUnique: vi.fn(),
     },
+    // initProposalWorkflow persists the BR-21 workflow_code invariant and
+    // syncs current_stage_cd on the proposal row.
+    acq_proposal: {
+      findUnique: vi.fn(),
+      update: vi.fn(async ({ where, data }: any) => ({ proposal_id: where?.proposal_id, ...data })),
+    },
+    process_step_group: {
+      findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
+    },
   },
 }))
 
@@ -59,6 +69,8 @@ const mockedDb = db as unknown as {
   process_step_definition: { findMany: ReturnType<typeof vi.fn> }
   workflow_task: { findFirst: ReturnType<typeof vi.fn> }
   acqu_mode: { findUnique: ReturnType<typeof vi.fn> }
+  acq_proposal: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }
+  process_step_group: { findFirst: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }
 }
 
 describe('onChecklistSatisfied — DB-driven checklist code resolution', () => {

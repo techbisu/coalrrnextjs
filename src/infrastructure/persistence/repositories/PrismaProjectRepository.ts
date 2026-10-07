@@ -5,6 +5,7 @@ import { Project, IProjectRepository, IProjectQueryOptions } from '@/domain'
 import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
 import Decimal from 'decimal.js'
 import { PROJECT_CONFIG } from '@/core/config/project.config'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export class PrismaProjectRepository implements IProjectRepository {
   async findByName(name: string): Promise<Project | null> {
@@ -663,8 +664,8 @@ export class PrismaProjectRepository implements IProjectRepository {
              COUNT(DISTINCT cp."id")               AS "payroll_count",
              COALESCE(SUM(cpl."total_award")
                FILTER (WHERE cp."state" = 'AwardPublished'), 0) AS "total_disbursed"
-      FROM "public"."compensation_payroll" cp
-      LEFT JOIN "public"."compensation_payroll_line" cpl
+      FROM "payroll"."compensation_payroll" cp
+      LEFT JOIN "payroll"."compensation_payroll_line" cpl
              ON cpl."payroll_id" = cp."id"
       WHERE cp."project_id" IN (${Prisma.join(projCds)})
       GROUP BY cp."project_id"
@@ -935,5 +936,15 @@ export class PrismaProjectRepository implements IProjectRepository {
     }
 
     return { rows, total }
+  }
+
+  async updateBoundary(id: string, boundary: any): Promise<void> {
+    await db.project.update({
+      where: { projCd: id },
+      data: {
+        boundary,
+        updtTs: nowEpoch(),
+      },
+    })
   }
 }

@@ -184,9 +184,13 @@ export class SealDossierUseCase {
   }
 
   /** Documents (vault rows) with their BYTES read from storage. */
-  private async collectDocuments(entityId: string): Promise<SealedArtifact[]> {
+  private async collectDocuments(entityId: string, entityType?: string): Promise<SealedArtifact[]> {
+    const isLand = !entityType || entityType === 'PROPOSAL' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
     const rows = await db.document.findMany({
-      where: { vaultable_type: 'PROPOSAL', vaultable_id: entityId },
+      where: {
+        vaultable_id: entityId,
+        vaultable_type: isLand ? 'PROPOSAL' : (entityType as string),
+      },
     })
     const out: SealedArtifact[] = []
     for (const r of rows) {
@@ -213,9 +217,13 @@ export class SealDossierUseCase {
   }
 
   /** File attachments not already covered by a document row. */
-  private async collectAttachments(entityId: string, coveredFileIds: Set<string>): Promise<SealedArtifact[]> {
+  private async collectAttachments(entityId: string, coveredFileIds: Set<string>, entityType?: string): Promise<SealedArtifact[]> {
+    const isLand = !entityType || entityType === 'PROPOSAL' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
     const rows = await db.file_attachment.findMany({
-      where: { entity_type: 'PROPOSAL', entity_id: entityId },
+      where: {
+        entity_id: entityId,
+        entity_type: isLand ? 'PROPOSAL' : (entityType as string),
+      },
     })
     const out: SealedArtifact[] = []
     for (const r of rows) {
@@ -247,13 +255,25 @@ export class SealDossierUseCase {
   /** The full whitelist artifact set for an entity, byte-hashed. */
   async collectArtifacts(entityType: string, entityId: string): Promise<SealedArtifact[]> {
     const submissions = await this.collectChecklistSubmissions(entityType, entityId)
-    const documents = await this.collectDocuments(entityId)
+    const documents = await this.collectDocuments(entityId, entityType)
+
+    // Exclude prior generated seal zip file attachments so they do not leak into input artifacts
+    const instance = await findActiveInstance(entityType, entityId)
+    const sealEvents = instance ? await db.timeline_event.findMany({
+      where: { process_instance_id: instance.id, event_type: SEAL_EVENT },
+    }) : []
+    const excludedFileIds = new Set<string>()
+    for (const ev of sealEvents) {
+      const zId = (ev.metadata_json as any)?.zip_file_id
+      if (zId) excludedFileIds.add(zId)
+    }
+
     // Attachments are a separate entity-linking channel (file_attachment);
     // document rows and attachment rows may reference the same underlying
     // bytes, so dedupe attachments whose file_id is already covered by a
     // linked document upload path (LinkFileUseCase stores file_id on the
     // attachment row and its id is NOT a document id).
-    const attachments = await this.collectAttachments(entityId, new Set())
+    const attachments = await this.collectAttachments(entityId, excludedFileIds, entityType)
     return [...submissions, ...documents, ...attachments]
   }
 
@@ -601,6 +621,107 @@ export class SealDossierUseCase {
     return Fail(
       `DOSSIER_SEALED: ${params.mutation} changes to ${params.checkableId} are frozen under seal ${seal.manifestSha256.slice(0, 12)}… (entered ${seal.triggerState}). The dossier was already certified for the apex sanction — use the return/rejection cycle to reopen it.`
     )
+  }
+
+  /**
+   * Retrieves the sealed dossier ZIP if an intact seal exists, or dynamically
+   * compiles an on-the-fly working dossier ZIP of all current artifacts
+   * (checklist submissions, generated & uploaded documents, attachments).
+   *
+   * Available at ANY verification or review stage once the proposal moves past Drafting.
+   */
+  async getOrCompileDossierZip(params: {
+    entityType: string
+    entityId: string
+  }): Promise<Result<{ buffer: Buffer; fileName: string; isSealed: boolean; artifactCount: number }>> {
+    try {
+      const instance = await findActiveInstance(params.entityType, params.entityId)
+      if (instance) {
+        const lastSeal = await findLastEvent(instance.id, SEAL_EVENT)
+        if (lastSeal) {
+          const lastVoid = await findLastEvent(instance.id, VOIDED_EVENT)
+          const sealAt = new Date(lastSeal.created_at ?? 0).getTime()
+          const voidAt = lastVoid ? new Date(lastVoid.created_at ?? 0).getTime() : -1
+          if (voidAt < sealAt) {
+            const sealRecord = parseSealRecord(lastSeal)
+            if (sealRecord.zipFileId) {
+              const fileVer = await db.file_version.findFirst({
+                where: { file_id: sealRecord.zipFileId },
+                orderBy: { version_number: 'desc' },
+              })
+              if (fileVer?.storage_path) {
+                try {
+                  const bytes = await localStorageProvider.download(fileVer.storage_path)
+                  return Ok({
+                    buffer: bytes,
+                    fileName: `dossier-seal-${params.entityId}.zip`,
+                    isSealed: true,
+                    artifactCount: sealRecord.manifest?.artifact_count ?? 0,
+                  })
+                } catch {
+                  // Fall through to compile on the fly if stored zip is inaccessible
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // No intact stored seal — compile working dossier on the fly
+      const artifacts = await this.collectArtifacts(params.entityType, params.entityId)
+      if (artifacts.length === 0) {
+        return Fail(`Zero dossier artifacts found for ${params.entityId} — cannot compile dossier docket`)
+      }
+
+      const proposal = await db.acq_proposal.findUnique({
+        where: { proposal_id: params.entityId },
+        select: { workflow_code: true, proposal_no: true },
+      })
+
+      const manifest = {
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        workflow_code: proposal?.workflow_code ?? null,
+        status: 'WORKING_DOSSIER',
+        compiled_at: new Date().toISOString(),
+        artifact_count: artifacts.length,
+        artifacts,
+      }
+      const manifestSha256 = sha256(canonicalJson(manifest))
+
+      const zip = new PizZip()
+      zip.file('manifest.json', canonicalJson({ ...manifest, manifest_sha256: manifestSha256 }))
+
+      for (const a of artifacts) {
+        if (a.kind === 'checklist_submission') {
+          const row = await db.checklist_submission.findFirst({
+            where: { checklist_submission_id: a.id },
+          })
+          if (row) {
+            zip.file(zipPath('checklist_submissions', a.name, a.id), canonicalJson(row))
+          }
+        } else if (a.storage_path) {
+          try {
+            const bytes = await localStorageProvider.download(a.storage_path)
+            zip.file(zipPath(a.kind === 'document' ? 'documents' : 'attachments', a.name, a.id), bytes)
+          } catch {
+            // Missing bytes are skipped
+          }
+        }
+      }
+
+      const zipBuffer: Buffer = zip.generate({ type: 'nodebuffer' })
+      const prefix = proposal?.proposal_no ? proposal.proposal_no.replace(/[^A-Za-z0-9_-]/g, '_') : params.entityId
+      return Ok({
+        buffer: zipBuffer,
+        fileName: `dossier-working-${prefix}.zip`,
+        isSealed: false,
+        artifactCount: artifacts.length,
+      })
+    } catch (e: any) {
+      console.error('[SealDossierUseCase] getOrCompileDossierZip error:', e)
+      return Fail(`Failed to compile dossier ZIP: ${e?.message ?? 'unknown error'}`)
+    }
   }
 }
 

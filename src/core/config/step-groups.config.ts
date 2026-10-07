@@ -136,6 +136,8 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
   [MODULE_CODES.POSSESSION]: {},
   [MODULE_CODES.RNR_PAYROLL]: {},
   [MODULE_CODES.DISBURSEMENT]: {},
+  [MODULE_CODES.DOCUMENT_ENGINE]: {},
+  [MODULE_CODES.FILE_MANAGEMENT]: {},
 }
 
 /**

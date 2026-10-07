@@ -131,43 +131,14 @@ export async function POST(req: NextRequest) {
       await Container.jobDispatcher.dispatch('generateDocument', { instanceId })
 
       // AUTO-COMPLETE WORKFLOW TASK (Task-Driven Engine)
-      // NOTE: entityType is optional — we look up the process_instance via entity_id only.
-      // This works even when the client (DocumentWorkspaceModal) doesn't pass entityType.
+      // NOTE: entityType is optional — looks up the process_instance via entity_id only.
       if (instance.application_id) {
-        const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine');
-        const { db } = await import('@/lib/db');
-        const taskWorkflowEngine = new TaskWorkflowEngine();
-
-        // Look up the active process_instance using only entity_id — no entity_type filter needed
-        const processInstance = await db.process_instance.findFirst({
-          where: { entity_id: instance.application_id, status: 'ACTIVE' }
+        await Container.workflowTaskService.completeSignatureTaskForEntity({
+          entityId: instance.application_id,
+          templateCode: instance.template_code,
+          userId: Number(auth.user.id),
+          userName,
         });
-
-        if (processInstance) {
-          // Find pending DOCUMENT_SIGNATURE task — push template_code filter to DB via JSON path
-          const matchingTask = await db.workflow_task.findFirst({
-            where: {
-              process_instance_id: processInstance.id,
-              status: 'PENDING',
-              task_type: { in: ['SIGNATURE', 'DOCUMENT_SIGNATURE'] },
-              metadata_json: { path: ['template_code'], equals: instance.template_code },
-              // Task must be assignable to this user (by user ID or by role)
-              OR: [
-                { assigned_user_id: Number(auth.user.id) },
-                { assigned_user_id: null, assigned_role: { not: null } }
-              ]
-            },
-            orderBy: { entry_ts: 'asc' }
-          });
-
-          if (matchingTask) {
-            await taskWorkflowEngine.completeTask({
-              taskId: matchingTask.workflow_task_id,
-              completedBy: Number(auth.user.id),
-              justification: `${instance.template_code || 'Document'} digitally signed by ${userName}`
-            });
-          }
-        }
       }
 
     } catch (dispatchErr: any) {

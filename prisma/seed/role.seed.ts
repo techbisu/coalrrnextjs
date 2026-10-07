@@ -152,6 +152,9 @@ export const HOTFIX_PERMS = [
   'user.view',
   'workflow.approve',
   'workflow.view',
+  // Workflow Inbox (task completion + inbox views)
+  'workflow.manage',
+  'workflow.view_all',
   'claim.approve',
   'compensation.view',
   'compensation.edit',

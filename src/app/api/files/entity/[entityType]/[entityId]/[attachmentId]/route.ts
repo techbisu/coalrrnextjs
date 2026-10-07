@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { db } from '@/lib/db'
+import { Container } from '@/infrastructure/di/Container'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 type Ctx = { params: Promise<{ entityType: string; entityId: string; attachmentId: string }> }
@@ -38,9 +38,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     const auth = await authorizeApi(unlinkPerm)
     if (!auth.success) return auth.response
 
-    const attachment = await db.file_attachment.findUnique({
-      where: { file_attachment_id: attachmentId },
-    })
+    const attachment = await Container.fileRepository.findAttachmentById(attachmentId)
 
     if (!attachment) {
       return NextResponse.json({ error: 'Attachment not found' }, { status: 404 })
@@ -50,9 +48,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
       return NextResponse.json({ error: 'Attachment does not belong to this entity' }, { status: 400 })
     }
 
-    await db.file_attachment.delete({
-      where: { file_attachment_id: attachmentId },
-    })
+    await Container.fileRepository.deleteAttachment(attachmentId)
 
     return NextResponse.json({ success: true, message: 'File unlinked successfully' })
   } catch (error: any) {

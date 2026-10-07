@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
-import { db } from '@/lib/db';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { Container, documentQueryService } from '@/infrastructure/di/Container';
 
 async function handleWorkspaceRequest(
   templateCode: string | null,
@@ -15,70 +15,51 @@ async function handleWorkspaceRequest(
     return NextResponse.json({ error: 'templateCode parameter is required' }, { status: 400 });
   }
 
-  // 1. Fetch document template
-  const template = await db.document_template.findFirst({
-    where: {
-      template_code: {
-        in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],
-      },
-    },
-  });
+  // 1. Fetch document template with fields via repository
+  const template = await Container.documentTemplateRepository.findByCode(templateCode);
 
   if (!template) {
     return NextResponse.json({ error: `Document template '${templateCode}' not found` }, { status: 404 });
   }
 
-  // 2. Fetch or initialize document instance
+  // 2. Fetch or initialize document instance via repository
   const effectiveAppId = applicationId || scheduleId || 'default-draft-app';
-  let instance = await db.document_instance.findFirst({
-    where: {
-      template_code: template.template_code,
-      application_id: effectiveAppId,
-      context_id: contextId || null
-    },
-  });
+  let instance = await Container.documentInstanceRepository.findDraft(
+    template.template_code,
+    effectiveAppId,
+    contextId || undefined
+  );
 
   if (!instance) {
     // Auto-create instance if not existing
-    instance = await db.document_instance.create({
-      data: {
-        document_instance_id: randomUUID(),
-        template_code: template.template_code,
-        application_id: effectiveAppId,
-        status: 'DRAFT',
-        form_data: {},
-        signature_data_json: [],
-        review_data_json: [],
-        final_fields_json: {},
-        context_id: contextId || null,
-        context_type: contextId ? 'proposal' : null,
-        entry_ts: new Date(),
-        updt_ts: new Date(),
-      },
+    instance = await Container.documentInstanceRepository.create({
+      document_instance_id: randomUUID(),
+      template_code: template.template_code,
+      application_id: effectiveAppId,
+      status: 'DRAFT',
+      form_data: {},
+      signature_data_json: [],
+      review_data_json: [],
+      final_fields_json: {},
+      context_id: contextId || null,
+      context_type: contextId ? 'proposal' : null,
+      entry_ts: new Date(),
+      updt_ts: new Date(),
     });
   }
 
-  // 3. Fetch template fields
-  const fields = await db.document_template_field.findMany({
-    where: { template_code: template.template_code, is_active: true },
-    orderBy: { display_order: 'asc' },
-  });
+  // 3. Process template fields
+  const fields = template.fields || [];
 
   let parsedFields = fields.map((f: any) => ({
     ...f,
     options: f.options_json ? f.options_json : undefined,
   }));
 
-  // Fetch dynamic options (collieries / areas)
+  // Fetch dynamic options (collieries / areas) via Clean Query Service
   const [mines, areas] = await Promise.all([
-    db.mine.findMany({
-      select: { mine_cd: true, mine_en: true },
-      where: { is_active: true },
-    }).catch(() => []),
-    db.area.findMany({
-      select: { area_cd: true, area_en: true },
-      where: { is_active: true },
-    }).catch(() => []),
+    documentQueryService.getAllMines(),
+    documentQueryService.getAllAreas(),
   ]);
 
   const mineOptions = mines.map((m: any) => ({ label: `${m.mine_en} (${m.mine_cd})`, value: m.mine_en }));
@@ -94,16 +75,9 @@ async function handleWorkspaceRequest(
     return f;
   });
 
-  // 4. Fetch & Deduplicate signature rules for template
-  const rawSigRules = await db.document_template_signature.findMany({
-    where: {
-      template_code: {
-        in: [template.template_code, templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()],
-      },
-      is_required: true,
-    },
-    orderBy: { display_order: 'asc' },
-  });
+  // 4. Fetch & Deduplicate signature rules for template via repository
+  const rawSigRules = (await Container.documentTemplateRepository.findSignatureRules(template.template_code))
+    .filter((r: any) => r.is_required);
 
   // 4b. Resolve current workflow state BEFORE signature selection — signature rules
   // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup

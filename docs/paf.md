@@ -13,9 +13,9 @@ The PAF Census Register module replaces the legacy flat `paf_census_record` with
   - `paf.paf_card` (PAF identity card with QR verification data, card type CHECK ('ORIGINAL', 'DUPLICATE', 'REPLACEMENT'), lifecycle status CHECK ('ACTIVE', 'EXPIRED', 'REVOKED', 'REPLACED'), and self-referencing `superseded_by`)
   - `public.bank_account` (Universal PAN-keyed bank account entity shared across M3, M4, M6, M7, M8; stores AES-256-GCM encrypted account number `account_number_enc`, masked display `account_number_mask`, origin `source`, and scan reference `verification_file_id`)
 - **Foreign Keys:** `owner_id` on `paf.paf_family` and `paf.paf_family_member` links to `master.land_owner(owner_id)` with `ON DELETE SET NULL`.
-- **Database Remediation Migrations:** `db/migrations/M46_paf_phase1_remediation.sql` (Phase 1 normalization), `db/migrations/M62_paf_family_fk_remediation.sql` (adds the long-missing `fk_paf_family_proposal` / `fk_paf_family_project` FKs with orphan preflight abort), `db/migrations/M63_paf_id_sequence_rekey.sql` (re-keys the PAF id sequence from `proposal_id` to `proj_cd` — DEC-8 / BR-27), `db/migrations/M64_paf_id_sequence_pk_rename.sql` (✅ APPLIED 2026-09-29: cosmetic PK rename `paf_id_sequence_new_pkey` → `paf_id_sequence_pkey`).
-- **Concurrency:** `paf.paf_id_sequence` handles atomic increments per project code to generate unique PAF IDs (e.g., `PAF/<PROJ_CD>/<SEQ>`).
-- **Compatibility Views:** Canonical DDD views (`paf.family`, `paf.family_member`, `paf.asset`, `paf.card`, `paf.id_sequence`) map transparently to physical `paf.paf_*` tables.
+- **Database Remediation Migrations:** `db/migrations/M46_paf_phase1_remediation.sql` (Phase 1 normalization), `db/migrations/M62_paf_family_fk_remediation.sql` (adds `fk_paf_family_proposal` / `fk_paf_family_project` FKs), `db/migrations/M68_drop_paf_id_sequence.sql` (drops obsolete `paf.paf_id_sequence` table and `paf.id_sequence` view).
+- **Concurrency & Identity:** PAF IDs are minted via high-entropy digital card sample codes (`XXXX-AAAA-XXXX-XXXX`) with embedded area code and collision-checked against `paf.paf_family`.
+- **Compatibility Views:** Canonical DDD views (`paf.family`, `paf.family_member`, `paf.asset`, `paf.card`) map transparently to physical `paf.paf_*` tables.
 
 ## Security & PAN / PII Handling
 
@@ -86,6 +86,12 @@ The module defines the following permissions:
   - **FULL Card**: Regenerated at census lock (`LockPafCensusUseCase`). Contains complete member roster summary, verified asset breakdown, and tamper-evident QR code verification payload.
   - **Supersession Chain**: Any existing active card is marked `REPLACED` and linked via `superseded_by` to the new card UUID.
   - **Standard Numbering**: Unique format `PAF-CARD-${projCd}-${cleanPaf}-${version}-${randomSuffix}` bounded to 60 characters.
+  - **Digital Card UI & Physical ISO CR-80 Specification (`PafDigitalCard`):**
+    - Front: Deep blue header banner with ECL emblem, trilingual company title (English, Bengali, Hindi), `PAF CARD` label, passport photo frame, holder details (Name, C/o father/husband, DOB, Gender, Address with Village/Mouza, District, State, PIN), live scannable QR code, and 16-character spaced security identifier (e.g. `D763-6419-E9FD-ADC9`).
+    - Back: Matching blue header, issuing authority, Hindi & English loss reporting instructions and statutory penalty notices, R&R entitlement usage statement, consent date/time stamp, and ECL disclaimer.
+  - **Configurable Theming & Policy Rules (`paf-card.config.ts`):** Zero hardcoding. Branding titles, subsidiary notices, logo URLs (`/logo.svg`), watermark URLs, brand colors, bilingual instructions, and A4 print guidelines are fully driven by central configuration.
+  - **A4 Printable Docket Sheet (`PafCardPrintSheet`):** Formatted for standard A4 paper (210mm × 297mm) with dashed cutting guides (`✂`), folding line, registration markers, and comprehensive printing/lamination guidelines (100% scale, 250–300 GSM photo paper).
+  - **REST API Endpoint (`GET /api/paf/family/[id]/card`):** RBAC-protected (`paf.view`) route returning active or auto-generated card and formatted digital model.
 - **Lock Guard Hardening (`LockPafCensusUseCase`):**
   - Enforces `pan_verified === true` (fails with `'paf.pan_verification_required'`).
   - Enforces resolution of all flagged assets: any asset with `freeze_status === 'FLAGGED'` must have an officer `justification` (fails with `'paf.cannot_lock_with_unresolved_flagged_assets'`).
@@ -152,14 +158,55 @@ The module defines the following permissions:
 - **EDX Exchange Tracking:**
   - Upon job completion, updates or records `edx.exchange` with `exchange_type = 'AGENCY_CENSUS'`, setting status to `RECORDED`, updating timestamp, and capturing outcome summary metrics (`totalRows`, `createdCount`, `mergedCount`, `updatedCount`, `skippedCount`, `errorCount`, `errors`, `fileId`).
 
+### 75. Unique Card-Sample-Code PAF ID with Embedded Area Code
+- **Card Code Identification Paradigm:**
+  - Migrated from legacy `PAF/<PROJ_CD>/<SEQ>` format to the physical digital card's sample code structure: `XXXX-AAAA-XXXX-XXXX` (e.g. `D763-4101-E9FD-ADC9`).
+  - **Embedded Area Code (`AAAA`):** Segment 2 of the 16-character identifier directly embeds the proposal's 4-digit Area Code (`area_cd`, e.g. `4101` for Bankola Area), ensuring geographical traceability across all PAF registers and identity cards.
+  - **Cryptographic Uniqueness & Decoupling:** Carries 48 bits of entropy across 3 hex segments ($16^{12} = 2.8 \times 10^{14}$ unique combinations per area code). Collision-checked dynamically against `paf.paf_family`.
+  - **Database Constraint Independence:** Decoupled from `paf.paf_id_sequence` and `proj_cd` primary keys, preventing `fk_paf_id_sequence_project` constraint violations when project codes are not present in request bodies.
+  - **Direct Card Alignment:** `PafCardFormatter` directly outputs the card-style `paf_id` as the front security identifier, creating a 1:1 match between system records and the printed card footer.
+### 76. Data Flow & Architectural Layering
+
+```
+paf.paf_family + paf.paf_card (PostgreSQL)
+  └── PrismaPafFamilyRepository (src/infrastructure/persistence/repositories/)
+        └── GeneratePafCardUseCase (src/application/use-cases/paf/)
+              ├── PafCardFormatter (src/modules/paf/services/)
+              │     └── paf-card.config.ts (src/core/config/)
+              └── GET /api/paf/family/[id]/card (src/app/api/paf/family/[id]/card/)
+                    ├── PafFamilyDetailView (src/modules/paf/components/detail/)
+                    ├── PafDigitalCard (src/modules/paf/components/card/)
+                    └── PafCardPrintSheet (src/modules/paf/components/card/)
+```
+
+### 77. Key Files & Components
+
+- **Configuration:**
+  - `src/core/config/paf-card.config.ts`: Central Single Source of Truth for branding, trilingual titles (English, Hindi, Bengali), subsidiary notices, watermarks, logo paths, color tokens, and A4 print guidelines.
+- **Domain Value Objects & Formatting:**
+  - `src/domain/value-objects/PafId.ts`: Area-traceable sample-code format `XXXX-AAAA-XXXX-XXXX` with 48-bit hex entropy and embedded 4-digit `area_cd`.
+  - `src/modules/paf/services/PafCardFormatter.ts`: Transforms raw PAF domain aggregate data into structured `PafDigitalCardModel` with QR verification payload.
+- **UI Components:**
+  - `src/modules/paf/components/card/PafDigitalCard.tsx`: ISO CR-80 physical card dimensions (85.6mm × 53.98mm) rendering front, back, QR code, and spaced 16-character security identifier.
+  - `src/modules/paf/components/card/PafCardPrintSheet.tsx`: A4 printable docket sheet with front and back card layouts, dashed cutting lines (`✂`), folding registration guide, and statutory printing/lamination instructions.
+  - `src/modules/paf/components/detail/PafFamilyDetailView.tsx`: Integrated PAF Card preview widget with modal triggers for live preview and A4 print download.
+- **API & Persistence:**
+  - `src/app/api/paf/family/[id]/card/route.ts`: Secure REST route (`paf.view`) for fetching active card or auto-generating identity cards.
+  - `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts`: Fully cleaned up; removed legacy comments, stubs, and obsolete sequence queries; uses type-safe Prisma calls.
+- **Database Migrations:**
+  - `db/migrations/M68_drop_paf_id_sequence.sql`: Dropped obsolete `paf.paf_id_sequence` and `paf.id_sequence` view.
+
+### 78. Dependencies & Packages
+
+- `qrcode`: Industry-standard QR generator used to create high-contrast, tamper-evident verification data URIs for cards (`qrcode.toDataURL`).
+- `lucide-react`: Standard UI icons for actions (`Printer`, `Download`, `Scissors`, `ShieldCheck`, `QrCode`, `RefreshCw`).
+
 ## Testing
 
 ```bash
 npx vitest run tests/unit/domain/value-objects/PanNumber.test.ts
 npx vitest run tests/unit/application/use-cases/paf/
+npx vitest run tests/unit/paf/paf-digital-card.test.ts
 npx vitest run tests/unit/application/use-cases/land-acquisition/claims/TransitionClaimStateUseCase.test.ts
 npx tsc --noEmit
 ```
-
-
-

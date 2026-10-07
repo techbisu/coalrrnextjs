@@ -118,14 +118,14 @@ export async function fetchProjects(): Promise<any[]> {
 }
 
 export async function fetchForm2Batches(): Promise<any[]> {
-  const r = await fetch("/api/document-engine/form-ii-registry");
+  const r = await fetch("/api/document-engine/instances?template_code=FORM_II");
   if (!r.ok) return [];
   const json = await r.json();
   return Array.isArray(json.data) ? json.data : [];
 }
 
 export async function fetchForm3Batches(): Promise<any[]> {
-  const r = await fetch("/api/document-engine/form-iii-registry");
+  const r = await fetch("/api/document-engine/instances?template_code=FORM_III");
   if (!r.ok) return [];
   const json = await r.json();
   return Array.isArray(json.data) ? json.data : [];

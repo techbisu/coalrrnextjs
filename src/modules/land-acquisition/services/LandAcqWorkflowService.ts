@@ -14,7 +14,7 @@
 
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { resolveTargetFsmState } from '@/core/workflow/services/WorkflowTransitionAuthority'
 import { resolveWorkflowCode } from '@/core/config/module-codes.config'
@@ -25,7 +25,11 @@ import { sealDossierUseCase, SEAL_TRIGGER_STATES } from '@/core/workflow/service
  * process instance. AdministrativeApproval is terminal-FLAGGED as a gate (M58)
  * but the run continues through gazette/deed/mutation — never closes there.
  */
-const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
+export const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
+export const LAND_SCHEDULE_GATE_TERMINAL_STATES = new Set(['AdministrativeApproval'])
+const LAND_SCHEDULE_MACHINES = new Set(
+  Object.values(WORKFLOW_CODES).filter((c: string) => c.startsWith('LAND_SCHEDULE_'))
+)
 import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { FactResolver } from '@/core/flags/services/FactResolver'

@@ -430,7 +430,7 @@ High priority:
 
 - `public.manual_milestone`
 - `public.deadline_tracker`
-- `public.proposal_snapshot` for generated package/version snapshots
+- `acquisition.proposal_snapshot` for generated package/version snapshots (relocated from public via M69)
 - indexes on `acquisition.acq_proposal(proj_cd, area_cd, mine_cd, overall_status)`
 - indexes on `acquisition.plot_schedule(proposal_id, mouza_lgd, plot_no)`
 - indexes on `public.checklist_submission(checkable_type, checkable_id, status)`

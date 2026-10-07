@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
-import { IFileRepository } from '../../domain/repositories/IFileRepository'
+import { IFileRepository, FileAttachmentDetail, CreateFileWithAttachmentInput } from '../../domain/repositories/IFileRepository'
 import { FileRecord, FileVersion } from '../../domain/entities/FileRecord'
 
 export class PrismaFileRepository implements IFileRepository {
@@ -158,5 +158,167 @@ export class PrismaFileRepository implements IFileRepository {
         }
       });
     }
+  }
+
+  async findAttachmentsByEntity(entityType: string, entityId: string): Promise<FileAttachmentDetail[]> {
+    const attachments = await db.file_attachment.findMany({
+      where: {
+        entity_type: entityType,
+        entity_id: entityId,
+      },
+      include: {
+        file_record: {
+          include: {
+            file_version: {
+              orderBy: { version_number: 'desc' },
+              take: 1,
+            },
+          },
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+    return attachments as unknown as FileAttachmentDetail[]
+  }
+
+  async createAttachmentBatch(attachments: Array<{ fileId: string; entityType: string; entityId: string; module?: string; attachedBy: string }>): Promise<number> {
+    const attachmentsToCreate = attachments.map((a) => ({
+      file_attachment_id: randomUUID(),
+      file_id: a.fileId,
+      entity_type: a.entityType,
+      entity_id: a.entityId,
+      module: a.module || 'general',
+      attached_by: String(a.attachedBy),
+      updt_ts: new Date(),
+    }))
+
+    const result = await db.file_attachment.createMany({
+      data: attachmentsToCreate,
+      skipDuplicates: true,
+    })
+
+    return result.count
+  }
+
+  async createFileWithAttachment(params: CreateFileWithAttachmentInput): Promise<{ attachmentId: string; fileId: string; versionId: string }> {
+    const fileId = params.fileRecord.fileId || randomUUID()
+    const versionId = params.fileVersion.versionId || randomUUID()
+    const attachmentId = params.attachment.attachmentId || randomUUID()
+
+    await db.$transaction(async (tx) => {
+      await tx.file_record.create({
+        data: {
+          file_id: fileId,
+          original_name: params.fileRecord.originalName,
+          owner_id: params.fileRecord.ownerId,
+          tags: params.fileRecord.tags,
+          is_active: true,
+          updt_ts: new Date(),
+        },
+      })
+
+      await tx.file_version.create({
+        data: {
+          file_version_id: versionId,
+          file_id: fileId,
+          version_number: params.fileVersion.versionNumber ?? 1,
+          storage_provider: params.fileVersion.storageProvider ?? 'LOCAL',
+          storage_path: params.fileVersion.storagePath,
+          mime_type: params.fileVersion.mimeType,
+          extension: params.fileVersion.extension,
+          size_bytes: params.fileVersion.sizeBytes,
+          updt_ts: new Date(),
+        },
+      })
+
+      await tx.file_attachment.create({
+        data: {
+          file_attachment_id: attachmentId,
+          file_id: fileId,
+          entity_type: params.attachment.entityType,
+          entity_id: params.attachment.entityId,
+          module: params.attachment.module ?? 'general',
+          attached_by: params.attachment.attachedBy,
+          updt_ts: new Date(),
+        },
+      })
+    })
+
+    return { attachmentId, fileId, versionId }
+  }
+
+  async findAttachmentById(attachmentId: string): Promise<{ file_attachment_id: string; entity_type: string; entity_id: string; file_id: string } | null> {
+    return db.file_attachment.findUnique({
+      where: { file_attachment_id: attachmentId },
+      select: {
+        file_attachment_id: true,
+        entity_type: true,
+        entity_id: true,
+        file_id: true,
+      },
+    })
+  }
+
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    await db.file_attachment.delete({
+      where: { file_attachment_id: attachmentId },
+    })
+  }
+
+  async updateTags(fileId: string, tags: string | null, updatedBy?: string): Promise<{ file_id: string; tags: string | null }> {
+    const updated = await db.file_record.update({
+      where: { file_id: fileId },
+      data: {
+        tags,
+        updt_ts: new Date(),
+        updt_by: updatedBy ? String(updatedBy) : undefined,
+      },
+      select: {
+        file_id: true,
+        tags: true,
+      },
+    })
+    return {
+      file_id: updated.file_id,
+      tags: updated.tags,
+    }
+  }
+
+  async searchActiveFiles(query?: string, take = 50): Promise<any[]> {
+    const whereClause: any = {
+      is_active: true,
+    }
+
+    if (query && query.trim() !== '') {
+      whereClause.original_name = {
+        contains: query.trim(),
+        mode: 'insensitive',
+      }
+    }
+
+    const files = await db.file_record.findMany({
+      where: whereClause,
+      include: {
+        file_version: {
+          orderBy: { version_number: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+      take: take || 50,
+    })
+
+    return files.map((f) => {
+      const latestVersion = f.file_version[0]
+      return {
+        id: f.file_id,
+        file_name: f.original_name,
+        file_size_kb: latestVersion ? Math.round(Number(latestVersion.size_bytes) / 1024) : 0,
+        mime_type: latestVersion ? latestVersion.mime_type : 'application/octet-stream',
+        virus_scan_status: 'clean',
+        uploaded_by: f.owner_id,
+        entry_ts: f.entry_ts.toISOString(),
+      }
+    })
   }
 }

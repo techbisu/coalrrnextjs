@@ -30,6 +30,31 @@ export interface AddContributionInput {
   entry_by: string
 }
 
+export interface NominateEmploymentInput {
+  nomineeHash: string;
+  nomineeName: string;
+  relationship?: string | null;
+  claimId: string;
+  shareAcres: Decimal | number | string;
+  shareRegId?: string;
+  projCd?: string;
+  actorId?: string;
+}
+
+export interface FormDNominationInput {
+  claimId: string;
+  nomineeName: string;
+  relationshipWithLandloser: string;
+  nomineeAadhaarEpic: string;
+  nomineePanNo?: string;
+  panNo?: string;
+  nominatedShareAcres?: number;
+  plotAllocations?: Array<{ plot_id: string; allocated_share_acres?: number; plot_number?: string }>;
+  selectedPlotIds?: string[];
+  plotId?: string;
+  actorId?: string;
+}
+
 export interface INomineePoolRepository {
   findAllPools(): Promise<any[]>;
   findPoolById(id: string): Promise<any | null>;
@@ -41,4 +66,8 @@ export interface INomineePoolRepository {
   addContribution(data: AddContributionInput): Promise<any>;
   revokeContribution(contributionId: string, reason: string, actorId?: string): Promise<void>;
   revokeAllForShare(shareRegId: string, reason: string): Promise<number>;
+  nominateClaim(data: NominateEmploymentInput): Promise<any>;
+  saveNominationFormD(data: FormDNominationInput): Promise<any>;
+  updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void>;
+  getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any>;
 }

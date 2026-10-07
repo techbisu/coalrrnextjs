@@ -287,7 +287,6 @@ model Project {
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
   paf_family                paf_family[]
-  paf_id_sequence           paf_id_sequence?
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -429,20 +428,6 @@ model background_job {
   @@schema("public")
 }
 
-model captcha_audit_log {
-  id         String   @id
-  action     String
-  ip_address String?
-  purpose    String
-  timestamp  DateTime @default(now())
-  entry_ts   DateTime @default(now())
-  updt_ts    DateTime
-  entry_by   String?
-  updt_by    String?
-
-  @@schema("public")
-}
-
 model captcha_challenge {
   id              String   @id
   expected_answer String
@@ -499,7 +484,7 @@ model compensation_payroll {
   @@index([project_id], map: "idx_compensation_payroll_project")
   @@index([state], map: "idx_compensation_payroll_state")
   @@index([proposal_id], map: "idx_compensation_payroll_proposal", where: raw("(proposal_id IS NOT NULL)"))
-  @@schema("public")
+  @@schema("payroll")
 }
 
 model compensation_payroll_line {
@@ -538,7 +523,7 @@ model compensation_payroll_line {
   compensation_payroll     compensation_payroll @relation(fields: [payroll_id], references: [id])
 
   @@index([payroll_id], map: "idx_compensation_payroll_line_payroll")
-  @@schema("public")
+  @@schema("payroll")
 }
 
 model document {
@@ -984,24 +969,6 @@ model role_has_permission {
   @@schema("public")
 }
 
-model signed_url_log {
-  id             String    @id
-  signature_hash String    @unique
-  url_path       String
-  entity_id      String?
-  action         String?
-  expires_at     DateTime
-  is_one_time    Boolean   @default(false)
-  is_consumed    Boolean   @default(false)
-  consumed_at    DateTime?
-  entry_ts       DateTime  @default(now())
-  updt_ts        DateTime
-  entry_by       String?
-  updt_by        String?
-
-  @@schema("public")
-}
-
 model user {
   email                   String?                   @unique
   mobile                  String?                   @unique
@@ -1320,8 +1287,8 @@ model acq_proposal {
   order                      order[]
   mutation                   mutation[]
   paf_family                 paf_family[]
-  record                     record[]
   compensation_payroll       compensation_payroll[]
+  record                     record[]
   payroll                    payroll[]
 
   @@index([acq_mode_id, current_stage_cd, overall_status], map: "idx_acq_proposal_mode_stage")
@@ -1504,23 +1471,6 @@ model manual_milestone {
   @@index([entity_type, entity_id], map: "idx_manual_milestone_entity")
   @@index([milestone_type, outcome], map: "idx_manual_milestone_type")
   @@index([entity_type, entity_id, sent_at(sort: Desc)], map: "idx_manual_milestone_entity_sent")
-  @@schema("public")
-}
-
-model proposal_snapshot {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  proposal_id   String    @db.VarChar(64)
-  version       Int       @default(1)
-  snapshot_type String    @db.VarChar(64)
-  data          Json
-  generated_by  String    @db.VarChar(64)
-  entry_ts      DateTime  @default(now()) @db.Timestamptz(6)
-  entry_by      String?   @default("system") @db.VarChar(64)
-  updt_by       String?   @db.VarChar(64)
-  updt_ts       DateTime? @default(now()) @db.Timestamptz(6)
-
-  @@unique([proposal_id, version])
-  @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
   @@schema("public")
 }
 
@@ -1943,14 +1893,6 @@ model paf_family_member {
   @@unique([paf_id, member_name, relation], map: "uq_paf_member")
   @@index([paf_id], map: "idx_paf_member_family")
   @@index([owner_id], map: "idx_paf_family_member_owner_id")
-  @@schema("paf")
-}
-
-model paf_id_sequence {
-  proj_cd  String  @id @db.VarChar(30)
-  last_seq Int     @default(0)
-  project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
-
   @@schema("paf")
 }
 
@@ -2987,6 +2929,55 @@ model mutation_share {
   @@index([khatian_share_id], map: "idx_mutation_share_khatian")
   @@index([mutation_id], map: "idx_mutation_share_mutation")
   @@schema("master")
+}
+
+model proposal_snapshot {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id   String    @db.VarChar(64)
+  version       Int       @default(1)
+  snapshot_type String    @db.VarChar(64)
+  data          Json
+  generated_by  String    @db.VarChar(64)
+  entry_ts      DateTime  @default(now()) @db.Timestamptz(6)
+  entry_by      String?   @default("system") @db.VarChar(64)
+  updt_by       String?   @db.VarChar(64)
+  updt_ts       DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@unique([proposal_id, version])
+  @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
+  @@schema("acquisition")
+}
+
+model captcha_audit_log {
+  id         String   @id
+  action     String
+  ip_address String?
+  purpose    String
+  timestamp  DateTime @default(now())
+  entry_ts   DateTime @default(now())
+  updt_ts    DateTime
+  entry_by   String?
+  updt_by    String?
+
+  @@schema("audit")
+}
+
+model signed_url_log {
+  id             String    @id
+  signature_hash String    @unique
+  url_path       String
+  entity_id      String?
+  action         String?
+  expires_at     DateTime
+  is_one_time    Boolean   @default(false)
+  is_consumed    Boolean   @default(false)
+  consumed_at    DateTime?
+  entry_ts       DateTime  @default(now())
+  updt_ts        DateTime
+  entry_by       String?
+  updt_by        String?
+
+  @@schema("audit")
 }
 
 enum ScopeLevel {

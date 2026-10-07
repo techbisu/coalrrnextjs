@@ -52,6 +52,10 @@ const systemConfigRepository = new PrismaSystemConfigRepository()
 const genericMasterRepository = new PrismaGenericMasterRepository()
 const adminUserRepository = new PrismaAdminUserRepository()
 
+export const adminUserRepositoryExport = adminUserRepository
+export const systemConfigRepositoryExport = systemConfigRepository
+export { adminUserRepository, systemConfigRepository }
+
 export const getAdminRolesUseCase = globalForAdminDI.getAdminRolesUseCase ?? new GetAdminRolesUseCase(adminRoleRepository)
 export const createAdminRoleUseCase = globalForAdminDI.createAdminRoleUseCase ?? new CreateAdminRoleUseCase(adminRoleRepository)
 export const updateAdminRoleUseCase = globalForAdminDI.updateAdminRoleUseCase ?? new UpdateAdminRoleUseCase(adminRoleRepository)

@@ -84,7 +84,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
       // Layout shells are the app chrome (nav, topbar): they wire auth guards
       // and module navigation by design, same composition-root role as views.
       { type: "layout", pattern: "src/shared/components/layout/**", stopMatching: true },
-      { type: "shared", pattern: "src/shared/**/*" },,
+      { type: "shared", pattern: "src/shared/**/*" },
       { type: "core", pattern: "src/core/**/*" },
       { type: "module", pattern: "src/modules/*/**/*", capture: ["moduleName"] }
     ]
@@ -135,7 +135,7 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
   ],
   rules: { "no-restricted-syntax": "off" },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "src/lib/generated/**"]
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "src/lib/generated/**", ".kilo/**", ".kilocode/**", ".agents/**", ".gsd/**", ".freebuff/**", "uploads/**", "scratch/**"]
 }];
 
 export default eslintConfig;

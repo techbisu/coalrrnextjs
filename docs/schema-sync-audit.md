@@ -86,7 +86,7 @@ khatian/mutation x4, plot_schedule incl. generated cols). Full list in artifact 
 
 **UNIQUE_MISMATCH x32 - systematic false-positive class (P2, ledger, no fix).**
 Prisma models declare `unique`/`@@unique` implemented in DB as **unique indexes** (`pg_indexes`)
-with no `pg_constraint contype='u'` row (e.g. `public.compensation_payroll award_no`,
+with no `pg_constraint contype='u'` row (e.g. `payroll.compensation_payroll award_no`,
 `public.file_record checksum`, `*_file_ids` pairs, `uq_*` maps). My comparator reads only
 `pg_constraint`; the DB-side enforcement EXISTS as `CREATE UNIQUE INDEX`. Verified pattern on
 samples; the 32 collapse to comparator-blindness. Recommendation: accept as documented
@@ -119,7 +119,7 @@ contributors, §9 checklist).
 1. `master.mine.adjacent_mine_ids` - model `String[] @default([])` (required) vs DB NULLABLE.
    DB is looser; reads safe, writes always populated by default. **P2 - align model to optional
    or add NOT NULL; owner: master-data stream.**
-2. `public.compensation_payroll_line.valuation_cert_file_ids` - model required vs DB NULLABLE.
+2. `payroll.compensation_payroll_line.valuation_cert_file_ids` - model required vs DB NULLABLE.
 **DB_FK_WITHOUT_PRISMA_RELATION x0 (final 16:15: the 3 legacy orphans self-resolved when the rnr/form_d tables were dropped live).**
    types `string[]` -> runtime shape fault on award-sign/publish paths. Fix: backfill `[]`
    + `SET NOT NULL` (0 rows, trivial), or relax model. **Recommended: DB NOT NULL.**

@@ -15,6 +15,7 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
@@ -334,11 +335,18 @@ export class TaskWorkflowEngine {
       })
 
       // Publish to outbox for SSE real-time refresh
-      // Resolve entity_id from process_instance for SSE matching
-      const pi = await db.process_instance.findUnique({ where: { id: task.process_instance_id }, select: { entity_id: true } });
+      // Resolve entity_id and module_code from process_instance for SSE matching
+      const pi = await db.process_instance.findUnique({
+        where: { id: task.process_instance_id },
+        select: {
+          entity_id: true,
+          process_definition: { select: { module_code: true } },
+        },
+      });
+      const moduleCode = pi?.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE;
       await EventBus.publish({
         event_name: 'WORKFLOW_UPDATED',
-        module: 'LAND_SCHEDULE',
+        module: moduleCode,
         entity_id: pi?.entity_id,
         user_id: String(payload.completedBy),
         data: { action: 'task_completed', task_id: task.workflow_task_id, task_label: task.task_label, phase: task.phase_code }
@@ -500,6 +508,21 @@ export class TaskWorkflowEngine {
         metadataJson: { from_phase: fromPhase, to_phase: payload.targetPhase },
       })
 
+      // Publish to outbox for SSE real-time refresh
+      const moduleCode = instance.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE
+      await EventBus.publish({
+        event_name: 'WORKFLOW_UPDATED',
+        module: moduleCode,
+        entity_id: instance.entity_id,
+        user_id: String(payload.actorUserId),
+        data: {
+          action: 'phase_transitioned',
+          from_phase: fromPhase,
+          to_phase: payload.targetPhase,
+          instance_id: payload.instanceId,
+        },
+      }).catch(() => {})
+
       // 5. Spawn the next phase's mandatory tasks
       const processCode = (instance.process_definition as ProcessDefinition | undefined)?.process_code ?? ''
       const spawnResult = await this.spawnPhaseTasks(
@@ -566,6 +589,30 @@ export class TaskWorkflowEngine {
         message: `Task assigned: ${payload.taskLabel}`,
         metadataJson: { task_type: payload.taskType, phase_code: payload.phaseCode },
       })
+
+      // Publish to outbox for SSE real-time refresh
+      const pi = await db.process_instance.findUnique({
+        where: { id: payload.processInstanceId },
+        select: {
+          entity_id: true,
+          process_definition: { select: { module_code: true } },
+        },
+      })
+      const moduleCode = pi?.process_definition?.module_code || MODULE_CODES.LAND_SCHEDULE
+      await EventBus.publish({
+        event_name: 'WORKFLOW_UPDATED',
+        module: moduleCode,
+        entity_id: pi?.entity_id,
+        user_id: String(payload.actorUserId ?? 'system'),
+        data: {
+          action: 'task_assigned',
+          task_id: task.workflow_task_id,
+          task_label: task.task_label,
+          phase: task.phase_code,
+          assigned_user_id: task.assigned_user_id,
+          instance_id: payload.processInstanceId,
+        },
+      }).catch(() => {})
 
       return Ok({ taskId: task.workflow_task_id })
     } catch (e: any) {

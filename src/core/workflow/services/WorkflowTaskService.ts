@@ -72,6 +72,47 @@ export class WorkflowTaskService {
       return Fail(e.message ?? 'Failed to query open tasks');
     }
   }
+
+  async completeSignatureTaskForEntity(params: {
+    entityId: string;
+    templateCode: string;
+    userId: number;
+    userName: string;
+  }): Promise<void> {
+    try {
+      const processInstance = await db.process_instance.findFirst({
+        where: { entity_id: params.entityId, status: 'ACTIVE' },
+      });
+
+      if (processInstance) {
+        const matchingTask = await db.workflow_task.findFirst({
+          where: {
+            process_instance_id: processInstance.id,
+            status: 'PENDING',
+            task_type: { in: ['SIGNATURE', 'DOCUMENT_SIGNATURE'] },
+            metadata_json: { path: ['template_code'], equals: params.templateCode },
+            OR: [
+              { assigned_user_id: params.userId },
+              { assigned_user_id: null, assigned_role: { not: null } },
+            ],
+          },
+          orderBy: { entry_ts: 'asc' },
+        });
+
+        if (matchingTask) {
+          const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine');
+          const taskWorkflowEngine = new TaskWorkflowEngine();
+          await taskWorkflowEngine.completeTask({
+            taskId: matchingTask.workflow_task_id,
+            completedBy: params.userId,
+            justification: `${params.templateCode || 'Document'} digitally signed by ${params.userName}`,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('[WorkflowTaskService] completeSignatureTaskForEntity error:', err);
+    }
+  }
 }
 
 export const workflowTaskService = new WorkflowTaskService();

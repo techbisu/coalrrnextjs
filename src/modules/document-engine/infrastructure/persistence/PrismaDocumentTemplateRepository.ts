@@ -4,8 +4,12 @@ import { document_template } from '@/lib/generated/prisma/client'
 
 export class PrismaDocumentTemplateRepository implements IDocumentTemplateRepository {
   async findByCode(templateCode: string): Promise<DocumentTemplateWithFields | null> {
-    const result = await db.document_template.findUnique({
-      where: { template_code: templateCode },
+    const result = await db.document_template.findFirst({
+      where: {
+        template_code: {
+          in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()]
+        }
+      },
       include: {
         document_template_field: {
           orderBy: { field_key: 'asc' }
@@ -30,7 +34,11 @@ export class PrismaDocumentTemplateRepository implements IDocumentTemplateReposi
 
   async findSignatureRules(templateCode: string): Promise<any[]> {
     return db.document_template_signature.findMany({
-      where: { template_code: templateCode },
+      where: {
+        template_code: {
+          in: [templateCode, templateCode.toUpperCase(), templateCode.toLowerCase()]
+        }
+      },
       orderBy: { display_order: 'asc' }
     })
   }

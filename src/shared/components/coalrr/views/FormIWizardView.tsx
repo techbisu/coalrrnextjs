@@ -40,6 +40,7 @@ import {
   Loader2,
   Users,
 } from "lucide-react";
+// @ts-ignore
 import JSZip from "jszip";
 
 // Modular Sub-Components

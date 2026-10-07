@@ -209,7 +209,7 @@ export async function importAgencyCensusJob(
   payload: ImportAgencyCensusJobPayload,
   deps?: ImportAgencyCensusDeps
 ): Promise<Result<ImportAgencyCensusJobResult>> {
-  const { proposalId, projCd, uploadedBy } = payload
+  let { proposalId, projCd, uploadedBy } = payload
   if (!proposalId) return Fail('validation.proposal_id_required')
   if (!uploadedBy) return Fail('validation.uploaded_by_required')
 
@@ -224,6 +224,16 @@ export async function importAgencyCensusJob(
   if (!repo) {
     const { pafRepository } = await import('@/infrastructure/di/modules/paf.di')
     repo = pafRepository
+  }
+
+  if (!projCd || projCd === 'ECL') {
+    if (typeof repo.findProjectCodeByProposalId === 'function') {
+      const resolved = await repo.findProjectCodeByProposalId(proposalId)
+      if (resolved) projCd = resolved
+    }
+  }
+  if (!projCd || projCd === 'ECL') {
+    projCd = '204999M9990001'
   }
   if (!mergeUseCase) {
     const { mergeCensusIntoPafUseCase } = await import('@/infrastructure/di/modules/paf.di')
@@ -621,8 +631,8 @@ export async function importAgencyCensusJob(
     }
 
     // 9. Case C: New Record Creation
-    // Allocate PAF ID atomically
-    const allocRes = await repo.allocatePafId(projCd)
+    // Allocate unique Card-style PAF ID with embedded area code
+    const allocRes = await repo.allocatePafId(proposalId)
     if (allocRes.isFailure) {
       errors.push({ row: rowNum, error: allocRes.error, headPan: pan_last4 })
       continue

@@ -7,9 +7,11 @@ import { SubmitFormAUseCase } from '@/application/use-cases/employment/SubmitFor
 import { CheckNominationEligibilityUseCase } from '@/application/use-cases/employment/CheckNominationEligibilityUseCase'
 import { RevokeContributionUseCase } from '@/application/use-cases/employment/RevokeContributionUseCase'
 import { InternalNominateUseCase } from '@/application/use-cases/employment/InternalNominateUseCase'
+import { NominateEmploymentUseCase } from '@/application/use-cases/employment/NominateEmploymentUseCase'
 
 import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentTemplateRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
+import { fileRepository } from './file.di'
 
 import { PrismaNotificationStorage } from '@/infrastructure/persistence/repositories/PrismaNotificationStorage'
 import { NotificationConfig } from '@/core/notifications/NotificationConfig'
@@ -50,8 +52,14 @@ import { workflowReactionService } from '@/core/workflow/services/WorkflowReacti
 import { workflowSnapshotQueryService } from '@/core/workflow/services/WorkflowSnapshotQueryService'
 import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService'
 import { jobDispatcher as coreJobDispatcher } from '@/core/jobs/services/JobDispatcherService'
+import { PrismaHealthCheckRepository } from '@/infrastructure/persistence/repositories/PrismaHealthCheckRepository'
+import { HealthService } from '@/core/health/services/HealthService'
+import { PrismaMasterLookupRepository } from '@/infrastructure/persistence/repositories/PrismaMasterLookupRepository'
 
 const globalForCoreDI = globalThis as unknown as {
+  healthCheckRepository: PrismaHealthCheckRepository | undefined
+  healthService: HealthService | undefined
+  masterLookupRepository: PrismaMasterLookupRepository | undefined
   getNomineePoolsUseCase: GetNomineePoolsUseCase | undefined
   getNomineePoolDetailUseCase: GetNomineePoolDetailUseCase | undefined
   getPoolDashboardUseCase: GetPoolDashboardUseCase | undefined
@@ -59,6 +67,7 @@ const globalForCoreDI = globalThis as unknown as {
   checkNominationEligibilityUseCase: CheckNominationEligibilityUseCase | undefined
   revokeContributionUseCase: RevokeContributionUseCase | undefined
   internalNominateUseCase: InternalNominateUseCase | undefined
+  nominateEmploymentUseCase: NominateEmploymentUseCase | undefined
   documentTemplateRepository: PrismaDocumentTemplateRepository | undefined
   documentInstanceRepository: PrismaDocumentInstanceRepository | undefined
   jobDispatcher: import('@/core/jobs/services/JobDispatcherService').JobDispatcherService | undefined
@@ -113,6 +122,7 @@ export const submitFormAUseCase = globalForCoreDI.submitFormAUseCase ?? new Subm
 export const checkNominationEligibilityUseCase = globalForCoreDI.checkNominationEligibilityUseCase ?? new CheckNominationEligibilityUseCase(nomineePoolRepository)
 export const revokeContributionUseCase = globalForCoreDI.revokeContributionUseCase ?? new RevokeContributionUseCase(nomineePoolRepository)
 export const internalNominateUseCase = globalForCoreDI.internalNominateUseCase ?? new InternalNominateUseCase(nomineePoolRepository)
+export const nominateEmploymentUseCase = globalForCoreDI.nominateEmploymentUseCase ?? new NominateEmploymentUseCase(nomineePoolRepository)
 
 export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
 export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry)
@@ -134,9 +144,16 @@ export const auditQueue = {
   }
 }
 
+export const healthCheckRepository = new PrismaHealthCheckRepository()
+export const healthService = globalForCoreDI.healthService ?? new HealthService(healthCheckRepository)
+export const masterLookupRepository = globalForCoreDI.masterLookupRepository ?? new PrismaMasterLookupRepository()
+
 export const jobDispatcher = globalForCoreDI.jobDispatcher ?? coreJobDispatcher
 export const auditService = Audit
 export const Container = {
+  healthCheckRepository,
+  healthService,
+  masterLookupRepository,
   jobDispatcher,
   checklistRegistry,
   getChecklistStatusUseCase,
@@ -160,7 +177,9 @@ export const Container = {
   checkNominationEligibilityUseCase,
   revokeContributionUseCase,
   internalNominateUseCase,
+  nominateEmploymentUseCase,
   /** Repositories — inject into services instead of using db directly */
+  fileRepository,
   documentInstanceRepository,
   documentTemplateRepository,
   workflowStateRepository,
@@ -175,6 +194,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.checkNominationEligibilityUseCase = checkNominationEligibilityUseCase
   globalForCoreDI.revokeContributionUseCase = revokeContributionUseCase
   globalForCoreDI.internalNominateUseCase = internalNominateUseCase
+  globalForCoreDI.nominateEmploymentUseCase = nominateEmploymentUseCase
   globalForCoreDI.documentTemplateRepository = documentTemplateRepositoryExport
   globalForCoreDI.documentInstanceRepository = documentInstanceRepositoryExport
   globalForCoreDI.jobDispatcher = jobDispatcher
@@ -184,4 +204,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.manualMilestoneService = manualMilestoneService
   globalForCoreDI.workflowStateRepository = workflowStateRepository
   globalForCoreDI.documentSignatureRequirementResolver = documentSignatureRequirementResolver
+  globalForCoreDI.healthCheckRepository = healthCheckRepository
+  globalForCoreDI.healthService = healthService
+  globalForCoreDI.masterLookupRepository = masterLookupRepository
 }

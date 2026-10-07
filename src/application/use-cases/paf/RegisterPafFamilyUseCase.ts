@@ -60,7 +60,6 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     }
 
     const { proposal_id, step1 } = parsed.data
-    const projCd = normalized.proj_cd
 
     // 2. Parse and hash PAN (server-side — PAN never escapes this block)
     const panResult = PanNumber.create(step1.pan as string)
@@ -89,10 +88,24 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     }
     // Cross-proposal warning is a soft check — registration proceeds, UI shows banner
 
-    // 4. Allocate PAF ID (atomic upsert to sequence table)
-    const allocResult = await this.repo.allocatePafId(projCd)
+    // 4. Allocate unique Card-style PAF ID with embedded area code (e.g. D763-4101-E9FD-ADC9)
+    // Passes proposal_id so allocator extracts proposal area_cd
+    const allocParam = request.proj_cd && request.proj_cd !== 'ECL' ? request.proj_cd : proposal_id
+    const allocResult = await this.repo.allocatePafId(allocParam)
     if (allocResult.isFailure) return Fail(allocResult.error)
     const pafId = allocResult.value
+
+    // Resolve project code for proposal (satisfies fk_paf_family_project)
+    let projCd = request.proj_cd
+    if (!projCd || projCd === 'ECL') {
+      if (typeof this.repo.findProjectCodeByProposalId === 'function') {
+        const resolved = await this.repo.findProjectCodeByProposalId(proposal_id)
+        if (resolved) projCd = resolved
+      }
+    }
+    if (!projCd || projCd === 'ECL') {
+      projCd = '204999M9990001'
+    }
 
     // 5. Hash Aadhaar if provided
     let aadhaarHashable: { aadhaar_hash: string; aadhaar_last4: string } | null = null

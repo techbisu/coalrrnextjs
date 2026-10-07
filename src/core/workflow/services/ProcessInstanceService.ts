@@ -100,6 +100,45 @@ export class ProcessInstanceService {
       return Fail(e.message ?? 'Failed to complete process instance')
     }
   }
+
+  /**
+   * Retrieves the active process instance for a polymorphic entity.
+   */
+  async getActiveInstance(entityType: string, entityId: string): Promise<{ id: string; current_phase: string; status: string; entity_type: string; entity_id: string } | null> {
+    return db.process_instance.findFirst({
+      where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+      select: { id: true, current_phase: true, status: true, entity_type: true, entity_id: true },
+    })
+  }
+
+  /**
+   * Resolves the current step group definition to discover required_for_transition.
+   */
+  async getCurrentStepGroup(currentPhase: string, processCodes: string[]): Promise<{ group_code: string; required_for_transition: string | null } | null> {
+    return db.process_step_group.findFirst({
+      where: {
+        group_code: currentPhase,
+        process_code: { in: processCodes },
+        is_active: true,
+      },
+      orderBy: { display_order: 'asc' },
+      select: { group_code: true, required_for_transition: true },
+    })
+  }
+
+  /**
+   * Resolves the preceding step group whose required_for_transition points to currentPhase.
+   */
+  async getPreviousStepGroup(currentPhase: string, processCodes: string[]): Promise<{ group_code: string; required_for_transition: string | null } | null> {
+    return db.process_step_group.findFirst({
+      where: {
+        required_for_transition: currentPhase,
+        process_code: { in: processCodes },
+        is_active: true,
+      },
+      select: { group_code: true, required_for_transition: true },
+    })
+  }
 }
 
 export const processInstanceService = new ProcessInstanceService()

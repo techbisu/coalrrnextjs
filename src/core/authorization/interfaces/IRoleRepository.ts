@@ -13,4 +13,5 @@ export interface IRoleRepository {
   syncUserRoles(user_id: string, roleIds: string[]): Promise<void>
   syncPermissions(role_id: string, permissionIds: string[]): Promise<void>
   findRolesByNames(names: string[]): Promise<IRole[]>
+  getPermissionsByRoleId(role_id: string): Promise<any[]>
 }

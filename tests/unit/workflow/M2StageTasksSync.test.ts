@@ -50,12 +50,16 @@ vi.mock('@/lib/db', () => ({
     },
     process_step_group: {
       findMany: vi.fn(),
+      // FSM state resolution (resolveCurrentFsmStateForInstance) — null →
+      // callers fall back to currentPhase.
+      findFirst: vi.fn(async () => null),
     },
     user: {
       findMany: vi.fn(),
     },
     workflow_states: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn(async () => null),
     },
   },
 }))
@@ -263,6 +267,11 @@ describe('M2 Workflow Pending Stage Tasks Out-Of-Sync Fix', () => {
 
       vi.mocked(db.workflow_task.findMany).mockResolvedValue(initialTasks as any)
       vi.mocked(db.process_step_group.findMany).mockResolvedValue([])
+      // Seed invariant (BR-21/M34): canonical machine resolution for prop-heal.
+      vi.mocked(db.acq_proposal.findUnique).mockResolvedValue({
+        proposal_id: 'prop-heal',
+        workflow_code: 'LAND_SCHEDULE_CBA',
+      } as any)
 
       const snapshot = await queryService.getSnapshot(
         MODULE_CODES.LAND_SCHEDULE,
@@ -308,6 +317,8 @@ describe('M2 Workflow Pending Stage Tasks Out-Of-Sync Fix', () => {
 
       vi.mocked(db.acq_proposal.findUnique).mockResolvedValue({
         proposal_id: 'prop-heal',
+        // Seed invariant (BR-21/M34): canonical machine resolution.
+        workflow_code: 'LAND_SCHEDULE_CBA',
         cross_colliery_cds: ['MINE_A'],
         grand_total_cost_est: '5000000',
         total_land_cost_est: '1000000',

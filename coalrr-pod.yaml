@@ -55,6 +55,27 @@ spec:
         - mountPath: /app/uploads
           name: uploads
 
+    # 4. BullMQ Background Worker Container
+    - name: coalrr-worker
+      image: localhost/coalrr-app:latest
+      command: ["node", "worker.js"]
+      env:
+        - name: NODE_ENV
+          value: production
+        - name: DATABASE_URL
+          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
+        - name: REDIS_URL
+          value: redis://localhost:6379
+        - name: STORAGE_PROVIDER
+          value: LOCAL
+        - name: PAN_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-1
+        - name: AADHAAR_HASH_PEPPER
+          value: replace-with-a-secure-32-char-random-salt-2
+      volumeMounts:
+        - mountPath: /app/uploads
+          name: uploads
+
   volumes:
     - name: pgdata
       persistentVolumeClaim:

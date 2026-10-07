@@ -9,7 +9,7 @@
 --   Only 3 template codes have PROPER, data-querying resolvers:
 --     FORM_VII, FORM_XVI, FORM_XXII (cross-colliery reconciliation,
 --     five-point certificate, area land cell recommendation).
---   7 rules would render BLANK statutory documents (or throw):
+--   8 rules would render BLANK statutory documents (or throw):
 --     FORM_IV, FORM_IX, FORM_XI           → stub resolvers returning
 --                                           {fields:{},tables:{}}
 --     ENQUIRY_REPORT, CBA_SECTION_4/7/9/11_DRAFT_* → NO resolver registered
@@ -17,7 +17,7 @@
 --
 -- DISPOSITION (mission rule: "gate-evidence forms degrade the gate to manual
 -- upload, never weaken it"):
---   Each of the 7 rules converts from generated_document → document (manual
+--   Each of the 8 rules converts from generated_document → document (manual
 --   upload), keeping is_mandatory EXACTLY as-is (gate strength unchanged),
 --   keeping display_order (visibility unchanged), with a visible title suffix
 --   "(manual upload — generated form awaiting resolver)" and the original
@@ -25,7 +25,7 @@
 --   stream to reactivate when real resolvers land.
 --
 -- OWNING STREAM FOR RESOLVER WORK: document-engine (recorded in the M2
--- readiness report; NOT the M2 mission's scope to implement 7 statutory
+-- readiness report; NOT the M2 mission's scope to implement 8 statutory
 -- forms' data extraction).
 --
 -- Idempotent; fail-visible (BR-9). Review before manual execution.

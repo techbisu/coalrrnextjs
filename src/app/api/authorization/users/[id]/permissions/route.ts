@@ -1,8 +1,7 @@
 import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { syncPermissionsSchema } from '@/authorization/validators'
-import { PermissionCache } from '@/core/authorization/cache/PermissionCache'
-import { db } from '@/lib/db'
+import { permissionRepository } from '@/infrastructure/di/Container'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('permission.manage')
@@ -13,11 +12,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   try {
     const { id } = await params
-    const userPermissions = await db.model_has_permission.findMany({
-      where: { model_id: id, model_type: 'user' },
-      include: { permission: true },
-    })
-    return ok(userPermissions.map((up) => up.permission))
+    const permissions = await permissionRepository.findByUser(id)
+    return ok(permissions)
   } catch (error: any) {
     return serverError(error.message)
   }
@@ -36,22 +32,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     const { permissionIds } = result.data
-
-    // Replace all direct permissions for this user
-    await db.model_has_permission.deleteMany({
-      where: { model_id: id, model_type: 'user' },
-    })
-    if (permissionIds.length > 0) {
-      await db.model_has_permission.createMany({
-        data: permissionIds.map(permission_id => ({
-          permission_id,
-          model_type: 'user',
-          model_id: id,
-          updt_ts: new Date(),
-        })),
-      })
-    }
-    await PermissionCache.invalidate(id)
+    await permissionRepository.syncUserPermissions(id, permissionIds)
 
     return ok({ success: true })
   } catch (error: any) {

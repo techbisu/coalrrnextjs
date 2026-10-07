@@ -1,9 +1,8 @@
 import { PdfService } from '@/lib/engines';
 import QRCode from 'qrcode';
 import { NextResponse } from 'next/server';
-import { downloadFileUseCase } from '@/infrastructure/di/Container';
+import { downloadFileUseCase, Container } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
-import { db } from '@/lib/db';
 import { uploadConfig } from '@/core/config/upload.config';
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards';
 import { verifyAndScopeDownloadToken } from '@/core/authorization/utils/signed-token';
@@ -116,14 +115,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     }
 
     // 2.3 Look up if file belongs to a document instance
-    const docInstance = await db.document_instance.findFirst({
-      where: {
-        OR: [
-          { generated_docx_path: file_id },
-          { pdf_file_id: file_id }
-        ]
-      }
-    });
+    const docInstance = await Container.documentInstanceRepository.findByFileId(file_id);
 
     let docStatusHeader = 'UP_TO_DATE';
 

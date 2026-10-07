@@ -55,13 +55,22 @@ Negative-proof inventory (each observed live on the 400/403 boundary):
 | DEC-9 recorded in `.agent-memory/decisions.md` | ✓ (dossier seal ratified, walk-verified) |
 | DEC-10 recorded in `.agent-memory/decisions.md` | ✓ (PermissionCache staleness hazard resolved: config-driven 60s TTL + admin invalidation endpoint + globalThis-pinned store) |
 | `db/migrations/README.md` registry updated | ✓ (M55–M57 + M66/M67 entries — flipped to ✅ APPLIED 2026-10-05 after manual execution + re-verification) |
+| Migration-status CI gate (`tests/unit/migrations/migration-status-gate.test.ts`) | 8 structural ✓ / 2 skipped (no live DB); 16 live DB probes cross-check M50–M67 registry statuses against read-only catalog probes (see DEC-12) |
 
 ## 4. Outstanding Items (honest list)
 
 1. ~~M66/M67 manual SQL execution~~ — **DONE 2026-10-05**: executed manually (data-only, no schema pull needed); DB re-probed (grant present, 0 bare groups, BR-23 closure holds) and the full walk re-run **97/97 green**.
 2. ~~M55/M56/M57~~ — **DONE 2026-10-05**: executed manually; DB verification confirmed (M55: 0 triple-dupes, canonical phases present; M56: 0 PENDING task dupe groups, terminal alignment correct, `uq_workflow_task_phase_spawn` index exists; M57: `TASK_COMPLETED` = 13); full walk re-run **97/97 green**; schema memory regenerated (SHA256 `c67d9305868612a2a770a3e47b46e080da1492f70c8ecf16d17f69b85ec18332`); freshness test 8✓/1 skipped.
 3. **Ambient tsc error** in the document-engine stream (listed above) — owned by the M65 workstream, not M2.
-4. M58/M59/M60/M61 are executed and verified live; M60's 5 permissions + grant matrix confirmed via probes.
+4. **M59 is ✅ APPLIED** (verified live 2026-09-29 by the M2 readiness mission: 0 NULL `required_permission` on `workflow_transitions`, 0 NULL `workflow_state_code` on `process_step_group`, `master.checklist` dropped, 12 Title Case roles in step definitions, milestones partitioned to `_CBA`/`_DP`/`_RFCTLARR`, signature states canonicalized, M59 assertion block passed). **M58/M60/M61 remain ⏳ pending (awaiting manual execution)** — review before manual execution per the AGENTS.md SQL delivery protocol:
+
+   - **M58** (`M58_workflow_states_administrative_approved_insert.sql`) — Rewritten 2026-09-29 before first execution: live-FSM probes proved the original INSERT design wrong (all 3 machines already have `AdministrativeApproval` as a live graph node). The rewritten file flips `is_terminal=true` on the 3 canonical rows (CBA/DP/RFCTLARR), pre-asserts outbound transitions exist in all 3 machines (CR2-a), asserts ZERO misspelled `AdministrativeApproved` rows (CR2-c naming clause), and is fail-visible. `ConfigCacheService.getTerminalStates()` will close the gate after the 5-min TTL or dev restart. Idempotent; **no schema pull needed** (flags only).
+
+   - **M60** (`M60_transition_permissions_and_chain_alignment.sql`) — Seeds 5 permissions (`proposal.submit`, `payroll.forward`, `payroll.return`, `proposal.reassign`, `edx.record`) + grant matrix (submit→unit desks; return→area+HQ+apex desks + unit recall paths; escalate→AreaGM/GMLRE/Director; reassign→Super Administrator ONLY per BR-15; payroll.forward→mirrors live `payroll.approve` holders; payroll.return→HQ reject-holders + finance; edx.record→clerk/area/HQ recording desks for the production EDX record route). Realigns CBA_AREA_VERIFICATION linear chain to HQ (Board is a side-loop via `cba_escalate_to_board`, not the linear successor); fixes 3 dangling `required_for_transition` refs (DP/RFCTLARR_CMD_APPROVAL → `AdministrativeApproval`; Section11Hq → `Published` terminal). Assertions: all `required_permission` values resolve ∧ ≥1 role grant, reassign exclusivity, 0 dangling refs, 0 misspelled literals. **CR1 coupling note**: application-level enforcement in `TaskWorkflowEngine` + `/api/workflow/transition` lands in the same change cycle — enforcement without grants would 403 every forward. Idempotent; **no schema column change** (db pull is a no-op safety step).
+
+   - **M61** (`M61_resolver_disposition_manual_upload.sql`) — Converts 8 active `generated_document` checklist rules with no verified resolver (FORM_IV/IX/XI stub resolvers [3]; ENQUIRY_REPORT + 4 CBA_SECTION_DRAFT_* with no resolver registered [5] = 8) to visible `document` manual-upload items. Gates stay mandatory (never weakened), display_order preserved, title suffixed with "(manual upload — generated form awaiting resolver)", original `template_code` preserved in `input_schema.original` for the owning document-engine stream to reactivate when real resolvers land. CI guard `tests/unit/config/resolver-disposition.test.ts` asserts every active `generated_document` rule resolves non-empty (green after this migration). Idempotent; **no schema pull needed** (catalog table update only).
+
+5. **Migration-status CI gate** — New test `tests/unit/migrations/migration-status-gate.test.ts` cross-checks the `db/migrations/README.md` numbering-registry statuses against read-only DB probes (SELECT / information_schema / pg_catalog only). 16 live probes cover M50–M67 with evidence strings; structural tests (registry parsing, M-number uniqueness, file-existence, status recognition) always run. Skipped cleanly in CI without a live `DATABASE_URL`. See DEC-12.
 
 ## 5. Files Touched (final phase)
 
@@ -70,8 +79,9 @@ Negative-proof inventory (each observed live on the 400/403 boundary):
 - `tests/unit/workflow/transition-modes.test.ts` — db mock aligned to the two-step `usersForDesk` contract.
 - `db/migrations/M66_unit_surveyor_tier_grant.sql`, `db/migrations/M67_execution_desk_definitions.sql` — renumbered from M62/M63 (registry collision caught: those numbers were taken by the applied PAF stream).
 - `prisma/seed/m2_walk.seed.ts` — comment references updated to M66/M67.
-- `db/migrations/README.md` — M66/M67 registry rows.
-- `.agent-memory/decisions.md` — DEC-9 + DEC-10 appended.
+- `db/migrations/README.md` — M66/M67 registry rows; M61 rule-count corrected (7→8 to match SQL IN-list + assertion A1).
+- `.agent-memory/decisions.md` — DEC-9 + DEC-10 appended; DEC-12 appended.
+- `tests/unit/migrations/migration-status-gate.test.ts` — new migration-status CI gate: 8 structural tests + 16 live DB probes cross-checking README registry against read-only catalog probes (see DEC-12).
 - `docs/m2.md` — §5 API rows (transition, route-preview, edx/exchanges) + new §5.1 Dossier Seal section.
 
 **Translations:** no user-facing UI strings were added in this phase (route/harness/test/migration/doc work only) — no i18n updates required; stated per the documentation rule.

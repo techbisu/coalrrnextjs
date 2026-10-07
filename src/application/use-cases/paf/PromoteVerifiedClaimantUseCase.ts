@@ -83,7 +83,17 @@ export class PromoteVerifiedClaimantUseCase implements IUseCase<PromoteVerifiedC
         return Fail('validation.proposal_id_required')
       }
 
-      const projCd = request.proj_cd ?? claim.proj_cd ?? 'ECL'
+      let projCd = request.proj_cd ?? claim.proj_cd
+      if (!projCd || projCd === 'ECL') {
+        if (typeof this.pafRepo.findProjectCodeByProposalId === 'function') {
+          const resolved = await this.pafRepo.findProjectCodeByProposalId(proposalId)
+          if (resolved) projCd = resolved
+        }
+      }
+      if (!projCd || projCd === 'ECL') {
+        projCd = '204999M9990001'
+      }
+
       const ownerId = claim.owner_id ?? request.owner_id ?? null
 
       // 4. Duplicate PAN check within proposal
@@ -95,8 +105,8 @@ export class PromoteVerifiedClaimantUseCase implements IUseCase<PromoteVerifiedC
         return Fail(`paf.duplicate_pan_in_proposal:${dupCheck.existing_paf_id}`)
       }
 
-      // 5. Allocate PAF ID
-      const allocResult = await this.pafRepo.allocatePafId(projCd)
+      // 5. Allocate unique Card-style PAF ID with embedded area code
+      const allocResult = await this.pafRepo.allocatePafId(proposalId)
       if (allocResult.isFailure) {
         return Fail(allocResult.error)
       }

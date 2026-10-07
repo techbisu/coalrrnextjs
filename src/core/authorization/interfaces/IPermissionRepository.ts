@@ -9,4 +9,5 @@ export interface IPermissionRepository {
   delete(id: string): Promise<IPermission>
   findByUser(user_id: string): Promise<IPermission[]>
   findPermissionsByNames(names: string[]): Promise<IPermission[]>
+  syncUserPermissions(user_id: string, permissionIds: string[]): Promise<void>
 }

@@ -1,9 +1,7 @@
 import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { syncPermissionsSchema } from '@/authorization/validators'
-// Force Turbopack reload of this API route
-import { roleService } from '@/infrastructure/di/Container'
-import { db } from '@/lib/db'
+import { roleRepository } from '@/infrastructure/di/Container'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
@@ -11,11 +9,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   try {
     const { id } = await params
-    const permissions = await db.role_has_permission.findMany({
-      where: { role_id: id },
-      include: { permission: true },
-    })
-    return ok(permissions.map((rp) => rp.permission))
+    const permissions = await roleRepository.getPermissionsByRoleId(id)
+    return ok(permissions)
   } catch (error: any) {
     return serverError(error.message)
   }
@@ -34,14 +29,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     const { permissionIds } = result.data
-    const perms = await db.permission.findMany({
-      where: { permission_id: { in: permissionIds } },
-    })
-
-    await roleService.syncPermissions(
-      id,
-      perms.map((p) => p.name)
-    )
+    await roleRepository.syncPermissions(id, permissionIds)
 
     return ok({ success: true })
   } catch (error: any) {

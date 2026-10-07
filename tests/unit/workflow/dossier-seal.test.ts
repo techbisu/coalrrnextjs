@@ -69,7 +69,13 @@ vi.mock('@/lib/db', () => {
       create: vi.fn(async ({ data }: any) => { s.versions.push(data); return data }),
     },
     file_record: {
-      create: vi.fn(async ({ data }: any) => { s.files.push(data); return data }),
+      create: vi.fn(async ({ data }: any) => {
+        s.files.push(data)
+        if (data.file_version?.create) {
+          s.versions.push({ file_id: data.file_id, ...data.file_version.create })
+        }
+        return data
+      }),
     },
     exchange: {
       findFirst: vi.fn(async ({ where }: any) =>
@@ -327,5 +333,41 @@ describe('CONSUME — whitelist mutation gate', () => {
     expect(otherType.isSuccess).toBe(true)
     const noSeal = await useCase.assertMutationAllowed({ checkableType: 'acq_land_schedule', checkableId: 'p1', mutation: 'document' })
     expect(noSeal.isSuccess).toBe(true)
+  })
+})
+
+describe('DOWNLOAD — working and sealed docket ZIP export', () => {
+  it('compiles a working dossier ZIP on the fly when unsealed (e.g. during verification)', async () => {
+    const res = await useCase.getOrCompileDossierZip({
+      entityType: 'acq_land_schedule',
+      entityId: 'p1',
+    })
+    expect(res.isSuccess).toBe(true)
+    expect(res.value!.isSealed).toBe(false)
+    expect(res.value!.fileName).toMatch(/dossier-working-p1\.zip/)
+    expect(res.value!.artifactCount).toBe(4) // 2 submissions + 1 doc + 1 attachment
+    expect(res.value!.buffer.length).toBeGreaterThan(100)
+
+    // Unpack ZIP to verify manifest
+    const zip = new PizZip(res.value!.buffer)
+    const manifestFile = zip.file('manifest.json')
+    expect(manifestFile).not.toBeNull()
+    const manifest = JSON.parse(manifestFile!.asText())
+    expect(manifest.status).toBe('WORKING_DOSSIER')
+    expect(manifest.artifact_count).toBe(4)
+  })
+
+  it('serves the stored certified sealed ZIP once formally sealed at apex', async () => {
+    await useCase.seal({ ...PARAMS, triggerState: 'CmdSanctionPending', actorUserId: 42 })
+
+    const res = await useCase.getOrCompileDossierZip({
+      entityType: 'acq_land_schedule',
+      entityId: 'p1',
+    })
+    expect(res.isSuccess).toBe(true)
+    expect(res.value!.isSealed).toBe(true)
+    expect(res.value!.fileName).toBe('dossier-seal-p1.zip')
+    expect(res.value!.artifactCount).toBe(4)
+    expect(res.value!.buffer.length).toBeGreaterThan(100)
   })
 })

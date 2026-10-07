@@ -6,16 +6,19 @@ import { useRouter } from 'next/navigation'
 import { routes } from '@/lib/url/UrlService'
 import { SectionCard, StatTile, DataTable, StateBadge } from '@/shared/components/coalrr'
 import type { Column } from '@/shared/components/coalrr'
-import { formatINR, formatNumber, timeAgo,  } from '@/lib/utils/formatters'
-import { useAuth } from '@/authorization/providers/AuthProvider'
+import { formatINR, formatNumber, timeAgo } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
+import { Can } from '@/core/authorization/components'
 import {
   Building2, MapPin, FileText, Calculator, Lock, Users, AlertTriangle,
-  Clock, IndianRupee, Layers, CheckCircle2,
+  Clock, IndianRupee, Layers, CheckCircle2, PenTool, ListChecks, ShieldCheck,
+  ArrowRight,
 } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Progress } from '@/shared/components/ui/progress'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import type { WorkflowTaskItemDto } from '@/domain/repositories/IWorkflowTaskRepository'
+import { useDashboardRealtime } from '@/shared/hooks/useDashboardRealtime'
 
 interface DashboardData {
   stats: {
@@ -44,9 +47,6 @@ async function fetchDashboard(): Promise<DashboardData> {
   return r.json()
 }
 
-const LAND_TYPE_LABEL: Record<string, string> = {
-  forest: 'Forest', got_patta: 'Govt/Patta', tenancy: 'Tenancy', debottar: 'Debottar',
-}
 /**
  * Budget utilization severity tiers (same value = same color):
  * < 60% healthy, 60-89% watch, >= 90% critical.
@@ -64,6 +64,7 @@ const LAND_TYPE_COLOR: Record<string, string> = {
 
 export function DashboardView() {
   const t = useAppTranslation('Dashboard')
+  const { isConnected } = useDashboardRealtime()
   const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: fetchDashboard })
   const { setView, selectPayroll } = useUiState()
   const router = useRouter()
@@ -75,7 +76,20 @@ export function DashboardView() {
       {/* Header w/ notifications */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">{t('view.overview_title')}</h2>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight">{t('view.overview_title')}</h2>
+            {isConnected ? (
+              <Badge variant="outline" className="gap-1.5 border-success/30 bg-success-soft text-[11px] font-medium text-success-soft-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" />
+                {t('view.live_updates', 'Live Updates')}
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="gap-1.5 border-border text-[11px] font-normal text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+                {t('view.connecting', 'Connecting...')}
+              </Badge>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">{t('view.overview_desc')}</p>
         </div>
       </div>
@@ -92,23 +106,25 @@ export function DashboardView() {
 
       {/* Budget + alerts */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard title={t('view.budget_title')} icon={IndianRupee} description={t('view.budget_desc')}>
-          {data && (
-            <div className="space-y-3">
-              <div className="flex items-baseline justify-between">
-                <div>
-                  <p className="text-2xl font-bold tabular-nums">{formatINR(data.stats.totalSpent)}</p>
-                  <p className="text-xs text-muted-foreground">{t('view.of_total', { amount: formatINR(data.stats.totalBudget) })}</p>
+        <Can permission="payroll.view">
+          <SectionCard title={t('view.budget_title')} icon={IndianRupee} description={t('view.budget_desc')}>
+            {data && (
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <p className="text-2xl font-bold tabular-nums">{formatINR(data.stats.totalSpent)}</p>
+                    <p className="text-xs text-muted-foreground">{t('view.of_total', { amount: formatINR(data.stats.totalBudget) })}</p>
+                  </div>
+                  <Badge className={getBudgetUtilizationSeverity(data.stats.budgetUtilization)}>
+                    {data.stats.budgetUtilization}%
+                  </Badge>
                 </div>
-                <Badge className={getBudgetUtilizationSeverity(data.stats.budgetUtilization)}>
-                  {data.stats.budgetUtilization}%
-                </Badge>
+                <Progress value={Number(data.stats.budgetUtilization)} className="h-2" indicatorClassName={getBudgetUtilizationSeverity(data.stats.budgetUtilization).replace('border-', 'bg-').replace('-soft ', '-solid ').replace('-soft-', '-solid-')} />
+                <p className="text-xs text-muted-foreground">{t('view.remaining')}: <span className="font-medium text-foreground">{formatINR(String(Number(data.stats.totalBudget) - Number(data.stats.totalSpent)))}</span></p>
               </div>
-              <Progress value={Number(data.stats.budgetUtilization)} className="h-2" indicatorClassName={getBudgetUtilizationSeverity(data.stats.budgetUtilization).replace('border-', 'bg-').replace('-soft ', '-solid ').replace('-soft-', '-solid-')} />
-              <p className="text-xs text-muted-foreground">{t('view.remaining')}: <span className="font-medium text-foreground">{formatINR(String(Number(data.stats.totalBudget) - Number(data.stats.totalSpent)))}</span></p>
-            </div>
-          )}
-        </SectionCard>
+            )}
+          </SectionCard>
+        </Can>
 
         <SectionCard title={t('view.alerts_title')} icon={AlertTriangle} description={t('view.alerts_desc')}>
           {data && (
@@ -119,8 +135,8 @@ export function DashboardView() {
                 <AlertRow icon={CheckCircle2} color="violet" label={t('view.alert_pending_reviews')} value={data.stats.pendingReviewCount} onClick={() => { setView('workflow-inbox'); router.push(routes.workflow.list()); }} />
               </div>
               
-              {/* Personal Action Center */}
-              <MyPendingTasksList />
+              {/* Live Action Center */}
+              <LiveActionCenter isConnected={isConnected} />
             </div>
           )}
         </SectionCard>
@@ -131,12 +147,13 @@ export function DashboardView() {
               {Object.entries(data.landTypeDistribution).map(([type, count]) => {
                 const total = data.plots.length || 1
                 const pct = (count / total) * 100
+                const formattedType = type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
                 return (
                   <div key={type} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="flex items-center gap-2">
                         <span className={`h-2 w-2 rounded-sm ${LAND_TYPE_COLOR[type] ?? 'bg-muted-foreground'}`} />
-                        {t(`view.land_types.${type}`, LAND_TYPE_LABEL[type] ?? type)}
+                        {t(`view.land_types.${type}`, formattedType)}
                       </span>
                       <span className="font-medium tabular-nums">{count} {t('view.plots')}</span>
                     </div>
@@ -150,28 +167,30 @@ export function DashboardView() {
       </div>
 
       {/* Active payrolls */}
-      <SectionCard
-        title={t('view.active_payrolls')}
-        icon={Calculator}
-        description={t('view.active_payrolls_desc')}
-        action={<button onClick={() => { setView('payroll-builder'); router.push(routes.payroll.list()); }} className="text-xs font-medium text-brand hover:underline">{t('view.open_builder')} →</button>}
-      >
-        <DataTable
-          loading={isLoading}
-          columns={[
-            { key: 'payroll_code', header: t('view.col_code'), sortable: true, render: (r) => <span className="font-mono text-xs font-medium">{r.payroll_code}</span> },
-            { key: 'projectName', header: t('view.col_project'), sortable: true },
-            { key: 'state', header: t('view.col_state'), render: (r) => <StateBadge state={r.state} /> },
-            { key: 'landowner_count', header: t('view.col_landowners'), align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{r.landowner_count}</span> },
-            { key: 'total_award', header: t('view.col_total_award'), align: 'right', sortable: true, render: (r) => <span className="font-medium tabular-nums">{formatINR(r.total_award)}</span> },
-            { key: 'entry_ts', header: t('view.col_created'), render: (r) => <span className="text-xs text-muted-foreground">{timeAgo(r.entry_ts)}</span> },
-          ] as Column<DashboardData['payrolls'][0]>[]}
-          data={data?.payrolls ?? []}
-          getRowId={(r) => r.id}
-          onRowClick={(r) => { selectPayroll(r.id); setView('payroll-builder'); router.push(routes.payroll.list()); }}
-          pageSize={5}
-        />
-      </SectionCard>
+      <Can permission="payroll.view">
+        <SectionCard
+          title={t('view.active_payrolls')}
+          icon={Calculator}
+          description={t('view.active_payrolls_desc')}
+          action={<button onClick={() => { setView('payroll-builder'); router.push(routes.payroll.list()); }} className="text-xs font-medium text-brand hover:underline">{t('view.open_builder')} →</button>}
+        >
+          <DataTable
+            loading={isLoading}
+            columns={[
+              { key: 'payroll_code', header: t('view.col_code'), sortable: true, render: (r) => <span className="font-mono text-xs font-medium">{r.payroll_code}</span> },
+              { key: 'projectName', header: t('view.col_project'), sortable: true },
+              { key: 'state', header: t('view.col_state'), render: (r) => <StateBadge state={r.state} /> },
+              { key: 'landowner_count', header: t('view.col_landowners'), align: 'right', sortable: true, render: (r) => <span className="tabular-nums">{r.landowner_count}</span> },
+              { key: 'total_award', header: t('view.col_total_award'), align: 'right', sortable: true, render: (r) => <span className="font-medium tabular-nums">{formatINR(r.total_award)}</span> },
+              { key: 'entry_ts', header: t('view.col_created'), render: (r) => <span className="text-xs text-muted-foreground">{timeAgo(r.entry_ts)}</span> },
+            ] as Column<DashboardData['payrolls'][0]>[]}
+            data={data?.payrolls ?? []}
+            getRowId={(r) => r.id}
+            onRowClick={(r) => { selectPayroll(r.id); setView('payroll-builder'); router.push(routes.payroll.list()); }}
+            pageSize={5}
+          />
+        </SectionCard>
+      </Can>
 
       {/* Grievances + recent ledger */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -196,24 +215,26 @@ export function DashboardView() {
           )}
         </SectionCard>
 
-        <SectionCard title={t('view.recent_ledger')} icon={Lock} description={t('view.recent_ledger_desc')}>
-          <ul className="space-y-2">
-            {(data?.ledger_entries ?? []).slice(0, 4).map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{e.payee_name}</p>
-                  <p className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-                    {e.row_hash ? <><Lock className="h-2.5 w-2.5" aria-hidden /> {e.row_hash.slice(0, 16)}…</> : 'pending'}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold tabular-nums">{formatINR(String(Number(e.amount_land) + Number(e.amount_rnr)))}</p>
-                  <p className="text-xs text-muted-foreground">{timeAgo(e.paid_at)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
+        <Can permission="payment.view">
+          <SectionCard title={t('view.recent_ledger')} icon={Lock} description={t('view.recent_ledger_desc')}>
+            <ul className="space-y-2">
+              {(data?.ledger_entries ?? []).slice(0, 4).map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{e.payee_name}</p>
+                    <p className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                      {e.row_hash ? <><Lock className="h-2.5 w-2.5" aria-hidden /> {e.row_hash.slice(0, 16)}…</> : t('view.pending', 'pending')}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold tabular-nums">{formatINR(String(Number(e.amount_land) + Number(e.amount_rnr)))}</p>
+                    <p className="text-xs text-muted-foreground">{timeAgo(e.paid_at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        </Can>
       </div>
     </div>
   )
@@ -245,68 +266,190 @@ function AlertRow({ icon: Icon, color, label, value, onClick }: {
   )
 }
 
-function MyPendingTasksList() {
+interface WorkflowInboxApiResponse {
+  ok: boolean
+  data?: {
+    items: WorkflowTaskItemDto[]
+    total: number
+    page: number
+    pageSize: number
+    totalPages: number
+  }
+}
+
+function getTaskTypeIcon(taskType: string) {
+  switch (taskType) {
+    case 'SIGNATURE':
+      return <PenTool className="h-3.5 w-3.5 text-blue-500" />
+    case 'CHECKLIST':
+      return <ListChecks className="h-3.5 w-3.5 text-violet-500" />
+    case 'APPROVAL':
+      return <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+    case 'REVIEW':
+      return <FileText className="h-3.5 w-3.5 text-amber-500" />
+    case 'DATA_ENTRY':
+    default:
+      return <Layers className="h-3.5 w-3.5 text-primary" />
+  }
+}
+
+function getUrgencyBadge(dueAt: string | null, t: (key: string, fb?: any) => string) {
+  if (!dueAt) {
+    return (
+      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+        <Clock className="mr-1 h-2.5 w-2.5 opacity-60" />
+        {t('view.sla_standard', 'Standard SLA')}
+      </Badge>
+    )
+  }
+
+  const dueTime = new Date(dueAt).getTime()
+  const now = Date.now()
+  const diffMs = dueTime - now
+  const diffHours = Math.ceil(diffMs / (1000 * 60 * 60))
+  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+
+  if (diffMs < 0) {
+    const overdueDays = Math.abs(diffDays)
+    return (
+      <Badge variant="destructive" className="gap-1 text-[10px] font-medium animate-pulse">
+        <AlertTriangle className="h-2.5 w-2.5" />
+        {overdueDays > 0 ? t('view.sla_overdue_days', { days: overdueDays }) : t('view.sla_overdue', 'Overdue')}
+      </Badge>
+    )
+  }
+
+  if (diffDays <= 3) {
+    return (
+      <Badge className="gap-1 text-[10px] font-medium bg-warning-soft text-warning-soft-foreground border border-warning/30">
+        <Clock className="h-2.5 w-2.5" />
+        {diffHours <= 24 ? t('view.sla_due_hours', { hours: Math.max(1, diffHours) }) : t('view.sla_due_days', { days: diffDays })}
+      </Badge>
+    )
+  }
+
+  return (
+    <Badge className="gap-1 text-[10px] font-medium bg-success-soft text-success-soft-foreground border border-success/30">
+      <CheckCircle2 className="h-2.5 w-2.5" />
+      {t('view.sla_on_track', { days: diffDays })}
+    </Badge>
+  )
+}
+
+function LiveActionCenter({ isConnected }: { isConnected?: boolean }) {
   const t = useAppTranslation('Dashboard')
   const { setView } = useUiState()
   const router = useRouter()
-  const { data: tasks, isLoading } = useQuery({
-    queryKey: ['user-pending-tasks'],
+
+  const { data: inboxData, isLoading } = useQuery({
+    queryKey: ['dashboard-action-center-tasks'],
     queryFn: async () => {
-      const res = await fetch('/api/profile/tasks')
-      if (!res.ok) throw new Error('Failed to fetch tasks')
-      return res.json() as Promise<Array<{
-        id: string;
-        review_task_id?: string;
-        entity_type?: string;
-        entity_id?: string;
-        reviewable_type?: string;
-        reviewable_id?: string;
-        role: string;
-        status: string;
-        entry_ts: string;
-      }>>
-    }
+      const res = await fetch('/api/workflow/inbox?status=PENDING&pageSize=5&scope=my')
+      if (!res.ok) {
+        return null
+      }
+      return (await res.json()) as WorkflowInboxApiResponse
+    },
   })
 
-  if (isLoading) return <div className="text-xs text-muted-foreground animate-pulse">{t('view.loading_tasks')}</div>
-  if (!tasks || tasks.length === 0) return null
+  const tasks = inboxData?.data?.items ?? []
+
+  const handleRouteToWorkflow = () => {
+    setView('workflow-inbox')
+    router.push(routes.workflow.list())
+  }
+
+  if (isLoading) {
+    return (
+      <div className="mt-4 border-t border-border pt-4">
+        <div className="flex items-center justify-between mb-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <span className={`h-1.5 w-1.5 rounded-full ${isConnected ? 'bg-success animate-pulse' : 'bg-brand animate-pulse'}`} />
+            {t('view.action_center_title', 'Live Action Center')}
+          </h4>
+        </div>
+        <p className="text-xs text-muted-foreground animate-pulse">
+          {t('view.loading_tasks', 'Loading pending workflow tasks...')}
+        </p>
+      </div>
+    )
+  }
 
   return (
-    <div className="mt-4 pt-4 border-t border-border">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('view.my_action_center')}</h4>
-      <ul className="space-y-2">
-        {tasks.map(task => {
-          const type = task.entity_type ?? task.reviewable_type
-          const taskId = task.review_task_id ?? task.id
-          return (
-          <li key={taskId}>
-            <button
-              onClick={() => {
-                if (type === 'document_signature') {
-                  // Actually the reviewable_id is the document_instance.id.
-                  // We can route to the proposal or document-engine workspace. 
-                  // For now, let's just route to proposals list or a specific view.
-                  // Let's route to workflow inbox
-                  setView('workflow-inbox')
-                  router.push(routes.workflow.list())
-                }
-              }}
-              className="flex w-full items-center justify-between gap-3 rounded-md border border-warning bg-warning-soft px-3 py-2 text-left transition hover:bg-brand-soft dark:bg-warning-soft dark:border-warning"
-            >
-              <div className="flex flex-col min-w-0">
-                <span className="text-sm font-medium text-brand-soft-foreground dark:text-brand-soft-foreground truncate">
-                  {type === 'document_signature' ? t('view.signature_required') : t('view.action_required')}
-                </span>
-                <span className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground truncate">{t('view.role_label', { role: task.role })}</span>
-              </div>
-              <span className="text-xs whitespace-nowrap bg-brand-soft text-brand-soft-foreground px-1.5 py-0.5 rounded-sm">
-                {timeAgo(task.entry_ts)}
-              </span>
-            </button>
-          </li>
-          )
-        })}
-      </ul>
+    <div className="mt-4 border-t border-border pt-4">
+      <div className="flex items-center justify-between mb-2.5">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${isConnected ? 'bg-success animate-pulse' : 'bg-brand animate-pulse'}`} />
+          {t('view.action_center_title', 'Live Action Center')}
+        </h4>
+        <button
+          onClick={handleRouteToWorkflow}
+          className="text-[11px] font-medium text-brand hover:underline inline-flex items-center gap-0.5"
+        >
+          {t('view.view_all_inbox', 'View Inbox')}
+          <ArrowRight className="h-2.5 w-2.5" />
+        </button>
+      </div>
+
+      {tasks.length === 0 ? (
+        <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-3 text-center">
+          <CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-success" />
+          <p className="text-xs font-medium text-foreground">{t('view.no_pending_tasks', 'All Caught Up')}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {t('view.no_pending_tasks_desc', 'No pending statutory workflow tasks assigned to you.')}
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {tasks.map((task) => {
+            const taskId = task.workflow_task_id || task.id
+            const processName = task.process_instance?.process_definition?.name
+              || task.proposal?.project_name
+              || task.proposal?.proposal_no
+              || task.phase_code
+            const taskLabel = task.task_label || t('view.unnamed_task', 'Workflow Task')
+
+            return (
+              <li key={taskId}>
+                <div className="flex flex-col gap-2 rounded-md border border-border/70 bg-card p-2.5 transition hover:border-brand-ring hover:bg-brand-soft/20">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="shrink-0 p-1 rounded bg-muted/60">
+                        {getTaskTypeIcon(task.task_type)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-foreground truncate" title={taskLabel}>
+                          {taskLabel}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground truncate" title={processName}>
+                          {processName}
+                          {task.proposal?.proposal_no && ` • ${task.proposal.proposal_no}`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      {getUrgencyBadge(task.due_at, t)}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[11px]">
+                    <span className="text-[10px] font-mono uppercase text-muted-foreground">
+                      {task.phase_code}
+                    </span>
+                    <button
+                      onClick={handleRouteToWorkflow}
+                      className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
+                    >
+                      {t('view.action_open', 'Open Task')}
+                      <ArrowRight className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }

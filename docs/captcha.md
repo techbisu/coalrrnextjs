@@ -5,7 +5,7 @@ The CAPTCHA module provides a mathematical challenge-response mechanism to prote
 ## Architecture
 
 - **Domain/Use Cases**: `GenerateCaptchaUseCase`, `ValidateCaptchaUseCase`, `RefreshCaptchaUseCase`
-- **Infrastructure**: Prisma-backed repositories for challenges, configurations, and audit logging.
+- **Infrastructure**: Prisma-backed repositories for challenges (`public.captcha_challenge`), configurations (`public.captcha_config`), and audit logging (`audit.captcha_audit_log` in the `audit` PostgreSQL schema per migration M69).
 - **Provider**: Supports dynamically switching between `MathProvider` (plain text arithmetic) and `SvgProvider` (distorted SVG images for alphanumeric and math equations).
 - **DI Container**: Use cases are exposed via `src/infrastructure/di/Container.ts`.
 

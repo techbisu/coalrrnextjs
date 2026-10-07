@@ -380,7 +380,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
           try {
             if (line.source_module.includes('compensation')) {
               const compLines = await db.$queryRaw<any[]>`
-                SELECT rate_snapshot FROM public.compensation_payroll_line
+                SELECT rate_snapshot FROM payroll.compensation_payroll_line
                 WHERE id = ${line.payroll_line_id}
                 LIMIT 1;
               `
