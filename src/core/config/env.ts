@@ -48,8 +48,16 @@ const envSchema = z.object({
   AADHAAR_HASH_PEPPER: z.string().min(32).optional(),
 })
 
+// Sanitize env values (strips surrounding quotes and CRLF from container --env-file)
+const sanitizedEnv = Object.fromEntries(
+  Object.entries(process.env).map(([k, v]) => [
+    k,
+    typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '').trim() : v,
+  ])
+)
+
 // Validate env vars
-const parsedEnv = envSchema.safeParse(process.env)
+const parsedEnv = envSchema.safeParse(sanitizedEnv)
 
 if (!parsedEnv.success) {
   console.error('❌ Invalid environment variables:', parsedEnv.error.format())
