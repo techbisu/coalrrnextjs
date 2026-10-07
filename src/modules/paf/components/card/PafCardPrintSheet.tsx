@@ -181,7 +181,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
       </div>
 
       {/* Embedded Print Styling */}
-      <style jsx global>{`
+      <style>{`
         @media print {
           body * {
             visibility: hidden;

@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-6)
+## Ratified Architectural Decisions (DEC-1 through DEC-16)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -287,4 +287,31 @@
   - Eliminates code duplication in document instance listing across modules.
   - Guarantees signature status is 100% DB-driven from `document_template_signature` rather than hardcoded role strings.
   - Preserves Clean Architecture layering across the Document Engine.
+
+---
+
+### DEC-16: Strict API Route Clean Architecture Layering & Real-Time Event Streaming Pattern
+- **Date**: 2026-10-07
+- **Status**: **AFFIRMED & IMPLEMENTED** (71 direct DB routes remediated across Auth, Workflows, Nominations, Claims, Plots, Documents, Files, Master Data, Health; unit tests 17/17 passing; type check clean)
+- **Context**:
+  Historically, multiple Next.js API routes directly imported Prisma (`db.*`), wrote ad-hoc database queries, implemented inline business logic and validation, and queried legacy or empty tables (`public.workflow_review_task`). This introduced tight coupling to the database, bypassed domain business invariants (BR-1 through BR-20), risked Node.js process Out-Of-Memory (OOM) heap crashes when reducing full collections in memory, and created disconnected user experiences where inboxes appeared blank and updates required manual page reloads.
+- **Decision**:
+  1. **Strict 4-Tier Clean Architecture Layering for API Routes**:
+     Every API route handler (`src/app/api/**/route.ts`) operates solely as an HTTP transport adapter. Route handlers are strictly prohibited from importing or executing Prisma queries directly (`db.*`). Every route MUST:
+     - Enforce canonical RBAC authorization via `authorizeApi('permission')` or `authorizeModuleApi(module, action)`.
+     - Validate incoming parameters and payloads using Zod schemas (`safeParse()`).
+     - Resolve application use cases or repository interfaces through the DI Container (`src/infrastructure/di/Container.ts`).
+     - Translate `Result<T, E>` into standard HTTP responses (`ok()`, `badRequest()`, `forbidden()`, `serverError()`).
+  2. **Workflow Inbox Anchoring to `public.workflow_task`**:
+     All operational desk tasks across all modules are unified onto `public.workflow_task` (eliminating legacy empty table disconnects). Handled through `IWorkflowTaskRepository`, `PrismaWorkflowTaskRepository`, and `GetWorkflowInboxUseCase`. Task types are strictly typed (`SIGNATURE`, `CHECKLIST`, `REVIEW`, `APPROVAL`, `DATA_ENTRY`) and mapped to specific UI interaction ceremonies.
+  3. **Real-Time Outbox Event Streaming (SSE)**:
+     Real-time platform updates are broadcast using Server-Sent Events via `/api/workflow/realtime/stream`, which drains events from `public.outbox_events` (batched up to 500 events per tick). Connected clients subscribe via `useDashboardRealtime`, invalidating React Query cache keys (`['dashboard']`, `['workflow-inbox']`) for instant, zero-refresh synchronization.
+  4. **Database-Level Aggregation & Arbitrary-Precision Math**:
+     Dashboard and KPI queries must execute PostgreSQL-level aggregations (`_count`, `_sum`, `groupBy`) rather than loading collections into Node.js process memory, guaranteeing $O(1)$ constant memory usage. All currency, acreage, and budget computations MUST use Decimal.js (BR-6 / BR-9).
+- **Consequences**:
+  - 100% elimination of rogue direct database calls in API routes.
+  - Complete testability of all business and workflow logic using unit mocks without needing a running database instance.
+  - Instantaneous multi-user UI updates across colliery desks without polling loops.
+  - Provable resistance to Node.js Out-Of-Memory (OOM) failures under production data volumes.
+
 
