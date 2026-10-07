@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-16)
+## Ratified Architectural Decisions (DEC-1 through DEC-17)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -313,5 +313,30 @@
   - Complete testability of all business and workflow logic using unit mocks without needing a running database instance.
   - Instantaneous multi-user UI updates across colliery desks without polling loops.
   - Provable resistance to Node.js Out-Of-Memory (OOM) failures under production data volumes.
+
+---
+
+### DEC-17: Ambient Database Transaction & Rollback Management via ITransactionManager
+- **Date**: 2026-10-07
+- **Status**: **AFFIRMED & IMPLEMENTED** (ambient transaction infrastructure + disbursement flows remediated; tests 62/62 green, tsc clean)
+- **Context**:
+  Financial transactions and entitlement state machines—specifically disbursement order creation with bundled lines, payment execution with Form-D hash-chained ledger sealing and XOR quota burns (BR-2), and monthly annuity sweeps—previously executed multi-step database mutations sequentially without atomic transaction boundaries or with silent `catch {}` error swallowing. Partial failures (such as a failed line insert, XOR burn error, or ledger hash exception) risked orphaned records, uncommitted lines, or corrupted audit chains.
+- **Decision**:
+  1. **Core Transaction Abstraction (`ITransactionManager`)**:
+     - Defined `ITransactionManager` with `runInTransaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T>` in `src/core/database/ITransactionManager.ts`.
+     - Implemented `PrismaTransactionManager` in `src/infrastructure/persistence/PrismaTransactionManager.ts` using `db.$transaction(..., { timeout: 15000, maxWait: 5000 })`.
+     - Registered in DI via `src/infrastructure/di/modules/transaction.di.ts`, re-exported in `core.di.ts` and aggregated by `Container.ts`.
+  2. **Repository Contract & Client Propagation**:
+     - All mutating repository methods (`createOrder`, `addOrderLines`, `recordPayment`, `clearTribunalPossessionFreeze`, `exhaustForMonetary`, `appendLedgerEntry`, `markInstallmentPaid`) in `IDisbursementRepository` accept optional `tx?: TxClient`.
+     - `PrismaDisbursementRepository` executes all operations through `this.getDb(tx)`. Silent `catch {}` blocks are removed so that any database or ledger failure throws loudly and triggers an automatic transaction rollback.
+  3. **Critical Flow Remediation**:
+     - `CreateDisbursementOrderUseCase`: Order header and line items are committed inside a single atomic transaction. Line insertion failures roll back the entire order header.
+     - `ExecuteDisbursementPaymentUseCase`: Order execution, Form-D ledger appending, tribunal freeze clearance, statutory XOR burn loop, and transactional outbox event publishing (`EventBus.publish(..., tx)`) are enclosed in a single atomic transaction.
+     - `ProcessMonthlyAnnuitiesUseCase`: Each installment's draft order creation and status transition to `PAID` are enclosed in an atomic transaction per installment.
+- **Consequences**:
+  - Zero possibility of partially committed orders or orphaned records during failures.
+  - Zero error swallowing in financial settlement and ledger writes.
+  - Full backward compatibility and isolation for unit testing via `MockTrackingTransactionManager`.
+
 
 

@@ -28,11 +28,17 @@ import {
   DisbursementOrderStatus,
 } from '@/core/config/disbursement.config'
 import { Audit } from '@/core/audit/services/AuditService'
+import type { TxClient } from '@/core/database/ITransactionManager'
 
 export class PrismaDisbursementRepository implements IDisbursementRepository {
-  async findOrderById(orderId: string): Promise<DisbursementOrderDTO | null> {
+  private getDb(tx?: TxClient) {
+    return (tx as any) ?? db
+  }
+
+  async findOrderById(orderId: string, tx?: TxClient): Promise<DisbursementOrderDTO | null> {
     try {
-      const orders = await db.$queryRaw<any[]>`
+      const client = this.getDb(tx)
+      const orders = await client.$queryRaw<any[]>`
         SELECT o.*,
           COALESCE(
             json_agg(
@@ -149,14 +155,15 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async createOrder(data: Omit<DisbursementOrderDTO, 'order_id' | 'entry_ts'>): Promise<DisbursementOrderDTO> {
+  async createOrder(data: Omit<DisbursementOrderDTO, 'order_id' | 'entry_ts'>, tx?: TxClient): Promise<DisbursementOrderDTO> {
+    const client = this.getDb(tx)
     const orderId = randomUUID()
     const nowEpoch = Math.floor(Date.now() / 1000)
 
     let orderNo = data.order_no
     if (!orderNo) {
       try {
-        const seqResult = await db.$queryRaw<Array<{ allocate_order_no: string }>>`
+        const seqResult = await client.$queryRaw<Array<{ allocate_order_no: string }>>`
           SELECT disbursement.allocate_order_no(${data.proposal_id}::text);
         `
         if (seqResult && seqResult.length > 0) {
@@ -167,7 +174,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       }
     }
 
-    await db.$queryRaw`
+    await client.$queryRaw`
       INSERT INTO disbursement.order (
         order_id, order_no, proposal_id, order_type, payee_type,
         payee_citizen, owner_id, payee_pan_hash, payee_pan_last4, court_id,
@@ -200,8 +207,13 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async addOrderLines(orderId: string, lines: Omit<DisbursementOrderLineDTO, 'line_id' | 'order_id'>[]): Promise<DisbursementOrderLineDTO[]> {
+  async addOrderLines(
+    orderId: string,
+    lines: Omit<DisbursementOrderLineDTO, 'line_id' | 'order_id'>[],
+    tx?: TxClient
+  ): Promise<DisbursementOrderLineDTO[]> {
     if (lines.length === 0) return []
+    const client = this.getDb(tx)
 
     // Generate IDs upfront
     const rows = lines.map((line) => ({
@@ -219,10 +231,9 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       amount: Number(line.amount),
     }))
 
-    // Atomic batch: single transaction with parameterized inserts (safe from SQL injection)
-    await db.$transaction(
-      rows.map((r) =>
-        db.$queryRaw`
+    if (tx) {
+      for (const r of rows) {
+        await client.$queryRaw`
           INSERT INTO disbursement.order_line (
             line_id, order_id, source_module, payroll_id, payroll_line_id,
             share_reg_id, claim_id, paf_id, covers_land, plots, monetary_in_lieu, amount
@@ -233,8 +244,24 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
             ${r.covers_land}, ${r.plots}::jsonb, ${r.monetary_in_lieu}, ${r.amount}
           )
         `
+      }
+    } else {
+      await db.$transaction(
+        rows.map((r) =>
+          db.$queryRaw`
+            INSERT INTO disbursement.order_line (
+              line_id, order_id, source_module, payroll_id, payroll_line_id,
+              share_reg_id, claim_id, paf_id, covers_land, plots, monetary_in_lieu, amount
+            ) VALUES (
+              ${r.line_id}::text, ${r.order_id}::uuid,
+              ${r.source_module}, ${r.payroll_id}, ${r.payroll_line_id},
+              ${r.share_reg_id}, ${r.claim_id}, ${r.paf_id},
+              ${r.covers_land}, ${r.plots}::jsonb, ${r.monetary_in_lieu}, ${r.amount}
+            )
+          `
+        )
       )
-    )
+    }
 
     return rows.map((r) => ({
       line_id: r.line_id,
@@ -351,11 +378,18 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async recordPayment(orderId: string, rtgsUrn: string, actor: string, rtgsAckFileId?: string | null): Promise<PaymentRecordResult> {
+  async recordPayment(
+    orderId: string,
+    rtgsUrn: string,
+    actor: string,
+    rtgsAckFileId?: string | null,
+    tx?: TxClient
+  ): Promise<PaymentRecordResult> {
+    const client = this.getDb(tx)
     const nowEpoch = Math.floor(Date.now() / 1000)
 
     // 1. Update order status to EXECUTED
-    await db.$queryRaw`
+    await client.$queryRaw`
       UPDATE disbursement.order
       SET status = ${disbursementConfig.orderStatuses.EXECUTED},
           rtgs_urn = ${rtgsUrn},
@@ -369,71 +403,71 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     `
 
     // 2. Fetch order and lines to append to Form-D ledger
-    const order = await this.findOrderById(orderId)
+    const order = await this.findOrderById(orderId, tx)
     let createdCount = 0
 
     if (order && order.lines && order.lines.length > 0) {
       for (const line of order.lines) {
+        // Resolve rate_snapshot from upstream payroll lines if available
+        let rateSnapshot: Record<string, unknown> | null = null
         try {
-          // Finding D.1: Resolve rate_snapshot from upstream payroll lines instead of null
-          let rateSnapshot: Record<string, unknown> | null = null
-          try {
-            if (line.source_module.includes('compensation')) {
-              const compLines = await db.$queryRaw<any[]>`
-                SELECT rate_snapshot FROM payroll.compensation_payroll_line
-                WHERE id = ${line.payroll_line_id}
-                LIMIT 1;
-              `
-              if (compLines && compLines.length > 0 && compLines[0].rate_snapshot) {
-                rateSnapshot =
-                  typeof compLines[0].rate_snapshot === 'string'
-                    ? JSON.parse(compLines[0].rate_snapshot)
-                    : compLines[0].rate_snapshot
-              }
-            } else if (line.source_module.includes('rnr')) {
-              const rnrLines = await db.$queryRaw<any[]>`
-                SELECT rate_snapshot FROM rnr.payroll_line
-                WHERE id = ${line.payroll_line_id}
-                LIMIT 1;
-              `
-              if (rnrLines && rnrLines.length > 0 && rnrLines[0].rate_snapshot) {
-                rateSnapshot =
-                  typeof rnrLines[0].rate_snapshot === 'string'
-                    ? JSON.parse(rnrLines[0].rate_snapshot)
-                    : rnrLines[0].rate_snapshot
-              }
+          if (line.source_module.includes('compensation')) {
+            const compLines = await client.$queryRaw<any[]>`
+              SELECT rate_snapshot FROM payroll.compensation_payroll_line
+              WHERE id = ${line.payroll_line_id}
+              LIMIT 1;
+            `
+            if (compLines && compLines.length > 0 && compLines[0].rate_snapshot) {
+              rateSnapshot =
+                typeof compLines[0].rate_snapshot === 'string'
+                  ? JSON.parse(compLines[0].rate_snapshot)
+                  : compLines[0].rate_snapshot
             }
-          } catch {
-            rateSnapshot = null
-          }
-
-          const appendRes = await this.appendLedgerEntry({
-            order_id: orderId,
-            payroll_line_id: line.payroll_line_id,
-            idempotency_key: line.payroll_line_id,
-            payee_type: order.payee_type,
-            payee_pan_hash: order.payee_pan_hash,
-            payee_name: order.payee_pan_last4 ? `PAN-***${order.payee_pan_last4}` : 'Payee',
-            amount_land: line.source_module.includes('compensation') ? line.amount : 0,
-            amount_rnr: line.source_module.includes('rnr') ? line.amount : 0,
-            rtgs_urn: rtgsUrn,
-            rate_snapshot: rateSnapshot,
-            entry_by: actor,
-          })
-
-          if (appendRes.success) {
-            createdCount++
-            // link line to ledger entry
-            if (appendRes.entry_id) {
-              await db.$queryRaw`
-                UPDATE disbursement.order_line
-                SET ledger_entry_id = ${appendRes.entry_id}
-                WHERE line_id = ${line.line_id};
-              `
+          } else if (line.source_module.includes('rnr')) {
+            const rnrLines = await client.$queryRaw<any[]>`
+              SELECT rate_snapshot FROM rnr.payroll_line
+              WHERE id = ${line.payroll_line_id}
+              LIMIT 1;
+            `
+            if (rnrLines && rnrLines.length > 0 && rnrLines[0].rate_snapshot) {
+              rateSnapshot =
+                typeof rnrLines[0].rate_snapshot === 'string'
+                  ? JSON.parse(rnrLines[0].rate_snapshot)
+                  : rnrLines[0].rate_snapshot
             }
           }
         } catch {
-          // ignore duplicate / continue
+          rateSnapshot = null
+        }
+
+        const appendRes = await this.appendLedgerEntry({
+          order_id: orderId,
+          payroll_line_id: line.payroll_line_id,
+          idempotency_key: line.payroll_line_id,
+          payee_type: order.payee_type,
+          payee_pan_hash: order.payee_pan_hash,
+          payee_name: order.payee_pan_last4 ? `PAN-***${order.payee_pan_last4}` : 'Payee',
+          amount_land: line.source_module.includes('compensation') ? line.amount : 0,
+          amount_rnr: line.source_module.includes('rnr') ? line.amount : 0,
+          rtgs_urn: rtgsUrn,
+          rate_snapshot: rateSnapshot,
+          entry_by: actor,
+        }, tx)
+
+        if (!appendRes.success && !appendRes.already_paid) {
+          throw new Error(`Failed to append Form-D ledger entry for line ${line.payroll_line_id}`)
+        }
+
+        if (appendRes.success) {
+          createdCount++
+          // link line to ledger entry
+          if (appendRes.entry_id) {
+            await client.$queryRaw`
+              UPDATE disbursement.order_line
+              SET ledger_entry_id = ${appendRes.entry_id}
+              WHERE line_id = ${line.line_id};
+            `
+          }
         }
       }
     }
@@ -526,8 +560,9 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async clearTribunalPossessionFreeze(orderId: string, actor: string): Promise<void> {
-    const order = await this.findOrderById(orderId)
+  async clearTribunalPossessionFreeze(orderId: string, actor: string, tx?: TxClient): Promise<void> {
+    const client = this.getDb(tx)
+    const order = await this.findOrderById(orderId, tx)
     if (!order) return
     const nowEpoch = Math.floor(Date.now() / 1000)
 
@@ -546,7 +581,7 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
 
     try {
-      await db.$queryRaw`
+      await client.$queryRaw`
         UPDATE disbursement.workflow_freeze
         SET status = 'CLEARED',
             cleared_ts = ${nowEpoch},
@@ -564,9 +599,16 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async exhaustForMonetary(shareRegId: string, payrollLineId: string, payeePanHash: string, actor: string): Promise<ExhaustMonetaryResult> {
+  async exhaustForMonetary(
+    shareRegId: string,
+    payrollLineId: string,
+    payeePanHash: string,
+    actor: string,
+    tx?: TxClient
+  ): Promise<ExhaustMonetaryResult> {
+    const client = this.getDb(tx)
     try {
-      const results = await db.$queryRaw<any[]>`
+      const results = await client.$queryRaw<any[]>`
         SELECT * FROM disbursement.exhaust_for_monetary(
           ${shareRegId},
           ${payrollLineId},
@@ -592,10 +634,11 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async appendLedgerEntry(data: AppendLedgerEntryDTO): Promise<AppendLedgerResult> {
+  async appendLedgerEntry(data: AppendLedgerEntryDTO, tx?: TxClient): Promise<AppendLedgerResult> {
+    const client = this.getDb(tx)
     try {
       const snapshotJson = data.rate_snapshot ? JSON.stringify(data.rate_snapshot) : null
-      const results = await db.$queryRaw<any[]>`
+      const results = await client.$queryRaw<any[]>`
         SELECT * FROM disbursement.append_ledger_entry(
           ${data.order_id}::uuid,
           ${data.payroll_line_id},
@@ -1007,35 +1050,56 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async markInstallmentPaid(installmentId: string, orderId: string, actor: string): Promise<AnnuityInstallmentDTO> {
-    try {
-      await db.$queryRaw`
-        UPDATE disbursement.annuity_installment
-        SET status = ${disbursementConfig.installmentStatuses.PAID},
-            order_id = ${orderId}::uuid
-        WHERE installment_id = ${installmentId}::uuid;
-      `
+  async markInstallmentPaid(
+    installmentId: string,
+    orderId: string,
+    actor: string,
+    tx?: TxClient
+  ): Promise<AnnuityInstallmentDTO> {
+    const client = this.getDb(tx)
 
-      // Check if all installments for this schedule are now paid
-      const remaining = await db.$queryRaw<any[]>`
-        SELECT COUNT(*)::int as pending_cnt
-        FROM disbursement.annuity_installment
+    await client.$queryRaw`
+      UPDATE disbursement.annuity_installment
+      SET status = ${disbursementConfig.installmentStatuses.PAID},
+          order_id = ${orderId}::uuid
+      WHERE installment_id = ${installmentId}::uuid;
+    `
+
+    // Check if all installments for this schedule are now paid
+    const remaining = await client.$queryRaw<any[]>`
+      SELECT COUNT(*)::int as pending_cnt
+      FROM disbursement.annuity_installment
+      WHERE schedule_id = (
+        SELECT schedule_id FROM disbursement.annuity_installment WHERE installment_id = ${installmentId}::uuid
+      ) AND status != ${disbursementConfig.installmentStatuses.PAID};
+    `
+
+    if (remaining && remaining.length > 0 && Number(remaining[0].pending_cnt) === 0) {
+      await client.$queryRaw`
+        UPDATE disbursement.annuity_schedule
+        SET status = ${disbursementConfig.annuityStatuses.EXHAUSTED}
         WHERE schedule_id = (
           SELECT schedule_id FROM disbursement.annuity_installment WHERE installment_id = ${installmentId}::uuid
-        ) AND status != ${disbursementConfig.installmentStatuses.PAID};
+        );
       `
+    }
 
-      if (remaining && remaining.length > 0 && Number(remaining[0].pending_cnt) === 0) {
-        await db.$queryRaw`
-          UPDATE disbursement.annuity_schedule
-          SET status = ${disbursementConfig.annuityStatuses.EXHAUSTED}
-          WHERE schedule_id = (
-            SELECT schedule_id FROM disbursement.annuity_installment WHERE installment_id = ${installmentId}::uuid
-          );
-        `
+    const updated = await client.$queryRaw<any[]>`
+      SELECT installment_id, schedule_id, seq, due_date, order_id, status
+      FROM disbursement.annuity_installment
+      WHERE installment_id = ${installmentId}::uuid
+      LIMIT 1;
+    `
+    if (updated && updated.length > 0) {
+      const r = updated[0]
+      return {
+        installment_id: String(r.installment_id),
+        schedule_id: String(r.schedule_id),
+        seq: Number(r.seq),
+        due_date: r.due_date,
+        order_id: r.order_id ? String(r.order_id) : null,
+        status: String(r.status),
       }
-    } catch {
-      // Fallback
     }
 
     return {

@@ -52,6 +52,12 @@ Execution is strictly gated on `FINANCE_APPROVED` status only. Orders in `DRAFT`
 ### 2.6 Sensitive Bank PII Security
 Bank account details (`account_number`, `ifsc`, `bank_name`, `branch`) are protected with AES-256-GCM authenticated encryption (`DisbursementSecurityService`). PII reads are restricted to authorized personnel and strictly audit-logged via `Container.auditService.logCustomAction`.
 
+### 2.7 Transaction Integrity & Atomic Rollback Guarantees (DEC-17)
+All multi-step financial operations are wrapped in atomic database transactions via `ITransactionManager`:
+- **Payment Execution**: Order execution, Form-D immutable ledger sealing (BR-6), tribunal freeze unfreezing, XOR quota burns (BR-2), and transactional outbox event publishing commit or roll back as a single atomic unit.
+- **Order Creation**: Order header creation and batch order lines persist within a single transaction; failed line insertion rolls back the order header.
+- **Zero Error Swallowing**: Empty `catch {}` blocks are strictly eliminated across `PrismaDisbursementRepository`, ensuring all database and trigger failures bubble up to trigger immediate PostgreSQL transaction rollback.
+
 ---
 
 ## 3. Application Structure
@@ -63,14 +69,18 @@ Bank account details (`account_number`, `ifsc`, `bank_name`, `branch`) are prote
 | **Config** | `src/core/config/disbursement.config.ts` | Single source of truth for limits, thresholds, statuses |
 | **Config** | `src/core/config/module-codes.config.ts` | Canonical `MODULE_CODES.DISBURSEMENT`, entity types |
 | **Validation** | `src/shared/schemas/disbursement.schema.ts` | Shared client/server Zod schemas (`.safeParse` only) |
-| **Domain/Module** | `src/modules/disbursement/interfaces/IDisbursementRepository.ts` | Clean repository contract and DTOs |
-| **Infrastructure** | `src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts` | Database queries & PostgreSQL procedure bindings |
+| **Domain/Core** | `src/core/database/ITransactionManager.ts` | Ambient transaction manager interface (`TxClient`) |
+| **Domain/Module** | `src/modules/disbursement/interfaces/IDisbursementRepository.ts` | Clean repository contract and DTOs with `tx?: TxClient` |
+| **Infrastructure** | `src/infrastructure/persistence/PrismaTransactionManager.ts` | Prisma interactive transaction implementation (DEC-17) |
+| **Infrastructure** | `src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts` | Database queries, PostgreSQL procedure bindings, `getDb(tx)` |
 | **Application** | `src/application/use-cases/disbursement/CheckConvergenceUseCase.ts` | Executes per-payee convergence guard |
-| **Application** | `src/application/use-cases/disbursement/CreateDisbursementOrderUseCase.ts` | Creates payment orders and adds lines |
+| **Application** | `src/application/use-cases/disbursement/CreateDisbursementOrderUseCase.ts` | Atomically creates payment orders and adds lines |
 | **Application** | `src/application/use-cases/disbursement/ApproveDisbursementOrderUseCase.ts` | Enforces finance manager approval (Finding A.3) |
-| **Application** | `src/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase.ts` | Seals payments, writes Form-D ledger, unfreezes tribunal possession, executes XOR burn |
+| **Application** | `src/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase.ts` | Atomically seals payments, writes Form-D ledger, unfreezes tribunal possession, executes XOR burn |
 | **Application** | `src/application/use-cases/disbursement/TransformToTribunalUseCase.ts` | Redirects disputed payouts to court accounts |
+| **Application** | `src/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase.ts` | Atomically processes due monthly annuity installments |
 | **Security** | `src/modules/disbursement/services/DisbursementSecurityService.ts` | AES-256-GCM bank details encryption/decryption (Finding F.2) |
+| **DI** | `src/infrastructure/di/modules/transaction.di.ts` | Global transaction manager DI registration |
 | **DI** | `src/infrastructure/di/modules/disbursement.di.ts` | Module dependency injection container |
 
 ### 3.2 API Routes
@@ -257,4 +267,129 @@ Note: No `ledger.edit` or `ledger.delete` permissions exist — by design. The l
 ### 11.4 Section L Frontend Workspace
 - `DisbursementWorkspaceView`: 12-column responsive layout with 5 tabs (Orders & Convergence, RTGS Execution, Form-D Ledger, Annuities, Bank Reconciliation) and 4 sidebar widgets (`ConvergenceGateCard`, `FinancialSummaryCard`, `HashChainIntegrityCard`, `WorkflowTransitionsCard`).
 - Mounted at `src/app/(dashboard)/disbursement/page.tsx` and registered in `NAV_ITEMS` under `/disbursement`.
+
+---
+
+## 12. Database Transaction Management & Rollback Guarantees (DEC-17)
+
+### 12.1 Ambient Transaction Management Pattern
+The disbursement subsystem deals with irreversible public funds, statutory land entitlements, and cryptographic hash-chained ledgers. To ensure that partial execution, network failure, or database errors never leave orphaned records, broken chains, or inconsistent entitlement states, all multi-entity mutations are executed using the **Ambient Transaction Pattern** defined in Architectural Decision `DEC-17`.
+
+- **Core Interface (`ITransactionManager`)**:
+  Located at `src/core/database/ITransactionManager.ts`, this interface defines the ambient transaction contract:
+  ```typescript
+  export type TxClient = Prisma.TransactionClient
+
+  export interface ITransactionManager {
+    runInTransaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T>
+  }
+  ```
+- **Prisma Implementation (`PrismaTransactionManager`)**:
+  Located at `src/infrastructure/persistence/PrismaTransactionManager.ts`, this adapter wraps Prisma's interactive `$transaction` API with protective enterprise timeouts:
+  ```typescript
+  export class PrismaTransactionManager implements ITransactionManager {
+    async runInTransaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T> {
+      return (db as any).$transaction(async (tx: TxClient) => fn(tx), {
+        timeout: 15000, // 15s execution timeout
+        maxWait: 5000,  // 5s transaction acquisition wait
+      })
+    }
+  }
+  ```
+- **Dependency Injection**:
+  Registered in `src/infrastructure/di/modules/transaction.di.ts` and exported through `Container.ts` (`Container.transactionManager`). Injected directly into use case constructors.
+
+### 12.2 Standardized Repository Propagation (`tx?: TxClient`)
+Repositories in the disbursement module never manage transaction boundaries directly. Instead, they accept an optional transactional client `tx?: TxClient` across all mutating methods and resolve the active database handle through a standardized helper method:
+```typescript
+export class PrismaDisbursementRepository implements IDisbursementRepository {
+  private getDb(tx?: TxClient) {
+    return (tx as any) ?? db
+  }
+
+  async createOrder(data: CreateOrderInput, tx?: TxClient): Promise<DisbursementOrderDTO> {
+    const client = this.getDb(tx)
+    // executes against active transaction client when provided, or root db client
+    ...
+  }
+}
+```
+
+### 12.3 Strict Elimination of Silent `catch {}` Error Swallowing
+A critical requirement of transaction integrity is **fail-loud execution**. Historically, certain repository operations wrapped low-level errors in empty `try {} catch {}` blocks, which prevented the ambient Prisma transaction from rolling back and concealed statutory invariant failures.
+
+Under DEC-17:
+- All silent `catch {}` blocks have been eradicated from `PrismaDisbursementRepository`.
+- Any PostgreSQL constraint violation (e.g. duplicate idempotency key on Form-D, foreign key mismatch, check constraint failure) throws immediately.
+- The throwing error forces Prisma to issue an immediate `ROLLBACK` for the ambient transaction.
+- The Use Case catches the error at its outer boundary and returns a clean, user-friendly `Fail(error.message)` per the `Result<T, E>` pattern without corrupting database state.
+
+### 12.4 Disbursement Module Transaction Integrity Flows
+
+#### 1. Atomic Payment Execution (`ExecuteDisbursementPaymentUseCase`)
+Executing a disbursement order is an apex financial operation involving multiple interrelated tables and downstream reactions. In `ExecuteDisbursementPaymentUseCase`, all five critical mutation phases run inside a single atomic transaction:
+```mermaid
+sequenceDiagram
+    participant UC as ExecuteDisbursementPaymentUseCase
+    participant TM as ITransactionManager
+    participant Repo as PrismaDisbursementRepository
+    participant DB as PostgreSQL (Tx)
+    participant Bus as EventBus
+
+    UC->>TM: runInTransaction(fn)
+    activate TM
+    TM->>DB: BEGIN TRANSACTION
+    TM->>Repo: recordPayment(order_id, rtgs_urn, actor, ack_file, tx)
+    Repo->>DB: UPDATE disbursement.order SET status='EXECUTED'
+    Repo->>DB: INSERT INTO disbursement.form_d_ledger (BR-6 Append-Only)
+    opt If Tribunal Order
+        TM->>Repo: clearTribunalPossessionFreeze(order_id, actor, tx)
+        Repo->>DB: UPDATE disbursement.workflow_freeze SET is_frozen=false
+    end
+    loop For each monetary_in_lieu line (BR-2 XOR Burn)
+        TM->>Repo: exhaustForMonetary(share_reg_id, ..., tx)
+        Repo->>DB: INSERT INTO disbursement.entitlement_ledger (AREA_EXHAUSTED_MONETARY)
+        Repo->>DB: UPDATE claims.share_register SET status='EXHAUSTED_MONETARY'
+    end
+    TM->>Bus: publish(DISBURSEMENT_COMPLETED, tx)
+    Bus->>DB: INSERT INTO public.outbox_events
+    alt All operations succeed
+        TM->>DB: COMMIT TRANSACTION
+        UC-->>UC: Return Ok(PaymentRecordResult)
+    else Any step fails (e.g. XOR Burn Failure, Constraint Violation)
+        TM->>DB: ROLLBACK TRANSACTION (All changes reverted)
+        UC-->>UC: Return Fail(error.message)
+    end
+    deactivate TM
+```
+- **Step 1 — Payment Recording**: Order status updates to `EXECUTED` and payment audit metadata is written.
+- **Step 2 — Form-D Permanent Ledger Append (BR-6)**: Appends immutable ledger row with SHA-256 hash chaining and idempotency verification.
+- **Step 3 — Tribunal Possession Freeze Release (Finding C.1)**: If order type is `TRIBUNAL`, unfreezes `POSSESSION_FROZEN` in `disbursement.workflow_freeze`.
+- **Step 4 — Statutory XOR Quota Burn (BR-2)**: Loops through order lines. For every line with `monetary_in_lieu === true`, calls `exhaust_for_monetary()` to record `AREA_EXHAUSTED_MONETARY` in `entitlement_ledger` and update `claims.share_register`. If any burn fails, the entire transaction throws and aborts.
+- **Step 5 — Transactional Outbox Event Publishing**: Emits `DISBURSEMENT_COMPLETED` domain event to the PostgreSQL transactional outbox.
+- **Atomic Rollback Guarantee**: If the bank UTR violates uniqueness, if the Form-D ledger fails, if a share record is locked/missing, or if the outbox insert fails, PostgreSQL rolls back all mutations. No money is marked paid without an immutable ledger entry and completed XOR burn.
+
+#### 2. Atomic Order Creation (`CreateDisbursementOrderUseCase`)
+When assembling an order from multiple payroll lines (M4 Land / M7 R&R):
+- Order header creation (`createOrder`) and batch order line insertion (`addOrderLines`) are bound in a single transaction via `this.transactionManager.runInTransaction`.
+- If line creation fails (e.g., duplicate `payroll_line_id` violation for BR-3, invalid foreign key, or invalid plot references), the entire transaction aborts.
+- **Rollback Guarantee**: Eliminates orphan order headers with missing line items.
+
+#### 3. Per-Installment Annuity Processing (`ProcessMonthlyAnnuitiesUseCase`)
+For R&R claimants receiving recurring 30-year subsistence annuities (H.1):
+- During monthly sweeps, each due installment is processed within its own independent transaction.
+- The creation of the draft `ANNUITY` disbursement order and the marking of `disbursement.annuity_installment` as paid (`markInstallmentPaid`) form an atomic unit.
+- **Isolation Guarantee**: If an installment fails (e.g., transient error or bad payee metadata), only that specific installment rolls back; all other valid installments in the sweep proceed and commit safely.
+
+### 12.5 Testability & Mock Verification
+For unit tests, `ITransactionManager` can be replaced with a passthrough or tracking mock:
+```typescript
+const mockTxManager: ITransactionManager = {
+  runInTransaction: async <T>(fn: (tx: TxClient) => Promise<T>): Promise<T> => {
+    return fn({} as TxClient)
+  },
+}
+```
+This enables rigorous testing of transactional logic and rollback failure modes in in-memory test environments without requiring a running PostgreSQL instance.
+
 

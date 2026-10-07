@@ -30,9 +30,9 @@
   - Database Table: `disbursement.entitlement_ledger` (`delta_type = 'AREA_EXHAUSTED_MONETARY'`)
   - Share Register: `claims.share_register` (`status = 'EXHAUSTED_MONETARY'`)
   - Stored Procedure: `disbursement.exhaust_for_monetary(p_share_reg_id, p_proposal_id, p_actor, p_amount)`
-  - Application Use Case: `src/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase.ts` (invokes XOR burn strictly on `line.monetary_in_lieu === true`)
+  - Application Use Case: `src/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase.ts` (invokes XOR burn strictly on `line.monetary_in_lieu === true`; executed inside `ITransactionManager.runInTransaction` per DEC-17)
   - Unit Test: `tests/unit/employment/xor-revocation.test.ts`
-- **Enforcement Layer**: Application Use Case + Entitlement Ledger Trigger
+- **Enforcement Layer**: Application Use Case + Entitlement Ledger Trigger + Ambient Transaction Boundary (DEC-17)
 - **Last Verified**: 2026-09-28
 
 ---
@@ -83,9 +83,9 @@
 - **Code & Catalog Evidence**:
   - Database Architecture: `REVOKE UPDATE, DELETE ON disbursement.form_d_ledger`
   - Cryptographic Chain: Trigger `trg_ledger_hash` calls `compute_ledger_hash()` calculating SHA-256 hash chaining `row_hash` from `prev_hash`
-  - Application Architecture: Clean repository contracts contain no update/delete methods
+  - Application Architecture: Clean repository contracts contain no update/delete methods; atomic writes coordinated via `ITransactionManager` (DEC-17)
   - Unit Test: `tests/unit/documents/audit.test.ts`
-- **Enforcement Layer**: PostgreSQL Privilege Grants + Cryptographic Hash Trigger + Application Repository
+- **Enforcement Layer**: PostgreSQL Privilege Grants + Cryptographic Hash Trigger + Application Repository + Ambient Transaction Manager (DEC-17)
 - **Last Verified**: 2026-09-28
 
 ---

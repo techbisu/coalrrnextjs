@@ -9,6 +9,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDisbursementRepository } from '@/modules/disbursement/interfaces/IDisbursementRepository'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import type { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 
 export interface ProcessMonthlyAnnuitiesRequest {
   proposal_id?: string
@@ -25,7 +26,12 @@ export interface ProcessMonthlyAnnuitiesResult {
 
 export class ProcessMonthlyAnnuitiesUseCase
   implements IUseCase<ProcessMonthlyAnnuitiesRequest, ProcessMonthlyAnnuitiesResult> {
-  constructor(private readonly disbursementRepository: IDisbursementRepository) {}
+  constructor(
+    private readonly disbursementRepository: IDisbursementRepository,
+    private readonly transactionManager: ITransactionManager = {
+      runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),
+    }
+  ) {}
 
   async execute(request: ProcessMonthlyAnnuitiesRequest): Promise<Result<ProcessMonthlyAnnuitiesResult>> {
     try {
@@ -53,25 +59,30 @@ export class ProcessMonthlyAnnuitiesUseCase
         for (const inst of dueForSchedule) {
           const monthlyAmt = Number(schedule.monthly_amount || 0)
 
-          const order = await this.disbursementRepository.createOrder({
-            proposal_id: request.proposal_id || '00000000-0000-0000-0000-000000000000',
-            order_type: disbursementConfig.orderTypes.ANNUITY,
-            payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
-            payee_citizen: schedule.current_payee_citizen || null,
-            payee_pan_hash: schedule.current_payee_pan_hash || null,
-            total_amount: monthlyAmt,
-            amount_rnr: monthlyAmt,
-            status: disbursementConfig.orderStatuses.DRAFT,
-            entry_by: actor,
+          const orderId = await this.transactionManager.runInTransaction(async (tx) => {
+            const order = await this.disbursementRepository.createOrder({
+              proposal_id: request.proposal_id || '00000000-0000-0000-0000-000000000000',
+              order_type: disbursementConfig.orderTypes.ANNUITY,
+              payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
+              payee_citizen: schedule.current_payee_citizen || null,
+              payee_pan_hash: schedule.current_payee_pan_hash || null,
+              total_amount: monthlyAmt,
+              amount_rnr: monthlyAmt,
+              status: disbursementConfig.orderStatuses.DRAFT,
+              entry_by: actor,
+            }, tx)
+
+            await this.disbursementRepository.markInstallmentPaid(
+              inst.installment_id,
+              order.order_id,
+              actor,
+              tx
+            )
+
+            return order.order_id
           })
 
-          await this.disbursementRepository.markInstallmentPaid(
-            inst.installment_id,
-            order.order_id,
-            actor
-          )
-
-          createdOrders.push(order.order_id)
+          createdOrders.push(orderId)
           processedCount++
           totalAmount += monthlyAmt
         }

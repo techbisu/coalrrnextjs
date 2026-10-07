@@ -49,6 +49,7 @@ This module is responsible for the core layer of the application. It encapsulate
 | `core/base/index.ts` | Provides functionality related to index. |
 | `core/base/ValueObject.ts` | Provides functionality related to ValueObject. |
 | `core/context/RequestContext.ts` | Provides functionality related to RequestContext. |
+| `core/database/ITransactionManager.ts` | Interface and TxClient type for ambient database transaction management (DEC-17). |
 | `core/errors/DomainException.ts` | Provides functionality related to DomainException. |
 | `core/errors/index.ts` | Provides functionality related to index. |
 | `core/errors/NotFoundException.ts` | Provides functionality related to NotFoundException. |

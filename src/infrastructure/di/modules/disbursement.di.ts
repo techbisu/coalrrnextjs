@@ -17,6 +17,7 @@ import { TransferAnnuitySuccessorUseCase } from '@/application/use-cases/disburs
 import { ReconcileDisbursementOrderUseCase } from '@/application/use-cases/disbursement/ReconcileDisbursementOrderUseCase'
 import { ReverseLedgerEntryUseCase } from '@/application/use-cases/disbursement/ReverseLedgerEntryUseCase'
 import { DisbursementSecurityService } from '@/modules/disbursement/services/DisbursementSecurityService'
+import { transactionManager } from './transaction.di'
 
 const globalForDisbursementDI = globalThis as unknown as {
   disbursementRepository?: PrismaDisbursementRepository
@@ -42,11 +43,11 @@ export const checkConvergenceUseCase =
 
 export const createDisbursementOrderUseCase =
   globalForDisbursementDI.createDisbursementOrderUseCase ??
-  new CreateDisbursementOrderUseCase(disbursementRepository)
+  new CreateDisbursementOrderUseCase(disbursementRepository, transactionManager)
 
 export const executeDisbursementPaymentUseCase =
   globalForDisbursementDI.executeDisbursementPaymentUseCase ??
-  new ExecuteDisbursementPaymentUseCase(disbursementRepository)
+  new ExecuteDisbursementPaymentUseCase(disbursementRepository, transactionManager)
 
 export const transformToTribunalUseCase =
   globalForDisbursementDI.transformToTribunalUseCase ??
@@ -62,7 +63,7 @@ export const createAnnuityScheduleUseCase =
 
 export const processMonthlyAnnuitiesUseCase =
   globalForDisbursementDI.processMonthlyAnnuitiesUseCase ??
-  new ProcessMonthlyAnnuitiesUseCase(disbursementRepository)
+  new ProcessMonthlyAnnuitiesUseCase(disbursementRepository, transactionManager)
 
 export const transferAnnuitySuccessorUseCase =
   globalForDisbursementDI.transferAnnuitySuccessorUseCase ??

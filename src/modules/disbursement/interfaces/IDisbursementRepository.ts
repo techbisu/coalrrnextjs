@@ -5,6 +5,8 @@
  * Form-D permanent ledger, and entitlement interactions.
  */
 
+import type { TxClient } from '@/core/database/ITransactionManager'
+
 export interface DisbursementOrderLineDTO {
   line_id: string
   order_id: string
@@ -166,18 +168,18 @@ export interface CreateAnnuityScheduleDTO {
 }
 
 export interface IDisbursementRepository {
-  findOrderById(orderId: string): Promise<DisbursementOrderDTO | null>
+  findOrderById(orderId: string, tx?: TxClient): Promise<DisbursementOrderDTO | null>
   findOrdersByProposal(proposalId: string, status?: string): Promise<DisbursementOrderDTO[]>
-  createOrder(data: Omit<DisbursementOrderDTO, 'order_id' | 'entry_ts'>): Promise<DisbursementOrderDTO>
-  addOrderLines(orderId: string, lines: Omit<DisbursementOrderLineDTO, 'line_id' | 'order_id'>[]): Promise<DisbursementOrderLineDTO[]>
+  createOrder(data: Omit<DisbursementOrderDTO, 'order_id' | 'entry_ts'>, tx?: TxClient): Promise<DisbursementOrderDTO>
+  addOrderLines(orderId: string, lines: Omit<DisbursementOrderLineDTO, 'line_id' | 'order_id'>[], tx?: TxClient): Promise<DisbursementOrderLineDTO[]>
   updateOrderStatus(orderId: string, status: string, metadata?: Record<string, unknown>): Promise<boolean>
   approveOrder(orderId: string, approver: string, remarks?: string): Promise<DisbursementOrderDTO>
   checkConvergence(orderId: string): Promise<ConvergenceCheckResult>
-  recordPayment(orderId: string, rtgsUrn: string, actor: string, rtgsAckFileId?: string | null): Promise<PaymentRecordResult>
+  recordPayment(orderId: string, rtgsUrn: string, actor: string, rtgsAckFileId?: string | null, tx?: TxClient): Promise<PaymentRecordResult>
   transformToTribunal(orderId: string, courtId: string, reason: string, actor: string): Promise<TribunalTransformResult>
-  clearTribunalPossessionFreeze(orderId: string, actor: string): Promise<void>
-  exhaustForMonetary(shareRegId: string, payrollLineId: string, payeePanHash: string, actor: string): Promise<ExhaustMonetaryResult>
-  appendLedgerEntry(data: AppendLedgerEntryDTO): Promise<AppendLedgerResult>
+  clearTribunalPossessionFreeze(orderId: string, actor: string, tx?: TxClient): Promise<void>
+  exhaustForMonetary(shareRegId: string, payrollLineId: string, payeePanHash: string, actor: string, tx?: TxClient): Promise<ExhaustMonetaryResult>
+  appendLedgerEntry(data: AppendLedgerEntryDTO, tx?: TxClient): Promise<AppendLedgerResult>
   findFormDLedgerEntries(proposalId?: string, limit?: number, offset?: number): Promise<FormDLedgerRecordDTO[]>
   countFormDLedgerEntries(proposalId?: string): Promise<number>
   verifyLedgerChain(): Promise<ChainVerificationResult>
@@ -193,7 +195,7 @@ export interface IDisbursementRepository {
     actor: string,
     metadata?: { board_reference?: string; successor_pan_hash?: string }
   ): Promise<AnnuityScheduleDTO>
-  markInstallmentPaid(installmentId: string, orderId: string, actor: string): Promise<AnnuityInstallmentDTO>
+  markInstallmentPaid(installmentId: string, orderId: string, actor: string, tx?: TxClient): Promise<AnnuityInstallmentDTO>
 
   // Bank Reconciliation & Form-D Cryptographic Reversals (I.1)
   reconcileOrder(orderId: string, bankScrollRef: string, actor: string): Promise<DisbursementOrderDTO>

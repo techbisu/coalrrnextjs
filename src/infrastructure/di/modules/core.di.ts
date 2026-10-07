@@ -55,6 +55,7 @@ import { jobDispatcher as coreJobDispatcher } from '@/core/jobs/services/JobDisp
 import { PrismaHealthCheckRepository } from '@/infrastructure/persistence/repositories/PrismaHealthCheckRepository'
 import { HealthService } from '@/core/health/services/HealthService'
 import { PrismaMasterLookupRepository } from '@/infrastructure/persistence/repositories/PrismaMasterLookupRepository'
+import { transactionManager } from './transaction.di'
 
 const globalForCoreDI = globalThis as unknown as {
   healthCheckRepository: PrismaHealthCheckRepository | undefined
@@ -144,6 +145,7 @@ export const auditQueue = {
   }
 }
 
+export { transactionManager }
 export const healthCheckRepository = new PrismaHealthCheckRepository()
 export const healthService = globalForCoreDI.healthService ?? new HealthService(healthCheckRepository)
 export const masterLookupRepository = globalForCoreDI.masterLookupRepository ?? new PrismaMasterLookupRepository()
@@ -151,6 +153,7 @@ export const masterLookupRepository = globalForCoreDI.masterLookupRepository ?? 
 export const jobDispatcher = globalForCoreDI.jobDispatcher ?? coreJobDispatcher
 export const auditService = Audit
 export const Container = {
+  transactionManager,
   healthCheckRepository,
   healthService,
   masterLookupRepository,

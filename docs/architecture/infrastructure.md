@@ -7,6 +7,7 @@ This module is responsible for the infrastructure layer of the application. It e
 | File | Description |
 |------|-------------|
 | `infrastructure/di/Container.ts` | Provides functionality related to Container. |
+| `infrastructure/persistence/PrismaTransactionManager.ts` | Implements ITransactionManager using Prisma interactive transactions (DEC-17). |
 | `infrastructure/persistence/repositories/index.ts` | Provides functionality related to index. |
 | `infrastructure/persistence/repositories/PrismaClaimRepository.ts` | Handles database operations for PrismaClaim. |
 | `infrastructure/persistence/repositories/PrismaLedgerEntryRepository.ts` | Handles database operations for PrismaLedgerEntry. |
