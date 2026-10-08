@@ -83,26 +83,22 @@ export class DocxGeneratorEngine {
       baseName,
     );
 
-    // 2. Fallback to uploads/templates for legacy compatibility
+    // 2. Fallback to uploads/templates for uploaded custom templates
     if (!fs.existsSync(templatePath)) {
       templatePath = path.join(
         process.cwd(),
         "uploads",
         "templates",
-        storagePath,
+        baseName,
       );
     }
     // 3. Fallback to raw uploads directory
     if (!fs.existsSync(templatePath)) {
-      templatePath = path.join(process.cwd(), "uploads", storagePath);
-    }
-    // 4. Absolute fallback
-    if (!fs.existsSync(templatePath)) {
-      templatePath = path.join(process.cwd(), storagePath);
+      templatePath = path.join(process.cwd(), "uploads", baseName);
     }
 
     if (!fs.existsSync(templatePath)) {
-      throw new Error(`Template file not found at ${templatePath}`);
+      throw new Error(`Template file not found for ${baseName}`);
     }
     const content = fs.readFileSync(templatePath, "binary");
     const zip = new PizZip(content);
