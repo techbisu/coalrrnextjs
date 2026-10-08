@@ -4,21 +4,7 @@ metadata:
   name: coalrr-pod
 spec:
   containers:
-    # 1. PostgreSQL Database Container
-    - name: coalrr-postgres
-      image: docker.io/library/postgres:16-alpine
-      env:
-        - name: POSTGRES_DB
-          value: coalrr_db
-        - name: POSTGRES_USER
-          value: coalrr_admin
-        - name: POSTGRES_PASSWORD
-          value: StrongPassword123
-      volumeMounts:
-        - mountPath: /var/lib/postgresql/data
-          name: pgdata
-
-    # 2. Redis Cache & BullMQ Queue Container
+    # 1. Redis Cache & BullMQ Queue Container
     - name: coalrr-redis
       image: docker.io/library/redis:7-alpine
       command: ["redis-server", "--appendonly", "yes"]
@@ -26,7 +12,7 @@ spec:
         - mountPath: /data
           name: redisdata
 
-    # 3. Next.js Standalone Application Container
+    # 2. Next.js Standalone Application Container
     - name: coalrr-app
       image: localhost/coalrr-app:latest
       env:
@@ -36,8 +22,9 @@ spec:
           value: "3000"
         - name: HOSTNAME
           value: "0.0.0.0"
+        # Connects to your local PostgreSQL running on the Windows host machine
         - name: DATABASE_URL
-          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
+          value: postgresql://postgres:YOUR_LOCAL_DB_PASSWORD@host.containers.internal:5433/coalrrnextjs?schema=public
         - name: REDIS_URL
           value: redis://localhost:6379
         - name: STORAGE_PROVIDER
@@ -55,15 +42,16 @@ spec:
         - mountPath: /app/uploads
           name: uploads
 
-    # 4. BullMQ Background Worker Container
+    # 3. BullMQ Background Worker Container
     - name: coalrr-worker
       image: localhost/coalrr-app:latest
       command: ["node", "worker.js"]
       env:
         - name: NODE_ENV
           value: production
+        # Connects to your local PostgreSQL running on the Windows host machine
         - name: DATABASE_URL
-          value: postgresql://coalrr_admin:StrongPassword123@localhost:5432/coalrr_db?schema=public
+          value: postgresql://postgres:YOUR_LOCAL_DB_PASSWORD@host.containers.internal:5433/coalrrnextjs?schema=public
         - name: REDIS_URL
           value: redis://localhost:6379
         - name: STORAGE_PROVIDER
@@ -76,10 +64,18 @@ spec:
         - mountPath: /app/uploads
           name: uploads
 
+    # 4. ngrok Secure Tunnel Container (Online Public Access)
+    - name: coalrr-ngrok
+      image: docker.io/ngrok/ngrok:latest
+      command: ["http", "--host-header=rewrite", "3000"]
+      env:
+        - name: NGROK_AUTHTOKEN
+          value: replace-with-your-ngrok-authtoken
+      ports:
+        - containerPort: 4040
+          hostPort: 4040
+
   volumes:
-    - name: pgdata
-      persistentVolumeClaim:
-        claimName: coalrr_pgdata
     - name: redisdata
       persistentVolumeClaim:
         claimName: coalrr_redisdata

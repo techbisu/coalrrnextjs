@@ -69,3 +69,4 @@ db/*.txt
 *.truth
 .freebuff/
 .kilo/
+coalrr-pod.local.yaml
