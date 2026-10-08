@@ -204,8 +204,15 @@ export class PrismaClaimRepository implements IClaimRepository {
     const decls = Array.isArray(claim.statutory_declarations) ? (claim.statutory_declarations as any[]) : [];
     const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd);
     const q12 = decls.find((d: any) => d.q_no === 12);
+    const plotsWithNormalizedOpted = (claim.form_i_claim_plot || []).map((p: any) => ({
+      ...p,
+      opted_monetary_in_lieu_of_employment:
+        p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu ?? false,
+    }));
     return {
       ...claim,
+      form_i_claim_plot: plotsWithNormalizedOpted,
+      plots: plotsWithNormalizedOpted,
       land_owner,
       citizen_account: citizenAcc,
       pan_number: plainPan || null,
@@ -393,8 +400,10 @@ export class PrismaClaimRepository implements IClaimRepository {
                   ? new Date(p.ownership_date)
                   : null,
                 transferor_name: p.transferor_name || null,
-                opted_monetary_in_lieu_of_employment:
+                opted_monetary_in_lieu:
+                  p.opted_monetary_in_lieu === true ||
                   p.opted_monetary_in_lieu_of_employment === true ||
+                  String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
                   String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true",
               })),
             },
@@ -475,6 +484,10 @@ export class PrismaClaimRepository implements IClaimRepository {
       await db.form_i_claim_plot.createMany({
         data: plotList.map((p: any) => {
           const val =
+            p.opted_monetary_in_lieu === true ||
+            p.opted_monetary_in_lieu === 1 ||
+            String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
+            String(p.opted_monetary_in_lieu) === "1" ||
             p.opted_monetary_in_lieu_of_employment === true ||
             p.opted_monetary_in_lieu_of_employment === 1 ||
             String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true" ||
@@ -492,7 +505,7 @@ export class PrismaClaimRepository implements IClaimRepository {
             link_deed_no: p.link_deed_no || null,
             ownership_date: p.ownership_date ? new Date(p.ownership_date) : null,
             transferor_name: p.transferor_name || null,
-            opted_monetary_in_lieu_of_employment: val,
+            opted_monetary_in_lieu: val,
           };
         }),
       });
@@ -515,6 +528,9 @@ export class PrismaClaimRepository implements IClaimRepository {
       isOptedMonetary =
         plotList.some(
           (p: any) =>
+            p.opted_monetary_in_lieu === true ||
+            p.opted_monetary_in_lieu === 1 ||
+            String(p.opted_monetary_in_lieu).toLowerCase() === "true" ||
             p.opted_monetary_in_lieu_of_employment === true ||
             p.opted_monetary_in_lieu_of_employment === 1 ||
             String(p.opted_monetary_in_lieu_of_employment).toLowerCase() === "true"

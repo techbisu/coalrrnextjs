@@ -10,6 +10,8 @@ export const plotEntrySchema = z.object({
   link_deed_no: z.string().optional(),
   ownership_date: z.string().optional(),
   transferor_name: z.string().optional(),
+  opted_monetary_in_lieu: z.boolean().optional(),
+  opted_monetary_in_lieu_of_employment: z.boolean().optional(),
 })
 
 export const submitClaimSchema = z.object({

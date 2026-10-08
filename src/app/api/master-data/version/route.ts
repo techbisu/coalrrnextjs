@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { Container } from '@/core/di/Container'
 import { getCurrentUser } from '@/lib/auth'
+import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { unauthorized } from '@/app/api/_lib'
 
 /**
@@ -15,7 +16,8 @@ import { unauthorized } from '@/app/api/_lib'
  */
 export async function GET() {
   const user = await getCurrentUser()
-  if (!user) return unauthorized()
+  const citizen = user ? null : await getCurrentCitizen().catch(() => null)
+  if (!user && !citizen) return unauthorized()
 
   try {
     const version = await Container.masterLookupRepository.getLatestMasterVersion()
