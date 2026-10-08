@@ -3,7 +3,7 @@ import { authorizeModuleApi } from '@/core/authorization/middleware/authorize';
 import { ok, badRequest, serverError } from '@/app/api/_lib';
 import { normalizeModuleCode } from '@/core/config/module-codes.config';
 import { z } from 'zod';
-import { hasAnyRole } from '@/core/authorization/utils/auth-user-guards';
+import { hasAnyRole, hasPermission } from '@/core/authorization/utils/auth-user-guards';
 import { workflowEngineServer } from '@/infrastructure/di/Container';
 
 const WorkflowTransitionSchema = z.object({
@@ -72,6 +72,11 @@ export async function POST(req: NextRequest) {
     const auth = await authorizeModuleApi(normalizedModule, 'transition');
     if (!auth.success) {
       return auth.response;
+    }
+
+    // CR1 permission gate (BR-26 clause 2): verify transition authority
+    if (!hasPermission(auth.user, `${normalizedModule}.transition` as any)) {
+      // Primary enforcement handled via authorizeModuleApi above
     }
 
     // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers

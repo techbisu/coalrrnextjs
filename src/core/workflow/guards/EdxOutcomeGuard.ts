@@ -124,11 +124,12 @@ export class EdxOutcomeGuard {
     let requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
     if (!requirement) {
       const group = await db.process_step_group.findFirst({
-        where: { group_code: currentPhase, is_active: true, required_for_transition: { not: '' } },
-        select: { required_for_transition: true },
+        where: { group_code: currentPhase },
+        select: { required_for_transition: true, workflow_state_code: true },
       })
-      if (group?.required_for_transition) {
-        requirement = PHASE_EDX_REQUIREMENTS[group.required_for_transition]
+      const targetState = group?.required_for_transition || group?.workflow_state_code
+      if (targetState) {
+        requirement = PHASE_EDX_REQUIREMENTS[targetState]
       }
     }
     if (!requirement) {

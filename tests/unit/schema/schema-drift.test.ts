@@ -15,7 +15,7 @@ const raw = readFileSync(SCHEMA, 'utf8')
 // key = `${schema}.${table}.${column}`
 const DOCUMENTED_NULLABLE_DRIFT = new Set([
   'master.mine.adjacent_mine_ids',
-  'public.compensation_payroll_line.valuation_cert_file_ids',
+  'payroll.compensation_payroll_line.valuation_cert_file_ids',
   'master.external_exchange_type.reminder_days',
   'rnr.payroll_line.valuation_cert_file_ids',
 ])

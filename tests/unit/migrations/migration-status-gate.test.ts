@@ -545,6 +545,8 @@ const PROBE_COVERAGE_GAPS: Record<string, { reason: string }> = {
   M49: { reason: 'Pool progress trigger + CHECK — data-level invariant, no easy read-only probe' },
   M51: { reason: 'WITHDRAWN — archived, no DB effects to probe' },
   M52: { reason: 'SUPERSEDED — replaced by M50, no separate DB effects' },
+  M68: { reason: 'PAF sequential sequence retirement — dropped obsolete sequence table and view' },
+  M69: { reason: 'Relocated proposal_snapshot and security audit log tables to appropriate schemas' },
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
