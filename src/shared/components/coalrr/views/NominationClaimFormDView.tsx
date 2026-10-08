@@ -100,7 +100,7 @@ async function fetchNominationClaims(): Promise<{
   nominated_count: number
   pending_nomination_count: number
 }> {
-  const r = await fetch('/api/claims/nomination-form-d')
+  const r = await fetch('/api/claims/nomination-form-a')
   if (!r.ok) throw new Error('Failed to load nomination plot records')
   return r.json()
 }
@@ -278,7 +278,7 @@ export function NominationClaimFormDView() {
 
   const saveNominationMutation = useMutation({
     mutationFn: async (payload: any) => {
-      const r = await fetch('/api/claims/nomination-form-d', {
+      const r = await fetch('/api/claims/nomination-form-a', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -290,6 +290,7 @@ export function NominationClaimFormDView() {
     onSuccess: (res) => {
       toast.success(res.message || 'Nomination Form-A recorded successfully! Opening Form-A Document Workspace...')
       qc.invalidateQueries({ queryKey: ['nomination_claims_form_d'] })
+      qc.invalidateQueries({ queryKey: ['nomination_claims_form_a'] })
       qc.invalidateQueries({ queryKey: ['claims'] })
       setSelectedPlotIds(new Set())
       setNomineeShareMap({})
@@ -310,7 +311,7 @@ export function NominationClaimFormDView() {
 
   const uploadSignedFormAMutation = useMutation({
     mutationFn: async ({ pool_id, signed_form_a_doc_id }: { pool_id: string; signed_form_a_doc_id: string }) => {
-      const res = await fetch('/api/claims/nomination-form-d', {
+      const res = await fetch('/api/claims/nomination-form-a', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pool_id, signed_form_a_doc_id }),
@@ -1462,4 +1463,5 @@ export function NominationClaimFormDView() {
   )
 }
 
+export const NominationClaimFormAView = NominationClaimFormDView
 export default NominationClaimFormDView

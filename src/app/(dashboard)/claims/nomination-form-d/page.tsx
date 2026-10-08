@@ -1,5 +1,1 @@
-import { NominationClaimFormDView } from '@/shared/components/coalrr/views/NominationClaimFormDView'
-
-export default function NominationFormDPage() {
-  return <NominationClaimFormDView />
-}
+export { default } from '../nomination-form-a/page'
