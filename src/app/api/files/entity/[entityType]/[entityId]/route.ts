@@ -123,8 +123,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const tagsRaw = formData.get('tags') as string | null
     const moduleCode = (formData.get('module') as string) || 'general'
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 })
+    if (!file || file.size === 0) {
+      return NextResponse.json({ error: 'No file provided or file is empty' }, { status: 400 })
     }
 
     // Normalise tags to comma-separated string
@@ -144,46 +144,57 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const arrayBuffer  = await file.arrayBuffer()
     const buffer       = Buffer.from(arrayBuffer)
 
+    if (buffer.length === 0) {
+      return NextResponse.json({ error: 'Cannot upload empty file' }, { status: 400 })
+    }
+
     // Sanitize filename and prepare target disk location
     const safeOriginalName = path.basename(file.name).replace(/[^a-zA-Z0-9.-]/g, '_')
     const uniqueFileName = `${fileId}-${safeOriginalName}`
     const relativeDir = path.posix.join(entityType, entityId)
     const targetDir = path.join(process.cwd(), 'uploads', relativeDir)
+    const fullDiskPath = path.join(targetDir, uniqueFileName)
 
-    // Physically persist uploaded file to disk
+    // 1. Physically persist uploaded file to disk BEFORE inserting DB records
     await fs.mkdir(targetDir, { recursive: true })
-    await fs.writeFile(path.join(targetDir, uniqueFileName), buffer)
+    await fs.writeFile(fullDiskPath, buffer)
 
-    // Relative storagePath inside uploads directory (no redundant uploads/ prefix)
+    // 2. Relative storagePath inside uploads directory (no redundant uploads/ prefix)
     const storagePath = path.posix.join(relativeDir, uniqueFileName)
 
-    // Atomic transaction encapsulated in repository: file_record + file_version + file_attachment
-    await Container.fileRepository.createFileWithAttachment({
-      fileRecord: {
-        fileId,
-        originalName: file.name,
-        ownerId: String(auth.user.id),
-        tags: tagsString,
-      },
-      fileVersion: {
-        versionId,
-        fileId,
-        versionNumber: 1,
-        storageProvider: 'LOCAL',
-        storagePath,
-        mimeType: file.type || 'application/octet-stream',
-        extension: file.name.split('.').pop() || '',
-        sizeBytes: BigInt(buffer.length),
-      },
-      attachment: {
-        attachmentId,
-        fileId,
-        entityType,
-        entityId,
-        module: moduleCode,
-        attachedBy: String(auth.user.id),
-      },
-    })
+    try {
+      // 3. Atomic database transaction: file_record + file_version + file_attachment
+      await Container.fileRepository.createFileWithAttachment({
+        fileRecord: {
+          fileId,
+          originalName: file.name,
+          ownerId: String(auth.user.id),
+          tags: tagsString,
+        },
+        fileVersion: {
+          versionId,
+          fileId,
+          versionNumber: 1,
+          storageProvider: 'LOCAL',
+          storagePath,
+          mimeType: file.type || 'application/octet-stream',
+          extension: file.name.split('.').pop() || '',
+          sizeBytes: BigInt(buffer.length),
+        },
+        attachment: {
+          attachmentId,
+          fileId,
+          entityType,
+          entityId,
+          module: moduleCode,
+          attachedBy: String(auth.user.id),
+        },
+      })
+    } catch (dbError) {
+      // Rollback: delete physical file if database transaction fails
+      await fs.unlink(fullDiskPath).catch(() => {})
+      throw dbError
+    }
 
     return NextResponse.json({
       success: true,
