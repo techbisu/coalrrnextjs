@@ -52,6 +52,10 @@ export async function GET() {
         transparency_window_ends_at: c.transparency_window_ends_at,
         form_v_eligible: (c as any).form_v_eligible ?? null,
         ecl_approval_status: (c as any).ecl_approval_status ?? null,
+        bank_name: c.bank_name || null,
+        bank_branch: c.bank_branch || null,
+        bank_account_number: c.bank_account_number || null,
+        bank_ifsc: c.bank_ifsc || null,
         plots: c.form_i_claim_plot.map((p) => ({
           id: p.id,
           plot_no: p.plot_no,

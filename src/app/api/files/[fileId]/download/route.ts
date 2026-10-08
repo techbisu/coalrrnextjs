@@ -76,11 +76,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         permissions: tokenPermissions,
       };
     } else {
-      // Validate active session
-      user = await getCurrentUser();
-      if (!user) return new NextResponse('Unauthorized', { status: 401 });
-      user_id = user.id;
-      user_name = user.name;
+      // Validate active session (enterprise employee or citizen portal)
+      const currentUser = await getCurrentUser();
+      const citizen = currentUser ? null : await (await import('@/lib/citizen-auth')).getCurrentCitizen().catch(() => null);
+
+      if (!currentUser && !citizen) return new NextResponse('Unauthorized', { status: 401 });
+      if (currentUser) {
+        user = currentUser;
+        user_id = currentUser.id;
+        user_name = currentUser.name;
+      } else if (citizen) {
+        user_id = citizen.id;
+        user_name = citizen.full_name;
+        user = {
+          id: citizen.id,
+          name: citizen.full_name,
+          roles: ['citizen'],
+          permissions: ['document.view', 'document.download_docx', 'document.generate', 'claim.view'],
+        };
+      }
     }
 
     // 2. Fetch File
@@ -121,17 +135,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
 
     // 2.5 Serve Pre-baked PDF if available, or convert if non-instance document
     if (isPreview || forcePdf) {
-      if (docInstance?.pdf_file_id) {
+      const pdfTarget = docInstance?.generated_pdf_id || docInstance?.generated_pdf_path;
+      if (pdfTarget) {
         // Version-keyed immutable artifact: Serve pre-baked PDF directly from storage
-        if (docInstance.pdf_file_id !== file_id) {
-          const pdfResult = await downloadFileUseCase.execute({ fileId: docInstance.pdf_file_id, userId: user_id });
+        if (pdfTarget !== file_id) {
+          const pdfResult = await downloadFileUseCase.execute({ fileId: pdfTarget, userId: user_id });
           if (pdfResult.isSuccess && pdfResult.value) {
             buffer = pdfResult.value.buffer;
             mime_type = 'application/pdf';
             original_name = original_name.replace(/\.docx?$/i, '.pdf');
           }
         }
-        if (docInstance.pdf_status === 'GENERATING' || docInstance.pdf_status === 'STALE') {
+        if (docInstance?.status === 'GENERATING') {
           docStatusHeader = 'REGENERATING';
         }
       } else if (isDocx) {
@@ -147,7 +162,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     }
 
     // 4. Dynamic Watermarking & QR Code for PDFs (skipped if preview OR if already baked into instance)
-    const isPreBakedInstancePdf = docInstance && docInstance.pdf_file_id === file_id;
+    const isPreBakedInstancePdf = docInstance && (docInstance.generated_pdf_id === file_id || docInstance.generated_pdf_path === file_id);
     if (mime_type === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
       try {
         const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
@@ -220,8 +235,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       'Cache-Control': isPreview ? 'no-cache, no-store, must-revalidate' : 'private, max-age=60',
     };
 
-    if (docInstance?.pdf_fingerprint) {
-      responseHeaders['ETag'] = `"${docInstance.pdf_fingerprint}"`;
+    if (docInstance?.resolver_version) {
+      responseHeaders['ETag'] = `"${docInstance.resolver_version}"`;
       responseHeaders['X-Coalrr-Doc-Status'] = docStatusHeader;
     }
 

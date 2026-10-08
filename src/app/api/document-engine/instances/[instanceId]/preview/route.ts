@@ -132,8 +132,8 @@ export async function GET(
     } else {
       headers.set('X-Coalrr-Doc-Status', 'UP_TO_DATE');
       headers.set('Cache-Control', 'private, immutable, max-age=31536000');
-      if (instance.pdf_fingerprint) {
-        headers.set('ETag', `"${instance.pdf_fingerprint}"`);
+      if (instance.resolver_version) {
+        headers.set('ETag', `"${instance.resolver_version}"`);
       }
     }
 

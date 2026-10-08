@@ -247,7 +247,6 @@ export class WorkflowSnapshotQueryService {
       select: {
         group_code: true,
         required_for_transition: true,
-        workflow_state_code: true,
         description: true,
         process_step_definition: {
           select: { required_role: true },

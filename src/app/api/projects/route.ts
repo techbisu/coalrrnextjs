@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     // Authorization
     const auth = await authorizeApi('project.view')
     if (!auth.success) return auth.response
+    const userScope = auth.user.scope
 
     // Validation
     const queryResult = validateQuery(req, PaginationSchema)
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
     // Execute use case
     const result = await getProjectDashboardUseCase!.execute({
       ...queryResult.data,
-      userScope: auth.user.scope,
+      userScope,
     })
 
     if (result.isFailure) {

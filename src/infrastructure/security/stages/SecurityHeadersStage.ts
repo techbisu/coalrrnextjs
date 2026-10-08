@@ -17,8 +17,8 @@
  * Config: all values pulled from securityConfig — never hardcoded inline.
  */
 
-import { NextRequest, NextResponse } from 'next/server'
-import { securityConfig } from '@/core/config/security.config'
+import { NextRequest, NextResponse } from "next/server";
+import { securityConfig } from "@/core/config/security.config";
 
 /**
  * Check if the given pathname corresponds to the specific viewer route requiring blob: in frame-src.
@@ -134,18 +134,18 @@ export const SecurityHeadersStage = {
     res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)')
 
     // HSTS header: applied in production or if configured
-    const isProd = process.env.NODE_ENV === 'production'
+    const isProd = process.env.NODE_ENV === "production";
     if (isProd || cfg.hstsMaxAgeSeconds > 0) {
       res.headers.set(
-        'Strict-Transport-Security',
-        `max-age=${cfg.hstsMaxAgeSeconds}; includeSubDomains; preload`
-      )
+        "Strict-Transport-Security",
+        `max-age=${cfg.hstsMaxAgeSeconds}; includeSubDomains; preload`,
+      );
     }
 
     // Strip server fingerprinting headers
-    res.headers.delete('X-Powered-By')
-    res.headers.delete('Server')
+    res.headers.delete("X-Powered-By");
+    res.headers.delete("Server");
 
-    return res
+    return res;
   },
-}
+};

@@ -4,6 +4,27 @@ import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import fs from 'fs'
 import path from 'path'
+import { createHash } from 'crypto'
+
+function findFileById(dir: string, fileId: string): string | null {
+  if (!fs.existsSync(dir)) return null
+  try {
+    const items = fs.readdirSync(dir)
+    for (const item of items) {
+      const fullPath = path.join(dir, item)
+      try {
+        const stat = fs.statSync(fullPath)
+        if (stat.isDirectory()) {
+          const res = findFileById(fullPath, fileId)
+          if (res) return res
+        } else if (item.includes(fileId)) {
+          return fullPath
+        }
+      } catch {}
+    }
+  } catch {}
+  return null
+}
 
 /**
  * FormIResolver — Citizen Land/Employment Intake (Form-I)
@@ -11,7 +32,7 @@ import path from 'path'
  * Form-I captures the landowner's personal declaration, bank details,
  * land plot ownerships, and consent for compensation.
  *
- * Template: D:\COALRR\coalrrnextjs\src\lib\engines\docx\templates\Form-I-Template.docx
+ * Template: src/lib/engines/docx/templates/Form-I-Template.docx
  */
 export class FormIResolver implements IDocumentResolver {
   async resolve(
@@ -44,50 +65,247 @@ export class FormIResolver implements IDocumentResolver {
         }
       }
 
-      // Land Owner profile via direct lookup by pan_hash (citizen_id_hash)
-      const landOwner = claim.citizen_id_hash
-        ? await db.land_owner.findUnique({
-            where: { pan_hash: claim.citizen_id_hash },
-          })
-        : null
       const c = claim as any
 
-      const ownerName = landOwner?.full_name || c.claimant_name || 'N/A'
-      const fatherName = c.father_husband_name || (landOwner as any)?.father_husband_name || 'N/A'
-      const presentAddr = c.present_address || (landOwner as any)?.present_address || 'N/A'
-      const permAddr = c.permanent_address || (landOwner as any)?.permanent_address || presentAddr || 'N/A'
-      const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      
-      const epicNo = IdentityCryptoService.decrypt((landOwner as any)?.epic_no_enc) || IdentityCryptoService.decrypt(c.epic_no_enc) || c.epic_no || 'N/A'
-      const panNo = IdentityCryptoService.decrypt((landOwner as any)?.pan_number_enc) || c.pan_number || landOwner?.pan_hash || c.pan_hash || c.citizen_id_hash || 'N/A'
+      // 1. Resolve master.land_owner
+      let masterOwner: any = null
+      if (claim.owner_id) {
+        masterOwner = await (db as any).land_owner.findFirst({ where: { id: claim.owner_id } }).catch(() => null)
+      }
+      if (!masterOwner && claim.citizen_id_hash) {
+        masterOwner = await db.land_owner.findFirst({
+          where: {
+            OR: [
+              { pan_hash: claim.citizen_id_hash },
+              { pan_hash: claim.citizen_id_hash.padEnd(64, ' ') },
+            ],
+          },
+        }).catch(() => null)
+      }
 
-      const occupation = (landOwner as any)?.occupation || c.occupation || 'N/A'
-      const gender = c.gender || (landOwner as any)?.gender || 'N/A'
-      const nationality = c.nationality || (landOwner as any)?.nationality || 'Indian'
-      const religion = c.religion || (landOwner as any)?.religion || 'N/A'
-      const caste = c.caste_category || (landOwner as any)?.caste_category || 'N/A'
+      // Parse metadata if present
+      let metaObj: any = null
+      if (c.meta) {
+        try {
+          metaObj = typeof c.meta === 'string' ? JSON.parse(c.meta) : c.meta
+        } catch {}
+      }
 
-      const bankName = (landOwner as any)?.bank_name || c.bank_name || 'N/A'
-      const bankBranch = (landOwner as any)?.bank_branch || c.bank_branch || 'N/A'
-      const bankAcc = (landOwner as any)?.bank_account_number || c.bank_account_number || 'N/A'
-      const ifsc = (landOwner as any)?.bank_ifsc || c.bank_ifsc || 'N/A'
-      const photoDocId = c.photo_doc_id || (landOwner as any)?.photo_doc_id || ''
+      // 2. Resolve citizen.account using multi-key lookup
+      let citizenAcc: any = null
+      if (claim.citizen_id) {
+        citizenAcc = await db.account.findUnique({ where: { id: claim.citizen_id } }).catch(() => null)
+      }
+      if (!citizenAcc && claim.owner_id) {
+        citizenAcc = await db.account.findFirst({ where: { owner_id: claim.owner_id } }).catch(() => null)
+      }
+      if (!citizenAcc && masterOwner?.id) {
+        citizenAcc = await db.account.findFirst({ where: { owner_id: masterOwner.id } }).catch(() => null)
+      }
+      if (!citizenAcc && claim.citizen_id_hash) {
+        const cleanH = claim.citizen_id_hash.trim()
+        citizenAcc = await db.account.findUnique({ where: { pan_hash: cleanH } }).catch(() => null)
+      }
+      if (!citizenAcc && metaObj?.pan_hash) {
+        citizenAcc = await db.account.findUnique({ where: { pan_hash: String(metaObj.pan_hash).trim() } }).catch(() => null)
+      }
+      if (!citizenAcc && metaObj?.pan) {
+        const stdH = IdentityCryptoService.hashPAN(String(metaObj.pan).trim().toUpperCase())
+        if (stdH) {
+          citizenAcc = await db.account.findUnique({ where: { pan_hash: stdH } }).catch(() => null)
+        }
+      }
 
+      // Fallback: If still not matched, decrypt encrypted accounts to match legacy hash or PAN string
+      if (!citizenAcc) {
+        try {
+          const accs = await db.account.findMany({
+            select: {
+              id: true,
+              owner_id: true,
+              pan_hash: true,
+              full_name: true,
+              father_husband_name: true,
+              pan_number_enc: true,
+              gender: true,
+              date_of_birth: true,
+            },
+          })
+          const targetCleanH = claim.citizen_id_hash ? claim.citizen_id_hash.trim().toLowerCase() : ''
+          const targetMetaPan = metaObj?.pan ? String(metaObj.pan).trim().toUpperCase() : ''
+          for (const a of accs) {
+            if (a.pan_number_enc) {
+              const plain = IdentityCryptoService.decrypt(a.pan_number_enc)?.trim().toUpperCase()
+              if (plain) {
+                const stdH = IdentityCryptoService.hashPAN(plain)?.toLowerCase()
+                const legH = createHash('sha256').update(`PAN:${plain}`).digest('hex').slice(0, 16).toLowerCase()
+                if (
+                  (targetCleanH && (targetCleanH === stdH || targetCleanH === legH)) ||
+                  (targetMetaPan && targetMetaPan === plain)
+                ) {
+                  citizenAcc = a
+                  break
+                }
+              }
+            }
+          }
+        } catch {}
+      }
+
+      // 3. Resolve PAN number (plain text)
+      let plainPan = ''
+      if (citizenAcc?.pan_number_enc) {
+        try {
+          plainPan = IdentityCryptoService.decrypt(citizenAcc.pan_number_enc) || ''
+        } catch {}
+      }
+      if (!plainPan && masterOwner?.pan_number_enc) {
+        try {
+          plainPan = IdentityCryptoService.decrypt(masterOwner.pan_number_enc) || ''
+        } catch {}
+      }
+      if (!plainPan && metaObj?.pan) {
+        plainPan = String(metaObj.pan).trim().toUpperCase()
+      }
+      if (!plainPan && c.pan_number) {
+        plainPan = c.pan_number
+      }
+
+      // 4. Resolve Names & Demographics
+      const ownerName = citizenAcc?.full_name || masterOwner?.full_name || c.claimant_name || 'N/A'
+      const fatherName = citizenAcc?.father_husband_name || masterOwner?.father_husband_name || c.father_husband_name || context?.form_data?.FatherOrHusbandName || 'N/A'
+      const panNo = plainPan || (citizenAcc?.pan_last4 ? `•••• •••• ${citizenAcc.pan_last4}` : 'N/A')
+
+      // 5. Resolve Voter ID (EPIC)
+      let epicNo = ''
+      if (c.epic_no_enc) {
+        try {
+          epicNo = IdentityCryptoService.decrypt(c.epic_no_enc) || ''
+        } catch {}
+      }
+      if (!epicNo && masterOwner?.epic_no_enc) {
+        try {
+          epicNo = IdentityCryptoService.decrypt(masterOwner.epic_no_enc) || ''
+        } catch {}
+      }
+      if (!epicNo && c.epic_no) {
+        epicNo = c.epic_no
+      }
+      if (!epicNo && context?.form_data?.EpicNumber) {
+        epicNo = context.form_data.EpicNumber
+      }
+      if (!epicNo && context?.form_data?.epic_no) {
+        epicNo = context.form_data.epic_no
+      }
+      if (!epicNo && context?.form_data?.epicNo) {
+        epicNo = context.form_data.epicNo
+      }
+      if (!epicNo) {
+        epicNo = 'N/A'
+      }
+
+      // 6. Resolve Address with fallback to LGD Master Lookups
+      const decls: any[] = Array.isArray(c.statutory_declarations) ? (c.statutory_declarations as any[]) : []
+      const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd)
+
+      let presentAddr = c.present_address?.trim() || masterOwner?.present_address?.trim() || ''
+      let permAddr = c.permanent_address?.trim() || masterOwner?.permanent_address?.trim() || ''
+
+      if (!presentAddr || presentAddr === 'N/A') {
+        const vLgd = c.village_lgd || metaDecl?.village_lgd
+        const bLgd = c.block_lgd || metaDecl?.block_lgd
+        const dLgd = c.district_lgd || metaDecl?.district_lgd
+        const sLgd = c.state_lgd || metaDecl?.state_lgd
+        const pin = c.pincode || metaDecl?.pincode
+
+        const addrParts: string[] = []
+        if (vLgd) {
+          try {
+            const v = await db.village.findFirst({ where: { village_lgd: BigInt(String(vLgd)) } })
+            if (v?.village_name) addrParts.push(`Vill: ${v.village_name}`)
+          } catch {}
+        }
+        if (bLgd) {
+          try {
+            const b = (db as any).block ? await (db as any).block.findFirst({ where: { block_lgd: BigInt(String(bLgd)) } }) : null
+            if (b?.block_en) addrParts.push(`Block: ${b.block_en}`)
+          } catch {}
+        }
+        if (dLgd) {
+          try {
+            const d = await db.district.findFirst({ where: { district_lgd: BigInt(String(dLgd)) } })
+            if (d?.district_en) addrParts.push(`Dist: ${d.district_en}`)
+          } catch {}
+        }
+        if (sLgd) {
+          try {
+            const s = await db.state.findFirst({ where: { state_lgd: BigInt(String(sLgd)) } })
+            if (s?.state_en) addrParts.push(`State: ${s.state_en}`)
+          } catch {}
+        }
+        if (pin) {
+          addrParts.push(`PIN: ${pin}`)
+        }
+
+        if (addrParts.length > 0) {
+          presentAddr = addrParts.join(', ')
+        }
+      }
+
+      if (!permAddr || permAddr === 'N/A') {
+        permAddr = presentAddr
+      }
+
+      const fullAddr = (!presentAddr || presentAddr === 'N/A')
+        ? (permAddr || 'N/A')
+        : (presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`)
+
+      const occupation = c.occupation || masterOwner?.occupation || 'N/A'
+      const gender = citizenAcc?.gender || masterOwner?.gender || c.gender || 'N/A'
+      const dob = citizenAcc?.date_of_birth || masterOwner?.date_of_birth || metaDecl?.date_of_birth || c.date_of_birth || 'N/A'
+      const nationality = c.nationality || masterOwner?.nationality || 'Indian'
+      const religion = c.religion || masterOwner?.religion || 'N/A'
+      const caste = c.caste_category || masterOwner?.caste_category || 'N/A'
+
+      const bankName = c.bank_name || masterOwner?.bank_name || 'N/A'
+      const bankBranch = c.bank_branch || masterOwner?.bank_branch || 'N/A'
+      const bankAcc = c.bank_account_number || masterOwner?.bank_account_number || 'N/A'
+      const ifsc = c.bank_ifsc || masterOwner?.bank_ifsc || 'N/A'
+
+      // 7. Resolve Photo
+      const photoDocId = c.photo_doc_id || masterOwner?.photo_doc_id || ''
       let photoPath = ''
       if (photoDocId) {
-        const fileRec = await db.file_record.findFirst({
-          where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
-          include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
-        })
-        if (fileRec?.file_version[0]?.storage_path) {
-          const fullPath = path.join(process.cwd(), 'uploads', fileRec.file_version[0].storage_path)
-          if (fs.existsSync(fullPath)) {
-            photoPath = fullPath
+        try {
+          const fileRec = await db.file_record.findFirst({
+            where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
+            include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
+          })
+          if (fileRec?.file_version[0]?.storage_path) {
+            const relPath = fileRec.file_version[0].storage_path
+            const candidates = [
+              path.join(process.cwd(), 'uploads', relPath),
+              path.join(process.cwd(), relPath),
+              relPath,
+            ]
+            for (const cp of candidates) {
+              if (fs.existsSync(cp)) {
+                photoPath = cp
+                break
+              }
+            }
+          }
+        } catch {}
+
+        if (!photoPath) {
+          const uploadsDir = path.join(process.cwd(), 'uploads')
+          const found = findFileById(uploadsDir, photoDocId)
+          if (found && fs.existsSync(found)) {
+            photoPath = found
           }
         }
       }
 
-      const decls: any[] = Array.isArray(c.statutory_declarations) ? (c.statutory_declarations as any[]) : []
       const getDecl = (qNo: number) => decls.find((d: any) => d.q_no === qNo)
 
       // Q9 to Q15 Declarations
@@ -227,9 +445,13 @@ export class FormIResolver implements IDocumentResolver {
           // Demographics (Q5 - Q8)
           Occupation: occupation,
           Gender: gender,
+          DateOfBirth: dob,
+          DOB: dob,
           Nationality: nationality,
           Religion: religion,
           CommunityCategory: caste,
+          PhotoPath: photoPath,
+          photo_doc_id: photoDocId,
 
           // Top-level Table Placeholders in Form-I-Template.docx
           MouzaName: primaryParcel.MouzaName,

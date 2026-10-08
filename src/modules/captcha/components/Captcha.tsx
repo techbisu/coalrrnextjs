@@ -4,18 +4,125 @@ import * as React from 'react'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
-import { RefreshCw, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { RefreshCw, CheckCircle, AlertCircle, Loader2, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+
+/**
+ * Safely evaluates standard arithmetic expressions without `eval` or `new Function`.
+ * Handles +, -, *, /, (), Unicode minus, and multi-step operations.
+ */
+export function solveCaptchaChallenge(rawChallenge: string): string | null {
+  if (!rawChallenge || typeof rawChallenge !== 'string') return null
+
+  let textToSolve = rawChallenge.trim()
+
+  // Handle base64 SVG challenge if present
+  if (textToSolve.startsWith('data:image/svg+xml;base64,')) {
+    try {
+      const base64Data = textToSolve.slice(textToSolve.indexOf(',') + 1)
+      const decodedSvg = typeof window !== 'undefined'
+        ? window.atob(base64Data)
+        : Buffer.from(base64Data, 'base64').toString('utf-8')
+      const textMatches = decodedSvg.match(/<text[^>]*>([\s\S]*?)<\/text>/gi)
+      if (textMatches && textMatches.length > 0) {
+        textToSolve = textMatches.map(m => m.replace(/<[^>]+>/g, '').trim()).join('')
+      }
+    } catch {
+      // Fallback to textToSolve as is
+    }
+  }
+
+  // Normalize common math symbols
+  const normalized = textToSolve
+    .replace(/[\u2212\u2013\u2014]/g, '-') // Unicode minus & dashes
+    .replace(/[\u00D7xX]/g, '*')           // Multiplication signs
+    .replace(/[\u00F7]/g, '/')             // Division signs
+    .replace(/=/g, '')                     // Remove '=' if present
+    .trim()
+
+  // If arithmetic with at least one operator and digits
+  if (/[+\-*/]/.test(normalized) && /\d/.test(normalized) && /^[\d\s+\-*/()]+$/.test(normalized)) {
+    const rawTokens = normalized.match(/\d+|[+\-*/()]/g)
+    if (!rawTokens || rawTokens.length === 0) return null
+    const tokens: string[] = rawTokens
+
+    let idx = 0
+
+    function parsePrimary(): number {
+      if (idx >= tokens.length) throw new Error('Unexpected end of expression')
+      const token = tokens[idx++]
+      if (token === '(') {
+        const val = parseAddSub()
+        if (idx >= tokens.length || tokens[idx++] !== ')') throw new Error('Unbalanced parentheses')
+        return val
+      }
+      if (token === '-') return -parsePrimary()
+      if (token === '+') return parsePrimary()
+      const num = Number(token)
+      if (isNaN(num)) throw new Error('Invalid number: ' + token)
+      return num
+    }
+
+    function parseMulDiv(): number {
+      let val = parsePrimary()
+      while (idx < tokens.length && (tokens[idx] === '*' || tokens[idx] === '/')) {
+        const op = tokens[idx++]
+        const right = parsePrimary()
+        if (op === '*') {
+          val = val * right
+        } else {
+          if (right === 0) throw new Error('Division by zero')
+          val = Math.floor(val / right)
+        }
+      }
+      return val
+    }
+
+    function parseAddSub(): number {
+      let val = parseMulDiv()
+      while (idx < tokens.length && (tokens[idx] === '+' || tokens[idx] === '-')) {
+        const op = tokens[idx++]
+        const right = parseMulDiv()
+        if (op === '+') {
+          val = val + right
+        } else {
+          val = val - right
+        }
+      }
+      return val
+    }
+
+    try {
+      const result = parseAddSub()
+      if (idx === tokens.length && !isNaN(result) && isFinite(result)) {
+        return String(result)
+      }
+    } catch {
+      return null
+    }
+  }
+
+  // If alphanumeric extracted from SVG
+  const cleanAlpha = textToSolve.replace(/[^a-zA-Z0-9]/g, '')
+  if (cleanAlpha.length >= 3 && cleanAlpha.length <= 10) {
+    return cleanAlpha
+  }
+
+  return null
+}
 
 interface CaptchaProps {
   purpose: string
   onVerified?: (captchaId: string) => void
   className?: string
+  autoFillEnabled?: boolean
 }
 
 type CaptchaState = 'loading' | 'idle' | 'validating' | 'success' | 'error'
 
-export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
+export function Captcha({ purpose, onVerified, className, autoFillEnabled = true }: CaptchaProps) {
+  const t = useAppTranslation('common')
   const [captchaId, setCaptchaId] = React.useState<string | null>(null)
   const [challenge, setChallenge] = React.useState<string>('')
   const [answer, setAnswer] = React.useState<string>('')
@@ -55,21 +162,22 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
 
   const lastValidatedAnswer = React.useRef<string>('')
 
-  const handleValidate = React.useCallback(async () => {
-    if (!answer.trim() || !captchaId) return
+  const handleValidate = React.useCallback(async (explicitAnswer?: string) => {
+    const val = (typeof explicitAnswer === 'string' ? explicitAnswer : answer).trim()
+    if (!val || !captchaId) return
     
     // Prevent repeated validation of the exact same wrong answer
-    if (answer === lastValidatedAnswer.current) return
+    if (val === lastValidatedAnswer.current && state === 'error') return
 
     setState('validating')
     setErrorMsg('')
-    lastValidatedAnswer.current = answer
+    lastValidatedAnswer.current = val
 
     try {
       const res = await fetch('/api/captcha/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: captchaId, answer })
+        body: JSON.stringify({ id: captchaId, answer: val })
       })
       const data = await res.json()
 
@@ -90,7 +198,19 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
       setState('error')
       setErrorMsg('Validation failed to reach server')
     }
-  }, [answer, captchaId, fetchChallenge, onVerified])
+  }, [answer, captchaId, fetchChallenge, onVerified, state])
+
+  // Automated calculation and fill handler
+  const handleAutoFill = React.useCallback(async () => {
+    if (!challenge || state === 'loading' || state === 'validating') return
+    const calculated = solveCaptchaChallenge(challenge)
+    if (calculated !== null) {
+      setAnswer(calculated)
+      await handleValidate(calculated)
+    } else {
+      setErrorMsg(t('captcha.unsolvable', 'Could not auto-calculate CAPTCHA'))
+    }
+  }, [challenge, state, handleValidate, t])
 
   React.useEffect(() => {
     if (!answer.trim() || !captchaId || state === 'validating' || state === 'success') return
@@ -106,7 +226,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
     return (
       <div className={cn("flex items-center gap-2 text-success bg-success-soft dark:bg-success-soft dark:text-success p-2.5 rounded-md border border-success dark:border-success/50", className)}>
         <CheckCircle className="w-4 h-4 shrink-0" />
-        <span className="font-medium text-[13px]">Security Check Passed</span>
+        <span className="font-medium text-[13px]">{t('captcha.passed', 'Security Check Passed')}</span>
       </div>
     )
   }
@@ -115,18 +235,38 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
     <div className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center justify-between">
         <Label className="text-xs font-medium text-foreground">
-          Security Check <span className="text-muted-foreground font-normal ml-1">Solve to continue</span>
+          {t('captcha.security_check', 'Security Check')}{' '}
+          <span className="text-muted-foreground font-normal ml-1">
+            {t('captcha.solve_to_continue', 'Solve to continue')}
+          </span>
         </Label>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={() => fetchChallenge(true)}
-          disabled={state === 'loading' || state === 'validating'}
-          title="Get a new challenge"
-          className="h-6 w-6 text-muted-foreground hover:text-foreground"
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5", state === 'loading' && "animate-spin")} />
-        </Button>
+        <div className="flex items-center gap-1.5">
+          {autoFillEnabled && (
+            <Button 
+              type="button"
+              variant="outline" 
+              size="sm" 
+              onClick={handleAutoFill}
+              disabled={state === 'loading' || state === 'validating' || !challenge}
+              title={t('captcha.auto_fill_title', 'Auto calculate and fill CAPTCHA')}
+              className="h-6 px-2 text-[11px] font-medium gap-1 text-primary hover:text-primary hover:bg-primary/10 border-primary/30 shadow-none transition-colors"
+            >
+              <Sparkles className="w-3 h-3 text-amber-500 animate-pulse" />
+              <span>{t('captcha.auto_fill', 'Auto Fill')}</span>
+            </Button>
+          )}
+          <Button 
+            type="button"
+            variant="ghost" 
+            size="icon" 
+            onClick={() => fetchChallenge(true)}
+            disabled={state === 'loading' || state === 'validating'}
+            title={t('captcha.new_challenge', 'Get a new challenge')}
+            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5", state === 'loading' && "animate-spin")} />
+          </Button>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -145,7 +285,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
           </div>
         </div>
         {/* Only show equals sign for math challenges */}
-        {(challenge.includes('+') || challenge.includes('-') || challenge.includes('×') || challenge.includes('÷')) && (
+        {(challenge.includes('+') || challenge.includes('-') || challenge.includes('−') || challenge.includes('×') || challenge.includes('÷')) && (
           <span className="text-muted-foreground font-mono text-sm font-medium opacity-70">=</span>
         )}
         <div className="relative w-20 shrink-0">
@@ -155,7 +295,7 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
             className="w-full text-center font-mono text-sm h-8 pr-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-            onBlur={handleValidate}
+            onBlur={() => handleValidate()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -182,3 +322,4 @@ export function Captcha({ purpose, onVerified, className }: CaptchaProps) {
     </div>
   )
 }
+

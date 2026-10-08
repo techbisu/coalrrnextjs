@@ -7,7 +7,6 @@ import { IVirusScanner } from '../../security/IVirusScanner'
 import { uploadConfig } from '@/core/config/upload.config'
 import crypto from 'crypto'
 import { randomUUID } from 'crypto'
-import { Container } from '@/infrastructure/di/modules/core.di'
 
 export interface UploadFileRequest {
   buffer: Buffer
@@ -91,6 +90,7 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
 
       await this.repo.create(fileRecord, fileVersion)
 
+      const { Container } = await import('@/infrastructure/di/Container')
       await Container.jobDispatcher.dispatch('auditLog', {
         type: 'CUSTOM_ACTIVITY',
         payload: {

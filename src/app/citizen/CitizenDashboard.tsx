@@ -5,13 +5,15 @@ import { useRouter } from 'next/navigation'
 import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
-  Briefcase, Users, BarChart3, ArrowRight, Info, User, MapPin,
-  FilePlus2, BookOpen, Phone, RefreshCw, Star
+  Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
+  FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { useQuery } from '@tanstack/react-query'
+import { FormIWizardView } from '@/shared/components/coalrr/views/FormIWizardView'
 
 interface CapabilityClaim {
   id: string
@@ -20,6 +22,10 @@ interface CapabilityClaim {
   submitted_at: string | null
   form_v_eligible: boolean
   ecl_approval_status: string | null
+  bank_name?: string | null
+  bank_branch?: string | null
+  bank_account_number?: string | null
+  bank_ifsc?: string | null
   plots: {
     id: string
     plot_no: string | null
@@ -59,6 +65,7 @@ export function CitizenDashboard({
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [loading, setLoading] = useState(true)
+  const [showFormI, setShowFormI] = useState(false)
 
   const loadCaps = () => {
     setLoading(true)
@@ -73,13 +80,49 @@ export function CitizenDashboard({
 
   async function logout() {
     await fetch('/api/citizen/auth/logout', { method: 'POST' })
-    window.location.href = '/citizen/portal'
+    window.location.href = '/'
   }
 
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
   const isKycVerified = kycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
+
+  if (showFormI) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
+        <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setShowFormI(false)
+                  loadCaps()
+                }}
+                className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back to Citizen Overview
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                Form-I Statutory Management
+              </Badge>
+              <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
+                <LogOut className="h-4 w-4" /> Logout
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-7xl px-4 py-6">
+          <FormIWizardView />
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
@@ -162,7 +205,7 @@ export function CitizenDashboard({
                     <Button
                       size="sm"
                       className="mt-3 bg-amber-600 hover:bg-amber-700 text-white text-xs h-8"
-                      onClick={() => window.location.href = '/citizen/portal'}
+                      onClick={() => window.location.href = '/'}
                     >
                       Complete KYC Now <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Button>
@@ -182,7 +225,7 @@ export function CitizenDashboard({
                   : 'border-border bg-muted/30 opacity-60 cursor-not-allowed'
               )} onClick={() => {
                 if (!isKycVerified) { toast.error('Complete KYC first to file a claim'); return }
-                toast.info('Form-I claim wizard coming soon! Contact your local ECL office to initiate.', { duration: 6000 })
+                setShowFormI(true)
               }}>
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-emerald-100 p-2.5 dark:bg-emerald-900/40 shrink-0">
@@ -317,8 +360,8 @@ export function CitizenDashboard({
                 {isKycVerified && (
                   <Button
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5"
-                    onClick={() => toast.info('Form-I wizard coming soon! Contact your ECL unit office.', { duration: 6000 })}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5 cursor-pointer shadow-sm"
+                    onClick={() => setShowFormI(true)}
                   >
                     <Plus className="h-3.5 w-3.5" /> File New Claim
                   </Button>
@@ -341,8 +384,8 @@ export function CitizenDashboard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                        onClick={() => toast.info('Form-I wizard coming soon! Contact your ECL unit office.', { duration: 6000 })}
+                        className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                        onClick={() => setShowFormI(true)}
                       >
                         <FilePlus2 className="h-4 w-4" />
                         File Form-I Claim
@@ -351,7 +394,7 @@ export function CitizenDashboard({
                       <Button
                         size="sm"
                         className="mt-5 gap-2 text-xs bg-amber-600 hover:bg-amber-700 text-white"
-                        onClick={() => window.location.href = '/citizen/portal'}
+                        onClick={() => window.location.href = '/'}
                       >
                         <ShieldCheck className="h-4 w-4" />
                         Complete KYC to Apply
@@ -370,10 +413,20 @@ export function CitizenDashboard({
                             <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
                             <p className="font-mono text-sm font-bold">{c.claim_code}</p>
                           </div>
-                          <span className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', meta.color)}>
-                            {meta.icon}
-                            {meta.label}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', meta.color)}>
+                              {meta.icon}
+                              {meta.label}
+                            </span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowFormI(true)}
+                              className="h-7 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 cursor-pointer"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> View Claim
+                            </Button>
+                          </div>
                         </div>
 
                         <div className="p-5 space-y-3">
@@ -399,6 +452,33 @@ export function CitizenDashboard({
                                   </span>
                                 </div>
                               ))}
+                            </div>
+                          )}
+
+                          {(c.bank_account_number || c.bank_name) && (
+                            <div className="rounded-lg bg-emerald-50/50 border border-emerald-200/60 p-3 text-xs space-y-1.5 dark:bg-emerald-950/20 dark:border-emerald-800/40">
+                              <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                                <Landmark className="h-3.5 w-3.5 text-emerald-600" />
+                                Bank Account Details (Disbursement)
+                              </p>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Bank</span>
+                                  <span className="font-semibold text-foreground">{c.bank_name || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Branch</span>
+                                  <span className="font-medium text-foreground">{c.bank_branch || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">Account No</span>
+                                  <span className="font-mono font-semibold text-foreground">{c.bank_account_number || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground block text-[10px]">IFSC</span>
+                                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">{c.bank_ifsc || '—'}</span>
+                                </div>
+                              </div>
                             </div>
                           )}
 

@@ -119,7 +119,7 @@ export function proxy(req: NextRequest): NextResponse {
         } else {
           const redirectUrl = new URL(
             isCitizen
-              ? '/citizen/portal?expired=1'
+              ? '/?expired=1'
               : '/auth/login?expired=1',
             req.url
           )

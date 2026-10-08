@@ -119,13 +119,13 @@ export class TaskWorkflowEngine {
   ): Promise<Result<{ spawned: number }>> {
     try {
       // 1. Find the phase group template
-      // Support matching by group_code or canonical workflow_state_code
+      // Support matching by group_code or canonical required_for_transition
       const group = await db.process_step_group.findFirst({
         where: {
           process_code: processCode,
           OR: [
             { group_code: phaseCode },
-            { workflow_state_code: phaseCode },
+            { required_for_transition: phaseCode },
           ],
           is_active: true,
         },
@@ -153,8 +153,8 @@ export class TaskWorkflowEngine {
 
       // IDEMPOTENCY GUARD: if this phase already has tasks, do NOT re-spawn
       const candidatePhaseCodes = [phaseCode]
-      if (group.workflow_state_code && !candidatePhaseCodes.includes(group.workflow_state_code)) {
-        candidatePhaseCodes.push(group.workflow_state_code)
+      if (group.required_for_transition && !candidatePhaseCodes.includes(group.required_for_transition)) {
+        candidatePhaseCodes.push(group.required_for_transition)
       }
       if (group.group_code && !candidatePhaseCodes.includes(group.group_code)) {
         candidatePhaseCodes.push(group.group_code)
@@ -411,19 +411,20 @@ export class TaskWorkflowEngine {
                   { to_state: await resolveTargetFsmState(machineCode, payload.targetPhase) },
                 ],
               },
-              select: { transition_name: true, to_state: true, required_permission: true },
+              select: { transition_name: true, to_state: true, required_role: true },
             })
           : null
         if (fsmTransition) {
-          if (!fsmTransition.required_permission) {
+          const required_permission = fsmTransition.required_role
+          if (!required_permission) {
             return Fail(
               `Transition '${fsmTransition.transition_name}' (${machineCode}: ${fromState} → ${fsmTransition.to_state}) has no required_permission configured (BR-26 clause 2). Transition blocked.`
             )
           }
           const actorPerms = await resolveActorPermissionNames(payload.actorUserId)
-          if (!actorPerms.has(fsmTransition.required_permission)) {
+          if (!actorPerms.has(required_permission)) {
             return Fail(
-              `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${fsmTransition.required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
+              `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
             )
           }
         }

@@ -649,36 +649,50 @@ export class PrismaProjectRepository implements IProjectRepository {
 
     const projCds = projects.map((p: any) => p.projCd)
 
-    // 3. Payroll aggregates for THIS page's projects - one grouped query.
+    // 3. Payroll aggregates for THIS page's projects - using type-safe Prisma delegates.
     //    payrollCount counts every payroll; disbursed sums compensation lines
-    //    of published payrolls only (canonical state per
-    //    CompensationPayrollFactAdapter: state = 'AwardPublished').
-    //    (The previous code read pr.status === 2 / line.amount - fields that
-    //    do not exist on the model - so totalDisbursed was always 0.)
-    const payrollAggRows = await db.$queryRaw<Array<{
-      project_id: string
-      payroll_count: bigint
-      total_disbursed: Decimal | string | number | null
-    }>>`
-      SELECT cp."project_id",
-             COUNT(DISTINCT cp."id")               AS "payroll_count",
-             COALESCE(SUM(cpl."total_award")
-               FILTER (WHERE cp."state" = 'AwardPublished'), 0) AS "total_disbursed"
-      FROM "payroll"."compensation_payroll" cp
-      LEFT JOIN "payroll"."compensation_payroll_line" cpl
-             ON cpl."payroll_id" = cp."id"
-      WHERE cp."project_id" IN (${Prisma.join(projCds)})
-      GROUP BY cp."project_id"
-    `
-    const payrollAgg = new Map<string, { payrollCount: number; totalDisbursed: Decimal }>(
-      payrollAggRows.map((r) => [
-        r.project_id,
-        {
-          payrollCount: Number(r.payroll_count ?? 0),
-          totalDisbursed: new Decimal(String(r.total_disbursed ?? 0)),
+    //    of published payrolls only (canonical state: state = 'AwardPublished').
+    const payrollAgg = new Map<string, { payrollCount: number; totalDisbursed: Decimal }>()
+    try {
+      const payrolls = await db.compensation_payroll.findMany({
+        where: { project_id: { in: projCds } },
+        select: {
+          id: true,
+          project_id: true,
+          state: true,
         },
-      ]),
-    )
+      })
+      const publishedPayrollIds = payrolls
+        .filter((p) => p.state === 'AwardPublished')
+        .map((p) => p.id)
+
+      const lines = publishedPayrollIds.length > 0
+        ? await db.compensation_payroll_line.findMany({
+            where: { payroll_id: { in: publishedPayrollIds } },
+            select: { payroll_id: true, total_award: true },
+          })
+        : []
+
+      const linesByPayrollId = new Map<string, Decimal>()
+      for (const line of lines) {
+        if (!line.payroll_id) continue
+        const cur = linesByPayrollId.get(line.payroll_id) ?? new Decimal(0)
+        linesByPayrollId.set(line.payroll_id, cur.plus(new Decimal(line.total_award?.toString() ?? '0')))
+      }
+
+      for (const p of payrolls) {
+        if (!p.project_id) continue
+        const cur = payrollAgg.get(p.project_id) ?? { payrollCount: 0, totalDisbursed: new Decimal(0) }
+        cur.payrollCount += 1
+        if (p.state === 'AwardPublished') {
+          const award = linesByPayrollId.get(p.id) ?? new Decimal(0)
+          cur.totalDisbursed = cur.totalDisbursed.plus(award)
+        }
+        payrollAgg.set(p.project_id, cur)
+      }
+    } catch (e) {
+      console.warn('[PrismaProjectRepository] Failed to aggregate payrolls, falling back:', e)
+    }
 
     // 3b. Employment aggregates for THIS page's projects - one grouped query.
     //     completedCount counts appointed jobs (state = 'APPOINTED');

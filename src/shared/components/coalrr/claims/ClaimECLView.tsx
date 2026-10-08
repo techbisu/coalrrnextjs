@@ -311,34 +311,59 @@ export function ClaimECLView({
           </h4>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
-          <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">Full Name</span>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{claim.claimant_name}</span>
+        <div className="flex flex-col sm:flex-row gap-3">
+          {/* Passport Photo Frame */}
+          <div className="shrink-0 flex sm:flex-col items-center justify-center p-2 rounded-lg border bg-muted/20 w-full sm:w-28 text-center space-y-1">
+            {claim.photo_doc_id ? (
+              <img
+                src={`/api/files/${claim.photo_doc_id}/download`}
+                alt="Land Loser Photo"
+                className="h-24 w-20 object-cover rounded-md border border-slate-300 dark:border-slate-700 shadow-2xs"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <div className="h-24 w-20 rounded-md border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900/50 text-slate-400">
+                <span className="text-[10px] font-semibold text-center px-1">No Photo</span>
+              </div>
+            )}
+            <span className="text-[9px] text-muted-foreground font-medium block">Passport Photo</span>
           </div>
-          <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">Father / Husband Name</span>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{claim.father_husband_name || "—"}</span>
-          </div>
-          <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">PAN</span>
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.pan_number || "—"}</span>
-          </div>
-          <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">EPIC (Voter ID)</span>
-            <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">{claim.epic_no || "—"}</span>
-          </div>
-          <div className="p-2 rounded border bg-muted/20">
-            <span className="text-muted-foreground font-medium block text-[10px]">Gender & Category</span>
-            <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{claim.gender || "Male"} · {claim.caste_category || "General"}</span>
-          </div>
-          <div className="p-2 rounded border bg-muted/20 md:col-span-2">
-            <span className="text-muted-foreground font-medium block text-[10px]">Present Address</span>
-            <span className="font-medium text-slate-900 dark:text-slate-100 text-xs">{claim.present_address || "—"}</span>
-          </div>
-          <div className="p-2 rounded border bg-muted/20 md:col-span-2">
-            <span className="text-muted-foreground font-medium block text-[10px]">Permanent Address</span>
-            <span className="font-medium text-slate-900 dark:text-slate-100 text-xs">{claim.permanent_address || "—"}</span>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs flex-1">
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">Full Name</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{claim.claimant_name}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">Father / Husband Name</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">{claim.father_husband_name || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">PAN</span>
+              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 text-xs">{claim.pan_number || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">Date of Birth (DOB)</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{claim.date_of_birth || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">EPIC (Voter ID)</span>
+              <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">{claim.epic_no || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20">
+              <span className="text-muted-foreground font-medium block text-[10px]">Gender & Category</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{(claim.gender === "M" ? "Male" : claim.gender === "F" ? "Female" : claim.gender) || "Male"} · {claim.caste_category || "General"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20 md:col-span-2">
+              <span className="text-muted-foreground font-medium block text-[10px]">Present Address</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100 text-xs">{claim.present_address || "—"}</span>
+            </div>
+            <div className="p-2 rounded border bg-muted/20 md:col-span-2">
+              <span className="text-muted-foreground font-medium block text-[10px]">Permanent Address</span>
+              <span className="font-medium text-slate-900 dark:text-slate-100 text-xs">{claim.permanent_address || "—"}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -798,7 +823,7 @@ export function ClaimECLView({
             </h4>
             <p className="text-xs text-muted-foreground mt-1">
               {claimApproved
-                ? `Form-I Claim Code ${claim.claim_code} is APPROVED & finalized in public.form_i_claim database table.`
+                ? `Form-I Claim Code ${claim.claim_code} is APPROVED and legally finalized.`
                 : allPlotsApproved
                 ? `All ${rawPlotsList.length} plot(s) have been verified & Title-Certified. Click below to approve the entire claim.`
                 : `Currently ${approvedCount} of ${rawPlotsList.length} plot(s) are Title-Approved. Approve all plots to unlock overall claim approval.`}

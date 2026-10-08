@@ -1,4 +1,4 @@
-import { document_instance, document_template } from '@/lib/generated/prisma/client'
+import type { document_instance, document_template } from '@/lib/generated/prisma/client'
 
 export type DocumentInstanceWithTemplate = document_instance & {
   document_template: document_template
@@ -6,6 +6,7 @@ export type DocumentInstanceWithTemplate = document_instance & {
 
 /** Lightweight row for snapshot queries — avoids pulling full document_template when only name is needed */
 export type DocumentInstanceLight = Pick<document_instance, 'document_instance_id' | 'template_code' | 'signature_data_json' | 'generated_docx_path'> & {
+  id?: string
   document_template?: { template_name: string } | null
 }
 

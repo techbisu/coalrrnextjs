@@ -71,26 +71,55 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       
       // 3. Inject Valid Signatures into resolvedData.fields via Template Repository Rules
       const sigRules = await this.templateRepository.findSignatureRules(template.template_code)
+      let pendingQueue = Array.isArray(instance.resolver_signatures_json) && instance.resolver_signatures_json.length > 0
+        ? instance.resolver_signatures_json
+        : sigRules
 
-      for (const sig of signatures as { role?: string; sig_permission?: string; signatureText: string; signedAt?: string }[]) {
+      for (const sig of signatures as { role?: string; sig_permission?: string; signatureText: string; signedAt?: string; userName?: string }[]) {
         const sigPerm = (sig.sig_permission || sig.role || '').toLowerCase()
-        const rule = sigRules.find((r: any) =>
-          r.sig_permission?.toLowerCase() === sigPerm ||
-          r.sig_permission?.toLowerCase().endsWith(sigPerm) ||
-          sigPerm.endsWith(r.sig_permission?.toLowerCase())
-        )
+        const rule = (pendingQueue as any[]).find((r: any) => {
+          const rPerm = (r.sig_permission || r.role || '').toLowerCase()
+          return rPerm === sigPerm || rPerm.endsWith(sigPerm) || sigPerm.endsWith(rPerm)
+        }) as any
+
+        const dateStr = sig.signedAt ? new Date(sig.signedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')
+        const rawName = sig.userName || (sig.signatureText?.includes('\n') ? sig.signatureText.split('\n')[1] || sig.signatureText : sig.signatureText) || 'Authorized Signee'
+        const signeeName = rawName.replace(/^Digitally Signed By:?\s*/i, '').trim()
+        const sigStamp = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${signeeName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
 
         if (rule && rule.placeholders) {
-          let matchedKeys: string[] = []
           if (Array.isArray(rule.placeholders)) {
-            matchedKeys = rule.placeholders.map((p: any) => String(p).replace(/[\{\}]/g, '').trim())
+            for (const placeholder of rule.placeholders) {
+              const cleanKey = String(placeholder).replace(/[\{\}]/g, '').trim()
+              ;(resolvedData.fields as any)[cleanKey] = sigStamp
+            }
           } else if (typeof rule.placeholders === 'object') {
-            matchedKeys = Object.values(rule.placeholders).map((p: any) => String(p).replace(/[\{\}]/g, '').trim())
+            for (const [k, ph] of Object.entries(rule.placeholders)) {
+              if (typeof ph === 'string') {
+                const cleanKey = ph.replace(/[\{\}]/g, '').trim()
+                if (k.toLowerCase().includes('date')) {
+                  (resolvedData.fields as any)[cleanKey] = dateStr
+                } else {
+                  (resolvedData.fields as any)[cleanKey] = sigStamp
+                }
+              }
+            }
           }
+        }
 
-          for (const cleanKey of matchedKeys) {
-            (resolvedData.fields as any)[cleanKey] = sig.signatureText
-          }
+        // Direct injection for standard Form-II / Form-I / Form-III signature tags
+        if (sigPerm && sigPerm.includes('land_clerk')) {
+          ;(resolvedData.fields as any)['LandClerkSignature'] = sigStamp;
+          ;(resolvedData.fields as any)['LandClerkSig'] = sigStamp;
+        } else if (sigPerm && sigPerm.includes('survey_officer')) {
+          ;(resolvedData.fields as any)['SurveyOfficerSignature'] = sigStamp;
+          ;(resolvedData.fields as any)['SurveyOfficerSig'] = sigStamp;
+        } else if (sigPerm && sigPerm.includes('manager')) {
+          ;(resolvedData.fields as any)['ManagerSignature'] = sigStamp;
+          ;(resolvedData.fields as any)['ManagerSig'] = sigStamp;
+        } else if (sigPerm && sigPerm.includes('project_officer')) {
+          ;(resolvedData.fields as any)['ProjectOfficerSignature'] = sigStamp;
+          ;(resolvedData.fields as any)['ProjectOfficerSig'] = sigStamp;
         }
       }
 

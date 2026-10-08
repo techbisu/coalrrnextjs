@@ -234,9 +234,13 @@ export function AuthView() {
         toast.success(data.message); setView('form-i-wizard')
       } else {
         // Citizen login (public portal, mode='login') — use citizen auth endpoint
-        const r = await fetch('/api/citizen/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: pubForm.mobile }) })
+        const r = await fetch('/api/citizen/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mobile: pubForm.mobile, mode: 'login' }),
+        })
         const data = await r.json()
-        if (!r.ok) throw new Error(data.error)
+        if (!r.ok) throw new Error(data.error || 'Authentication failed')
 
         setSessionId(data.sessionId)
         setExpiresIn(600)

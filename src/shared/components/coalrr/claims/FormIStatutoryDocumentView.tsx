@@ -22,6 +22,8 @@ export interface FormIStatutoryDocumentViewProps {
     present_address?: string;
     permanent_address?: string;
     epic_no?: string;
+    pan_number?: string;
+    date_of_birth?: string;
     citizen_id_hash?: string;
     aadhaar_number?: string;
     occupation?: string;
@@ -185,8 +187,17 @@ export function FormIStatutoryDocumentView({
               <span className="font-bold min-w-[220px] text-slate-900">
                 2. Name of the Father/Husband:
               </span>
-              <span className="underline">
-                {claim.father_husband_name || (claim as any).land_owner?.father_husband_name || (claim as any).land_loser_master?.father_husband_name || "N/A"}
+              <span className="underline font-semibold">
+                {claim.father_husband_name || (claim as any).citizen_account?.father_husband_name || (claim as any).land_owner?.father_husband_name || "N/A"}
+              </span>
+            </div>
+
+            <div className="flex gap-2">
+              <span className="font-bold min-w-[220px] text-slate-900">
+                2a. Date of Birth:
+              </span>
+              <span className="underline font-mono">
+                {claim.date_of_birth || (claim as any).citizen_account?.date_of_birth || "N/A"}
               </span>
             </div>
 
@@ -195,21 +206,20 @@ export function FormIStatutoryDocumentView({
                 3. Present & Permanent Address:
               </span>
               <span className="underline leading-tight">
-                Present: {claim.present_address || (claim as any).land_owner?.present_address || (claim as any).land_loser_master?.present_address || "N/A"} | Permanent:{" "}
-                {claim.permanent_address || (claim as any).land_owner?.permanent_address || (claim as any).land_loser_master?.permanent_address || "N/A"}
+                Present: {claim.present_address || (claim as any).land_loser_master?.present_address || (claim as any).land_owner?.present_address || "N/A"} | Permanent:{" "}
+                {claim.permanent_address || (claim as any).land_loser_master?.permanent_address || (claim as any).land_owner?.permanent_address || "N/A"}
               </span>
             </div>
 
             <div className="flex gap-2">
               <span className="font-bold min-w-[220px] text-slate-900">
-                4. Voter (EPIC) Card & Aadhaar No:
+                4. PAN No & Voter (EPIC) Card:
               </span>
-              <span className="font-mono">
+              <span className="font-mono font-bold text-emerald-800">
                 {(() => {
-                  const epic = claim.epic_no || (claim as any).land_owner?.epic_no || (claim as any).land_loser_master?.epic_no || "N/A";
-                  const rawAadhaar = claim.aadhaar_number || (claim as any).land_owner?.pan_hash || (claim as any).land_loser_master?.citizen_id_hash || claim.citizen_id_hash || "";
-                  const masked = rawAadhaar && rawAadhaar.length >= 4 ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}` : "XXXX-XXXX-LOCKED";
-                  return `${epic} & ${masked}`;
+                  const pan = claim.pan_number || (claim as any).citizen_account?.pan_number || "N/A";
+                  const epic = claim.epic_no || (claim as any).land_loser_master?.epic_no || (claim as any).land_owner?.epic_no || "N/A";
+                  return `PAN: ${pan} | EPIC: ${epic}`;
                 })()}
               </span>
             </div>

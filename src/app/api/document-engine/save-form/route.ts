@@ -11,6 +11,10 @@ export async function POST(req: NextRequest) {
     'proposal.view',
     'acquisition.view',
     'project.view',
+    'claim.view',
+    'claim.create',
+    'dashboard.view',
+    '*',
   ])
   if (!auth.success) {
     return auth.response

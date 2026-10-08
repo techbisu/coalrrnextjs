@@ -33,31 +33,24 @@ export class FormIIIResolver implements IDocumentResolver {
         },
       })
 
-      const hashes = claims.map((c: any) => c.citizen_id_hash).filter(Boolean)
-      const owners = hashes.length > 0 
-        ? await db.land_owner.findMany({ where: { pan_hash: { in: hashes as string[] } } })
-        : []
-      const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
-
       const primaryClaim = (claims[0] || {}) as any
-      const primaryOwner: any = ownerMap.get(primaryClaim.citizen_id_hash) || null
-      const allOwnersStr = claims.map((c: any) => ownerMap.get(c.citizen_id_hash)?.full_name || c.claimant_name).filter(Boolean).join(', ')
-      const ownerName = claims.length > 1 ? allOwnersStr : (primaryOwner?.full_name || primaryClaim.claimant_name || 'N/A')
-      const fatherName = primaryClaim.father_husband_name || (primaryOwner as any)?.father_husband_name || 'N/A'
-      const presentAddr = primaryClaim.present_address || (primaryOwner as any)?.present_address || 'N/A'
-      const permAddr = primaryClaim.permanent_address || (primaryOwner as any)?.permanent_address || presentAddr || 'N/A'
+      const allOwnersStr = claims.map((c: any) => c.claimant_name).filter(Boolean).join(', ')
+      const ownerName = claims.length > 1 ? allOwnersStr : (primaryClaim.claimant_name || 'N/A')
+      const fatherName = primaryClaim.father_husband_name || 'N/A'
+      const presentAddr = primaryClaim.present_address || 'N/A'
+      const permAddr = primaryClaim.permanent_address || presentAddr || 'N/A'
       const fullAddr = presentAddr === permAddr ? presentAddr : `Present: ${presentAddr} | Permanent: ${permAddr}`
-      const epicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || IdentityCryptoService.decrypt((primaryOwner as any)?.epic_no_enc) || primaryClaim.epic_no || 'N/A'
+      const epicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || primaryClaim.epic_no || 'N/A'
       
-      const rawAadhaar = primaryClaim.citizen_id_hash || primaryOwner?.pan_hash || ''
+      const rawAadhaar = primaryClaim.pan_number || primaryClaim.pan_last4 || ''
       const aadhaarNo = rawAadhaar && rawAadhaar.length >= 4
-        ? `XXXX-XXXX-${rawAadhaar.slice(-4).toUpperCase()}`
+        ? `•••• •••• ${rawAadhaar.slice(-4).toUpperCase()}`
         : 'N/A'
 
-      const bankName = primaryClaim.bank_name || (primaryOwner as any)?.bank_name || 'N/A'
-      const bankBranch = primaryClaim.bank_branch || (primaryOwner as any)?.bank_branch || 'N/A'
-      const bankAcc = primaryClaim.bank_account_number || (primaryOwner as any)?.bank_account_number || 'N/A'
-      const ifsc = primaryClaim.bank_ifsc || (primaryOwner as any)?.bank_ifsc || 'N/A'
+      const bankName = primaryClaim.bank_name || 'N/A'
+      const bankBranch = primaryClaim.bank_branch || 'N/A'
+      const bankAcc = primaryClaim.bank_account_number || 'N/A'
+      const ifsc = primaryClaim.bank_ifsc || 'N/A'
 
       // Fetch Form-II document instance to pull verified Questions 3-13 details
       const form2Instance = await db.document_instance.findFirst({

@@ -130,13 +130,13 @@ export class LandAcqWorkflowService {
         where: {
           OR: [
             { group_code: initialPhase },
-            { workflow_state_code: initialPhase },
+            { required_for_transition: initialPhase },
           ],
           is_active: true,
         },
-        select: { workflow_state_code: true },
+        select: { required_for_transition: true },
       });
-      const initialFsmState = initialGroup?.workflow_state_code || initialPhase;
+      const initialFsmState = initialGroup?.required_for_transition || initialPhase;
 
       // Sync proposal current_stage_cd with the initial workflow FSM state code
       await db.acq_proposal.update({
@@ -577,9 +577,9 @@ export class LandAcqWorkflowService {
               process_code: { in: [proposalRow.workflow_code, 'LAND_SCHEDULE'] },
               is_active: true,
             },
-            select: { workflow_state_code: true },
+            select: { required_for_transition: true },
           });
-          canonicalFsmState = targetGroup?.workflow_state_code ?? null;
+          canonicalFsmState = targetGroup?.required_for_transition ?? null;
         }
         if (!canonicalFsmState) {
           return Fail(`Target phase '${targetPhase}' resolves to no canonical workflow state on ${proposalRow.workflow_code} — forward refused (BR-21)`);

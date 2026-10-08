@@ -92,9 +92,9 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
   const isReconciled = lines.length > 0 && diff.lessThan('0.01')
 
   // Live certificate evidence from the entity file workspace. Shares the
-  // trigger's query key so uploads via the File Manager refresh this view.
+  // modal's query key so uploads via the File Manager refresh this view.
   const { data: certFiles = [] } = useQuery<EntityFileRow[]>({
-    queryKey: ['entity-files-count', CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, payroll.id],
+    queryKey: ['entity-files', CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, payroll.id],
     queryFn: async () => {
       const res = await fetch(`/api/files/entity/${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}/${payroll.id}`)
       if (!res.ok) return []
@@ -102,8 +102,9 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
       return (json?.data ?? []) as EntityFileRow[]
     },
   })
+  const fileList = Array.isArray(certFiles) ? certFiles : []
   const uploadsFor = (tag: string) =>
-    certFiles.filter((f) => f.tags?.some((t) => t.toLowerCase() === tag.toLowerCase()))
+    fileList.filter((f) => f.tags?.some((t) => t.toLowerCase() === tag.toLowerCase()))
 
   return (
     <div className="space-y-6">

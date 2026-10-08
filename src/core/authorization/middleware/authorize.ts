@@ -39,6 +39,52 @@ export async function authorize(permission: string, providedUserId?: string) {
 export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
+    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+    const citizen = await getCurrentCitizen().catch(() => null)
+    if (citizen) {
+      const perms = Array.isArray(permission) ? permission : [permission]
+      const citizenAllowedPerms = [
+        'project.view',
+        'claim.view',
+        'claim.create',
+        'claim.submit',
+        'claim.edit',
+        'dashboard.view',
+        'document.view',
+        'document.generate',
+        'document.save',
+        '*',
+      ]
+      const hasAccess = perms.some(
+        (p) =>
+          citizenAllowedPerms.includes(p) ||
+          p.startsWith('claim.') ||
+          p.startsWith('document.') ||
+          p === 'project.view' ||
+          p === 'dashboard.view'
+      )
+      if (hasAccess) {
+        return {
+          success: true,
+          user: {
+            id: citizen.id,
+            email: `${citizen.pan_last4}@citizen.local`,
+            name: citizen.full_name,
+            mobile: citizen.mobile || '',
+            pan_hash: citizen.pan_hash || '',
+            pan_number: citizen.pan_number || null,
+            pan_last4: citizen.pan_last4 || null,
+            owner_id: citizen.owner_id || null,
+            aadhaar_hash: citizen.pan_hash || '',
+            roles: ['citizen'],
+            permissions: citizenAllowedPerms,
+            scope: { all: true, tenant_id: 'public' },
+            tenant_id: 'public',
+            is_citizen: true,
+          } as any,
+        }
+      }
+    }
     const res = unauthorized()
     return { success: false, response: res }
   }
@@ -64,6 +110,22 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
 export async function authorizeModuleApi(moduleCode: string, action: string = 'view'): Promise<AuthorizeApiResult> {
   const user = await getCurrentUser()
   if (!user) {
+    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+    const citizen = await getCurrentCitizen().catch(() => null)
+    if (citizen) {
+      return {
+        success: true,
+        user: {
+          id: citizen.id,
+          email: `${citizen.pan_last4}@citizen.local`,
+          name: citizen.full_name,
+          roles: ['citizen'],
+          permissions: ['*'],
+          scope: { all: true, tenant_id: 'public' },
+          is_citizen: true,
+        } as any,
+      }
+    }
     const res = unauthorized()
     return { success: false, response: res }
   }

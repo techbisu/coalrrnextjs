@@ -20,7 +20,7 @@ export class InternalNominateUseCase implements IUseCase<any, any> {
     // No Form-I exists for this path — form_i_claim_id will be NULL.
     // Typed delegate — model is present in schema.prisma (share_reg_id → claims.share_register).
     const sharePlot = await db.form_i_claim_plot.findFirst({
-      where: { share_reg_id: data.share_reg_id },
+      where: { id: data.share_reg_id },
       select: { own_share_acres: true },
     });
     if (!sharePlot || sharePlot.own_share_acres == null) {

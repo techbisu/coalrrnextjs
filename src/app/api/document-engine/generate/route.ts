@@ -4,7 +4,7 @@ import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { generateDocumentInstanceUseCase } from '@/infrastructure/di/Container'
 
 export async function POST(req: NextRequest) {
-  const auth = await authorizeApi('project.view')
+  const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
   if (!auth.success) {
     return auth.response
   }
@@ -44,6 +44,6 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error in POST /api/document-engine/generate:', error)
-    return serverError('Failed to queue document generation', error.message)
+    return serverError('Failed to generate document', error.message)
   }
 }

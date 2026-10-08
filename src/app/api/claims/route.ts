@@ -1,16 +1,21 @@
 // GET /api/claims — list Form-I claims
 // POST /api/claims — submit a new Form-I claim (wizard final submit; spec §1.2.2 Journey B)
+// Refreshed DI binding
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { getClaimsUseCase, submitClaimUseCase } from '@/infrastructure/di/Container'
 
+import { db } from '@/lib/db'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import crypto from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    const user = 'user' in auth ? auth.user : null
+    if (!auth.success) return auth.response
+    const user = auth.user
 
     const result = await getClaimsUseCase.execute()
     
@@ -20,26 +25,92 @@ export async function GET() {
 
     let claims = result.value || []
 
+
+    // Ensure citizen_id, owner_id, entry_by, meta are always present
+    if (claims.length > 0 && (!claims[0].citizen_id && !claims[0].meta)) {
+      try {
+        const claimIds = claims.map((c: any) => c.id)
+        const rawDbClaims = await db.form_i_claim.findMany({
+          where: { id: { in: claimIds } },
+          select: { id: true, citizen_id: true, owner_id: true, entry_by: true, meta: true, bank_name: true, bank_branch: true, bank_account_number: true, bank_ifsc: true },
+        })
+        const rawMap = new Map(rawDbClaims.map((r: any) => [r.id, r]))
+        claims = claims.map((c: any) => {
+          const raw = rawMap.get(c.id)
+          return {
+            ...c,
+            citizen_id: raw?.citizen_id || c.citizen_id || null,
+            owner_id: raw?.owner_id || c.owner_id || null,
+            entry_by: raw?.entry_by || c.entry_by || null,
+            meta: raw?.meta || c.meta || null,
+            bank_name: raw?.bank_name || c.bank_name || null,
+            bank_branch: raw?.bank_branch || c.bank_branch || null,
+            bank_account_number: raw?.bank_account_number || c.bank_account_number || null,
+            bank_ifsc: raw?.bank_ifsc || c.bank_ifsc || null,
+          }
+        })
+      } catch {}
+    }
+
     // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return claims matching User ID entry_by or Aadhaar Hash / Mobile / Name!
     if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
+      const citizenUser = user as any
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
+
       const userId = (user.id || '').toLowerCase().trim()
-      const userMobile = (user.mobile || '').replace(/\D/g, '')
-      const userAadhaarHash = ((user as any).pan_hash || '').toLowerCase().trim()
+      const userPanHash = (citizenUser.pan_hash || '').toLowerCase().trim()
+      let userLegacyHash = ''
+      let userPlainPan = (citizenUser.pan_number || '').trim().toUpperCase()
+      let ownerId = (citizenUser.owner_id || '').toLowerCase().trim()
+
+      try {
+        const acc = await db.account.findUnique({
+          where: { id: user.id },
+          select: { id: true, owner_id: true, pan_hash: true, pan_number_enc: true },
+        })
+        if (acc) {
+          if (acc.owner_id) ownerId = acc.owner_id.toLowerCase().trim()
+          if (acc.pan_number_enc && !userPlainPan) {
+            userPlainPan = IdentityCryptoService.decrypt(acc.pan_number_enc) || ''
+          }
+        }
+      } catch {
+        // fallback
+      }
+
+      if (userPlainPan) {
+        userLegacyHash = crypto.createHash('sha256').update(`PAN:${userPlainPan}`).digest('hex').slice(0, 16).toLowerCase()
+      }
+
+      const allowedHashes = new Set<string>()
+      if (userPanHash) allowedHashes.add(userPanHash)
+      if (userLegacyHash) allowedHashes.add(userLegacyHash)
+      if (userPlainPan) allowedHashes.add(userPlainPan.toLowerCase())
 
       claims = claims.filter((c: any) => {
-        const entryBy = (c.entry_by || '').toLowerCase().trim()
-        const claimantName = (c.claimant_name || '').toLowerCase().trim()
-        const cMobile = (c.primary_mobile_no || '').replace(/\D/g, '')
-        const citizenHash = (c.citizen_id_hash || '').toLowerCase().trim()
+        const cHash = (c.citizen_id_hash || '').toLowerCase().trim()
+        const cEntryBy = (c.entry_by || '').toLowerCase().trim()
+        const cCitizenId = (c.citizen_id || '').toLowerCase().trim()
+        const cOwnerId = (c.owner_id || '').toLowerCase().trim()
 
-        const matchesEntryBy = entryBy && (entryBy === userId || entryBy === userEmail || entryBy.includes(userEmail) || userId.includes(entryBy))
-        const matchesAadhaarHash = userAadhaarHash && citizenHash && (userAadhaarHash === citizenHash || citizenHash.includes(userAadhaarHash))
-        const matchesMobile = cMobile && userMobile && cMobile === userMobile
-        const matchesName = claimantName && userName && (claimantName === userName || claimantName.includes(userName) || userName.includes(claimantName))
+        // 1. Primary: Matches PAN hash directly (legacy or std)
+        if (cHash && allowedHashes.has(cHash)) return true
 
-        return matchesEntryBy || matchesAadhaarHash || matchesMobile || matchesName
+        // 2. Matches via meta JSON containing the PAN hash
+        if (c.meta && typeof c.meta === 'string') {
+          for (const h of allowedHashes) {
+            if (c.meta.toLowerCase().includes(h)) return true
+          }
+        }
+
+        // 3. Matches citizen account ID or entry_by
+        if (userId && (cCitizenId === userId || cEntryBy === userId)) return true
+
+        // 4. Matches owner_id
+        if (ownerId && cOwnerId === ownerId) return true
+
+        return false
       })
     }
 
@@ -54,15 +125,22 @@ import { getCurrentUser } from '@/lib/auth'
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser()
+    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+    const citizen = user ? null : await getCurrentCitizen().catch(() => null)
     const body = await readJson<any>(req)
 
     const payload = {
       ...body,
-      entry_by: user?.id || user?.email || user?.mobile || user?.name || 'citizen',
-      user_id: user?.id,
-      user_name: user?.name,
+      entry_by: citizen?.id || user?.id || user?.email || user?.mobile || user?.name || 'citizen',
+      user_id: user?.id || citizen?.id,
+      user_name: user?.name || citizen?.name || citizen?.full_name,
       user_email: user?.email,
-      user_mobile: user?.mobile,
+      user_mobile: user?.mobile || citizen?.mobile,
+      citizen_id: citizen?.id || body.citizen_id,
+      owner_id: citizen?.owner_id || body.owner_id,
+      claimant_name: body.claimant_name || citizen?.full_name || undefined,
+      panNumber: body.panNumber || body.pan_number || citizen?.pan_number || undefined,
+      pan_hash: citizen?.pan_hash || undefined,
     }
 
     const result = await submitClaimUseCase.execute(payload)
