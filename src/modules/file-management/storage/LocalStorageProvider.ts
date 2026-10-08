@@ -52,12 +52,24 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   async download(storage_path: string): Promise<Buffer> {
-    const fullPath = path.join(this.uploadDir, storage_path);
-    return await fs.readFile(fullPath);
+    const cleanPath = storage_path.replace(/^uploads[\\/]/, '');
+    const fullPath = path.join(this.uploadDir, cleanPath);
+    try {
+      return await fs.readFile(fullPath);
+    } catch (err: any) {
+      if (err.code === 'ENOENT') {
+        const altPath = path.join(process.cwd(), storage_path);
+        try {
+          return await fs.readFile(altPath);
+        } catch {}
+      }
+      throw err;
+    }
   }
 
   async delete(storage_path: string): Promise<void> {
-    const fullPath = path.join(this.uploadDir, storage_path);
+    const cleanPath = storage_path.replace(/^uploads[\\/]/, '');
+    const fullPath = path.join(this.uploadDir, cleanPath);
     try {
       await fs.unlink(fullPath);
     } catch (err: any) {

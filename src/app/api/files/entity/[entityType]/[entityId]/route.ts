@@ -3,6 +3,8 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container } from '@/infrastructure/di/Container'
 import { v4 as uuidv4 } from 'uuid'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import path from 'path'
+import fs from 'fs/promises'
 
 type Ctx = { params: Promise<{ entityType: string; entityId: string }> }
 
@@ -141,7 +143,19 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const attachmentId = uuidv4()
     const arrayBuffer  = await file.arrayBuffer()
     const buffer       = Buffer.from(arrayBuffer)
-    const storagePath  = `uploads/${entityType}/${entityId}/${fileId}-${file.name}`
+
+    // Sanitize filename and prepare target disk location
+    const safeOriginalName = path.basename(file.name).replace(/[^a-zA-Z0-9.-]/g, '_')
+    const uniqueFileName = `${fileId}-${safeOriginalName}`
+    const relativeDir = path.posix.join(entityType, entityId)
+    const targetDir = path.join(process.cwd(), 'uploads', relativeDir)
+
+    // Physically persist uploaded file to disk
+    await fs.mkdir(targetDir, { recursive: true })
+    await fs.writeFile(path.join(targetDir, uniqueFileName), buffer)
+
+    // Relative storagePath inside uploads directory (no redundant uploads/ prefix)
+    const storagePath = path.posix.join(relativeDir, uniqueFileName)
 
     // Atomic transaction encapsulated in repository: file_record + file_version + file_attachment
     await Container.fileRepository.createFileWithAttachment({
