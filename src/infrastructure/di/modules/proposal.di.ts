@@ -52,7 +52,7 @@ const globalForProposalDI = globalThis as unknown as {
 
 export const acqProposalRepository = new PrismaAcqProposalRepository()
 const projectRepository = new PrismaProjectRepository()
-const projectLimitService = new ProjectLimitService()
+export const projectLimitService = new ProjectLimitService()
 
 import { processRegistry } from '@/core/workflow/ProcessRegistry'
 // Removed guards

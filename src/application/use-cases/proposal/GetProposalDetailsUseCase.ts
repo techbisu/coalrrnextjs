@@ -19,6 +19,7 @@ export interface GetProposalDetailsResponse {
   projectBudgetCeiling: string
   projectLandLimit: string
   projectEmploymentQuota: string
+  employment_proposed_count?: number
   project_state_lgd: string
   projectMouzas: string[]
   acq_mode_id: number
@@ -170,9 +171,12 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       schedule_code: data.proposal_no,
       project_id: data.proj_cd,
       projectName: data.project ? `${data.project.projNm}${data.project.eclProjCd ? ` (${data.project.eclProjCd})` : ''}` : `Project ${data.proj_cd}`,
-      projectBudgetCeiling: (data.project?.total_budget_ceiling || 0).toString(),
-      projectLandLimit: (data.project?.total_land_limit_acres || 0).toString(),
-      projectEmploymentQuota: (data.project?.total_employment_quota || 0).toString(),
+      projectBudgetCeiling: ((Number(data.project?.landBudget) || 0) + (Number(data.project?.rrBudget) || 0)).toString(),
+      projectLandLimit: (Number(data.project?.totalApprovedArea) || 0).toString(),
+      projectEmploymentQuota: (Number(data.project?.totalEmpSanctioned) || 0).toString(),
+      employment_proposed_count: (data.employment_proposed_count && data.employment_proposed_count > 0)
+        ? data.employment_proposed_count
+        : Math.floor(totalArea / 2),
       project_state_lgd: (data.project as any)?.state_lgd?.toString() || data.area?.state_lgd?.toString() || '',
       projectMouzas: data.project?.approvals
         ? Array.from(new Set(

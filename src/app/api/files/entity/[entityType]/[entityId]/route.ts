@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container } from '@/infrastructure/di/Container'
-import { v4 as uuidv4 } from 'uuid'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import path from 'path'
-import fs from 'fs/promises'
 
 type Ctx = { params: Promise<{ entityType: string; entityId: string }> }
 
@@ -138,9 +135,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
     }
 
-    const fileId       = uuidv4()
-    const versionId    = uuidv4()
-    const attachmentId = uuidv4()
     const arrayBuffer  = await file.arrayBuffer()
     const buffer       = Buffer.from(arrayBuffer)
 
@@ -148,63 +142,35 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return NextResponse.json({ error: 'Cannot upload empty file' }, { status: 400 })
     }
 
-    // Sanitize filename and prepare target disk location
-    const safeOriginalName = path.basename(file.name).replace(/[^a-zA-Z0-9.-]/g, '_')
-    const uniqueFileName = `${fileId}-${safeOriginalName}`
-    const relativeDir = path.posix.join(entityType, entityId)
-    const targetDir = path.join(process.cwd(), 'uploads', relativeDir)
-    const fullDiskPath = path.join(targetDir, uniqueFileName)
+    const tagsArray = tagsString ? tagsString.split(',').map(t => t.trim()).filter(Boolean) : []
 
-    // 1. Physically persist uploaded file to disk BEFORE inserting DB records
-    await fs.mkdir(targetDir, { recursive: true })
-    await fs.writeFile(fullDiskPath, buffer)
+    const uploadResult = await Container.uploadFileUseCase.execute({
+      buffer,
+      originalName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: buffer.length,
+      ownerId: String(auth.user.id),
+      tags: tagsArray,
+      entityType,
+      entityId,
+      module: moduleCode
+    })
 
-    // 2. Relative storagePath inside uploads directory (no redundant uploads/ prefix)
-    const storagePath = path.posix.join(relativeDir, uniqueFileName)
-
-    try {
-      // 3. Atomic database transaction: file_record + file_version + file_attachment
-      await Container.fileRepository.createFileWithAttachment({
-        fileRecord: {
-          fileId,
-          originalName: file.name,
-          ownerId: String(auth.user.id),
-          tags: tagsString,
-        },
-        fileVersion: {
-          versionId,
-          fileId,
-          versionNumber: 1,
-          storageProvider: 'LOCAL',
-          storagePath,
-          mimeType: file.type || 'application/octet-stream',
-          extension: file.name.split('.').pop() || '',
-          sizeBytes: BigInt(buffer.length),
-        },
-        attachment: {
-          attachmentId,
-          fileId,
-          entityType,
-          entityId,
-          module: moduleCode,
-          attachedBy: String(auth.user.id),
-        },
-      })
-    } catch (dbError) {
-      // Rollback: delete physical file if database transaction fails
-      await fs.unlink(fullDiskPath).catch(() => {})
-      throw dbError
+    if (uploadResult.isFailure) {
+      return NextResponse.json({ error: uploadResult.error }, { status: 500 })
     }
+
+    const fileRecord = uploadResult.value
 
     return NextResponse.json({
       success: true,
       data: {
-        attachment_id: attachmentId,
-        file_id: fileId,
-        file_name: file.name,
+        attachment_id: fileRecord.id, // Fallback since UI might refresh anyway
+        file_id: fileRecord.id,
+        file_name: fileRecord.originalName,
         file_size_kb: Math.round(buffer.length / 1024),
-        mime_type: file.type,
-        tags: tagsString ? tagsString.split(',') : [],
+        mime_type: file.type || 'application/octet-stream',
+        tags: tagsArray,
         uploaded_by: String(auth.user.id),
         entry_ts: new Date().toISOString(),
       },

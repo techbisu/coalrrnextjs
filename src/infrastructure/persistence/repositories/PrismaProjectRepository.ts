@@ -718,6 +718,26 @@ export class PrismaProjectRepository implements IProjectRepository {
       console.warn('[PrismaProjectRepository] Failed to group applications, falling back to project table values:', e)
     }
 
+    // 3c. Proposed jobs from active proposals for THIS page's projects
+    const propJobsAgg = new Map<string, number>()
+    try {
+      const propGrouped = await db.acq_proposal.groupBy({
+        by: ['proj_cd'],
+        where: {
+          proj_cd: { in: projCds },
+          overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
+        },
+        _sum: { employment_proposed_count: true }
+      })
+      for (const row of propGrouped) {
+        if (row.proj_cd) {
+          propJobsAgg.set(row.proj_cd, Number(row._sum?.employment_proposed_count || 0))
+        }
+      }
+    } catch (e) {
+      console.warn('[PrismaProjectRepository] Failed to group proposal jobs:', e)
+    }
+
     // 4. Plots for THIS page's projects only (detail rows for the map/stats +
     //    per-project area sums). Bounded by the page, not the database.
     const pagePlots = await db.plot_schedule.findMany({
@@ -786,6 +806,10 @@ export class PrismaProjectRepository implements IProjectRepository {
       const empData = empAgg.get(p.projCd)
       const completedCount = empData?.completedCount
       const activeCount = empData?.activeCount
+
+      const explicitProposedJobs = propJobsAgg.get(p.projCd) || 0
+      const derivedJobsFromArea = Math.floor(totalAcquiredAreaNum / 2)
+      const total_emp_proposed = explicitProposedJobs > 0 ? explicitProposedJobs : derivedJobsFromArea
 
       const total_emp_completed = completedCount ?? p.totalEmpCompleted ?? 0
       const quota = p.totalEmpSanctioned || 0
@@ -909,6 +933,7 @@ export class PrismaProjectRepository implements IProjectRepository {
         totalDisbursed,
         budgetUtilization,
         total_emp_completed,
+        total_emp_proposed,
         employmentUtilization,
         activeApplicationsCount,
         plots: projPlots.map((pl: any) => ({
