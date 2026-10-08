@@ -283,9 +283,10 @@ export class FormIResolver implements IDocumentResolver {
           })
           if (fileRec?.file_version[0]?.storage_path) {
             const relPath = fileRec.file_version[0].storage_path
+            const cleanRelPath = relPath.replace(/^uploads[\\/]/, '')
             const candidates = [
+              path.join(process.cwd(), 'uploads', cleanRelPath),
               path.join(process.cwd(), 'uploads', relPath),
-              path.join(process.cwd(), relPath),
               relPath,
             ]
             for (const cp of candidates) {

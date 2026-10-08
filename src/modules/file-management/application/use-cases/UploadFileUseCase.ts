@@ -88,7 +88,12 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
         entryBy: ownerId
       })
 
-      await this.repo.create(fileRecord, fileVersion)
+      try {
+        await this.repo.create(fileRecord, fileVersion)
+      } catch (repoError) {
+        await this.storage.delete(uploadResult.storage_path).catch(() => {})
+        throw repoError
+      }
 
       const { Container } = await import('@/infrastructure/di/Container')
       await Container.jobDispatcher.dispatch('auditLog', {
