@@ -103,7 +103,7 @@ export class FormAResolver implements IDocumentResolver {
           include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
         })
         if (fileRec?.file_version[0]?.storage_path) {
-          const fullPath = path.join(process.cwd(), 'uploads', fileRec.file_version[0].storage_path)
+          const fullPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'uploads', fileRec.file_version[0].storage_path)
           if (fs.existsSync(fullPath)) {
             photoPath = fullPath
           }
