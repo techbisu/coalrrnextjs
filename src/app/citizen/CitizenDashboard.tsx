@@ -6,14 +6,33 @@ import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
   Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
-  FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye
+  FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye, Pencil, UploadCloud,
+  PenTool, Search, X
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { Dialog, DialogContent } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useQuery } from '@tanstack/react-query'
 import { FormIWizardView } from '@/shared/components/coalrr/views/FormIWizardView'
+import {
+  DataTable,
+  SectionCard,
+  DocumentWorkspaceModal,
+} from '@/shared/components/coalrr'
+import type { Column } from '@/shared/components/coalrr'
+import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
+import { fetchClaims } from '@/shared/components/coalrr/claims/ClaimTypes'
+import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
+import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
+
+function formatNumber(value: string | number | undefined | null, decimals = 2): string {
+  const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
+  return isNaN(num) ? '0.00' : num.toFixed(decimals)
+}
 
 interface CapabilityClaim {
   id: string
@@ -65,7 +84,21 @@ export function CitizenDashboard({
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [loading, setLoading] = useState(true)
-  const [showFormI, setShowFormI] = useState(false)
+  const [formIMode, setFormIMode] = useState<"wizard" | "view" | "ecl_view" | null>(null)
+  const [selectedClaim, setSelectedClaim] = useState<any | null>(null)
+
+  // Filter & Search states for Claims Table
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [uploadingClaim, setUploadingClaim] = useState<Claim | null>(null)
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
+  const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
+  const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
+
+  const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
+    queryKey: ['claims'],
+    queryFn: fetchClaims,
+  })
 
   const loadCaps = () => {
     setLoading(true)
@@ -88,7 +121,78 @@ export function CitizenDashboard({
   const isKycVerified = kycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
 
-  if (showFormI) {
+  const claimsList: Claim[] = React.useMemo(() => {
+    if (Array.isArray(claimsQueryData) && claimsQueryData.length > 0) {
+      return claimsQueryData
+    }
+    if (Array.isArray(caps?.claims) && caps!.claims.length > 0) {
+      return caps!.claims.map((c: any) => ({
+        id: c.id,
+        claim_code: c.claim_code,
+        claimant_name: fullName || 'Citizen',
+        father_husband_name: c.father_husband_name || '',
+        pan_number_masked: panLast4 ? `•••• ${panLast4}` : '',
+        state: c.state,
+        submitted_at: c.submitted_at,
+        transparency_window_ends_at: c.transparency_window_ends_at || null,
+        daysRemaining: c.daysRemaining ?? null,
+        ecl_approval_status: c.ecl_approval_status,
+        plots: c.plots || [],
+        plot_count: c.plots?.length || 1,
+        own_share_acres: c.plots?.reduce((acc: number, p: any) => acc + Number(p.own_share_acres || 0), 0) || 0,
+        bank_name: c.bank_name,
+        bank_branch: c.bank_branch,
+        bank_account_number: c.bank_account_number,
+        bank_ifsc: c.bank_ifsc,
+        entry_ts: c.submitted_at || new Date().toISOString(),
+        plot_id: '',
+        plot_number: '',
+        mouza: '',
+        land_type: '',
+        opted_monetary_in_lieu_of_employment: false,
+      })) as Claim[]
+    }
+    return []
+  }, [claimsQueryData, caps?.claims, fullName, panLast4])
+
+  const filteredClaims = React.useMemo(() => {
+    return claimsList.filter((c: any) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim()
+        const matchCode = c.claim_code?.toLowerCase().includes(q)
+        const matchName = c.claimant_name?.toLowerCase().includes(q)
+        const matchEpic = c.epic_no?.toLowerCase().includes(q)
+        const matchFather = c.father_husband_name?.toLowerCase().includes(q)
+        const matchPan = c.pan_number?.toLowerCase().includes(q) || c.pan_number_masked?.toLowerCase().includes(q)
+        if (!matchCode && !matchName && !matchEpic && !matchFather && !matchPan) return false
+      }
+
+      if (statusFilter !== 'ALL') {
+        const isApproved = c.ecl_approval_status === 'APPROVED' || c.state === 'APPROVED'
+        const isRejected = c.state === 'REJECTED'
+        const hasSignedDoc = !!c.signed_form_i_doc_id
+        const isSubmitted = c.submitted_at || c.state === 'SUBMITTED'
+
+        if (statusFilter === 'APPROVED' && !isApproved) return false
+        if (statusFilter === 'REJECTED' && !isRejected) return false
+        if (statusFilter === 'SUBMITTED' && (!hasSignedDoc || isApproved || isRejected)) return false
+        if (statusFilter === 'PENDING_UPLOAD' && (hasSignedDoc || isApproved || isRejected || !isSubmitted)) return false
+        if (statusFilter === 'DRAFT' && (isSubmitted || isApproved || isRejected)) return false
+      }
+
+      return true
+    })
+  }, [claimsList, searchQuery, statusFilter])
+
+  const stats = React.useMemo(() => {
+    const total = claimsList.length
+    const approved = claimsList.filter((c) => c.ecl_approval_status === 'APPROVED' || c.state === 'APPROVED').length
+    const pendingUpload = claimsList.filter((c) => !c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED' && (c.submitted_at || c.state === 'SUBMITTED')).length
+    const underReview = claimsList.filter((c) => !!c.signed_form_i_doc_id && c.state !== 'APPROVED' && c.state !== 'REJECTED').length
+    return { total, approved, pendingUpload, underReview }
+  }, [claimsList])
+
+  if (formIMode) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
         <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
@@ -98,8 +202,10 @@ export function CitizenDashboard({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  setShowFormI(false)
+                  setFormIMode(null)
+                  setSelectedClaim(null)
                   loadCaps()
+                  refetchClaims()
                 }}
                 className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
               >
@@ -108,7 +214,7 @@ export function CitizenDashboard({
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
-                Form-I Statutory Management
+                {formIMode === 'wizard' ? 'Form-I Claim Wizard' : formIMode === 'ecl_view' ? 'ECL Statutory View' : 'Form-I Claim Details'}
               </Badge>
               <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
                 <LogOut className="h-4 w-4" /> Logout
@@ -118,7 +224,16 @@ export function CitizenDashboard({
         </header>
 
         <main className="mx-auto max-w-7xl px-4 py-6">
-          <FormIWizardView />
+          <FormIWizardView
+            initialMode={formIMode}
+            initialClaim={selectedClaim}
+            onBack={() => {
+              setFormIMode(null)
+              setSelectedClaim(null)
+              loadCaps()
+              refetchClaims()
+            }}
+          />
         </main>
       </div>
     )
@@ -225,7 +340,8 @@ export function CitizenDashboard({
                   : 'border-border bg-muted/30 opacity-60 cursor-not-allowed'
               )} onClick={() => {
                 if (!isKycVerified) { toast.error('Complete KYC first to file a claim'); return }
-                setShowFormI(true)
+                setSelectedClaim(null)
+                setFormIMode('wizard')
               }}>
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-emerald-100 p-2.5 dark:bg-emerald-900/40 shrink-0">
@@ -351,24 +467,119 @@ export function CitizenDashboard({
             </div>
 
             {/* Claims Section */}
-            <div id="claims-section">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="flex items-center gap-2 text-base font-bold">
-                  <FileText className="h-5 w-5 text-emerald-600" />
-                  My Form-I Claims
-                </h2>
+            <div id="claims-section" className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                        My Form-I Claims
+                        <Badge variant="outline" className="text-xs font-semibold border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                          {claimsList.length} Filed
+                        </Badge>
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Track and manage your land acquisition compensation claims under CBA Act 1957
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 {isKycVerified && (
                   <Button
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 gap-1.5 cursor-pointer shadow-sm"
-                    onClick={() => setShowFormI(true)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5 cursor-pointer shadow-sm self-start sm:self-auto px-3.5"
+                    onClick={() => {
+                      setSelectedClaim(null)
+                      setFormIMode('wizard')
+                    }}
                   >
-                    <Plus className="h-3.5 w-3.5" /> File New Claim
+                    <Plus className="h-4 w-4" /> File New Claim
                   </Button>
                 )}
               </div>
 
-              {claims.length === 0 ? (
+              {/* Status Summary Cards / Pills */}
+              {claimsList.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-lg border border-border/60 bg-card p-3 shadow-2xs">
+                    <p className="text-[11px] font-medium text-muted-foreground">Total Claims</p>
+                    <p className="text-lg font-bold text-foreground mt-0.5">{stats.total}</p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20 p-3 shadow-2xs">
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Approved</p>
+                    <p className="text-lg font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">{stats.approved}</p>
+                  </div>
+                  <div className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900/60 dark:bg-blue-950/20 p-3 shadow-2xs">
+                    <p className="text-[11px] font-medium text-blue-700 dark:text-blue-400">Submitted / In Review</p>
+                    <p className="text-lg font-bold text-blue-800 dark:text-blue-300 mt-0.5">{stats.underReview}</p>
+                  </div>
+                  <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20 p-3 shadow-2xs">
+                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Pending Upload</p>
+                    <p className="text-lg font-bold text-amber-800 dark:text-amber-300 mt-0.5">{stats.pendingUpload}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Filter & Search Bar */}
+              {claimsList.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-lg border border-border/60 bg-muted/20">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+                    <div className="relative flex-1 min-w-[180px]">
+                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        placeholder="Search Claim Code, Land Loser, EPIC..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="pl-8 text-xs h-8 bg-card border-border/80"
+                      />
+                      {searchQuery && (
+                        <button
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-2.5 top-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="w-[170px]">
+                      <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-border/80 bg-card text-foreground cursor-pointer"
+                      >
+                        <option value="ALL">All Statuses</option>
+                        <option value="PENDING_UPLOAD">Pending Signed Upload</option>
+                        <option value="SUBMITTED">Submitted Form 1</option>
+                        <option value="APPROVED">Form 1 Approved</option>
+                        <option value="REJECTED">Rejected</option>
+                        <option value="DRAFT">Draft</option>
+                      </select>
+                    </div>
+
+                    {(searchQuery || statusFilter !== 'ALL') && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSearchQuery('')
+                          setStatusFilter('ALL')
+                        }}
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 cursor-pointer"
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Table / Empty State */}
+              {claimsList.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border/70 bg-card/50">
                   <div className="flex flex-col items-center py-14 text-center px-6">
                     <div className="rounded-2xl bg-muted/60 p-4 mb-4">
@@ -377,7 +588,7 @@ export function CitizenDashboard({
                     <p className="text-sm font-semibold">No Form-I Claims Filed Yet</p>
                     <p className="mt-1.5 text-xs text-muted-foreground max-w-sm">
                       {isKycVerified
-                        ? 'When the claim window opens for your village/mouza, click "File New Claim" above to start the process.'
+                        ? 'Click "File New Claim" to start filing your Form-I land acquisition compensation claim.'
                         : 'Complete your KYC verification first to become eligible to file Form-I land compensation claims.'}
                     </p>
                     {isKycVerified ? (
@@ -385,7 +596,10 @@ export function CitizenDashboard({
                         size="sm"
                         variant="outline"
                         className="mt-5 gap-2 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
-                        onClick={() => setShowFormI(true)}
+                        onClick={() => {
+                          setSelectedClaim(null)
+                          setFormIMode('wizard')
+                        }}
                       >
                         <FilePlus2 className="h-4 w-4" />
                         File Form-I Claim
@@ -403,102 +617,254 @@ export function CitizenDashboard({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {claims.map((c) => {
-                    const meta = CLAIM_STATE_META[c.state] ?? CLAIM_STATE_META['DRAFT']
-                    return (
-                      <div key={c.id} className="rounded-xl border border-border/60 bg-card shadow-sm overflow-hidden">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-muted/30 px-5 py-3">
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
-                            <p className="font-mono text-sm font-bold">{c.claim_code}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold', meta.color)}>
-                              {meta.icon}
-                              {meta.label}
+                <div className="rounded-xl border border-border/60 bg-card overflow-hidden shadow-2xs">
+                  <DataTable
+                    loading={isClaimsLoading}
+                    searchable={false}
+                    columns={
+                      [
+                        {
+                          key: 'claim_code',
+                          header: 'Code',
+                          sortable: true,
+                          render: (r: Claim) => (
+                            <span className="font-mono text-xs font-bold text-foreground">
+                              {r.claim_code}
                             </span>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setShowFormI(true)}
-                              className="h-7 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5" /> View Claim
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="p-5 space-y-3">
-                          {c.submitted_at && (
-                            <p className="text-xs text-muted-foreground">
-                              Submitted: {new Date(c.submitted_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                            </p>
-                          )}
-
-                          {c.plots.length > 0 && (
-                            <div className="space-y-2">
-                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Land Plots</p>
-                              {c.plots.map((p) => (
-                                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
-                                  <span className="font-semibold">Plot {p.plot_no || '—'}</span>
-                                  <span className="text-muted-foreground">Khatian {p.khatian_no || '—'}</span>
-                                  <span className="font-mono">{Number(p.own_share_acres).toFixed(4)} ac</span>
-                                  <span className={cn(
-                                    'font-medium',
-                                    p.title_approval_status === 'APPROVED' ? 'text-emerald-600' : 'text-muted-foreground'
-                                  )}>
-                                    Title: {p.title_approval_status}
-                                  </span>
+                          ),
+                        },
+                        {
+                          key: 'claimant_name',
+                          header: 'Land Loser',
+                          sortable: true,
+                          render: (r: Claim) => (
+                            <div className="flex items-center gap-2.5">
+                              {r.photo_doc_id ? (
+                                <img
+                                  src={`/api/files/${r.photo_doc_id}/download`}
+                                  alt={r.claimant_name || 'Applicant'}
+                                  className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+                                  onError={(e) => {
+                                    (e.target as HTMLElement).style.display = 'none'
+                                  }}
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+                                  {(r.claimant_name?.[0] || fullName?.[0] || 'U').toUpperCase()}
                                 </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {(c.bank_account_number || c.bank_name) && (
-                            <div className="rounded-lg bg-emerald-50/50 border border-emerald-200/60 p-3 text-xs space-y-1.5 dark:bg-emerald-950/20 dark:border-emerald-800/40">
-                              <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
-                                <Landmark className="h-3.5 w-3.5 text-emerald-600" />
-                                Bank Account Details (Disbursement)
-                              </p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-                                <div>
-                                  <span className="text-muted-foreground block text-[10px]">Bank</span>
-                                  <span className="font-semibold text-foreground">{c.bank_name || '—'}</span>
+                              )}
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="font-bold text-xs text-foreground flex items-center gap-1.5 flex-wrap">
+                                  <span>{r.claimant_name || fullName}</span>
+                                  {r.gender && (
+                                    <span className="text-[10px] text-muted-foreground font-normal">
+                                      ({r.gender === 'M' ? 'Male' : r.gender === 'F' ? 'Female' : r.gender})
+                                    </span>
+                                  )}
                                 </div>
-                                <div>
-                                  <span className="text-muted-foreground block text-[10px]">Branch</span>
-                                  <span className="font-medium text-foreground">{c.bank_branch || '—'}</span>
+                                {r.father_husband_name && (
+                                  <div className="text-[10px] text-muted-foreground truncate max-w-[200px]">
+                                    <span className="font-medium">S/o, D/o, W/o:</span> {r.father_husband_name}
+                                  </div>
+                                )}
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {r.pan_number ? (
+                                    <span className="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1 py-0.2 rounded border border-emerald-200 dark:border-emerald-900">
+                                      PAN: {r.pan_number}
+                                    </span>
+                                  ) : r.pan_number_masked ? (
+                                    <span className="text-[10px] font-mono text-muted-foreground">
+                                      PAN: {r.pan_number_masked}
+                                    </span>
+                                  ) : panLast4 ? (
+                                    <span className="text-[10px] font-mono text-muted-foreground">
+                                      PAN: •••• {panLast4}
+                                    </span>
+                                  ) : null}
+                                  {r.date_of_birth && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                      DOB: {r.date_of_birth}
+                                    </span>
+                                  )}
                                 </div>
-                                <div>
-                                  <span className="text-muted-foreground block text-[10px]">Account No</span>
-                                  <span className="font-mono font-semibold text-foreground">{c.bank_account_number || '—'}</span>
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground block text-[10px]">IFSC</span>
-                                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">{c.bank_ifsc || '—'}</span>
-                                </div>
+                                {r.epic_no && (
+                                  <div className="text-[10px] text-muted-foreground font-mono">
+                                    EPIC: {r.epic_no}
+                                  </div>
+                                )}
                               </div>
                             </div>
-                          )}
+                          ),
+                        },
+                        {
+                          key: 'plot_count',
+                          header: 'Plots',
+                          align: 'center',
+                          sortable: true,
+                          render: (r: Claim) => {
+                            const count =
+                              r.plot_count ||
+                              (Array.isArray(r.plots) && r.plots.length > 0
+                                ? r.plots.length
+                                : Array.isArray(r.form_i_claim_plot) && r.form_i_claim_plot.length > 0
+                                ? r.form_i_claim_plot.length
+                                : 1)
+                            return (
+                              <Badge
+                                variant="outline"
+                                className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 py-0 h-5"
+                              >
+                                {count} plot(s)
+                              </Badge>
+                            )
+                          },
+                        },
+                        {
+                          key: 'own_share_acres',
+                          header: 'Share (ac)',
+                          align: 'right',
+                          sortable: true,
+                          render: (r: Claim) => (
+                            <span className="tabular-nums font-semibold text-xs">
+                              {formatNumber(r.own_share_acres, 4)} ac
+                            </span>
+                          ),
+                        },
+                        {
+                          key: 'state',
+                          header: 'Status',
+                          sortable: true,
+                          render: (r: Claim) => <ClaimStatusBadge claim={r} />,
+                        },
+                        {
+                          key: 'sla',
+                          header: '21-day SLA',
+                          align: 'right',
+                          render: (r: Claim) => {
+                            if (!r.transparency_window_ends_at)
+                              return <span className="text-[10px] text-muted-foreground">—</span>
+                            const days = r.daysRemaining ?? 0
+                            return (
+                              <Badge
+                                variant="outline"
+                                className={
+                                  days < 0
+                                    ? 'border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5'
+                                    : days < 5
+                                    ? 'border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5'
+                                    : 'border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5'
+                                }
+                              >
+                                <Clock className="mr-1 h-2.5 w-2.5" />
+                                {days < 0 ? `expired ${-days}d ago` : `${days}d left`}
+                              </Badge>
+                            )
+                          },
+                        },
+                        {
+                          key: 'actions',
+                          header: 'Action',
+                          align: 'center',
+                          render: (r: Claim) => {
+                            const isSignedSubmitted = !!r.signed_form_i_doc_id
+                            return (
+                              <div className="flex items-center justify-center gap-1 flex-wrap">
+                                {!isSignedSubmitted && (
+                                  <>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        setSelectedClaim(r)
+                                        setFormIMode('wizard')
+                                      }}
+                                      className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-700 dark:hover:bg-amber-950/40 shadow-2xs font-semibold cursor-pointer"
+                                      title="Edit Claim"
+                                    >
+                                      <Pencil className="h-3 w-3" /> Edit
+                                    </Button>
 
-                          {c.ecl_approval_status === 'APPROVED' && (
-                            <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-300">
-                              <CheckCircle2 className="h-4 w-4 shrink-0" />
-                              Approved by ECL — payment processing will follow
-                            </div>
-                          )}
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => setUploadingClaim(r)}
+                                      className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold cursor-pointer"
+                                      title="Upload Signed Form 1"
+                                    >
+                                      <UploadCloud className="h-3 w-3" /> Upload
+                                    </Button>
+                                  </>
+                                )}
 
-                          {c.form_v_eligible && (
-                            <div className="flex items-center gap-2 rounded-lg bg-purple-50 border border-purple-200 px-3 py-2.5 text-xs font-semibold text-purple-700 dark:bg-purple-950 dark:border-purple-800 dark:text-purple-300">
-                              <Star className="h-4 w-4 shrink-0" />
-                              Form-V (Solatium &amp; Interest) eligible
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={async () => {
+                                    try {
+                                      const res = await fetch(`/api/claims/${r.id}`)
+                                      if (res.ok) {
+                                        const fullClaim = await res.json()
+                                        setSelectedClaim(fullClaim)
+                                      } else {
+                                        setSelectedClaim(r)
+                                      }
+                                    } catch {
+                                      setSelectedClaim(r)
+                                    }
+                                    setFormIMode('view')
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-indigo-600 text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-700 dark:hover:bg-indigo-950/40 shadow-2xs font-medium cursor-pointer"
+                                  title="Normal View (Review & Certify Summary)"
+                                >
+                                  <Eye className="h-3 w-3" /> View
+                                </Button>
+
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={async () => {
+                                    try {
+                                      const res = await fetch(`/api/claims/${r.id}`)
+                                      if (res.ok) {
+                                        const fullClaim = await res.json()
+                                        setSelectedClaim(fullClaim)
+                                      } else {
+                                        setSelectedClaim(r)
+                                      }
+                                    } catch {
+                                      setSelectedClaim(r)
+                                    }
+                                    setFormIMode('ecl_view')
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-300 dark:border-purple-700 dark:hover:bg-purple-950/40 shadow-2xs font-medium cursor-pointer"
+                                  title="ECL View (Detailed 5-Section Profile)"
+                                >
+                                  <FileText className="h-3 w-3" /> ECL View
+                                </Button>
+
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setWorkspaceTemplateCode('FORM_I')
+                                    setWorkspaceClaimId(r.id)
+                                    setIsWorkspaceOpen(true)
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-950/40 shadow-2xs font-medium cursor-pointer"
+                                  title="Form 1 Document Engine Workspace"
+                                >
+                                  <PenTool className="h-3 w-3" /> Form 1
+                                </Button>
+                              </div>
+                            )
+                          },
+                        },
+                      ] as Column<Claim>[]
+                    }
+                    data={filteredClaims}
+                    getRowId={(r) => r.id}
+                    pageSize={10}
+                  />
                 </div>
               )}
             </div>
@@ -555,6 +921,33 @@ export function CitizenDashboard({
         <p>COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation &amp; Resettlement</p>
         <p className="mt-0.5">Eastern Coalfields Limited • Ministry of Coal, Govt. of India</p>
       </footer>
+
+      {/* Upload Workspace Dialog */}
+      <Dialog
+        open={!!uploadingClaim}
+        onOpenChange={(open) => !open && setUploadingClaim(null)}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-4 bg-white dark:bg-slate-900 border-none">
+          {uploadingClaim && (
+            <FormIUploadWorkspaceModal
+              claim={uploadingClaim}
+              onClose={() => {
+                setUploadingClaim(null)
+                loadCaps()
+                refetchClaims()
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Document Engine Workspace Modal */}
+      <DocumentWorkspaceModal
+        isOpen={isWorkspaceOpen}
+        onOpenChange={setIsWorkspaceOpen}
+        templateCode={workspaceTemplateCode}
+        businessId={workspaceClaimId || ''}
+      />
     </div>
   )
 }
