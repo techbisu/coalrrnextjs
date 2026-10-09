@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-17)
+## Ratified Architectural Decisions (DEC-1 through DEC-19)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -338,5 +338,71 @@
   - Zero error swallowing in financial settlement and ledger writes.
   - Full backward compatibility and isolation for unit testing via `MockTrackingTransactionManager`.
 
+---
+
+### DEC-18: Infrastructure Formalization — File Storage, Edge Perimeter, and Standalone Tracing
+- **Date**: 2026-10-08
+- **Status**: **AFFIRMED & IMPLEMENTED**
+- **Context**:
+  Formalizing scattered infrastructure patterns to ensure uniform file management, container optimization, and perimeter security.
+- **Decision**:
+  1. **File Storage & Upload Architecture**:
+     - All file uploads (including Entity File Manager) strictly use `Container.uploadFileUseCase`.
+     - Physical storage is strictly date-partitioned (`uploads/YYYY/MM/DD/...` for Local, `YYYY/MM/DD/<sha256>.<ext>` for S3). Entity folders are strictly prohibited on disk; entity associations are managed polymorphically via `public.file_attachment`.
+     - Cloud storage compatibility: `StorageProvider.download()` is the canonical method for resolving files across Local and AWS S3. Direct filesystem reads/crawling (`fs.readdirSync`, `fs.statSync`, `findFileById`) are eliminated from document resolvers (`FormIResolver`, `FormAResolver`) and `DocxGeneratorEngine`.
+  2. **Turbopack & Standalone Container Build**:
+     - `next.config.ts` configuration utilizes `outputFileTracingRoot` and `outputFileTracingExcludes` (`./uploads/**`, `./tests/**`, `./docs/**`, etc.) to prevent whole-project tracing and image bloat in Podman/Docker.
+  3. **Perimeter Security**:
+     - `proxy.ts` matcher guarantees all `/api/:path*` routes receive security headers and edge rate limiting.
+- **Consequences**:
+  - Predictable, stateless file storage that cleanly migrates to S3.
+  - Slimmer container images avoiding accidental inclusion of test/upload directories.
+  - Hardened API endpoints.
+
+---
+
+### DEC-19: Web-First Physical Possession Architecture & Forward-Compatible Mobile Contracts (Plan Ref: DEC-18)
+- **Date**: 2026-10-09
+- **Status**: **AFFIRMED & IMPLEMENTED** (35/35 possession unit tests passing, tsc clean)
+- **Context**:
+  Physical possession handover under statutory acquisition regimes (CBA Act 1957, RFCTLARR 2013, Direct Purchase) historically suffered from an operational roadblock: the field capture architecture assumed dedicated Android field devices with hardware-locked camera sensors and simulated EXIF geolocations (`possession.mobile_device`). In practice, colliery field officers and mining surveyors operate primarily from desktop or rugged web workstations using Total Station coordinate logs, KML survey boundary exports, and high-resolution camera photo sets. Bypassing or mocking the mobile device workflow led to ad-hoc database mutations in API routes (`src/app/api/possession/route.ts`), demo role switchers in the UI, and missed PAF census structure demolition checks.
+- **Decision**:
+  1. **Web-First Field Demarcation & Multi-Source Coordinates**:
+     - Implement `RecordWebFieldInspectionUseCase` and `FieldInspectionModal.tsx` providing a multi-point boundary table (pillar/mark, lat, lon, precision ±m, remarks).
+     - Support three distinct coordinate entry methods: interactive manual coordinate rows, spatial vector boundary file uploads (**KML** or **GeoJSON**), and live point capture via the standard **W3C Geolocation API** in modern web browsers.
+  2. **Unrestricted Photo Attachments via Entity File Manager**:
+     - Remove simulated hardware EXIF camera locks. Photographs are uploaded and managed via the platform's central `Container.uploadFileUseCase` / `EntityFileManagerTrigger` with date-partitioned storage (DEC-18).
+  3. **Real PAF Census Structures Verification**:
+     - Directly cross-reference census structures from `paf.paf_family` / `paf.paf_asset` for the proposal. Surveyors verify on-ground status (`DEMOLISHED`, `VACATED`, `STANDING`, `NOT_FOUND`). Structures marked `STANDING` automatically set status to `INCOMPLETE`, blocking Form-IV execution until families vacate.
+  4. **4 Dedicated Domain Use Cases**:
+     - `RecordWebFieldInspectionUseCase`: Web field inspection, geofence check, freeze-diff check, transitions to `CAPTURED`, `INCOMPLETE`, or `REJECTED`.
+     - `VerifyGeotagUseCase`: Validates coordinates and PAF structures, advancing to `GEOTAG_VERIFIED`.
+     - `RecordCollectorPaperSignUseCase`: Records District Collector external paper signing with memo details and scanned ₹10 stamp paper return document (`collector_proof_file_id`).
+     - `SupersedePossessionRecordUseCase`: Creates amendment records in `AWAITING_DISPATCH` and updates `superseded_by` pointer in an atomic transaction (DEC-17).
+  5. **Clean Architecture Layering & Canonical RBAC (DEC-16)**:
+     - 100% elimination of direct Prisma calls from `src/app/api/possession/route.ts`. All data access routed through `IPossessionRepository` (`PrismaPossessionRepository`) and domain use cases.
+     - Eliminate demo role switcher from `PossessionWorkspaceView.tsx`. All actions and modals are strictly guarded using canonical RBAC (`<Can permission="...">`, `usePermission()`).
+     - Structured audit logging on all mutations via `Audit.logCustomAction`.
+     - Full internationalization via namespaced `possession.*` translation dictionary (English and Hindi).
+  6. **Forward-Compatible Mobile Sync Preservation**:
+     - Preserve database schema tables `possession.mobile_device` and `possession.sync_outbox`.
+     - Retain `SyncPossessionOfflineCaptureUseCase` with Ed25519 cryptographic SPKI payload verification (`crypto.verify`) to support future native mobile offline synchronization seamlessly.
+- **Consequences**:
+  - Colliery surveyors and project officers can complete statutory possession demarcations immediately from modern web browsers.
+  - PAF structure demolition verification is strictly enforced against actual census records, preventing fraudulent compensation convergence (BR-4).
+  - Clean Architecture compliance is fully restored to Module 5 with 35/35 passing unit tests.
 
 
+---
+
+### DEC-20: Shared Utils Reuse-First — Canonical Formatting & Display SSoT
+- **Date**: 2026-10-09
+- **Status**: **AFFIRMED & BINDING**
+- **Context**:
+  Repeat incidents of module-local helper duplication: local `formatINR` in `api/payrolls/[id]/export/route.ts` vs global `src/lib/utils/formatters.ts` (NaN-unsafe, any-typed); local `formatRupee` in `ProposalCostSheetSection`; dual `formatNumber` copies in Form-I wizard; triple `formatDate` copies with mixed en-US/en-IN locales; `formatBytes` trapped in FileManager; `maskPan` in RnrAssetView; trim-only `formatPlotNumber` in `FormVIIResolver` vs `getDisplayPlotNo` in `src/shared/utils/plot.utils.ts`; 80-line `getCleanOnlyPlotNo` divergent copy in `ClaimTypes.ts` (aliased as `getDisplayPlotNo` at import — same name, different function). Root cause: utils undiscoverable (handbook pointed at stale path) and no binding rule forcing reuse.
+- **Decision**:
+  1. `src/lib/utils/formatters.ts` is the canonical SSoT for technical formatting (INR, numbers, dates en-IN, bytes, PAN masks). `src/shared/utils/plot.utils.ts` is the canonical SSoT for plot-number display/generation. Both fully unit-tested (`tests/unit/lib/formatters.test.ts`, `tests/unit/shared/plot.utils.test.ts`).
+  2. UTILS REUSE-FIRST is binding across AGENTS.md, `.agents/rules/` (architecture, structure, optimization, package-first, ui-consistency), PROJECT_RULES.md, and `docs/developer_handbook.md` §31: search utils first, reuse via import; genuinely new reusable helpers (2+ call sites) MUST be added to the correct utils file with tests; local copies, colliding aliased re-imports, and god-file helpers are FORBIDDEN.
+- **Consequences**:
+  - All future agents must run the utils-search step before writing any helper; violations are rejected at review.
+  - Handbook §31 is the discoverability index for both utils homes.

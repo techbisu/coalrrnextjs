@@ -59,7 +59,12 @@ export class LibreOfficeConversionAdapter implements IPdfConversionAdapter {
     } else if (process.platform === 'darwin') {
       candidatePaths.push('/Applications/LibreOffice.app/Contents/MacOS/soffice');
     } else {
-      candidatePaths.push('/usr/bin/soffice', '/usr/local/bin/soffice');
+      candidatePaths.push(
+        '/usr/bin/soffice',
+        '/usr/local/bin/soffice',
+        '/usr/bin/libreoffice',
+        '/usr/lib/libreoffice/program/soffice'
+      );
     }
 
     for (const candidate of candidatePaths) {

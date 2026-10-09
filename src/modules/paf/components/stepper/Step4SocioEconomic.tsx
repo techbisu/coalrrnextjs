@@ -20,20 +20,31 @@ import { Switch } from '@/shared/components/ui/switch'
 import { toast } from 'sonner'
 import { usePafDraft } from '../../hooks/usePafDraft'
 
-export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: () => void }) {
+export function Step4SocioEconomic({
+  pafId,
+  proposalId,
+  onNext,
+}: {
+  pafId: string
+  proposalId?: string
+  onNext: () => void
+}) {
   const t = useTranslations('paf_census')
   const { saveDraft } = usePafDraft(pafId)
   const [isSaving, setIsSaving] = useState(false)
+  const [cutOffDate, setCutOffDate] = useState<string | null>(null)
 
   const form = useForm<Step4Input>({
     resolver: zodResolver(Step4Schema) as any,
     mode: 'onTouched',
     reValidateMode: 'onChange',
     defaultValues: {
-      dependency_years: null,
+      income_source: '',
+      monthly_income_band: undefined,
+      house_type: undefined,
       land_elsewhere: false,
-      monthly_income_band: null,
-      house_type: null,
+      land_elsewhere_details: '',
+      dependency_years: null,
       socioeconomic: {},
     },
   })
@@ -62,18 +73,32 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
           if (!data) return
           const payload = data.data || data
           if (payload) {
+            if (payload.cut_off_date) {
+              setCutOffDate(payload.cut_off_date)
+            }
+            const socio = (payload.socioeconomic as Record<string, any>) || {}
             form.reset({
+              income_source: payload.income_source || socio.income_source || '',
+              monthly_income_band: payload.monthly_income_band || socio.monthly_income_band || null,
+              house_type: payload.house_type || socio.house_type || null,
+              land_elsewhere: Boolean(payload.land_elsewhere || socio.land_elsewhere),
+              land_elsewhere_details: socio.land_elsewhere_details || '',
               dependency_years: payload.dependency_years || null,
-              land_elsewhere: payload.land_elsewhere || false,
-              monthly_income_band: payload.monthly_income_band || null,
-              house_type: payload.house_type || null,
-              socioeconomic: payload.socioeconomic || {},
+              socioeconomic: socio,
             })
           }
         })
         .catch(() => {})
+    } else if (proposalId) {
+      fetch(`/api/proposals/${encodeURIComponent(proposalId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const prop = d?.data || d
+          if (prop?.notification_date) setCutOffDate(prop.notification_date)
+        })
+        .catch(() => {})
     }
-  }, [pafId, form])
+  }, [pafId, proposalId, form])
 
   const onSubmit = async (data: Step4Input) => {
     setIsSaving(true)
@@ -92,6 +117,8 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
     }
   }
 
+  const hasLandElsewhere = form.watch('land_elsewhere')
+
   return (
     <div className="space-y-6">
       <div>
@@ -99,24 +126,29 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
         <p className="text-sm text-muted-foreground">
           {t('step4.description', { defaultMessage: 'Enter additional socio-economic details for R&R planning.' })}
         </p>
+        {cutOffDate && (
+          <p className="text-xs text-primary font-medium mt-1">
+            {t('step4.cut_off_baseline_note', { defaultMessage: 'Statutory Cut-off Date Baseline: ' })} {new Date(cutOffDate).toLocaleDateString()}
+          </p>
+        )}
       </div>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* 1. Source of Income */}
             <FormField
-              control={form.control}
-              name="dependency_years"
+              control={form.control as any}
+              name="income_source"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('fields.dependency_years', { defaultMessage: 'Years of Dependency' })}</FormLabel>
+                  <FormLabel>{t('fields.income_source', { defaultMessage: '1. Primary Source of Income *' })}</FormLabel>
                   <FormControl>
                     <Input
-                      type="number"
                       {...field}
                       value={field.value || ''}
-                      onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value, 10) : null)}
-                      aria-invalid={!!form.formState.errors.dependency_years}
+                      placeholder="e.g. Agriculture / Daily Wage / Business"
+                      aria-invalid={!!form.formState.errors.income_source}
                     />
                   </FormControl>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -124,12 +156,13 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
               )}
             />
 
+            {/* 2. Monthly Income Band */}
             <FormField
-              control={form.control}
+              control={form.control as any}
               name="monthly_income_band"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('fields.monthly_income_band', { defaultMessage: 'Monthly Income Band' })}</FormLabel>
+                  <FormLabel>{t('fields.monthly_income_band', { defaultMessage: '2. Monthly Income Band *' })}</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.monthly_income_band}>
@@ -137,11 +170,11 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="0_5000">0 - 5,000</SelectItem>
-                      <SelectItem value="5000_10000">5,000 - 10,000</SelectItem>
-                      <SelectItem value="10000_25000">10,000 - 25,000</SelectItem>
-                      <SelectItem value="25000_50000">25,000 - 50,000</SelectItem>
-                      <SelectItem value="50000_PLUS">50,000+</SelectItem>
+                      <SelectItem value="0_5000">Less than ₹5,000</SelectItem>
+                      <SelectItem value="5000_10000">₹5,000 – ₹10,000</SelectItem>
+                      <SelectItem value="10000_25000">₹10,000 – ₹25,000</SelectItem>
+                      <SelectItem value="25000_50000">₹25,000 – ₹50,000</SelectItem>
+                      <SelectItem value="50000_PLUS">More than ₹50,000</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -149,12 +182,13 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
               )}
             />
 
+            {/* 3. House Type */}
             <FormField
-              control={form.control}
+              control={form.control as any}
               name="house_type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('fields.house_type', { defaultMessage: 'House Type' })}</FormLabel>
+                  <FormLabel>{t('fields.house_type', { defaultMessage: '3. House Type *' })}</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value || ''}>
                     <FormControl>
                       <SelectTrigger aria-invalid={!!form.formState.errors.house_type}>
@@ -162,11 +196,12 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="OWNED_PACCA">Owned (Pacca)</SelectItem>
-                      <SelectItem value="OWNED_KUTCHA">Owned (Kutcha)</SelectItem>
+                      <SelectItem value="OWNED_PACCA">Owned (Pucca / Pacca)</SelectItem>
+                      <SelectItem value="OWNED_KUTCHA">Owned (Kutcha / Kaccha)</SelectItem>
+                      <SelectItem value="SEMI_PUCCA">Semi-Pucca</SelectItem>
                       <SelectItem value="RENTED">Rented</SelectItem>
                       <SelectItem value="GOVT_QUARTERS">Govt Quarters</SelectItem>
-                      <SelectItem value="HOMELESS">Homeless</SelectItem>
+                      <SelectItem value="HOMELESS">Homeless / No Structure</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage className="min-h-[1.25rem] text-xs" />
@@ -174,17 +209,67 @@ export function Step4SocioEconomic({ pafId, onNext }: { pafId: string; onNext: (
               )}
             />
 
+            {/* 4. Has Land Elsewhere */}
+            <div className="space-y-3">
+              <FormField
+                control={form.control as any}
+                name="land_elsewhere"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm h-[72px]">
+                    <div className="space-y-0.5">
+                      <FormLabel>{t('fields.land_elsewhere', { defaultMessage: '4. Has Land Elsewhere?' })}</FormLabel>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {hasLandElsewhere && (
+                <FormField
+                  control={form.control as any}
+                  name="land_elsewhere_details"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={field.value || ''}
+                          placeholder={t('fields.land_elsewhere_details_placeholder', { defaultMessage: 'Specify location and land area (e.g., 1.5 Ac in Village X)' })}
+                          className="text-xs"
+                        />
+                      </FormControl>
+                      <FormMessage className="min-h-[1.25rem] text-xs" />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
+
+            {/* 5. Dependency Years prior to Cut-off Date */}
             <FormField
-              control={form.control}
-              name="land_elsewhere"
+              control={form.control as any}
+              name="dependency_years"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm h-[72px]">
-                  <div className="space-y-0.5">
-                    <FormLabel>{t('fields.land_elsewhere', { defaultMessage: 'Has Land Elsewhere?' })}</FormLabel>
-                  </div>
+                <FormItem className="col-span-1 md:col-span-2">
+                  <FormLabel>
+                    {t('fields.dependency_years', { defaultMessage: 'Years of Continuous Dependency / Residence prior to Cut-off Date' })}
+                    {cutOffDate ? ` (${new Date(cutOffDate).toLocaleDateString()})` : ''}
+                  </FormLabel>
                   <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    <Input
+                      type="number"
+                      {...field}
+                      value={field.value || ''}
+                      onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value, 10) : null)}
+                      aria-invalid={!!form.formState.errors.dependency_years}
+                      placeholder="e.g. 5 (Non-landowners require minimum 3 years)"
+                    />
                   </FormControl>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {t('step4.dependency_hint', { defaultMessage: 'Statutory requirement: Non-landowner categories require minimum 3 continuous years prior to cut-off date to qualify as PAF.' })}
+                  </p>
+                  <FormMessage className="min-h-[1.25rem] text-xs" />
                 </FormItem>
               )}
             />

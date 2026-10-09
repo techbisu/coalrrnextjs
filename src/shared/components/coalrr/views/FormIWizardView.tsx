@@ -53,11 +53,7 @@ import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
-
-function formatNumber(value: string | number | undefined | null, decimals = 2): string {
-  const num = typeof value === "number" ? value : parseFloat(String(value || 0));
-  return isNaN(num) ? "0.00" : num.toFixed(decimals);
-}
+import { formatFixedNumber } from "@/lib/utils/formatters";
 
 export interface Form2BatchRecord {
   batchId: string;
@@ -909,7 +905,7 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-semibold text-xs">
-                            {formatNumber(r.own_share_acres, 4)}
+                            {formatFixedNumber(r.own_share_acres, 4)}
                           </span>
                         ),
                       },
@@ -1113,7 +1109,7 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
-                            {formatNumber(r.totalShareAcres, 4)}
+                            {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
                       },
@@ -1271,7 +1267,7 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
-                            {formatNumber(r.totalShareAcres, 4)}
+                            {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
                       },

@@ -561,6 +561,12 @@ Drafting → UnitSubmitted → AreaVetting → HqVetting → DirectorConsent
 → CmdSanction → AwardPublished
 ```
 
+### 8.6 Payee Verification & Statutory Export
+
+- **Payee Bank Proof:** AES-256-GCM encrypted bank account persistence with SHA-256 PAN hashing (`/api/bank-accounts`), masked UI display (`••••••••1234`), and passbook/cheque scan integration via `<EntityFileManagerTrigger />`.
+- **Statutory Outputs:** Official export route (`/api/payrolls/[id]/export`) generates formal Statutory Award Schedules (`?doc=award-schedule`) and Form-XI Public Notices (`?doc=form-xi`) with print-optimized styling and direct binary PDF streaming (`&format=pdf` via `pdf-lib`).
+- **Bilingual Localization:** Fully localized across 276 keys in `payroll_builder` namespace (English + Hindi), alongside navigation and metadata.
+
 ---
 
 ## 9. Module M5 — Physical Possession

@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev",
     "build": "prisma generate && next build && shx cp -r .next/static .next/standalone/.next/ && shx cp -r public .next/standalone/ && npm run build:worker",
     "build:worker": "esbuild src/core/jobs/worker.ts --bundle --platform=node --target=node22 --outfile=.next/standalone/worker.js --alias:server-only=./src/core/jobs/server-only-shim.js --external:@prisma/client --external:pg --external:bcrypt --external:sharp",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",

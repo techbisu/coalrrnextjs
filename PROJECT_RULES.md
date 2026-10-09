@@ -46,6 +46,15 @@ Every change requires verification evidence:
 2. **Evaluate snippets** — Determine if full file read is justified
 3. **Targeted reads** — Only read specific line ranges when needed
 
+## Utils Reuse-First (binding — mirrors AGENTS.md)
+
+**Before writing ANY helper function:**
+
+1. **Search utils first** — Check `src/lib/utils/` (technical formatters: currency, dates, bytes, masks) and `src/shared/utils/` (domain display: plot numbers, epochs) for an existing util. Reuse via import — never write a local duplicate.
+2. **New reusable helpers go to utils** — If the helper is genuinely new AND reusable (2+ call sites or foreseeable reuse), ADD it to the correct utils file with unit tests. Never leave it module-local, inside a component/types/fetch file, or under an aliased colliding name.
+
+**Anti-pattern**: Writing a local `formatX`/`getCleanX` copy, aliasing a different function under an existing global's name (`import { X as Y }`), or defining helpers inside types/fetch god-files.
+
 **Benefits:**
 - Reduces context pollution
 - Faster understanding of large codebases

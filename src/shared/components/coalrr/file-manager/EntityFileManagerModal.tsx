@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { cn } from '@/lib/utils'
+import { formatDate } from '@/lib/utils/formatters'
 import {
   Dialog,
   DialogContent,
@@ -79,10 +80,6 @@ function getExtension(mime: string): string {
   if (mime.includes('wordprocessingml') || mime.includes('docx')) return 'DOCX'
   if (mime.includes('spreadsheetml')   || mime.includes('xlsx'))  return 'XLSX'
   return mime.split('/')[1]?.toUpperCase().slice(0, 6) || 'FILE'
-}
-
-function formatDate(ts: string) {
-  return new Date(ts).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 // ─── Tag badge ────────────────────────────────────────────────────────────────

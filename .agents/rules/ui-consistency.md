@@ -16,6 +16,9 @@
 
 ## Mandatory before creating ANY UI element
 1. Search src/ui/components/ for an existing component that fits — extend/compose it, never duplicate
+2. Search `src/lib/utils/` + `src/shared/utils/` for an existing formatting/display helper
+   (currency, dates, plot numbers, masks) — reuse via import, never re-implement locally
+   (binding — see AGENTS.md "UTILS REUSE-FIRST")
 2. If none exists, use the shadcn MCP tool to check/install the primitive:
    - Query available shadcn components via MCP before assuming one exists
    - Install via the MCP tool (or `npx shadcn add <component>` as fallback) —

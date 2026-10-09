@@ -21,6 +21,8 @@ describe('PafAssets', () => {
       actor_user_id: '1',
       asset_class: 'STRUCTURE',
       asset_type: 'PUCCA',
+      schedule_id: 1,
+      plot_no: '101/A',
       quantity: 1,
       unit: 'SQFT',
     })
@@ -46,6 +48,8 @@ describe('PafAssets', () => {
       actor_user_id: '1',
       asset_class: 'STRUCTURE',
       asset_type: 'PUCCA',
+      schedule_id: 1,
+      plot_no: '101/A',
       quantity: 1,
       unit: 'SQFT',
     })
@@ -70,6 +74,8 @@ describe('PafAssets', () => {
       actor_user_id: '1',
       asset_class: 'STRUCTURE',
       asset_type: 'OTHER',
+      schedule_id: 1,
+      plot_no: '101/A',
       quantity: 1,
       unit: 'EACH',
       description: '', // Empty
@@ -96,6 +102,8 @@ describe('PafAssets', () => {
       actor_user_id: '1',
       asset_class: 'STRUCTURE',
       asset_type: 'PUCCA',
+      schedule_id: 1,
+      plot_no: '101/A',
       quantity: 1,
       unit: 'EACH',
       description: '', // Empty

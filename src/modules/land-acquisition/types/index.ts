@@ -92,6 +92,7 @@ export interface ScheduleDetail {
   employment_proposed_count?: number
   acq_mode_id: number
   state: string
+  overall_status?: string
   proposal_title: string
   description: string
   total_area_acres: string

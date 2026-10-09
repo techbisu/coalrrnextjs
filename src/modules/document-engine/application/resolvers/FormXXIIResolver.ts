@@ -2,6 +2,7 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { IDocumentQueryService } from '../queries/IDocumentQueryService'
 import { buildLandCategoryMap } from '@/core/compliance/utils/landCategoryMap'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { formatINR } from '@/lib/utils/formatters'
 
 function getFormVal(formData: any, ...keys: string[]): string {
   for (const k of keys) {
@@ -186,19 +187,19 @@ export class FormXXIIResolver implements IDocumentResolver {
     let compRateStr = '';
     if (proposal) {
       const parts: string[] = [];
-      if (Number(proposal.rate_tenancy_land_with_emp || 0) > 0) parts.push(`Tenancy (w/ Emp): ₹ ${Number(proposal.rate_tenancy_land_with_emp).toLocaleString('en-IN')}/Ac`);
-      if (Number(proposal.rate_tenancy_land_no_emp || 0) > 0) parts.push(`Tenancy (w/o Emp): ₹ ${Number(proposal.rate_tenancy_land_no_emp).toLocaleString('en-IN')}/Ac`);
-      if (Number(proposal.rate_govt_land || 0) > 0) parts.push(`Govt Land: ₹ ${Number(proposal.rate_govt_land).toLocaleString('en-IN')}/Ac`);
-      if (Number(proposal.rate_forest_land || 0) > 0) parts.push(`Forest Land: ₹ ${Number(proposal.rate_forest_land).toLocaleString('en-IN')}/Ac`);
+      if (Number(proposal.rate_tenancy_land_with_emp || 0) > 0) parts.push(`Tenancy (w/ Emp): ${formatINR(Number(proposal.rate_tenancy_land_with_emp))}/Ac`);
+      if (Number(proposal.rate_tenancy_land_no_emp || 0) > 0) parts.push(`Tenancy (w/o Emp): ${formatINR(Number(proposal.rate_tenancy_land_no_emp))}/Ac`);
+      if (Number(proposal.rate_govt_land || 0) > 0) parts.push(`Govt Land: ${formatINR(Number(proposal.rate_govt_land))}/Ac`);
+      if (Number(proposal.rate_forest_land || 0) > 0) parts.push(`Forest Land: ${formatINR(Number(proposal.rate_forest_land))}/Ac`);
 
       // Fallback: check direct rate fields or calculate from total land cost estimate
       if (parts.length === 0) {
         const directRate = Number(proposal.compensation_rate || proposal.rate_tenancy_land || proposal.land_rate || proposal.rate_per_acre || 0);
         if (directRate > 0) {
-          parts.push(`₹ ${directRate.toLocaleString('en-IN')}/Ac`);
+          parts.push(`${formatINR(directRate)}/Ac`);
         } else if (Number(proposal.total_land_cost_est || 0) > 0 && (tenancyLand + pattaLand) > 0) {
           const avgRate = Math.round(Number(proposal.total_land_cost_est) / (tenancyLand + pattaLand));
-          parts.push(`₹ ${avgRate.toLocaleString('en-IN')}/Ac (Est. Avg)`);
+          parts.push(`${formatINR(avgRate)}/Ac (Est. Avg)`);
         }
       }
       if (parts.length > 0) compRateStr = parts.join('; ');

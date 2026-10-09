@@ -56,4 +56,52 @@ describe('ListPafFamiliesUseCase', () => {
     expect(result.isSuccess).toBe(true)
     expect(mockRepo.listByProposal).toHaveBeenCalledWith(undefined, 1, 25)
   })
+
+  it('passes census_state and search options to repository and returns stats', async () => {
+    const mockStats = {
+      total: 10,
+      verified: 4,
+      locked: 3,
+      pending: 3,
+    }
+
+    const mockRepo = {
+      listByProposal: vi.fn().mockResolvedValue({
+        items: [
+          {
+            paf_id: 'PAF/001',
+            proposal_id: '123e4567-e89b-42d3-a456-426614174000',
+            proj_cd: 'PROJ-1',
+            family_head_name: 'Head 1',
+            pan_last4: '1234',
+            pan_verified: true,
+            category: 'LANDOWNER',
+            census_state: 'VERIFIED',
+            entry_ts: BigInt(1000),
+            asset_count: 1,
+            member_count: 2,
+          },
+        ],
+        total: 1,
+        stats: mockStats,
+      }),
+    } as unknown as IPafFamilyRepository
+
+    const useCase = new ListPafFamiliesUseCase(mockRepo)
+    const result = await useCase.execute({
+      proposal_id: '123e4567-e89b-42d3-a456-426614174000',
+      census_state: 'VERIFIED',
+      search: 'Head 1',
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value?.stats).toEqual(mockStats)
+    expect(mockRepo.listByProposal).toHaveBeenCalledWith(
+      '123e4567-e89b-42d3-a456-426614174000',
+      1,
+      25,
+      { censusState: 'VERIFIED', search: 'Head 1' }
+    )
+  })
 })
+

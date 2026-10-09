@@ -2,8 +2,7 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import fs from 'fs'
-import path from 'path'
+import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
 /**
  * FormAResolver — Statutory Form-A Employment Application Form Resolver
@@ -96,17 +95,18 @@ export class FormAResolver implements IDocumentResolver {
 
       // Land Loser Passport Photo File Resolution (Right-side photo tag)
       const photoDocId = primaryClaim.photo_doc_id || ''
-      let photoPath = ''
+      let photoBuffer: Buffer | null = null
       if (photoDocId) {
-        const fileRec = await db.file_record.findFirst({
-          where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
-          include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
-        })
-        if (fileRec?.file_version[0]?.storage_path) {
-          const fullPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'uploads', fileRec.file_version[0].storage_path)
-          if (fs.existsSync(fullPath)) {
-            photoPath = fullPath
+        try {
+          const fileRec = await db.file_record.findFirst({
+            where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
+            include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
+          })
+          if (fileRec?.file_version?.[0]?.storage_path) {
+            photoBuffer = await storageProvider.download(fileRec.file_version[0].storage_path)
           }
+        } catch (err) {
+          console.warn('Failed to download FormA photo:', err)
         }
       }
 
@@ -384,7 +384,7 @@ export class FormAResolver implements IDocumentResolver {
 
       return {
         fields: {
-          ApplicantPhoto: photoPath,
+          ApplicantPhoto: photoBuffer || null,
           LandLoserName: landloserName,
           FatherName: landloserFatherName,
           PresentAddress: landloserPresentAddr,

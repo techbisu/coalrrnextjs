@@ -25,11 +25,29 @@ import { PAF_ASSET_CLASSES, PAF_ASSET_UNITS_BY_CLASS, PAF_FILE_ENTITY_TYPES } fr
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 
 
-export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => void }) {
+interface RegisteredPlotOption {
+  schedule_id: number
+  plot_no: string
+  mouza_lgd?: number
+  mouza_name?: string
+  area_acres?: number
+  acq_status?: string
+}
+
+export function Step3Assets({
+  pafId,
+  proposalId,
+  onNext,
+}: {
+  pafId: string
+  proposalId?: string
+  onNext: () => void
+}) {
   const t = useTranslations('paf_census')
   const [isSaving, setIsSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<string>('STRUCTURE')
-
+  const [registeredPlots, setRegisteredPlots] = useState<RegisteredPlotOption[]>([])
+  const [resolvedProposalId, setResolvedProposalId] = useState<string | undefined>(proposalId)
 
   const form = useForm<Step3Input>({
     resolver: zodResolver(Step3Schema) as any,
@@ -45,6 +63,21 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
     control: form.control,
   })
 
+  // Fetch registered plots for proposal
+  useEffect(() => {
+    const effectiveProposal = resolvedProposalId || proposalId
+    if (effectiveProposal) {
+      fetch(`/api/proposals/${encodeURIComponent(effectiveProposal)}/plots`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((resData) => {
+          if (resData?.data && Array.isArray(resData.data)) {
+            setRegisteredPlots(resData.data)
+          }
+        })
+        .catch(() => {})
+    }
+  }, [resolvedProposalId, proposalId])
+
   useEffect(() => {
     if (pafId) {
       fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
@@ -55,18 +88,24 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
         .then((data) => {
           if (!data) return
           const payload = data?.data || data
-          if (payload && payload.assets) {
-            form.reset({
-              assets: payload.assets.map((a: any) => ({
-                ...a,
-                quantity: a.quantity ? Number(a.quantity) : 0,
-              })),
-            })
+          if (payload) {
+            if (payload.proposal_id && !resolvedProposalId) {
+              setResolvedProposalId(payload.proposal_id)
+            }
+            if (payload.assets) {
+              form.reset({
+                assets: payload.assets.map((a: any) => ({
+                  ...a,
+                  schedule_id: a.schedule_id ? Number(a.schedule_id) : undefined,
+                  quantity: a.quantity ? Number(a.quantity) : 0,
+                })),
+              })
+            }
           }
         })
         .catch(() => {})
     }
-  }, [pafId, form])
+  }, [pafId, resolvedProposalId, form])
 
   const onSubmit = async (data: Step3Input) => {
     setIsSaving(true)
@@ -88,15 +127,16 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
   const addAsset = (assetClass: string) => {
     const allowedUnits = PAF_ASSET_UNITS_BY_CLASS[assetClass as keyof typeof PAF_ASSET_UNITS_BY_CLASS] || ['EACH']
     const defaultUnit = allowedUnits[0] || 'EACH'
+    const defaultPlot = registeredPlots[0]
     append({
       asset_class: assetClass as any,
       asset_type: '',
       quantity: 1,
       unit: defaultUnit,
       description: '',
-      schedule_id: null,
-      mouza_lgd: null,
-      plot_no: '',
+      schedule_id: defaultPlot ? defaultPlot.schedule_id : undefined,
+      mouza_lgd: defaultPlot ? defaultPlot.mouza_lgd : null,
+      plot_no: defaultPlot ? defaultPlot.plot_no : '',
       ...(assetClass === 'STRUCTURE' ? {
         dimensions: { length_ft: undefined, width_ft: undefined },
         geometry: { lat: undefined, lng: undefined },
@@ -206,10 +246,45 @@ export function Step3Assets({ pafId, onNext }: { pafId: string; onNext: () => vo
                     name={`assets.${index}.plot_no`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('fields.plot_no', { defaultMessage: 'Plot No (Optional)' })}</FormLabel>
-                        <FormControl>
-                          <Input {...field} value={field.value || ''} />
-                        </FormControl>
+                        <FormLabel>{t('fields.registered_plot', { defaultMessage: 'Registered Plot *' })}</FormLabel>
+                        {registeredPlots.length > 0 ? (
+                          <Select
+                            value={field.value || ''}
+                            onValueChange={(selectedPlotNo) => {
+                              const match = registeredPlots.find((p) => p.plot_no === selectedPlotNo)
+                              if (match) {
+                                field.onChange(match.plot_no)
+                                form.setValue(`assets.${index}.schedule_id` as any, match.schedule_id, { shouldValidate: true })
+                                if (match.mouza_lgd) {
+                                  form.setValue(`assets.${index}.mouza_lgd` as any, match.mouza_lgd)
+                                }
+                              } else {
+                                field.onChange(selectedPlotNo)
+                              }
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger aria-invalid={!!form.formState.errors.assets?.[index]?.plot_no || !!form.formState.errors.assets?.[index]?.schedule_id}>
+                                <SelectValue placeholder="Select Registered Plot" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {registeredPlots.map((plot) => (
+                                <SelectItem key={`${plot.schedule_id}-${plot.plot_no}`} value={plot.plot_no}>
+                                  Plot {plot.plot_no} {plot.mouza_name ? `— Mouza: ${plot.mouza_name}` : ''} ({plot.area_acres ?? 0} Ac)
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <FormControl>
+                            <Input
+                              {...field}
+                              placeholder="Enter Plot No"
+                              aria-invalid={!!form.formState.errors.assets?.[index]?.plot_no}
+                            />
+                          </FormControl>
+                        )}
                         <FormMessage className="min-h-[1.25rem] text-xs" />
                       </FormItem>
                     )}

@@ -29,9 +29,10 @@ import {
   TableRow,
 } from '@/shared/components/ui/table'
 
-export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => void }) {
+export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; proposalId?: string; onNext: () => void }) {
   const t = useTranslations('paf_census')
   const [isSaving, setIsSaving] = useState(false)
+  const [cutOffDate, setCutOffDate] = useState<string | null>(null)
 
   const form = useForm<Step2Input>({
     resolver: zodResolver(Step2Schema) as any,
@@ -58,24 +59,37 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
         .then((data) => {
           if (!data) return
           const payload = data?.data || data
-          if (payload && payload.members) {
-            form.reset({
-              members: payload.members.map((m: any) => ({
-                member_id: m.member_id,
-                member_name: m.member_name,
-                relation: m.relation,
-                age: m.age || null,
-                gender: m.gender || null,
-                is_dependent: m.is_dependent ?? true,
-                aadhaar: m.aadhaar_last4 ? `••••••••${m.aadhaar_last4}` : '',
-                pan: m.pan_last4 ? `••••••••${m.pan_last4}` : '',
-              })),
-            })
+          if (payload) {
+            if (payload.cut_off_date) {
+              setCutOffDate(payload.cut_off_date)
+            }
+            if (payload.members) {
+              form.reset({
+                members: payload.members.map((m: any) => ({
+                  member_id: m.member_id,
+                  member_name: m.member_name,
+                  relation: m.relation,
+                  age: m.age || null,
+                  gender: m.gender || null,
+                  is_dependent: m.is_dependent ?? true,
+                  aadhaar: m.aadhaar_last4 ? `••••••••${m.aadhaar_last4}` : '',
+                  pan: m.pan_last4 ? `••••••••${m.pan_last4}` : '',
+                })),
+              })
+            }
           }
         })
         .catch(() => {})
+    } else if (proposalId) {
+      fetch(`/api/proposals/${encodeURIComponent(proposalId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const prop = d?.data || d
+          if (prop?.notification_date) setCutOffDate(prop.notification_date)
+        })
+        .catch(() => {})
     }
-  }, [pafId, form])
+  }, [pafId, proposalId, form])
 
   const onSubmit = async (data: Step2Input) => {
     setIsSaving(true)
@@ -118,6 +132,11 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
           <p className="text-sm text-muted-foreground">
             {t('step2.description', { defaultMessage: 'Add dependent or co-resident family members.' })}
           </p>
+          {cutOffDate && (
+            <p className="text-xs text-primary font-medium mt-1">
+              {t('step2.cut_off_notice', { defaultMessage: 'Baseline Cut-off Date: ' })} {new Date(cutOffDate).toLocaleDateString()} — {t('step2.cut_off_major_hint', { defaultMessage: 'Members age 18 or above at Cut-off Date count as separate Major entitlement units.' })}
+            </p>
+          )}
         </div>
         <Button onClick={addMember} variant="outline" type="button" className="gap-2">
           <Plus className="w-4 h-4" /> {t('actions.add_member', { defaultMessage: 'Add Member' })}
@@ -188,7 +207,7 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                           )}
                         />
                       </TableCell>
-                      <TableCell className="align-top p-2 w-24">
+                      <TableCell className="align-top p-2 w-28">
                         <FormField
                           control={form.control}
                           name={`members.${index}.age`}
@@ -203,6 +222,11 @@ export function Step2Members({ pafId, onNext }: { pafId: string; onNext: () => v
                                   aria-invalid={!!form.formState.errors.members?.[index]?.age}
                                 />
                               </FormControl>
+                              {typeof field.value === 'number' && !isNaN(field.value) && (
+                                <span className={`text-[10px] font-medium block leading-tight mt-0.5 ${Number(field.value) >= 18 ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>
+                                  {Number(field.value) >= 18 ? t('step2.major_unit', { defaultMessage: 'Major (Age ≥ 18)' }) : t('step2.minor_dependent', { defaultMessage: 'Minor (< 18)' })}
+                                </span>
+                              )}
                               <FormMessage className="min-h-[1.25rem] text-xs" />
                             </FormItem>
                           )}

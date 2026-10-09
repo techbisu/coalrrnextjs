@@ -13,6 +13,8 @@ const envSchema = z.object({
   UPLOAD_MAX_FILES: z.string().optional().transform(v => v ? parseInt(v, 10) : 10),
   STORAGE_PROVIDER: z.enum(['LOCAL', 'S3']).default('LOCAL'),
   ENABLE_VIRUS_SCAN: z.string().optional().transform(v => v === 'true'),
+  CLAMAV_HOST: z.string().default('127.0.0.1'),
+  CLAMAV_PORT: z.string().optional().transform(v => v ? parseInt(v, 10) : 3310),
   
   // Global Toggles
   GLOBAL_OTP_ENABLED: z.string().optional().transform(v => v !== 'false'),

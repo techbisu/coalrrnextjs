@@ -24,6 +24,7 @@ export interface GetProposalDetailsResponse {
   projectMouzas: string[]
   acq_mode_id: number
   state: string
+  overall_status: string
   proposal_title: string
   description: string
   proposed_by: string
@@ -191,6 +192,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       // current_stage_cd (overall_status only changes at terminal, which left
       // the badge stuck on 'Drafting' through the whole lifecycle).
       state: (data as any).current_stage_cd || data.overall_status,
+      overall_status: data.overall_status || 'Drafting',
       proposal_title: data.proposal_no,
       description: data.purpose_justification || '',
       proposed_by: data.entry_by || '',

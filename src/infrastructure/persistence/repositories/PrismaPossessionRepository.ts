@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import type { TxClient } from '@/core/database/ITransactionManager';
 import {
   IPossessionRepository,
   UnlockGateStatus,
@@ -201,8 +202,13 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     }));
   }
 
-  async createRecord(record: Partial<PossessionRecordEntity>): Promise<PossessionRecordEntity> {
-    const created = await db.record.create({
+  private getDb(tx?: TxClient): any {
+    return tx ?? db;
+  }
+
+  async createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {
+    const client = this.getDb(tx);
+    const created = await client.record.create({
       data: {
         possession_id: record.possession_id!,
         proposal_id: record.proposal_id!,
@@ -227,7 +233,7 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     });
 
     if (record.form_iii_publication_id) {
-      await db.$executeRaw`
+      await client.$executeRaw`
         UPDATE possession.record
         SET form_iii_publication_id = ${record.form_iii_publication_id}::uuid
         WHERE possession_id = ${created.possession_id};
@@ -244,8 +250,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     };
   }
 
-  async updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>): Promise<PossessionRecordEntity> {
-    const updated = await db.record.update({
+  async updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {
+    const client = this.getDb(tx);
+    const updated = await client.record.update({
       where: { possession_id: possessionId },
       data: {
         ...(data.geofence_valid !== undefined ? { geofence_valid: data.geofence_valid } : {}),
@@ -343,8 +350,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     payload: any;
     client_ts: bigint;
     signature?: string;
-  }): Promise<{ sync_id: string }> {
-    const created = await db.sync_outbox.create({
+  }, tx?: TxClient): Promise<{ sync_id: string }> {
+    const client = this.getDb(tx);
+    const created = await client.sync_outbox.create({
       data: {
         device_id: data.device_id,
         payload_type: data.payload_type,
@@ -359,8 +367,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     return { sync_id: created.sync_id };
   }
 
-  async updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string): Promise<void> {
-    await db.sync_outbox.update({
+  async updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string, tx?: TxClient): Promise<void> {
+    const client = this.getDb(tx);
+    await client.sync_outbox.update({
       where: { sync_id: syncId },
       data: {
         server_status: status,
@@ -529,8 +538,9 @@ export class PrismaPossessionRepository implements IPossessionRepository {
     possession_id: string;
     template_code?: string;
     form_data: Record<string, any>;
-  }): Promise<void> {
-    await db.document_instance.create({
+  }, tx?: TxClient): Promise<void> {
+    const client = this.getDb(tx);
+    await client.document_instance.create({
       data: {
         document_instance_id: params.id,
         template_code: params.template_code || 'FORM_IV_POSSESSION',
@@ -540,8 +550,134 @@ export class PrismaPossessionRepository implements IPossessionRepository {
         context_id: params.possession_id,
         context_type: 'possession_record',
       },
-    }).catch((err) => {
+    }).catch((err: any) => {
       console.warn('[PrismaPossessionRepository] createFormIvDocumentInstance failed:', err);
     });
+  }
+
+  async findProposalsWithMetrics(): Promise<any[]> {
+    const proposals = await db.acq_proposal.findMany({
+      select: {
+        proposal_id: true,
+        proposal_no: true,
+        purpose_justification: true,
+        acq_mode_id: true,
+        tot_acq_area: true,
+        plot_schedule: {
+          select: {
+            schedule_id: true,
+            plot_no: true,
+            poss_status: true,
+            to_be_acquired_area: true,
+          },
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+      take: 100,
+    });
+
+    return Promise.all(
+      proposals.map(async (p) => {
+        const status = await this.getStatus(p.proposal_id);
+        const totalPlots = p.plot_schedule.length;
+        const possessedPlots = p.plot_schedule.filter((s) => s.poss_status === 'TAKEN').length;
+        return {
+          proposal_id: p.proposal_id,
+          proposal_code: p.proposal_no || p.proposal_id.slice(0, 8),
+          proposal_title: p.purpose_justification,
+          acq_mode_id: Number(p.acq_mode_id || 1),
+          total_plots: totalPlots,
+          plots_possessed: possessedPlots,
+          total_area_acres: Number(p.tot_acq_area || 0),
+          status: status.latest_status || (possessedPlots === totalPlots && totalPlots > 0 ? 'SIGNED_LOCKED' : 'AWAITING_DISPATCH'),
+          last_action_ts: status.latest_taken_ts,
+        };
+      })
+    );
+  }
+
+  async findProposalsForPossession(): Promise<any[]> {
+    return this.findProposalsWithMetrics();
+  }
+
+  async findPlotsByProposalId(proposalId: string): Promise<any[]> {
+    const plots = await db.plot_schedule.findMany({
+      where: { proposal_id: proposalId },
+      select: {
+        schedule_id: true,
+        plot_no: true,
+        to_be_acquired_area: true,
+        poss_status: true,
+        mouza_lgd: true,
+      },
+      orderBy: { schedule_id: 'asc' },
+    });
+
+    return plots.map((p) => ({
+      schedule_id: p.schedule_id.toString(),
+      plot_no: p.plot_no,
+      mouza: `Mouza LGD: ${p.mouza_lgd}`,
+      area_acres: Number(p.to_be_acquired_area || 0),
+      poss_status: p.poss_status || 'PENDING',
+    }));
+  }
+
+  async findPlotsForProposal(proposalId: string): Promise<any[]> {
+    return this.findPlotsByProposalId(proposalId);
+  }
+
+  async findPafStructuresForProposal(proposalId: string): Promise<any[]> {
+    try {
+      const rows = await db.$queryRaw<any[]>`
+        SELECT a.asset_id, a.asset_type, a.description, f.family_head_name, f.paf_code
+        FROM paf.asset a
+        LEFT JOIN paf.paf_family f ON a.paf_id = f.paf_id
+        WHERE f.proposal_id = ${proposalId}::uuid
+      `;
+      if (rows && rows.length > 0) {
+        return rows.map((r) => ({
+          id: String(r.asset_id || r.paf_code),
+          structure_type: r.asset_type || 'STRUCTURE',
+          paf_family_name: r.family_head_name || 'Project Affected Family',
+          paf_code: r.paf_code,
+          paf_asset_id: r.asset_id ? String(r.asset_id) : undefined,
+          structure: r.description || r.asset_type || 'Dwelling / Asset',
+          status: 'VACATED',
+        }));
+      }
+    } catch {
+      // In-memory fallback if view not populated
+    }
+    return [];
+  }
+
+  async supersedeRecord(
+    possessionId: string,
+    newRecordData: Partial<PossessionRecordEntity>,
+    reason?: string,
+    tx?: TxClient
+  ): Promise<PossessionRecordEntity> {
+    const client = this.getDb(tx);
+    const old = await this.findById(possessionId);
+    if (!old) {
+      throw new Error(`Record ${possessionId} not found for supersession`);
+    }
+
+    const created = await this.createRecord({
+      ...newRecordData,
+      proposal_id: old.proposal_id,
+      schedule_ids: newRecordData.schedule_ids || old.schedule_ids,
+      status: 'AWAITING_DISPATCH',
+      entry_by: newRecordData.entry_by || 'system_supersede',
+    }, tx);
+
+    await client.record.update({
+      where: { possession_id: old.possession_id },
+      data: {
+        superseded_by: created.possession_id,
+      },
+    });
+
+    return created;
   }
 }

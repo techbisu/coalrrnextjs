@@ -132,12 +132,21 @@ Permissions are dynamically resolved based on the `entityType` passed to the com
 ## 6. API Routes
 
 - `GET /api/files/entity/[entityType]/[entityId]`: Fetches attached files with parsed tags.
-- `POST /api/files/entity/[entityType]/[entityId]`: Multipart file upload or JSON repo link.
+- `POST /api/files/entity/[entityType]/[entityId]`: Multipart file upload or JSON repo link. All file uploads (including Entity File Manager) strictly use `Container.uploadFileUseCase`.
 - `DELETE /api/files/entity/[entityType]/[entityId]/[attachmentId]`: Unlinks file from entity.
 - `PATCH /api/files/[fileId]/tags`: Updates tags on `file_record`.
-- `GET /api/files/[fileId]/download`: Stream downloads with dynamic security watermarking.
+- `GET /api/files/[fileId]/download`: Stream downloads with dynamic security watermarking. Cloud storage compatibility: `StorageProvider.download()` is the canonical method for resolving files across Local and AWS S3.
 - `GET /api/dossier/[entityType]/[entityId]/download`: Streams complete dossier docket ZIP (working docket prior to apex entry, sealed archive post-apex entry).
 - `GET /api/proposals/[id]/dossier/download`: Proposal alias route for dossier docket download.
+
+---
+
+## 7. Storage Architecture & Anti-Patterns
+
+1. **Date-Partitioned Physical Storage**: Physical storage is strictly date-partitioned (`uploads/YYYY/MM/DD/...` for Local, `YYYY/MM/DD/<sha256>.<ext>` for S3). Entity folders (e.g. `uploads/proposals/P-123/`) are strictly prohibited on disk.
+2. **Polymorphic Associations**: Entity associations are managed entirely polymorphically via `public.file_attachment` rather than folder hierarchy.
+3. **Canonical Cloud Download**: `StorageProvider.download()` is the canonical method for resolving files across Local and AWS S3.
+4. **No Direct Filesystem Crawling**: Direct filesystem reads/crawling (`fs.readdirSync`, `fs.statSync`, `findFileById`) are eliminated from document resolvers (`FormIResolver`, `FormAResolver`) and `DocxGeneratorEngine`.
 
 ---
 

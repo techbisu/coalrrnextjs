@@ -12,7 +12,7 @@ import {
 } from '@/shared/components/coalrr'
 import type { Column, AvailableTransition, ReviewTaskView, StageStep, StateMeta } from '@/shared/components/coalrr'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
-import { formatINR, formatNumber } from '@/lib/utils/formatters'
+import { formatINR, formatNumber, maskPan } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { rnrConfig } from '@/core/config/rnr.config'
@@ -130,15 +130,6 @@ function getTransitionsForState(state: string): AvailableTransition[] {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-export function maskPan(panLast4?: string | null, fullPan?: string | null): string {
-  if (panLast4 && panLast4.length === 4) {
-    return `***-****-${panLast4}`
-  }
-  if (fullPan && fullPan.length >= 4) {
-    return `***-****-${fullPan.slice(-4)}`
-  }
-  return '***-****-****'
-}
 
 export interface DynamicRateItem {
   code: string

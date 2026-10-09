@@ -157,8 +157,12 @@ podman run -d \
 Build the container image using the project's [Containerfile](file:///d:/coalrrnextjs/Containerfile):
 
 ```bash
-podman build -t coalrr-app:latest -f Containerfile .
+podman build --network=host -t localhost/coalrr-app:latest -f Containerfile .
 ```
+
+> **Build Networking & Standalone Container Note**:
+> - On Windows/WSL2 or Linux systems running Podman without root iptables privileges, specify `--network=host` to avoid Netavark firewall backend errors during package installation (`apt-get`).
+> - The build process produces Next.js standalone output with headless LibreOffice (`libreoffice-nogui`) embedded for instant, server-side DOCX-to-PDF conversion. Ensure `next.config.ts` configures `outputFileTracingRoot` and `outputFileTracingExcludes` (e.g. excluding `./uploads/**`, `./tests/**`, `./docs/**`) to prevent whole-project tracing and image bloat.
 
 ---
 
@@ -258,6 +262,8 @@ spec:
           value: redis://localhost:6379
         - name: STORAGE_PROVIDER
           value: LOCAL
+        - name: LIBREOFFICE_PATH
+          value: /usr/bin/soffice
         - name: PAN_HASH_PEPPER
           value: replace-with-a-secure-32-char-random-salt-1
         - name: AADHAAR_HASH_PEPPER
@@ -282,6 +288,8 @@ spec:
           value: redis://localhost:6379
         - name: STORAGE_PROVIDER
           value: LOCAL
+        - name: LIBREOFFICE_PATH
+          value: /usr/bin/soffice
         - name: PAN_HASH_PEPPER
           value: replace-with-a-secure-32-char-random-salt-1
         - name: AADHAAR_HASH_PEPPER
@@ -289,6 +297,17 @@ spec:
       volumeMounts:
         - mountPath: /app/uploads
           name: uploads
+
+    # 5. ngrok Secure Tunnel Container (Optional Public Access)
+    - name: coalrr-ngrok
+      image: docker.io/ngrok/ngrok:latest
+      command: ["http", "--host-header=localhost:3000", "3000"]
+      env:
+        - name: NGROK_AUTHTOKEN
+          value: replace-with-your-ngrok-authtoken
+      ports:
+        - containerPort: 4040
+          hostPort: 4040
 
   volumes:
     - name: pgdata
@@ -314,7 +333,184 @@ podman play kube --down coalrr-pod.yaml
 
 ---
 
-## 7. Pod Lifecycle & Operational Commands
+## 7. Document Engine & Headless LibreOffice PDF Rendering
+
+The platform includes a statutory Document Engine that dynamically injects data and passport photographs into DOCX templates and compiles them into tamper-proof PDFs with statutory watermarks and verification QR codes (`LibreOfficeConversionAdapter`).
+
+### How Production Points to LibreOffice (`LIBREOFFICE_PATH`)
+
+In [`LibreOfficeConversionAdapter.ts`](file:///d:/coalrrnextjs/src/lib/engines/pdf/LibreOfficeConversionAdapter.ts), binary detection follows this exact sequence:
+1. **Explicit Environment Variable**: Reads `process.env.LIBREOFFICE_PATH`. If specified and executable exists, it takes precedence.
+2. **Auto-Discovery on Linux**: If not specified, checks `/usr/bin/soffice`, `/usr/local/bin/soffice`, `/usr/bin/libreoffice`, and `/usr/lib/libreoffice/program/soffice`.
+3. **Auto-Discovery on Windows / macOS**: Checks standard Program Files and Application paths during local development.
+
+### Package Installation by Distribution
+
+#### 1. Debian / Ubuntu Container Images (`node:22-bookworm-slim` — Used by Default)
+Installed in the `runner` stage of [Containerfile](file:///d:/coalrrnextjs/Containerfile) and [Containerfile.standalone](file:///d:/coalrrnextjs/Containerfile.standalone):
+```bash
+apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-nogui \
+    fonts-dejavu-core \
+    fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+```
+Binary path: `/usr/bin/soffice`
+
+#### 2. RPM-based Systems (RHEL, Rocky Linux, AlmaLinux, CentOS, Fedora, Red Hat UBI)
+If running on Red Hat Enterprise Linux host or building an RPM-based container image:
+```bash
+sudo dnf install -y \
+    libreoffice-headless \
+    libreoffice-writer \
+    liberation-serif-fonts \
+    liberation-sans-fonts \
+    dejavu-sans-fonts
+```
+Binary path: `/usr/bin/soffice`
+
+If an enterprise RPM installs LibreOffice to a custom directory (e.g. `/opt/libreoffice24.8/program/soffice`), set:
+```ini
+LIBREOFFICE_PATH="/opt/libreoffice24.8/program/soffice"
+```
+
+> **Why Font Packages are Mandatory**:
+> DOCX templates (Form-I, Form-A, Form-VII, etc.) use fonts like *Times New Roman*, *Arial*, and *Calibri*. Installing `fonts-liberation` (or `liberation-serif-fonts`) provides metric-compatible equivalents, preventing visual overflow, truncated tables, or blank squares in generated PDFs.
+
+---
+
+## 8. File Upload Antivirus Scanning (ClamAV) in Production
+
+File uploads (PDF documents, scanned sale deeds, photos) can be scanned for malware before persistence via [`ClamAVScanner.ts`](file:///d:/coalrrnextjs/src/modules/file-management/security/ClamAVScanner.ts) using the `clamd` streaming protocol.
+
+### How It Works
+- Controlled by `uploadConfig.enableVirusScan` (`ENABLE_VIRUS_SCAN=true` and `NODE_ENV=production`).
+- Streams uploaded file buffers to the `clamd` daemon over TCP on `CLAMAV_HOST:CLAMAV_PORT` (default `127.0.0.1:3310`).
+- If infected, the upload is rejected immediately. If `clamd` is unavailable, fail-secure behavior blocks infected files or bypasses in non-production.
+
+### RPM Packages for Enterprise Linux (RHEL, Rocky, AlmaLinux, CentOS)
+
+In Enterprise Linux, ClamAV is distributed via the **EPEL (Extra Packages for Enterprise Linux)** repository:
+
+```bash
+# 1. Enable EPEL repository (RHEL / Rocky / AlmaLinux)
+sudo dnf install -y epel-release
+
+# 2. Install ClamAV RPM packages
+sudo dnf install -y clamav clamd clamav-update
+
+# 3. Update virus definition signatures
+sudo freshclam
+
+# 4. Configure clamd TCP listener in /etc/clamd.d/scan.conf:
+# Ensure TCPSocket 3310 and TCPAddr 127.0.0.1 are uncommented
+sudo sed -i 's/^#TCPSocket 3310/TCPSocket 3310/' /etc/clamd.d/scan.conf
+sudo sed -i 's/^#TCPAddr 127.0.0.1/TCPAddr 127.0.0.1/' /etc/clamd.d/scan.conf
+
+# 5. Enable and start clamd service
+sudo systemctl enable --now clamd@scan
+```
+
+### Container Option (Podman Pod)
+
+Alternatively, you can run ClamAV directly inside the Podman Pod without installing host RPMs using the official ClamAV container image:
+
+```yaml
+    # Optional: ClamAV Antivirus Scanning Container
+    - name: coalrr-clamav
+      image: docker.io/clamav/clamav:latest
+      env:
+        - name: CLAMAV_NO_FRESHCLAMD
+          value: "false"
+      ports:
+        - containerPort: 3310
+```
+
+Inside the pod, `coalrr-app` communicates with ClamAV directly over `localhost:3310`:
+```ini
+ENABLE_VIRUS_SCAN="true"
+CLAMAV_HOST="127.0.0.1"
+CLAMAV_PORT="3310"
+```
+
+---
+
+## 9. Complete Rebuild & Production Run Guide
+
+Depending on your deployment workflow, choose **Method A (Fast Standalone Rebuild)** or **Method B (Full In-Container Rebuild)**.
+
+### Method A: Fast Standalone Rebuild (Recommended for Local Dev & Rapid Deployment)
+
+This method compiles Next.js standalone output and bundles the BullMQ worker on the host machine, then packs the lightweight standalone bundle into a minimal container image in under 15 seconds.
+
+```bash
+# Step 1: Compile Next.js standalone production build
+npm run build
+
+# Step 2: Bundle BullMQ standalone worker with esbuild
+npm run build:worker
+
+# Step 3: Build the container image with pre-built artifacts
+podman build -t localhost/coalrr-app:latest -f Containerfile.standalone .
+```
+
+### Method B: Full In-Container Multi-Stage Build (Recommended for CI/CD Pipelines)
+
+This method runs dependency resolution, Prisma client generation, and Next.js build entirely within isolated container stages:
+
+```bash
+podman build -t localhost/coalrr-app:latest -f Containerfile .
+```
+
+### Running the Stack in Production
+
+#### Option 1: Declarative Pod Deployment (`podman play kube`)
+
+```bash
+# Apply persistent volumes if not already present
+podman volume create coalrr_redisdata
+podman volume create coalrr_uploads
+
+# Launch the entire pod (App + Redis + Worker + ngrok)
+podman play kube coalrr-pod.local.yaml
+
+# To stop:
+podman play kube --down coalrr-pod.local.yaml
+```
+
+#### Option 2: Running Containers Individually (Rootless / Host-Network Mode)
+
+When running on WSL2 or systems where `netavark` bridge networking is unavailable:
+
+```bash
+# 1. Start Redis
+podman run -d --name coalrr-redis --network host \
+  docker.io/library/redis:7-alpine redis-server --appendonly yes
+
+# 2. Start Application Server
+podman run -d --name coalrr-app --network host \
+  -e NODE_ENV=production \
+  -e PORT=3000 \
+  -e HOSTNAME="0.0.0.0" \
+  -e LIBREOFFICE_PATH="/usr/bin/soffice" \
+  -e REDIS_URL="redis://localhost:6379" \
+  localhost/coalrr-app:latest
+
+# 3. Start BullMQ Background Worker
+podman run -d --name coalrr-worker --network host \
+  -e NODE_ENV=production \
+  -e LIBREOFFICE_PATH="/usr/bin/soffice" \
+  -e REDIS_URL="redis://localhost:6379" \
+  localhost/coalrr-app:latest node worker.js
+
+# 4. Start ngrok Tunnel (optional public access)
+podman run -d --name coalrr-ngrok --network host \
+  docker.io/ngrok/ngrok:latest http 3000 --host-header="localhost:3000"
+```
+
+---
+
+## 10. Pod Lifecycle & Operational Commands
 
 | Operation | Command |
 | :--- | :--- |
@@ -322,8 +518,8 @@ podman play kube --down coalrr-pod.yaml
 | **List Containers in Pod** | `podman ps --pod` |
 | **View App Logs** | `podman logs -f coalrr-app` |
 | **View Worker Logs** | `podman logs -f coalrr-worker` |
-| **View Postgres Logs** | `podman logs -f coalrr-postgres` |
 | **View Redis Logs** | `podman logs -f coalrr-redis` |
+| **View ngrok Logs** | `podman logs -f coalrr-ngrok` |
 | **Restart App Only** | `podman restart coalrr-app` |
 | **Restart Worker Only** | `podman restart coalrr-worker` |
 | **Restart Entire Pod** | `podman pod restart coalrr-pod` |
@@ -332,7 +528,7 @@ podman play kube --down coalrr-pod.yaml
 
 ---
 
-## 8. Systemd Integration (Auto-start on Host Boot)
+## 11. Systemd Integration (Auto-start on Host Boot)
 
 In production Linux environments, rootless Podman integrates directly with `systemd`:
 
@@ -352,11 +548,27 @@ loginctl enable-linger $USER
 
 ---
 
-## 9. Troubleshooting & FAQ
+## 12. Troubleshooting & FAQ
 
 ### Issue: Cannot connect to PostgreSQL from the Next.js container
-- **Cause**: Using `host.containers.internal` or Docker-style bridge aliases.
+- **Cause**: Using `host.containers.internal` or Docker-style bridge aliases inside a pod.
 - **Fix**: Because all containers share the pod network in Option B, the address **must** be `localhost:5432`.
+
+### Issue: LibreOffice executable not found (`[LibreOfficeConversionAdapter] LibreOffice executable not found`)
+- **Cause**: Container image missing LibreOffice headless binaries (`/usr/bin/soffice`), or container was started before rebuilding with LibreOffice.
+- **Immediate Fix (Inside Running Container)**:
+  ```bash
+  podman exec -it -u 0 <container_name> apt-get update
+  podman exec -it -u 0 <container_name> apt-get install -y --no-install-recommends libreoffice-nogui fonts-dejavu-core fonts-liberation
+  ```
+- **Permanent Fix**: Ensure `Containerfile` installs `libreoffice-nogui` and rebuild your image:
+  ```bash
+  podman build -t localhost/coalrr-app:latest -f Containerfile .
+  ```
+
+### Issue: ngrok returns 403 or Invalid Host Header with Next.js Server Actions
+- **Cause**: Next.js App Router verifies the request `Host` header against the application origin to prevent CSRF.
+- **Fix**: Run ngrok with `--host-header="localhost:3000"` rather than `rewrite`.
 
 ### Issue: Permission denied when writing to `/app/uploads`
 - **Cause**: Rootless UID mapping or missing SELinux volume context.
@@ -365,3 +577,4 @@ loginctl enable-linger $USER
 ### Issue: OpenSSL / Prisma engine error on startup
 - **Cause**: Minimal Linux base missing `libssl`.
 - **Fix**: The [Containerfile](file:///d:/coalrrnextjs/Containerfile) uses `node:22-bookworm-slim` with `apt-get install -y openssl`, ensuring complete ABI compatibility with Prisma 7.
+

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslations } from 'next-intl'
@@ -40,6 +40,8 @@ export function Step1Identification({
   const { saveDraft } = usePafDraft(pafId)
   const { checkPan, isChecking: isCheckingPan, result: panCheckResult } = usePanCheck(proposalId)
 
+  const [cutOffDate, setCutOffDate] = useState<string | null>(null)
+
   const form = useForm<Step1Input>({
     resolver: zodResolver(Step1Schema) as any,
     mode: 'onTouched',
@@ -63,8 +65,24 @@ export function Step1Identification({
       branch_name: '',
       account_type: 'SAVINGS',
       verification_file_id: '',
+      pan_card_file_id: '',
     },
   })
+
+  // Fetch proposal metadata to initialize statutory cut-off date
+  useEffect(() => {
+    if (proposalId) {
+      fetch(`/api/proposals/${encodeURIComponent(proposalId)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const prop = d?.data || d
+          if (prop?.notification_date) {
+            setCutOffDate(prop.notification_date)
+          }
+        })
+        .catch(() => {})
+    }
+  }, [proposalId])
 
   // Finding #33: 800ms PAN debounce
   const debouncedCheckPan = useRef(
@@ -110,6 +128,9 @@ export function Step1Identification({
           if (!data) return
           const payload = data?.data || data
           if (payload && payload.paf_id) {
+            if (payload.cut_off_date) {
+              setCutOffDate(payload.cut_off_date)
+            }
             const bank = payload.socioeconomic?.bank_details || {}
             const isFemale = payload.gender === 'F' || Boolean(payload.is_female_headed)
             form.reset({
@@ -131,6 +152,7 @@ export function Step1Identification({
               branch_name: payload.branch_name || bank.branch_name || '',
               account_type: payload.account_type || bank.account_type || 'SAVINGS',
               verification_file_id: payload.verification_file_id || bank.verification_file_id || '',
+              pan_card_file_id: payload.socioeconomic?.pan_card_file_id || '',
             })
           }
         })
@@ -187,6 +209,27 @@ export function Step1Identification({
         <p className="text-sm text-muted-foreground">
           {t('step1.description', { defaultMessage: 'Enter basic demographics and PAN information.' })}
         </p>
+      </div>
+
+      {/* Statutory Baseline: Cut-off Date Banner */}
+      <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-sm">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary">
+              {t('step1.statutory_baseline', { defaultMessage: 'Statutory Baseline' })}
+            </span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
+              {t('step1.baseline_active', { defaultMessage: 'Active' })}
+            </span>
+          </div>
+          <h4 className="text-sm font-semibold">
+            {t('fields.cut_off_date', { defaultMessage: 'Cut-off Date' })}: {cutOffDate ? new Date(cutOffDate).toLocaleDateString() : t('step1.cut_off_pending', { defaultMessage: 'Gazette Preliminary Notification Pending' })}
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            {t('step1.cut_off_description', { defaultMessage: 'All eligibility criteria (major member age, non-titleholder 3-year dependency, asset baseline) evaluate against this date.' })}
+          </p>
+        </div>
+        <Landmark className="w-8 h-8 text-primary/40 shrink-0" />
       </div>
 
       <Form {...form}>
@@ -296,6 +339,23 @@ export function Step1Identification({
                 </FormItem>
               )}
             />
+
+            {/* PAN Card Physical Document Attachment */}
+            <div className="space-y-2">
+              <FormLabel>{t('fields.pan_card_document', { defaultMessage: 'Attach PAN Card Scan / Photo' })}</FormLabel>
+              <div className="flex flex-col gap-1.5 pt-0.5">
+                <EntityFileManagerTrigger
+                  entityType={PAF_FILE_ENTITY_TYPES.FAMILY}
+                  entityId={pafId || 'draft-pan'}
+                  label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}
+                  size="sm"
+                  className="w-full justify-start text-xs"
+                />
+                <span className="text-[11px] text-muted-foreground">
+                  {t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' })}
+                </span>
+              </div>
+            </div>
 
             <FormField
               control={form.control}

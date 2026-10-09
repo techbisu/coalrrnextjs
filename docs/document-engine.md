@@ -25,6 +25,9 @@ flowchart TD
 - **Core Engine (`src/lib/engines/docx`)**: Pure, stateless `.docx` generation logic with `nullGetter()` protection.
 - **Conversion & Watermark Pipeline (`src/lib/engines/pdf`)**:
   - `LibreOfficeConversionAdapter`: Headless `soffice` conversion with dedicated temporary user profile isolation (`-env:UserInstallation=...`), fail-loud binary detection, and concurrency limited to max 2 concurrent jobs.
+    - **Production Environment Configuration**: Controlled via `LIBREOFFICE_PATH` (defaults to auto-detecting `/usr/bin/soffice`, `/usr/local/bin/soffice`, `/usr/bin/libreoffice`, and `/usr/lib/libreoffice/program/soffice`).
+    - **Debian / Container Package**: `libreoffice-nogui`, `fonts-liberation`, `fonts-dejavu-core`.
+    - **RPM-based Systems (RHEL/Rocky/UBI)**: `libreoffice-headless`, `libreoffice-writer`, `liberation-serif-fonts`, `dejavu-sans-fonts`.
   - `WatermarkQrBakingService`: Stamps statutory watermark (`DRAFT` vs `APPROVED` / `SIGNED`) and verification QR code into PDF buffer at generation time before storing.
 - **Application Layer (`src/modules/document-engine/application/use-cases`)**: Clean Use Cases (`StartDocumentWorkspaceUseCase`, `GenerateDocumentUseCase`, `GenerateDocumentInstanceUseCase`, `SaveDocumentFormUseCase`, `ReviewDocumentInstanceUseCase`, `GetDocumentInstancesUseCase`).
 - **Configuration & Constants (`src/core/config/document-engine.config.ts`)**: Authoritative `DOCUMENT_TEMPLATES` dictionary and page size constraints.

@@ -246,9 +246,9 @@ function ChainIntegrityCard({
 
   if (error) {
     return (
-      <Alert variant="destructive" className="border-destructive200 bg-destructive-soft50 dark:bg-destructive-soft950/30">
-        <ShieldAlert className="h-4 w-4 text-destructive600" />
-        <AlertDescription className="flex items-center justify-between text-destructive800 dark:text-destructive-soft-foreground">
+      <Alert variant="destructive" className="border-destructive/20 bg-destructive/5">
+        <ShieldAlert className="h-4 w-4 text-destructive" />
+        <AlertDescription className="flex items-center justify-between text-destructive">
           <span>{t('chain_verify_error')}</span>
           <Button variant="ghost" size="sm" className="h-6 px-2" onClick={onRetry}>
             <RefreshCw className="h-3 w-3" />
@@ -276,9 +276,9 @@ function ChainIntegrityCard({
 
   // Chain is broken
   return (
-    <Alert variant="destructive" className="border-destructive200 bg-destructive-soft50 dark:bg-destructive-soft950/30">
-      <ShieldAlert className="h-4 w-4 text-destructive600" />
-      <AlertDescription className="text-destructive800 dark:text-destructive-soft-foreground">
+    <Alert variant="destructive" className="border-destructive/20 bg-destructive/5">
+      <ShieldAlert className="h-4 w-4 text-destructive" />
+      <AlertDescription className="text-destructive">
         <strong>{t('chain_broken')}</strong>{' '}
         {t('chain_broken_detail', {
           verified: chain?.verified_count ?? 0,

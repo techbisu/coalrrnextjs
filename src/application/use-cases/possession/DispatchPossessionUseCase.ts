@@ -4,6 +4,7 @@ import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possess
 import { DispatchPossessionSchema, DispatchPossessionInput } from '@/shared/schemas/possession.schema';
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
+import { Audit } from '@/core/audit/services/AuditService';
 
 export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInput, PossessionRecordEntity> {
   constructor(private repo: IPossessionRepository) {}
@@ -96,6 +97,12 @@ export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInp
           recipient: input.dispatched_to,
         },
       }).catch((err) => console.warn('[DispatchPossessionUseCase] Notification dispatch error:', err));
+
+      // 7. Audit log the dispatch action
+      await Audit.logCustomAction({
+        activity: `POSSESSION_DISPATCHED: Field team dispatched to ${plots.length} plot(s) for proposal ${input.proposal_id} by ${input.dispatched_to}`,
+        userId: input.dispatched_to,
+      }).catch((err) => console.warn('[DispatchPossessionUseCase] Audit error:', err));
 
       return Ok(record);
     } catch (e) {

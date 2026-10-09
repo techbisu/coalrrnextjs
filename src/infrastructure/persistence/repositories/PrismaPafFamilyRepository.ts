@@ -5,11 +5,13 @@
  */
 import { nowEpoch } from '@/shared/utils/epoch';
 import { db } from '@/lib/db'
+import { Prisma } from '@/lib/generated/prisma/client'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type {
   IPafFamilyRepository,
   PafFamilyDetail,
   PafFamilyListItem,
+  PafCensusStats,
   PafAssetRow,
   PafMemberRow,
   CreateAssetDto,
@@ -324,57 +326,112 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       LIMIT 1
     `.catch(() => [])
 
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: rows[0].proposal_id },
+      select: { notification_dt: true, gazette_s4_dt: true, gazette_s9_dt: true, proposal_dt: true },
+    }).catch(() => null)
+
+    const cutOff = proposal?.notification_dt || proposal?.gazette_s4_dt || proposal?.gazette_s9_dt || proposal?.proposal_dt || null
+
     const detail = rowToFamilyDetail(rows[0], assets, members)
+    detail.cut_off_date = cutOff ? (cutOff instanceof Date ? cutOff.toISOString() : String(cutOff)) : null
     if (cards && cards.length) {
       (detail as any).card = cards[0]
     }
     return detail
   }
 
-  async listByProposal(proposalId?: string, page: number = 1, pageSize: number = 25): Promise<{
+  async listByProposal(
+    proposalId?: string,
+    page: number = 1,
+    pageSize: number = 25,
+    options?: { censusState?: string; search?: string }
+  ): Promise<{
     items: PafFamilyListItem[]
     total: number
+    stats: PafCensusStats
   }> {
     const offset = (page - 1) * pageSize
-    const rows = proposalId
-      ? await db.$queryRaw<any[]>`
-          SELECT
-            f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
-            f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
-            COUNT(DISTINCT a.asset_id) AS asset_count,
-            COUNT(DISTINCT m.member_id) AS member_count
-          FROM paf.paf_family f
-          LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
-          LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
-          WHERE f.proposal_id = ${proposalId}::uuid
-            AND f.superseded_by IS NULL
-          GROUP BY f.paf_id
-          ORDER BY f.entry_ts DESC
-          LIMIT ${pageSize} OFFSET ${offset}
-        `
-      : await db.$queryRaw<any[]>`
-          SELECT
-            f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
-            f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
-            COUNT(DISTINCT a.asset_id) AS asset_count,
-            COUNT(DISTINCT m.member_id) AS member_count
-          FROM paf.paf_family f
-          LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
-          LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
-          WHERE f.superseded_by IS NULL
-          GROUP BY f.paf_id
-          ORDER BY f.entry_ts DESC
-          LIMIT ${pageSize} OFFSET ${offset}
-        `
-    const totRows = proposalId
-      ? await db.$queryRaw<{ cnt: bigint }[]>`
-          SELECT COUNT(*) AS cnt FROM paf.paf_family
-          WHERE proposal_id = ${proposalId}::uuid AND superseded_by IS NULL
-        `
-      : await db.$queryRaw<{ cnt: bigint }[]>`
-          SELECT COUNT(*) AS cnt FROM paf.paf_family
-          WHERE superseded_by IS NULL
-        `
+
+    // Base WHERE conditions for item rows
+    const conditions: Prisma.Sql[] = [Prisma.sql`f.superseded_by IS NULL`]
+    if (proposalId) {
+      conditions.push(Prisma.sql`f.proposal_id = ${proposalId}::uuid`)
+    }
+    if (options?.censusState) {
+      conditions.push(Prisma.sql`f.census_state = ${options.censusState}`)
+    }
+    if (options?.search) {
+      const s = `%${options.search}%`
+      conditions.push(Prisma.sql`(f.family_head_name ILIKE ${s} OR f.paf_id ILIKE ${s})`)
+    }
+    const whereClause = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+
+    // Count query conditions (without aliases)
+    const countConditions: Prisma.Sql[] = [Prisma.sql`superseded_by IS NULL`]
+    if (proposalId) {
+      countConditions.push(Prisma.sql`proposal_id = ${proposalId}::uuid`)
+    }
+    if (options?.censusState) {
+      countConditions.push(Prisma.sql`census_state = ${options.censusState}`)
+    }
+    if (options?.search) {
+      const s = `%${options.search}%`
+      countConditions.push(Prisma.sql`(family_head_name ILIKE ${s} OR paf_id ILIKE ${s})`)
+    }
+    const countWhereClause = Prisma.sql`WHERE ${Prisma.join(countConditions, ' AND ')}`
+
+    // Stats conditions (proposal-scoped, independent of search / status filters)
+    const statsConditions: Prisma.Sql[] = [Prisma.sql`superseded_by IS NULL`]
+    if (proposalId) {
+      statsConditions.push(Prisma.sql`proposal_id = ${proposalId}::uuid`)
+    }
+    const statsWhereClause = Prisma.sql`WHERE ${Prisma.join(statsConditions, ' AND ')}`
+
+    const [rows, totRows, statRows] = await Promise.all([
+      db.$queryRaw<any[]>`
+        SELECT
+          f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
+          f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
+          COUNT(DISTINCT a.asset_id) AS asset_count,
+          COUNT(DISTINCT m.member_id) AS member_count
+        FROM paf.paf_family f
+        LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
+        LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
+        ${whereClause}
+        GROUP BY f.paf_id
+        ORDER BY f.entry_ts DESC
+        LIMIT ${pageSize} OFFSET ${offset}
+      `,
+      db.$queryRaw<{ cnt: bigint }[]>`
+        SELECT COUNT(*) AS cnt FROM paf.paf_family
+        ${countWhereClause}
+      `,
+      db.$queryRaw<{ census_state: string; count: bigint }[]>`
+        SELECT census_state, COUNT(*) AS count
+        FROM paf.paf_family
+        ${statsWhereClause}
+        GROUP BY census_state
+      `,
+    ])
+
+    let totalCount = 0
+    let verifiedCount = 0
+    let lockedCount = 0
+    let pendingCount = 0
+
+    for (const r of statRows) {
+      const c = Number(r.count)
+      totalCount += c
+      if (r.census_state === 'VERIFIED' || r.census_state === 'VERIFICATION') {
+        verifiedCount += c
+      } else if (r.census_state === 'LOCKED') {
+        lockedCount += c
+      } else {
+        pendingCount += c
+      }
+    }
+
     return {
       items: rows.map(r => ({
         paf_id: r.paf_id,
@@ -390,6 +447,12 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
         member_count: Number(r.member_count),
       })),
       total: Number(totRows[0]?.cnt ?? 0),
+      stats: {
+        total: totalCount,
+        verified: verifiedCount,
+        locked: lockedCount,
+        pending: pendingCount,
+      },
     }
   }
 

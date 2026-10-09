@@ -64,7 +64,7 @@ Injected on all non-static responses to mitigate clickjacking, MIME-sniffing, XS
 - **Active Session**: Automatically updates and refreshes the `coalrr_session_ts` cookie on the outgoing response.
 
 ### 2.5 Route Matcher & Static Asset Bypass
-Configured via Next.js standard regex to bypass static assets, images, and fonts from middleware evaluation:
+Configured via Next.js standard regex to bypass static assets, images, and fonts from middleware evaluation. The `proxy.ts` matcher guarantees all `/api/:path*` routes receive security headers and edge rate limiting.
 ```ts
 export const config = {
   matcher: [

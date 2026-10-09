@@ -38,27 +38,27 @@ import dynamic from 'next/dynamic'
 
 const PayrollOverviewTab = dynamic(
   () => import('@/modules/payrolls/components/tabs/PayrollOverviewTab').then((m) => ({ default: m.PayrollOverviewTab })),
-  { loading: () => <SectionSkeleton title="Loading overview..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 const PayrollPayeeLinesTab = dynamic(
   () => import('@/modules/payrolls/components/tabs/PayrollPayeeLinesTab').then((m) => ({ default: m.PayrollPayeeLinesTab })),
-  { loading: () => <SectionSkeleton title="Loading payee lines..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 const PayrollComplianceTab = dynamic(
   () => import('@/modules/payrolls/components/tabs/PayrollComplianceTab').then((m) => ({ default: m.PayrollComplianceTab })),
-  { loading: () => <SectionSkeleton title="Loading compliance..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 const PayrollValuationsTab = dynamic(
   () => import('@/modules/payrolls/components/tabs/PayrollValuationsTab').then((m) => ({ default: m.PayrollValuationsTab })),
-  { loading: () => <SectionSkeleton title="Loading valuations..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 const PayrollAntiDupTab = dynamic(
   () => import('@/modules/payrolls/components/tabs/PayrollAntiDupTab').then((m) => ({ default: m.PayrollAntiDupTab })),
-  { loading: () => <SectionSkeleton title="Loading anti-duplication..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 const CreatePayrollWizard = dynamic(
   () => import('@/modules/payrolls/components/CreatePayrollWizard').then((m) => ({ default: m.CreatePayrollWizard })),
-  { loading: () => <SectionSkeleton title="Loading wizard..." /> }
+  { loading: () => <SectionSkeleton /> }
 )
 
 interface PayrollLine {
@@ -586,6 +586,7 @@ export function PayrollBuilderView() {
 }
 
 function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
+  const t = useAppTranslation('payroll_builder')
   let metaObj: any = {}
   try {
     metaObj = payroll.meta ? (typeof payroll.meta === 'string' ? JSON.parse(payroll.meta) : payroll.meta) : {}
@@ -606,18 +607,18 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <Badge className="bg-brand hover:bg-brand/90 text-white font-mono text-xs">
-            Award Published
+            {t('terminal_card.award_published', 'Award Published')}
           </Badge>
           <span className="font-mono text-xs font-bold text-success-soft-foreground dark:text-success-soft-foreground">
-            {payroll.award_no || 'Permanent Award'}
+            {payroll.award_no || t('terminal_card.permanent_award', 'Permanent Award')}
           </span>
         </div>
         <CardTitle className="text-sm font-bold text-success-soft-foreground900 dark:text-success-soft-foreground100 flex items-center gap-1.5 mt-2">
           <Award className="h-4 w-4 text-success" />
-          Statutory Award Finalized
+          {t('terminal_card.statutory_award_finalized', 'Statutory Award Finalized')}
         </CardTitle>
         <CardDescription className="text-xs text-success-soft-foreground/90 dark:text-success-soft-foreground">
-          Gazette notification published. Public claim & objection period active under Coal Bearing Areas Act / RFCTLARR.
+          {t('terminal_card.gazette_published_desc', 'Gazette notification published. Public claim & objection period active under Coal Bearing Areas Act / RFCTLARR.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -626,12 +627,12 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <Clock className={`h-5 w-5 ${isWindowExpired ? 'text-destructive' : 'text-success animate-pulse'}`} />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              60-Day Statutory Claim Window
+              {t('terminal_card.claim_window_title', '60-Day Statutory Claim Window')}
             </p>
             <p className="text-sm font-bold tabular-nums text-foreground">
               {isWindowExpired
-                ? 'Claim Window Closed (Tribunal Deposit Pending)'
-                : `${daysRemaining} Days Remaining`}
+                ? t('terminal_card.claim_window_closed', 'Claim Window Closed (Tribunal Deposit Pending)')
+                : t('terminal_card.days_remaining', { days: daysRemaining }, `${daysRemaining} Days Remaining`)}
             </p>
           </div>
         </div>
@@ -641,7 +642,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <div className="rounded-lg border border-warning bg-warning-soft/80 dark:bg-warning-soft/40 p-2.5 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <p className="text-xs text-warning-soft-foreground dark:text-warning-soft-foreground">
-              <span className="font-bold">{unbankedCount} payee(s)</span> have unverified PAN/bank accounts. Claims must be submitted before window expiry to prevent automatic tribunal deposit.
+              {t('terminal_card.unbanked_warning', { count: unbankedCount }, `${unbankedCount} payee(s) have unverified PAN/bank accounts. Claims must be submitted before window expiry to prevent automatic tribunal deposit.`)}
             </p>
           </div>
         )}
@@ -652,17 +653,21 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
             size="sm"
             variant="outline"
             className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
-            onClick={() => toast.success('Statutory Award Schedule exported')}
+            onClick={() => {
+              window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=award-schedule`, '_blank')
+            }}
           >
-            Export Award Schedule (PDF)
+            {t('terminal_card.export_award_schedule', 'Export Award Schedule (PDF)')}
           </Button>
           <Button
             size="sm"
             variant="outline"
             className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
-            onClick={() => toast.success('Village pasting notice generated')}
+            onClick={() => {
+              window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=form-xi`, '_blank')
+            }}
           >
-            Print Form-XI Public Notice
+            {t('terminal_card.print_form_xi', 'Print Form-XI Public Notice')}
           </Button>
         </div>
       </CardContent>

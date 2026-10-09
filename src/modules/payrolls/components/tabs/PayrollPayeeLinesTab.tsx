@@ -38,7 +38,9 @@ import {
   CheckCircle2,
   Search,
   ExternalLink,
+  CreditCard,
 } from 'lucide-react'
+import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 
 interface PayrollLine {
   id: string
@@ -48,6 +50,8 @@ interface PayrollLine {
   khatian_no?: string | null
   own_share_acres?: string | number
   payee_pan_last4?: string | null
+  payee_pan_hash?: string | null
+  owner_id?: string | null
   land_value: string | number
   asset_value: string | number
   solatium_amount: string | number
@@ -82,6 +86,9 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
   // Delete confirmation: line pending user confirmation before the irreversible
   // statutory-line delete fires (removes the accidental one-click data loss).
   const [lineToDelete, setLineToDelete] = React.useState<PayrollLine | null>(null)
+
+  // Bank account & verification proof modal state
+  const [bankModalLine, setBankModalLine] = React.useState<PayrollLine | null>(null)
 
   // Add line modal / eligible share picker state
   const [pickerOpen, setPickerOpen] = React.useState(false)
@@ -237,6 +244,14 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         <span className="tabular-nums font-bold text-sm text-success-soft-foreground dark:text-success-soft-foreground">
           {formatINR(r.total_award)}
         </span>
+      ),
+    },
+    {
+      key: 'bank_account',
+      header: t('bank.col_bank_status', 'Bank Account & Proof'),
+      align: 'center',
+      render: (r) => (
+        <PayeeBankCell line={r} onOpen={() => setBankModalLine(r)} />
       ),
     },
     {
@@ -726,6 +741,269 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Payee Bank Account & Proof Modal */}
+      <PayeeBankModal line={bankModalLine} onClose={() => setBankModalLine(null)} />
     </div>
+  )
+}
+
+function PayeeBankCell({ line, onOpen }: { line: PayrollLine; onOpen: () => void }) {
+  const t = useAppTranslation('payroll_builder')
+  const { data: bankData, isLoading } = useQuery({
+    queryKey: ['bank-account', line.payee_pan_hash],
+    queryFn: async () => {
+      if (!line.payee_pan_hash) return null
+      const res = await fetch(`/api/bank-accounts?pan_hash=${encodeURIComponent(line.payee_pan_hash)}`)
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.data?.[0] || null
+    },
+    enabled: !!line.payee_pan_hash,
+  })
+
+  if (!line.payee_pan_hash) {
+    return (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-6 text-[11px] px-2 text-warning hover:bg-warning-soft/20 flex items-center gap-1"
+        onClick={onOpen}
+      >
+        <CreditCard className="h-3 w-3" />
+        {t('bank.unbanked_badge', 'Unbanked / No Proof')}
+      </Button>
+    )
+  }
+
+  if (isLoading) {
+    return <span className="text-[11px] text-muted-foreground">...</span>
+  }
+
+  if (!bankData) {
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-6 text-[11px] px-2 text-warning border-warning/40 hover:bg-warning-soft/20 flex items-center gap-1"
+        onClick={onOpen}
+      >
+        <CreditCard className="h-3 w-3" />
+        {t('bank.unbanked_badge', 'Unbanked / No Proof')}
+      </Button>
+    )
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-6 text-[11px] px-2 text-success-soft-foreground border-success/40 hover:bg-success-soft/20 flex items-center gap-1"
+      onClick={onOpen}
+    >
+      <CreditCard className="h-3 w-3" />
+      <span>{bankData.account_number_mask}</span>
+      {bankData.verification_file_id && <span className="text-success font-bold" title="Proof Attached">✓</span>}
+    </Button>
+  )
+}
+
+function PayeeBankModal({
+  line,
+  onClose,
+}: {
+  line: PayrollLine | null
+  onClose: () => void
+}) {
+  const t = useAppTranslation('payroll_builder')
+  const qc = useQueryClient()
+  const [accNo, setAccNo] = React.useState('')
+  const [holderName, setHolderName] = React.useState('')
+  const [ifsc, setIfsc] = React.useState('')
+  const [bankName, setBankName] = React.useState('')
+  const [branchName, setBranchName] = React.useState('')
+  const [isSaving, setIsSaving] = React.useState(false)
+
+  const { data: bankData } = useQuery({
+    queryKey: ['bank-account', line?.payee_pan_hash],
+    queryFn: async () => {
+      if (!line?.payee_pan_hash) return null
+      const res = await fetch(`/api/bank-accounts?pan_hash=${encodeURIComponent(line.payee_pan_hash)}`)
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.data?.[0] || null
+    },
+    enabled: !!line?.payee_pan_hash,
+  })
+
+  React.useEffect(() => {
+    if (line) {
+      setHolderName(line.landowner_name || '')
+      if (bankData) {
+        setAccNo('')
+        setHolderName(bankData.account_holder_name || line.landowner_name || '')
+        setIfsc(bankData.ifsc_code || '')
+        setBankName(bankData.bank_name || '')
+        setBranchName(bankData.branch_name || '')
+      }
+    }
+  }, [line, bankData])
+
+  if (!line) return null
+
+  const handleSave = async () => {
+    if (!accNo.trim()) {
+      toast.error(t('err_acc_required', 'Account number is required'))
+      return
+    }
+    if (!ifsc.trim() || ifsc.trim().length !== 11) {
+      toast.error(t('err_ifsc_invalid', 'Valid 11-digit IFSC code is required'))
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      const res = await fetch('/api/bank-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pan_hash: line.payee_pan_hash || null,
+          account_number: accNo.trim(),
+          account_holder_name: holderName.trim() || line.landowner_name || 'Payee',
+          ifsc_code: ifsc.trim().toUpperCase(),
+          bank_name: bankName.trim() || null,
+          branch_name: branchName.trim() || null,
+          verification_file_id: line.id,
+        }),
+      })
+
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'Failed to save bank account')
+      }
+
+      toast.success(t('bank.saved_success', 'Bank details saved successfully'))
+      qc.invalidateQueries({ queryKey: ['bank-account', line.payee_pan_hash] })
+      onClose()
+    } catch (e: any) {
+      toast.error(e.message || 'Error saving bank account')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={!!line} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CreditCard className="h-5 w-5 text-primary" />
+            {t('bank.modal_title', 'Payee Bank Account & Proof')}
+          </DialogTitle>
+          <DialogDescription>
+            {t('bank.modal_desc', 'Manage bank details and scanned passbook/cheque proof for statutory disbursement.')}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="rounded-md border bg-muted/40 p-3 space-y-1 text-xs">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t('inspect_payee', 'Landowner:')}</span>
+              <span className="font-semibold">{line.landowner_name}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t('inspect_plot_ref', 'Plot Ref:')}</span>
+              <span className="font-mono">{line.plot_reference || '-'}</span>
+            </div>
+            {line.payee_pan_last4 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">PAN:</span>
+                <span className="font-mono font-semibold">••••{line.payee_pan_last4}</span>
+              </div>
+            )}
+            {bankData && (
+              <div className="flex justify-between pt-1 border-t border-muted">
+                <span className="text-muted-foreground">{t('bank.linked_badge', 'Current Masked Account:')}</span>
+                <span className="font-mono font-semibold text-success">{bankData.account_number_mask} ({bankData.bank_name || 'Bank'})</span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">{t('bank.account_number', 'Account Number *')}</Label>
+              <Input
+                type="text"
+                placeholder="e.g. 123456789012"
+                value={accNo}
+                onChange={(e) => setAccNo(e.target.value)}
+                className="h-8 text-xs font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t('bank.account_holder', 'Account Holder Name')}</Label>
+              <Input
+                type="text"
+                value={holderName}
+                onChange={(e) => setHolderName(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs">{t('bank.ifsc_code', 'IFSC Code *')}</Label>
+                <Input
+                  type="text"
+                  placeholder="SBIN0001234"
+                  value={ifsc}
+                  onChange={(e) => setIfsc(e.target.value.toUpperCase())}
+                  className="h-8 text-xs font-mono uppercase"
+                  maxLength={11}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{t('bank.bank_name', 'Bank Name')}</Label>
+                <Input
+                  type="text"
+                  placeholder="State Bank of India"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t('bank.branch_name', 'Branch Name')}</Label>
+              <Input
+                type="text"
+                placeholder="Branch / City"
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1 pt-2">
+              <Label className="text-xs">{t('bank.upload_proof', 'Attach Passbook / Cancelled Cheque (PDF/Image)')}</Label>
+              <EntityFileManagerTrigger
+                entityType="bank_account"
+                entityId={line.owner_id || line.id}
+                label={t('bank.upload_proof', 'Attach Passbook / Cancelled Cheque')}
+                size="sm"
+                className="w-full text-xs justify-start"
+              />
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={isSaving}>
+            {t('close', 'Close')}
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={isSaving} className="bg-brand text-xs">
+            {isSaving ? 'Saving...' : t('bank.save_btn', 'Save Bank Details')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

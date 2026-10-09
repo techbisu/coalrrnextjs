@@ -6,10 +6,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { Search, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/shared/components/ui/input";
-
-const formatDate = (date: Date | string) => {
-  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
-}
+import { formatDateTime } from "@/lib/utils/formatters";
 
 function DiffViewer({ oldData, newData }: { oldData: any, newData: any }) {
   if (!oldData && !newData) return <div className="text-muted-foreground p-4 text-sm">No details available</div>
@@ -112,7 +109,7 @@ export function AuditGrid({ logs }: { logs: any[] }) {
                       </Button>
                     ) : null}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{formatDate(log.entry_ts)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{formatDateTime(log.entry_ts)}</TableCell>
                   <TableCell className="font-medium">{log.activity}</TableCell>
                   <TableCell>
                     {log.table_name ? <Badge variant="outline">{log.table_name}</Badge> : '-'}

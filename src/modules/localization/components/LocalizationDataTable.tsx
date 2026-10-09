@@ -75,7 +75,7 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
               <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={() => handleSave(row.original.id)} disabled={isSaving}>
                 <Check className="h-4 w-4" />
               </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive600" onClick={() => setEditingId(null)} disabled={isSaving}>
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => setEditingId(null)} disabled={isSaving}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
