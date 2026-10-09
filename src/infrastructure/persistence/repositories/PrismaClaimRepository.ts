@@ -677,51 +677,6 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
 
-    if (updatedClaim.citizen_id_hash) {
-      const loserUpdate: Record<string, any> = {
-        updt_ts: new Date(),
-      };
-      if (data.claimant_name) loserUpdate.full_name = data.claimant_name;
-      if (data.father_husband_name)
-        loserUpdate.father_husband_name = data.father_husband_name;
-      if (data.present_address)
-        loserUpdate.present_address = data.present_address;
-      if (data.permanent_address)
-        loserUpdate.permanent_address = data.permanent_address;
-      if (data.occupation) loserUpdate.occupation = data.occupation;
-      if (data.gender) loserUpdate.gender = data.gender;
-      if (data.nationality) loserUpdate.nationality = data.nationality;
-      if (data.religion) loserUpdate.religion = data.religion;
-      if (data.caste_category) loserUpdate.caste_category = data.caste_category;
-      if (data.primary_mobile_no)
-        loserUpdate.primary_mobile_no = data.primary_mobile_no;
-      if (data.bank_name) loserUpdate.bank_name = data.bank_name;
-      if (data.bank_branch) loserUpdate.bank_branch = data.bank_branch;
-      if (data.bank_account_number)
-        loserUpdate.bank_account_number = data.bank_account_number;
-      if (data.bank_ifsc) loserUpdate.bank_ifsc = data.bank_ifsc;
-      if (data.photo_doc_id) loserUpdate.photo_doc_id = data.photo_doc_id;
-      if (date_of_birth || data.date_of_birth)
-        loserUpdate.date_of_birth = date_of_birth || data.date_of_birth;
-      if (state_lgd || data.state_lgd)
-        loserUpdate.state_lgd = state_lgd || data.state_lgd;
-      if (district_lgd || data.district_lgd)
-        loserUpdate.district_lgd = district_lgd || data.district_lgd;
-      if (block_lgd || data.block_lgd)
-        loserUpdate.block_lgd = block_lgd || data.block_lgd;
-      if (village_lgd || data.village_lgd)
-        loserUpdate.village_lgd = village_lgd || data.village_lgd;
-      if (pincode || data.pincode)
-        loserUpdate.pincode = pincode || data.pincode;
-
-      if (loserUpdate.full_name) {
-        await db.land_owner.updateMany({
-          where: { pan_hash: updatedClaim.citizen_id_hash },
-          data: { full_name: loserUpdate.full_name },
-        });
-      }
-    }
-
     await syncFileAttachments(id, data);
     return updatedClaim;
   }
@@ -738,6 +693,41 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: {
         form_i_claim_plot: true,
       },
+    });
+  }
+
+  async certifyPlots(
+    claimId: string,
+    plotIds: string[],
+    titleApprovalStatus: string,
+    scrutinyRemarks?: string,
+    legalSearchingDocId?: string
+  ): Promise<{ updatedCount: number; allPlotsApproved: boolean }> {
+    return db.$transaction(async (tx) => {
+      const updateResult = await tx.form_i_claim_plot.updateMany({
+        where: {
+          form_i_claim_id: claimId,
+          id: { in: plotIds },
+        },
+        data: {
+          title_approval_status: titleApprovalStatus,
+          ...(legalSearchingDocId ? { legal_searching_doc_id: legalSearchingDocId } : {}),
+          ...(scrutinyRemarks !== undefined ? { scrutiny_remarks: scrutinyRemarks } : {}),
+          updt_ts: new Date(),
+        },
+      });
+
+      const unapprovedCount = await tx.form_i_claim_plot.count({
+        where: {
+          form_i_claim_id: claimId,
+          title_approval_status: { not: 'APPROVED' },
+        },
+      });
+
+      return {
+        updatedCount: updateResult.count,
+        allPlotsApproved: unapprovedCount === 0,
+      };
     });
   }
 }

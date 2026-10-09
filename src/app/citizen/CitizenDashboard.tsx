@@ -246,7 +246,7 @@ export function CitizenDashboard({
 
       {/* Header */}
       <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 overflow-hidden shrink-0">
               <img src="/logo.svg" alt="COALRR" className="h-full w-full object-contain" />
@@ -269,7 +269,7 @@ export function CitizenDashboard({
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
 
         {/* Status bar */}
         <div className="flex flex-wrap gap-2">
@@ -824,29 +824,6 @@ export function CitizenDashboard({
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={async () => {
-                                    try {
-                                      const res = await fetch(`/api/claims/${r.id}`)
-                                      if (res.ok) {
-                                        const fullClaim = await res.json()
-                                        setSelectedClaim(fullClaim)
-                                      } else {
-                                        setSelectedClaim(r)
-                                      }
-                                    } catch {
-                                      setSelectedClaim(r)
-                                    }
-                                    setFormIMode('ecl_view')
-                                  }}
-                                  className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-300 dark:border-purple-700 dark:hover:bg-purple-950/40 shadow-2xs font-medium cursor-pointer"
-                                  title={t('actions.ecl_view_tooltip', 'ECL View (Detailed 5-Section Profile)')}
-                                >
-                                  <FileText className="h-3 w-3" /> {t('actions.ecl_view', 'ECL View')}
-                                </Button>
-
-                                <Button
-                                  variant="outline"
-                                  size="sm"
                                   onClick={() => {
                                     setWorkspaceTemplateCode('FORM_I')
                                     setWorkspaceClaimId(r.id)
@@ -920,8 +897,10 @@ export function CitizenDashboard({
 
       {/* Footer */}
       <footer className="border-t border-border/40 py-4 text-center text-[11px] text-muted-foreground mt-8">
-        <p>{t('footer.line1', 'COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation & Resettlement')}</p>
-        <p className="mt-0.5">{t('footer.line2', 'Eastern Coalfields Limited • Ministry of Coal, Govt. of India')}</p>
+        <div className="mx-auto max-w-7xl px-4">
+          <p>{t('footer.line1', 'COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation & Resettlement')}</p>
+          <p className="mt-0.5">{t('footer.line2', 'Eastern Coalfields Limited • Ministry of Coal, Govt. of India')}</p>
+        </div>
       </footer>
 
       {/* Upload Workspace Dialog */}

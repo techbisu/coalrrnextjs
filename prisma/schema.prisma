@@ -287,6 +287,7 @@ model Project {
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
   paf_family                paf_family[]
+  paf_id_sequence           paf_id_sequence?
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -580,7 +581,7 @@ model document_instance {
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
   @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
-  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY ((ARRAY['STALE'::character varying, 'GENERATING'::character varying])::text[]))"))
+  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY (ARRAY[('STALE'::character varying)::text, ('GENERATING'::character varying)::text]))"))
   @@schema("public")
 }
 
@@ -2424,7 +2425,7 @@ model order {
 
   @@index([proposal_id], map: "idx_do_proposal")
   @@index([status], map: "idx_do_status")
-  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY ((ARRAY['EXECUTED'::character varying, 'RECONCILED'::character varying])::text[]))"))
+  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY (ARRAY[('EXECUTED'::character varying)::text, ('RECONCILED'::character varying)::text]))"))
   @@index([owner_id], map: "idx_do_owner", where: raw("(owner_id IS NOT NULL)"))
   @@index([payee_pan_hash], map: "idx_do_payee_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("disbursement")
@@ -2557,13 +2558,26 @@ model employment_nominee_pool {
 
 model land_owner {
   owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pan_hash          String                    @unique @db.Char(64)
-  pan_last4         String                    @db.VarChar(4)
+  pan_hash          String?                   @unique(map: "uq_land_owner_pan_hash_active", where: raw("(pan_hash IS NOT NULL)")) @db.Char(64)
+  pan_last4         String?                   @db.VarChar(4)
   full_name         String                    @db.VarChar(200)
   owner_type        String                    @default("PERSON") @db.VarChar(12)
   owner_code        String?                   @unique @db.VarChar(30)
   entry_by          String                    @db.VarChar(64)
   entry_ts          BigInt                    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+  nationality       String?                   @default("Indian") @db.VarChar(50)
+  religion          String?                   @db.VarChar(50)
+  caste_category    String?                   @db.VarChar(50)
+  occupation        String?                   @db.VarChar(100)
+  present_address   String?
+  permanent_address String?
+  state_lgd         BigInt?
+  district_lgd      BigInt?
+  block_lgd         BigInt?
+  village_lgd       BigInt?
+  pincode           String?                   @db.VarChar(10)
+  updt_by           String?                   @db.VarChar(64)
+  updt_ts           BigInt?
   nominee_pool      employment_nominee_pool[]
   khatian_share     khatian_share[]
   mutation          mutation[]
@@ -2571,7 +2585,6 @@ model land_owner {
   paf_family        paf_family[]
   paf_family_member paf_family_member[]
 
-  @@index([pan_hash], map: "idx_land_owner_pan_hash")
   @@index([pan_last4], map: "idx_land_owner_pan_last4")
   @@schema("master")
 }
@@ -2931,6 +2944,29 @@ model mutation_share {
   @@schema("master")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paf_id_sequence {
+  proj_cd  String  @id @db.VarChar(30)
+  last_seq Int     @default(0)
+  project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
+
+  @@schema("paf")
+}
+
+model captcha_audit_log {
+  id         String   @id
+  action     String
+  ip_address String?
+  purpose    String
+  timestamp  DateTime @default(now())
+  entry_ts   DateTime @default(now())
+  updt_ts    DateTime
+  entry_by   String?
+  updt_by    String?
+
+  @@schema("public")
+}
+
 model proposal_snapshot {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   proposal_id   String    @db.VarChar(64)
@@ -2945,21 +2981,7 @@ model proposal_snapshot {
 
   @@unique([proposal_id, version])
   @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
-  @@schema("acquisition")
-}
-
-model captcha_audit_log {
-  id         String   @id
-  action     String
-  ip_address String?
-  purpose    String
-  timestamp  DateTime @default(now())
-  entry_ts   DateTime @default(now())
-  updt_ts    DateTime
-  entry_by   String?
-  updt_by    String?
-
-  @@schema("audit")
+  @@schema("public")
 }
 
 model signed_url_log {
@@ -2977,7 +2999,7 @@ model signed_url_log {
   entry_by       String?
   updt_by        String?
 
-  @@schema("audit")
+  @@schema("public")
 }
 
 enum ScopeLevel {

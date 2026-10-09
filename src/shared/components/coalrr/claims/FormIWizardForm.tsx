@@ -110,6 +110,33 @@ export function Wizard({
           }));
           if (u.pan_number) {
             setIdentifier(u.pan_number);
+            // Fetch verified demographics, address, and bank profile from master.land_owner & bank_account
+            fetch(`/api/claims/land-loser/lookup?authType=pan&identifier=${encodeURIComponent(u.pan_number)}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((lookupData) => {
+                if (lookupData?.exists && lookupData?.profile) {
+                  const p = lookupData.profile;
+                  setForm((prev) => ({
+                    ...prev,
+                    nationality: p.nationality || prev.nationality,
+                    religion: p.religion || prev.religion,
+                    caste_category: p.caste_category || prev.caste_category,
+                    occupation: p.occupation || prev.occupation,
+                    present_address: p.present_address || prev.present_address,
+                    permanent_address: p.permanent_address || prev.permanent_address,
+                    state_lgd: p.state_lgd ? String(p.state_lgd) : prev.state_lgd,
+                    district_lgd: p.district_lgd ? String(p.district_lgd) : prev.district_lgd,
+                    block_lgd: p.block_lgd ? String(p.block_lgd) : prev.block_lgd,
+                    village_lgd: p.village_lgd ? String(p.village_lgd) : prev.village_lgd,
+                    pincode: p.pincode || prev.pincode,
+                    bank_name: p.bank_name || prev.bank_name,
+                    bank_branch: p.bank_branch || prev.bank_branch,
+                    bank_account_number: p.bank_account_number || prev.bank_account_number,
+                    bank_ifsc: p.bank_ifsc || prev.bank_ifsc,
+                  }));
+                }
+              })
+              .catch(() => {});
           }
           setOtpVerified(true);
         }

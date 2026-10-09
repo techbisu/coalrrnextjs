@@ -114,43 +114,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         ? plainPan.slice(-4).toUpperCase()
         : (panHash.length >= 4 ? panHash.slice(-4).toUpperCase() : 'XXXX')
 
-      // 4. Upsert/Copy to master.land_owner
-      let landOwnerCreated = false
-      let ownerRecord = await db.land_owner.findUnique({
-        where: { pan_hash: panHash },
-      })
-
-      const claimantFullName = (claim.claimant_name || citizenAcc?.full_name || 'Land Loser').trim().slice(0, 200)
-
-      if (ownerRecord) {
-        ownerRecord = await db.land_owner.update({
-          where: { owner_id: ownerRecord.owner_id },
-          data: {
-            full_name: claimantFullName,
-            pan_last4: panLast4,
-          },
-        })
-      } else {
-        const newOwnerId = randomUUID()
-        const ownerCode = `LO-${panLast4}-${newOwnerId.slice(0, 8).toUpperCase()}`
-        ownerRecord = await db.land_owner.create({
-          data: {
-            owner_id: newOwnerId,
-            pan_hash: panHash,
-            pan_last4: panLast4,
-            full_name: claimantFullName,
-            owner_type: 'PERSON',
-            owner_code: ownerCode,
-            entry_by: approver,
-            entry_ts: nowEpoch,
-          },
-        })
-        landOwnerCreated = true
-      }
-
-      const resolvedOwnerId = ownerRecord.owner_id
-
-      // 5. Update claims.form_i_claim with owner_id and APPROVED status
+      // 4. Update claims.form_i_claim with APPROVED status
       await db.form_i_claim.update({
         where: { id: claim.id },
         data: {
@@ -159,135 +123,26 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           ecl_approved_by: approver,
           state: 'APPROVED',
           status: 'APPROVED',
-          owner_id: resolvedOwnerId,
           updt_ts: new Date(),
           updt_by: approver,
         },
       })
 
-      // 6. Update citizen.account with owner_id
-      if (citizenAcc) {
-        await db.account.update({
-          where: { id: citizenAcc.id },
-          data: {
-            owner_id: resolvedOwnerId,
-            updt_ts: nowEpoch,
-            updt_by: approver,
-          },
-        })
-      } else if (panHash) {
-        await db.account.updateMany({
-          where: { pan_hash: panHash },
-          data: {
-            owner_id: resolvedOwnerId,
-            updt_ts: nowEpoch,
-            updt_by: approver,
-          },
-        })
+      // 5. Delegate synchronization to SyncVerifiedLandOwnerUseCase / LandOwnerRepository
+      const { syncVerifiedLandOwnerUseCase } = await import('@/infrastructure/di/modules/land.di')
+      const syncResult = await syncVerifiedLandOwnerUseCase.execute({
+        claimId: claim.id,
+        actor: approver,
+      })
+
+      if (syncResult.isFailure) {
+        return Fail(syncResult.error)
       }
 
-      // 7. Copy bank details from claims.form_i_claim to public.bank_account
-      let bankAccountCreated = false
-      const rawAccNo = (claim.bank_account_number || '').trim()
+      const resolvedOwnerId = syncResult.value.owner_id
+      const landOwnerCreated = true
+      const bankAccountCreated = true
 
-      if (rawAccNo) {
-        const maskAcc = rawAccNo.length > 4
-          ? `XXXX-XXXX-${rawAccNo.slice(-4)}`
-          : `XXXX-${rawAccNo}`
-
-        const encToken = IdentityCryptoService.encrypt(rawAccNo) || rawAccNo
-        const accEncBuffer = Buffer.from(encToken, 'utf-8')
-        const holderName = claimantFullName.slice(0, 255)
-        const ifscCode = (claim.bank_ifsc || 'SBIN0000000').trim().toUpperCase().slice(0, 11)
-
-        // Check if active bank account already exists for this PAN hash and masked account
-        const existingBanks = await db.$queryRaw<{ account_id: string; bank_name: string | null; branch_name: string | null; verification_file_id: string | null }[]>`
-          SELECT account_id, bank_name, branch_name, verification_file_id
-          FROM public.bank_account
-          WHERE pan_hash = ${panHash}::char(64)
-            AND account_number_mask = ${maskAcc}
-            AND is_active = true
-          LIMIT 1
-        `
-
-        if (existingBanks.length > 0) {
-          const existingBank = existingBanks[0]
-          const finalBankName = claim.bank_name || existingBank.bank_name || null
-          const finalBranchName = claim.bank_branch || existingBank.branch_name || null
-          const finalDocId = claim.passbook_doc_id || existingBank.verification_file_id || null
-
-          await db.$executeRaw`
-            UPDATE public.bank_account
-            SET
-              account_holder_name = ${holderName},
-              account_number_enc = ${accEncBuffer},
-              ifsc_code = ${ifscCode},
-              bank_name = ${finalBankName},
-              branch_name = ${finalBranchName},
-              verification_file_id = ${finalDocId},
-              is_verified = true,
-              verified_ts = ${nowEpoch},
-              verified_by = ${approver},
-              is_primary = true,
-              updt_by = ${approver},
-              updt_ts = ${nowEpoch}
-            WHERE account_id = ${existingBank.account_id}::uuid
-          `
-        } else {
-          const bankName = claim.bank_name || null
-          const branchName = claim.bank_branch || null
-          const verificationFileId = claim.passbook_doc_id || null
-
-          await db.$executeRaw`
-            INSERT INTO public.bank_account (
-              account_id,
-              pan_hash,
-              pan_last4,
-              account_number_enc,
-              account_number_mask,
-              account_holder_name,
-              ifsc_code,
-              bank_name,
-              branch_name,
-              account_type,
-              source,
-              verification_file_id,
-              is_verified,
-              verified_ts,
-              verified_by,
-              is_primary,
-              is_active,
-              entry_by,
-              entry_ts,
-              updt_by,
-              updt_ts
-            ) VALUES (
-              gen_random_uuid(),
-              ${panHash}::char(64),
-              ${panLast4},
-              ${accEncBuffer},
-              ${maskAcc},
-              ${holderName},
-              ${ifscCode},
-              ${bankName},
-              ${branchName},
-              'SAVINGS',
-              'INTERNAL',
-              ${verificationFileId},
-              true,
-              ${nowEpoch},
-              ${approver},
-              true,
-              true,
-              ${approver},
-              ${nowEpoch},
-              ${approver},
-              ${nowEpoch}
-            )
-          `
-          bankAccountCreated = true
-        }
-      }
 
       // 8. Update claims.share_register if linked
       await db.share_register.updateMany({
