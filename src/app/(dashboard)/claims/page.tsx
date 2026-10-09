@@ -5,6 +5,12 @@ export const metadata = {
   title: 'Claims - COALRR',
 }
 
-export default function ClaimsPage() {
-  return <FormIWizardView />
+export default async function ClaimsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ mode?: string; create?: string }>
+}) {
+  const sp = searchParams ? await searchParams : {}
+  const initialMode = sp.create === 'true' || sp.mode === 'wizard' ? 'wizard' : 'list'
+  return <FormIWizardView initialMode={initialMode as any} />
 }

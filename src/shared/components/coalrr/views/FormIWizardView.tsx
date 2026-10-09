@@ -130,21 +130,31 @@ import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 // Re-export helpers for backward compatibility
 export { getCleanOnlyPlotNo, ClaimStatusBadge };
 
-export function FormIWizardView() {
+export interface FormIWizardViewProps {
+  initialMode?: "list" | "wizard" | "view" | "ecl_view";
+  initialClaim?: Claim | null;
+  onBack?: () => void;
+}
+
+export function FormIWizardView({
+  initialMode = "list",
+  initialClaim = null,
+  onBack,
+}: FormIWizardViewProps = {}) {
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
   const isCitizen = user?.tenant_id === "public";
 
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
-  >("list");
+  >(initialMode);
   const [activeTab, setActiveTab] = React.useState("form_i");
 
-  const [viewingClaim, setViewingClaim] = React.useState<Claim | null>(null);
+  const [viewingClaim, setViewingClaim] = React.useState<Claim | null>(initialClaim);
   const [uploadingClaim, setUploadingClaim] = React.useState<Claim | null>(
     null
   );
-  const [editingClaim, setEditingClaim] = React.useState<Claim | null>(null);
+  const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
 
   // Filter & Search states for Form 1 Claims Card
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -1340,11 +1350,19 @@ export function FormIWizardView() {
           initialClaim={editingClaim}
           onDone={() => {
             setEditingClaim(null);
-            setMode("list");
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
           }}
           onOpenWorkspace={(claimId) => {
             setEditingClaim(null);
-            setMode("list");
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
             setWorkspaceTemplateCode("FORM_I");
             setWorkspaceClaimId(claimId);
             setIsWorkspaceOpen(true);
@@ -1355,7 +1373,13 @@ export function FormIWizardView() {
       {mode === "view" && viewingClaim && (
         <ClaimReviewCertifyView
           claim={viewingClaim}
-          onDone={() => setMode("list")}
+          onDone={() => {
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
+          }}
           onEdit={() => {
             setEditingClaim(viewingClaim);
             setMode("wizard");
@@ -1366,7 +1390,13 @@ export function FormIWizardView() {
       {mode === "ecl_view" && viewingClaim && (
         <ClaimECLView
           claim={viewingClaim}
-          onDone={() => setMode("list")}
+          onDone={() => {
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
+          }}
           onEdit={() => {
             setEditingClaim(viewingClaim);
             setMode("wizard");

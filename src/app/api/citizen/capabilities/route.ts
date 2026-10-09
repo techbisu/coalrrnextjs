@@ -27,7 +27,13 @@ export async function GET() {
     // TS fallback: same shape as the SQL function, keyed by the caller's own citizen_id.
     const [claims, shareEntries] = await Promise.all([
       db.form_i_claim.findMany({
-        where: { citizen_id_hash: citizen.pan_hash },
+        where: {
+          OR: [
+            { citizen_id_hash: citizen.pan_hash },
+            { citizen_id: citizen.id },
+            { meta: { contains: citizen.pan_hash } },
+          ],
+        },
         include: { form_i_claim_plot: true },
         orderBy: { entry_ts: 'desc' },
       }),
