@@ -5,4 +5,5 @@ export interface IClaimRepository {
   create(data: any): Promise<any>
   update(id: string, data: any): Promise<any>
   findByIdsOrCodes(ids: string[]): Promise<any[]>
+  findByCitizen(criteria: { pan_hash?: string | null; citizen_id?: string | null }): Promise<any[]>
 }

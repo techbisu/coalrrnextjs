@@ -28,6 +28,7 @@ import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { fetchClaims } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
 import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -81,6 +82,7 @@ export function CitizenDashboard({
   panLast4: string
   kycStatus: string
 }) {
+  const t = useAppTranslation('citizen')
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
   const [loading, setLoading] = useState(true)
@@ -209,15 +211,15 @@ export function CitizenDashboard({
                 }}
                 className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
               >
-                <ArrowLeft className="h-4 w-4" /> Back to Citizen Overview
+                <ArrowLeft className="h-4 w-4" /> {t('actions.back_to_overview', 'Back to Citizen Overview')}
               </Button>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
-                {formIMode === 'wizard' ? 'Form-I Claim Wizard' : formIMode === 'ecl_view' ? 'ECL Statutory View' : 'Form-I Claim Details'}
+                {formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view' ? t('titles.ecl_view', 'ECL Statutory View') : t('titles.claim_details', 'Form-I Claim Details')}
               </Badge>
               <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
-                <LogOut className="h-4 w-4" /> Logout
+                <LogOut className="h-4 w-4" /> {t('actions.logout', 'Logout')}
               </Button>
             </div>
           </div>
@@ -252,7 +254,7 @@ export function CitizenDashboard({
             <div>
               <p className="text-sm font-semibold leading-tight">{fullName || 'Citizen'}</p>
               <p className="text-xs text-muted-foreground leading-tight">
-                {panLast4 ? `PAN •••• ${panLast4}` : 'KYC Pending'}
+                {panLast4 ? `PAN •••• ${panLast4}` : t('status.kyc_pending', 'KYC Pending')}
               </p>
             </div>
           </div>
@@ -261,7 +263,7 @@ export function CitizenDashboard({
               <RefreshCw className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
-              <LogOut className="h-4 w-4" /> Logout
+              <LogOut className="h-4 w-4" /> {t('actions.logout', 'Logout')}
             </Button>
           </div>
         </div>
@@ -278,22 +280,22 @@ export function CitizenDashboard({
               : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'
           )}>
             <ShieldCheck className="h-4 w-4" />
-            KYC: <span className="font-bold">{kycStatus}</span>
+            {t('status.kyc', 'KYC')}: <span className="font-bold">{kycStatus}</span>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
             <Landmark className="h-4 w-4 text-muted-foreground" />
-            Share register entries: <span className="font-semibold ml-1">{loading ? '…' : shareEntries.length}</span>
+            {t('status.share_register_entries', 'Share register entries')}: <span className="font-semibold ml-1">{loading ? '…' : shareEntries.length}</span>
           </div>
           {hasLandOwner && (
             <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300">
               <MapPin className="h-4 w-4" />
-              Land record linked
+              {t('status.land_record_linked', 'Land record linked')}
             </div>
           )}
           {caps?.already_employed && (
             <div className="flex items-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-300">
               <Briefcase className="h-4 w-4" />
-              Employment: Active
+              {t('status.employment_active', 'Employment: Active')}
             </div>
           )}
         </div>
@@ -476,13 +478,13 @@ export function CitizenDashboard({
                     </div>
                     <div>
                       <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                        My Form-I Claims
+                        {t('claims.my_claims', 'My Form-I Claims')}
                         <Badge variant="outline" className="text-xs font-semibold border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
-                          {claimsList.length} Filed
+                          {claimsList.length} {t('claims.filed', 'Filed')}
                         </Badge>
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        Track and manage your land acquisition compensation claims under CBA Act 1957
+                        {t('claims.subtitle', 'Track and manage your land acquisition compensation claims under CBA Act 1957')}
                       </p>
                     </div>
                   </div>
@@ -497,7 +499,7 @@ export function CitizenDashboard({
                       setFormIMode('wizard')
                     }}
                   >
-                    <Plus className="h-4 w-4" /> File New Claim
+                    <Plus className="h-4 w-4" /> {t('actions.file_new_claim', 'File New Claim')}
                   </Button>
                 )}
               </div>
@@ -506,19 +508,19 @@ export function CitizenDashboard({
               {claimsList.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="rounded-lg border border-border/60 bg-card p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-muted-foreground">Total Claims</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">{t('stats.total_claims', 'Total Claims')}</p>
                     <p className="text-lg font-bold text-foreground mt-0.5">{stats.total}</p>
                   </div>
                   <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Approved</p>
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">{t('stats.approved', 'Approved')}</p>
                     <p className="text-lg font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">{stats.approved}</p>
                   </div>
                   <div className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900/60 dark:bg-blue-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-blue-700 dark:text-blue-400">Submitted / In Review</p>
+                    <p className="text-[11px] font-medium text-blue-700 dark:text-blue-400">{t('stats.under_review', 'Submitted / In Review')}</p>
                     <p className="text-lg font-bold text-blue-800 dark:text-blue-300 mt-0.5">{stats.underReview}</p>
                   </div>
                   <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20 p-3 shadow-2xs">
-                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Pending Upload</p>
+                    <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('stats.pending_upload', 'Pending Upload')}</p>
                     <p className="text-lg font-bold text-amber-800 dark:text-amber-300 mt-0.5">{stats.pendingUpload}</p>
                   </div>
                 </div>
@@ -531,7 +533,7 @@ export function CitizenDashboard({
                     <div className="relative flex-1 min-w-[180px]">
                       <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
-                        placeholder="Search Claim Code, Land Loser, EPIC..."
+                        placeholder={t('search_placeholder', 'Search Claim Code, Land Loser, EPIC...')}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-8 text-xs h-8 bg-card border-border/80"
@@ -552,12 +554,12 @@ export function CitizenDashboard({
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="w-full text-xs font-semibold p-1.5 h-8 rounded-md border border-border/80 bg-card text-foreground cursor-pointer"
                       >
-                        <option value="ALL">All Statuses</option>
-                        <option value="PENDING_UPLOAD">Pending Signed Upload</option>
-                        <option value="SUBMITTED">Submitted Form 1</option>
-                        <option value="APPROVED">Form 1 Approved</option>
-                        <option value="REJECTED">Rejected</option>
-                        <option value="DRAFT">Draft</option>
+                        <option value="ALL">{t('filter.all', 'All Statuses')}</option>
+                        <option value="PENDING_UPLOAD">{t('filter.pending_upload', 'Pending Signed Upload')}</option>
+                        <option value="SUBMITTED">{t('filter.submitted', 'Submitted Form 1')}</option>
+                        <option value="APPROVED">{t('filter.approved', 'Form 1 Approved')}</option>
+                        <option value="REJECTED">{t('filter.rejected', 'Rejected')}</option>
+                        <option value="DRAFT">{t('filter.draft', 'Draft')}</option>
                       </select>
                     </div>
 
@@ -571,7 +573,7 @@ export function CitizenDashboard({
                         }}
                         className="h-8 px-2 text-xs text-muted-foreground hover:text-rose-600 cursor-pointer"
                       >
-                        Reset
+                        {t('filter.reset', 'Reset')}
                       </Button>
                     )}
                   </div>
@@ -625,7 +627,7 @@ export function CitizenDashboard({
                       [
                         {
                           key: 'claim_code',
-                          header: 'Code',
+                          header: t('table.code', 'Code'),
                           sortable: true,
                           render: (r: Claim) => (
                             <span className="font-mono text-xs font-bold text-foreground">
@@ -635,7 +637,7 @@ export function CitizenDashboard({
                         },
                         {
                           key: 'claimant_name',
-                          header: 'Land Loser',
+                          header: t('table.land_loser', 'Land Loser'),
                           sortable: true,
                           render: (r: Claim) => (
                             <div className="flex items-center gap-2.5">
@@ -698,7 +700,7 @@ export function CitizenDashboard({
                         },
                         {
                           key: 'plot_count',
-                          header: 'Plots',
+                          header: t('table.plots', 'Plots'),
                           align: 'center',
                           sortable: true,
                           render: (r: Claim) => {
@@ -714,14 +716,14 @@ export function CitizenDashboard({
                                 variant="outline"
                                 className="font-mono font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 py-0 h-5"
                               >
-                                {count} plot(s)
+                                {count} {t('table.plots_suffix', 'plot(s)')}
                               </Badge>
                             )
                           },
                         },
                         {
                           key: 'own_share_acres',
-                          header: 'Share (ac)',
+                          header: t('table.share', 'Share (ac)'),
                           align: 'right',
                           sortable: true,
                           render: (r: Claim) => (
@@ -732,13 +734,13 @@ export function CitizenDashboard({
                         },
                         {
                           key: 'state',
-                          header: 'Status',
+                          header: t('table.status', 'Status'),
                           sortable: true,
                           render: (r: Claim) => <ClaimStatusBadge claim={r} />,
                         },
                         {
                           key: 'sla',
-                          header: '21-day SLA',
+                          header: t('table.sla', '21-day SLA'),
                           align: 'right',
                           render: (r: Claim) => {
                             if (!r.transparency_window_ends_at)
@@ -763,7 +765,7 @@ export function CitizenDashboard({
                         },
                         {
                           key: 'actions',
-                          header: 'Action',
+                          header: t('table.actions', 'Action'),
                           align: 'center',
                           render: (r: Claim) => {
                             const isSignedSubmitted = !!r.signed_form_i_doc_id
@@ -779,9 +781,9 @@ export function CitizenDashboard({
                                         setFormIMode('wizard')
                                       }}
                                       className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-700 dark:hover:bg-amber-950/40 shadow-2xs font-semibold cursor-pointer"
-                                      title="Edit Claim"
+                                      title={t('actions.edit_claim', 'Edit Claim')}
                                     >
-                                      <Pencil className="h-3 w-3" /> Edit
+                                      <Pencil className="h-3 w-3" /> {t('actions.edit', 'Edit')}
                                     </Button>
 
                                     <Button
@@ -789,9 +791,9 @@ export function CitizenDashboard({
                                       size="sm"
                                       onClick={() => setUploadingClaim(r)}
                                       className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-700 dark:hover:bg-emerald-950/40 shadow-2xs font-semibold cursor-pointer"
-                                      title="Upload Signed Form 1"
+                                      title={t('actions.upload_signed', 'Upload Signed Form 1')}
                                     >
-                                      <UploadCloud className="h-3 w-3" /> Upload
+                                      <UploadCloud className="h-3 w-3" /> {t('actions.upload', 'Upload')}
                                     </Button>
                                   </>
                                 )}
@@ -814,9 +816,9 @@ export function CitizenDashboard({
                                     setFormIMode('view')
                                   }}
                                   className="h-7 px-2 gap-1 text-[11px] border-indigo-600 text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:border-indigo-700 dark:hover:bg-indigo-950/40 shadow-2xs font-medium cursor-pointer"
-                                  title="Normal View (Review & Certify Summary)"
+                                  title={t('actions.normal_view', 'Normal View (Review & Certify Summary)')}
                                 >
-                                  <Eye className="h-3 w-3" /> View
+                                  <Eye className="h-3 w-3" /> {t('actions.view', 'View')}
                                 </Button>
 
                                 <Button
@@ -837,9 +839,9 @@ export function CitizenDashboard({
                                     setFormIMode('ecl_view')
                                   }}
                                   className="h-7 px-2 gap-1 text-[11px] border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-300 dark:border-purple-700 dark:hover:bg-purple-950/40 shadow-2xs font-medium cursor-pointer"
-                                  title="ECL View (Detailed 5-Section Profile)"
+                                  title={t('actions.ecl_view_tooltip', 'ECL View (Detailed 5-Section Profile)')}
                                 >
-                                  <FileText className="h-3 w-3" /> ECL View
+                                  <FileText className="h-3 w-3" /> {t('actions.ecl_view', 'ECL View')}
                                 </Button>
 
                                 <Button
@@ -851,9 +853,9 @@ export function CitizenDashboard({
                                     setIsWorkspaceOpen(true)
                                   }}
                                   className="h-7 px-2 gap-1 text-[11px] border-blue-600 text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-950/40 shadow-2xs font-medium cursor-pointer"
-                                  title="Form 1 Document Engine Workspace"
+                                  title={t('actions.form_1_workspace', 'Form 1 Document Engine Workspace')}
                                 >
-                                  <PenTool className="h-3 w-3" /> Form 1
+                                  <PenTool className="h-3 w-3" /> {t('actions.form_1', 'Form 1')}
                                 </Button>
                               </div>
                             )
@@ -918,8 +920,8 @@ export function CitizenDashboard({
 
       {/* Footer */}
       <footer className="border-t border-border/40 py-4 text-center text-[11px] text-muted-foreground mt-8">
-        <p>COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation &amp; Resettlement</p>
-        <p className="mt-0.5">Eastern Coalfields Limited • Ministry of Coal, Govt. of India</p>
+        <p>{t('footer.line1', 'COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation & Resettlement')}</p>
+        <p className="mt-0.5">{t('footer.line2', 'Eastern Coalfields Limited • Ministry of Coal, Govt. of India')}</p>
       </footer>
 
       {/* Upload Workspace Dialog */}
