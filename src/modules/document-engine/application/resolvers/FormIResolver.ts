@@ -285,8 +285,8 @@ export class FormIResolver implements IDocumentResolver {
             const relPath = fileRec.file_version[0].storage_path
             const cleanRelPath = relPath.replace(/^uploads[\\/]/, '')
             const candidates = [
-              path.join(process.cwd(), 'uploads', cleanRelPath),
-              path.join(process.cwd(), 'uploads', relPath),
+              path.join(/* turbopackIgnore: true */ process.cwd(), 'uploads', cleanRelPath),
+              path.join(/* turbopackIgnore: true */ process.cwd(), 'uploads', relPath),
               relPath,
             ]
             for (const cp of candidates) {
@@ -299,7 +299,7 @@ export class FormIResolver implements IDocumentResolver {
         } catch {}
 
         if (!photoPath) {
-          const uploadsDir = path.join(process.cwd(), 'uploads')
+          const uploadsDir = path.join(/* turbopackIgnore: true */ process.cwd(), 'uploads')
           const found = findFileById(uploadsDir, photoDocId)
           if (found && fs.existsSync(found)) {
             photoPath = found

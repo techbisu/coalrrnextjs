@@ -27,8 +27,8 @@ COPY --chown=node:node .next/standalone ./
 COPY --chown=node:node .next/static ./.next/static
 COPY --chown=node:node public ./public
 
-# Ensure upload directory exists inside standalone structure
-RUN mkdir -p uploads
+# Ensure upload directory exists inside standalone structure and public files are readable
+RUN mkdir -p uploads && chmod -R 755 public uploads
 
 EXPOSE 3000
 

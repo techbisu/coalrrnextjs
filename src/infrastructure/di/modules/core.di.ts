@@ -11,7 +11,7 @@ import { NominateEmploymentUseCase } from '@/application/use-cases/employment/No
 
 import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentTemplateRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
-import { fileRepository } from './file.di'
+import { fileRepository, uploadFileUseCase } from './file.di'
 
 import { PrismaNotificationStorage } from '@/infrastructure/persistence/repositories/PrismaNotificationStorage'
 import { NotificationConfig } from '@/core/notifications/NotificationConfig'
@@ -181,6 +181,7 @@ export const Container = {
   revokeContributionUseCase,
   internalNominateUseCase,
   nominateEmploymentUseCase,
+  uploadFileUseCase,
   /** Repositories — inject into services instead of using db directly */
   fileRepository,
   documentInstanceRepository,

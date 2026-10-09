@@ -9,7 +9,12 @@ export default getRequestConfig(async () => {
   const cookieStore = await cookies();
   const locale = cookieStore.get(LOCALE_COOKIE_NAME)?.value || DEFAULT_LOCALE;
 
-  const messages = await LocalizationEngine.loadTranslations(locale);
+  let messages: Record<string, any> = {};
+  try {
+    messages = await LocalizationEngine.loadTranslations(locale);
+  } catch (error) {
+    console.warn(`[Localization] Failed to load translations from DB for locale '${locale}'. Falling back to default dictionary.`, error);
+  }
 
   // Provide minimum required namespaces if DB is completely empty
   if (!messages.common) messages.common = { fallback: 'true' };

@@ -31,7 +31,7 @@ function resolveImageBuffer(tagValue: any): Buffer | null {
       return fs.readFileSync(tagValue);
     }
 
-    const uploadsDir = path.join(process.cwd(), "uploads");
+    const uploadsDir = path.join(/* turbopackIgnore: true */ process.cwd(), "uploads");
 
     // 1. Try file ID match in uploads dir
     const fileIdMatch =
@@ -74,7 +74,7 @@ export class DocxGeneratorEngine {
     // 1. Try internal core engine templates directory first
     const baseName = path.basename(storagePath);
     let templatePath = path.join(
-      process.cwd(),
+      /* turbopackIgnore: true */ process.cwd(),
       "src",
       "lib",
       "engines",
@@ -86,7 +86,7 @@ export class DocxGeneratorEngine {
     // 2. Fallback to uploads/templates for uploaded custom templates
     if (!fs.existsSync(templatePath)) {
       templatePath = path.join(
-        process.cwd(),
+        /* turbopackIgnore: true */ process.cwd(),
         "uploads",
         "templates",
         baseName,
@@ -94,7 +94,7 @@ export class DocxGeneratorEngine {
     }
     // 3. Fallback to raw uploads directory
     if (!fs.existsSync(templatePath)) {
-      templatePath = path.join(process.cwd(), "uploads", baseName);
+      templatePath = path.join(/* turbopackIgnore: true */ process.cwd(), "uploads", baseName);
     }
 
     if (!fs.existsSync(templatePath)) {

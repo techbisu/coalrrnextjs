@@ -5,6 +5,8 @@
 .kilo
 node_modules
 .next
+!.next/standalone/**
+!.next/static/**
 uploads
 scratch
 tests
