@@ -265,6 +265,23 @@ export class PrismaClaimRepository implements IClaimRepository {
     });
   }
 
+  async findByCitizen(criteria: { pan_hash?: string | null; citizen_id?: string | null }): Promise<any[]> {
+    const orConditions: any[] = [];
+    if (criteria.pan_hash) {
+      orConditions.push({ citizen_id_hash: criteria.pan_hash });
+      orConditions.push({ meta: { contains: criteria.pan_hash } });
+    }
+    if (criteria.citizen_id) {
+      orConditions.push({ citizen_id: criteria.citizen_id });
+    }
+    if (orConditions.length === 0) return [];
+    return db.form_i_claim.findMany({
+      where: { OR: orConditions },
+      include: { form_i_claim_plot: true },
+      orderBy: { entry_ts: 'desc' },
+    });
+  }
+
   async create(data: any): Promise<any> {
     const {
       plots,
