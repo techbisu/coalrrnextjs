@@ -5,7 +5,7 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-09T07:38:27.536Z`
+- **Snapshot Timestamp**: `2026-10-09T10:33:08.538Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 16.9,`
 - **Applied Migrations Count**: `57`
@@ -47,7 +47,7 @@
 
 ### Schema: `audit` (2 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (12431) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (12432) | -
 - `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (3566) | -
 
 ### Schema: `citizen` (3 tables, 0 views)
@@ -166,8 +166,8 @@
 - `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (367) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
 - `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: empty (0) | -
-- `public.captcha_audit_log` | PK: id | FKs: none | model: captcha_audit_log | rows: config (223) | -
-- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
+- `public.captcha_audit_log` | PK: id | FKs: none | model: captcha_audit_log | rows: config (225) | -
+- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (2) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
 - `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (1) | -
 - `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (39) | -
@@ -369,4 +369,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: ca36c2ab5e740943f86986043800d0108f9c372107a80ccd63daec4463662183 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 854714af62430a515f1ef2f6344cfb0f9b590c9b59bbd67d7c93376c2cc0e5b1 -->
