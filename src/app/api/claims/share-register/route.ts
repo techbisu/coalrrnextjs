@@ -296,7 +296,7 @@ export async function POST(req: NextRequest) {
                     owner_id: sh.owner_id,
                     owner_type: 'CITIZEN',
                     share_status: 'UNCLAIMED',
-                    entry_by: user.name || user.email || 'system',
+                    entry_by: String(user.id || 'system'),
                   },
                 })
                 createdCount++
@@ -313,7 +313,7 @@ export async function POST(req: NextRequest) {
                 plot_id: plotId,
                 owner_type: 'CITIZEN',
                 share_status: 'UNCLAIMED',
-                entry_by: user.name || user.email || 'system',
+                entry_by: String(user.id || 'system'),
               },
             })
             createdCount++
@@ -388,7 +388,7 @@ export async function POST(req: NextRequest) {
               full_name: owner_name,
               owner_type: owner_type === 'GOVT_DEPARTMENT' ? 'DEPARTMENT' : 'PERSON',
               owner_code: dept_code || null,
-              entry_by: user.name || user.email || 'system',
+              entry_by: String(user.id || 'system'),
             },
           })
           ownerId = owner.owner_id
@@ -408,7 +408,7 @@ export async function POST(req: NextRequest) {
           dept_code: dept_code || null,
           dept_name: owner_type === 'GOVT_DEPARTMENT' ? owner_name : null,
           share_status: owner_type === 'GOVT_DEPARTMENT' ? 'AUTO_CLAIMED' : 'UNCLAIMED',
-          entry_by: user.name || user.email || 'system',
+          entry_by: String(user.id || 'system'),
         },
       })
 
@@ -437,7 +437,7 @@ export async function POST(req: NextRequest) {
         where: { proposal_id },
         data: {
           register_locked_ts: nowEpoch,
-          updt_by: user.name || user.email || 'system',
+          updt_by: String(user.id || 'system'),
         },
       })
 

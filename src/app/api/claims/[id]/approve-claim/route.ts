@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return badRequest('Claim ID is required')
     }
 
-    const approvedBy = auth.user.email || auth.user.name || 'ECL_LEGAL_LAWYER'
+    const approvedBy = String(auth.user.id || 'system')
 
     const result = await approveClaimUseCase.execute({
       claim_id: id,

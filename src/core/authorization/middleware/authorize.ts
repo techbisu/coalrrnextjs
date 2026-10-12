@@ -36,11 +36,18 @@ export async function authorize(permission: string, providedUserId?: string) {
  * API-friendly version that returns a Next.js Response if unauthorized,
  * or returns the user if authorized.
  */
+import { headers } from 'next/headers'
+
 export async function authorizeApi(permission: string | string[]): Promise<AuthorizeApiResult> {
-  const user = await getCurrentUser()
-  if (!user) {
-    const { getCurrentCitizen } = await import('@/lib/citizen-auth')
-    const citizen = await getCurrentCitizen().catch(() => null)
+  const h = await headers().catch(() => null)
+  const referer = h?.get('referer') || ''
+  const isCitizenPortal = referer.includes('/citizen')
+
+  const { getCurrentCitizen } = await import('@/lib/citizen-auth')
+  const citizen = await getCurrentCitizen().catch(() => null)
+  const user = await getCurrentUser().catch(() => null)
+
+  if (citizen && (isCitizenPortal || !user)) {
     if (citizen) {
       const perms = Array.isArray(permission) ? permission : [permission]
       const citizenAllowedPerms = [
@@ -85,6 +92,11 @@ export async function authorizeApi(permission: string | string[]): Promise<Autho
         }
       }
     }
+    const res = unauthorized()
+    return { success: false, response: res }
+  }
+
+  if (!user) {
     const res = unauthorized()
     return { success: false, response: res }
   }

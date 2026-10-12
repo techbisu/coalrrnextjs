@@ -10,7 +10,7 @@ import { DocumentUploader, DocumentWorkspaceModal } from "@/shared/components/co
 import type { UploadedDoc } from "@/shared/components/coalrr";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
-import { getCleanOnlyPlotNo } from "./ClaimTypes";
+import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -446,7 +446,7 @@ export function ClaimECLView({
                         {p.mouza || claim.mouza || "N/A"}
                       </td>
                       <td className="p-2.5 font-mono font-bold text-emerald-800 dark:text-emerald-300">
-                        {getCleanOnlyPlotNo(
+                        {getDisplayPlotNo(
                           p.plot_no || p.display_plot_no || claim.plot_number,
                           p.state_lgd || claim.state_lgd,
                           p.mouza_lgd || claim.mouza_lgd
@@ -562,7 +562,7 @@ export function ClaimECLView({
                 <div className="flex flex-wrap gap-1.5">
                   {certifyingPlots.map((p, idx) => (
                     <Badge key={idx} variant="secondary" className="font-mono text-[11px]">
-                      {getCleanOnlyPlotNo(
+                      {getDisplayPlotNo(
                         p.plot_no || p.display_plot_no || claim.plot_number,
                         p.state_lgd || claim.state_lgd,
                         p.mouza_lgd || claim.mouza_lgd

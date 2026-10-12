@@ -47,7 +47,7 @@ import JSZip from "jszip";
 
 // Modular Sub-Components
 import type { Claim } from "../claims/ClaimTypes";
-import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getCleanOnlyPlotNo } from "../claims/ClaimTypes";
+import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getDisplayPlotNo } from "../claims/ClaimTypes";
 import { ClaimStatusBadge } from "../claims/ClaimStatusBadge";
 import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
@@ -125,10 +125,11 @@ export interface Form3RowItem {
 }
 
 import { useAuth } from "@/core/authorization/providers/AuthProvider";
+import { useRole } from "@/core/authorization/hooks/useRole";
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
 // Re-export helpers for backward compatibility
-export { getCleanOnlyPlotNo, ClaimStatusBadge };
+export { getDisplayPlotNo, getDisplayPlotNo as getCleanOnlyPlotNo, ClaimStatusBadge };
 
 export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";
@@ -143,7 +144,9 @@ export function FormIWizardView({
 }: FormIWizardViewProps = {}) {
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
-  const isCitizen = user?.tenant_id === "public";
+  const { hasRole, hasAnyRole } = useRole();
+  const isCitizen = user?.tenant_id === "public" || hasRole("citizen");
+  const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
 
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
@@ -230,7 +233,7 @@ export function FormIWizardView({
     if (!claims) return [];
     return claims.filter((c: any) => {
       // 0. Citizen Privacy Isolation Guard
-      if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
+      if (isCitizen && user && !isAdmin) {
         const uId = (user.id || "").toLowerCase().trim();
         const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
         const uPanNo = ((user as any).pan_number || "").toUpperCase().trim();

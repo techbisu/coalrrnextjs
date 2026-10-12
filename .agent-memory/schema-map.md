@@ -5,7 +5,7 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-09T10:33:08.538Z`
+- **Snapshot Timestamp**: `2026-10-12T08:39:16.588Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 16.9,`
 - **Applied Migrations Count**: `57`
@@ -47,19 +47,19 @@
 
 ### Schema: `audit` (2 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (12432) | -
-- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (3566) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (12712) | -
+- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (3704) | -
 
 ### Schema: `citizen` (3 tables, 0 views)
 
-- `citizen.account` | PK: id | FKs: none | model: account | rows: business (4) | unique: [account_pan_hash_key]; check: [chk_ca_kyc, chk_ca_pan_hash_format, chk_ca_status]
-- `citizen.consent` | PK: id | FKs: none | model: consent | rows: business (3) | -
-- `citizen.session` | PK: id | FKs: none | model: session | rows: business (20) | -
+- `citizen.account` | PK: id | FKs: none | model: account | rows: business (5) | unique: [account_pan_hash_key]; check: [chk_ca_kyc, chk_ca_pan_hash_format, chk_ca_status]
+- `citizen.consent` | PK: id | FKs: none | model: consent | rows: business (4) | -
+- `citizen.session` | PK: id | FKs: none | model: session | rows: business (22) | -
 
 ### Schema: `claims` (5 tables, 0 views)
 
-- `claims.form_i_claim` | PK: id | FKs: none | model: form_i_claim | rows: business (1) | check: [chk_fic_intake, chk_fic_ownership, chk_fic_payee...]
-- `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: business (2) | check: [chk_fcp_title]
+- `claims.form_i_claim` | PK: id | FKs: none | model: form_i_claim | rows: business (2) | check: [chk_fic_intake, chk_fic_ownership, chk_fic_payee...]
+- `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: business (3) | check: [chk_fcp_title]
 - `claims.grievance` | PK: id | FKs: none | model: grievance | rows: empty (0) | check: [chk_grv_capa, chk_grv_resolution]
 - `claims.notification_publication` | PK: none | FKs: none | model: notification_publication | rows: empty (0) | check: [chk_pub_type]
 - `claims.share_register` | PK: share_reg_id | FKs: none | model: share_register | rows: empty (0) | check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
@@ -163,11 +163,11 @@
 
 - `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (57) | -
 - `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: empty (0) | -
-- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (367) | -
+- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (368) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
-- `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: empty (0) | -
-- `public.captcha_audit_log` | PK: id | FKs: none | model: captcha_audit_log | rows: config (225) | -
-- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (2) | -
+- `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: business (1) | -
+- `public.captcha_audit_log` | PK: id | FKs: none | model: captcha_audit_log | rows: config (245) | -
+- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
 - `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (1) | -
 - `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (39) | -
@@ -179,21 +179,21 @@
 - `public.document_template_signature` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_signature | rows: config (34) | -
 - `public.entity_flag` | PK: id | FKs: none | model: entity_flag | rows: business (98) | -
 - `public.event_registry` | PK: id | FKs: none | model: event_registry | rows: business (10) | -
-- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (251) | -
-- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (244) | -
-- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (244) | -
+- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (258) | -
+- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (248) | -
+- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (248) | -
 - `public.language` | PK: language_id | FKs: none | model: language | rows: config (4) | -
 - `public.manual_milestone` | PK: id | FKs: none | model: manual_milestone | rows: empty (0) | -
 - `public.milestone_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: milestone_definition | rows: config (60) | unique: [milestone_definition_module_code_milestone_code_key]
 - `public.milestone_dependency` | PK: id | FKs: milestone_id -> public.milestone_definition.id, required_milestone_id -> public.milestone_definition.id | model: milestone_dependency | rows: business (44) | unique: [milestone_dependency_milestone_id_required_milestone_id_key]
 - `public.model_has_permission` | PK: permission_id, model_type, model_id | FKs: permission_id -> public.permission.permission_id | model: model_has_permission | rows: empty (0) | -
 - `public.model_has_role` | PK: role_id, model_type, model_id | FKs: role_id -> public.role.role_id | model: model_has_role | rows: config (32) | -
-- `public.notification_log` | PK: id | FKs: none | model: notification_log | rows: business (1245) | -
+- `public.notification_log` | PK: id | FKs: none | model: notification_log | rows: business (1308) | -
 - `public.notification_preference` | PK: id | FKs: none | model: notification_preference | rows: business (1) | -
 - `public.notification_rule` | PK: id | FKs: event_id -> public.event_registry.id, template_id -> public.notification_template.id | model: notification_rule | rows: config (9) | -
 - `public.notification_template` | PK: id | FKs: none | model: notification_template | rows: config (6) | -
-- `public.otp_session` | PK: id | FKs: user_id -> public.user.user_id | model: otp_session | rows: business (424) | -
-- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (2158) | -
+- `public.otp_session` | PK: id | FKs: user_id -> public.user.user_id | model: otp_session | rows: business (429) | -
+- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (2174) | -
 - `public.permission` | PK: permission_id | FKs: none | model: permission | rows: config (212) | -
 - `public.process_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: process_definition | rows: config (7) | unique: [process_definition_process_code_key]
 - `public.process_instance` | PK: id | FKs: process_definition_id -> public.process_definition.id | model: process_instance | rows: business (1) | unique: [process_instance_entity_type_entity_id_key]
@@ -369,4 +369,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 854714af62430a515f1ef2f6344cfb0f9b590c9b59bbd67d7c93376c2cc0e5b1 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 1d4ac15c39029a31cc5e8dca81a26cc37793cdf32b7d3067cbafb4e53ffb527e -->

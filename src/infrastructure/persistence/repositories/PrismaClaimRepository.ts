@@ -406,6 +406,7 @@ export class PrismaClaimRepository implements IClaimRepository {
                 plot_schedule_id: p.plot_schedule_id || p.plot_id || null,
                 plot_no: p.plot_no || p.plot_id || null,
                 khatian_no: p.khatian_no || null,
+                khatian_type: p.khatian_type ? String(p.khatian_type) : null,
                 own_share_acres: p.own_share_acres
                   ? String(p.own_share_acres)
                   : "0.0000",

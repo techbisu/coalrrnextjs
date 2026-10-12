@@ -124,11 +124,11 @@ export function CitizenDashboard({
   const hasLandOwner = Boolean(caps?.land_owner_id)
 
   const claimsList: Claim[] = React.useMemo(() => {
+    let list: Claim[] = []
     if (Array.isArray(claimsQueryData) && claimsQueryData.length > 0) {
-      return claimsQueryData
-    }
-    if (Array.isArray(caps?.claims) && caps!.claims.length > 0) {
-      return caps!.claims.map((c: any) => ({
+      list = claimsQueryData
+    } else if (Array.isArray(caps?.claims) && caps!.claims.length > 0) {
+      list = caps!.claims.map((c: any) => ({
         id: c.id,
         claim_code: c.claim_code,
         claimant_name: fullName || 'Citizen',
@@ -154,7 +154,16 @@ export function CitizenDashboard({
         opted_monetary_in_lieu_of_employment: false,
       })) as Claim[]
     }
-    return []
+
+    // Citizen isolation guard: ensure claims strictly belong to this logged-in citizen
+    if (caps?.claims && Array.isArray(caps.claims) && list.length > 0) {
+      const allowedIds = new Set(caps.claims.map((c: any) => c.id))
+      if (allowedIds.size > 0) {
+        list = list.filter((c) => allowedIds.has(c.id))
+      }
+    }
+
+    return list
   }, [claimsQueryData, caps?.claims, fullName, panLast4])
 
   const filteredClaims = React.useMemo(() => {

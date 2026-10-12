@@ -21,7 +21,8 @@ import {
   CasteSelect,
 } from "@/shared/components/coalrr/selects";
 import type { Claim, PlotItem, PlotEntry } from "./ClaimTypes";
-import { fetchPlots, getCleanOnlyPlotNo as getDisplayPlotNo } from "./ClaimTypes";
+import { fetchPlots } from "./ClaimTypes";
+import { getDisplayPlotNo, getPlotTypeCode, getPlotTypeLabel, extractPlotType } from "@/shared/utils/plot.utils";
 import { useMasterQuery } from "@/core/master-lookup";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -353,6 +354,7 @@ export function Wizard({
             state_lgd: p.state_lgd || initialClaim.state_lgd || "19",
             mouza_lgd: p.mouza_lgd || initialClaim.mouza_lgd || "2802004",
             khatian_no: p.khatian_no || initialClaim.khatian_no || "",
+            khatian_type: getPlotTypeLabel(p.khatian_type || extractPlotType(p).label),
             own_share_acres: String(
               p.own_share_acres ?? initialClaim.own_share_acres ?? "0"
             ),
@@ -371,6 +373,7 @@ export function Wizard({
           state_lgd: initialClaim.state_lgd || "19",
           mouza_lgd: initialClaim.mouza_lgd || "2802004",
           khatian_no: initialClaim.khatian_no || "",
+          khatian_type: getPlotTypeLabel(initialClaim.khatian_type || extractPlotType(initialClaim).label),
           own_share_acres: String(initialClaim.own_share_acres || "0"),
           total_ror_area: String(initialClaim.own_share_acres || "0"),
           opted_monetary_in_lieu_of_employment: isOptedMonetary,
@@ -639,6 +642,9 @@ export function Wizard({
     });
     const defaultKhatianNo = existingSameMouzaPlot?.khatian_no || "";
 
+    const detectedType = extractPlotType(plot);
+    const defaultKhatianType = existingSameMouzaPlot?.khatian_type || detectedType.label;
+
     setPlotEntries((prev) => [
       ...prev,
       {
@@ -648,6 +654,7 @@ export function Wizard({
         state_lgd: plot.state_lgd,
         mouza_lgd: plot.mouza_lgd,
         khatian_no: defaultKhatianNo,
+        khatian_type: defaultKhatianType,
         own_share_acres: plot.area_acres,
         total_ror_area: plot.area_acres,
         opted_monetary_in_lieu_of_employment: false,
@@ -846,7 +853,10 @@ export function Wizard({
           : Number(totalOwnShareAcres)
         ).toFixed(4),
         total_claim_share_acres: totalOwnShareAcres,
-        plot_entries: plotEntries,
+        plot_entries: plotEntries.map((p) => ({
+          ...p,
+          khatian_type: getPlotTypeCode(p.khatian_type || extractPlotType(p).code),
+        })),
         plots: plotEntries.map((p) => {
           const isPlotOpted = Boolean(
             p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu
@@ -855,6 +865,7 @@ export function Wizard({
             plot_schedule_id: p.plot_id,
             plot_no: p.plot_no,
             khatian_no: p.khatian_no,
+            khatian_type: getPlotTypeCode(p.khatian_type || extractPlotType(p).code),
             own_share_acres: p.own_share_acres,
             total_ror_area: p.total_ror_area,
             opted_monetary_in_lieu: isPlotOpted,
@@ -1982,8 +1993,8 @@ export function Wizard({
                         <th className="p-2.5 min-w-[220px]">
                           {t("wizard.plot_and_mouza", "Plot No & Mouza (Selected)")}
                         </th>
-                        <th className="p-2.5 min-w-[140px]">
-                          <span>{t("wizard.khatian_number", "Khatian Number")}</span> <span className="text-destructive font-bold text-sm">*</span>
+                        <th className="p-2.5 min-w-[200px]">
+                          <span>{t("wizard.khatian_number", "Khatian Type & No")}</span> <span className="text-destructive font-bold text-sm">*</span>
                         </th>
                         <th className="p-2.5 min-w-[140px]">
                           <span>{t("wizard.own_share_col", "Own Share (Acres)")}</span> <span className="text-destructive font-bold text-sm">*</span>
@@ -2023,21 +2034,30 @@ export function Wizard({
                             </td>
 
                             <td className="p-2.5">
-                              <Input
-                                value={entry.khatian_no}
-                                onChange={(e) =>
-                                  updatePlotEntry(
-                                    idx,
-                                    "khatian_no",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="e.g. Kh-104/A"
-                                className={cn(
-                                  "h-8 text-xs font-medium",
-                                  isKhatianEmpty && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
-                                )}
-                              />
+                              <div className="flex items-center gap-1.5">
+                                {/* Read-only Khatian Type Box (Locked to Plot Type: LR, RS, CS) */}
+                                <div
+                                  className="h-8 min-w-[3rem] px-2 flex items-center justify-center text-xs font-bold font-mono rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0 shadow-2xs select-none"
+                                  title="Khatian Type is strictly locked to Plot Type (LR / RS / CS)"
+                                >
+                                  {entry.khatian_type || extractPlotType(entry).label}
+                                </div>
+                                <Input
+                                  value={entry.khatian_no}
+                                  onChange={(e) =>
+                                    updatePlotEntry(
+                                      idx,
+                                      "khatian_no",
+                                      e.target.value
+                                    )
+                                  }
+                                  placeholder="e.g. 104/A"
+                                  className={cn(
+                                    "h-8 text-xs font-medium flex-1",
+                                    isKhatianEmpty && "border-rose-500/50 focus:border-rose-500 focus-visible:ring-0 focus-visible:ring-offset-0"
+                                  )}
+                                />
+                              </div>
                               <div className="min-h-[1rem] mt-0.5 flex items-center justify-between gap-1">
                                 {isKhatianEmpty ? (
                                   <p className="text-[10px] font-medium leading-none text-rose-600 dark:text-rose-400">
