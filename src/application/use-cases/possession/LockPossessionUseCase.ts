@@ -3,6 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result';
 import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possession/interfaces/IPossessionRepository';
 import { LockPossessionSchema, LockPossessionInput } from '@/shared/schemas/possession.schema';
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
+import { Audit } from '@/core/audit/services/AuditService';
 
 export class LockPossessionUseCase implements IUseCase<LockPossessionInput, PossessionRecordEntity> {
   constructor(private repo: IPossessionRepository) {}
@@ -108,6 +109,12 @@ export class LockPossessionUseCase implements IUseCase<LockPossessionInput, Poss
         status: 'SIGNED_LOCKED',
         locked_ts: nowEpoch,
       });
+
+      // 6. Audit log the critical possession lock action
+      await Audit.logCustomAction({
+        activity: `POSSESSION_LOCKED: Form-IV executed and possession permanently locked for record ${record.possession_id} (Proposal: ${record.proposal_id}) by ${input.manager_signature_text}`,
+        userId: input.manager_signature_text,
+      }).catch((err) => console.warn('[LockPossessionUseCase] Audit error:', err));
 
       return Ok(updated);
     } catch (e) {

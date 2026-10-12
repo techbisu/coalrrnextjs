@@ -133,6 +133,7 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
       income_source: step1.income_source ?? null,
       occupation: step1.occupation ?? null,
       socioeconomic: {
+        ...(step1.pan_card_file_id ? { pan_card_file_id: step1.pan_card_file_id } : {}),
         ...(step1.bank_name || step1.account_number || step1.ifsc_code ? {
           bank_details: {
             bank_name: step1.bank_name || null,

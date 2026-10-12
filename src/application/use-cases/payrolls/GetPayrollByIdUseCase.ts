@@ -39,6 +39,8 @@ export class GetPayrollByIdUseCase implements IUseCase<string, any> {
           mouza_lgd: l.mouza_lgd,
           own_share_acres: l.own_share_acres,
           payee_pan_last4: l.payee_pan_last4,
+          payee_pan_hash: l.payee_pan_hash,
+          owner_id: l.owner_id,
           payee_type: l.payee_type,
           monetary_in_lieu: l.monetary_in_lieu,
           share_reg_id: l.share_reg_id,

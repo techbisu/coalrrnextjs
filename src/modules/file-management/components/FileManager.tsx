@@ -7,6 +7,7 @@ import { Download, Trash2, Eye } from 'lucide-react';
 import { FileUploader } from './FileUploader';
 import { FilePreview } from './FilePreview';
 import { deleteFileAction } from '../actions';
+import { formatBytes } from '@/lib/utils/formatters';
 
 interface AttachedFile {
   id: string;
@@ -26,14 +27,6 @@ interface FileManagerProps {
 export function FileManager({ entity_type, entity_id, module_name, initialFiles = [] }: FileManagerProps) {
   const [files, setFiles] = useState<AttachedFile[]>(initialFiles);
   const [previewFile, setPreviewFile] = useState<AttachedFile | null>(null);
-
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   const handleUploadComplete = (newFileIds: string[]) => {
     // In a real app, you would refetch the attached files from the server here

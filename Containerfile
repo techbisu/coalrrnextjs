@@ -53,10 +53,15 @@ ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Install OpenSSL required by Prisma runtime engine & CA certificates
+ENV LIBREOFFICE_PATH=/usr/bin/soffice
+
+# Install OpenSSL required by Prisma runtime engine, CA certificates, and headless LibreOffice for docx-to-pdf conversion
 RUN apt-get update && apt-get install -y --no-install-recommends \
     openssl \
     ca-certificates \
+    libreoffice-nogui \
+    fonts-dejavu-core \
+    fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 # Create persistent storage directories with proper permissions

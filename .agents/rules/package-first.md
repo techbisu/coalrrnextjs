@@ -16,6 +16,10 @@ file upload, PDF, email, payments, rate-limiting, caching, date handling, etc.):
   parsing when date-fns/dayjs exists, don't write custom form validation when
   zod+react-hook-form exists)
 - Never install a second package that duplicates an already-installed one
+- Never hand-roll what a shared util already solves — search `src/lib/utils/` and
+  `src/shared/utils/` first (formatters, plot numbers, epochs, masks). Reuse via
+  import; genuinely new reusable helpers MUST be added to the correct utils file
+  with unit tests (binding — see AGENTS.md "UTILS REUSE-FIRST").
 
 ## Reference table (extend as needed)
 | Need | Use |

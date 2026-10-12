@@ -1,4 +1,5 @@
 import { GpsPoint, StructureCheckItem } from '@/shared/schemas/possession.schema';
+import type { TxClient } from '@/core/database/ITransactionManager';
 
 export interface UnlockGateStatus {
   can_dispatch: boolean;
@@ -68,8 +69,8 @@ export interface IPossessionRepository {
   getStatus(proposalId: string): Promise<PossessionStatusSummary>;
   findById(possessionId: string): Promise<PossessionRecordEntity | null>;
   findByProposalId(proposalId: string): Promise<PossessionRecordEntity[]>;
-  createRecord(record: Partial<PossessionRecordEntity>): Promise<PossessionRecordEntity>;
-  updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>): Promise<PossessionRecordEntity>;
+  createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
+  updateRecord(possessionId: string, data: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity>;
   findPlotSchedulesByIds(scheduleIds: bigint[]): Promise<any[]>;
   findProjectBoundaryByProposalId(proposalId: string): Promise<string | null>;
   validateGeofence(gpsTrace: GpsPoint[], projectBoundaryGeoJson: string): Promise<boolean>;
@@ -80,8 +81,8 @@ export interface IPossessionRepository {
     payload: any;
     client_ts: bigint;
     signature?: string;
-  }): Promise<{ sync_id: string }>;
-  updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string): Promise<void>;
+  }, tx?: TxClient): Promise<{ sync_id: string }>;
+  updateSyncOutbox(syncId: string, status: string, rejectReason?: string, resultRef?: string, tx?: TxClient): Promise<void>;
   checkFreezeDiff(proposalId: string, structures: any[]): Promise<{ total: number; matched: number; flagged: number; details: any }>;
   findM3FormIiInstance(proposalId: string): Promise<{ id: string; status: string; form_data?: any } | null>;
   findM3FormIiiPublication(proposalId: string): Promise<{ id: string; is_window_clear: boolean; publication_date?: Date | null; expiry_date?: Date | null } | null>;
@@ -93,5 +94,17 @@ export interface IPossessionRepository {
     possession_id: string;
     template_code?: string;
     form_data: Record<string, any>;
-  }): Promise<void>;
+  }, tx?: TxClient): Promise<void>;
+  findProposalsForPossession(): Promise<any[]>;
+  findProposalsWithMetrics(): Promise<any[]>;
+  findPlotsForProposal(proposalId: string): Promise<any[]>;
+  findPlotsByProposalId(proposalId: string): Promise<any[]>;
+  findPafStructuresForProposal(proposalId: string): Promise<any[]>;
+  supersedeRecord(
+    possessionId: string,
+    newRecord: Partial<PossessionRecordEntity>,
+    reason?: string,
+    tx?: TxClient
+  ): Promise<PossessionRecordEntity>;
 }
+

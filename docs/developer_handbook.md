@@ -307,7 +307,12 @@ Uses Zod schemas (`src/application/validators`). Shared between client-side form
 ---
 
 ## 31. Utilities
-`src/shared/utils/`. Contains `formatINR()`, `timeAgo()`, `cn()` for Tailwind class merging.
+- **RULE (binding, AGENTS.md "UTILS REUSE-FIRST"):** NEVER write a local helper duplicating a shared util. Search both dirs first; reuse via import. Genuinely NEW reusable helpers (2+ call sites) MUST be added to the correct utils file with unit tests — never left module-local.
+- **`src/lib/utils/formatters.ts` — canonical formatting SSoT.** Reuse these everywhere; never re-implement currency / number / date / byte / PII-mask helpers locally (reuse-check):
+  `formatINR()` (₹ currency, NaN-safe), `formatNumber()` (Indian grouping), `formatFixedNumber()` (trailing-zero decimals, e.g. acres), `formatDate()` / `formatDateTime()` (en-IN), `formatINRCompact()` (₹ Cr / Lakhs), `formatBytes()`, `maskPan()` (masked PAN display), `timeAgo()`, `daysUntil()`.
+- **`src/lib/utils.ts`** — `cn()` for Tailwind class merging.
+- **`src/shared/utils/plot.utils.ts` — canonical plot-number SSoT.** `getDisplayPlotNo()` (strip LGD prefix, attach LR/RS/CS tag), `formatPlotHumanReadable()` (`LR 42/12` from components), `generatePlotNo()` (composite key builder), `autoSetOptionalPlotFields()`. Never re-implement plot formatting locally (e.g. trim-only copies in resolvers).
+- **`src/shared/utils/`** — other shared helpers (e.g. `debounce`, `epoch`).
 
 ---
 

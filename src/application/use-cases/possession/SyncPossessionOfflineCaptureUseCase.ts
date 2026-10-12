@@ -6,6 +6,7 @@ import {
   SyncPossessionOfflineCaptureInput,
 } from '@/shared/schemas/possession.schema';
 import crypto from 'crypto';
+import { Audit } from '@/core/audit/services/AuditService';
 
 export interface SyncCaptureResult {
   possession_id: string;
@@ -174,6 +175,11 @@ export class SyncPossessionOfflineCaptureUseCase
         rejectionReason || undefined,
         record.possession_id
       );
+
+      await Audit.logCustomAction({
+        activity: `POSSESSION_OFFLINE_SYNC: Packet ${sync_id} synced for record ${record.possession_id} (Geofence: ${isGeofenceValid ? 'VALID' : 'INVALID'}, Status: ${newStatus}) from device ${device_id}`,
+        userId: device_id,
+      }).catch((err) => console.warn('[SyncPossessionOfflineCaptureUseCase] Audit error:', err));
 
       return Ok({
         possession_id: record.possession_id,

@@ -43,13 +43,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
+import { isDraftingState } from '@/core/config/module-codes.config'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
 
 // Normalize raw db state (e.g. DRAFTING -> Drafting, SUBMITTED -> UnitSubmitted)
 function getNormalizedState(stateStr: string) {
   if (!stateStr) return 'Drafting'
-  if (stateStr === 'DRAFT' || stateStr === 'DRAFTING') return 'Drafting'
+  if (isDraftingState(stateStr)) return 'Drafting'
   if (stateStr === 'SUBMITTED') return 'UnitSubmitted'
   return stateStr
 }
@@ -142,7 +143,7 @@ export function ProposalPlotsTab({
   const t = useAppTranslation('land_acquisition')
   const rawStatus = (schedule as any).overall_status || schedule.state || ''
   const normalizedState = getNormalizedState(rawStatus)
-  const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(rawStatus) && !schedule.plots_locked
+  const isDrafting = (isDraftingState(rawStatus) || isDraftingState(schedule.state)) && !schedule.plots_locked
   const isLocked = schedule.plots_locked
 
   // Permission logic

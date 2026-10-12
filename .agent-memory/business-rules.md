@@ -211,27 +211,28 @@
 
 ### BR-16: Form-IV Dual-Signoff Physical Possession Locking
 - **Category**: Physical Possession / Statutory Handover
-- **Rule Statement**: Handing and taking over physical possession requires dual execution of Form-IV on ₹10 stamp paper: digital endorsement by the Colliery/Mine Manager followed by physical signing by the District Collector/Revenue Authority. Once dual sign-off is complete, `possession.record` transitions to immutable `SIGNED_LOCKED`.
-- **Verification Status**: **HOLDS** (Verified 2026-09-28)
+- **Rule Statement**: Handing and taking over physical possession requires dual execution of Form-IV on ₹10 stamp paper: digital endorsement by the Colliery/Mine Manager followed by physical signing by the District Collector/Revenue Authority. Once dual sign-off is complete, `possession.record` transitions to immutable `SIGNED_LOCKED`. Any post-lock boundary corrections or resurveys must proceed through an atomic amendment chain (`SupersedePossessionRecordUseCase`, DEC-17).
+- **Verification Status**: **HOLDS** (Re-verified 2026-10-09 post-Module 5 overhaul)
 - **Code & Catalog Evidence**:
-  - Database Table: `possession.record` (`status = 'SIGNED_LOCKED'`, `mine_manager_signed_at`, `collector_signed_at`)
-  - Application Use Cases: `DispatchPossessionUseCase.ts`, `RecordCollectorPaperSignUseCase.ts`
-  - Unit Test: `tests/unit/possession/lock-possession.test.ts`
-- **Enforcement Layer**: Possession Record State Machine + Signature Audit
-- **Last Verified**: 2026-09-28
+  - Database Table: `possession.record` (`status = 'SIGNED_LOCKED'`, `collector_signed`, `collector_signed_name`, `collector_signed_date`, `collector_proof_file_id`, `superseded_by`)
+  - Application Use Cases: `DispatchPossessionUseCase.ts`, `RecordWebFieldInspectionUseCase.ts`, `VerifyGeotagUseCase.ts`, `RecordCollectorPaperSignUseCase.ts`, `LockPossessionUseCase.ts`, `SupersedePossessionRecordUseCase.ts`
+  - UI Modals: `FieldInspectionModal.tsx`, `RecordCollectorSignModal.tsx`, `SignLockPossessionModal.tsx`
+  - Unit Tests: `tests/unit/possession/lock-possession.test.ts` (6 tests), `tests/unit/possession/m5-usecases.test.ts` (12 tests)
+- **Enforcement Layer**: Possession Record State Machine + Signature Audit (`Audit.logCustomAction`) + PostgreSQL Immutability Trigger (`on_possession_locked`)
+- **Last Verified**: 2026-10-09
 
 ---
 
 ### BR-17: Satellite Baseline Freeze Anti-Fraud Gate
-- **Category**: Anti-Fraud / Valuation Integrity
-- **Rule Statement**: High-resolution satellite imagery captured at the Section 9/19 statutory notification date establishes the immovable baseline in `master.satellite_freeze`. Any physical structures erected after this freeze date detected via GIS differential analysis are disqualified from compensation.
-- **Verification Status**: **HOLDS** (Verified 2026-09-28)
+- **Category**: Anti-Fraud / Valuation & Possession Integrity
+- **Rule Statement**: High-resolution satellite imagery captured at the Section 9/19 statutory notification date establishes the immovable baseline in `master.satellite_freeze`. Any physical structures erected after this freeze date detected via GIS differential analysis are disqualified from compensation. In Module 5 field inspection, on-ground PAF census structures are cross-referenced against `master.satellite_freeze` via PostGIS-free in-memory ray-casting; unvacated standing structures transition the record to `INCOMPLETE`, blocking Form-IV execution.
+- **Verification Status**: **HOLDS** (Re-verified 2026-10-09 post-Module 5 overhaul)
 - **Code & Catalog Evidence**:
-  - Database Table: `master.satellite_freeze`
-  - Service: `src/modules/land-acquisition/services/SatelliteFreezeDiffService.ts`
-  - Unit Test: `tests/unit/modules/land-acquisition/SatelliteFreezeService.test.ts`
-- **Enforcement Layer**: GIS Differential Service + Valuation Checklist
-- **Last Verified**: 2026-09-28
+  - Database Table: `master.satellite_freeze`, `possession.record` (`structure_check`, `freeze_diff`, `status`)
+  - Repository & Use Cases: `PrismaPossessionRepository.checkFreezeDiff`, `RecordWebFieldInspectionUseCase.ts`, `LockPossessionUseCase.ts`
+  - Unit Tests: `tests/unit/possession/possession-gate.test.ts` (14 tests), `tests/unit/possession/lock-possession.test.ts` (6 tests), `tests/unit/possession/m5-usecases.test.ts` (12 tests)
+- **Enforcement Layer**: In-Memory Polygon Ray-Casting + Possession Record State Machine Guard + Valuation Checklist
+- **Last Verified**: 2026-10-09
 
 ---
 
@@ -350,14 +351,16 @@
   2. An optional `supportingFileId` (verified `file_record` id) may accompany the action; it is linked to the action as its `file_attachment` (no re-upload) via `WorkflowActionHistoryService.recordAction({ fileAttachmentId })`.
   3. All three transition paths — intra-phase (`intra_phase_forward` / `forward_for_signature`), macro forward/return, and payroll transition — persist each action to the polymorphic `workflow_action_history` table with the SPECIFIC transition name as `action`, the actor, the comment, and the attachment id. The timeline read paths (`GET /api/workflow/[moduleCode]/[entityId]/history` and `WorkflowSnapshotQueryService.getSnapshot`, which surfaces `comments` as `justification`) render comment + attachment alongside completed tasks; the engine-level `timeline_event` PHASE_TRANSITION stream is retained in parallel (dual read paths, neither replaces the other).
   4. Deprecated free-form `target_user_id` recipient picking is rejected outside `override` mode (the only sanctioned path for routing outside the computed desk set).
-- **Verification Status**: **HOLDS** (Verified 2026-10-06)
+  5. In Module 5 (Physical Possession), statutory amendments on locked records (`SupersedePossessionRecordUseCase`) and administrative boundary overrides (`VerifyGeotagUseCase`) strictly require non-empty justification comments enforced via Zod (`SupersedePossessionRecordSchema.reason`, `VerifyGeotagSchema.remarks`), audited via `Audit.logCustomAction`.
+- **Verification Status**: **HOLDS** (Re-verified 2026-10-09 post-Module 5 overhaul)
 - **Code & Catalog Evidence**:
   - Route & Schema: `src/app/api/workflow/transition/route.ts` (`WorkflowTransitionSchema.comments`, deprecated `target_user_id` guard, 3× `recordAction` call sites)
+  - Possession Use Cases: `SupersedePossessionRecordUseCase.ts`, `VerifyGeotagUseCase.ts`
   - Persistence Service: `src/core/workflow/services/WorkflowActionHistoryService.ts` (`fileAttachmentId`, widened nullable labels)
   - Read Path: `src/core/workflow/services/WorkflowSnapshotQueryService.ts` (`justification: h.comments` → `WorkflowActionItem`)
-  - Unit Tests: `tests/unit/workflow/transition-modes.test.ts` (16/16 passing tests)
-- **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter
-- **Last Verified**: 2026-10-06
+  - Unit Tests: `tests/unit/workflow/transition-modes.test.ts` (16/16 passing tests), `tests/unit/possession/m5-usecases.test.ts` (12/12 passing tests)
+- **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter + Possession Use Cases
+- **Last Verified**: 2026-10-09
 
 
 

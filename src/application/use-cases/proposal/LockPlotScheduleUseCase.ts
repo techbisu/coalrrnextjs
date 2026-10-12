@@ -1,6 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { IProposalRepository } from '@/domain/entities/proposal/IProposalRepository'
+import { isDraftingState } from '@/core/config/module-codes.config'
 
 export interface LockPlotScheduleRequest {
   proposalId: string
@@ -21,10 +22,7 @@ export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest
       return Result.fail({ code: 'NOT_FOUND', message: 'Proposal not found' })
     }
 
-    const isDrafting =
-      proposal.overall_status === 'Drafting' ||
-      proposal.overall_status === 'DRAFT' ||
-      proposal.overall_status === 'DRAFTING'
+    const isDrafting = isDraftingState(proposal.overall_status) || isDraftingState((proposal as any).current_stage_cd)
 
     if (!isDrafting) {
       return Result.fail({

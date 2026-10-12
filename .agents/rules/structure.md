@@ -17,6 +17,14 @@ shared/         → shared hooks, shared layouts
 Every new file MUST go inside one of the approved folders above. NEVER create a new
 top-level folder without explicit user approval first.
 
+## Utils placement (binding — see AGENTS.md "UTILS REUSE-FIRST")
+- Reusable helpers live ONLY in `lib/utils/<domain>.ts` (technical: formatters, bytes, masks)
+  or `shared/utils/<domain>.ts` (domain display: plot numbers, epochs). NEVER define a
+  reusable helper inside a module, component, types, or fetch file.
+- Before writing any helper: search both utils dirs; reuse via import.
+- New reusable helper (2+ call sites or foreseeable reuse) → add to the correct utils file WITH unit tests.
+- FORBIDDEN: local duplicate copies, aliased re-imports under a colliding global name, god-file helpers.
+
 ## Before creating any file
 1. Identify which existing layer it belongs to (see architecture.md)
 2. If unsure which folder — ASK, do not guess by creating a new one

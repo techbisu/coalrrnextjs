@@ -26,11 +26,7 @@ import { getDisplayPlotNo, getPlotTypeCode, getPlotTypeLabel, extractPlotType } 
 import { useMasterQuery } from "@/core/master-lookup";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-
-function formatNumber(value: string | number | undefined | null, decimals = 2): string {
-  const num = typeof value === "number" ? value : parseFloat(String(value || 0));
-  return isNaN(num) ? "0.00" : num.toFixed(decimals);
-}
+import { formatFixedNumber } from "@/lib/utils/formatters";
 
 export function isValidEpic(val?: string | null): boolean {
   if (!val) return false;
@@ -1908,7 +1904,7 @@ export function Wizard({
                                 </div>
                                 <div className="text-right">
                                   <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                                    {formatNumber(p.area_acres, 4)} ac
+                                    {formatFixedNumber(p.area_acres, 4)} ac
                                   </span>
                                   {isAlreadySelected && (
                                     <span className="text-[10px] text-amber-700 ml-1.5 font-sans italic">

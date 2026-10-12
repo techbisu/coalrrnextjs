@@ -35,6 +35,8 @@ spec:
           value: replace-with-a-secure-32-char-random-salt-2
         - name: NEXT_PUBLIC_APP_URL
           value: http://localhost:3000
+        - name: LIBREOFFICE_PATH
+          value: /usr/bin/soffice
       ports:
         - containerPort: 3000
           hostPort: 3000
@@ -60,6 +62,8 @@ spec:
           value: replace-with-a-secure-32-char-random-salt-1
         - name: AADHAAR_HASH_PEPPER
           value: replace-with-a-secure-32-char-random-salt-2
+        - name: LIBREOFFICE_PATH
+          value: /usr/bin/soffice
       volumeMounts:
         - mountPath: /app/uploads
           name: uploads
@@ -67,7 +71,7 @@ spec:
     # 4. ngrok Secure Tunnel Container (Online Public Access)
     - name: coalrr-ngrok
       image: docker.io/ngrok/ngrok:latest
-      command: ["http", "--host-header=rewrite", "3000"]
+      command: ["http", "--host-header=localhost:3000", "3000"]
       env:
         - name: NGROK_AUTHTOKEN
           value: replace-with-your-ngrok-authtoken

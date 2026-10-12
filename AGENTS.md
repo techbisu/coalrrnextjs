@@ -10,6 +10,7 @@ Stack: Next.js + Prisma + Postgres. Architecture: Clean Architecture/DDD in src/
 
 ## MANDATORY before any code change
 *   Run reuse-check skill — never create new code without checking existing first
+*   **UTILS REUSE-FIRST (binding):** NEVER write a local helper that duplicates an existing shared util. Before writing ANY function, search `src/lib/utils/` (formatters, cn) and `src/shared/utils/` (plot, epoch, shared UI helpers) — if a util exists, import it. If a genuinely NEW reusable helper is needed (used in 2+ places or likely to be), ADD it to the correct utils file (`src/lib/utils/<domain>.ts` for technical formatters, `src/shared/utils/<domain>.ts` for domain display helpers) with unit tests — do NOT leave it module-local. Local copies, aliased re-imports under a colliding name (`import { X as Y }`), and god-file helpers (utils living inside types/fetch files) are FORBIDDEN.
 *   Run impact-check skill on any file with dependents
 *   Follow .agents/rules/architecture.md exactly
 
