@@ -23,29 +23,11 @@ import {
   Info,
   Lock
 } from 'lucide-react'
+import { formatINR, formatINRCompact } from '@/lib/utils/formatters'
 
 export interface ProposalCostSheetSectionProps {
   proposalId: string
   readOnly?: boolean
-}
-
-const formatRupee = (val: number) => {
-  if (isNaN(val) || val === null || val === undefined) return '₹ 0.00'
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2
-  }).format(val)
-}
-
-const formatLakhsCrores = (val: number) => {
-  if (isNaN(val) || val <= 0) return '0.00'
-  if (val >= 10000000) {
-    return `${(val / 10000000).toFixed(2)} Cr`
-  } else if (val >= 100000) {
-    return `${(val / 100000).toFixed(2)} Lakhs`
-  }
-  return val.toLocaleString('en-IN')
 }
 
 export function ProposalCostSheetSection({ proposalId, readOnly = false }: ProposalCostSheetSectionProps) {
@@ -310,7 +292,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_with_emp)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatINRCompact(form.rate_tenancy_land_with_emp)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
@@ -329,7 +311,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_tenancy_land_no_emp)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatINRCompact(form.rate_tenancy_land_no_emp)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
@@ -348,7 +330,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_govt_land)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatINRCompact(form.rate_govt_land)} / Ac</span>
               </div>
 
               <div className="space-y-1.5">
@@ -367,7 +349,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     className="h-8 pl-7 text-xs font-mono"
                   />
                 </div>
-                <span className="text-xs text-muted-foreground font-mono">{formatLakhsCrores(form.rate_forest_land)} / Ac</span>
+                <span className="text-xs text-muted-foreground font-mono">{formatINRCompact(form.rate_forest_land)} / Ac</span>
               </div>
             </div>
           </CardContent>
@@ -458,7 +440,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-success dark:text-success">
-                    {formatRupee(form.total_land_cost_est)}
+                    {formatINR(form.total_land_cost_est)}
                   </td>
                 </tr>
 
@@ -487,7 +469,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-success-soft-foreground dark:text-success-soft-foreground">
-                    {formatRupee(form.registration_cost_est)}
+                    {formatINR(form.registration_cost_est)}
                   </td>
                 </tr>
 
@@ -516,7 +498,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-warning dark:text-warning">
-                    {formatRupee(form.mutation_cost_est)}
+                    {formatINR(form.mutation_cost_est)}
                   </td>
                 </tr>
 
@@ -545,7 +527,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
-                    {formatRupee(form.total_rehab_cost_est)}
+                    {formatINR(form.total_rehab_cost_est)}
                   </td>
                 </tr>
 
@@ -574,7 +556,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-info-soft-foreground dark:text-info-soft-foreground">
-                    {formatRupee(form.total_employment_cost_est)}
+                    {formatINR(form.total_employment_cost_est)}
                   </td>
                 </tr>
 
@@ -603,7 +585,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     />
                   </td>
                   <td className="py-3 px-4 text-right font-mono font-semibold text-destructive dark:text-destructive">
-                    {formatRupee(form.other_costs_est)}
+                    {formatINR(form.other_costs_est)}
                   </td>
                 </tr>
               </tbody>
@@ -631,10 +613,10 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
 
           <div className="text-right">
             <p className="text-2xl sm:text-3xl font-extrabold font-mono text-success-soft-foreground drop-shadow-sm">
-              {formatRupee(grandTotal)}
+              {formatINR(grandTotal)}
             </p>
             <p className="text-xs text-success-soft-foreground200/80 font-semibold font-mono mt-0.5">
-              ({formatLakhsCrores(grandTotal)})
+              ({formatINRCompact(grandTotal)})
             </p>
           </div>
         </div>

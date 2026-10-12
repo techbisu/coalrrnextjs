@@ -4,6 +4,7 @@
 import { ok, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
+import { claimRepository } from '@/infrastructure/di/Container'
 
 export async function GET() {
   try {
@@ -26,10 +27,9 @@ export async function GET() {
 
     // TS fallback: same shape as the SQL function, keyed by the caller's own citizen_id.
     const [claims, shareEntries] = await Promise.all([
-      db.form_i_claim.findMany({
-        where: { citizen_id_hash: citizen.pan_hash },
-        include: { form_i_claim_plot: true },
-        orderBy: { entry_ts: 'desc' },
+      claimRepository.findByCitizen({
+        pan_hash: citizen.pan_hash,
+        citizen_id: citizen.id,
       }),
       citizen.owner_id
         ? db.$queryRaw<{ share_reg_id: string; schedule_id: string; plot_id: string; share_status: string; acq_mode_id: string }[]>`

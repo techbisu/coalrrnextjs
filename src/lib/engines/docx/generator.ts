@@ -4,57 +4,15 @@ import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import ImageModule from "docxtemplater-image-module-free";
 
-function findFileById(dir: string, fileId: string): string | null {
-  if (!fs.existsSync(dir)) return null;
-  const items = fs.readdirSync(dir);
-  for (const item of items) {
-    const fullPath = path.join(dir, item);
-    try {
-      const stat = fs.statSync(fullPath);
-      if (stat.isDirectory()) {
-        const res = findFileById(fullPath, fileId);
-        if (res) return res;
-      } else if (item.includes(fileId)) {
-        return fullPath;
-      }
-    } catch (_) {}
-  }
-  return null;
-}
-
 function resolveImageBuffer(tagValue: any): Buffer | null {
   if (!tagValue) return null;
   if (Buffer.isBuffer(tagValue)) return tagValue;
 
   if (typeof tagValue === "string") {
-    if (fs.existsSync(tagValue)) {
-      return fs.readFileSync(tagValue);
-    }
-
-    const uploadsDir = path.join(process.cwd(), "uploads");
-
-    // 1. Try file ID match in uploads dir
-    const fileIdMatch =
-      tagValue.match(
-        /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i,
-      ) || tagValue.match(/[a-f0-9]{32}/i);
-    if (fileIdMatch) {
-      const fileId = fileIdMatch[0];
-      const foundPath = findFileById(uploadsDir, fileId);
-      if (foundPath && fs.existsSync(foundPath)) {
-        return fs.readFileSync(foundPath);
-      }
-    }
-
-    // 2. Try cleaned filename or path segment
-    const cleanTag = tagValue
-      .replace(/^\/api\/files\/(download\/)?/, "")
-      .replace(/\/download$/, "");
-    const baseTag = path.basename(cleanTag);
-    if (baseTag && baseTag.length > 3) {
-      const foundPath = findFileById(uploadsDir, baseTag);
-      if (foundPath && fs.existsSync(foundPath)) {
-        return fs.readFileSync(foundPath);
+    if (tagValue.startsWith("data:image/")) {
+      const base64Data = tagValue.split(",")[1];
+      if (base64Data) {
+        return Buffer.from(base64Data, "base64");
       }
     }
   }
@@ -74,7 +32,7 @@ export class DocxGeneratorEngine {
     // 1. Try internal core engine templates directory first
     const baseName = path.basename(storagePath);
     let templatePath = path.join(
-      process.cwd(),
+      /* turbopackIgnore: true */ process.cwd(),
       "src",
       "lib",
       "engines",
@@ -86,7 +44,7 @@ export class DocxGeneratorEngine {
     // 2. Fallback to uploads/templates for uploaded custom templates
     if (!fs.existsSync(templatePath)) {
       templatePath = path.join(
-        process.cwd(),
+        /* turbopackIgnore: true */ process.cwd(),
         "uploads",
         "templates",
         baseName,
@@ -94,7 +52,7 @@ export class DocxGeneratorEngine {
     }
     // 3. Fallback to raw uploads directory
     if (!fs.existsSync(templatePath)) {
-      templatePath = path.join(process.cwd(), "uploads", baseName);
+      templatePath = path.join(/* turbopackIgnore: true */ process.cwd(), "uploads", baseName);
     }
 
     if (!fs.existsSync(templatePath)) {

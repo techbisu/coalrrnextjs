@@ -1,15 +1,15 @@
 // POST /api/claims/[id]/certify-plot — Update Title Certification status & Legal Searching Certificate for plot(s)
 import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import type { NextRequest } from 'next/server'
-import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { certifyClaimPlotUseCase } from '@/infrastructure/di/modules/land.di'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const auth = await authorizeApi('claim.certify');
-    if (!auth.success) return auth.response;
+    const auth = await authorizeApi('claim.certify')
+    if (!auth.success) return auth.response
 
     const { id } = await ctx.params
     const body = await readJson<any>(req)
@@ -30,22 +30,22 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       return badRequest('title_approval_status (APPROVED | MODIFY_REQUIRED | REJECTED) is required')
     }
 
-    // Update form_i_claim_plot entries
-    await db.form_i_claim_plot.updateMany({
-      where: {
-        form_i_claim_id: id,
-        id: { in: targetPlotIds },
-      },
-      data: {
-        title_approval_status,
-        ...(legal_searching_doc_id ? { legal_searching_doc_id } : {}),
-        ...(scrutiny_remarks !== undefined ? { scrutiny_remarks } : {}),
-        updt_ts: new Date(),
-      },
+    const result = await certifyClaimPlotUseCase.execute({
+      claimId: id,
+      plotIds: targetPlotIds,
+      titleApprovalStatus: title_approval_status,
+      scrutinyRemarks: scrutiny_remarks,
+      legalSearchingDocId: legal_searching_doc_id,
+      actor: (auth.user as any)?.id || 'system',
     })
 
-    return ok({ success: true, count: targetPlotIds.length })
+    if (result.isFailure) {
+      return badRequest(result.error)
+    }
+
+    return ok({ success: true, count: result.value.count, landOwnerSynced: result.value.landOwnerSynced })
   } catch (e) {
     return serverError('Failed to update plot certification', e instanceof Error ? e.message : String(e))
   }
 }
+

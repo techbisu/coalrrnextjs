@@ -68,8 +68,22 @@ export function ProposalKpiStrip({ schedule }: ProposalKpiStripProps) {
     ].some((v) => v !== null && v !== undefined && Number(v) > 0)
   }, [costSheet])
 
+  const { data: limitsData } = useQuery({
+    queryKey: ['proposals', schedule.id, 'limits'],
+    queryFn: async () => {
+      const res = await fetch(`/api/proposals/${schedule.id}/limits`)
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.details
+    },
+    enabled: Boolean(schedule.id),
+    staleTime: 60_000,
+  })
+
   const activePlots = schedule.items.filter((it) => it.is_active)
   const quota = Number(schedule.projectEmploymentQuota) || 0
+  const proposedJobs = limitsData?.employment?.this_proposal_est_jobs ?? schedule.employment_proposed_count ?? 0
+  const effectiveQuota = limitsData?.employment?.project_quota ?? quota
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -114,12 +128,16 @@ export function ProposalKpiStrip({ schedule }: ProposalKpiStripProps) {
         accent="slate"
       />
       <StatTile
-        label={t('kpi.employment_quota')}
-        value={formatNumber(quota, 0)}
-        sublabel={t('kpi.quota_sub')}
+        label={t('kpi.proposed_employment', 'Proposed Employment')}
+        value={formatNumber(proposedJobs, 0)}
+        sublabel={
+          effectiveQuota > 0
+            ? `of ${formatNumber(effectiveQuota, 0)} project quota`
+            : t('kpi.quota_sub', 'statutory jobs')
+        }
         icon={Users}
         dense
-        accent="slate"
+        accent={limitsData?.employment?.is_breached ? 'rose' : 'slate'}
       />
     </div>
   )

@@ -30,6 +30,7 @@ import { routes } from '@/lib/url/UrlService'
 import { timeAgo } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { usePermission } from '@/core/authorization/hooks/usePermission'
+import { useRole } from '@/core/authorization/hooks/useRole'
 import { useUiState } from '@/providers/UiStateProvider'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type {
@@ -38,7 +39,6 @@ import type {
 } from '@/domain/repositories/IWorkflowTaskRepository'
 import {
   ReviewDecisionDialog,
-  SignatureConfirmationDialog,
   ChecklistActionDrawer,
 } from '@/shared/components/coalrr'
 
@@ -64,6 +64,7 @@ export function WorkflowInboxView() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const { hasPermission } = usePermission()
+  const { hasAnyRole } = useRole()
   const { selectPayroll, selectSchedule, setView } = useUiState()
 
   // Filter state
@@ -83,9 +84,6 @@ export function WorkflowInboxView() {
   // Modals state
   const [selectedReviewTask, setSelectedReviewTask] = React.useState<WorkflowTaskItemDto | null>(null)
   const [isReviewOpen, setIsReviewOpen] = React.useState(false)
-
-  const [selectedSignatureTask, setSelectedSignatureTask] = React.useState<WorkflowTaskItemDto | null>(null)
-  const [isSignatureOpen, setIsSignatureOpen] = React.useState(false)
 
   const [selectedChecklistTask, setSelectedChecklistTask] = React.useState<WorkflowTaskItemDto | null>(null)
   const [isChecklistOpen, setIsChecklistOpen] = React.useState(false)
@@ -179,46 +177,52 @@ export function WorkflowInboxView() {
   const totalItems = data?.total ?? 0
   const totalPages = data?.totalPages ?? 1
 
-  const canViewAllScope = hasPermission('workflow.manage') || hasPermission('workflow.view_all') || user?.roles?.some(r => /admin|nodal|gm/i.test(r))
+  const canViewAllScope =
+    hasPermission('workflow.manage') ||
+    hasPermission('workflow.view_all') ||
+    hasAnyRole(['admin', 'Super Admin', 'Nodal Officer', 'General Manager'])
 
-  // Action handlers
-  const handleOpenTaskAction = (task: WorkflowTaskItemDto) => {
-    switch (task.task_type) {
-      case 'SIGNATURE':
-        setSelectedSignatureTask(task)
-        setIsSignatureOpen(true)
-        break
-      case 'CHECKLIST':
-        setSelectedChecklistTask(task)
-        setIsChecklistOpen(true)
-        break
-      case 'REVIEW':
-      case 'APPROVAL':
-        setSelectedReviewTask(task)
-        setIsReviewOpen(true)
-        break
-      case 'DATA_ENTRY':
-        handleDataEntryNavigation(task)
-        break
-      default:
-        setSelectedReviewTask(task)
-        setIsReviewOpen(true)
-        break
-    }
-  }
-
-  const handleDataEntryNavigation = (task: WorkflowTaskItemDto) => {
+  // Unified Task Navigation — opens the specific entity page to complete the task in context
+  const handleTaskNavigation = (task: WorkflowTaskItemDto) => {
     const proposalId = task.proposal?.proposal_id
     const entityType = task.process_instance?.entity_type
     const entityId = task.process_instance?.entity_id
 
-    if (entityType === 'compensation_payroll' && entityId) {
+    // 1. Compensation & R&R Payrolls
+    if ((entityType === 'compensation_payroll' || entityType === 'rnr_payroll') && entityId) {
       selectPayroll(entityId)
       setView('payroll-builder')
       router.push(routes.payroll.details(entityId))
       return
     }
 
+    // 2. Claims (Form-I / Form-A)
+    if (entityType === 'form_i_claim' && entityId) {
+      router.push(routes.claim.details(entityId))
+      return
+    }
+
+    // 3. Possession
+    if (entityType === 'possession_record' || entityType === 'possession') {
+      if (proposalId) {
+        router.push(routes.possession.details(proposalId))
+        return
+      }
+      if (entityId) {
+        router.push(routes.possession.details(entityId))
+        return
+      }
+      router.push(routes.possession.list())
+      return
+    }
+
+    // 4. Employment & Nominations
+    if ((entityType === 'employment_application' || entityType === 'nominee_pool') && entityId) {
+      router.push(routes.employment.details(entityId))
+      return
+    }
+
+    // 5. Land Schedule
     if (entityType === 'acq_land_schedule' && entityId) {
       selectSchedule(entityId)
       if (proposalId) {
@@ -229,6 +233,7 @@ export function WorkflowInboxView() {
       return
     }
 
+    // 6. Proposal
     if (proposalId) {
       router.push(routes.proposal.details(proposalId))
       return
@@ -240,6 +245,10 @@ export function WorkflowInboxView() {
     }
 
     router.push(routes.proposal.list())
+  }
+
+  const handleOpenTaskAction = (task: WorkflowTaskItemDto) => {
+    handleTaskNavigation(task)
   }
 
   // SLA Urgency calculation
@@ -574,12 +583,13 @@ export function WorkflowInboxView() {
               return (
                 <div
                   key={task.workflow_task_id}
-                  className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
+                  onClick={() => handleTaskNavigation(task)}
+                  className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between cursor-pointer group"
                 >
                   {/* Left Column: Task & Context */}
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
                         {getTaskTypeIcon(task.task_type)}
                         {task.task_label || t('unnamed_task', 'Workflow Task')}
                       </span>
@@ -633,33 +643,42 @@ export function WorkflowInboxView() {
                         {task.task_type === 'SIGNATURE' && (
                           <Button
                             size="sm"
-                            onClick={() => handleOpenTaskAction(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
                           >
-                            <PenTool className="h-3.5 w-3.5" />
-                            {t('action_sign', 'Sign & Seal')}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {t('action_open_sign', 'Open & Sign')}
                           </Button>
                         )}
 
                         {task.task_type === 'CHECKLIST' && (
                           <Button
                             size="sm"
-                            onClick={() => handleOpenTaskAction(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 gap-1.5 text-xs bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
                           >
-                            <ListChecks className="h-3.5 w-3.5" />
-                            {t('action_verify_checklist', 'Verify Checklist')}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {t('action_verify_checklist', 'Verify on Page')}
                           </Button>
                         )}
 
                         {(task.task_type === 'REVIEW' || task.task_type === 'APPROVAL') && (
                           <Button
                             size="sm"
-                            onClick={() => handleOpenTaskAction(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
                           >
-                            <FileCheck className="h-3.5 w-3.5" />
-                            {t('action_review_decide', 'Review & Decide')}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {t('action_review_decide', 'Open & Review')}
                           </Button>
                         )}
 
@@ -667,7 +686,10 @@ export function WorkflowInboxView() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => handleOpenTaskAction(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 gap-1.5 text-xs hover:bg-muted"
                           >
                             <ExternalLink className="h-3.5 w-3.5 text-cyan-600" />
@@ -678,11 +700,14 @@ export function WorkflowInboxView() {
                         {!['SIGNATURE', 'CHECKLIST', 'REVIEW', 'APPROVAL', 'DATA_ENTRY'].includes(task.task_type) && (
                           <Button
                             size="sm"
-                            onClick={() => handleOpenTaskAction(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 gap-1.5 text-xs"
                           >
-                            <FileCheck className="h-3.5 w-3.5" />
-                            {t('action_complete', 'Complete')}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {t('action_complete', 'Open Task')}
                           </Button>
                         )}
                       </>
@@ -696,7 +721,10 @@ export function WorkflowInboxView() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDataEntryNavigation(task)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleTaskNavigation(task)
+                            }}
                             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                             title={t('view_proposal', 'View Record')}
                           >
@@ -770,15 +798,6 @@ export function WorkflowInboxView() {
         open={isReviewOpen}
         onOpenChange={setIsReviewOpen}
         task={selectedReviewTask}
-        onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
-        }}
-      />
-
-      <SignatureConfirmationDialog
-        open={isSignatureOpen}
-        onOpenChange={setIsSignatureOpen}
-        task={selectedSignatureTask}
         onSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
         }}

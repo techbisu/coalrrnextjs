@@ -20,7 +20,7 @@ import { Info, AlertTriangle, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 
-export function Step5Review({ pafId }: { pafId: string }) {
+export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?: string }) {
   const t = useTranslations('paf_census')
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -61,11 +61,11 @@ export function Step5Review({ pafId }: { pafId: string }) {
       const result = await res.json()
       
       if (!res.ok) {
-        toast.error(result.error || 'Failed to submit census')
+        toast.error(result.error || t('errors.submit_failed', { defaultMessage: 'Failed to submit census' }))
         return
       }
       
-      toast.success('Census submitted successfully')
+      toast.success(t('messages.submit_success', { defaultMessage: 'Census submitted successfully' }))
       router.push('/paf-census')
     } catch (error) {
       toast.error(t('errors.submit_failed', { defaultMessage: 'Failed to submit census' }))
@@ -96,6 +96,7 @@ export function Step5Review({ pafId }: { pafId: string }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Family Identification & PAN */}
         <div className="p-4 border rounded-lg bg-card">
           <h3 className="font-semibold mb-4 border-b pb-2">{t('step5.review.family_id', { defaultMessage: 'Family Identification' })}</h3>
           <dl className="space-y-2 text-sm">
@@ -108,26 +109,72 @@ export function Step5Review({ pafId }: { pafId: string }) {
               <dd className="font-medium">{summaryData.pan_last4 ? `••••••••${summaryData.pan_last4}` : 'N/A'}</dd>
             </div>
             <div className="flex justify-between">
+              <dt className="text-muted-foreground">{t('fields.pan_card_document', { defaultMessage: 'PAN Card Attached' })}</dt>
+              <dd className="font-medium">
+                {summaryData.socioeconomic?.pan_card_file_id || summaryData.verification_file_id ? (
+                  <span className="text-success font-semibold">✓ Attached</span>
+                ) : (
+                  <span className="text-muted-foreground">Not Attached</span>
+                )}
+              </dd>
+            </div>
+            <div className="flex justify-between">
               <dt className="text-muted-foreground">{t('step5.review.category', { defaultMessage: 'Category' })}</dt>
               <dd className="font-medium">{t(`categories.${summaryData.category}`, { defaultMessage: summaryData.category })}</dd>
+            </div>
+            {summaryData.cut_off_date && (
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">{t('fields.cut_off_date', { defaultMessage: 'Statutory Cut-off Date' })}</dt>
+                <dd className="font-medium text-primary">{new Date(summaryData.cut_off_date).toLocaleDateString()}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+
+        {/* Socio-Economic Data (The 4 Fields) */}
+        <div className="p-4 border rounded-lg bg-card">
+          <h3 className="font-semibold mb-4 border-b pb-2">{t('step4.title', { defaultMessage: 'Socio-Economic Data' })}</h3>
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">{t('fields.income_source', { defaultMessage: 'Income Source' })}</dt>
+              <dd className="font-medium">{summaryData.income_source || summaryData.socioeconomic?.income_source || 'N/A'}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">{t('fields.monthly_income_band', { defaultMessage: 'Income Band' })}</dt>
+              <dd className="font-medium">{summaryData.socioeconomic?.monthly_income_band || summaryData.monthly_income_band || 'N/A'}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">{t('fields.house_type', { defaultMessage: 'House Type' })}</dt>
+              <dd className="font-medium">{summaryData.socioeconomic?.house_type || summaryData.house_type || 'N/A'}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">{t('fields.land_elsewhere', { defaultMessage: 'Land Elsewhere' })}</dt>
+              <dd className="font-medium">
+                {summaryData.socioeconomic?.land_elsewhere || summaryData.land_elsewhere ? (
+                  <span>Yes {summaryData.socioeconomic?.land_elsewhere_details ? `(${summaryData.socioeconomic.land_elsewhere_details})` : ''}</span>
+                ) : (
+                  'No'
+                )}
+              </dd>
             </div>
           </dl>
         </div>
 
-        <div className="p-4 border rounded-lg bg-card">
-          <h3 className="font-semibold mb-4 border-b pb-2">{t('step5.review.census_det', { defaultMessage: 'Census Details' })}</h3>
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between">
+        {/* Census & Asset Counts */}
+        <div className="p-4 border rounded-lg bg-card md:col-span-2">
+          <h3 className="font-semibold mb-4 border-b pb-2">{t('step5.review.census_det', { defaultMessage: 'Census Inventory Details' })}</h3>
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+            <div className="flex justify-between sm:flex-col sm:gap-1">
               <dt className="text-muted-foreground">{t('step5.review.total_members', { defaultMessage: 'Total Members' })}</dt>
-              <dd className="font-medium">{summaryData.members?.length || 0}</dd>
+              <dd className="font-medium text-base">{summaryData.members?.length || 0}</dd>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">{t('step5.review.total_assets', { defaultMessage: 'Total Assets' })}</dt>
-              <dd className="font-medium">{summaryData.assets?.length || 0}</dd>
+            <div className="flex justify-between sm:flex-col sm:gap-1">
+              <dt className="text-muted-foreground">{t('step5.review.total_assets', { defaultMessage: 'Total Assets (Plots Assigned)' })}</dt>
+              <dd className="font-medium text-base">{summaryData.assets?.length || 0}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between sm:flex-col sm:gap-1">
               <dt className="text-muted-foreground">{t('step5.review.status', { defaultMessage: 'Status' })}</dt>
-              <dd className="font-medium">{summaryData.census_state}</dd>
+              <dd className="font-medium text-base">{summaryData.census_state}</dd>
             </div>
           </dl>
         </div>

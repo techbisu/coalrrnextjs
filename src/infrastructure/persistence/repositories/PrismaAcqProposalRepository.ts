@@ -2,7 +2,7 @@ import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandType
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, isDraftingState } from '@/core/config/module-codes.config';
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
@@ -1275,12 +1275,13 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     });
   }
 
-  async getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null> {
+  async getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; current_stage_cd?: string; plots_locked: boolean; plot_count: number } | null> {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
       select: {
         proposal_id: true,
         overall_status: true,
+        current_stage_cd: true,
         _count: { select: { plot_schedule: true } },
       },
     });
@@ -1299,6 +1300,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     return {
       proposal_id: proposal.proposal_id,
       overall_status: proposal.overall_status,
+      current_stage_cd: proposal.current_stage_cd,
       plots_locked: flag?.flag_value === true,
       plot_count: proposal._count.plot_schedule,
     };
@@ -1338,7 +1340,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   async checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }> {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true },
+      select: { overall_status: true, current_stage_cd: true },
     });
     if (!proposal) {
       return { allowed: false, reason: 'NOT_FOUND' };
@@ -1355,7 +1357,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     }).catch(() => null);
 
     const isPlotsLocked = flag?.flag_value === true;
-    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
 
     if (isPlotsLocked) {
       return { allowed: false, reason: 'LOCKED' };

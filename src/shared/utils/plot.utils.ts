@@ -25,14 +25,25 @@ export function generatePlotNo({
 /**
  * Extracts and displays plot numbers with LR / RS / CS type tags.
  * Strips state_lgd (slgd), mouza_lgd (mlgd), and leading zeros while keeping LR/RS/CS tags.
+ * Handles both string/primitive inputs and plot objects.
  */
 export function getDisplayPlotNo(
-  plotNo: string | undefined | null,
+  plotNo: any,
   stateLgd?: string | number | bigint | null,
   mouzaLgd?: string | number | bigint | null,
   plotTy?: string | null
 ): string {
   if (!plotNo) return '—';
+
+  // Handle object passed as first argument
+  if (typeof plotNo === 'object' && plotNo !== null) {
+    const rawNo = plotNo.plot_no || plotNo.plot_number || plotNo.display_plot_no || '';
+    const sLgd = stateLgd ?? plotNo.state_lgd ?? plotNo.district_lgd;
+    const mLgd = mouzaLgd ?? plotNo.mouza_lgd;
+    const pTy = plotTy ?? plotNo.plot_ty ?? plotNo.land_type;
+    return getDisplayPlotNo(rawNo, sLgd, mLgd, pTy);
+  }
+
   let str = String(plotNo).trim();
 
   // Strip LGD prefixes if provided
@@ -102,6 +113,59 @@ export function getDisplayPlotNo(
   }
 
   return str || String(plotNo);
+}
+
+/**
+ * Returns canonical single-digit database code for plot/khatian type:
+ * '1' = LR, '2' = RS, '3' = CS
+ */
+export function getPlotTypeCode(typeVal: string | number | null | undefined): string {
+  if (!typeVal) return '1'; // Default to LR (West Bengal Hal)
+  const val = String(typeVal).trim().toUpperCase();
+  if (val === '1' || val === 'LR') return '1';
+  if (val === '2' || val === 'RS') return '2';
+  if (val === '3' || val === 'CS') return '3';
+  return val.slice(0, 4);
+}
+
+/**
+ * Returns human-readable label for plot/khatian type:
+ * '1' -> 'LR', '2' -> 'RS', '3' -> 'CS'
+ */
+export function getPlotTypeLabel(typeVal: string | number | null | undefined): string {
+  if (!typeVal) return 'LR';
+  const val = String(typeVal).trim().toUpperCase();
+  if (val === '1' || val === 'LR') return 'LR';
+  if (val === '2' || val === 'RS') return 'RS';
+  if (val === '3' || val === 'CS') return 'CS';
+  return val;
+}
+
+/**
+ * Automatically extracts the plot/khatian type code and display label from any plot item or string.
+ */
+export function extractPlotType(plotItem: any): { code: string; label: string } {
+  if (!plotItem) return { code: '1', label: 'LR' };
+  
+  if (typeof plotItem === 'object') {
+    const directTy = plotItem.plot_ty || plotItem.khatian_type || plotItem.land_type;
+    if (directTy) {
+      const code = getPlotTypeCode(directTy);
+      return { code, label: getPlotTypeLabel(code) };
+    }
+    const rawNo = plotItem.plot_no || plotItem.plot_number || '';
+    const display = getDisplayPlotNo(rawNo, plotItem.state_lgd, plotItem.mouza_lgd);
+    if (display.startsWith('LR')) return { code: '1', label: 'LR' };
+    if (display.startsWith('RS')) return { code: '2', label: 'RS' };
+    if (display.startsWith('CS')) return { code: '3', label: 'CS' };
+  } else if (typeof plotItem === 'string') {
+    const display = getDisplayPlotNo(plotItem);
+    if (display.startsWith('LR')) return { code: '1', label: 'LR' };
+    if (display.startsWith('RS')) return { code: '2', label: 'RS' };
+    if (display.startsWith('CS')) return { code: '3', label: 'CS' };
+  }
+
+  return { code: '1', label: 'LR' };
 }
 
 /**

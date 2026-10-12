@@ -296,3 +296,39 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
     `Accepted: numeric acq_mode_id (1–6) or mode alias (${Object.keys(WORKFLOW_MACHINE_BY_ALIAS).join(', ')}).`
   )
 }
+
+/**
+ * Canonical drafting/preparation phases across all acquisition modes and workflows.
+ * In any of these phases, plot additions, modifications, and deletions are permitted
+ * unless the schedule has been explicitly locked (plots_locked = true).
+ */
+export const DRAFTING_PHASES = new Set<string>([
+  'Drafting',
+  'DRAFT',
+  'DRAFTING',
+  'Preparation',
+  'PREPARATION',
+  'RFCTLARR_PREPARATION',
+  'CBA_PREPARATION',
+  'DP_PREPARATION',
+  'INITIATION',
+  'DOCKET_PREP',
+  'DocketPrep',
+  'LimitBreached',
+])
+
+/**
+ * Returns true if the given workflow state, phase, or overall status corresponds
+ * to an editable drafting or preparation phase.
+ */
+export function isDraftingState(stateOrPhase?: string | null): boolean {
+  if (!stateOrPhase) return false
+  const trimmed = stateOrPhase.trim()
+  if (DRAFTING_PHASES.has(trimmed)) return true
+  const upper = trimmed.toUpperCase()
+  for (const phase of DRAFTING_PHASES) {
+    if (phase.toUpperCase() === upper) return true
+  }
+  return false
+}
+

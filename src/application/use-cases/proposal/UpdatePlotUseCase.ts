@@ -2,7 +2,7 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository, PlotScheduleDTO, PlotScheduleLandTypeDTO } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES } from '@/core/config/module-codes.config';
+import { MODULE_CODES, isDraftingState } from '@/core/config/module-codes.config';
 
 export interface UpdatePlotRequest {
   proposalId: string;
@@ -27,7 +27,7 @@ export class UpdatePlotUseCase implements IUseCase<UpdatePlotRequest, UpdatePlot
         return Fail('Proposal not found');
       }
 
-      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !proposal.plots_locked;
+      const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !proposal.plots_locked;
       if (!isDrafting) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }

@@ -81,4 +81,19 @@ describe('LockPlotScheduleUseCase', () => {
     expect(result.value).toEqual({ plots_locked: true })
     expect(mockRepo.lockPlotSchedule).toHaveBeenCalledWith('prop-1')
   })
+
+  it('allows locking during Preparation or mode-specific preparation phases', async () => {
+    vi.mocked(mockRepo.getProposalLockInfo!).mockResolvedValue({
+      proposal_id: 'prop-2',
+      overall_status: 'DP_PREPARATION',
+      plots_locked: false,
+      plot_count: 4,
+    })
+    vi.mocked(mockRepo.lockPlotSchedule!).mockResolvedValue(undefined)
+
+    const result = await useCase.execute({ proposalId: 'prop-2' })
+    expect(result.isSuccess).toBe(true)
+    expect(result.value).toEqual({ plots_locked: true })
+    expect(mockRepo.lockPlotSchedule).toHaveBeenCalledWith('prop-2')
+  })
 })

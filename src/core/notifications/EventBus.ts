@@ -35,7 +35,7 @@ export class EventBus {
     tx?: Prisma.TransactionClient
   ): Promise<void> {
     // 1. Write atomically — even if step 2 crashes, the row survives in outbox_events
-    const client = tx ?? db
+    const client: any = tx ?? db
     await (client as any).outbox_events.create({
       data: {
         event_name: payload.event_name,

@@ -6,7 +6,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
-import { getCleanOnlyPlotNo } from "./ClaimTypes";
+import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { cn } from "@/lib/utils";
 import {
   FileText,
@@ -273,7 +273,7 @@ export function ClaimReviewCertifyView({
                       {p.mouza_name || p.mouza || claim.mouza || "N/A"}
                     </td>
                     <td className="p-2 font-bold font-mono text-slate-900 dark:text-slate-100">
-                      {getCleanOnlyPlotNo(
+                      {getDisplayPlotNo(
                         p.plot_no || p.plot_number || claim.plot_number,
                         p.state_lgd || claim.state_lgd,
                         p.mouza_lgd || claim.mouza_lgd

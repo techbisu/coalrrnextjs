@@ -14,28 +14,28 @@ import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent } from '@/shared/components/ui/card'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { useRole, usePermission } from '@/core/authorization/hooks'
+import { Can } from '@/core/authorization/components/Can'
+import { RoleGuard } from '@/core/authorization/components/RoleGuard'
 import { toast } from 'sonner'
 import {
   MapPin,
   ShieldCheck,
-  Award,
-  Layers,
   Send,
   Lock,
   Camera,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
-  FileText,
-  Smartphone,
-  Check,
-  Download,
+  FileCheck,
   Building,
+  Loader2,
+  FileText,
 } from 'lucide-react'
 
 import { PossessionOverviewTab } from '@/modules/possession/components/tabs/PossessionOverviewTab'
 import { DispatchWizardModal } from '@/modules/possession/components/DispatchWizardModal'
-import { MobileFieldCaptureModal } from '@/modules/possession/components/MobileFieldCaptureModal'
+import { FieldInspectionModal } from '@/modules/possession/components/FieldInspectionModal'
+import { RecordCollectorSignModal } from '@/modules/possession/components/RecordCollectorSignModal'
 import { SignLockPossessionModal } from '@/modules/possession/components/SignLockPossessionModal'
 import {
   UnlockGateStatus,
@@ -77,8 +77,8 @@ const TRANSITIONS_BY_STATE: Record<string, AvailableTransition[]> = {
   ],
   DISPATCHED: [
     {
-      name: 'sync_offline_capture',
-      label: 'Sync Offline Mobile Capture',
+      name: 'web_field_capture',
+      label: 'Record Web Field Inspection',
       role: 'surveyor',
     },
   ],
@@ -88,8 +88,18 @@ const TRANSITIONS_BY_STATE: Record<string, AvailableTransition[]> = {
       label: 'Verify Boundary Geofence',
       role: 'surveyor',
     },
+    {
+      name: 'collector_sign',
+      label: 'Record Collector Sign-off',
+      role: 'area_office',
+    },
   ],
   GEOTAG_VERIFIED: [
+    {
+      name: 'collector_sign',
+      label: 'Record Collector Sign-off',
+      role: 'area_office',
+    },
     {
       name: 'lock_possession',
       label: 'Sign & Lock (Execute Form-IV)',
@@ -104,8 +114,8 @@ const TRANSITIONS_BY_STATE: Record<string, AvailableTransition[]> = {
       role: 'area_office',
     },
     {
-      name: 'follow_up_cleared',
-      label: 'Mark Follow-up Cleared',
+      name: 'web_field_capture',
+      label: 'Re-inspect Field & Structures',
       role: 'surveyor',
     },
   ],
@@ -114,6 +124,11 @@ const TRANSITIONS_BY_STATE: Record<string, AvailableTransition[]> = {
       name: 're_dispatch',
       label: 'Re-dispatch Field Team',
       role: 'area_office',
+    },
+    {
+      name: 'web_field_capture',
+      label: 'Re-inspect & Demarcate Boundary',
+      role: 'surveyor',
     },
   ],
 }
@@ -125,14 +140,19 @@ interface PossessionWorkspaceViewProps {
 
 export function PossessionWorkspaceView({
   proposalId,
-  proposalCode = 'PROP-DEMO-001',
+  proposalCode,
 }: PossessionWorkspaceViewProps) {
   const [activeTab, setActiveTab] = useState<string>('overview')
-  const [actorRole, setActorRole] = useState<string>('surveyor')
   const [dispatchModalOpen, setDispatchModalOpen] = useState(false)
-  const [mobileSyncModalOpen, setMobileSyncModalOpen] = useState(false)
+  const [fieldInspectionModalOpen, setFieldInspectionModalOpen] = useState(false)
+  const [collectorSignModalOpen, setCollectorSignModalOpen] = useState(false)
   const [signLockModalOpen, setSignLockModalOpen] = useState(false)
   const qc = useQueryClient()
+
+  // Canonical RBAC Hooks
+  const { roles } = useRole()
+  const { hasPermission } = usePermission()
+  const effectiveRole = roles[0] || 'surveyor'
 
   // 1. Query Unlock Gate
   const { data: gateData, isLoading: gateLoading } = useQuery<{ data: UnlockGateStatus }>({
@@ -169,14 +189,51 @@ export function PossessionWorkspaceView({
   const latestRecord = recordsData?.data?.[0] || null
   const currentStatus = latestRecord?.status || 'AWAITING_DISPATCH'
   const isTerminal = currentStatus === 'SIGNED_LOCKED'
+  const effectiveProposalCode = proposalCode || latestRecord?.proposal_id?.slice(0, 8) || proposalId.slice(0, 8)
 
   const currentTransitions = TRANSITIONS_BY_STATE[currentStatus] || []
+
+  // Geotag verification mutation
+  const verifyGeotagMutation = useMutation({
+    mutationFn: async () => {
+      if (!latestRecord?.possession_id) {
+        throw new Error('No active possession record to verify')
+      }
+      const res = await fetch('/api/possession', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_geotag',
+          possession_id: latestRecord.possession_id,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to verify boundary geotag')
+      return data
+    },
+    onSuccess: () => {
+      toast.success('Boundary geotag verified successfully. Advanced to GEOTAG_VERIFIED.')
+      qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
+      qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Geotag verification failed')
+    },
+  })
 
   const handleAction = (transitionName: string) => {
     if (transitionName === 'dispatch_field_team' || transitionName === 're_dispatch') {
       setDispatchModalOpen(true)
-    } else if (transitionName === 'sync_offline_capture' || transitionName === 'follow_up_cleared') {
-      setMobileSyncModalOpen(true)
+    } else if (
+      transitionName === 'web_field_capture' ||
+      transitionName === 'sync_offline_capture' ||
+      transitionName === 'follow_up_cleared'
+    ) {
+      setFieldInspectionModalOpen(true)
+    } else if (transitionName === 'verify_geotag') {
+      verifyGeotagMutation.mutate()
+    } else if (transitionName === 'collector_sign' || transitionName === 'record_collector_sign') {
+      setCollectorSignModalOpen(true)
     } else if (transitionName === 'lock_possession') {
       setSignLockModalOpen(true)
     } else {
@@ -223,9 +280,9 @@ export function PossessionWorkspaceView({
       {/* Top Bar with Mode and Progress */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-base font-bold">{proposalCode}</span>
+          <span className="font-mono text-base font-bold">{effectiveProposalCode}</span>
           <Badge variant="outline" className="font-mono text-xs border-primary text-primary">
-            {gateStatus?.mode_name || 'CBA 1957'}
+            {gateStatus?.mode_name || 'Land Acquisition'}
           </Badge>
           <StateBadge state={currentStatus} size="sm" />
           {latestRecord?.possession_id && (
@@ -243,10 +300,10 @@ export function PossessionWorkspaceView({
       {/* TOP COMMAND CENTER: ProcessActionCenter */}
       <ProcessActionCenter
         entityId={proposalId}
-        entityCode={proposalCode}
+        entityCode={effectiveProposalCode}
         entityTypeLabel="Physical Possession"
         currentStage={currentStatus}
-        userRole={actorRole}
+        userRole={effectiveRole}
         availableTransitions={currentTransitions}
         onAction={handleAction}
       />
@@ -321,7 +378,7 @@ export function PossessionWorkspaceView({
 
         {/* RIGHT 4 COLUMNS: STICKY SIDEBAR */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Unlock Gate Status Card (Replaces LimitCheckPanel) */}
+          {/* Unlock Gate Status Card */}
           <Card className="border-border bg-card shadow-sm">
             <CardHeader className="pb-2">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
@@ -365,48 +422,99 @@ export function PossessionWorkspaceView({
               </div>
 
               {!isTerminal && (
-                <div className="pt-2 border-t flex items-center justify-between">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setDispatchModalOpen(true)}
-                    disabled={!gateStatus?.can_dispatch}
-                    className="w-full text-xs gap-1.5"
-                  >
-                    <Send className="h-3 w-3" />
-                    Open Dispatch Wizard
-                  </Button>
+                <div className="pt-2 border-t space-y-2">
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setDispatchModalOpen(true)}
+                      disabled={!gateStatus?.can_dispatch}
+                      className="w-full text-xs gap-1.5"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Open Dispatch Wizard
+                    </Button>
+                  </Can>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Active Actor Role Selector */}
-          <Card className="border-border bg-card shadow-sm">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Active Perspective
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <select
-                value={actorRole}
-                onChange={(e) => setActorRole(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs font-medium"
-              >
-                <option value="surveyor">Unit Surveyor</option>
-                <option value="unit_office">Unit Office / Land Clerk</option>
-                <option value="area_office">Area Land Officer / AGM</option>
-                <option value="mine_manager">Colliery Mine Manager</option>
-                <option value="project_officer">Project Officer / Agent</option>
-              </select>
-            </CardContent>
-          </Card>
+          {/* Quick Desk Action Panel with Canonical RBAC */}
+          {!isTerminal && (
+            <Card className="border-border bg-card shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Possession Desk Actions
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Can permission="possession.dispatch">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setFieldInspectionModalOpen(true)}
+                    className="w-full text-xs justify-start gap-2"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-primary" />
+                    Record Field Inspection
+                  </Button>
+                </Can>
+
+                {currentStatus === 'CAPTURED' && (
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => verifyGeotagMutation.mutate()}
+                      disabled={verifyGeotagMutation.isPending}
+                      className="w-full text-xs justify-start gap-2 border-primary/50 text-primary hover:bg-primary/5"
+                    >
+                      {verifyGeotagMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      Verify Boundary Geotag
+                    </Button>
+                  </Can>
+                )}
+
+                {(currentStatus === 'CAPTURED' || currentStatus === 'GEOTAG_VERIFIED') && (
+                  <Can permission="possession.dispatch">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setCollectorSignModalOpen(true)}
+                      className="w-full text-xs justify-start gap-2"
+                    >
+                      <FileCheck className="h-3.5 w-3.5 text-primary" />
+                      Record Collector Sign-off
+                    </Button>
+                  </Can>
+                )}
+
+                {currentStatus === 'GEOTAG_VERIFIED' && (
+                  <Can permission="possession.sign_manager">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={() => setSignLockModalOpen(true)}
+                      className="w-full text-xs justify-start gap-2 bg-primary text-primary-foreground"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      Sign &amp; Lock (Execute Form-IV)
+                    </Button>
+                  </Can>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Approval Tasks Panel */}
           <ApprovalPanel
             currentState={currentStatus}
-            actorRole={actorRole}
+            actorRole={effectiveRole}
             availableTransitions={currentTransitions}
             reviewTasks={[
               {
@@ -443,7 +551,7 @@ export function PossessionWorkspaceView({
           open={dispatchModalOpen}
           onOpenChange={setDispatchModalOpen}
           proposalId={proposalId}
-          proposalCode={proposalCode}
+          proposalCode={effectiveProposalCode}
           onDispatched={() => {
             qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
             qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
@@ -451,14 +559,28 @@ export function PossessionWorkspaceView({
         />
       )}
 
-      {/* Mobile Field Capture Simulator Modal */}
-      {mobileSyncModalOpen && (
-        <MobileFieldCaptureModal
-          open={mobileSyncModalOpen}
-          onOpenChange={setMobileSyncModalOpen}
+      {/* Real Web Field Inspection Modal */}
+      {fieldInspectionModalOpen && (
+        <FieldInspectionModal
+          open={fieldInspectionModalOpen}
+          onOpenChange={setFieldInspectionModalOpen}
           proposalId={proposalId}
           possessionId={latestRecord?.possession_id}
-          onSynced={() => {
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
+            qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
+          }}
+        />
+      )}
+
+      {/* Record Collector Paper Signature Modal */}
+      {collectorSignModalOpen && latestRecord && (
+        <RecordCollectorSignModal
+          open={collectorSignModalOpen}
+          onOpenChange={setCollectorSignModalOpen}
+          possessionId={latestRecord.possession_id}
+          proposalId={proposalId}
+          onRecorded={() => {
             qc.invalidateQueries({ queryKey: ['possession_records', proposalId] })
             qc.invalidateQueries({ queryKey: ['possession_status', proposalId] })
           }}

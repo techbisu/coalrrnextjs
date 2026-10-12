@@ -64,6 +64,7 @@ export interface PafFamilyProps {
   census_state: PafCensusState
   source: string
   superseded_by?: string | null
+  cut_off_date?: string | null
   entry_by: string
   entry_ts: bigint
   updt_by?: string | null

@@ -19,8 +19,10 @@ export type PossessionStatus = z.infer<typeof PossessionStatusEnum>;
 export const GpsPointSchema = z.object({
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
-  accuracy_m: z.number().nonnegative().optional(),
-  ts: z.number().int().positive().optional(),
+  accuracy_m: z.number().nonnegative().optional().nullable(),
+  ts: z.number().int().positive().optional().nullable(),
+  pillar_name: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
 }).strict();
 
 export type GpsPoint = z.infer<typeof GpsPointSchema>;
@@ -99,3 +101,78 @@ export const LockPossessionSchema = z.object({
 }).strict();
 
 export type LockPossessionInput = z.input<typeof LockPossessionSchema>;
+
+export const CapturePossessionSchema = z.object({
+  possession_id: z.string().optional().nullable(),
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
+  claim_id: z.string().optional().nullable(),
+  gps_trace: z.array(GpsPointSchema).default([]),
+  photo_file_ids: z.array(z.string()).default([]),
+  structure_check: z.array(StructureCheckItemSchema).default([]),
+  incomplete_reason: z.string().optional().nullable(),
+  follow_up_date: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  captured_by: z.string().optional(),
+}).strict();
+
+export type CapturePossessionInput = z.input<typeof CapturePossessionSchema>;
+
+export const RecordWebFieldInspectionSchema = z.object({
+  possession_id: z.string().optional().nullable(),
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  schedule_ids: z.array(z.coerce.bigint().or(z.number())).min(1, 'validation.at_least_one_plot_required'),
+  claim_id: z.string().optional().nullable(),
+  gps_trace: z.array(GpsPointSchema).default([]),
+  photo_file_ids: z.array(z.string()).default([]),
+  structure_check: z.array(StructureCheckItemSchema).default([]),
+  incomplete_reason: z.string().optional().nullable(),
+  follow_up_date: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  officer_user_id: z.string().optional().nullable(),
+  taken_by: z.string().optional().nullable(),
+}).strict();
+
+export type RecordWebFieldInspectionInput = z.input<typeof RecordWebFieldInspectionSchema>;
+
+export const RecordCollectorPaperSignSchema = z.object({
+  possession_id: z.string().min(1, 'validation.required'),
+  collector_memo_no: z.string().optional().nullable(),
+  collector_memo_date: z.string().optional().nullable(),
+  collector_name: z.string().optional().nullable(),
+  collector_designation: z.string().optional().nullable(),
+  collector_signed_name: z.string().optional().nullable(),
+  collector_signed_designation: z.string().optional().nullable(),
+  collector_signed_date: z.string().optional().nullable(),
+  collector_proof_file_id: z.string().min(1, 'validation.required'),
+  remarks: z.string().optional().nullable(),
+  signed_by_user_id: z.string().optional().nullable(),
+  recorded_by: z.string().optional().nullable(),
+}).strict();
+
+export type RecordCollectorPaperSignInput = z.input<typeof RecordCollectorPaperSignSchema>;
+
+export const VerifyGeotagSchema = z.object({
+  possession_id: z.string().min(1, 'validation.required'),
+  remarks: z.string().optional().nullable(),
+  verified_by: z.string().optional().nullable(),
+  force_override: z.boolean().optional().default(false),
+}).strict();
+
+export type VerifyGeotagInput = z.input<typeof VerifyGeotagSchema>;
+
+export const SupersedePossessionRecordSchema = z.object({
+  possession_id: z.string().optional().nullable(),
+  old_possession_id: z.string().optional().nullable(),
+  new_record_data: z.record(z.string(), z.any()).optional().nullable(),
+  reason: z.string().optional().nullable(),
+  superseded_reason: z.string().optional().nullable(),
+  schedule_ids: z.array(z.coerce.bigint().or(z.number())).optional(),
+  gps_trace: z.array(GpsPointSchema).optional(),
+  photo_file_ids: z.array(z.string()).optional(),
+  structure_check: z.array(StructureCheckItemSchema).optional(),
+  superseded_by_user_id: z.string().optional().nullable(),
+  superseded_by_user: z.string().optional().nullable(),
+}).strict();
+
+export type SupersedePossessionRecordInput = z.input<typeof SupersedePossessionRecordSchema>;

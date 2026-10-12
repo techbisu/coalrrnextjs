@@ -11,6 +11,8 @@ import { PATCH as patchPafIdAlias, DELETE as deletePafIdAlias } from '@/app/api/
 import { POST as postVerify } from '@/app/api/paf/family/[id]/verify/route'
 import { GET as getAssets, POST as postAssets } from '@/app/api/paf/family/[id]/assets/route'
 import { POST as postLock } from '@/app/api/paf/family/[id]/lock/route'
+import { POST as postAgencyImport } from '@/app/api/paf/agency-import/route'
+import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 import {
   getPafFamilyUseCase,
   listPafFamiliesUseCase,
@@ -19,6 +21,12 @@ import {
   lockPafCensusUseCase,
   removePafFamilyUseCase,
 } from '@/infrastructure/di/Container'
+
+vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
+  jobDispatcher: {
+    dispatch: vi.fn().mockResolvedValue(undefined),
+  },
+}))
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -298,6 +306,7 @@ describe('Phase 4: API & Security Corrections', () => {
           total: 1,
           page: 1,
           page_size: 25,
+          stats: { total: 1, verified: 0, locked: 0, pending: 1 },
         })
       )
 
@@ -317,6 +326,7 @@ describe('Phase 4: API & Security Corrections', () => {
           total: 0,
           page: 1,
           page_size: 25,
+          stats: { total: 0, verified: 0, locked: 0, pending: 0 },
         })
       )
 
@@ -340,6 +350,7 @@ describe('Phase 4: API & Security Corrections', () => {
           total: 0,
           page: 1,
           page_size: 25,
+          stats: { total: 0, verified: 0, locked: 0, pending: 0 },
         })
       )
 
@@ -356,4 +367,43 @@ describe('Phase 4: API & Security Corrections', () => {
       )
     })
   })
+
+  describe('Agency Bulk Import API: POST /api/paf/agency-import', () => {
+    it('dispatches importAgencyCensus job when payload is valid', async () => {
+      const req = new Request('http://localhost/api/paf/agency-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          proposal_id: '123e4567-e89b-42d3-a456-426614174000',
+          proj_cd: 'PROJ-1',
+          raw_data: 'head_name,pan\nRam,ABCDE1234F',
+        }),
+      })
+
+      const res = await postAgencyImport(req)
+      expect(res.status).toBe(202)
+      expect(jobDispatcher.dispatch).toHaveBeenCalledWith('importAgencyCensus', {
+        proposalId: '123e4567-e89b-42d3-a456-426614174000',
+        projCd: 'PROJ-1',
+        uploadedBy: 'uuid-user-123',
+        fileId: undefined,
+        rawData: 'head_name,pan\nRam,ABCDE1234F',
+        rows: undefined,
+      })
+    })
+
+    it('rejects with 400 when import source is missing', async () => {
+      const req = new Request('http://localhost/api/paf/agency-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          proposal_id: '123e4567-e89b-42d3-a456-426614174000',
+        }),
+      })
+
+      const res = await postAgencyImport(req)
+      expect(res.status).toBe(400)
+    })
+  })
 })
+

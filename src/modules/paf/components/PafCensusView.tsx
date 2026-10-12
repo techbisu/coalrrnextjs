@@ -2,9 +2,9 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { SectionCard, DataTable, StateBadge } from '@/shared/components/coalrr'
+import { SectionCard, DataTable, StateBadge, StatTile } from '@/shared/components/coalrr'
 import type { Column } from '@/shared/components/coalrr'
 import { timeAgo } from '@/lib/utils/formatters'
 import { Button } from '@/shared/components/ui/button'
@@ -15,9 +15,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/shared/components/ui/dialog'
+import { Textarea } from '@/shared/components/ui/textarea'
+import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
-import { Users, Plus, Loader2, AlertCircle } from 'lucide-react'
+import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { toast } from 'sonner'
 
 interface Proposal {
   id: string
@@ -40,10 +52,29 @@ export interface PafFamilyListItem {
   member_count: number
 }
 
+interface PafFamilyApiResponse {
+  items: PafFamilyListItem[]
+  total: number
+  stats?: {
+    total: number
+    verified: number
+    locked: number
+    pending: number
+  }
+}
+
 export function PafCensusView() {
   const t = useTranslations('paf_census')
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [selectedProposal, setSelectedProposal] = React.useState<string | undefined>()
+  const [stateFilter, setStateFilter] = React.useState<string>('all')
+
+  // Agency bulk import modal state
+  const [importModalOpen, setImportModalOpen] = React.useState(false)
+  const [importFileId, setImportFileId] = React.useState('')
+  const [importRawData, setImportRawData] = React.useState('')
+  const [isSubmittingImport, setIsSubmittingImport] = React.useState(false)
 
   // 1. Fetch Proposals
   const { data: proposals = [], isLoading: loadingProposals } = useQuery<Proposal[]>({
@@ -63,11 +94,16 @@ export function PafCensusView() {
     }
   }, [proposals, selectedProposal])
 
-  // 2. Fetch PAF Families for selected proposal
-  const { data: recordsRes, isLoading, isError, error } = useQuery<{ items: PafFamilyListItem[]; total: number }>({
-    queryKey: ['paf-census', selectedProposal],
+  // 2. Fetch PAF Families & stats for selected proposal
+  const { data: recordsRes, isLoading, isError, error, refetch } = useQuery<PafFamilyApiResponse>({
+    queryKey: ['paf-census', selectedProposal, stateFilter],
     queryFn: async () => {
-      const r = await fetch(`/api/paf/family?proposal_id=${encodeURIComponent(selectedProposal!)}`)
+      const url = new URL('/api/paf/family', window.location.origin)
+      url.searchParams.set('proposal_id', selectedProposal!)
+      if (stateFilter && stateFilter !== 'all') {
+        url.searchParams.set('census_state', stateFilter)
+      }
+      const r = await fetch(url.toString())
       if (!r.ok) {
         const text = await r.text()
         throw new Error(text || 'Failed to load PAF census records')
@@ -78,6 +114,52 @@ export function PafCensusView() {
   })
 
   const records = recordsRes?.items || []
+  const stats = recordsRes?.stats ?? {
+    total: records.length,
+    verified: records.filter((r) => r.census_state === 'VERIFIED' || r.census_state === 'VERIFICATION').length,
+    locked: records.filter((r) => r.census_state === 'LOCKED').length,
+    pending: records.filter((r) => r.census_state === 'INTAKE' || r.census_state === 'FIELDSURVEY' || r.census_state === 'AWAITING_CENSUS').length,
+  }
+
+  // Handle Bulk Agency Import
+  const handleAgencyImport = async () => {
+    if (!selectedProposal) return
+    if (!importFileId.trim() && !importRawData.trim()) {
+      toast.error('Please enter a File ID or paste CSV/JSON survey data.')
+      return
+    }
+
+    setIsSubmittingImport(true)
+    try {
+      const payload: Record<string, unknown> = {
+        proposal_id: selectedProposal,
+      }
+      if (importFileId.trim()) payload.file_id = importFileId.trim()
+      if (importRawData.trim()) payload.raw_data = importRawData.trim()
+
+      const res = await fetch('/api/paf/agency-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || 'Import failed')
+      }
+
+      toast.success(t('messages.import_success', { defaultMessage: 'Agency census import initiated successfully' }))
+      setImportModalOpen(false)
+      setImportRawData('')
+      setImportFileId('')
+      queryClient.invalidateQueries({ queryKey: ['paf-census'] })
+      refetch()
+    } catch (err: any) {
+      toast.error(err.message || t('errors.import_failed', { defaultMessage: 'Failed to dispatch agency import' }))
+    } finally {
+      setIsSubmittingImport(false)
+    }
+  }
 
   // --- Columns ---
   const columns: Column<PafFamilyListItem>[] = [
@@ -88,7 +170,7 @@ export function PafCensusView() {
       render: (f) => (
         <Link
           href={`/paf-census/${selectedProposal}/families/${encodeURIComponent(f.paf_id)}`}
-          className="font-mono text-xs font-semibold text-warning dark:text-warning hover:underline"
+          className="font-mono text-xs font-semibold text-warning hover:underline"
         >
           {f.paf_id}
         </Link>
@@ -160,13 +242,13 @@ export function PafCensusView() {
           </div>
         </div>
 
-        {/* Proposal Selector */}
-        <div className="flex items-center gap-3">
+        {/* Action Controls */}
+        <div className="flex items-center gap-2.5 flex-wrap">
           {loadingProposals ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : (
             <Select value={selectedProposal} onValueChange={setSelectedProposal}>
-              <SelectTrigger className="w-[280px]">
+              <SelectTrigger className="w-[260px]">
                 <SelectValue placeholder={t('registry.select_proposal', { defaultMessage: 'Select Proposal' })} />
               </SelectTrigger>
               <SelectContent>
@@ -179,6 +261,77 @@ export function PafCensusView() {
             </Select>
           )}
 
+          {/* Bulk Agency Import Dialog */}
+          <Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
+            <DialogTrigger asChild>
+              <Button
+                variant="outline"
+                disabled={!selectedProposal}
+                className="gap-1.5"
+              >
+                <UploadCloud className="h-4 w-4" />
+                {t('registry.import_agency', { defaultMessage: 'Bulk Agency Import' })}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{t('registry.import_agency', { defaultMessage: 'Bulk Agency Import' })}</DialogTitle>
+                <DialogDescription>
+                  {t('registry.import_agency_desc', {
+                    defaultMessage: 'Import field agency census CSV/JSON data into this proposal',
+                  })}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground">File ID (Central File Manager)</label>
+                  <Input
+                    placeholder="Enter uploaded file UUID (optional)"
+                    value={importFileId}
+                    onChange={(e) => setImportFileId(e.target.value)}
+                    className="text-xs font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-foreground">Or Paste CSV / JSON Data</label>
+                  <Textarea
+                    placeholder="head_name,pan,category,gender&#10;Ram Kumar,ABCDE1234F,LANDOWNER,M"
+                    value={importRawData}
+                    onChange={(e) => setImportRawData(e.target.value)}
+                    rows={6}
+                    className="text-xs font-mono"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Accepts standard CSV with headers (head_name/family_head_name, pan, category) or JSON family objects.
+                  </p>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" size="sm" onClick={() => setImportModalOpen(false)}>
+                  {t('actions.cancel', { defaultMessage: 'Cancel' })}
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={isSubmittingImport || (!importFileId.trim() && !importRawData.trim())}
+                  onClick={handleAgencyImport}
+                  className="bg-brand hover:bg-brand/90 text-white"
+                >
+                  {isSubmittingImport ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                      Dispatching…
+                    </>
+                  ) : (
+                    t('actions.import', { defaultMessage: 'Import' })
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
           <Button
             onClick={() => router.push(`/paf-census/${selectedProposal}/new`)}
             disabled={!selectedProposal}
@@ -190,13 +343,35 @@ export function PafCensusView() {
         </div>
       </div>
 
+      {/* KPI Stats Strip matching loading skeleton */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTile
+          label={t('registry.stats_total', { defaultMessage: 'Total Families' })}
+          value={stats.total}
+          icon={Users}
+          accent="slate"
+        />
+        <StatTile
+          label={t('registry.stats_verified', { defaultMessage: 'Verified Families' })}
+          value={stats.verified}
+          icon={CheckCircle2}
+          accent="emerald"
+        />
+        <StatTile
+          label={t('registry.stats_locked', { defaultMessage: 'Locked Records' })}
+          value={stats.locked}
+          icon={Lock}
+          accent="amber"
+        />
+      </div>
+
       <Separator />
 
       {/* Data table */}
       {isError ? (
         <SectionCard title={t('registry.overview', { defaultMessage: 'Overview' })}>
           <div className="flex flex-col items-center gap-3 py-12 text-center">
-            <AlertCircle className="h-6 w-6 text-destructive600" />
+            <AlertCircle className="h-6 w-6 text-destructive" />
             <div>
               <p className="font-semibold text-destructive-soft-foreground">{t('registry.load_failed', { defaultMessage: 'Failed to load records' })}</p>
               <p className="mt-1 text-sm text-muted-foreground">{(error as Error)?.message ?? t('registry.error', { defaultMessage: 'Unknown error' })}</p>
@@ -215,13 +390,32 @@ export function PafCensusView() {
               : t('registry.entries_desc_inactive', { defaultMessage: 'Select a proposal above to view records' })
           }
         >
+          {/* Filter Bar */}
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground font-medium">{t('registry.filter_state', { defaultMessage: 'Filter by State' })}:</span>
+              <Select value={stateFilter} onValueChange={setStateFilter}>
+                <SelectTrigger className="w-[180px] h-8 text-xs">
+                  <SelectValue placeholder={t('registry.filter_all_states', { defaultMessage: 'All States' })} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('registry.filter_all_states', { defaultMessage: 'All States' })}</SelectItem>
+                  <SelectItem value="INTAKE">INTAKE (Draft)</SelectItem>
+                  <SelectItem value="FIELDSURVEY">FIELDSURVEY</SelectItem>
+                  <SelectItem value="VERIFICATION">VERIFICATION</SelectItem>
+                  <SelectItem value="LOCKED">LOCKED (Final)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
           <DataTable<PafFamilyListItem>
             loading={isLoading}
             columns={columns}
             data={records}
             getRowId={(f) => f.paf_id}
             emptyMessage={t('registry.no_records', { defaultMessage: 'No PAF records found for this proposal.' })}
-            searchable={false}
+            searchable={true}
             pageSize={10}
           />
         </SectionCard>

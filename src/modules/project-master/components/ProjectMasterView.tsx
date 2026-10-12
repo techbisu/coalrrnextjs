@@ -56,7 +56,7 @@ interface ProjectData {
   proj_cd?: string; status?: string;
   area_cd?: string; state_lgd?: bigint; district_lgd?: string; block_lgd?: string; mouza_lgds?: string[]; pr_docs?: UploadedDoc[]
   total_land_limit_acres: string; total_budget_ceiling: string; total_employment_quota: number
-  total_emp_completed?: number; employmentUtilization?: number; activeApplicationsCount?: number
+  total_emp_completed?: number; total_emp_proposed?: number; employmentUtilization?: number; activeApplicationsCount?: number
   total_acquired_area: string; areaUtilization: number;
   boundary: string; statutory_clearances: string | null
   locked_at: string | null; isLocked: boolean
@@ -250,6 +250,24 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
     if (!data || data.length === 0) return undefined
     return data.find((p) => p.id === selectedProjectId) ?? data[0]
   }, [data, selectedProjectId])
+
+  const { data: projectLimits } = useQuery({
+    queryKey: ['projects', project?.id, 'limits'],
+    queryFn: async () => {
+      if (!project?.id) return null
+      const res = await fetch(`/api/projects/${encodeURIComponent(project.id)}/limits`)
+      if (!res.ok) return null
+      const json = await res.json()
+      return json.limits
+    },
+    enabled: Boolean(project?.id),
+    staleTime: 60_000,
+  })
+
+  const proposedJobs = projectLimits?.employment?.used_est ?? project?.total_emp_proposed ?? 0
+  const quota = projectLimits?.employment?.quota ?? project?.total_employment_quota ?? 0
+  const appointedJobs = projectLimits?.employment?.appointed_jobs ?? project?.total_emp_completed ?? 0
+  const jobsUtilization = quota > 0 ? Number(((proposedJobs / quota) * 100).toFixed(1)) : 0
 
   const editInitial: any = React.useMemo(() => {
     if (!project) return null
@@ -525,7 +543,17 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label={t('project_master.stats.land_limit', 'Land Limit')} value={`${formatNumber(project.total_land_limit_acres, 4)} ac`} icon={MapPin} accent="emerald" />
         <StatTile label={t('project_master.stats.budget_ceiling', 'Budget Ceiling')} value={formatINR(project.total_budget_ceiling)} icon={IndianRupee} accent="amber" sublabel={t('project_master.stats.utilized_pct', { defaultValue: 'utilized {{pct}}%', pct: project.budgetUtilization })} />
-        <StatTile label={t('project_master.stats.employment_quota', 'Employment Quota')} value={project.total_employment_quota} icon={Users} accent="violet" sublabel={t('project_master.stats.statutory_jobs', 'statutory jobs')} />
+        <StatTile
+          label={t('project_master.stats.employment_quota', 'Employment Quota')}
+          value={project.total_employment_quota}
+          icon={Users}
+          accent="violet"
+          sublabel={
+            proposedJobs > 0
+              ? `${proposedJobs} proposed / ${project.total_employment_quota} quota`
+              : t('project_master.stats.statutory_jobs', 'statutory jobs')
+          }
+        />
         <StatTile label={t('project_master.stats.plots_registered', 'Plots Registered')} value={project.plots.length} icon={FileText} accent="teal" />
       </div>
 
@@ -567,29 +595,36 @@ export function ProjectMasterView({ initialMineCd }: { initialMineCd?: string })
           </SectionCard>
 
           {/* Employment compliance */}
-          <SectionCard title={t('project_master.employment_compliance.title', 'Employment Compliance')} icon={Users} description={t('project_master.employment_compliance.desc', 'WithinProjectBaseline guard — appointments cannot exceed quota')}>
+          <SectionCard title={t('project_master.employment_compliance.title', 'Employment Compliance')} icon={Users} description={t('project_master.employment_compliance.desc', 'WithinProjectBaseline guard — proposed jobs & appointments cannot exceed quota')}>
             <div className="space-y-2">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm">{t('project_master.employment_compliance.appointed', 'Appointed vs. quota')}</span>
+                <span className="text-sm font-medium">{t('project_master.employment_compliance.proposed', 'Proposed in Proposals vs. Quota')}</span>
                 <span className="text-sm tabular-nums">
-                  <span className="font-semibold">{project.total_emp_completed ?? 0}</span>
+                  <span className="font-semibold">{proposedJobs}</span>
                   <span className="text-muted-foreground"> / {project.total_employment_quota} jobs</span>
                 </span>
               </div>
-              <Progress value={Number(project.employmentUtilization ?? 0)} className="h-3" indicatorClassName={Number(project.employmentUtilization ?? 0) < 80 ? 'bg-primary' : 'bg-destructive'} />
+              <Progress value={jobsUtilization} className="h-3" indicatorClassName={jobsUtilization < 80 ? 'bg-primary' : 'bg-destructive'} />
               <p className="text-xs text-muted-foreground">
-                {Number(project.employmentUtilization ?? 0) < 80
-                  ? `✓ ${t('project_master.employment_compliance.within_baseline', { defaultValue: 'Within baseline — {{pct}}% utilized, headroom for {{count}} appointment(s).', pct: project.employmentUtilization ?? 0, count: Math.max(0, project.total_employment_quota - (project.total_emp_completed ?? 0)) })}`
+                {jobsUtilization < 80
+                  ? `✓ ${t('project_master.employment_compliance.within_baseline', { defaultValue: 'Within baseline — {{pct}}% utilized, headroom for {{count}} job(s).', pct: jobsUtilization, count: Math.max(0, project.total_employment_quota - proposedJobs) })}`
                   : `⚠ ${t('project_master.employment_compliance.breach_warning', 'Approaching quota — baseline breach will route appointments to Board Escalation.')}`}
               </p>
-              {project.activeApplicationsCount !== undefined && project.activeApplicationsCount > 0 && (
-                <div className="pt-2 flex items-center justify-between text-xs text-muted-foreground border-t border-border/50">
-                  <span>{t('project_master.employment_compliance.pipeline', 'Active Applications in Pipeline')}:</span>
-                  <Badge variant="secondary" className="font-mono text-xs">
-                    {project.activeApplicationsCount} {t('project_master.employment_compliance.in_progress', 'in progress')}
-                  </Badge>
+              
+              <div className="pt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground border-t border-border/50">
+                <div className="flex items-center justify-between">
+                  <span>{t('project_master.employment_compliance.appointed', 'Appointed')}:</span>
+                  <span className="font-semibold font-mono text-foreground">{appointedJobs}</span>
                 </div>
-              )}
+                {project.activeApplicationsCount !== undefined && project.activeApplicationsCount > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span>{t('project_master.employment_compliance.pipeline', 'Pipeline')}:</span>
+                    <Badge variant="secondary" className="font-mono text-xs">
+                      {project.activeApplicationsCount} {t('project_master.employment_compliance.in_progress', 'in progress')}
+                    </Badge>
+                  </div>
+                )}
+              </div>
             </div>
           </SectionCard>
 

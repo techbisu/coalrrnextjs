@@ -155,20 +155,36 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
     }
   }, [purpose, captchaId])
 
+  const lastValidatedAnswer = React.useRef<string>('')
+  const isValidatingRef = React.useRef<boolean>(false)
+  const isVerifiedRef = React.useRef<boolean>(false)
+  const debounceTimerRef = React.useRef<NodeJS.Timeout | null>(null)
+
   React.useEffect(() => {
     fetchChallenge()
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Empty dep array to run once on mount
 
-  const lastValidatedAnswer = React.useRef<string>('')
-
   const handleValidate = React.useCallback(async (explicitAnswer?: string) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+
+    if (isVerifiedRef.current || isValidatingRef.current) return
+
     const val = (typeof explicitAnswer === 'string' ? explicitAnswer : answer).trim()
     if (!val || !captchaId) return
     
     // Prevent repeated validation of the exact same wrong answer
     if (val === lastValidatedAnswer.current && state === 'error') return
 
+    isValidatingRef.current = true
     setState('validating')
     setErrorMsg('')
     lastValidatedAnswer.current = val
@@ -182,9 +198,11 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
       const data = await res.json()
 
       if (data.valid) {
+        isVerifiedRef.current = true
         setState('success')
         onVerified?.(captchaId)
       } else {
+        isVerifiedRef.current = false
         setState('error')
         setErrorMsg(data.reason || 'Incorrect answer')
         
@@ -195,14 +213,17 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
         }
       }
     } catch (err) {
+      isVerifiedRef.current = false
       setState('error')
       setErrorMsg('Validation failed to reach server')
+    } finally {
+      isValidatingRef.current = false
     }
   }, [answer, captchaId, fetchChallenge, onVerified, state])
 
   // Automated calculation and fill handler
   const handleAutoFill = React.useCallback(async () => {
-    if (!challenge || state === 'loading' || state === 'validating') return
+    if (!challenge || state === 'loading' || isValidatingRef.current || isVerifiedRef.current) return
     const calculated = solveCaptchaChallenge(challenge)
     if (calculated !== null) {
       setAnswer(calculated)
@@ -212,15 +233,32 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
     }
   }, [challenge, state, handleValidate, t])
 
-  React.useEffect(() => {
-    if (!answer.trim() || !captchaId || state === 'validating' || state === 'success') return
-    if (answer === lastValidatedAnswer.current) return // Stop debounce loop on error
-    
-    const timer = setTimeout(() => {
-      handleValidate()
-    }, 800)
-    return () => clearTimeout(timer)
-  }, [answer, captchaId, state, handleValidate])
+  const handleAnswerChange = React.useCallback((rawVal: string) => {
+    setAnswer(rawVal)
+    if (isVerifiedRef.current) return
+
+    // Clear stale errors immediately when user types
+    if (errorMsg) setErrorMsg('')
+    if (state === 'error') setState('idle')
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+
+    const trimmed = rawVal.trim()
+    if (!trimmed || !captchaId) return
+
+    // If arithmetic/solvable challenge, don't prematurely validate incomplete input
+    const expected = solveCaptchaChallenge(challenge)
+    if (expected && trimmed.length < expected.length) {
+      return
+    }
+
+    debounceTimerRef.current = setTimeout(() => {
+      handleValidate(trimmed)
+    }, 1000)
+  }, [captchaId, challenge, errorMsg, handleValidate, state])
 
   if (state === 'success') {
     return (
@@ -294,12 +332,18 @@ export function Captcha({ purpose, onVerified, className, autoFillEnabled = true
             placeholder="?"
             className="w-full text-center font-mono text-sm h-8 pr-6 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            onBlur={() => handleValidate()}
+            onChange={(e) => handleAnswerChange(e.target.value)}
+            onBlur={() => {
+              if (!isVerifiedRef.current && answer.trim()) {
+                handleValidate()
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
-                handleValidate()
+                if (!isVerifiedRef.current && answer.trim()) {
+                  handleValidate()
+                }
               }
             }}
             disabled={state === 'loading' || state === 'validating'}

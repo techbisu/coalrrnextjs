@@ -201,6 +201,27 @@ paf.paf_family + paf.paf_card (PostgreSQL)
 - `qrcode`: Industry-standard QR generator used to create high-contrast, tamper-evident verification data URIs for cards (`qrcode.toDataURL`).
 - `lucide-react`: Standard UI icons for actions (`Printer`, `Download`, `Scissors`, `ShieldCheck`, `QrCode`, `RefreshCw`).
 
+## Phase 4: Production Readiness Review Enhancements
+
+### i18n & Localization
+- Fully seeded `paf_census` and `pages` namespaces in both English (`en`) and Hindi (`hi`) in `prisma/seed/translations.seed.ts`.
+- Translated all wizard steps, stepper headers, submit labels, return prompts, modal titles, guards, and action buttons.
+- Eliminated all hardcoded English strings in `PafStepperForm.tsx` and `Step5Review.tsx`.
+
+### Registry Dashboard & Stats Aggregation
+- Extended `IPafFamilyRepository`, `PrismaPafFamilyRepository`, and `ListPafFamiliesUseCase` with `stats` aggregation (grouping by `census_state`) and dynamic `census_state` + `search` filters.
+- `PafCensusView` renders 3 KPI `StatTile`s matching `loading.tsx`: Total Families, Verified Families, and Locked Records.
+- Added census state filter dropdown (`all`, `INTAKE`, `FIELDSURVEY`, `VERIFICATION`, `LOCKED`) and enabled search in `DataTable`.
+
+### Agency Bulk Import
+- Exposed Phase 6 `importAgencyCensus` job handler via guarded API route `POST /api/paf/agency-import` (`PAF_PERMISSIONS.CREATE`).
+- Dispatched through central `JobDispatcherService` (immediate dev execution / BullMQ production enqueueing per `background-jobs.md`).
+- Added Bulk Agency Import modal dialog in `PafCensusView` supporting Central File Manager UUID or pasted CSV/JSON survey data.
+
+### Legacy Cleanup & UI Token Compliance
+- Redirected legacy placeholder routes `/paf/[proposalId]` and `/paf/[proposalId]/families` to `/paf-census?proposal_id=...`.
+- Replaced non-standard `text-destructive600` and other custom tokens with standard design tokens (`text-destructive`, `border-destructive/20`, `bg-destructive/5`).
+
 ## Testing
 
 ```bash

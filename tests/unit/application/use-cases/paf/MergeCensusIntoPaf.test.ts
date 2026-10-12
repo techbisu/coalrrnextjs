@@ -121,6 +121,7 @@ describe('MergeCensusIntoPafUseCase', () => {
         ],
       },
       step4: {
+        income_source: 'Agriculture',
         dependency_years: 0,
         land_elsewhere: false,
         monthly_income_band: '10000_25000',
@@ -189,6 +190,7 @@ describe('MergeCensusIntoPafUseCase', () => {
       paf_id: VALID_PAF_ID,
       actor_user_id: 'surveyor-99',
       step4: {
+        income_source: 'Agriculture',
         dependency_years: 5,
         land_elsewhere: true,
         monthly_income_band: '25000_50000',

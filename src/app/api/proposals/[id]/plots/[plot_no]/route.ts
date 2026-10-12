@@ -6,7 +6,7 @@ import { updatePlotUseCase, deletePlotUseCase } from '@/infrastructure/di/Contai
 import { PlotScheduleSchema } from '@/core/validation/schemas/plot-schedule.schema';
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { withRequestContext } from '@/app/api/_server';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, isDraftingState } from '@/core/config/module-codes.config';
 
 export async function GET(
   request: NextRequest,
@@ -89,7 +89,7 @@ export async function PUT(
   try {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true }
+      select: { overall_status: true, current_stage_cd: true }
     });
     if (!proposal) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
@@ -106,7 +106,7 @@ export async function PUT(
     }).catch(() => null);
 
     const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
-    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
     if (!isDrafting) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },
@@ -215,7 +215,7 @@ export async function DELETE(
   try {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true }
+      select: { overall_status: true, current_stage_cd: true }
     });
     if (!proposal) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
@@ -232,7 +232,7 @@ export async function DELETE(
     }).catch(() => null);
 
     const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
-    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
     if (!isDrafting) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },

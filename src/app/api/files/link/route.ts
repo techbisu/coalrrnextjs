@@ -1,14 +1,17 @@
 import { NextResponse } from 'next/server';
 import { linkFileUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
+import { getCurrentCitizen } from '@/lib/citizen-auth';
 
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user) {
+    const citizen = user ? null : await getCurrentCitizen().catch(() => null);
+
+    if (!user && !citizen) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const owner_id = user.id;
+    const owner_id = user ? user.id : citizen!.id;
 
     const body = await request.json();
     const { file_id, entity_type, entity_id, module } = body;

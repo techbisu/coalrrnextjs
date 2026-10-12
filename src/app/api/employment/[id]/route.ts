@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     const data: Record<string, unknown> = {
       updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-      updt_by: auth.user?.email || auth.user?.name || 'system',
+      updt_by: String(auth.user?.id || 'system'),
     }
 
     if (body.state && typeof body.state === 'string') {

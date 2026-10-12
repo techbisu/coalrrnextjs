@@ -286,6 +286,11 @@ model Project {
   tenant                    Tenant?                   @relation(fields: [tenantId], references: [tenantId], onDelete: NoAction, onUpdate: NoAction, map: "fk_project_tenant")
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
+<<<<<<< HEAD
+=======
+  paf_family                paf_family[]
+  paf_id_sequence           paf_id_sequence?
+>>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -572,6 +577,11 @@ model document_instance {
   document_template        document_template @relation(fields: [template_code], references: [template_code])
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
+<<<<<<< HEAD
+=======
+  @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
+  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY (ARRAY[('STALE'::character varying)::text, ('GENERATING'::character varying)::text]))"))
+>>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
   @@schema("public")
 }
 
@@ -2537,6 +2547,7 @@ model employment_nominee_pool {
 }
 
 model land_owner {
+<<<<<<< HEAD
   owner_id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pan_hash          String              @unique @db.Char(64)
   pan_last4         String              @db.VarChar(4)
@@ -2545,13 +2556,36 @@ model land_owner {
   owner_code        String?             @unique @db.VarChar(30)
   entry_by          String              @db.VarChar(64)
   entry_ts          BigInt              @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+=======
+  owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pan_hash          String?                   @unique(map: "uq_land_owner_pan_hash_active", where: raw("(pan_hash IS NOT NULL)")) @db.Char(64)
+  pan_last4         String?                   @db.VarChar(4)
+  full_name         String                    @db.VarChar(200)
+  owner_type        String                    @default("PERSON") @db.VarChar(12)
+  owner_code        String?                   @unique @db.VarChar(30)
+  entry_by          String                    @db.VarChar(64)
+  entry_ts          BigInt                    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+  nationality       String?                   @default("Indian") @db.VarChar(50)
+  religion          String?                   @db.VarChar(50)
+  caste_category    String?                   @db.VarChar(50)
+  occupation        String?                   @db.VarChar(100)
+  present_address   String?
+  permanent_address String?
+  state_lgd         BigInt?
+  district_lgd      BigInt?
+  block_lgd         BigInt?
+  village_lgd       BigInt?
+  pincode           String?                   @db.VarChar(10)
+  updt_by           String?                   @db.VarChar(64)
+  updt_ts           BigInt?
+  nominee_pool      employment_nominee_pool[]
+>>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
   khatian_share     khatian_share[]
   mutation          mutation[]
   mutation_share    mutation_share[]
   paf_family        paf_family[]
   paf_family_member paf_family_member[]
 
-  @@index([pan_hash], map: "idx_land_owner_pan_hash")
   @@index([pan_last4], map: "idx_land_owner_pan_last4")
   @@schema("master")
 }
@@ -2691,6 +2725,7 @@ model form_i_claim_plot {
   opted_monetary_ts      DateTime?    @db.Timestamp(6)
   entry_ts               DateTime?    @default(now()) @db.Timestamp(6)
   updt_ts                DateTime?    @db.Timestamp(6)
+  khatian_type           String?      @db.VarChar(4)
   form_i_claim           form_i_claim @relation(fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_form_i_claim_plot_claim")
 
   @@schema("claims")
@@ -2910,6 +2945,7 @@ model mutation_share {
   @@schema("master")
 }
 
+<<<<<<< HEAD
 model checklist {
   chk_id           Int      @id(map: "chk_master_new_pkey")
   chk_description  String?
@@ -2932,6 +2968,13 @@ model checklist {
 model paf_id_sequence {
   proposal_id String @id @db.Uuid
   last_seq    Int    @default(0)
+=======
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model paf_id_sequence {
+  proj_cd  String  @id @db.VarChar(30)
+  last_seq Int     @default(0)
+  project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
+>>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
 
   @@schema("paf")
 }

@@ -5,11 +5,14 @@ export const plotEntrySchema = z.object({
   plot_schedule_id: z.string().optional(),
   plot_no: z.string().optional(),
   khatian_no: z.string().min(1, { message: 'Khatian Number is required' }).refine((v) => v.trim().length > 0, { message: 'Khatian Number cannot be blank' }),
+  khatian_type: z.string().optional(),
   own_share_acres: z.union([z.string(), z.number()]).transform((val) => String(val)).refine((v) => Number(v) > 0, { message: 'Valid positive own share acres required' }),
   total_ror_area: z.union([z.string(), z.number()]).optional().transform((val) => val ? String(val) : undefined),
   link_deed_no: z.string().optional(),
   ownership_date: z.string().optional(),
   transferor_name: z.string().optional(),
+  opted_monetary_in_lieu: z.boolean().optional(),
+  opted_monetary_in_lieu_of_employment: z.boolean().optional(),
 })
 
 export const submitClaimSchema = z.object({

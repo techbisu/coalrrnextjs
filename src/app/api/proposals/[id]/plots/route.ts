@@ -5,7 +5,60 @@ import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { db } from '@/lib/db';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { withRequestContext } from '@/app/api/_server';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, isDraftingState } from '@/core/config/module-codes.config';
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  return withRequestContext(request, async () => {
+    const auth = await authorizeApi(['proposal.view', 'paf.view']);
+    if (!auth.success) return auth.response;
+
+    try {
+      const { id: proposalId } = await params;
+      const plots = await db.plot_schedule.findMany({
+        where: {
+          proposal_id: proposalId,
+          del_ts: null,
+          acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED'] }
+        },
+        select: {
+          schedule_id: true,
+          plot_no: true,
+          mouza_lgd: true,
+          to_be_acquired_area: true,
+          acq_status: true,
+        },
+        orderBy: { plot_no: 'asc' }
+      });
+
+      const mouzaLgds = Array.from(new Set(plots.map((p) => p.mouza_lgd)));
+      const mouzas = mouzaLgds.length > 0
+        ? await db.mouza.findMany({
+            where: { mouza_lgd: { in: mouzaLgds } },
+            select: { mouza_lgd: true, mouza_en: true }
+          })
+        : [];
+      const mouzaMap = new Map(mouzas.map((m) => [m.mouza_lgd.toString(), m.mouza_en]));
+
+      return NextResponse.json({
+        success: true,
+        data: plots.map((p) => ({
+          schedule_id: Number(p.schedule_id),
+          plot_no: p.plot_no,
+          mouza_lgd: Number(p.mouza_lgd),
+          mouza_name: mouzaMap.get(p.mouza_lgd.toString()) || '',
+          area_acres: Number(p.to_be_acquired_area),
+          acq_status: p.acq_status,
+        }))
+      });
+    } catch (error: any) {
+      console.error('Error fetching proposal plots:', error);
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    }
+  });
+}
 
 export async function POST(
   request: NextRequest,
@@ -40,7 +93,7 @@ export async function POST(
     }).catch(() => null);
 
     const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
-    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) && !isPlotsLocked;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
     if (!isDrafting) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },

@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'crypto'
 import { db } from '@/lib/db'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { getPlotTypeCode, extractPlotType } from '@/shared/utils/plot.utils'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
@@ -279,7 +280,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         religion: parseResult.data.religion || req.religion || null,
         caste_category: parseResult.data.caste_category || req.caste_category || null,
         epic_no_enc,
-        entry_by: req.entry_by || req.user_id || req.user_email || req.user_name || 'citizen',
+        entry_by: String(req.entry_by || req.user_id || 'citizen'),
         photo_doc_id: parseResult.data.photo_doc_id,
         passbook_doc_id: parseResult.data.passbook_doc_id,
 
@@ -291,7 +292,12 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         dispute_doc_type: req.dispute_doc_type,
 
         statutory_declarations: statutoryDeclarations,
-        plots: plotEntries,
+        plots: plotEntries.map((pe) => ({
+          ...pe,
+          khatian_type: pe.khatian_type
+            ? getPlotTypeCode(pe.khatian_type)
+            : extractPlotType(pe).code,
+        })),
         state: req.signed_form_i_doc_id ? "UnitSubmitted" : "Drafting",
         submitted_at,
         transparency_window_ends_at,

@@ -17,8 +17,8 @@ export class ClamAVScanner implements IVirusScanner {
     this.clamscanPromise = new NodeClam().init({
       removeInfected: false,
       clamdscan: {
-        host: process.env.CLAMAV_HOST || '127.0.0.1',
-        port: parseInt(process.env.CLAMAV_PORT || '3310', 10),
+        host: uploadConfig.clamavHost,
+        port: uploadConfig.clamavPort,
         timeout: 60000,
         localFallback: false,
       },

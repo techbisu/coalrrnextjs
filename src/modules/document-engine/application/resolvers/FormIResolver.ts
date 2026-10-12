@@ -2,29 +2,9 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import fs from 'fs'
-import path from 'path'
 import { createHash } from 'crypto'
+import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
-function findFileById(dir: string, fileId: string): string | null {
-  if (!fs.existsSync(dir)) return null
-  try {
-    const items = fs.readdirSync(dir)
-    for (const item of items) {
-      const fullPath = path.join(dir, item)
-      try {
-        const stat = fs.statSync(fullPath)
-        if (stat.isDirectory()) {
-          const res = findFileById(fullPath, fileId)
-          if (res) return res
-        } else if (item.includes(fileId)) {
-          return fullPath
-        }
-      } catch {}
-    }
-  } catch {}
-  return null
-}
 
 /**
  * FormIResolver — Citizen Land/Employment Intake (Form-I)
@@ -274,36 +254,19 @@ export class FormIResolver implements IDocumentResolver {
 
       // 7. Resolve Photo
       const photoDocId = c.photo_doc_id || masterOwner?.photo_doc_id || ''
-      let photoPath = ''
+      let photoBuffer: Buffer | null = null
+
       if (photoDocId) {
         try {
           const fileRec = await db.file_record.findFirst({
             where: { OR: [{ file_id: photoDocId }, { original_name: photoDocId }] },
             include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
           })
-          if (fileRec?.file_version[0]?.storage_path) {
-            const relPath = fileRec.file_version[0].storage_path
-            const cleanRelPath = relPath.replace(/^uploads[\\/]/, '')
-            const candidates = [
-              path.join(process.cwd(), 'uploads', cleanRelPath),
-              path.join(process.cwd(), 'uploads', relPath),
-              relPath,
-            ]
-            for (const cp of candidates) {
-              if (fs.existsSync(cp)) {
-                photoPath = cp
-                break
-              }
-            }
+          if (fileRec?.file_version?.[0]?.storage_path) {
+            photoBuffer = await storageProvider.download(fileRec.file_version[0].storage_path)
           }
-        } catch {}
-
-        if (!photoPath) {
-          const uploadsDir = path.join(process.cwd(), 'uploads')
-          const found = findFileById(uploadsDir, photoDocId)
-          if (found && fs.existsSync(found)) {
-            photoPath = found
-          }
+        } catch (err) {
+          console.warn('Failed to download photo:', err)
         }
       }
 
@@ -451,7 +414,6 @@ export class FormIResolver implements IDocumentResolver {
           Nationality: nationality,
           Religion: religion,
           CommunityCategory: caste,
-          PhotoPath: photoPath,
           photo_doc_id: photoDocId,
 
           // Top-level Table Placeholders in Form-I-Template.docx
@@ -502,7 +464,7 @@ export class FormIResolver implements IDocumentResolver {
           CompensationRemarks: q15Details,
 
           ApplicationDate: claim.submitted_at ? new Date(claim.submitted_at).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'),
-          ApplicantPhoto: photoPath || (photoDocId ? `/api/files/${photoDocId}/download` : ''),
+          ApplicantPhoto: photoBuffer || null,
           ApplicantSignature: ownerName,
         },
         tables: {

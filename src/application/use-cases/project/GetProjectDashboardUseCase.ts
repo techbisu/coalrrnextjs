@@ -26,6 +26,7 @@ export interface ProjectDashboardItem {
   total_budget_ceiling: string
   total_employment_quota: number
   total_emp_completed: number
+  total_emp_proposed: number
   employmentUtilization: number
   activeApplicationsCount: number
   boundary: string | null
@@ -131,6 +132,7 @@ export class GetProjectDashboardUseCase implements IUseCase<GetProjectDashboardR
       total_budget_ceiling: totalBudgetCeiling,
       total_employment_quota: p.totalEmpSanctioned ?? p._totalEmpSanctioned ?? p.total_employment_quota ?? 0,
       total_emp_completed: d.total_emp_completed ?? p.totalEmpCompleted ?? p._totalEmpCompleted ?? 0,
+      total_emp_proposed: d.total_emp_proposed ?? 0,
       employmentUtilization: d.employmentUtilization ?? 0,
       activeApplicationsCount: d.activeApplicationsCount ?? 0,
       boundary: d.boundary,

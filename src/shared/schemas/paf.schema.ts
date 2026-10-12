@@ -88,6 +88,7 @@ export const Step1BaseSchema = z.object({
   branch_name: z.preprocess((v) => (v === '' ? null : v), z.string().max(150).optional().nullable()),
   account_type: z.enum(['SAVINGS', 'CURRENT']).default('SAVINGS').optional().nullable(),
   verification_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
+  pan_card_file_id: z.preprocess((v) => (v === '' ? null : v), z.string().max(255).optional().nullable()),
 })
 
 export const Step1Schema = Step1BaseSchema.superRefine((data, ctx) => {
@@ -145,9 +146,9 @@ const BaseAssetObjectSchema = z.object({
   asset_id: z.string().optional(), // empty for new
   asset_class: z.enum(PAF_ASSET_CLASSES, { message: 'validation.required' }),
   asset_type: z.string({ message: 'validation.required' }).min(1),
-  schedule_id: z.number().optional().nullable(),
-  mouza_lgd: z.number().optional().nullable(),
-  plot_no: z.string().max(50).optional().nullable(),
+  schedule_id: z.coerce.number({ message: 'validation.plot_required' }).positive({ message: 'validation.plot_required' }),
+  mouza_lgd: z.coerce.number().optional().nullable(),
+  plot_no: z.string({ message: 'validation.plot_required' }).min(1, { message: 'validation.plot_required' }).max(50),
   quantity: z
     .number({ message: 'validation.required' })
     .positive({ message: 'validation.positive_number' }),
@@ -247,16 +248,14 @@ export type PafAssetInput = z.infer<typeof PafAssetSchema>
 
 export const Step4Schema = z
   .object({
-    dependency_years: z.number().int().min(0).max(50).optional().nullable(),
-    land_elsewhere: z.boolean().default(false),
+    income_source: z.string({ message: 'validation.required' }).min(2, { message: 'validation.min_length_2' }).max(200),
     monthly_income_band: z
-      .enum(['0_5000', '5000_10000', '10000_25000', '25000_50000', '50000_PLUS'])
-      .optional()
-      .nullable(),
+      .enum(['0_5000', '5000_10000', '10000_25000', '25000_50000', '50000_PLUS'], { message: 'validation.required' }),
     house_type: z
-      .enum(['OWNED_PACCA', 'OWNED_KUTCHA', 'RENTED', 'GOVT_QUARTERS', 'HOMELESS'])
-      .optional()
-      .nullable(),
+      .enum(['OWNED_PACCA', 'OWNED_KUTCHA', 'SEMI_PUCCA', 'RENTED', 'GOVT_QUARTERS', 'HOMELESS'], { message: 'validation.required' }),
+    land_elsewhere: z.boolean().default(false),
+    land_elsewhere_details: z.string().max(500).optional().nullable(),
+    dependency_years: z.number().int().min(0).max(50).optional().nullable(),
     socioeconomic: z.record(z.string(), z.unknown()).default({}),
   })
 
@@ -378,11 +377,23 @@ export const ListPafFamiliesQuerySchema = z.preprocess((arg: any) => {
         ? String(rawProposal).trim()
         : undefined
     const rawPageSize = arg.page_size ?? arg.pageSize
+    const rawState = arg.census_state ?? arg.censusState
+    const census_state =
+      rawState && rawState !== 'all' && rawState !== 'undefined' && rawState !== 'null' && String(rawState).trim() !== ''
+        ? String(rawState).trim()
+        : undefined
+    const rawSearch = arg.search ?? arg.query
+    const search =
+      rawSearch && rawSearch !== 'undefined' && rawSearch !== 'null' && String(rawSearch).trim() !== ''
+        ? String(rawSearch).trim()
+        : undefined
     return {
       ...arg,
       proposal_id,
       page: arg.page,
       page_size: rawPageSize,
+      census_state,
+      search,
     }
   }
   return arg
@@ -390,6 +401,25 @@ export const ListPafFamiliesQuerySchema = z.preprocess((arg: any) => {
   proposal_id: z.string().uuid({ message: 'validation.invalid_uuid' }).optional(),
   page: z.coerce.number().int().positive().default(1),
   page_size: z.coerce.number().int().positive().max(100).default(25),
+  census_state: z.string().optional(),
+  search: z.string().optional(),
 }))
 
 export type ListPafFamiliesQueryInput = z.infer<typeof ListPafFamiliesQuerySchema>
+
+// ============================================================
+// AGENCY CENSUS BULK IMPORT
+// ============================================================
+
+export const AgencyImportSchema = z.object({
+  proposal_id: z.string().uuid({ message: 'validation.invalid_uuid' }),
+  proj_cd: z.string().optional(),
+  file_id: z.string().uuid({ message: 'validation.invalid_uuid' }).optional().nullable(),
+  raw_data: z.string().optional().nullable(),
+  rows: z.array(z.record(z.string(), z.unknown())).optional().nullable(),
+}).refine(
+  (data) => Boolean(data.file_id || (data.raw_data && data.raw_data.trim() !== '') || (data.rows && data.rows.length > 0)),
+  { message: 'validation.import_source_required' }
+)
+
+export type AgencyImportInput = z.infer<typeof AgencyImportSchema>

@@ -28,6 +28,13 @@ export interface PafFamilyListItem {
   member_count: number
 }
 
+export interface PafCensusStats {
+  total: number
+  verified: number
+  locked: number
+  pending: number
+}
+
 export interface PafFamilyDetail extends PafFamilyProps {
   assets: PafAssetRow[]
   members: PafMemberRow[]
@@ -140,9 +147,15 @@ export interface IPafFamilyRepository {
   findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>
 
   /** Org-scoped list by proposal (or all active families if proposalId is omitted) */
-  listByProposal(proposalId?: string, page?: number, pageSize?: number): Promise<{
+  listByProposal(
+    proposalId?: string,
+    page?: number,
+    pageSize?: number,
+    options?: { censusState?: string; search?: string }
+  ): Promise<{
     items: PafFamilyListItem[]
     total: number
+    stats?: PafCensusStats
   }>
 
   /**

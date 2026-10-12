@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { LookupLandLoserProfileUseCase } from '@/application/use-cases/land-acquisition/claims/LookupLandLoserProfileUseCase'
+import { lookupLandLoserProfileUseCase } from '@/infrastructure/di/modules/land.di'
 import { validateIdentifier } from '@/shared/schemas/land-loser-kyc.schema'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-
-const lookupUseCase = new LookupLandLoserProfileUseCase()
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,7 +10,7 @@ export async function GET(req: NextRequest) {
     if (!auth.success) return auth.response
 
     const { searchParams } = new URL(req.url)
-    const authType = (searchParams.get('authType') || 'aadhaar') as 'aadhaar' | 'epic'
+    const authType = (searchParams.get('authType') || 'pan') as 'pan' | 'aadhaar' | 'epic'
     const rawIdentifier = searchParams.get('identifier') || ''
 
     if (!rawIdentifier) {
@@ -24,7 +22,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: validation.error }, { status: 400 })
     }
 
-    const result = await lookupUseCase.execute({ authType, identifier: validation.cleanValue })
+    const result = await lookupLandLoserProfileUseCase.execute({ authType, identifier: validation.cleanValue })
     if (result.isFailure) {
       return NextResponse.json({ error: result.error }, { status: 400 })
     }

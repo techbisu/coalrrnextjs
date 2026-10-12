@@ -1,5 +1,10 @@
 # Architecture Rules
 
+## Utils Reuse-First (binding — see AGENTS.md "UTILS REUSE-FIRST")
+- NEVER write a module-local helper that duplicates `src/lib/utils/*` or `src/shared/utils/*`. Search both dirs first; import the existing util.
+- New reusable helpers (2+ call sites or foreseeable reuse) MUST be added to the correct utils file with unit tests — `src/lib/utils/<domain>.ts` (technical: formatters, bytes, masks) or `src/shared/utils/<domain>.ts` (domain display: plot numbers, epochs).
+- FORBIDDEN: local copies, aliased re-imports under a colliding name (`import { X as Y }` where `Y` is an existing global's name), utils defined inside types/fetch/component files.
+
 ## Layer flow (mandatory, never skip a layer)
 Entity (domain) → Repository interface (domain) → PrismaRepository (infrastructure)
 → UseCase (application) → API route (app) → UI component (ui)

@@ -36,7 +36,14 @@ export class PrismaWorkflowTaskRepository implements IWorkflowTaskRepository {
         userConditions.push({ assigned_user_id: filter.userId })
       }
       if (filter.roles && filter.roles.length > 0) {
-        userConditions.push({ assigned_role: { in: filter.roles } })
+        if (filter.userId !== undefined && !isNaN(filter.userId)) {
+          userConditions.push({
+            assigned_role: { in: filter.roles },
+            assigned_user_id: null,
+          })
+        } else {
+          userConditions.push({ assigned_role: { in: filter.roles } })
+        }
       }
       if (userConditions.length > 0) {
         andConditions.push({ OR: userConditions })
@@ -227,7 +234,14 @@ export class PrismaWorkflowTaskRepository implements IWorkflowTaskRepository {
         userConditions.push({ assigned_user_id: filter.userId })
       }
       if (filter?.roles && filter.roles.length > 0) {
-        userConditions.push({ assigned_role: { in: filter.roles } })
+        if (filter?.userId !== undefined && !isNaN(filter.userId)) {
+          userConditions.push({
+            assigned_role: { in: filter.roles },
+            assigned_user_id: null,
+          })
+        } else {
+          userConditions.push({ assigned_role: { in: filter.roles } })
+        }
       }
       if (userConditions.length > 0) {
         statsWhere.OR = userConditions

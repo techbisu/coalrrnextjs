@@ -131,6 +131,8 @@ describe('RegisterPafFamilyUseCase', () => {
         has_disabled_member: false,
       },
       step4: {
+        income_source: 'Agriculture',
+        monthly_income_band: '10000_25000',
         dependency_years: 0,
         land_elsewhere: false,
         house_type: 'OWNED_PACCA',

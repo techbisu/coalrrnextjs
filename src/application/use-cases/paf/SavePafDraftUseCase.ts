@@ -48,12 +48,13 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
       if (s1.has_disabled_member !== undefined) patch.has_disabled_member = s1.has_disabled_member
       if (s1.income_source !== undefined) patch.income_source = s1.income_source
       if (s1.occupation !== undefined) patch.occupation = s1.occupation
-      if (s1.bank_name || s1.account_number || s1.ifsc_code || s1.branch_name) {
+      if (s1.bank_name || s1.account_number || s1.ifsc_code || s1.branch_name || s1.pan_card_file_id !== undefined) {
         const existing = typeof this.repo.findById === 'function' ? await this.repo.findById(request.paf_id) : null
         const currentSocio = ((existing?.socioeconomic || {}) as Record<string, unknown>)
         const currentBank = ((currentSocio.bank_details || {}) as Record<string, unknown>)
         patch.socioeconomic = {
           ...currentSocio,
+          ...(s1.pan_card_file_id !== undefined ? { pan_card_file_id: s1.pan_card_file_id } : {}),
           bank_details: {
             ...currentBank,
             ...(s1.bank_name !== undefined ? { bank_name: s1.bank_name } : {}),
@@ -71,11 +72,16 @@ export class SavePafDraftUseCase implements IUseCase<SavePafDraftRequest, void> 
     const s4 = parsed.data.step4
     if (s4) {
       if (s4.dependency_years !== undefined) patch.dependency_years = s4.dependency_years
-      if (s4.socioeconomic) {
-        patch.socioeconomic = {
-          ...((patch.socioeconomic as Record<string, unknown>) || {}),
-          ...s4.socioeconomic,
-        }
+      if (s4.income_source !== undefined) patch.income_source = s4.income_source
+      const existing = typeof this.repo.findById === 'function' ? await this.repo.findById(request.paf_id) : null
+      const currentSocio = ((existing?.socioeconomic || patch.socioeconomic || {}) as Record<string, unknown>)
+      patch.socioeconomic = {
+        ...currentSocio,
+        ...(s4.monthly_income_band !== undefined ? { monthly_income_band: s4.monthly_income_band } : {}),
+        ...(s4.house_type !== undefined ? { house_type: s4.house_type } : {}),
+        ...(s4.land_elsewhere !== undefined ? { land_elsewhere: s4.land_elsewhere } : {}),
+        ...(s4.land_elsewhere_details !== undefined ? { land_elsewhere_details: s4.land_elsewhere_details } : {}),
+        ...(s4.socioeconomic || {}),
       }
     }
 

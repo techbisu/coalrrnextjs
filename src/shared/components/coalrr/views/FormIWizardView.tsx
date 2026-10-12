@@ -47,17 +47,13 @@ import JSZip from "jszip";
 
 // Modular Sub-Components
 import type { Claim } from "../claims/ClaimTypes";
-import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getCleanOnlyPlotNo } from "../claims/ClaimTypes";
+import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getDisplayPlotNo } from "../claims/ClaimTypes";
 import { ClaimStatusBadge } from "../claims/ClaimStatusBadge";
 import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
-
-function formatNumber(value: string | number | undefined | null, decimals = 2): string {
-  const num = typeof value === "number" ? value : parseFloat(String(value || 0));
-  return isNaN(num) ? "0.00" : num.toFixed(decimals);
-}
+import { formatFixedNumber } from "@/lib/utils/formatters";
 
 export interface Form2BatchRecord {
   batchId: string;
@@ -125,26 +121,39 @@ export interface Form3RowItem {
 }
 
 import { useAuth } from "@/core/authorization/providers/AuthProvider";
+import { useRole } from "@/core/authorization/hooks/useRole";
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
 // Re-export helpers for backward compatibility
-export { getCleanOnlyPlotNo, ClaimStatusBadge };
+export { getDisplayPlotNo, getDisplayPlotNo as getCleanOnlyPlotNo, ClaimStatusBadge };
 
-export function FormIWizardView() {
+export interface FormIWizardViewProps {
+  initialMode?: "list" | "wizard" | "view" | "ecl_view";
+  initialClaim?: Claim | null;
+  onBack?: () => void;
+}
+
+export function FormIWizardView({
+  initialMode = "list",
+  initialClaim = null,
+  onBack,
+}: FormIWizardViewProps = {}) {
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
-  const isCitizen = user?.tenant_id === "public";
+  const { hasRole, hasAnyRole } = useRole();
+  const isCitizen = user?.tenant_id === "public" || hasRole("citizen");
+  const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
 
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
-  >("list");
+  >(initialMode);
   const [activeTab, setActiveTab] = React.useState("form_i");
 
-  const [viewingClaim, setViewingClaim] = React.useState<Claim | null>(null);
+  const [viewingClaim, setViewingClaim] = React.useState<Claim | null>(initialClaim);
   const [uploadingClaim, setUploadingClaim] = React.useState<Claim | null>(
     null
   );
-  const [editingClaim, setEditingClaim] = React.useState<Claim | null>(null);
+  const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
 
   // Filter & Search states for Form 1 Claims Card
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -220,7 +229,7 @@ export function FormIWizardView() {
     if (!claims) return [];
     return claims.filter((c: any) => {
       // 0. Citizen Privacy Isolation Guard
-      if (isCitizen && user && !user.roles?.some((r: string) => r.toLowerCase().includes("admin"))) {
+      if (isCitizen && user && !isAdmin) {
         const uId = (user.id || "").toLowerCase().trim();
         const uPanHash = ((user as any).pan_hash || (user as any).aadhaar_hash || "").toLowerCase().trim();
         const uPanNo = ((user as any).pan_number || "").toUpperCase().trim();
@@ -899,7 +908,7 @@ export function FormIWizardView() {
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-semibold text-xs">
-                            {formatNumber(r.own_share_acres, 4)}
+                            {formatFixedNumber(r.own_share_acres, 4)}
                           </span>
                         ),
                       },
@@ -1103,7 +1112,7 @@ export function FormIWizardView() {
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
-                            {formatNumber(r.totalShareAcres, 4)}
+                            {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
                       },
@@ -1261,7 +1270,7 @@ export function FormIWizardView() {
                         sortable: true,
                         render: (r) => (
                           <span className="tabular-nums font-bold text-xs text-slate-900 dark:text-slate-100">
-                            {formatNumber(r.totalShareAcres, 4)}
+                            {formatFixedNumber(r.totalShareAcres, 4)}
                           </span>
                         ),
                       },
@@ -1340,11 +1349,19 @@ export function FormIWizardView() {
           initialClaim={editingClaim}
           onDone={() => {
             setEditingClaim(null);
-            setMode("list");
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
           }}
           onOpenWorkspace={(claimId) => {
             setEditingClaim(null);
-            setMode("list");
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
             setWorkspaceTemplateCode("FORM_I");
             setWorkspaceClaimId(claimId);
             setIsWorkspaceOpen(true);
@@ -1355,7 +1372,13 @@ export function FormIWizardView() {
       {mode === "view" && viewingClaim && (
         <ClaimReviewCertifyView
           claim={viewingClaim}
-          onDone={() => setMode("list")}
+          onDone={() => {
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
+          }}
           onEdit={() => {
             setEditingClaim(viewingClaim);
             setMode("wizard");
@@ -1366,7 +1389,13 @@ export function FormIWizardView() {
       {mode === "ecl_view" && viewingClaim && (
         <ClaimECLView
           claim={viewingClaim}
-          onDone={() => setMode("list")}
+          onDone={() => {
+            if (onBack) {
+              onBack();
+            } else {
+              setMode("list");
+            }
+          }}
           onEdit={() => {
             setEditingClaim(viewingClaim);
             setMode("wizard");

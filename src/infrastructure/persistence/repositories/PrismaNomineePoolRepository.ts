@@ -601,13 +601,23 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
         const hasForm3 = form3ClaimIdsSet.has(c.id) || form3ClaimIdsSet.has(c?.claim_code)
 
         const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []
-        const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
+        const isUnopted = (p: any) =>
+          p.opted_monetary_in_lieu !== true &&
+          String(p.opted_monetary_in_lieu).toLowerCase() !== 'true' &&
+          p.opted_monetary_in_lieu_of_employment !== true &&
+          String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true'
+        const unoptedPlots = rawPlots.filter(isUnopted)
 
         return isApproved && hasForm3 && unoptedPlots.length > 0
       })
       .map((c: any) => {
         const rawPlots = Array.isArray(c.form_i_claim_plot) && c.form_i_claim_plot.length > 0 ? c.form_i_claim_plot : []
-        const unoptedPlots = rawPlots.filter((p: any) => p.opted_monetary_in_lieu_of_employment !== true && String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true')
+        const isUnopted = (p: any) =>
+          p.opted_monetary_in_lieu !== true &&
+          String(p.opted_monetary_in_lieu).toLowerCase() !== 'true' &&
+          p.opted_monetary_in_lieu_of_employment !== true &&
+          String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true'
+        const unoptedPlots = rawPlots.filter(isUnopted)
         
         const unoptedShareAcres = unoptedPlots.reduce((sum: number, p: any) => sum + (Number(p.own_share_acres || (p as any).share_acres) || 0), 0)
         const plotNumbersStr = unoptedPlots.map((p: any) => (p as any).display_plot_no || p.plot_no || (p as any).plot_number).filter(Boolean).join(', ')

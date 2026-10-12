@@ -1,8 +1,18 @@
-export function formatINR(value: string | number): string {
-  const n = typeof value === 'string' ? Number(value) : value
-  if (isNaN(n)) return value as string
+export function formatINR(value: string | number | { toString(): string } | null | undefined): string {
+  if (value == null) return '₹0.00'
+  const str = typeof value === 'object' && 'toString' in value ? value.toString() : value
+  const n = typeof str === 'string' ? Number(str) : str
+  if (isNaN(n)) {
+    // Non-numeric strings pass through unchanged; NaN numbers / nullish
+    // degrade safely instead of rendering "NaN"/"undefined" in documents.
+    if (typeof value === 'number') return '₹0.00'
+    return String(value)
+  }
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n)
 }
+
+export const formatRupee = formatINR
+
 
 export function formatNumber(value: string | number, decimals = 2): string {
   const n = typeof value === 'string' ? Number(value) : value
@@ -39,4 +49,62 @@ export function timeAgo(val: string | number | null | undefined): string {
 
 export function daysUntil(iso: string): number {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000)
+}
+
+/**
+ * Fixed-decimal numeric display (toFixed semantics with NaN guard).
+ * Use when trailing zeros matter (e.g. acres: "2.5000"). For grouped
+ * thousands separators use formatNumber instead.
+ */
+export function formatFixedNumber(value: string | number | undefined | null, decimals = 2): string {
+  const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
+  return isNaN(num) ? Number(0).toFixed(decimals) : num.toFixed(decimals)
+}
+
+/** Date-only display, en-IN: "25 Aug 2026". */
+export function formatDate(value: string | number | Date): string {
+  return new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+/** Date + time display, en-IN: "25 Aug 2026, 10:30 am". */
+export function formatDateTime(value: string | number | Date): string {
+  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+/**
+ * Indian compact currency magnitude: "1.25 Cr" / "3.50 Lakhs",
+ * grouped number below ₹1,00,000. Non-positive/NaN → "0.00".
+ */
+export function formatINRCompact(value: number): string {
+  const val = Number(value)
+  if (isNaN(val) || val <= 0) return '0.00'
+  if (val >= 10000000) return `${(val / 10000000).toFixed(2)} Cr`
+  if (val >= 100000) return `${(val / 100000).toFixed(2)} Lakhs`
+  return val.toLocaleString('en-IN')
+}
+
+export const formatLakhsCrores = formatINRCompact
+
+
+/** Human-readable byte size: 1536 → "1.5 KB". */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Bytes'
+  const k = 1024
+  const sizes = ['Bytes', 'KB', 'MB', 'GB']
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1)
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+/**
+ * Masked PAN display for UI rendering (never expose full PAN — security.md):
+ * maskPan('1234') → "***-****-1234".
+ */
+export function maskPan(panLast4?: string | null, fullPan?: string | null): string {
+  if (panLast4 && panLast4.length === 4) {
+    return `***-****-${panLast4}`
+  }
+  if (fullPan && fullPan.length >= 4) {
+    return `***-****-${fullPan.slice(-4)}`
+  }
+  return '***-****-****'
 }

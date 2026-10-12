@@ -21,8 +21,14 @@ const globalForLandDI = globalThis as unknown as {
   plotPrerequisiteRegistered: boolean | undefined
 }
 
+import { PrismaLandOwnerRepository } from '@/infrastructure/persistence/repositories/PrismaLandOwnerRepository'
+import { SyncVerifiedLandOwnerUseCase } from '@/application/use-cases/land-acquisition/claims/SyncVerifiedLandOwnerUseCase'
+import { CertifyClaimPlotUseCase } from '@/application/use-cases/land-acquisition/claims/CertifyClaimPlotUseCase'
+import { LookupLandLoserProfileUseCase } from '@/application/use-cases/land-acquisition/claims/LookupLandLoserProfileUseCase'
+
 export const claimRepository = new PrismaClaimRepository()
 export const plotRepository = new PrismaPlotRepository()
+export const landOwnerRepository = new PrismaLandOwnerRepository()
 
 export const getClaimsUseCase = new GetClaimsUseCase(claimRepository)
 export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
@@ -30,6 +36,9 @@ export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?
 export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
 export const approveClaimUseCase = globalForLandDI.approveClaimUseCase ?? new ApproveClaimUseCase()
+export const syncVerifiedLandOwnerUseCase = new SyncVerifiedLandOwnerUseCase(landOwnerRepository)
+export const certifyClaimPlotUseCase = new CertifyClaimPlotUseCase(claimRepository, syncVerifiedLandOwnerUseCase)
+export const lookupLandLoserProfileUseCase = new LookupLandLoserProfileUseCase(landOwnerRepository)
 
 // Register the Land Acquisition prerequisite plugin once at startup.
 // This is the ONLY place where module-specific prerequisite logic is connected to the core.

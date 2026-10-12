@@ -2,16 +2,19 @@ import { NextResponse } from 'next/server';
 import { uploadFileUseCase } from '@/infrastructure/di/Container';
 import { DocumentUploadSchema } from '@/core/validation/schemas/documentUpload.schema';
 import { getCurrentUser } from '@/lib/auth';
+import { getCurrentCitizen } from '@/lib/citizen-auth';
 import path from 'path';
 
 export async function POST(request: Request) {
   try {
-    // Get authenticated user — require authentication, no fallback to 'anonymous'
+    // Get authenticated user — support both enterprise employee session and public citizen portal session (DEC-3)
     const user = await getCurrentUser();
-    if (!user) {
+    const citizen = user ? null : await getCurrentCitizen().catch(() => null);
+
+    if (!user && !citizen) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const owner_id = user.id;
+    const owner_id = user ? user.id : citizen!.id;
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
