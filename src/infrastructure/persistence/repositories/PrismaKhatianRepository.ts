@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { IKhatianRepository } from '@/modules/land-acquisition/interfaces/IKhatianRepository'
 import type { TxClient } from '@/core/database/ITransactionManager'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { getPlotTypeCode } from '@/shared/utils/plot.utils'
 
 export class PrismaKhatianRepository implements IKhatianRepository {
   private getDb(tx?: TxClient) {
@@ -19,12 +20,14 @@ export class PrismaKhatianRepository implements IKhatianRepository {
     })
   }
 
-  async findByMouzaAndNo(mouzaLgd: bigint, khatianNo: string, tx?: TxClient): Promise<any | null> {
+  async findByMouzaAndNo(mouzaLgd: bigint, khatianNo: string, tx?: TxClient, khatianType?: string): Promise<any | null> {
     const client = this.getDb(tx)
+    const typeCode = khatianType ? (getPlotTypeCode(khatianType) || '1') : undefined
     return client.khatian.findFirst({
       where: {
         mouza_lgd: mouzaLgd,
         khatian_no: khatianNo.trim(),
+        ...(typeCode ? { khatian_type: typeCode } : {}),
       },
       include: {
         khatian_plot: true,
@@ -41,15 +44,21 @@ export class PrismaKhatianRepository implements IKhatianRepository {
   }, tx?: TxClient): Promise<any> {
     const client = this.getDb(tx)
     const cleanNo = params.khatianNo.trim()
-    const khatianType = params.khatianType || 'TENANCY'
-    const khatianId = `${params.mouzaLgd}-${khatianType}-${cleanNo}`
+    const khatianType = getPlotTypeCode(params.khatianType) || '1'
+    const khatianId = `${params.mouzaLgd}${khatianType}${cleanNo}`
     const epoch = nowEpoch()
     const actor = params.actor || 'system'
 
     const existing = await client.khatian.findFirst({
       where: {
-        mouza_lgd: params.mouzaLgd,
-        khatian_no: cleanNo,
+        OR: [
+          { khatian_id: khatianId },
+          {
+            mouza_lgd: params.mouzaLgd,
+            khatian_no: cleanNo,
+            khatian_type: khatianType,
+          },
+        ],
       },
     })
 

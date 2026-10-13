@@ -221,3 +221,110 @@ export function autoSetOptionalPlotFields(
 
   return null;
 }
+
+/**
+ * Strips state_lgd, mouza_lgd, and plot_ty prefixes from a raw/composite plot string,
+ * returning ONLY the pure plot number (e.g. '1928190521101' -> '101', 'LR 101' -> '101').
+ */
+export function extractCleanPlotNumber(
+  plotNo: any,
+  stateLgd?: string | number | bigint | null,
+  mouzaLgd?: string | number | bigint | null,
+  plotTy?: string | null
+): string {
+  if (!plotNo && plotNo !== 0) return '';
+
+  let str = String(plotNo).trim();
+  const sLgd = stateLgd ? String(stateLgd) : '';
+  const mLgd = mouzaLgd ? String(mouzaLgd) : '';
+
+  // Strip LGD prefixes if provided
+  if (sLgd && mLgd && str.startsWith(`${sLgd}${mLgd}`)) {
+    str = str.slice(`${sLgd}${mLgd}`.length);
+    const pCode = plotTy ? getPlotTypeCode(plotTy) : '';
+    if (pCode && str.startsWith(pCode)) {
+      str = str.slice(pCode.length);
+    }
+  } else if (mLgd && str.startsWith(mLgd)) {
+    str = str.slice(mLgd.length);
+    const pCode = plotTy ? getPlotTypeCode(plotTy) : '';
+    if (pCode && str.startsWith(pCode)) {
+      str = str.slice(pCode.length);
+    }
+  } else if (sLgd && str.startsWith(sLgd)) {
+    str = str.slice(sLgd.length);
+  }
+
+  // Auto-detect composite plot numbers when length >= 10 (e.g. 1928190521101: 2 state + 7 mouza + 1 type + plot)
+  if (/^\d{10,}$/.test(str)) {
+    if (str.length >= 11) {
+      str = str.slice(10); // strip 2 state + 7 mouza + 1 type
+    } else if (str.length === 10) {
+      str = str.slice(9);
+    }
+  }
+
+  // Strip type tag (LR / RS / CS or 1 / 2 / 3 with delimiter)
+  str = str.replace(/^(LR|RS|CS)[\s_\-]*/i, '');
+  if (plotTy) {
+    str = str.replace(/^(1|2|3)[\s_\-]+/, '');
+  }
+
+  // Handle delimiter separators like "19_101_LR_45"
+  if (str.includes('_')) {
+    const parts = str.split('_');
+    str = parts[parts.length - 1];
+  } else if (str.includes('-') && !str.includes('/')) {
+    const parts = str.split('-');
+    str = parts[parts.length - 1];
+  }
+
+  // Strip leading zeros if purely numeric (keep '0' if plot is 0)
+  str = str.replace(/^0+(?=\d)/, '');
+
+  return str.trim();
+}
+
+/**
+ * Resolves a 64-bit integer composite plot ID from a raw/composite plot number.
+ * e.g. '1928190521101' -> 1928190521101n
+ */
+export function resolveCompositePlotId(params: {
+  rawPlotNo: string | number | bigint;
+  stateLgd?: string | number | bigint | null;
+  mouzaLgd?: string | number | bigint | null;
+  plotTy?: string | null;
+  plotNumber?: string | null;
+  bataNo?: string | null;
+}): bigint {
+  const rawStr = String(params.rawPlotNo).trim();
+
+  // If already a numeric string of 10+ digits, return BigInt directly
+  if (/^\d{10,}$/.test(rawStr)) {
+    try {
+      return BigInt(rawStr);
+    } catch {}
+  }
+
+  // Otherwise, generate composite string
+  const sLgd = params.stateLgd || '19';
+  const mLgd = params.mouzaLgd || '2819052';
+  const pTyCode = getPlotTypeCode(params.plotTy);
+  const pNum = params.plotNumber || extractCleanPlotNumber(rawStr, sLgd, mLgd, params.plotTy) || rawStr;
+  const composite = generatePlotNo({
+    stateLgd: sLgd,
+    mouzaLgd: mLgd,
+    plotTy: pTyCode,
+    plotNumber: pNum,
+    bataNo: params.bataNo || '',
+  });
+
+  try {
+    return BigInt(composite);
+  } catch {
+    // Fallback hash/timestamp if non-numeric chars in bata
+    const numericOnly = composite.replace(/\D/g, '');
+    return BigInt(numericOnly || '0');
+  }
+}
+

@@ -3,6 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
 import { IShareRegisterRepository } from '@/modules/land-acquisition/interfaces/IShareRegisterRepository'
 import { IKhatianPlotRepository } from '@/modules/land-acquisition/interfaces/IKhatianPlotRepository'
+import { extractCleanPlotNumber, resolveCompositePlotId } from '@/shared/utils/plot.utils'
 import { randomUUID } from 'crypto'
 
 export interface PopulateShareRegisterDTO {
@@ -55,12 +56,17 @@ export class PopulateShareRegisterUseCase implements IUseCase<PopulateShareRegis
         for (const sched of schedules) {
           let resolvedPlotId = sched.plot_id
 
-          // If sched.plot_id is null, resolve via master.land_plot by mouza and plot_no
+          // If sched.plot_id is null, resolve via master.land_plot by composite id or clean plot_no
           if (!resolvedPlotId && sched.mouza_lgd && sched.plot_no) {
+            const cleanNo = extractCleanPlotNumber(sched.plot_no, undefined, sched.mouza_lgd) || sched.plot_no
+            const compId = resolveCompositePlotId({ rawPlotNo: sched.plot_no, mouzaLgd: sched.mouza_lgd })
             const lp = await tx.land_plot.findFirst({
               where: {
-                mouza_lgd: sched.mouza_lgd,
-                plot_number: sched.plot_no,
+                OR: [
+                  { plot_id: compId },
+                  { mouza_lgd: sched.mouza_lgd, plot_number: cleanNo },
+                  { mouza_lgd: sched.mouza_lgd, plot_number: sched.plot_no },
+                ],
               },
               select: { plot_id: true },
             })

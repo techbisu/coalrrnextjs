@@ -15,7 +15,7 @@ export interface KhatianDTO {
 
 export interface IKhatianRepository {
   findById(khatianId: string, tx?: TxClient): Promise<any | null>
-  findByMouzaAndNo(mouzaLgd: bigint, khatianNo: string, tx?: TxClient): Promise<any | null>
+  findByMouzaAndNo(mouzaLgd: bigint, khatianNo: string, tx?: TxClient, khatianType?: string): Promise<any | null>
   getOrCreate(params: {
     mouzaLgd: bigint
     khatianNo: string

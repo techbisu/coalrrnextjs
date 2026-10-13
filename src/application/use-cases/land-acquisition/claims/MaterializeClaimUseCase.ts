@@ -7,6 +7,7 @@ import { IKhatianShareRepository } from '@/modules/land-acquisition/interfaces/I
 import { IShareRegisterRepository } from '@/modules/land-acquisition/interfaces/IShareRegisterRepository'
 import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { getPlotTypeCode, extractCleanPlotNumber, resolveCompositePlotId } from '@/shared/utils/plot.utils'
 import { randomUUID } from 'crypto'
 
 export interface MaterializeClaimDTO {
@@ -67,29 +68,50 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
         let primaryPlotId = ''
 
         for (const p of plots) {
-          const plotNo = String(p.plot_no || '0').trim()
+          const rawPlotNo = String(p.plot_no || '0').trim()
           const khatianNo = String(p.khatian_no || '1').trim()
+          const khatianTypeCode = getPlotTypeCode(p.khatian_type) || '1'
           const deedArea = Number(p.own_share_acres) || 0
 
           // Resolve Mouza LGD
           let mouzaLgd = BigInt(0)
           if (claim.village_lgd) mouzaLgd = BigInt(String(claim.village_lgd))
           if (claim.district_lgd && mouzaLgd === BigInt(0)) mouzaLgd = BigInt(String(claim.district_lgd))
+          if (mouzaLgd === BigInt(0)) mouzaLgd = BigInt(1)
+
+          const cleanPlotNumber = extractCleanPlotNumber(rawPlotNo, undefined, mouzaLgd, khatianTypeCode) || rawPlotNo
+          const compositePlotId = resolveCompositePlotId({
+            rawPlotNo,
+            mouzaLgd,
+            plotTy: khatianTypeCode,
+            plotNumber: cleanPlotNumber,
+          })
 
           // 1. master.land_plot get-or-create
           let landPlot = await tx.land_plot.findFirst({
             where: {
-              ...(mouzaLgd > BigInt(0) ? { mouza_lgd: mouzaLgd } : {}),
-              plot_number: plotNo,
+              OR: [
+                { plot_id: compositePlotId },
+                {
+                  mouza_lgd: mouzaLgd,
+                  plot_number: cleanPlotNumber,
+                  plot_ty: khatianTypeCode,
+                },
+                {
+                  mouza_lgd: mouzaLgd,
+                  plot_number: rawPlotNo,
+                },
+              ],
             },
           })
 
           if (!landPlot) {
             landPlot = await tx.land_plot.create({
               data: {
-                mouza_lgd: mouzaLgd > BigInt(0) ? mouzaLgd : BigInt(1),
-                plot_number: plotNo,
-                plot_ty: 'LR',
+                plot_id: compositePlotId,
+                mouza_lgd: mouzaLgd,
+                plot_number: cleanPlotNumber,
+                plot_ty: khatianTypeCode,
                 bata_no: '',
                 total_ror_area: deedArea,
                 entry_by: actor,
@@ -105,7 +127,7 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
           const khatian = await this.khatianRepo.getOrCreate({
             mouzaLgd: landPlot.mouza_lgd,
             khatianNo,
-            khatianType: 'TENANCY',
+            khatianType: khatianTypeCode,
             actor,
           }, tx)
 
@@ -188,6 +210,8 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
             where: { id: p.id },
             data: {
               share_reg_id: newShareRegId,
+              khatian_id: khatian.khatian_id,
+              plot_id: plotId,
               title_approval_status: 'CLEAR',
               title_verified_by: actor,
               title_verified_ts: new Date(),

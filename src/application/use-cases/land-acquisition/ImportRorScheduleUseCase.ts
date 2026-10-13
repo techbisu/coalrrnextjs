@@ -5,6 +5,7 @@ import { IKhatianRepository } from '@/modules/land-acquisition/interfaces/IKhati
 import { IKhatianPlotRepository } from '@/modules/land-acquisition/interfaces/IKhatianPlotRepository'
 import { IKhatianShareRepository } from '@/modules/land-acquisition/interfaces/IKhatianShareRepository'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { getPlotTypeCode, extractCleanPlotNumber, resolveCompositePlotId } from '@/shared/utils/plot.utils'
 import { randomUUID } from 'crypto'
 
 export interface RorOwnerEntry {
@@ -115,24 +116,42 @@ export class ImportRorScheduleUseCase implements IUseCase<ImportRorScheduleDTO, 
         let createdShares = 0
 
         for (const plot of dto.plots) {
-          const plotNo = String(plot.plot_no).trim()
-          const plotTy = (plot.plot_ty || 'LR').toUpperCase()
+          const rawPlotNo = String(plot.plot_no).trim()
+          const plotTy = getPlotTypeCode(plot.plot_ty) || '1'
           const totalRorArea = Number(plot.total_ror_area)
+
+          const cleanPlotNumber = extractCleanPlotNumber(rawPlotNo, undefined, mouzaLgd, plotTy) || rawPlotNo
+          const compositePlotId = resolveCompositePlotId({
+            rawPlotNo,
+            mouzaLgd,
+            plotTy,
+            plotNumber: cleanPlotNumber,
+          })
 
           // 2a. Land Plot Get-or-Create
           let landPlot = await tx.land_plot.findFirst({
             where: {
-              mouza_lgd: mouzaLgd,
-              plot_number: plotNo,
-              plot_ty: plotTy,
+              OR: [
+                { plot_id: compositePlotId },
+                {
+                  mouza_lgd: mouzaLgd,
+                  plot_number: cleanPlotNumber,
+                  plot_ty: plotTy,
+                },
+                {
+                  mouza_lgd: mouzaLgd,
+                  plot_number: rawPlotNo,
+                },
+              ],
             },
           })
 
           if (!landPlot) {
             landPlot = await tx.land_plot.create({
               data: {
+                plot_id: compositePlotId,
                 mouza_lgd: mouzaLgd,
-                plot_number: plotNo,
+                plot_number: cleanPlotNumber,
                 plot_ty: plotTy,
                 bata_no: '',
                 total_ror_area: totalRorArea,
@@ -147,7 +166,7 @@ export class ImportRorScheduleUseCase implements IUseCase<ImportRorScheduleDTO, 
 
           for (const khat of plot.khatians) {
             const khatianNo = String(khat.khatian_no).trim()
-            const khatianType = khat.khatian_type || 'TENANCY'
+            const khatianType = getPlotTypeCode(khat.khatian_type) || '1'
 
             // 2b. Khatian Get-or-Create
             const khatian = await this.khatianRepo.getOrCreate({

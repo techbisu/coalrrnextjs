@@ -395,6 +395,22 @@
 - **Enforcement Layer**: Domain Engine + Use Case + Database Constraints (`chk_fic_ownership`, `uq_share_register_proposal_slice`)
 - **Last Verified**: 2026-10-13
 
+---
 
-
-
+### BR-32: Land Plot Composite BigInt & Clean Plot Numbering / Khatian ID Formula Invariant
+- **Category**: Master Data / Spatial & Record of Rights Identification
+- **Rule Statement**:
+  1. **Plot Primary Key Representation**: In `master.land_plot`, `plot_id` (BIGINT) stores the 64-bit integer composite code formed by `state_lgd + mouza_lgd + plot_ty + plot_number + bata_no` (e.g. `1928190521101n`), resolved via `resolveCompositePlotId()`.
+  2. **Clean Plot Numbering**: In `master.land_plot`, `plot_number` (VARCHAR(15)) stores exclusively the pure filtered plot number (e.g. `'101'`), derived via `extractCleanPlotNumber()` by stripping state LGD, mouza LGD, and type prefixes.
+  3. **Khatian Identification Formula**: In `master.khatian`, the primary key `khatian_id` is deterministically computed as:
+     $$\text{khatian\_id} = \text{mouza\_lgd} + \text{khatian\_type} + \text{khatian\_number}$$
+     (e.g. mouza `2819052` + type `'1'` + khatian `'87'` $\implies$ `'2819052187'`).
+  4. **Khatian Type Numeric Coding**: In `master.khatian`, `khatian_type` stores the standard numeric tenancy classification code (`'1'` = LR, `'2'` = RS, `'3'` = CS), sourced directly from `claims.form_i_claim_plot.khatian_type` (normalized via `getPlotTypeCode()`).
+- **Verification Status**: **HOLDS** (Verified 2026-10-13)
+- **Code & Catalog Evidence**:
+  - Utility Functions: `src/shared/utils/plot.utils.ts` (`extractCleanPlotNumber`, `resolveCompositePlotId`, `getPlotTypeCode`)
+  - Repository: `src/infrastructure/persistence/repositories/PrismaKhatianRepository.ts` (`getOrCreate`, `findByMouzaAndNo`)
+  - Use Cases: `src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts`, `src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts`, `src/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase.ts`
+  - Unit Tests: `tests/unit/shared/utils/plot-khatian.test.ts` (10/10 passing tests)
+- **Enforcement Layer**: Clean Architecture Repositories + Shared Plot Utilities + Use Cases
+- **Last Verified**: 2026-10-13
