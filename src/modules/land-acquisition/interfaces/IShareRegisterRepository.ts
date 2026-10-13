@@ -63,4 +63,16 @@ export interface IShareRegisterRepository {
   updateStatus(shareRegId: string, shareStatus: string, claimId?: string, actor?: string, tx?: TxClient): Promise<any>
   backfillPan(shareRegId: string, panHash: string, actor?: string, tx?: TxClient): Promise<any>
   lockRegister(proposalId: string, lockedTs: bigint, actor?: string, tx?: TxClient): Promise<number>
+  getShareRegisterView(targetProposalId?: string, search?: string): Promise<any>
+  addEntry(data: {
+    proposal_id: string
+    schedule_id?: string
+    owner_name: string
+    pan_no?: string
+    owner_type?: string
+    khatian_no?: string
+    dept_code?: string
+    actor: string
+  }): Promise<any>
+  deleteEntry(shareRegId: string): Promise<{ success: boolean; error?: string }>
 }

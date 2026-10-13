@@ -8,6 +8,22 @@ export class RoleService {
     private permissionRepo: IPermissionRepository
   ) {}
 
+  async list() {
+    return this.roleRepo.findAll()
+  }
+
+  async getById(id: string) {
+    return this.roleRepo.findById(id)
+  }
+
+  async getUserRoles(userId: string) {
+    return this.roleRepo.findByUser(userId)
+  }
+
+  async setUserRoles(userId: string, roleIds: string[]) {
+    await this.roleRepo.syncUserRoles(userId, roleIds)
+  }
+
   async create(data: any) {
     return this.roleRepo.create(data)
   }

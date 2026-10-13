@@ -220,6 +220,95 @@ export class ManualMilestoneService {
       return Fail(e.message)
     }
   }
+
+  async getMilestones(entityType: string, entityId: string): Promise<Result<any[]>> {
+    try {
+      const milestones = await db.manual_milestone.findMany({
+        where: { entity_type: entityType, entity_id: entityId },
+        orderBy: { sent_at: 'desc' }
+      })
+
+      const formattedMilestones = milestones.map(m => ({
+        id: m.id,
+        milestone_type: m.milestone_type,
+        authority: m.authority_name,
+        reference_no: m.reference_no,
+        milestone_date: m.sent_at
+          ? m.sent_at.toISOString()
+          : (m.received_at
+            ? m.received_at.toISOString()
+            : new Date(Number(m.entry_ts || 0) * 1000).toISOString()),
+        outcome: m.outcome,
+        remarks: m.remarks,
+        document_id: m.document_id,
+        entry_ts: m.entry_ts.toISOString(),
+        entry_by: m.entry_by || 'system'
+      }))
+
+      return Ok(formattedMilestones)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.getMilestones error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  async updateMilestone(entityId: string, milestoneId: string, data: {
+    milestone_type?: string;
+    authority?: string;
+    reference_no?: string;
+    outcome?: string;
+    remarks?: string;
+    document_id?: string;
+  }): Promise<Result<any>> {
+    try {
+      const existing = await db.manual_milestone.findUnique({
+        where: { id: milestoneId }
+      })
+
+      if (!existing || existing.entity_id !== entityId) {
+        return Fail('Milestone not found')
+      }
+
+      const updated = await db.manual_milestone.update({
+        where: { id: milestoneId },
+        data: {
+          milestone_type: data.milestone_type || existing.milestone_type,
+          authority_name: data.authority !== undefined ? data.authority : existing.authority_name,
+          reference_no: data.reference_no !== undefined ? data.reference_no : existing.reference_no,
+          outcome: data.outcome || existing.outcome,
+          remarks: data.remarks !== undefined ? data.remarks : existing.remarks,
+          document_id: data.document_id !== undefined ? data.document_id : existing.document_id,
+          updt_ts: new Date()
+        }
+      })
+
+      return Ok(updated)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.updateMilestone error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  async deleteMilestone(entityId: string, milestoneId: string): Promise<Result<boolean>> {
+    try {
+      const existing = await db.manual_milestone.findUnique({
+        where: { id: milestoneId }
+      })
+
+      if (!existing || existing.entity_id !== entityId) {
+        return Fail('Milestone not found')
+      }
+
+      await db.manual_milestone.delete({
+        where: { id: milestoneId }
+      })
+
+      return Ok(true)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.deleteMilestone error:', e)
+      return Fail(e.message)
+    }
+  }
 }
 
 export const manualMilestoneService = new ManualMilestoneService()

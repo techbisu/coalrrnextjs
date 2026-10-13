@@ -49,5 +49,11 @@ export const ProjectSchema = z.object({
 
 export const CreateProjectSchema = ProjectSchema
 
+export const ProjectBoundarySchema = z.object({
+  boundary: z.string().min(1, 'Boundary cannot be empty'),
+});
+export type ProjectBoundaryInput = z.infer<typeof ProjectBoundarySchema>;
+
 export type ProjectInput = z.input<typeof ProjectSchema>;
 export type ProjectOutput = z.output<typeof ProjectSchema>;
+

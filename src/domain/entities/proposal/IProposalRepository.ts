@@ -146,4 +146,9 @@ export interface IProposalRepository {
   getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; current_stage_cd?: string; plots_locked: boolean; plot_count: number } | null>;
   lockPlotSchedule(proposalId: string): Promise<void>;
   checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;
+  getPlotsSummary(proposalId: string): Promise<any[]>;
+  getPlotDetails(scheduleId: bigint, proposalId: string): Promise<any | null>;
+  getMouzaDetails(mouzaLgd: bigint): Promise<any | null>;
+  getProposalStateLgd(proposalId: string): Promise<string | null>;
+  getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null>;
 }

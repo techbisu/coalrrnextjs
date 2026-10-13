@@ -3,6 +3,14 @@ import { IPermissionRepository } from '../interfaces/IPermissionRepository'
 export class PermissionService {
   constructor(private permissionRepo: IPermissionRepository) {}
 
+  async list() {
+    return this.permissionRepo.findAll()
+  }
+
+  async getById(id: string) {
+    return this.permissionRepo.findById(id)
+  }
+
   async create(data: any) {
     return this.permissionRepo.create(data)
   }

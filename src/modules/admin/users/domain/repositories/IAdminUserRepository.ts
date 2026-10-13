@@ -9,4 +9,8 @@ export interface IAdminUserRepository {
   create(user: AdminUser): Promise<AdminUser>
   update(user: AdminUser): Promise<AdminUser>
   delete(id: string | number): Promise<void>
+  getUserDetails(idOrIdentifier: string): Promise<any | null>
+  getUserProfile(userId: number): Promise<{ user: any; scope: any; roles: any[] } | null>
+  updateProfile(userId: number, data: { name: string; designation?: string | null; mobile?: string | null; email?: string | null }): Promise<any>
+  changePassword(userId: number, currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }>
 }

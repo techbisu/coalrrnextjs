@@ -1368,6 +1368,122 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     return { allowed: true };
   }
+
+  async getPlotsSummary(proposalId: string): Promise<any[]> {
+    const plots = await db.plot_schedule.findMany({
+      where: {
+        proposal_id: proposalId,
+        del_ts: null,
+        acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED'] }
+      },
+      select: {
+        schedule_id: true,
+        plot_no: true,
+        mouza_lgd: true,
+        to_be_acquired_area: true,
+        acq_status: true,
+      },
+      orderBy: { plot_no: 'asc' }
+    });
+
+    const mouzaLgds = Array.from(new Set(plots.map((p) => p.mouza_lgd)));
+    const mouzas = mouzaLgds.length > 0
+      ? await db.mouza.findMany({
+          where: { mouza_lgd: { in: mouzaLgds } },
+          select: { mouza_lgd: true, mouza_en: true }
+        })
+      : [];
+    const mouzaMap = new Map(mouzas.map((m) => [m.mouza_lgd.toString(), m.mouza_en]));
+
+    return plots.map((p) => ({
+      schedule_id: Number(p.schedule_id),
+      plot_no: p.plot_no,
+      mouza_lgd: Number(p.mouza_lgd),
+      mouza_name: mouzaMap.get(p.mouza_lgd.toString()) || '',
+      area_acres: Number(p.to_be_acquired_area),
+      acq_status: p.acq_status,
+    }));
+  }
+
+  async getPlotDetails(scheduleId: bigint, proposalId: string): Promise<any | null> {
+    const plot = await db.plot_schedule.findUnique({
+      where: { schedule_id: scheduleId },
+      include: {
+        plot_schedule_land_type: true
+      }
+    });
+
+    if (!plot || plot.proposal_id.toString() !== proposalId) {
+      return null;
+    }
+
+    return {
+      mouza_lgd: plot.mouza_lgd.toString(),
+      plot_no: plot.plot_no,
+      plot_ty: plot.plot_ty,
+      plot_number: plot.plot_number,
+      bata_no: plot.bata_no,
+      opt_plot_ty: plot.opt_plot_ty,
+      opt_plot: plot.opt_plot,
+      opt_bata: plot.opt_bata,
+      total_ror_area: Number(plot.total_ror_area),
+      previously_purchased_area: Number((plot as any).previously_purchased_area || 0),
+      available_area: Number((plot as any).available_area ?? Math.max(0, Number(plot.total_ror_area) - Number((plot as any).previously_purchased_area || 0))),
+      annexure_state: (plot as any).annexure_state || 'A',
+      to_be_acquired_area: Number(plot.to_be_acquired_area),
+      acq_status: plot.acq_status,
+      entry_by: plot.entry_by,
+      land_types: Object.values(
+        plot.plot_schedule_land_type.reduce((acc: any, lt: any) => {
+          const id = Number(lt.landt_id);
+          const key = `${id}_${lt.area}_${lt.use_purpose || 'EXCAVATION'}`;
+          if (!acc[key]) {
+            acc[key] = {
+              landt_id: id,
+              area: Number(lt.area),
+              use_purpose: lt.use_purpose || 'EXCAVATION',
+              sub_types: []
+            };
+          }
+          if (lt.sub_landt_id) {
+            acc[key].sub_types.push({
+              sub_landt_id: Number(lt.sub_landt_id),
+              area_to_acquire: Number(lt.area_to_acquire)
+            });
+          }
+          return acc;
+        }, {})
+      )
+    };
+  }
+
+  async getMouzaDetails(mouzaLgd: bigint): Promise<any | null> {
+    return db.mouza.findUnique({
+      where: { mouza_lgd: mouzaLgd },
+      select: {
+        jl_no: true,
+        state_lgd: true,
+        district_lgd: true,
+        block_lgd: true,
+      }
+    });
+  }
+
+  async getProposalStateLgd(proposalId: string): Promise<string | null> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      include: { area: { select: { state_lgd: true } } }
+    });
+    return proposal?.area?.state_lgd?.toString() || null;
+  }
+
+  async getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null> {
+    const plot = await db.plot_schedule.findUnique({
+      where: { schedule_id: scheduleId },
+      select: { schedule_id: true, plot_no: true, proposal_id: true }
+    });
+    return plot ? { schedule_id: plot.schedule_id, plot_no: plot.plot_no, proposal_id: plot.proposal_id } : null;
+  }
 }
 
 // Force recompile: live workflow phase overlay (badge fix)

@@ -54,8 +54,8 @@ describe('Plot and Khatian Formulations', () => {
 
   describe('resolveCompositePlotId', () => {
     it('returns exact BigInt composite from 13-digit composite string', () => {
-      expect(resolveCompositePlotId({ rawPlotNo: '1928190521101' })).toBe(1928190521101n)
-      expect(resolveCompositePlotId({ rawPlotNo: '1928190521102' })).toBe(1928190521102n)
+      expect(resolveCompositePlotId({ rawPlotNo: '1928190521101' })).toBe(BigInt('1928190521101'))
+      expect(resolveCompositePlotId({ rawPlotNo: '1928190521102' })).toBe(BigInt('1928190521102'))
     })
 
     it('generates composite BigInt from clean plot and mouzaLgd', () => {
@@ -65,7 +65,7 @@ describe('Plot and Khatian Formulations', () => {
         mouzaLgd: '2819052',
         plotTy: '1',
       })
-      expect(id).toBe(1928190521101n)
+      expect(id).toBe(BigInt('1928190521101'))
     })
   })
 
@@ -82,7 +82,7 @@ describe('Plot and Khatian Formulations', () => {
       }
 
       const created = await repo.getOrCreate({
-        mouzaLgd: 2819052n,
+        mouzaLgd: BigInt('2819052'),
         khatianNo: '87',
         khatianType: '1',
         actor: 'test-agent',
@@ -92,7 +92,7 @@ describe('Plot and Khatian Formulations', () => {
       expect(created.khatian_id).toBe('2819052187')
       expect(created.khatian_no).toBe('87')
       expect(created.khatian_type).toBe('1')
-      expect(created.mouza_lgd).toBe(2819052n)
+      expect(created.mouza_lgd).toBe(BigInt('2819052'))
     })
 
     it('normalizes khatianType from "LR" to "1"', async () => {
@@ -107,7 +107,7 @@ describe('Plot and Khatian Formulations', () => {
       }
 
       const created = await repo.getOrCreate({
-        mouzaLgd: 2819052n,
+        mouzaLgd: BigInt('2819052'),
         khatianNo: '87',
         khatianType: 'LR',
       }, mockTx)

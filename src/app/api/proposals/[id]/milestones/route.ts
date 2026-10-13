@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { db } from '@/lib/db';
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService';
 import { registerMilestoneHook } from '@/core/workflow/interfaces/IWorkflowMilestoneHook';
 import { landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService';
@@ -26,29 +25,12 @@ export async function GET(
     const { id } = await params;
 
     try {
-      const milestones = await db.manual_milestone.findMany({
-        where: { entity_type: 'proposal', entity_id: id },
-        orderBy: { sent_at: 'desc' }
-      });
+      const result = await manualMilestoneService.getMilestones('proposal', id);
+      if (!result.isSuccess) {
+        return NextResponse.json({ error: 'Failed to fetch milestones', message: result.error }, { status: 500 });
+      }
 
-      const formattedMilestones = milestones.map(m => ({
-        id: m.id,
-        milestone_type: m.milestone_type,
-        authority: m.authority_name,
-        reference_no: m.reference_no,
-        milestone_date: m.sent_at
-          ? m.sent_at.toISOString()
-          : (m.received_at
-            ? m.received_at.toISOString()
-            : new Date(Number(m.entry_ts || 0) * 1000).toISOString()),
-        outcome: m.outcome,
-        remarks: m.remarks,
-        document_id: m.document_id,
-        entry_ts: m.entry_ts.toISOString(),
-        entry_by: m.entry_by || 'system'
-      }));
-
-      return NextResponse.json(formattedMilestones, { status: 200 });
+      return NextResponse.json(result.value, { status: 200 });
     } catch (error: any) {
       console.error('Error fetching milestones:', error);
       return NextResponse.json({ error: 'Internal server error', message: error.message }, { status: 500 });

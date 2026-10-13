@@ -41,9 +41,9 @@ export async function POST(req: NextRequest) {
     const data = parseResult.data
 
     const result = await createProposalUseCase.execute({
-      project_id: data.project_id,
+      project_id: data.project_id || data.proj_cd || '',
       acq_mode_id: data.acq_mode_id,
-      proposal_title: data.proposal_title,
+      proposal_title: data.proposal_title || data.proposal_no || 'Acquisition Proposal',
       description: data.description,
       area_office: data.area_office,
       colliery_code: data.mine_cd || (data as any).colliery_code,
