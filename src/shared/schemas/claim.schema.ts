@@ -11,11 +11,14 @@ export const plotEntrySchema = z.object({
   link_deed_no: z.string().optional(),
   ownership_date: z.string().optional(),
   transferor_name: z.string().optional(),
+  share_reg_id: z.string().optional(),
   opted_monetary_in_lieu: z.boolean().optional(),
   opted_monetary_in_lieu_of_employment: z.boolean().optional(),
 })
 
 export const submitClaimSchema = z.object({
+  share_reg_id: z.string().optional(),
+  ownership_source: z.enum(['RECORDED_OWNER', 'INHERITED', 'POST_NOTIFICATION_TRANSFEREE']).optional().default('RECORDED_OWNER'),
   authType: z.enum(['pan', 'aadhaar', 'epic']).optional(),
   panNumber: z.string().optional(),
   aadhaarNumber: z.string().optional(),

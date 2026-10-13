@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { randomUUID } from 'crypto'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { populateShareRegisterUseCase, lockShareRegisterUseCase } from '@/infrastructure/di/Container'
 
 /**
  * GET /api/claims/share-register
@@ -249,82 +250,20 @@ export async function POST(req: NextRequest) {
     if (action === 'populate') {
       if (!proposal_id) return badRequest('proposal_id is required for populate')
 
-      const proposal = await db.acq_proposal.findUnique({
-        where: { proposal_id },
-        select: { proposal_id: true, acq_mode_id: true },
-      })
-      if (!proposal) return badRequest('Proposal not found')
-
-      const schedules = await db.plot_schedule.findMany({
-        where: { proposal_id, del_ts: null },
+      const result = await populateShareRegisterUseCase.execute({
+        proposal_id,
+        actor: String(user.id || 'system'),
       })
 
-      if (schedules.length === 0) {
-        return badRequest('No plot schedules found for this proposal')
-      }
-
-      let createdCount = 0
-      for (const sched of schedules) {
-        const plotId = sched.plot_id || BigInt(sched.schedule_id)
-        
-        // Check if entries already exist for this schedule
-        const existing = await db.share_register.findFirst({
-          where: {
-            proposal_id,
-            schedule_id: sched.schedule_id,
-          },
-        })
-
-        if (!existing) {
-          // Check if there are khatians for this plot
-          const khatians = await db.khatian.findMany({
-            where: { plot_id: plotId },
-            include: { khatian_share: true },
-          })
-
-          if (khatians.length > 0 && khatians.some((k) => k.khatian_share.length > 0)) {
-            for (const khat of khatians) {
-              for (const sh of khat.khatian_share) {
-                await db.share_register.create({
-                  data: {
-                    share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
-                    proposal_id,
-                    schedule_id: sched.schedule_id,
-                    acq_mode_id: proposal.acq_mode_id,
-                    plot_id: plotId,
-                    khatian_id: khat.khatian_id,
-                    owner_id: sh.owner_id,
-                    owner_type: 'CITIZEN',
-                    share_status: 'UNCLAIMED',
-                    entry_by: String(user.id || 'system'),
-                  },
-                })
-                createdCount++
-              }
-            }
-          } else {
-            // Create default unclaimed row for this plot
-            await db.share_register.create({
-              data: {
-                share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
-                proposal_id,
-                schedule_id: sched.schedule_id,
-                acq_mode_id: proposal.acq_mode_id,
-                plot_id: plotId,
-                owner_type: 'CITIZEN',
-                share_status: 'UNCLAIMED',
-                entry_by: String(user.id || 'system'),
-              },
-            })
-            createdCount++
-          }
-        }
+      if (result.isFailure) {
+        return badRequest(result.error as string)
       }
 
       return ok({
         success: true,
-        message: `Successfully populated ${createdCount} share register entries from proposal schedules.`,
-        createdCount,
+        message: `Successfully populated ${result.value.created_count} share register entries from proposal schedules.`,
+        createdCount: result.value.created_count,
+        totalEntries: result.value.total_entries,
       })
     }
 
@@ -423,28 +362,20 @@ export async function POST(req: NextRequest) {
     if (action === 'lock') {
       if (!proposal_id) return badRequest('proposal_id is required for lock')
 
-      const count = await db.share_register.count({
-        where: { proposal_id },
+      const result = await lockShareRegisterUseCase.execute({
+        proposal_id,
+        actor: String(user.id || 'system'),
       })
 
-      if (count === 0) {
-        return badRequest('Cannot lock an empty share register. Populate entries first.')
+      if (result.isFailure) {
+        return badRequest(result.error as string)
       }
-
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000))
-
-      await db.share_register.updateMany({
-        where: { proposal_id },
-        data: {
-          register_locked_ts: nowEpoch,
-          updt_by: String(user.id || 'system'),
-        },
-      })
 
       return ok({
         success: true,
         message: 'Share Register successfully LOCKED. Citizen claim submission window is now officially opened.',
-        locked_ts: Number(nowEpoch),
+        locked_ts: Number(result.value.locked_ts),
+        lockedCount: result.value.locked_count,
       })
     }
 

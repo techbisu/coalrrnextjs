@@ -14,6 +14,10 @@ function resolveImageBuffer(tagValue: any): Buffer | null {
       if (base64Data) {
         return Buffer.from(base64Data, "base64");
       }
+    } else if (tagValue.startsWith("/9j/") || tagValue.startsWith("iVBOR")) {
+      return Buffer.from(tagValue, "base64");
+    } else if (fs.existsSync(tagValue)) {
+      return fs.readFileSync(tagValue);
     }
   }
 
@@ -171,13 +175,16 @@ export class DocxGeneratorEngine {
       },
     });
 
-    // Sanitize: convert undefined / null / NaN to empty string
+    // Sanitize: convert undefined / null / NaN to empty string, and Buffers to base64 strings
+    // (docxtemplater-image-module-free crashes if tagValue is an Object/Buffer in synchronous render)
     const sanitized: Record<string, any> = {};
     for (const [key, value] of Object.entries(data as Record<string, any>)) {
       if (value === null || value === undefined) {
         sanitized[key] = "";
       } else if (typeof value === "number" && isNaN(value)) {
         sanitized[key] = "";
+      } else if (Buffer.isBuffer(value)) {
+        sanitized[key] = `data:image/jpeg;base64,${value.toString("base64")}`;
       } else {
         sanitized[key] = value;
       }

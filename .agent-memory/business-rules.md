@@ -362,5 +362,39 @@
 - **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter + Possession Use Cases
 - **Last Verified**: 2026-10-09
 
+---
+
+### BR-30: RoR Ownership Mathematical Closure Invariant
+- **Category**: Master Data / Mathematical Integrity
+- **Rule Statement**:
+  1. For any verified RoR schedule import or manual milestone intake on `master.khatian_plot`, the sum of all individual owner shares on `master.khatian_share` under that plot extent MUST equal the declared extent area:
+     $$\sum_{s \in \text{Shares}(kp)} s.\text{share\_acres} \equiv kp.\text{plot\_share\_acres}$$
+     Any deviation $> 0.0001$ acres causes immediate rejection of the ingestion batch (`ImportRorScheduleUseCase`).
+  2. Prior to locking the share register (`LockShareRegisterUseCase`), the sum of registered slice acreages for any schedule in the proposal must not exceed the schedule's `available_area`.
+- **Verification Status**: **HOLDS** (Verified 2026-10-13)
+- **Code & Catalog Evidence**:
+  - Application Use Cases: `src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts`, `src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts`
+  - Unit Tests: `tests/unit/modules/land-acquisition/ImportRorScheduleUseCase.test.ts`, `tests/unit/application/use-cases/land-acquisition/claims/ShareRegisterUseCases.test.ts`
+- **Enforcement Layer**: Use Case Application Gates + Transaction Boundary (DEC-17)
+- **Last Verified**: 2026-10-13
+
+---
+
+### BR-31: First-Write-Wins Title Scrutiny & Share Tally Invariant
+- **Category**: Claims & Title Verification / Identity Integrity
+- **Rule Statement**:
+  1. **Tally Matching Engine**: Claims declared against pre-populated `claims.share_register` slices are evaluated by `ClaimTallyService`. Matching hard keys (`declared_khatian == slice.khatian_no` AND `declared_acres == slice.share_acres`) evaluates to Tier 1 `MATCH` with score $1.0000$. Inherited claims (`ownership_source = 'INHERITED'`) or fractional acreages route to Tier 2 `PENDING_REVIEW`.
+  2. **First-Write-Wins Identity Backfill**: Upon legal title scrutiny clearance (`ApproveClaimUseCase`), the unverified RoR `master.land_owner` row (which was born with `pan_hash IS NULL`) is updated in place with the claimant's verified PAN (`pan_hash` and `pan_last4`), without minting duplicate `master.land_owner` entities. If the recorded owner already carries a different verified `pan_hash`, title scrutiny fails loud on identity conflict.
+  3. **Case B Direct Purchase Materialization**: Claims submitted without prior RoR schedule (`share_reg_id IS NULL`) are atomically materialized into `master.land_plot`, `master.khatian`, `master.khatian_plot`, `master.khatian_share`, and `claims.share_register` upon title clearance (`MaterializeClaimUseCase`).
+  4. **Heir Scrutiny Guard**: Inherited claims strictly require registered legal heir succession certificate or BL&LRO genealogical authorization before title clearance.
+- **Verification Status**: **HOLDS** (Verified 2026-10-13)
+- **Code & Catalog Evidence**:
+  - Domain Service: `src/domain/services/claims/ClaimTallyService.ts`
+  - Use Cases: `src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts`, `src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts`, `src/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.ts`
+  - Unit Tests: `tests/unit/domain/services/ClaimTallyService.test.ts`, `tests/unit/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.test.ts`, `tests/unit/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.test.ts`
+- **Enforcement Layer**: Domain Engine + Use Case + Database Constraints (`chk_fic_ownership`, `uq_share_register_proposal_slice`)
+- **Last Verified**: 2026-10-13
+
+
 
 

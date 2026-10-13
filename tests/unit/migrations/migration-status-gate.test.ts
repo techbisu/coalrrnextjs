@@ -526,6 +526,28 @@ const PROBES: MigrationProbe[] = [
       }
     },
   },
+
+  // ── M70: Khatian-Plot M:N Junction & Share Register Slice Alignment ──
+  {
+    m: 'M70',
+    description: 'master.khatian_plot table exists and claims.share_register has khatian_share_id',
+    registryExpected: 'applied',
+    probe: async (c) => {
+      const kp = await countRows(
+        c,
+        `SELECT count(*) AS n FROM information_schema.tables WHERE table_schema = 'master' AND table_name = 'khatian_plot'`
+      )
+      const sr = await countRows(
+        c,
+        `SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'claims' AND table_name = 'share_register' AND column_name = 'khatian_share_id'`
+      )
+      const applied = kp >= 1 && sr >= 1
+      return {
+        applied,
+        detail: `master.khatian_plot: ${kp >= 1 ? 'present' : 'absent'}, claims.share_register.khatian_share_id: ${sr >= 1 ? 'present' : 'absent'}`,
+      }
+    },
+  },
 ]
 
 // ── Coverage Gaps ──────────────────────────────────────────────────────────

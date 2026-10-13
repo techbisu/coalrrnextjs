@@ -406,3 +406,50 @@
 - **Consequences**:
   - All future agents must run the utils-search step before writing any helper; violations are rejected at review.
   - Handbook §31 is the discoverability index for both utils homes.
+
+---
+
+### DEC-21: M2/M3 Master-Slice Ownership Topology, Share Register Bridge, and Tally Matching Engine
+- **Date**: 2026-10-13
+- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M70 applied, 33/33 unit tests passing, tsc clean)
+- **Context**:
+  Historical schema design in `master.khatian` included `plot_id` directly on the khatian header, which structurally broke multi-plot khatians where a single tenancy document covers multiple distinct land plots. Furthermore, RoR schedule ingestion lacked a permanent junction to track plot-level acreage extents separately from owner-level slice holdings, leading to duplicate `master.land_owner` rows during citizen claim verification because RoR-imported owners have `pan_hash IS NULL`.
+- **Decision**:
+  1. **Canonical Normalized Master Topology (M70)**:
+     - Multi-plot khatians resolve via `master.khatian_plot` junction table (`khatian_plot_id`, `khatian_id`, `plot_id`, `plot_share_acres`), decoupling `plot_id` from `master.khatian`.
+     - Owner slice holdings resolve via `master.khatian_share` (`share_id`, `khatian_plot_id`, `owner_id`, `share_acres`).
+  2. **Proposal-Scoped Share Register Slices**:
+     - `claims.share_register` holds 1 row per atomic slice (`khatian_share_id`, `pan_hash`, `share_status`, `uq_share_register_proposal_slice`), bridging master ownership facts into proposal transactions.
+     - Slices start as `UNCLAIMED` (or `AUTO_CLAIMED` for government departments). Locking the register enforces closure against `plot_schedule.available_area` (`LockShareRegisterUseCase`).
+  3. **Tally Matching Engine**:
+     - `ClaimTallyService` compares declared citizen claims against registered slices.
+     - Hard keys exact match (`declared_khatian == slice.khatian_no` AND `declared_acres == slice.share_acres`) evaluates to Tier 1 `MATCH` ($1.0000$).
+     - Non-hard keys (fuzzy name similarity) serve triage purposes and do not gate Tier 1. Inherited or partial acreages route to Tier 2 `PENDING_REVIEW`.
+  4. **First-Write-Wins Identity Backfill & Case B Materialization**:
+     - Title scrutiny (`ApproveClaimUseCase`) backfills the claimant's PAN onto the existing unverified RoR `master.land_owner` record in place, preventing identity fragmentation. PAN collisions trigger fail-loud rejection.
+     - Direct Purchase / claim-first workflows materialize master and transaction tables atomically post-scrutiny via `MaterializeClaimUseCase`.
+- **Consequences**:
+  - Eliminates orphan ownership slices and duplicate landowner entries.
+  - Guarantees mathematical closure and auditability across all land acquisition modes.
+
+---
+
+### DEC-22: Khatian Share Uniqueness Scoped to Plot Extent (M71)
+- **Date**: 2026-10-13
+- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M71 applied, schema memory fresh)
+- **Context**:
+  Under legacy migration M53, `master.khatian_share` had a partial unique index `uq_khatian_owner_active` defined on `(khatian_id, owner_id) WHERE status = 'ACTIVE'`. With M70 decoupling plots into the M:N junction `master.khatian_plot` (`khatian_plot_id`), a single Khatian can legitimately encompass multiple land plots where a single landowner holds fractional acreage shares across several or all plots within that Khatian. Ingestion and claim materialization failed with `Unique constraint failed on the constraint: uq_khatian_owner_active` when attempting to insert the owner's share on the second plot.
+- **Decision**:
+  1. The legacy unique index `uq_khatian_owner_active` on `(khatian_id, owner_id)` is dropped.
+  2. The canonical active uniqueness index is realigned to `(khatian_plot_id, owner_id)`:
+     ```sql
+     CREATE UNIQUE INDEX uq_khatian_plot_owner_active 
+     ON master.khatian_share(khatian_plot_id, owner_id) 
+     WHERE status = 'ACTIVE';
+     ```
+  3. A safety index `uq_khatian_owner_legacy_active` on `(khatian_id, owner_id) WHERE status = 'ACTIVE' AND khatian_plot_id IS NULL` protects any unlinked legacy records.
+- **Consequences**:
+  - An owner can now legitimately hold distinct active ownership shares across multiple plots within the same Khatian.
+  - Duplicate active share rows within the same plot-extent remain strictly prevented.
+
+

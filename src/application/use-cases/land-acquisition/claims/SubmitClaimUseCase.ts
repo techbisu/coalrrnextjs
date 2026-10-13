@@ -7,9 +7,12 @@ import { db } from '@/lib/db'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getPlotTypeCode, extractPlotType } from '@/shared/utils/plot.utils'
+import { ClaimTallyService } from '@/domain/services/claims/ClaimTallyService'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
+  share_reg_id?: string
+  ownership_source?: 'RECORDED_OWNER' | 'INHERITED' | 'POST_NOTIFICATION_TRANSFEREE'
   authType?: 'pan' | 'aadhaar' | 'epic'
   panNumber?: string
   pan_number?: string
@@ -251,9 +254,101 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         } catch {}
       }
 
+      const ownershipSource = req.ownership_source || 'RECORDED_OWNER'
+      const primaryEntry = plotEntries[0] || {}
+      const targetShareRegId = req.share_reg_id || primaryEntry.share_reg_id || null
+
+      let matchedShareReg: any = null
+      let plotSchedule: any = null
+
+      if (targetShareRegId) {
+        matchedShareReg = await db.share_register.findUnique({
+          where: { share_reg_id: targetShareRegId },
+          include: {
+            khatian_share: {
+              include: {
+                khatian: true,
+                land_owner: true,
+              },
+            },
+          },
+        })
+      }
+
+      if (!matchedShareReg) {
+        const plotNo = primaryEntry.plot_no || primaryEntry.plot_id
+        plotSchedule = await db.plot_schedule.findFirst({
+          where: {
+            OR: [
+              ...(plotNo ? [{ plot_no: String(plotNo) }] : []),
+              ...(primaryEntry.plot_schedule_id ? [{ schedule_id: BigInt(primaryEntry.plot_schedule_id) }] : []),
+            ],
+          },
+          include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+        })
+
+        if (plotSchedule) {
+          matchedShareReg = await db.share_register.findFirst({
+            where: {
+              schedule_id: plotSchedule.schedule_id,
+              OR: [
+                ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
+                { share_status: 'UNCLAIMED' },
+              ],
+            },
+            include: {
+              khatian_share: {
+                include: {
+                  khatian: true,
+                  land_owner: true,
+                },
+              },
+            },
+          })
+        }
+      }
+
+      let matchStatus = 'PENDING_REVIEW'
+      let matchScore = 0.5000
+      let matchDetail: any = {
+        tier: 2,
+        notes: 'Unattached or direct purchase: pending officer review',
+        ownership_source: ownershipSource,
+      }
+
+      if (matchedShareReg) {
+        const khatianNo = String(primaryEntry.khatian_no || '').trim()
+        const ownAcres = Number(primaryEntry.own_share_acres) || 0
+        const claimantName = parseResult.data.claimant_name || req.claimant_name || ''
+        const sliceKhatianNo = matchedShareReg.khatian_share?.khatian?.khatian_no || matchedShareReg.khatian_id || ''
+        const sliceAcres = Number(matchedShareReg.khatian_share?.share_acres) || 0
+        const ownerName = matchedShareReg.khatian_share?.land_owner?.full_name || null
+
+        const tally = ClaimTallyService.evaluateMatch(
+          {
+            khatian_no: khatianNo,
+            own_share_acres: ownAcres,
+            claimant_name: claimantName,
+            ownership_source: ownershipSource,
+          },
+          {
+            khatian_no: sliceKhatianNo,
+            share_acres: sliceAcres,
+            owner_name: ownerName,
+            share_status: matchedShareReg.share_status,
+          }
+        )
+
+        matchStatus = tally.match_status
+        matchScore = tally.match_score
+        matchDetail = tally.match_detail
+      }
+
       const claim = await this.claimRepository.create({
         id: randomUUID(),
         claim_code,
+        proposal_id: matchedShareReg?.proposal_id || plotSchedule?.proposal_id || null,
+        share_reg_id: matchedShareReg?.share_reg_id || null,
         citizen_id_hash,
         meta: JSON.stringify({
           pan_hash: stdPanHash,
@@ -261,7 +356,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
           pan: pan_no,
         }),
         citizen_id: resolvedCitizenId,
-        owner_id: resolvedOwnerId,
+        owner_id: resolvedOwnerId || matchedShareReg?.owner_id || null,
         claimant_name: parseResult.data.claimant_name || req.claimant_name || req.user_name || null,
         father_husband_name: parseResult.data.father_husband_name || req.father_husband_name || null,
         present_address: parseResult.data.present_address || req.present_address || null,
@@ -294,10 +389,15 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         statutory_declarations: statutoryDeclarations,
         plots: plotEntries.map((pe) => ({
           ...pe,
+          share_reg_id: matchedShareReg?.share_reg_id || pe.share_reg_id || null,
           khatian_type: pe.khatian_type
             ? getPlotTypeCode(pe.khatian_type)
             : extractPlotType(pe).code,
         })),
+        ownership_source: ownershipSource,
+        match_status: matchStatus,
+        match_score: matchScore,
+        match_detail: matchDetail,
         state: req.signed_form_i_doc_id ? "UnitSubmitted" : "Drafting",
         submitted_at,
         transparency_window_ends_at,
@@ -305,60 +405,39 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 
       // Link or create claims.share_register entry (M3 statutory bridge)
       try {
-        for (const pe of plotEntries) {
-          const plotNo = pe.plot_no || pe.plot_id
-          const plotSchedule = await db.plot_schedule.findFirst({
-            where: {
-              OR: [
-                { plot_no: String(plotNo) },
-                ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
-              ],
+        if (matchedShareReg) {
+          await db.share_register.update({
+            where: { share_reg_id: matchedShareReg.share_reg_id },
+            data: {
+              share_status: matchedShareReg.share_status === 'UNCLAIMED' ? 'CLAIMED' : matchedShareReg.share_status,
+              claim_id: claim.id,
+              claim_source: 'CITIZEN',
+              owner_id: resolvedOwnerId || matchedShareReg.owner_id,
+              updt_by: req.entry_by || 'system',
             },
-            include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+          })
+        } else if (plotSchedule) {
+          const newShareRegId = `SRG-${randomUUID().slice(0, 8).toUpperCase()}`
+          await db.share_register.create({
+            data: {
+              share_reg_id: newShareRegId,
+              proposal_id: plotSchedule.proposal_id,
+              schedule_id: plotSchedule.schedule_id,
+              acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
+              plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
+              owner_id: resolvedOwnerId,
+              owner_type: 'CITIZEN',
+              share_status: 'CLAIMED',
+              claim_id: claim.id,
+              claim_source: 'CITIZEN',
+              entry_by: req.entry_by || 'system',
+            },
           })
 
-          if (plotSchedule) {
-            // Check if there is an existing unclaimed share register entry for this plot
-            const existingShare = await db.share_register.findFirst({
-              where: {
-                schedule_id: plotSchedule.schedule_id,
-                OR: [
-                  ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
-                  { share_status: 'UNCLAIMED' },
-                ],
-              },
-            })
-
-            if (existingShare) {
-              await db.share_register.update({
-                where: { share_reg_id: existingShare.share_reg_id },
-                data: {
-                  share_status: 'CLAIMED',
-                  claim_id: claim.id,
-                  claim_source: 'CITIZEN',
-                  owner_id: resolvedOwnerId || existingShare.owner_id,
-                  updt_by: req.entry_by || 'system',
-                },
-              })
-            } else {
-              // Direct Purchase or new claim-first share: create register entry in same transaction
-              await db.share_register.create({
-                data: {
-                  share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
-                  proposal_id: plotSchedule.proposal_id,
-                  schedule_id: plotSchedule.schedule_id,
-                  acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
-                  plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
-                  owner_id: resolvedOwnerId,
-                  owner_type: 'CITIZEN',
-                  share_status: 'CLAIMED',
-                  claim_id: claim.id,
-                  claim_source: 'CITIZEN',
-                  entry_by: req.entry_by || 'system',
-                },
-              })
-            }
-          }
+          await db.form_i_claim.update({
+            where: { id: claim.id },
+            data: { share_reg_id: newShareRegId },
+          })
         }
       } catch (err: any) {
         console.warn('[SubmitClaimUseCase] Warning on share_register linkage:', err?.message)
@@ -368,6 +447,9 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         id: claim.id,
         claim_code: claim.claim_code,
         state: claim.state,
+        match_status: matchStatus,
+        match_score: matchScore,
+        match_detail: matchDetail,
         form_v_eligible: claim.form_v_eligible,
         submitted_at: claim.submitted_at!.toISOString(),
         transparency_window_ends_at: claim.transparency_window_ends_at!.toISOString(),
