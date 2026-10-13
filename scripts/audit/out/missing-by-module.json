@@ -1,0 +1,2532 @@
+{
+  "audit": [
+    {
+      "key": "metadata_title",
+      "rawKey": "audit.metadata_title",
+      "context": "return { title: t('audit.metadata_title'), description: t('audit.metadata_desc') };"
+    },
+    {
+      "key": "metadata_desc",
+      "rawKey": "audit.metadata_desc",
+      "context": "return { title: t('audit.metadata_title'), description: t('audit.metadata_desc') };"
+    },
+    {
+      "key": "title",
+      "rawKey": "audit.title",
+      "context": "<h1 className=\"text-3xl font-bold tracking-tight\">{t('audit.title')}</h1>"
+    },
+    {
+      "key": "desc",
+      "rawKey": "audit.desc",
+      "context": "<p className=\"text-muted-foreground\">{t('audit.desc')}</p>"
+    },
+    {
+      "key": "loading",
+      "rawKey": "audit.loading",
+      "context": "<Suspense fallback={<div className=\"h-64 flex items-center justify-center\">{t('audit.loading')}</div"
+    }
+  ],
+  "localization": [
+    {
+      "key": "metadata_title",
+      "rawKey": "localization.metadata_title",
+      "context": "return { title: t('localization.metadata_title') };"
+    },
+    {
+      "key": "title",
+      "rawKey": "localization.title",
+      "context": "<h2 className=\"text-xl font-bold tracking-tight\">{t('localization.title')}</h2>"
+    },
+    {
+      "key": "desc",
+      "rawKey": "localization.desc",
+      "context": "<p className=\"text-sm text-muted-foreground mt-1\">{t('localization.desc')}</p>"
+    },
+    {
+      "key": "tab_translations",
+      "rawKey": "localization.tab_translations",
+      "context": "{t('localization.tab_translations')}"
+    },
+    {
+      "key": "tab_languages",
+      "rawKey": "localization.tab_languages",
+      "context": "{t('localization.tab_languages')}"
+    }
+  ],
+  "master_data": [
+    {
+      "key": "title",
+      "rawKey": "master_data.title",
+      "context": "<h2 className=\"text-xl font-bold tracking-tight\">{t('master_data.title')}</h2>"
+    },
+    {
+      "key": "desc",
+      "rawKey": "master_data.desc",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('master_data.desc')}</p>"
+    }
+  ],
+  "errors": [
+    {
+      "key": "load_master_table",
+      "rawKey": "errors.load_master_table",
+      "context": "return <div className=\"p-8 text-destructive\">{t('errors.load_master_table')} {config.title}: {result"
+    },
+    {
+      "key": "load_roles",
+      "rawKey": "errors.load_roles",
+      "context": "return <div className=\"p-8 text-destructive\">{t('errors.load_roles')}</div>"
+    },
+    {
+      "key": "load_settings",
+      "rawKey": "errors.load_settings",
+      "context": "return <div className=\"p-8 text-destructive\">{t('errors.load_settings')}: {result.error}</div>"
+    },
+    {
+      "key": "load_users",
+      "rawKey": "errors.load_users",
+      "context": "return <div className=\"p-8 text-destructive\">{t('errors.load_users')}: {result.error}</div>"
+    }
+  ],
+  "dashboard": [
+    {
+      "key": "title",
+      "rawKey": "dashboard.title",
+      "context": "<h2 className=\"text-xl font-bold tracking-tight\">{t('dashboard.title')}</h2>"
+    },
+    {
+      "key": "desc",
+      "rawKey": "dashboard.desc",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('dashboard.desc')}</p>"
+    },
+    {
+      "key": "total_users",
+      "rawKey": "dashboard.total_users",
+      "context": "<h3 className=\"tracking-tight text-sm font-medium\">{t('dashboard.total_users')}</h3>"
+    },
+    {
+      "key": "total_users_delta",
+      "rawKey": "dashboard.total_users_delta",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('dashboard.total_users_delta')}</p>"
+    },
+    {
+      "key": "active_roles",
+      "rawKey": "dashboard.active_roles",
+      "context": "<h3 className=\"tracking-tight text-sm font-medium\">{t('dashboard.active_roles')}</h3>"
+    },
+    {
+      "key": "active_roles_desc",
+      "rawKey": "dashboard.active_roles_desc",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('dashboard.active_roles_desc')}</p>"
+    }
+  ],
+  "roles": [
+    {
+      "key": "permissions_btn",
+      "rawKey": "roles.permissions_btn",
+      "context": "{t('roles.permissions_btn', 'Permissions')}"
+    },
+    {
+      "key": "manage_permissions",
+      "rawKey": "roles.manage_permissions",
+      "context": "<DialogTitle>{t('roles.manage_permissions', 'Manage Permissions')} — {roleName}</DialogTitle>"
+    },
+    {
+      "key": "manage_permissions_desc",
+      "rawKey": "roles.manage_permissions_desc",
+      "context": "{t('roles.manage_permissions_desc', 'Select the permissions this role should have. Changes apply imm"
+    },
+    {
+      "key": "permissions_selected",
+      "rawKey": "roles.permissions_selected",
+      "context": "{selected.size} {t('roles.permissions_selected', 'permission(s) selected')}"
+    },
+    {
+      "key": "save_permissions",
+      "rawKey": "roles.save_permissions",
+      "context": "{saving ? <><Loader2 className=\"mr-2 h-4 w-4 animate-spin\" /> {t('common.saving', 'Saving...')} </> "
+    }
+  ],
+  "metadata": [
+    {
+      "key": "employment",
+      "rawKey": "metadata.employment",
+      "context": "return { title: t('metadata.employment') }"
+    },
+    {
+      "key": "employment_wizard",
+      "rawKey": "metadata.employment_wizard",
+      "context": "return { title: t('metadata.employment_wizard') }"
+    },
+    {
+      "key": "nomination",
+      "rawKey": "metadata.nomination",
+      "context": "return { title: t('metadata.nomination') }"
+    },
+    {
+      "key": "paf_census",
+      "rawKey": "metadata.paf_census",
+      "context": "return { title: t('metadata.paf_census') }"
+    },
+    {
+      "key": "title",
+      "rawKey": "metadata.title",
+      "context": "title: t('metadata.title'),"
+    },
+    {
+      "key": "payment_ledger",
+      "rawKey": "metadata.payment_ledger",
+      "context": "return { title: t('metadata.payment_ledger') }"
+    },
+    {
+      "key": "payrolls",
+      "rawKey": "metadata.payrolls",
+      "context": "return { title: t('metadata.payrolls') }"
+    },
+    {
+      "key": "project_master",
+      "rawKey": "metadata.project_master",
+      "context": "return { title: t('metadata.project_master') }"
+    },
+    {
+      "key": "proposals",
+      "rawKey": "metadata.proposals",
+      "context": "return { title: t('metadata.proposals') }"
+    },
+    {
+      "key": "rnr_asset",
+      "rawKey": "metadata.rnr_asset",
+      "context": "return { title: t('metadata.rnr_asset') }"
+    },
+    {
+      "key": "workflows",
+      "rawKey": "metadata.workflows",
+      "context": "return { title: t('metadata.workflows') }"
+    }
+  ],
+  "pages": [
+    {
+      "key": "wizard_title",
+      "rawKey": "pages.wizard_title",
+      "context": "<h2 className=\"text-xl font-bold tracking-tight\">{t('pages.wizard_title')}</h2>"
+    },
+    {
+      "key": "wizard_desc",
+      "rawKey": "pages.wizard_desc",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('pages.wizard_desc')}</p>"
+    },
+    {
+      "key": "back_to_list",
+      "rawKey": "pages.back_to_list",
+      "context": "<Link href=\"/paf-census\">{t('pages.back_to_list')}</Link>"
+    },
+    {
+      "key": "loading_family",
+      "rawKey": "pages.loading_family",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('pages.loading_family', { defaultMessage: 'Loading P"
+    },
+    {
+      "key": "back_to_register",
+      "rawKey": "pages.back_to_register",
+      "context": "{t('pages.back_to_register', { defaultMessage: 'Back to Registry' })}"
+    },
+    {
+      "key": "error_loading",
+      "rawKey": "pages.error_loading",
+      "context": "<h2 className=\"text-lg font-semibold text-destructive\">{t('pages.error_loading', { defaultMessage: '"
+    },
+    {
+      "key": "paf_id_label",
+      "rawKey": "pages.paf_id_label",
+      "context": "{t('pages.paf_id_label', { defaultMessage: 'PAF ID:' })}{' '}"
+    },
+    {
+      "key": "project",
+      "rawKey": "pages.project",
+      "context": "<span>{t('pages.project', { defaultMessage: 'Project:' })} <strong>{family.proj_cd}</strong></span>"
+    },
+    {
+      "key": "registered",
+      "rawKey": "pages.registered",
+      "context": "<span>{t('pages.registered', { defaultMessage: 'Registered:' })} {timeAgo(family.entry_ts)}</span>"
+    }
+  ],
+  "common": [
+    {
+      "key": "metadata_title",
+      "rawKey": "metadata_title",
+      "context": "return { title: t('metadata_title') };"
+    },
+    {
+      "key": "checklist_ui.status_completed",
+      "rawKey": "checklist_ui.status_completed",
+      "context": "{t('checklist_ui.status_completed', 'Completed')}"
+    },
+    {
+      "key": "checklist_ui.status_current",
+      "rawKey": "checklist_ui.status_current",
+      "context": "{t('checklist_ui.status_current', 'Current Stage')}"
+    },
+    {
+      "key": "checklist_ui.no_stage_items",
+      "rawKey": "checklist_ui.no_stage_items",
+      "context": "{t('checklist_ui.no_stage_items', 'No statutory items configured for this stage.')}"
+    },
+    {
+      "key": "title",
+      "rawKey": "title",
+      "context": "// This handles both `t('title')` -> `project_master.title`"
+    },
+    {
+      "key": "key",
+      "rawKey": "key",
+      "context": "// Support t('key', 'Fallback text') pattern commonly used in this codebase"
+    },
+    {
+      "key": "captcha.unsolvable",
+      "rawKey": "captcha.unsolvable",
+      "context": "setErrorMsg(t('captcha.unsolvable', 'Could not auto-calculate CAPTCHA'))"
+    },
+    {
+      "key": "captcha.passed",
+      "rawKey": "captcha.passed",
+      "context": "<span className=\"font-medium text-[13px]\">{t('captcha.passed', 'Security Check Passed')}</span>"
+    },
+    {
+      "key": "captcha.security_check",
+      "rawKey": "captcha.security_check",
+      "context": "{t('captcha.security_check', 'Security Check')}{' '}"
+    },
+    {
+      "key": "captcha.solve_to_continue",
+      "rawKey": "captcha.solve_to_continue",
+      "context": "{t('captcha.solve_to_continue', 'Solve to continue')}"
+    },
+    {
+      "key": "captcha.auto_fill_title",
+      "rawKey": "captcha.auto_fill_title",
+      "context": "title={t('captcha.auto_fill_title', 'Auto calculate and fill CAPTCHA')}"
+    },
+    {
+      "key": "captcha.auto_fill",
+      "rawKey": "captcha.auto_fill",
+      "context": "<span>{t('captcha.auto_fill', 'Auto Fill')}</span>"
+    },
+    {
+      "key": "captcha.new_challenge",
+      "rawKey": "captcha.new_challenge",
+      "context": "title={t('captcha.new_challenge', 'Get a new challenge')}"
+    }
+  ],
+  "citizen": [
+    {
+      "key": "actions.back_to_overview",
+      "rawKey": "actions.back_to_overview",
+      "context": "<ArrowLeft className=\"h-4 w-4\" /> {t('actions.back_to_overview', 'Back to Citizen Overview')}"
+    },
+    {
+      "key": "titles.claim_wizard",
+      "rawKey": "titles.claim_wizard",
+      "context": "{formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view'"
+    },
+    {
+      "key": "titles.ecl_view",
+      "rawKey": "titles.ecl_view",
+      "context": "{formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view'"
+    },
+    {
+      "key": "titles.claim_details",
+      "rawKey": "titles.claim_details",
+      "context": "{formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view'"
+    },
+    {
+      "key": "actions.logout",
+      "rawKey": "actions.logout",
+      "context": "<LogOut className=\"h-4 w-4\" /> {t('actions.logout', 'Logout')}"
+    },
+    {
+      "key": "status.kyc_pending",
+      "rawKey": "status.kyc_pending",
+      "context": "{panLast4 ? `PAN •••• ${panLast4}` : t('status.kyc_pending', 'KYC Pending')}"
+    },
+    {
+      "key": "status.kyc",
+      "rawKey": "status.kyc",
+      "context": "{t('status.kyc', 'KYC')}: <span className=\"font-bold\">{kycStatus}</span>"
+    },
+    {
+      "key": "status.share_register_entries",
+      "rawKey": "status.share_register_entries",
+      "context": "{t('status.share_register_entries', 'Share register entries')}: <span className=\"font-semibold ml-1\""
+    },
+    {
+      "key": "status.land_record_linked",
+      "rawKey": "status.land_record_linked",
+      "context": "{t('status.land_record_linked', 'Land record linked')}"
+    },
+    {
+      "key": "status.employment_active",
+      "rawKey": "status.employment_active",
+      "context": "{t('status.employment_active', 'Employment: Active')}"
+    },
+    {
+      "key": "claims.my_claims",
+      "rawKey": "claims.my_claims",
+      "context": "{t('claims.my_claims', 'My Form-I Claims')}"
+    },
+    {
+      "key": "claims.filed",
+      "rawKey": "claims.filed",
+      "context": "{claimsList.length} {t('claims.filed', 'Filed')}"
+    },
+    {
+      "key": "claims.subtitle",
+      "rawKey": "claims.subtitle",
+      "context": "{t('claims.subtitle', 'Track and manage your land acquisition compensation claims under CBA Act 1957"
+    },
+    {
+      "key": "actions.file_new_claim",
+      "rawKey": "actions.file_new_claim",
+      "context": "<Plus className=\"h-4 w-4\" /> {t('actions.file_new_claim', 'File New Claim')}"
+    },
+    {
+      "key": "stats.total_claims",
+      "rawKey": "stats.total_claims",
+      "context": "<p className=\"text-[11px] font-medium text-muted-foreground\">{t('stats.total_claims', 'Total Claims'"
+    },
+    {
+      "key": "stats.approved",
+      "rawKey": "stats.approved",
+      "context": "<p className=\"text-[11px] font-medium text-emerald-700 dark:text-emerald-400\">{t('stats.approved', '"
+    },
+    {
+      "key": "stats.under_review",
+      "rawKey": "stats.under_review",
+      "context": "<p className=\"text-[11px] font-medium text-blue-700 dark:text-blue-400\">{t('stats.under_review', 'Su"
+    },
+    {
+      "key": "stats.pending_upload",
+      "rawKey": "stats.pending_upload",
+      "context": "<p className=\"text-[11px] font-medium text-amber-700 dark:text-amber-400\">{t('stats.pending_upload',"
+    },
+    {
+      "key": "search_placeholder",
+      "rawKey": "search_placeholder",
+      "context": "placeholder={t('search_placeholder', 'Search Claim Code, Land Loser, EPIC...')}"
+    },
+    {
+      "key": "filter.all",
+      "rawKey": "filter.all",
+      "context": "<option value=\"ALL\">{t('filter.all', 'All Statuses')}</option>"
+    },
+    {
+      "key": "filter.pending_upload",
+      "rawKey": "filter.pending_upload",
+      "context": "<option value=\"PENDING_UPLOAD\">{t('filter.pending_upload', 'Pending Signed Upload')}</option>"
+    },
+    {
+      "key": "filter.submitted",
+      "rawKey": "filter.submitted",
+      "context": "<option value=\"SUBMITTED\">{t('filter.submitted', 'Submitted Form 1')}</option>"
+    },
+    {
+      "key": "filter.approved",
+      "rawKey": "filter.approved",
+      "context": "<option value=\"APPROVED\">{t('filter.approved', 'Form 1 Approved')}</option>"
+    },
+    {
+      "key": "filter.rejected",
+      "rawKey": "filter.rejected",
+      "context": "<option value=\"REJECTED\">{t('filter.rejected', 'Rejected')}</option>"
+    },
+    {
+      "key": "filter.draft",
+      "rawKey": "filter.draft",
+      "context": "<option value=\"DRAFT\">{t('filter.draft', 'Draft')}</option>"
+    },
+    {
+      "key": "filter.reset",
+      "rawKey": "filter.reset",
+      "context": "{t('filter.reset', 'Reset')}"
+    },
+    {
+      "key": "table.code",
+      "rawKey": "table.code",
+      "context": "header: t('table.code', 'Code'),"
+    },
+    {
+      "key": "table.land_loser",
+      "rawKey": "table.land_loser",
+      "context": "header: t('table.land_loser', 'Land Loser'),"
+    },
+    {
+      "key": "table.plots",
+      "rawKey": "table.plots",
+      "context": "header: t('table.plots', 'Plots'),"
+    },
+    {
+      "key": "table.plots_suffix",
+      "rawKey": "table.plots_suffix",
+      "context": "{count} {t('table.plots_suffix', 'plot(s)')}"
+    },
+    {
+      "key": "table.share",
+      "rawKey": "table.share",
+      "context": "header: t('table.share', 'Share (ac)'),"
+    },
+    {
+      "key": "table.status",
+      "rawKey": "table.status",
+      "context": "header: t('table.status', 'Status'),"
+    },
+    {
+      "key": "table.sla",
+      "rawKey": "table.sla",
+      "context": "header: t('table.sla', '21-day SLA'),"
+    },
+    {
+      "key": "table.actions",
+      "rawKey": "table.actions",
+      "context": "header: t('table.actions', 'Action'),"
+    },
+    {
+      "key": "actions.edit_claim",
+      "rawKey": "actions.edit_claim",
+      "context": "title={t('actions.edit_claim', 'Edit Claim')}"
+    },
+    {
+      "key": "actions.edit",
+      "rawKey": "actions.edit",
+      "context": "<Pencil className=\"h-3 w-3\" /> {t('actions.edit', 'Edit')}"
+    },
+    {
+      "key": "actions.upload_signed",
+      "rawKey": "actions.upload_signed",
+      "context": "title={t('actions.upload_signed', 'Upload Signed Form 1')}"
+    },
+    {
+      "key": "actions.upload",
+      "rawKey": "actions.upload",
+      "context": "<UploadCloud className=\"h-3 w-3\" /> {t('actions.upload', 'Upload')}"
+    },
+    {
+      "key": "actions.normal_view",
+      "rawKey": "actions.normal_view",
+      "context": "title={t('actions.normal_view', 'Normal View (Review & Certify Summary)')}"
+    },
+    {
+      "key": "actions.view",
+      "rawKey": "actions.view",
+      "context": "<Eye className=\"h-3 w-3\" /> {t('actions.view', 'View')}"
+    },
+    {
+      "key": "actions.form_1_workspace",
+      "rawKey": "actions.form_1_workspace",
+      "context": "title={t('actions.form_1_workspace', 'Form 1 Document Engine Workspace')}"
+    },
+    {
+      "key": "actions.form_1",
+      "rawKey": "actions.form_1",
+      "context": "<PenTool className=\"h-3 w-3\" /> {t('actions.form_1', 'Form 1')}"
+    },
+    {
+      "key": "footer.line1",
+      "rawKey": "footer.line1",
+      "context": "<p>{t('footer.line1', 'COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation & Resettlement'"
+    },
+    {
+      "key": "footer.line2",
+      "rawKey": "footer.line2",
+      "context": "<p className=\"mt-0.5\">{t('footer.line2', 'Eastern Coalfields Limited • Ministry of Coal, Govt. of In"
+    }
+  ],
+  "land_acquisition": [
+    {
+      "key": "kpi.proposed_employment",
+      "rawKey": "kpi.proposed_employment",
+      "context": "label={t('kpi.proposed_employment', 'Proposed Employment')}"
+    },
+    {
+      "key": "detail.dossier_download_started",
+      "rawKey": "detail.dossier_download_started",
+      "context": "toast.success(t('detail.dossier_download_started', 'Dossier docket download started'))"
+    },
+    {
+      "key": "detail.dossier_download_fail",
+      "rawKey": "detail.dossier_download_fail",
+      "context": "toast.error(t('detail.dossier_download_fail', 'Failed to download dossier docket'), {"
+    },
+    {
+      "key": "detail.download_dossier",
+      "rawKey": "detail.download_dossier",
+      "context": "const displayLabel = label ?? t('detail.download_dossier', 'Download Dossier Docket')"
+    }
+  ],
+  "paf_census": [
+    {
+      "key": "messages.submitted_success",
+      "rawKey": "messages.submitted_success",
+      "context": "toast.success(t('messages.submitted_success', { defaultMessage: 'Submitted for field survey successf"
+    },
+    {
+      "key": "messages.pan_verified_success",
+      "rawKey": "messages.pan_verified_success",
+      "context": "toast.success(t('messages.pan_verified_success', { defaultMessage: 'PAN and identity verified succes"
+    },
+    {
+      "key": "messages.locked_success",
+      "rawKey": "messages.locked_success",
+      "context": "toast.success(t('messages.locked_success', { defaultMessage: 'Census register locked and final FULL "
+    },
+    {
+      "key": "messages.justification_saved",
+      "rawKey": "messages.justification_saved",
+      "context": "toast.success(t('messages.justification_saved', { defaultMessage: 'Officer justification saved.' }))"
+    },
+    {
+      "key": "actions.submit_field_survey",
+      "rawKey": "actions.submit_field_survey",
+      "context": "label: t('actions.submit_field_survey', { defaultMessage: 'Submit for Field Survey' }),"
+    },
+    {
+      "key": "guards.pan_unverified",
+      "rawKey": "guards.pan_unverified",
+      "context": "? { reason: t('guards.pan_unverified', { defaultMessage: 'PAN must be verified by officer' }) }"
+    },
+    {
+      "key": "guards.flagged_unjustified",
+      "rawKey": "guards.flagged_unjustified",
+      "context": "? { reason: t('guards.flagged_unjustified', { defaultMessage: 'Flagged satellite freeze assets requi"
+    },
+    {
+      "key": "actions.edit_census",
+      "rawKey": "actions.edit_census",
+      "context": "<Edit className=\"w-3.5 h-3.5\" /> {t('actions.edit_census', { defaultMessage: 'Edit Census' })}"
+    },
+    {
+      "key": "pan.verified",
+      "rawKey": "pan.verified",
+      "context": "<CheckCircle2 className=\"w-3 h-3\" /> {t('pan.verified', { defaultMessage: 'PAN Verified' })}"
+    },
+    {
+      "key": "pan.unverified",
+      "rawKey": "pan.unverified",
+      "context": "<Clock className=\"w-3 h-3\" /> {t('pan.unverified', { defaultMessage: 'PAN Unverified' })}"
+    },
+    {
+      "key": "card.title_active",
+      "rawKey": "card.title_active",
+      "context": "{card ? t('card.title_active', { defaultMessage: 'Project Affected Family (PAF) Card' }) : t('card.t"
+    },
+    {
+      "key": "card.title_pending",
+      "rawKey": "card.title_pending",
+      "context": "{card ? t('card.title_active', { defaultMessage: 'Project Affected Family (PAF) Card' }) : t('card.t"
+    },
+    {
+      "key": "card.head_name",
+      "rawKey": "card.head_name",
+      "context": "<span>{t('card.head_name', { defaultMessage: 'Family Head:' })} </span>"
+    },
+    {
+      "key": "card.verified_members",
+      "rawKey": "card.verified_members",
+      "context": "<span>{t('card.verified_members', { defaultMessage: 'Members:' })} </span>"
+    },
+    {
+      "key": "card.assets_verified",
+      "rawKey": "card.assets_verified",
+      "context": "<span>{t('card.assets_verified', { defaultMessage: 'Assets:' })} </span>"
+    },
+    {
+      "key": "card.not_issued_desc",
+      "rawKey": "card.not_issued_desc",
+      "context": "{t('card.not_issued_desc', { defaultMessage: 'Official Identity Card is generated automatically upon"
+    },
+    {
+      "key": "step2.desc_detail",
+      "rawKey": "step2.desc_detail",
+      "context": "subtitle={t('step2.desc_detail', { defaultMessage: 'Household members registered under this Project "
+    },
+    {
+      "key": "step3.desc_detail",
+      "rawKey": "step3.desc_detail",
+      "context": "subtitle={t('step3.desc_detail', { defaultMessage: 'Physical structures, trees, crops, and water sou"
+    },
+    {
+      "key": "fields.asset_class",
+      "rawKey": "fields.asset_class",
+      "context": "<th className=\"py-2.5 px-3\">{t('fields.asset_class', { defaultMessage: 'Class' })}</th>"
+    },
+    {
+      "key": "fields.location",
+      "rawKey": "fields.location",
+      "context": "<th className=\"py-2.5 px-3\">{t('fields.location', { defaultMessage: 'Plot / Location' })}</th>"
+    },
+    {
+      "key": "fields.structure_dims",
+      "rawKey": "fields.structure_dims",
+      "context": "<th className=\"py-2.5 px-3\">{t('fields.structure_dims', { defaultMessage: 'Dimensions & GPS' })}</th"
+    },
+    {
+      "key": "fields.freeze_status",
+      "rawKey": "fields.freeze_status",
+      "context": "<th className=\"py-2.5 px-3\">{t('fields.freeze_status', { defaultMessage: 'Freeze Status' })}</th>"
+    },
+    {
+      "key": "fields.actions",
+      "rawKey": "fields.actions",
+      "context": "<th className=\"py-2.5 px-3 text-right\">{t('fields.actions', { defaultMessage: 'Officer Action' })}</"
+    },
+    {
+      "key": "actions.edit_justification",
+      "rawKey": "actions.edit_justification",
+      "context": "{hasJustification ? t('actions.edit_justification', { defaultMessage: 'Edit Note' }) : t('actions.ad"
+    },
+    {
+      "key": "actions.add_justification",
+      "rawKey": "actions.add_justification",
+      "context": "{hasJustification ? t('actions.edit_justification', { defaultMessage: 'Edit Note' }) : t('actions.ad"
+    },
+    {
+      "key": "warnings.flagged_assets_block_lock",
+      "rawKey": "warnings.flagged_assets_block_lock",
+      "context": "{t('warnings.flagged_assets_block_lock', {"
+    },
+    {
+      "key": "step1.bank_details_title",
+      "rawKey": "step1.bank_details_title",
+      "context": "title={t('step1.bank_details_title', { defaultMessage: 'Bank Account Details' })}"
+    },
+    {
+      "key": "step1.bank_details_desc",
+      "rawKey": "step1.bank_details_desc",
+      "context": "subtitle={t('step1.bank_details_desc', { defaultMessage: 'Primary bank account for compensation & di"
+    },
+    {
+      "key": "fields.bank_name",
+      "rawKey": "fields.bank_name",
+      "context": "<span className=\"text-muted-foreground\">{t('fields.bank_name', { defaultMessage: 'Bank Name' })}</sp"
+    },
+    {
+      "key": "fields.account_number",
+      "rawKey": "fields.account_number",
+      "context": "<span className=\"text-muted-foreground\">{t('fields.account_number', { defaultMessage: 'Account Numbe"
+    },
+    {
+      "key": "fields.ifsc_code",
+      "rawKey": "fields.ifsc_code",
+      "context": "<span className=\"text-muted-foreground\">{t('fields.ifsc_code', { defaultMessage: 'IFSC Code' })}</sp"
+    },
+    {
+      "key": "fields.account_type",
+      "rawKey": "fields.account_type",
+      "context": "<span className=\"text-muted-foreground\">{t('fields.account_type', { defaultMessage: 'Account Type' }"
+    },
+    {
+      "key": "fields.branch_name",
+      "rawKey": "fields.branch_name",
+      "context": "{t('fields.branch_name', { defaultMessage: 'Branch:' })} <strong>{bank.branch_name || family.branch_"
+    },
+    {
+      "key": "step1.upload_passbook",
+      "rawKey": "step1.upload_passbook",
+      "context": "label={t('step1.upload_passbook', { defaultMessage: 'Passbook / Cheque Scan' })}"
+    },
+    {
+      "key": "modals.justification_title",
+      "rawKey": "modals.justification_title",
+      "context": "{t('modals.justification_title', { defaultMessage: 'Officer Asset Justification' })}"
+    },
+    {
+      "key": "modals.justification_desc",
+      "rawKey": "modals.justification_desc",
+      "context": "{t('modals.justification_desc', {"
+    },
+    {
+      "key": "fields.justification_notes",
+      "rawKey": "fields.justification_notes",
+      "context": "<label className=\"font-medium text-foreground\">{t('fields.justification_notes', { defaultMessage: 'O"
+    },
+    {
+      "key": "actions.cancel",
+      "rawKey": "actions.cancel",
+      "context": "{t('actions.cancel', { defaultMessage: 'Cancel' })}"
+    },
+    {
+      "key": "actions.save_justification",
+      "rawKey": "actions.save_justification",
+      "context": "{saveJustificationMutation.isPending ? 'Saving...' : t('actions.save_justification', { defaultMessag"
+    },
+    {
+      "key": "messages.import_success",
+      "rawKey": "messages.import_success",
+      "context": "toast.success(t('messages.import_success', { defaultMessage: 'Agency census import initiated success"
+    },
+    {
+      "key": "errors.import_failed",
+      "rawKey": "errors.import_failed",
+      "context": "toast.error(err.message || t('errors.import_failed', { defaultMessage: 'Failed to dispatch agency im"
+    },
+    {
+      "key": "registry.import_agency",
+      "rawKey": "registry.import_agency",
+      "context": "{t('registry.import_agency', { defaultMessage: 'Bulk Agency Import' })}"
+    },
+    {
+      "key": "registry.import_agency_desc",
+      "rawKey": "registry.import_agency_desc",
+      "context": "{t('registry.import_agency_desc', {"
+    },
+    {
+      "key": "actions.import",
+      "rawKey": "actions.import",
+      "context": "t('actions.import', { defaultMessage: 'Import' })"
+    },
+    {
+      "key": "registry.stats_total",
+      "rawKey": "registry.stats_total",
+      "context": "label={t('registry.stats_total', { defaultMessage: 'Total Families' })}"
+    },
+    {
+      "key": "registry.stats_verified",
+      "rawKey": "registry.stats_verified",
+      "context": "label={t('registry.stats_verified', { defaultMessage: 'Verified Families' })}"
+    },
+    {
+      "key": "registry.stats_locked",
+      "rawKey": "registry.stats_locked",
+      "context": "label={t('registry.stats_locked', { defaultMessage: 'Locked Records' })}"
+    },
+    {
+      "key": "registry.filter_state",
+      "rawKey": "registry.filter_state",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{t('registry.filter_state', { defaultMes"
+    },
+    {
+      "key": "registry.filter_all_states",
+      "rawKey": "registry.filter_all_states",
+      "context": "<SelectValue placeholder={t('registry.filter_all_states', { defaultMessage: 'All States' })} />"
+    },
+    {
+      "key": "stepper.identification",
+      "rawKey": "stepper.identification",
+      "context": "{ key: 'identification', title: t('stepper.identification', { defaultMessage: 'Identification' }), i"
+    },
+    {
+      "key": "stepper.members",
+      "rawKey": "stepper.members",
+      "context": "{ key: 'members', title: t('stepper.members', { defaultMessage: 'Members' }), icon: Users },"
+    },
+    {
+      "key": "stepper.assets",
+      "rawKey": "stepper.assets",
+      "context": "{ key: 'assets', title: t('stepper.assets', { defaultMessage: 'Assets' }), icon: Home },"
+    },
+    {
+      "key": "stepper.socioeconomic",
+      "rawKey": "stepper.socioeconomic",
+      "context": "{ key: 'socioeconomic', title: t('stepper.socioeconomic', { defaultMessage: 'Socio-Economic' }), ico"
+    },
+    {
+      "key": "stepper.review",
+      "rawKey": "stepper.review",
+      "context": "{ key: 'review', title: t('stepper.review', { defaultMessage: 'Review & Submit' }), icon: FileCheck "
+    },
+    {
+      "key": "stepper.step1_required",
+      "rawKey": "stepper.step1_required",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('stepper.step1_required', { defaultMessage: 'Please "
+    },
+    {
+      "key": "stepper.return_to_step1",
+      "rawKey": "stepper.return_to_step1",
+      "context": "{t('stepper.return_to_step1', { defaultMessage: '← Return to Step 1' })}"
+    },
+    {
+      "key": "step1.statutory_baseline",
+      "rawKey": "step1.statutory_baseline",
+      "context": "{t('step1.statutory_baseline', { defaultMessage: 'Statutory Baseline' })}"
+    },
+    {
+      "key": "step1.baseline_active",
+      "rawKey": "step1.baseline_active",
+      "context": "{t('step1.baseline_active', { defaultMessage: 'Active' })}"
+    },
+    {
+      "key": "fields.cut_off_date",
+      "rawKey": "fields.cut_off_date",
+      "context": "{t('fields.cut_off_date', { defaultMessage: 'Cut-off Date' })}: {cutOffDate ? new Date(cutOffDate).t"
+    },
+    {
+      "key": "step1.cut_off_pending",
+      "rawKey": "step1.cut_off_pending",
+      "context": "{t('fields.cut_off_date', { defaultMessage: 'Cut-off Date' })}: {cutOffDate ? new Date(cutOffDate).t"
+    },
+    {
+      "key": "step1.cut_off_description",
+      "rawKey": "step1.cut_off_description",
+      "context": "{t('step1.cut_off_description', { defaultMessage: 'All eligibility criteria (major member age, non-t"
+    },
+    {
+      "key": "pan.checking",
+      "rawKey": "pan.checking",
+      "context": "<Loader2 className=\"w-3 h-3 animate-spin\" /> {t('pan.checking', { defaultMessage: 'Checking PAN...' "
+    },
+    {
+      "key": "pan.available",
+      "rawKey": "pan.available",
+      "context": "<CheckCircle2 className=\"w-3.5 h-3.5\" /> {t('pan.available', { defaultMessage: 'PAN is valid & avail"
+    },
+    {
+      "key": "pan.duplicate",
+      "rawKey": "pan.duplicate",
+      "context": "{t('pan.duplicate', {"
+    },
+    {
+      "key": "pan.cross_project_warning",
+      "rawKey": "pan.cross_project_warning",
+      "context": "{t('pan.cross_project_warning', {"
+    },
+    {
+      "key": "fields.pan_card_document",
+      "rawKey": "fields.pan_card_document",
+      "context": "<FormLabel>{t('fields.pan_card_document', { defaultMessage: 'Attach PAN Card Scan / Photo' })}</Form"
+    },
+    {
+      "key": "step1.upload_pan_card",
+      "rawKey": "step1.upload_pan_card",
+      "context": "label={t('step1.upload_pan_card', { defaultMessage: 'Attach PAN Card (PDF/Image)' })}"
+    },
+    {
+      "key": "step1.pan_document_hint",
+      "rawKey": "step1.pan_document_hint",
+      "context": "{t('step1.pan_document_hint', { defaultMessage: 'Required for verification officer authentication.' "
+    },
+    {
+      "key": "step1.upload_bpl_cert",
+      "rawKey": "step1.upload_bpl_cert",
+      "context": "label={t('step1.upload_bpl_cert', { defaultMessage: 'Attach BPL Certificate' })}"
+    },
+    {
+      "key": "step1.upload_disability_cert",
+      "rawKey": "step1.upload_disability_cert",
+      "context": "label={t('step1.upload_disability_cert', { defaultMessage: 'Attach Disability Certificate' })}"
+    },
+    {
+      "key": "fields.account_type_savings",
+      "rawKey": "fields.account_type_savings",
+      "context": "<SelectItem value=\"SAVINGS\">{t('fields.account_type_savings', { defaultMessage: 'Savings Account' })"
+    },
+    {
+      "key": "fields.account_type_current",
+      "rawKey": "fields.account_type_current",
+      "context": "<SelectItem value=\"CURRENT\">{t('fields.account_type_current', { defaultMessage: 'Current Account' })"
+    },
+    {
+      "key": "fields.passbook_upload",
+      "rawKey": "fields.passbook_upload",
+      "context": "<FormLabel>{t('fields.passbook_upload', { defaultMessage: 'Passbook / Cheque Scan' })}</FormLabel>"
+    },
+    {
+      "key": "step2.cut_off_notice",
+      "rawKey": "step2.cut_off_notice",
+      "context": "{t('step2.cut_off_notice', { defaultMessage: 'Baseline Cut-off Date: ' })} {new Date(cutOffDate).toL"
+    },
+    {
+      "key": "step2.cut_off_major_hint",
+      "rawKey": "step2.cut_off_major_hint",
+      "context": "{t('step2.cut_off_notice', { defaultMessage: 'Baseline Cut-off Date: ' })} {new Date(cutOffDate).toL"
+    },
+    {
+      "key": "step2.major_unit",
+      "rawKey": "step2.major_unit",
+      "context": "{Number(field.value) >= 18 ? t('step2.major_unit', { defaultMessage: 'Major (Age ≥ 18)' }) : t('step"
+    },
+    {
+      "key": "step2.minor_dependent",
+      "rawKey": "step2.minor_dependent",
+      "context": "{Number(field.value) >= 18 ? t('step2.major_unit', { defaultMessage: 'Major (Age ≥ 18)' }) : t('step"
+    },
+    {
+      "key": "fields.pan_exempt_child",
+      "rawKey": "fields.pan_exempt_child",
+      "context": "placeholder={isChild ? t('fields.pan_exempt_child', { defaultMessage: 'Exempt' }) : '••••••••1234'}"
+    },
+    {
+      "key": "fields.child_exempt",
+      "rawKey": "fields.child_exempt",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('fields.child_exempt', { defaultMessage: 'Child exem"
+    },
+    {
+      "key": "fields.registered_plot",
+      "rawKey": "fields.registered_plot",
+      "context": "<FormLabel>{t('fields.registered_plot', { defaultMessage: 'Registered Plot *' })}</FormLabel>"
+    },
+    {
+      "key": "fields.length_ft",
+      "rawKey": "fields.length_ft",
+      "context": "{t('fields.length_ft', { defaultMessage: 'Length (ft)' })}"
+    },
+    {
+      "key": "fields.width_ft",
+      "rawKey": "fields.width_ft",
+      "context": "{t('fields.width_ft', { defaultMessage: 'Width (ft)' })}"
+    },
+    {
+      "key": "fields.latitude",
+      "rawKey": "fields.latitude",
+      "context": "{t('fields.latitude', { defaultMessage: 'Latitude (°N)' })}"
+    },
+    {
+      "key": "fields.longitude",
+      "rawKey": "fields.longitude",
+      "context": "{t('fields.longitude', { defaultMessage: 'Longitude (°E)' })}"
+    },
+    {
+      "key": "fields.structure_photos",
+      "rawKey": "fields.structure_photos",
+      "context": "<p className=\"text-xs font-medium text-foreground\">{t('fields.structure_photos', { defaultMessage: '"
+    },
+    {
+      "key": "fields.structure_photos_desc",
+      "rawKey": "fields.structure_photos_desc",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('fields.structure_photos_desc', { defaultMessage: 'A"
+    },
+    {
+      "key": "fields.upload_structure_photos",
+      "rawKey": "fields.upload_structure_photos",
+      "context": "label={t('fields.upload_structure_photos', { defaultMessage: 'Upload Structure Photos' })}"
+    },
+    {
+      "key": "step4.cut_off_baseline_note",
+      "rawKey": "step4.cut_off_baseline_note",
+      "context": "{t('step4.cut_off_baseline_note', { defaultMessage: 'Statutory Cut-off Date Baseline: ' })} {new Dat"
+    },
+    {
+      "key": "fields.land_elsewhere_details_placeholder",
+      "rawKey": "fields.land_elsewhere_details_placeholder",
+      "context": "placeholder={t('fields.land_elsewhere_details_placeholder', { defaultMessage: 'Specify location and "
+    },
+    {
+      "key": "step4.dependency_hint",
+      "rawKey": "step4.dependency_hint",
+      "context": "{t('step4.dependency_hint', { defaultMessage: 'Statutory requirement: Non-landowner categories requi"
+    },
+    {
+      "key": "messages.submit_success",
+      "rawKey": "messages.submit_success",
+      "context": "toast.success(t('messages.submit_success', { defaultMessage: 'Census submitted successfully' }))"
+    }
+  ],
+  "payroll_builder": [
+    {
+      "key": "bank.col_bank_status",
+      "rawKey": "bank.col_bank_status",
+      "context": "header: t('bank.col_bank_status', 'Bank Account & Proof'),"
+    },
+    {
+      "key": "bank.unbanked_badge",
+      "rawKey": "bank.unbanked_badge",
+      "context": "{t('bank.unbanked_badge', 'Unbanked / No Proof')}"
+    },
+    {
+      "key": "err_acc_required",
+      "rawKey": "err_acc_required",
+      "context": "toast.error(t('err_acc_required', 'Account number is required'))"
+    },
+    {
+      "key": "err_ifsc_invalid",
+      "rawKey": "err_ifsc_invalid",
+      "context": "toast.error(t('err_ifsc_invalid', 'Valid 11-digit IFSC code is required'))"
+    },
+    {
+      "key": "bank.saved_success",
+      "rawKey": "bank.saved_success",
+      "context": "toast.success(t('bank.saved_success', 'Bank details saved successfully'))"
+    },
+    {
+      "key": "bank.modal_title",
+      "rawKey": "bank.modal_title",
+      "context": "{t('bank.modal_title', 'Payee Bank Account & Proof')}"
+    },
+    {
+      "key": "bank.modal_desc",
+      "rawKey": "bank.modal_desc",
+      "context": "{t('bank.modal_desc', 'Manage bank details and scanned passbook/cheque proof for statutory disbursem"
+    },
+    {
+      "key": "inspect_payee",
+      "rawKey": "inspect_payee",
+      "context": "<span className=\"text-muted-foreground\">{t('inspect_payee', 'Landowner:')}</span>"
+    },
+    {
+      "key": "bank.linked_badge",
+      "rawKey": "bank.linked_badge",
+      "context": "<span className=\"text-muted-foreground\">{t('bank.linked_badge', 'Current Masked Account:')}</span>"
+    },
+    {
+      "key": "bank.account_number",
+      "rawKey": "bank.account_number",
+      "context": "<Label className=\"text-xs\">{t('bank.account_number', 'Account Number *')}</Label>"
+    },
+    {
+      "key": "bank.account_holder",
+      "rawKey": "bank.account_holder",
+      "context": "<Label className=\"text-xs\">{t('bank.account_holder', 'Account Holder Name')}</Label>"
+    },
+    {
+      "key": "bank.ifsc_code",
+      "rawKey": "bank.ifsc_code",
+      "context": "<Label className=\"text-xs\">{t('bank.ifsc_code', 'IFSC Code *')}</Label>"
+    },
+    {
+      "key": "bank.bank_name",
+      "rawKey": "bank.bank_name",
+      "context": "<Label className=\"text-xs\">{t('bank.bank_name', 'Bank Name')}</Label>"
+    },
+    {
+      "key": "bank.branch_name",
+      "rawKey": "bank.branch_name",
+      "context": "<Label className=\"text-xs\">{t('bank.branch_name', 'Branch Name')}</Label>"
+    },
+    {
+      "key": "bank.upload_proof",
+      "rawKey": "bank.upload_proof",
+      "context": "<Label className=\"text-xs\">{t('bank.upload_proof', 'Attach Passbook / Cancelled Cheque (PDF/Image)')"
+    },
+    {
+      "key": "bank.save_btn",
+      "rawKey": "bank.save_btn",
+      "context": "{isSaving ? 'Saving...' : t('bank.save_btn', 'Save Bank Details')}"
+    },
+    {
+      "key": "terminal_card.award_published",
+      "rawKey": "terminal_card.award_published",
+      "context": "{t('terminal_card.award_published', 'Award Published')}"
+    },
+    {
+      "key": "terminal_card.permanent_award",
+      "rawKey": "terminal_card.permanent_award",
+      "context": "{payroll.award_no || t('terminal_card.permanent_award', 'Permanent Award')}"
+    },
+    {
+      "key": "terminal_card.statutory_award_finalized",
+      "rawKey": "terminal_card.statutory_award_finalized",
+      "context": "{t('terminal_card.statutory_award_finalized', 'Statutory Award Finalized')}"
+    },
+    {
+      "key": "terminal_card.gazette_published_desc",
+      "rawKey": "terminal_card.gazette_published_desc",
+      "context": "{t('terminal_card.gazette_published_desc', 'Gazette notification published. Public claim & objection"
+    },
+    {
+      "key": "terminal_card.claim_window_title",
+      "rawKey": "terminal_card.claim_window_title",
+      "context": "{t('terminal_card.claim_window_title', '60-Day Statutory Claim Window')}"
+    },
+    {
+      "key": "terminal_card.claim_window_closed",
+      "rawKey": "terminal_card.claim_window_closed",
+      "context": "? t('terminal_card.claim_window_closed', 'Claim Window Closed (Tribunal Deposit Pending)')"
+    },
+    {
+      "key": "terminal_card.days_remaining",
+      "rawKey": "terminal_card.days_remaining",
+      "context": ": t('terminal_card.days_remaining', { days: daysRemaining }, `${daysRemaining} Days Remaining`)}"
+    },
+    {
+      "key": "terminal_card.unbanked_warning",
+      "rawKey": "terminal_card.unbanked_warning",
+      "context": "{t('terminal_card.unbanked_warning', { count: unbankedCount }, `${unbankedCount} payee(s) have unver"
+    },
+    {
+      "key": "terminal_card.export_award_schedule",
+      "rawKey": "terminal_card.export_award_schedule",
+      "context": "{t('terminal_card.export_award_schedule', 'Export Award Schedule (PDF)')}"
+    },
+    {
+      "key": "terminal_card.print_form_xi",
+      "rawKey": "terminal_card.print_form_xi",
+      "context": "{t('terminal_card.print_form_xi', 'Print Form-XI Public Notice')}"
+    }
+  ],
+  "project_master": [
+    {
+      "key": "employment_compliance.proposed",
+      "rawKey": "project_master.employment_compliance.proposed",
+      "context": "<span className=\"text-sm font-medium\">{t('project_master.employment_compliance.proposed', 'Proposed "
+    }
+  ],
+  "workflow_inbox": [
+    {
+      "key": "all_required_must_be_checked",
+      "rawKey": "all_required_must_be_checked",
+      "context": "setError(t('all_required_must_be_checked', 'All mandatory checklist items must be verified.'))"
+    },
+    {
+      "key": "checklist_verified_and_completed",
+      "rawKey": "checklist_verified_and_completed",
+      "context": "remarks: generalRemarks.trim() || t('checklist_verified_and_completed', 'Checklist items verified an"
+    },
+    {
+      "key": "failed_to_complete_checklist",
+      "rawKey": "failed_to_complete_checklist",
+      "context": "throw new Error(data.error || t('failed_to_complete_checklist', 'Failed to complete checklist task')"
+    },
+    {
+      "key": "checklist_action_title",
+      "rawKey": "checklist_action_title",
+      "context": "{t('checklist_action_title', 'Checklist Verification')}"
+    },
+    {
+      "key": "checklist_task",
+      "rawKey": "checklist_task",
+      "context": "{task.task_label || t('checklist_task', 'Workflow Compliance Checklist')}"
+    },
+    {
+      "key": "col_phase",
+      "rawKey": "col_phase",
+      "context": "<span className=\"text-muted-foreground\">{t('col_phase', 'Phase')}:</span>"
+    },
+    {
+      "key": "col_proposal",
+      "rawKey": "col_proposal",
+      "context": "<span className=\"text-muted-foreground\">{t('col_proposal', 'Proposal Ref')}:</span>"
+    },
+    {
+      "key": "checklist_progress",
+      "rawKey": "checklist_progress",
+      "context": "{t('checklist_progress', 'Verification Progress')}"
+    },
+    {
+      "key": "verification_items_label",
+      "rawKey": "verification_items_label",
+      "context": "{t('verification_items_label', 'Verification Items')}"
+    },
+    {
+      "key": "required",
+      "rawKey": "required",
+      "context": "{t('required', 'Required')}"
+    },
+    {
+      "key": "optional",
+      "rawKey": "optional",
+      "context": "{t('optional', 'Optional')}"
+    },
+    {
+      "key": "general_remarks_label",
+      "rawKey": "general_remarks_label",
+      "context": "{t('general_remarks_label', 'Verification Observations / Remarks')}"
+    },
+    {
+      "key": "checklist_remarks_placeholder",
+      "rawKey": "checklist_remarks_placeholder",
+      "context": "placeholder={t('checklist_remarks_placeholder', 'Add any observations, references, or verification n"
+    },
+    {
+      "key": "complete_checklist",
+      "rawKey": "complete_checklist",
+      "context": "{t('complete_checklist', 'Verify & Complete')}"
+    },
+    {
+      "key": "remarks_min_length",
+      "rawKey": "remarks_min_length",
+      "context": "setError(t('remarks_min_length', 'Remarks must be at least 5 characters for this decision.'))"
+    },
+    {
+      "key": "failed_to_complete_task",
+      "rawKey": "failed_to_complete_task",
+      "context": "throw new Error(data.error || t('failed_to_complete_task', 'Failed to complete review task'))"
+    },
+    {
+      "key": "review_decision_title",
+      "rawKey": "review_decision_title",
+      "context": "{t('review_decision_title', 'Review & Decision')}"
+    },
+    {
+      "key": "review_task",
+      "rawKey": "review_task",
+      "context": "{task.task_label || t('review_task', 'Workflow Review Task')}"
+    },
+    {
+      "key": "decision_label",
+      "rawKey": "decision_label",
+      "context": "{t('decision_label', 'Decision')} <span className=\"text-destructive\">*</span>"
+    },
+    {
+      "key": "decision_approve",
+      "rawKey": "decision_approve",
+      "context": "<span>{t('decision_approve', 'Approve')}</span>"
+    },
+    {
+      "key": "decision_query",
+      "rawKey": "decision_query",
+      "context": "<span>{t('decision_query', 'Query / Return')}</span>"
+    },
+    {
+      "key": "decision_reject",
+      "rawKey": "decision_reject",
+      "context": "<span>{t('decision_reject', 'Reject')}</span>"
+    },
+    {
+      "key": "remarks_label",
+      "rawKey": "remarks_label",
+      "context": "{t('remarks_label', 'Remarks / Justification')}"
+    },
+    {
+      "key": "remarks_approve_placeholder",
+      "rawKey": "remarks_approve_placeholder",
+      "context": "? t('remarks_approve_placeholder', 'Enter approval observations or remarks (optional)...')"
+    },
+    {
+      "key": "remarks_query_placeholder",
+      "rawKey": "remarks_query_placeholder",
+      "context": "? t('remarks_query_placeholder', 'Describe the discrepancies or query details that need clarificatio"
+    },
+    {
+      "key": "remarks_reject_placeholder",
+      "rawKey": "remarks_reject_placeholder",
+      "context": ": t('remarks_reject_placeholder', 'State statutory grounds or reasons for rejection...')"
+    },
+    {
+      "key": "confirm_approve",
+      "rawKey": "confirm_approve",
+      "context": "? t('confirm_approve', 'Confirm Approval')"
+    },
+    {
+      "key": "confirm_reject",
+      "rawKey": "confirm_reject",
+      "context": "? t('confirm_reject', 'Confirm Rejection')"
+    },
+    {
+      "key": "submit_query",
+      "rawKey": "submit_query",
+      "context": ": t('submit_query', 'Submit Query')}"
+    },
+    {
+      "key": "signature_required",
+      "rawKey": "signature_required",
+      "context": "setError(t('signature_required', 'Please draw or affix your digital signature before continuing.'))"
+    },
+    {
+      "key": "statutory_affirmation_required",
+      "rawKey": "statutory_affirmation_required",
+      "context": "setError(t('statutory_affirmation_required', 'You must affirm the statutory declaration to proceed.'"
+    },
+    {
+      "key": "signed_and_sealed",
+      "rawKey": "signed_and_sealed",
+      "context": "remarks: remarks.trim() || t('signed_and_sealed', 'Digitally signed and sealed'),"
+    },
+    {
+      "key": "failed_to_sign_task",
+      "rawKey": "failed_to_sign_task",
+      "context": "throw new Error(data.error || t('failed_to_sign_task', 'Failed to complete digital signature'))"
+    },
+    {
+      "key": "digital_signature_title",
+      "rawKey": "digital_signature_title",
+      "context": "{t('digital_signature_title', 'Digital Signature Ceremony')}"
+    },
+    {
+      "key": "signature_task",
+      "rawKey": "signature_task",
+      "context": "{task.task_label || t('signature_task', 'Workflow Statutory Signature')}"
+    },
+    {
+      "key": "affix_signature_label",
+      "rawKey": "affix_signature_label",
+      "context": "label={t('affix_signature_label', 'Affix Digital Signature')}"
+    },
+    {
+      "key": "statutory_affirmation_prefix",
+      "rawKey": "statutory_affirmation_prefix",
+      "context": "{t('statutory_affirmation_prefix', 'Statutory Declaration:')}{' '}"
+    },
+    {
+      "key": "signature_remarks_label",
+      "rawKey": "signature_remarks_label",
+      "context": "{t('signature_remarks_label', 'Endorsement Remarks (Optional)')}"
+    },
+    {
+      "key": "signature_remarks_placeholder",
+      "rawKey": "signature_remarks_placeholder",
+      "context": "placeholder={t('signature_remarks_placeholder', 'Add optional endorsement observations...')}"
+    },
+    {
+      "key": "affix_and_complete",
+      "rawKey": "affix_and_complete",
+      "context": "{t('affix_and_complete', 'Affix Signature & Seal')}"
+    },
+    {
+      "key": "fetch_error",
+      "rawKey": "fetch_error",
+      "context": "throw new Error(t('fetch_error', 'Failed to fetch workflow inbox'))"
+    },
+    {
+      "key": "sla_standard",
+      "rawKey": "sla_standard",
+      "context": "{t('sla_standard', 'Standard SLA')}"
+    },
+    {
+      "key": "sla_overdue_days",
+      "rawKey": "sla_overdue_days",
+      "context": "{overdueDays > 0 ? t('sla_overdue_days', { days: overdueDays }) : t('sla_overdue', 'Overdue')}"
+    },
+    {
+      "key": "sla_overdue",
+      "rawKey": "sla_overdue",
+      "context": "{overdueDays > 0 ? t('sla_overdue_days', { days: overdueDays }) : t('sla_overdue', 'Overdue')}"
+    },
+    {
+      "key": "sla_due_hours",
+      "rawKey": "sla_due_hours",
+      "context": "{diffHours <= 24 ? t('sla_due_hours', { hours: Math.max(1, diffHours) }) : t('sla_due_days', { days:"
+    },
+    {
+      "key": "sla_due_days",
+      "rawKey": "sla_due_days",
+      "context": "{diffHours <= 24 ? t('sla_due_hours', { hours: Math.max(1, diffHours) }) : t('sla_due_days', { days:"
+    },
+    {
+      "key": "sla_on_track",
+      "rawKey": "sla_on_track",
+      "context": "{t('sla_on_track', { days: diffDays })}"
+    },
+    {
+      "key": "live_sync",
+      "rawKey": "live_sync",
+      "context": "{t('live_sync', 'Live Stream')}"
+    },
+    {
+      "key": "polling",
+      "rawKey": "polling",
+      "context": "{t('polling', 'Syncing')}"
+    },
+    {
+      "key": "scope_my",
+      "rawKey": "scope_my",
+      "context": "{t('scope_my', 'Assigned to Me')}"
+    },
+    {
+      "key": "scope_all_unauthorized",
+      "rawKey": "scope_all_unauthorized",
+      "context": "title={!canViewAllScope ? t('scope_all_unauthorized', 'Requires supervisory permission') : undefined"
+    },
+    {
+      "key": "scope_all",
+      "rawKey": "scope_all",
+      "context": "{t('scope_all', 'All Team Tasks')}"
+    },
+    {
+      "key": "refresh",
+      "rawKey": "refresh",
+      "context": "<span className=\"hidden sm:inline\">{t('refresh', 'Refresh')}</span>"
+    },
+    {
+      "key": "stat_signature",
+      "rawKey": "stat_signature",
+      "context": "label={t('stat_signature', 'Signatures Required')}"
+    },
+    {
+      "key": "stat_checklists",
+      "rawKey": "stat_checklists",
+      "context": "label={t('stat_checklists', 'Checklists & Reviews')}"
+    },
+    {
+      "key": "tab_pending",
+      "rawKey": "tab_pending",
+      "context": "<span>{t('tab_pending', 'Pending')}</span>"
+    },
+    {
+      "key": "tab_completed",
+      "rawKey": "tab_completed",
+      "context": "<span>{t('tab_completed', 'Completed')}</span>"
+    },
+    {
+      "key": "tab_all",
+      "rawKey": "tab_all",
+      "context": "<span>{t('tab_all', 'All')}</span>"
+    },
+    {
+      "key": "search_placeholder",
+      "rawKey": "search_placeholder",
+      "context": "placeholder={t('search_placeholder', 'Search tasks, proposals, phases...')}"
+    },
+    {
+      "key": "sort_newest",
+      "rawKey": "sort_newest",
+      "context": "<option value=\"entry_ts:desc\">{t('sort_newest', 'Newest First')}</option>"
+    },
+    {
+      "key": "sort_oldest",
+      "rawKey": "sort_oldest",
+      "context": "<option value=\"entry_ts:asc\">{t('sort_oldest', 'Oldest First')}</option>"
+    },
+    {
+      "key": "sort_urgent",
+      "rawKey": "sort_urgent",
+      "context": "<option value=\"due_at:asc\">{t('sort_urgent', 'Due Soonest')}</option>"
+    },
+    {
+      "key": "sort_label",
+      "rawKey": "sort_label",
+      "context": "<option value=\"task_label:asc\">{t('sort_label', 'Task Name')}</option>"
+    },
+    {
+      "key": "type_filter_label",
+      "rawKey": "type_filter_label",
+      "context": "{t('type_filter_label', 'Type:')}"
+    },
+    {
+      "key": "loading_tasks",
+      "rawKey": "loading_tasks",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('loading_tasks', 'Loading workflow tasks...')}</p>"
+    },
+    {
+      "key": "empty_inbox_title",
+      "rawKey": "empty_inbox_title",
+      "context": "{t('empty_inbox_title', 'No tasks found')}"
+    },
+    {
+      "key": "empty_filter_desc",
+      "rawKey": "empty_filter_desc",
+      "context": "? t('empty_filter_desc', 'No tasks match your current filter criteria. Try resetting filters.')"
+    },
+    {
+      "key": "empty_inbox_desc",
+      "rawKey": "empty_inbox_desc",
+      "context": ": t('empty_inbox_desc', 'All caught up! There are no pending statutory tasks in your queue.')}"
+    },
+    {
+      "key": "unnamed_task",
+      "rawKey": "unnamed_task",
+      "context": "{task.task_label || t('unnamed_task', 'Workflow Task')}"
+    },
+    {
+      "key": "blocking_stage",
+      "rawKey": "blocking_stage",
+      "context": "{t('blocking_stage', 'Stage Gate')}"
+    },
+    {
+      "key": "assigned_time",
+      "rawKey": "assigned_time",
+      "context": "{t('assigned_time', { time: timeAgo(task.entry_ts) })}"
+    },
+    {
+      "key": "completed_ago",
+      "rawKey": "completed_ago",
+      "context": "{t('completed_ago', { time: timeAgo(task.completed_at) })}"
+    },
+    {
+      "key": "action_open_sign",
+      "rawKey": "action_open_sign",
+      "context": "{t('action_open_sign', 'Open & Sign')}"
+    },
+    {
+      "key": "action_verify_checklist",
+      "rawKey": "action_verify_checklist",
+      "context": "{t('action_verify_checklist', 'Verify on Page')}"
+    },
+    {
+      "key": "action_review_decide",
+      "rawKey": "action_review_decide",
+      "context": "{t('action_review_decide', 'Open & Review')}"
+    },
+    {
+      "key": "action_open_editor",
+      "rawKey": "action_open_editor",
+      "context": "{t('action_open_editor', 'Open Editor')}"
+    },
+    {
+      "key": "action_complete",
+      "rawKey": "action_complete",
+      "context": "{t('action_complete', 'Open Task')}"
+    },
+    {
+      "key": "status_completed",
+      "rawKey": "status_completed",
+      "context": "{t('status_completed', 'Completed')}"
+    },
+    {
+      "key": "showing_tasks",
+      "rawKey": "showing_tasks",
+      "context": "{t('showing_tasks', {"
+    },
+    {
+      "key": "per_page",
+      "rawKey": "per_page",
+      "context": "<span>{t('per_page', 'Rows:')}</span>"
+    }
+  ],
+  "form_i_claim": [
+    {
+      "key": "registry.status_form3",
+      "rawKey": "registry.status_form3",
+      "context": "{t(\"registry.status_form3\", \"FORM III GENERATED\")}"
+    },
+    {
+      "key": "registry.status_form2",
+      "rawKey": "registry.status_form2",
+      "context": "{t(\"registry.status_form2\", \"FORM II GENERATED\")}"
+    },
+    {
+      "key": "registry.status_approved",
+      "rawKey": "registry.status_approved",
+      "context": "{t(\"registry.status_approved\", \"FORM I APPROVED\")}"
+    },
+    {
+      "key": "registry.status_rejected",
+      "rawKey": "registry.status_rejected",
+      "context": "{t(\"registry.status_rejected\", \"REJECTED\")}"
+    },
+    {
+      "key": "registry.status_submitted",
+      "rawKey": "registry.status_submitted",
+      "context": "{t(\"registry.status_submitted\", \"SUBMITTED FORM 1\")}"
+    },
+    {
+      "key": "registry.status_pending_upload",
+      "rawKey": "registry.status_pending_upload",
+      "context": "{t(\"registry.status_pending_upload\", \"PENDING SIGNED FORM-I UPLOAD\")}"
+    },
+    {
+      "key": "registry.status_draft",
+      "rawKey": "registry.status_draft",
+      "context": "{t(\"registry.status_draft\", \"DRAFT\")}"
+    },
+    {
+      "key": "wizard.doc_photo",
+      "rawKey": "wizard.doc_photo",
+      "context": "label: t(\"wizard.doc_photo\", \"Passport Size Photograph *\"),"
+    },
+    {
+      "key": "wizard.doc_affidavit",
+      "rawKey": "wizard.doc_affidavit",
+      "context": "label: t(\"wizard.doc_affidavit\", \"First-Class Magistrate Affidavit *\"),"
+    },
+    {
+      "key": "wizard.doc_passbook",
+      "rawKey": "wizard.doc_passbook",
+      "context": "label: t(\"wizard.doc_passbook\", \"Bank Passbook / Cheque *\"),"
+    },
+    {
+      "key": "wizard.doc_title_deed",
+      "rawKey": "wizard.doc_title_deed",
+      "context": "label: t(\"wizard.doc_title_deed\", \"Parcha / Title Deed Proof *\"),"
+    },
+    {
+      "key": "wizard.step1_nav",
+      "rawKey": "wizard.step1_nav",
+      "context": "title: t(\"wizard.step1_nav\", \"Personal & KYC\"),"
+    },
+    {
+      "key": "wizard.step2_nav",
+      "rawKey": "wizard.step2_nav",
+      "context": "title: t(\"wizard.step2_nav\", \"Land Schedule\"),"
+    },
+    {
+      "key": "wizard.bank_details_title",
+      "rawKey": "wizard.bank_details_title",
+      "context": "title: t(\"wizard.bank_details_title\", \"Financial & Bank\"),"
+    },
+    {
+      "key": "wizard.step3_nav",
+      "rawKey": "wizard.step3_nav",
+      "context": "title: t(\"wizard.step3_nav\", \"Declarations & Bank\"),"
+    },
+    {
+      "key": "wizard.documents_title",
+      "rawKey": "wizard.documents_title",
+      "context": "title: t(\"wizard.documents_title\", \"Document Uploads\"),"
+    },
+    {
+      "key": "wizard.step4_nav",
+      "rawKey": "wizard.step4_nav",
+      "context": "title: t(\"wizard.step4_nav\", \"Documents & Submit\"),"
+    },
+    {
+      "key": "wizard.personal_info",
+      "rawKey": "wizard.personal_info",
+      "context": "{t(\"wizard.personal_info\", \"Land Loser Personal & Demographic Details\")}"
+    },
+    {
+      "key": "wizard.desc_new",
+      "rawKey": "wizard.desc_new",
+      "context": "{t(\"wizard.desc_new\", \"Identity pre-loaded from citizen account. Please fill in the remaining demogr"
+    },
+    {
+      "key": "wizard.claimant_name",
+      "rawKey": "wizard.claimant_name",
+      "context": "label={t(\"wizard.claimant_name\", \"1. Name of Land Loser (Full Name)\")}"
+    },
+    {
+      "key": "wizard.claimant_name_ph",
+      "rawKey": "wizard.claimant_name_ph",
+      "context": "placeholder={t(\"wizard.claimant_name_ph\", \"Full Name (Letters only)\")}"
+    },
+    {
+      "key": "wizard.father_husband_name",
+      "rawKey": "wizard.father_husband_name",
+      "context": "label={t(\"wizard.father_husband_name\", \"2. Name of Father / Husband\")}"
+    },
+    {
+      "key": "wizard.father_husband_name_ph",
+      "rawKey": "wizard.father_husband_name_ph",
+      "context": "placeholder={t(\"wizard.father_husband_name_ph\", \"Father or Husband name (Letters only)\")}"
+    },
+    {
+      "key": "wizard.gender",
+      "rawKey": "wizard.gender",
+      "context": "label={t(\"wizard.gender\", \"3. Gender\")}"
+    },
+    {
+      "key": "wizard.gender_male",
+      "rawKey": "wizard.gender_male",
+      "context": "<option value=\"Male\">{t(\"wizard.gender_male\", \"Male\")}</option>"
+    },
+    {
+      "key": "wizard.gender_female",
+      "rawKey": "wizard.gender_female",
+      "context": "<option value=\"Female\">{t(\"wizard.gender_female\", \"Female\")}</option>"
+    },
+    {
+      "key": "wizard.gender_other",
+      "rawKey": "wizard.gender_other",
+      "context": "<option value=\"Transgender\">{t(\"wizard.gender_other\", \"Transgender\")}</option>"
+    },
+    {
+      "key": "wizard.dob",
+      "rawKey": "wizard.dob",
+      "context": "label={t(\"wizard.dob\", \"4. Date of Birth\")}"
+    },
+    {
+      "key": "wizard.auth_epic",
+      "rawKey": "wizard.auth_epic",
+      "context": "<Field label={t(\"wizard.auth_epic\", \"5. Voter Card (EPIC)\")} required>"
+    },
+    {
+      "key": "wizard.occupation",
+      "rawKey": "wizard.occupation",
+      "context": "<Field label={t(\"wizard.occupation\", \"6. Occupation\")} required>"
+    },
+    {
+      "key": "wizard.occupation_ph",
+      "rawKey": "wizard.occupation_ph",
+      "context": "placeholder={t(\"wizard.occupation_ph\", \"e.g. Agriculture / Cultivator\")}"
+    },
+    {
+      "key": "wizard.nationality",
+      "rawKey": "wizard.nationality",
+      "context": "<Field label={t(\"wizard.nationality\", \"7. Nationality\")} required>"
+    },
+    {
+      "key": "wizard.religion",
+      "rawKey": "wizard.religion",
+      "context": "<Field label={t(\"wizard.religion\", \"8. Religion\")} required>"
+    },
+    {
+      "key": "wizard.caste_category",
+      "rawKey": "wizard.caste_category",
+      "context": "label={t(\"wizard.caste_category\", \"9. Caste Category *\")}"
+    },
+    {
+      "key": "wizard.pincode",
+      "rawKey": "wizard.pincode",
+      "context": "<Field label={t(\"wizard.pincode\", \"10. PIN Code\")} required>"
+    },
+    {
+      "key": "wizard.state",
+      "rawKey": "wizard.state",
+      "context": "<Field label={t(\"wizard.state\", \"State (Master)\")} required>"
+    },
+    {
+      "key": "wizard.district",
+      "rawKey": "wizard.district",
+      "context": "<Field label={t(\"wizard.district\", \"District (Master)\")} required>"
+    },
+    {
+      "key": "wizard.block",
+      "rawKey": "wizard.block",
+      "context": "<Field label={t(\"wizard.block\", \"Block (Master)\")} required>"
+    },
+    {
+      "key": "wizard.village",
+      "rawKey": "wizard.village",
+      "context": "<Field label={t(\"wizard.village\", \"Village (Master)\")} required>"
+    },
+    {
+      "key": "wizard.present_address",
+      "rawKey": "wizard.present_address",
+      "context": "<Field label={t(\"wizard.present_address\", \"Present Address *\")} required>"
+    },
+    {
+      "key": "wizard.permanent_address",
+      "rawKey": "wizard.permanent_address",
+      "context": "<span>{t(\"wizard.permanent_address\", \"Permanent Address *\")}</span> <span className=\"text-destructiv"
+    },
+    {
+      "key": "wizard.same_as_present",
+      "rawKey": "wizard.same_as_present",
+      "context": "<span>{t(\"wizard.same_as_present\", \"Same as Present\")}</span>"
+    },
+    {
+      "key": "wizard.btn_next",
+      "rawKey": "wizard.btn_next",
+      "context": "{t(\"wizard.btn_next\", \"Next: Select Plot Schedule(s) →\")}"
+    },
+    {
+      "key": "wizard.plot_schedule_title",
+      "rawKey": "wizard.plot_schedule_title",
+      "context": "{t(\"wizard.plot_schedule_title\", \"Step 2: Multi-Plot Schedule Selection\")}"
+    },
+    {
+      "key": "wizard.master_location_filter",
+      "rawKey": "wizard.master_location_filter",
+      "context": "{t(\"wizard.master_location_filter\", \"Search & Select Approved Plots (Master Location Filter)\")}"
+    },
+    {
+      "key": "wizard.clear_filters",
+      "rawKey": "wizard.clear_filters",
+      "context": "{t(\"wizard.clear_filters\", \"Clear Filters\")}"
+    },
+    {
+      "key": "wizard.filter_state",
+      "rawKey": "wizard.filter_state",
+      "context": "<Field label={t(\"wizard.filter_state\", \"1. State (Master)\")} required>"
+    },
+    {
+      "key": "wizard.filter_district",
+      "rawKey": "wizard.filter_district",
+      "context": "<Field label={t(\"wizard.filter_district\", \"2. District (Master)\")} required>"
+    },
+    {
+      "key": "wizard.filter_block",
+      "rawKey": "wizard.filter_block",
+      "context": "<Field label={t(\"wizard.filter_block\", \"3. Block (Master)\")} required>"
+    },
+    {
+      "key": "wizard.filter_mouza",
+      "rawKey": "wizard.filter_mouza",
+      "context": "<Field label={t(\"wizard.filter_mouza\", \"4. Mouza (Master)\")} required>"
+    },
+    {
+      "key": "wizard.search_add_plot",
+      "rawKey": "wizard.search_add_plot",
+      "context": "<Field label={t(\"wizard.search_add_plot\", \"5. Search & Add Plot\")} required>"
+    },
+    {
+      "key": "wizard.selected_plots",
+      "rawKey": "wizard.selected_plots",
+      "context": "{t(\"wizard.selected_plots\", \"Selected Plots\")}:"
+    },
+    {
+      "key": "wizard.no_plot_selected",
+      "rawKey": "wizard.no_plot_selected",
+      "context": "{t(\"wizard.no_plot_selected\", \"No plot selected yet. Select a plot from the box above to generate sc"
+    },
+    {
+      "key": "wizard.selected_schedule_table",
+      "rawKey": "wizard.selected_schedule_table",
+      "context": "{t(\"wizard.selected_schedule_table\", \"Selected Plot Schedule Table\")} ({plotEntries.length} {t(\"wiza"
+    },
+    {
+      "key": "wizard.total_plots",
+      "rawKey": "wizard.total_plots",
+      "context": "{t(\"wizard.selected_schedule_table\", \"Selected Plot Schedule Table\")} ({plotEntries.length} {t(\"wiza"
+    },
+    {
+      "key": "wizard.total_share",
+      "rawKey": "wizard.total_share",
+      "context": "{t(\"wizard.total_share\", \"Total Share\")}:{\" \"}"
+    },
+    {
+      "key": "wizard.plot_and_mouza",
+      "rawKey": "wizard.plot_and_mouza",
+      "context": "{t(\"wizard.plot_and_mouza\", \"Plot No & Mouza (Selected)\")}"
+    },
+    {
+      "key": "wizard.khatian_number",
+      "rawKey": "wizard.khatian_number",
+      "context": "<span>{t(\"wizard.khatian_number\", \"Khatian Number\")}</span> <span className=\"text-destructive font-b"
+    },
+    {
+      "key": "wizard.own_share_col",
+      "rawKey": "wizard.own_share_col",
+      "context": "<span>{t(\"wizard.own_share_col\", \"Own Share (Acres)\")}</span> <span className=\"text-destructive font"
+    },
+    {
+      "key": "wizard.total_ror_col",
+      "rawKey": "wizard.total_ror_col",
+      "context": "<th className=\"p-2.5 min-w-[130px]\">{t(\"wizard.total_ror_col\", \"Total ROR Area\")}</th>"
+    },
+    {
+      "key": "wizard.opted_monetary_col",
+      "rawKey": "wizard.opted_monetary_col",
+      "context": "{t(\"wizard.opted_monetary_col\", \"Opted Monetary Compensation in Lieu of Employment\")}"
+    },
+    {
+      "key": "wizard.remove_col",
+      "rawKey": "wizard.remove_col",
+      "context": "<th className=\"p-2.5 text-center w-12\">{t(\"wizard.remove_col\", \"Remove\")}</th>"
+    },
+    {
+      "key": "wizard.separate_khatian",
+      "rawKey": "wizard.separate_khatian",
+      "context": "{t(\"wizard.separate_khatian\", \"Separate Khatian\")}"
+    },
+    {
+      "key": "wizard.apply_to_all",
+      "rawKey": "wizard.apply_to_all",
+      "context": "{t(\"wizard.apply_to_all\", \"Apply to All\")}"
+    },
+    {
+      "key": "wizard.opted_monetary_note",
+      "rawKey": "wizard.opted_monetary_note",
+      "context": "{t(\"wizard.opted_monetary_note\", \"Agreed to accept 'One Time Monetary Compensation in lieu of employ"
+    },
+    {
+      "key": "wizard.bank_name",
+      "rawKey": "wizard.bank_name",
+      "context": "<Field label={t(\"wizard.bank_name\", \"Bank Name\")}>"
+    },
+    {
+      "key": "wizard.bank_name_ph",
+      "rawKey": "wizard.bank_name_ph",
+      "context": "placeholder={t(\"wizard.bank_name_ph\", \"e.g. State Bank of India\")}"
+    },
+    {
+      "key": "wizard.bank_branch",
+      "rawKey": "wizard.bank_branch",
+      "context": "<Field label={t(\"wizard.bank_branch\", \"Bank Branch Name\")}>"
+    },
+    {
+      "key": "wizard.bank_branch_ph",
+      "rawKey": "wizard.bank_branch_ph",
+      "context": "placeholder={t(\"wizard.bank_branch_ph\", \"e.g. ECL Area Branch\")}"
+    },
+    {
+      "key": "wizard.bank_account_no",
+      "rawKey": "wizard.bank_account_no",
+      "context": "<Field label={t(\"wizard.bank_account_no\", \"Account Number\")}>"
+    },
+    {
+      "key": "wizard.bank_account_no_ph",
+      "rawKey": "wizard.bank_account_no_ph",
+      "context": "placeholder={t(\"wizard.bank_account_no_ph\", \"Enter Bank Account number\")}"
+    },
+    {
+      "key": "wizard.bank_ifsc",
+      "rawKey": "wizard.bank_ifsc",
+      "context": "<Field label={t(\"wizard.bank_ifsc\", \"IFSC Code (11 characters)\")}>"
+    },
+    {
+      "key": "wizard.bank_ifsc_ph",
+      "rawKey": "wizard.bank_ifsc_ph",
+      "context": "placeholder={t(\"wizard.bank_ifsc_ph\", \"e.g. SBIN0001234\")}"
+    },
+    {
+      "key": "wizard.statutory_declarations",
+      "rawKey": "wizard.statutory_declarations",
+      "context": "{t(\"wizard.statutory_declarations\", \"Step 4: Statutory Declarations (Questions 9, 11 - 15)\")}"
+    },
+    {
+      "key": "wizard.q9_label",
+      "rawKey": "wizard.q9_label",
+      "context": "{t(\"wizard.q9_label\", \"9. If any compensation has been received earlier for these plots of lands fro"
+    },
+    {
+      "key": "wizard.yes",
+      "rawKey": "wizard.yes",
+      "context": "<span>{t(\"wizard.yes\", \"YES\")}</span>"
+    },
+    {
+      "key": "wizard.no",
+      "rawKey": "wizard.no",
+      "context": "<span>{t(\"wizard.no\", \"NO\")}</span>"
+    },
+    {
+      "key": "wizard.q11_label",
+      "rawKey": "wizard.q11_label",
+      "context": "{t(\"wizard.q11_label\", \"11. If any part of these plots was included in another employment in ECL? If"
+    },
+    {
+      "key": "wizard.q12_label",
+      "rawKey": "wizard.q12_label",
+      "context": "{t(\"wizard.q12_label\", \"12. Whether these plots/lands are presently free from any disputes or court "
+    },
+    {
+      "key": "wizard.case_dispute_details",
+      "rawKey": "wizard.case_dispute_details",
+      "context": "<span>{t(\"wizard.case_dispute_details\", \"Case / Dispute Details\")}</span>"
+    },
+    {
+      "key": "wizard.dispute_details_ph",
+      "rawKey": "wizard.dispute_details_ph",
+      "context": "placeholder={t(\"wizard.dispute_details_ph\", \"Provide details of dispute, court case number, court na"
+    },
+    {
+      "key": "wizard.supporting_clearance_doc",
+      "rawKey": "wizard.supporting_clearance_doc",
+      "context": "<span>{t(\"wizard.supporting_clearance_doc\", \"Supporting Clearance / Legal Document\")}</span>"
+    },
+    {
+      "key": "wizard.supporting_clearance_desc",
+      "rawKey": "wizard.supporting_clearance_desc",
+      "context": "{t(\"wizard.supporting_clearance_desc\", \"Upload any one supporting document: Legal Document, NOC from"
+    },
+    {
+      "key": "wizard.doc_type_select",
+      "rawKey": "wizard.doc_type_select",
+      "context": "{t(\"wizard.doc_type_select\", \"Document Type\")} <span className=\"text-rose-500 font-bold\">*</span>:"
+    },
+    {
+      "key": "wizard.remove_plot",
+      "rawKey": "wizard.remove_plot",
+      "context": "{t(\"wizard.remove_plot\", \"Remove\")}"
+    },
+    {
+      "key": "wizard.q13_label",
+      "rawKey": "wizard.q13_label",
+      "context": "{t(\"wizard.q13_label\", \"13. Whether these plots/lands are presently free from any encumbrances? If n"
+    },
+    {
+      "key": "wizard.encumbrance_details_ph",
+      "rawKey": "wizard.encumbrance_details_ph",
+      "context": "placeholder={t(\"wizard.encumbrance_details_ph\", \"Describe encumbrance details...\")}"
+    },
+    {
+      "key": "wizard.q14_label",
+      "rawKey": "wizard.q14_label",
+      "context": "{t(\"wizard.q14_label\", \"14. Whether he/she has able to handover peaceful and encumbrance-free posses"
+    },
+    {
+      "key": "wizard.q15_label",
+      "rawKey": "wizard.q15_label",
+      "context": "{t(\"wizard.q15_label\", \"15. Has he/she agreed to accept 'One time Monetary compensation of CIL R&R P"
+    },
+    {
+      "key": "wizard.upload_category_select",
+      "rawKey": "wizard.upload_category_select",
+      "context": "{t(\"wizard.upload_category_select\", \"Select Document Category to Upload\")}"
+    },
+    {
+      "key": "wizard.upload_category_desc",
+      "rawKey": "wizard.upload_category_desc",
+      "context": "{t(\"wizard.upload_category_desc\", \"Choose document type to activate file browse box.\")}"
+    },
+    {
+      "key": "wizard.uploaded_checklist_table",
+      "rawKey": "wizard.uploaded_checklist_table",
+      "context": "{t(\"wizard.uploaded_checklist_table\", \"Uploaded Documents Checklist Table\")}"
+    },
+    {
+      "key": "wizard.total_files_uploaded",
+      "rawKey": "wizard.total_files_uploaded",
+      "context": "{t(\"wizard.total_files_uploaded\", \"Total Files Uploaded\")}:{\" \"}"
+    },
+    {
+      "key": "wizard.review_title",
+      "rawKey": "wizard.review_title",
+      "context": "<strong>{t(\"wizard.review_title\", \"Final Review Before Submission\")}:</strong>{\" \"}"
+    },
+    {
+      "key": "wizard.review_desc",
+      "rawKey": "wizard.review_desc",
+      "context": "{t(\"wizard.review_desc\", \"Please carefully review all entered particulars below from Step 1 through "
+    },
+    {
+      "key": "wizard.total_claim_area",
+      "rawKey": "wizard.total_claim_area",
+      "context": "{t(\"wizard.total_claim_area\", \"Total Claimed Land Share\")}:{\" \"}"
+    },
+    {
+      "key": "wizard.cert_title",
+      "rawKey": "wizard.cert_title",
+      "context": "<strong>{t(\"wizard.cert_title\", \"Statutory Certification\")}:</strong>{\" \"}"
+    },
+    {
+      "key": "wizard.cert_text",
+      "rawKey": "wizard.cert_text",
+      "context": "{t(\"wizard.cert_text\", \"I certify to the best of my knowledge and belief that the particulars mentio"
+    },
+    {
+      "key": "wizard.submitting",
+      "rawKey": "wizard.submitting",
+      "context": "{t(\"wizard.submitting\", \"Submitting Form-I Claim — please do not refresh…\")}"
+    },
+    {
+      "key": "share_register.title",
+      "rawKey": "share_register.title",
+      "context": "title={t(\"share_register.title\", \"Proposal Share Register (M3 Statutory Bridge)\")}"
+    },
+    {
+      "key": "registry.tab_form_i",
+      "rawKey": "registry.tab_form_i",
+      "context": "{t(\"registry.tab_form_i\", \"Form 1 Claims\")}"
+    },
+    {
+      "key": "registry.tab_form_ii",
+      "rawKey": "registry.tab_form_ii",
+      "context": "{t(\"registry.tab_form_ii\", \"Form 2 Inquiry Registry\")}"
+    },
+    {
+      "key": "registry.tab_form_iii",
+      "rawKey": "registry.tab_form_iii",
+      "context": "{t(\"registry.tab_form_iii\", \"Form 3 Allotment\")}"
+    },
+    {
+      "key": "registry.title",
+      "rawKey": "registry.title",
+      "context": "title={t(\"registry.title\", \"Form-I Claims Registry\")}"
+    },
+    {
+      "key": "registry.description",
+      "rawKey": "registry.description",
+      "context": "description={t(\"registry.description\", \"Manage landowner claims, statutory Form-I sheets & Document "
+    },
+    {
+      "key": "registry.select_all",
+      "rawKey": "registry.select_all",
+      "context": "<span>{t(\"registry.select_all\", \"Select All\")} ({filteredClaims.length})</span>"
+    },
+    {
+      "key": "registry.search_label",
+      "rawKey": "registry.search_label",
+      "context": "{t(\"registry.search_label\", \"Search Claim Code / Land Loser\")}"
+    },
+    {
+      "key": "registry.search_placeholder",
+      "rawKey": "registry.search_placeholder",
+      "context": "placeholder={t(\"registry.search_placeholder\", \"Search Claim Code, Name, EPIC...\")}"
+    },
+    {
+      "key": "registry.filter_project",
+      "rawKey": "registry.filter_project",
+      "context": "{t(\"registry.filter_project\", \"Filter by Project\")}"
+    },
+    {
+      "key": "registry.all_projects",
+      "rawKey": "registry.all_projects",
+      "context": "<option value=\"ALL\">{t(\"registry.all_projects\", \"All Active Projects\")}</option>"
+    },
+    {
+      "key": "registry.filter_status",
+      "rawKey": "registry.filter_status",
+      "context": "{t(\"registry.filter_status\", \"Filter by Status\")}"
+    },
+    {
+      "key": "registry.all_statuses",
+      "rawKey": "registry.all_statuses",
+      "context": "<option value=\"ALL\">{t(\"registry.all_statuses\", \"All Statuses\")}</option>"
+    },
+    {
+      "key": "registry.reset",
+      "rawKey": "registry.reset",
+      "context": "{t(\"registry.reset\", \"Reset\")}"
+    },
+    {
+      "key": "registry.new_claim",
+      "rawKey": "registry.new_claim",
+      "context": "<Plus className=\"h-3.5 w-3.5\" /> {t(\"registry.new_claim\", \"New Form-I Claim\")}"
+    },
+    {
+      "key": "registry.claims_selected",
+      "rawKey": "registry.claims_selected",
+      "context": "<span>{selectedClaimIds.length} {t(\"registry.claims_selected\", \"Claim(s) Selected\")}</span>"
+    },
+    {
+      "key": "registry.download_pdfs",
+      "rawKey": "registry.download_pdfs",
+      "context": "{t(\"registry.download_pdfs\", \"Download Form 1 PDFs\")} ({selectedClaimIds.length})"
+    },
+    {
+      "key": "registry.generate_form2",
+      "rawKey": "registry.generate_form2",
+      "context": "<Sparkles className=\"h-3.5 w-3.5\" /> {t(\"registry.generate_form2\", \"Generate Form 2\")}"
+    },
+    {
+      "key": "registry.deselect",
+      "rawKey": "registry.deselect",
+      "context": "{t(\"registry.deselect\", \"Deselect\")}"
+    },
+    {
+      "key": "registry.col_code",
+      "rawKey": "registry.col_code",
+      "context": "header: t(\"registry.col_code\", \"Code\"),"
+    },
+    {
+      "key": "registry.col_land_loser",
+      "rawKey": "registry.col_land_loser",
+      "context": "header: t(\"registry.col_land_loser\", \"Land Loser\"),"
+    },
+    {
+      "key": "registry.col_plots",
+      "rawKey": "registry.col_plots",
+      "context": "header: t(\"registry.col_plots\", \"Plots\"),"
+    },
+    {
+      "key": "registry.col_share",
+      "rawKey": "registry.col_share",
+      "context": "header: t(\"registry.col_share\", \"Share (ac)\"),"
+    },
+    {
+      "key": "registry.col_status",
+      "rawKey": "registry.col_status",
+      "context": "header: t(\"registry.col_status\", \"Status\"),"
+    },
+    {
+      "key": "registry.col_actions",
+      "rawKey": "registry.col_actions",
+      "context": "header: t(\"registry.col_actions\", \"Action\"),"
+    }
+  ],
+  "common.shell": [
+    {
+      "key": "loading",
+      "rawKey": "loading",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{title || t('loading', { defaultMessage:"
+    }
+  ],
+  "Dashboard": [
+    {
+      "key": "view.live_updates",
+      "rawKey": "view.live_updates",
+      "context": "{t('view.live_updates', 'Live Updates')}"
+    },
+    {
+      "key": "view.connecting",
+      "rawKey": "view.connecting",
+      "context": "{t('view.connecting', 'Connecting...')}"
+    },
+    {
+      "key": "view.pending",
+      "rawKey": "view.pending",
+      "context": "{e.row_hash ? <><Lock className=\"h-2.5 w-2.5\" aria-hidden /> {e.row_hash.slice(0, 16)}…</> : t('view"
+    },
+    {
+      "key": "view.sla_standard",
+      "rawKey": "view.sla_standard",
+      "context": "{t('view.sla_standard', 'Standard SLA')}"
+    },
+    {
+      "key": "view.sla_overdue_days",
+      "rawKey": "view.sla_overdue_days",
+      "context": "{overdueDays > 0 ? t('view.sla_overdue_days', { days: overdueDays }) : t('view.sla_overdue', 'Overdu"
+    },
+    {
+      "key": "view.sla_overdue",
+      "rawKey": "view.sla_overdue",
+      "context": "{overdueDays > 0 ? t('view.sla_overdue_days', { days: overdueDays }) : t('view.sla_overdue', 'Overdu"
+    },
+    {
+      "key": "view.sla_due_hours",
+      "rawKey": "view.sla_due_hours",
+      "context": "{diffHours <= 24 ? t('view.sla_due_hours', { hours: Math.max(1, diffHours) }) : t('view.sla_due_days"
+    },
+    {
+      "key": "view.sla_due_days",
+      "rawKey": "view.sla_due_days",
+      "context": "{diffHours <= 24 ? t('view.sla_due_hours', { hours: Math.max(1, diffHours) }) : t('view.sla_due_days"
+    },
+    {
+      "key": "view.sla_on_track",
+      "rawKey": "view.sla_on_track",
+      "context": "{t('view.sla_on_track', { days: diffDays })}"
+    },
+    {
+      "key": "view.action_center_title",
+      "rawKey": "view.action_center_title",
+      "context": "{t('view.action_center_title', 'Live Action Center')}"
+    },
+    {
+      "key": "view.view_all_inbox",
+      "rawKey": "view.view_all_inbox",
+      "context": "{t('view.view_all_inbox', 'View Inbox')}"
+    },
+    {
+      "key": "view.no_pending_tasks",
+      "rawKey": "view.no_pending_tasks",
+      "context": "<p className=\"text-xs font-medium text-foreground\">{t('view.no_pending_tasks', 'All Caught Up')}</p>"
+    },
+    {
+      "key": "view.no_pending_tasks_desc",
+      "rawKey": "view.no_pending_tasks_desc",
+      "context": "{t('view.no_pending_tasks_desc', 'No pending statutory workflow tasks assigned to you.')}"
+    },
+    {
+      "key": "view.unnamed_task",
+      "rawKey": "view.unnamed_task",
+      "context": "const taskLabel = task.task_label || t('view.unnamed_task', 'Workflow Task')"
+    },
+    {
+      "key": "view.action_open",
+      "rawKey": "view.action_open",
+      "context": "{t('view.action_open', 'Open Task')}"
+    }
+  ],
+  "employment": [
+    {
+      "key": "appointment_confirmed",
+      "rawKey": "appointment_confirmed",
+      "context": "toast.success(t('appointment_confirmed', 'Nominee Appointed Successfully!'), {"
+    },
+    {
+      "key": "appointment_failed",
+      "rawKey": "appointment_failed",
+      "context": "toast.error(t('appointment_failed', 'Appointment Rejected'), {"
+    },
+    {
+      "key": "inbox_title",
+      "rawKey": "inbox_title",
+      "context": "<SectionCard title={t('inbox_title', 'Applications Inbox')} icon={Users}>"
+    },
+    {
+      "key": "search_placeholder",
+      "rawKey": "search_placeholder",
+      "context": "placeholder={t('search_placeholder', 'Search nominee, code...')}"
+    },
+    {
+      "key": "no_applications_match",
+      "rawKey": "no_applications_match",
+      "context": "<p>{t('no_applications_match', 'No applications found matching filter')}</p>"
+    },
+    {
+      "key": "select_app",
+      "rawKey": "select_app",
+      "context": "<SectionCard title={t('select_app', 'Application Dossier')} icon={FileText}>"
+    },
+    {
+      "key": "select_prompt",
+      "rawKey": "select_prompt",
+      "context": "<p>{t('select_prompt', 'Select an application from the left panel to inspect the dossier and gates.'"
+    },
+    {
+      "key": "stage_progress",
+      "rawKey": "stage_progress",
+      "context": "{t('stage_progress', 'Statutory 9-Stage Pipeline')}"
+    },
+    {
+      "key": "dossier_gender",
+      "rawKey": "dossier_gender",
+      "context": "<p className=\"text-xs text-muted-foreground uppercase\">{t('dossier_gender', 'Gender')}</p>"
+    },
+    {
+      "key": "dossier_category",
+      "rawKey": "dossier_category",
+      "context": "<p className=\"text-xs text-muted-foreground uppercase\">{t('dossier_category', 'Category')}</p>"
+    },
+    {
+      "key": "dossier_pooled",
+      "rawKey": "dossier_pooled",
+      "context": "<p className=\"text-xs text-muted-foreground uppercase\">{t('dossier_pooled', 'Pooled Acreage')}</p>"
+    },
+    {
+      "key": "dossier_shares",
+      "rawKey": "dossier_shares",
+      "context": "<p className=\"text-xs text-muted-foreground uppercase\">{t('dossier_shares', 'Family Shares')}</p>"
+    },
+    {
+      "key": "form_ix_title",
+      "rawKey": "form_ix_title",
+      "context": "{t('form_ix_title', 'Form-IX: Project Land Deducted for Employment')}"
+    },
+    {
+      "key": "form_x_title",
+      "rawKey": "form_x_title",
+      "context": "{t('form_x_title', 'Form-X: Project Employment Quota Consumption')}"
+    },
+    {
+      "key": "eight_gates_title",
+      "rawKey": "eight_gates_title",
+      "context": "title={t('eight_gates_title', 'Live 8-Gate Statutory Verification')}"
+    },
+    {
+      "key": "eight_gates_desc",
+      "rawKey": "eight_gates_desc",
+      "context": "description={t('eight_gates_desc', 'Every gate must PASS before the atomic appointment procedure unl"
+    },
+    {
+      "key": "appointment_panel",
+      "rawKey": "appointment_panel",
+      "context": "<SectionCard title={t('appointment_panel', 'Appointment Action Panel')} icon={Award}>"
+    },
+    {
+      "key": "no_app_selected",
+      "rawKey": "no_app_selected",
+      "context": "{t('no_app_selected', 'Select an application to view appointment controls.')}"
+    },
+    {
+      "key": "permanent_serial_title",
+      "rawKey": "permanent_serial_title",
+      "context": "title={t('permanent_serial_title', 'Permanent Job Serial Code')}"
+    },
+    {
+      "key": "permanent_serial_desc",
+      "rawKey": "permanent_serial_desc",
+      "context": "description={t('permanent_serial_desc', 'Statutory unique employee identifier upon appointment')}"
+    },
+    {
+      "key": "serial_allocated",
+      "rawKey": "serial_allocated",
+      "context": "{t('serial_allocated', 'Allocated Job Serial Code')}"
+    },
+    {
+      "key": "serial_permanent_notice",
+      "rawKey": "serial_permanent_notice",
+      "context": "{t('serial_permanent_notice', 'Immutable record in disbursement.entitlement_ledger')}"
+    },
+    {
+      "key": "serial_pending",
+      "rawKey": "serial_pending",
+      "context": "{t('serial_pending', 'Serial Code Pending Allocation')}"
+    },
+    {
+      "key": "quota_position",
+      "rawKey": "quota_position",
+      "context": "<span className=\"text-muted-foreground\">{t('quota_position', 'Quota Position')}:</span>"
+    },
+    {
+      "key": "appointment_execution",
+      "rawKey": "appointment_execution",
+      "context": "title={t('appointment_execution', 'Appointment Execution')}"
+    },
+    {
+      "key": "appoint_nominee_button",
+      "rawKey": "appoint_nominee_button",
+      "context": "{t('appoint_nominee_button', 'Appoint Nominee & Allocate Serial')}"
+    },
+    {
+      "key": "confirm_appointment_title",
+      "rawKey": "confirm_appointment_title",
+      "context": "{t('confirm_appointment_title', 'Confirm Statutory Appointment')}"
+    },
+    {
+      "key": "post_title_label",
+      "rawKey": "post_title_label",
+      "context": "<Label className=\"text-xs\">{t('post_title_label', 'Designation / Post Title')}</Label>"
+    },
+    {
+      "key": "unit_cd_label",
+      "rawKey": "unit_cd_label",
+      "context": "<Label className=\"text-xs\">{t('unit_cd_label', 'Colliery Unit Code')}</Label>"
+    },
+    {
+      "key": "joining_date_label",
+      "rawKey": "joining_date_label",
+      "context": "<Label className=\"text-xs\">{t('joining_date_label', 'Joining Date (YYYY-MM-DD)')}</Label>"
+    },
+    {
+      "key": "statutory_letters",
+      "rawKey": "statutory_letters",
+      "context": "{t('statutory_letters', 'Statutory Documents & Reports')}"
+    },
+    {
+      "key": "download_appointment_letter",
+      "rawKey": "download_appointment_letter",
+      "context": "{t('download_appointment_letter', 'Download Appointment Letter (PDF)')}"
+    },
+    {
+      "key": "form_ix_exported",
+      "rawKey": "form_ix_exported",
+      "context": "toast.info(t('form_ix_exported', 'Form-IX land deduction statement ready'))"
+    },
+    {
+      "key": "export_form_ix",
+      "rawKey": "export_form_ix",
+      "context": "{t('export_form_ix', 'Export Form-IX Land Deduction Statement')}"
+    },
+    {
+      "key": "form_x_exported",
+      "rawKey": "form_x_exported",
+      "context": "toast.info(t('form_x_exported', 'Form-X quota consumption register ready'))"
+    },
+    {
+      "key": "export_form_x",
+      "rawKey": "export_form_x",
+      "context": "{t('export_form_x', 'Export Form-X Quota Register with Serials')}"
+    }
+  ],
+  "employment_wizard": [
+    {
+      "key": "formvi.fix_validation_errors",
+      "rawKey": "formvi.fix_validation_errors",
+      "context": "toast.warning(t('formvi.fix_validation_errors', 'Please correct the validation errors before proceed"
+    },
+    {
+      "key": "formvi.category",
+      "rawKey": "formvi.category",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.category', 'Social Category')} *</FormLabel>"
+    },
+    {
+      "key": "formvi.select_category",
+      "rawKey": "formvi.select_category",
+      "context": "<SelectValue placeholder={t('formvi.select_category', 'Select category')} />"
+    },
+    {
+      "key": "formvi.pan",
+      "rawKey": "formvi.pan",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.pan', 'Nominee PAN (Sole Identity Key)')} *</F"
+    },
+    {
+      "key": "formvi.technical_skills",
+      "rawKey": "formvi.technical_skills",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.technical_skills', 'Technical / Vocational Ski"
+    },
+    {
+      "key": "formvi.skills_placeholder",
+      "rawKey": "formvi.skills_placeholder",
+      "context": "placeholder={t('formvi.skills_placeholder', 'e.g. Fitter, Welder, Electrician, Heavy Driver')}"
+    },
+    {
+      "key": "formvi.experience",
+      "rawKey": "formvi.experience",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.experience', 'Work Experience (Years / Role)')"
+    },
+    {
+      "key": "formvi.exp_placeholder",
+      "rawKey": "formvi.exp_placeholder",
+      "context": "placeholder={t('formvi.exp_placeholder', 'e.g. 2 years apprentice at workshop')}"
+    },
+    {
+      "key": "formvi.medical_fitness_title",
+      "rawKey": "formvi.medical_fitness_title",
+      "context": "{t('formvi.medical_fitness_title', 'Declaration of Medical Fitness')} *"
+    },
+    {
+      "key": "formvi.medical_fitness_desc",
+      "rawKey": "formvi.medical_fitness_desc",
+      "context": "{t('formvi.medical_fitness_desc', 'I declare that I am physically and mentally fit to undertake empl"
+    },
+    {
+      "key": "formvi.declaration_section_title",
+      "rawKey": "formvi.declaration_section_title",
+      "context": "{t('formvi.declaration_section_title', 'Form-VI: Statutory Relationship & Exclusivity Undertaking')}"
+    },
+    {
+      "key": "formvi.relationship_label",
+      "rawKey": "formvi.relationship_label",
+      "context": "{t('formvi.relationship_label', 'Relationship with Primary Landloser')} *"
+    },
+    {
+      "key": "formvi.never_employed_title",
+      "rawKey": "formvi.never_employed_title",
+      "context": "<strong>{t('formvi.never_employed_title', 'Never-Employed Undertaking: ')}</strong>"
+    },
+    {
+      "key": "formvi.never_employed_desc",
+      "rawKey": "formvi.never_employed_desc",
+      "context": "{t('formvi.never_employed_desc', 'I solemnly affirm that neither I nor any member of my dependent fa"
+    },
+    {
+      "key": "formvi.xor_title",
+      "rawKey": "formvi.xor_title",
+      "context": "<strong>{t('formvi.xor_title', 'Mutual Exclusivity (XOR) Acknowledgment: ')}</strong>"
+    },
+    {
+      "key": "formvi.xor_desc",
+      "rawKey": "formvi.xor_desc",
+      "context": "{t('formvi.xor_desc', 'I acknowledge that nomination for employment is mutually exclusive with lump-"
+    }
+  ]
+}

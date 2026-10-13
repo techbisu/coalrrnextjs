@@ -21,28 +21,37 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
   
   // Email Variables
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.string().optional(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  SMTP_FROM: z.string().optional(),
-  SMTP_SECURE: z.string().optional(),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().nonnegative().default(587)
+  ),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default('noreply@coalrr.com'),
+  SMTP_SECURE: z.string().optional().transform(v => v === 'true'),
 
   // SMS Variables
-  SMS_DEFAULT_PROVIDER: z.string().optional(),
-  GOV_SMS_URL: z.string().optional(),
-  GOV_SMS_USERNAME: z.string().optional(),
-  GOV_SMS_PIN: z.string().optional(),
-  GOV_OTP_USERNAME: z.string().optional(),
-  GOV_OTP_PIN: z.string().optional(),
-  GOV_SMS_SIGNATURE: z.string().optional(),
-  GOV_DLT_ENTITY_ID: z.string().optional(),
-  GOV_DLT_TEMPLATE_ID: z.string().optional(),
-  GOV_DLT_TEMPLATE_MSG: z.string().optional(),
+  SMS_DEFAULT_PROVIDER: z.string().default('gov'),
+  GOV_SMS_URL: z.string().default('https://smsgw.sms.gov.in/failsafe/MLink'),
+  GOV_SMS_USERNAME: z.string().default(''),
+  GOV_SMS_PIN: z.string().default(''),
+  GOV_OTP_USERNAME: z.string().default(''),
+  GOV_OTP_PIN: z.string().default(''),
+  GOV_SMS_SIGNATURE: z.string().default(''),
+  GOV_DLT_ENTITY_ID: z.string().default(''),
+  GOV_DLT_TEMPLATE_ID: z.string().default(''),
+  GOV_DLT_TEMPLATE_MSG: z.string().default(''),
   
   // Notification General
-  NOTIFICATION_MAX_RETRIES: z.string().optional(),
-  NOTIFICATION_RETRY_BACKOFF_MS: z.string().optional(),
+  NOTIFICATION_MAX_RETRIES: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().nonnegative().default(3)
+  ),
+  NOTIFICATION_RETRY_BACKOFF_MS: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().nonnegative().default(5000)
+  ),
 
   // PII Hashing Peppers (PAF Census — PAN & Aadhaar)
   // Required in production; dev falls back to a fixed warning placeholder.

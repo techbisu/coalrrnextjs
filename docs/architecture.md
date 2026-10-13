@@ -12,6 +12,8 @@ COALRR is built on **Domain-Driven Design (DDD)** and **Clean Architecture** pri
 - **DEC-5**: `JobDispatcherService` as Single Async Abstraction — transparent inline execution in development and BullMQ/Redis execution in production.
 - **DEC-16**: Strict 4-Tier API Route Layering & Real-Time Event Streaming — Next.js API routes act purely as HTTP transport adapters, delegating to Use Cases and streaming updates via Server-Sent Events (SSE).
 - **DEC-17**: Ambient Database Transaction & Rollback Management via `ITransactionManager` — atomic coordination across multi-repository mutations with strict fail-loud rollback guarantees.
+- **DEC-21**: Universal Database-Driven Workflow State Machine & `state_code` Harmonization — authoritative compile-time TypeScript registry (`WORKFLOW_STATES`), database catalog synchronization (M70 & M71), and cached `WorkflowStateService` for dynamic edit gating (`allows_edit`).
+- **DEC-22**: Configurable Notification Subsystem & Outbox Repository Clean Architecture Layering — validated environment layer (`env.ts`), dedicated module configs (`email.config.ts`, `notification.config.ts`), canonical notification channels/statuses SSoT (`notification-channels.config.ts`), Clean Architecture outbox decoupling (`IOutboxRepository` & `PrismaOutboxRepository` with `SKIP LOCKED`), XSS-hardened `TemplateEngine`, and decoupled `JobDispatcherService` execution without inline environment branching.
 
 ---
 
@@ -86,7 +88,7 @@ graph TD
   - Database Transaction abstraction: `src/core/database/ITransactionManager.ts`
   - Authorization & RBAC guards: `src/core/authorization/`
   - Immutable Audit logging: `src/core/audit/`
-  - Transactional Outbox Event Bus: `src/core/event-bus/` and `src/core/notifications/EventBus.ts`
+  - Transactional Outbox & Notification Subsystem (DEC-22): `src/core/notifications/repositories/IOutboxRepository.ts` (implemented by `src/infrastructure/persistence/repositories/PrismaOutboxRepository.ts`), `src/core/notifications/EventBus.ts`, `src/core/notifications/OutboxPoller.ts`, and `src/core/notifications/services/TemplateEngine.ts`.
   - Background Job Dispatcher: `src/core/jobs/services/JobDispatcherService.ts`
 
 ---
@@ -120,9 +122,12 @@ For comprehensive details on database topology and ambient transactions, see [Da
   - Client: `useRole()`, `usePermission()`, `<Can>`, `<RoleGuard>`.
 - Inline role comparison (`user.role === 'admin'`) is strictly banned.
 
-### 4.3 Transactional Outbox Pattern
-- Domain events are written to `public.outbox_events` inside the active database transaction (`EventBus.publish(event, tx)`).
-- Background workers or real-time SSE streams drain events reliably, preventing dual-write discrepancies between the database and message buses.
+### 4.3 Transactional Outbox Pattern (DEC-22)
+- Domain events and notification triggers are persisted via `IOutboxRepository.createEvent(payload, tx)` within the active database transaction (`EventBus.publish(event, tx)`), guaranteeing zero dual-write discrepancies.
+- Polling workers (`OutboxPoller`) claim batches using atomic PostgreSQL row-level locks via `PrismaOutboxRepository.claimPendingBatch()`:
+  `UPDATE public.outbox_events SET status = 'PROCESSING', locked_by = worker_id WHERE id IN (SELECT id FROM public.outbox_events WHERE status = 'PENDING' AND attempts < max_attempts ORDER BY created_at ASC LIMIT n FOR UPDATE SKIP LOCKED)`
+- Safe multi-replica concurrency prevents race conditions and duplicate deliveries across worker pods.
+
 
 ---
 

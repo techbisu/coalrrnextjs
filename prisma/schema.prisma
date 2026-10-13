@@ -287,7 +287,6 @@ model Project {
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
   paf_family                paf_family[]
-  paf_id_sequence           paf_id_sequence?
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -1908,6 +1907,9 @@ model workflow_states {
   step_order    Decimal  @default(0) @db.Decimal(5, 2)
   is_terminal   Boolean  @default(false)
   is_active     Boolean  @default(true)
+  allows_edit   Boolean  @default(false)
+  is_initial    Boolean  @default(false)
+  phase_category String  @default("OPERATIONAL") @db.VarChar(40)
   entry_by      String?  @db.VarChar(50)
   entry_ts      DateTime @default(now()) @db.Timestamptz(6)
   updt_ts       DateTime @default(now()) @db.Timestamptz(6)
@@ -2945,29 +2947,6 @@ model mutation_share {
   @@schema("master")
 }
 
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model paf_id_sequence {
-  proj_cd  String  @id @db.VarChar(30)
-  last_seq Int     @default(0)
-  project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
-
-  @@schema("paf")
-}
-
-model captcha_audit_log {
-  id         String   @id
-  action     String
-  ip_address String?
-  purpose    String
-  timestamp  DateTime @default(now())
-  entry_ts   DateTime @default(now())
-  updt_ts    DateTime
-  entry_by   String?
-  updt_by    String?
-
-  @@schema("public")
-}
-
 model proposal_snapshot {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   proposal_id   String    @db.VarChar(64)
@@ -2982,7 +2961,7 @@ model proposal_snapshot {
 
   @@unique([proposal_id, version])
   @@index([proposal_id], map: "idx_proposal_snapshot_proposal")
-  @@schema("public")
+  @@schema("acquisition")
 }
 
 model signed_url_log {
@@ -3000,7 +2979,7 @@ model signed_url_log {
   entry_by       String?
   updt_by        String?
 
-  @@schema("public")
+  @@schema("audit")
 }
 
 enum ScopeLevel {

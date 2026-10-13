@@ -7,10 +7,7 @@ import { updateChecklistSubmission } from '@/app/actions/checklist.actions'
 import { FileText, Loader2, AlertCircle } from 'lucide-react'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import { ChecklistHeaderProgress } from './ChecklistHeaderProgress'
-import { GeneratedFormsSection } from './sections/GeneratedFormsSection'
-import { OperationalChecklistSection } from './sections/OperationalChecklistSection'
-import { StageTabs } from './StageTabs'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import { StageSectionCard } from './StageSectionCard'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES } from '@/core/config/module-codes.config'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type { ChecklistStageDTO } from '../usecases/GetChecklistStatusUseCase'
@@ -44,7 +41,7 @@ export function GenericChecklistWorkspace({
   const [docWorkspaceOpen, setDocWorkspaceOpen] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
   const [selectedContextId, setSelectedContextId] = useState<string | undefined>()
-  const [selectedStageCode, setSelectedStageCode] = useState<string | null>(null)
+  const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({})
 
   const openDocWorkspace = (templateCode: string, contextId?: string) => {
     setSelectedTemplate(templateCode)
@@ -66,12 +63,24 @@ export function GenericChecklistWorkspace({
     enabled: !!checkableId
   })
 
-  // Sync selected stage on data load
+  // Expand current stage by default on data load
   useEffect(() => {
-    if (data?.currentStage?.code && !selectedStageCode) {
-      setSelectedStageCode(data.currentStage.code);
+    if (data?.currentStage?.code) {
+      setExpandedStages(prev => {
+        if (prev[data.currentStage.code] === undefined) {
+          return { ...prev, [data.currentStage.code]: true };
+        }
+        return prev;
+      });
     }
-  }, [data, selectedStageCode]);
+  }, [data?.currentStage?.code]);
+
+  const toggleStageExpand = (stageCode: string) => {
+    setExpandedStages(prev => ({
+      ...prev,
+      [stageCode]: !prev[stageCode]
+    }));
+  };
 
   const handleSubmitRequirement = async (requirementId: string, documentId?: string, userInput?: any) => {
     try {
@@ -120,26 +129,24 @@ export function GenericChecklistWorkspace({
   )
 
   const allItems = data.items;
-  const stages: ChecklistStageDTO[] = data.stages || [];
-  const currentStageCode = data.currentStage?.code || selectedStageCode;
+  const stages: ChecklistStageDTO[] = (data.stages && data.stages.length > 0)
+    ? data.stages
+    : [{
+        code: 'DEFAULT',
+        label: 'Statutory Compliance & Operational Clearances',
+        order: 1,
+        status: 'CURRENT',
+        isReadOnly: false,
+        items: allItems,
+      }];
 
-  // Resolve currently active stage selection
-  const activeStageObj = stages.find(s => s.code === (selectedStageCode || currentStageCode));
-  const isSelectedStageReadOnly = readonly || (activeStageObj ? activeStageObj.isReadOnly : false);
-
-  // If stage filtering is active, filter items for the selected stage
-  const displayedItems = activeStageObj && activeStageObj.items
-    ? activeStageObj.items
-    : allItems;
-
-  // Separate Generated Documents (Docx Engine) from Operational Items
   const isGeneratedDoc = (item: any) =>
     item.type === 'generated_document' ||
     item.type === 'GENERATED_DOCUMENT' ||
     item.inputSchema?.type === 'generated_document';
 
-  const generatedForms = displayedItems.filter(isGeneratedDoc);
-  const operationalItems = displayedItems.filter((item: any) => !isGeneratedDoc(item));
+  const generatedForms = allItems.filter(isGeneratedDoc);
+  const operationalItems = allItems.filter((item: any) => !isGeneratedDoc(item));
 
   // Overall Status Metrics — using authoritative `item.isSatisfied` from DTO
   const totalItems = allItems.length;
@@ -163,58 +170,29 @@ export function GenericChecklistWorkspace({
           operationalItemsCount={operationalItems.length}
         />
 
-        {/* Generic Stage Selection Tabs (Visible stages only: Historical Completed + Current) */}
-        {stages.length > 1 && (
-          <StageTabs
-            stages={stages}
-            selectedStageCode={selectedStageCode || currentStageCode}
-            onSelectStage={(code) => setSelectedStageCode(code)}
-          />
-        )}
+        {/* Grouped Statutory Stage Sections */}
+        <div className="space-y-4">
+          {stages.map((stage) => {
+            const isExpanded =
+              expandedStages[stage.code] ?? (stage.status === 'CURRENT' || stages.length === 1);
 
-        {/* Dual Section Tabs */}
-        <Tabs defaultValue={generatedForms.length > 0 ? "generated" : "operational"} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 p-1 bg-muted/60 rounded-xl">
-            <TabsTrigger
-              value="generated"
-              className="rounded-lg text-xs font-semibold py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
-              disabled={generatedForms.length === 0}
-            >
-              {t('checklist_ui.tab_generated', { count: generatedForms.length })}
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="operational"
-              className="rounded-lg text-xs font-semibold py-2.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
-            >
-              {t('checklist_ui.tab_operational', { count: operationalItems.length })}
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Tab 1: Docx Engine Generated Forms */}
-          {generatedForms.length > 0 && (
-            <TabsContent value="generated" className="mt-0 focus-visible:outline-none">
-              <GeneratedFormsSection
-                items={generatedForms}
-                onOpenWorkspace={openDocWorkspace}
-                readonly={isSelectedStageReadOnly}
+            return (
+              <StageSectionCard
+                key={stage.code}
+                stage={stage}
+                isExpanded={isExpanded}
+                onToggleExpand={() => toggleStageExpand(stage.code)}
+                openDocWorkspace={openDocWorkspace}
+                onSubmitRequirement={handleSubmitRequirement}
+                checkableType={checkableType}
+                checkableId={checkableId}
+                moduleCode={moduleCode}
+                readonly={readonly || stage.isReadOnly}
+                proposalContext={proposalContext}
               />
-            </TabsContent>
-          )}
-
-          {/* Tab 2: Operational Compliance & FileManager Uploads */}
-          <TabsContent value="operational" className="mt-0 focus-visible:outline-none">
-            <OperationalChecklistSection
-              items={operationalItems}
-              checkableType={checkableType}
-              checkableId={checkableId}
-              moduleCode={moduleCode}
-              onSubmit={handleSubmitRequirement}
-              readonly={isSelectedStageReadOnly}
-              proposalContext={proposalContext}
-            />
-          </TabsContent>
-        </Tabs>
+            );
+          })}
+        </div>
 
         {action && (
           <div className="pt-4 border-t border-border">

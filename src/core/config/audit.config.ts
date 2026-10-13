@@ -13,7 +13,7 @@ export const auditConfig = {
     'activity_log', 'application_log', 'audit_logs', 'audit_changes', 
     'audit_sessions', 'user', 'audit_api_logs', 'audit_security_logs', 
     'audit_download_logs', 'audit_exception_logs', 'audit_login_attempts', 
-    'auth_session', 'captcha_audit_log', 'captcha_challenge', 'captcha_config',
+    'auth_session', 'captcha_challenge', 'captcha_config',
     'otp_session'
   ],
 

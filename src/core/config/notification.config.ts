@@ -1,5 +1,9 @@
+import { env } from '@/core/config/env';
+import { NOTIFICATION_PRIORITIES } from '@/core/config/notification-channels.config';
+
 export const notificationConfig = {
-  maxRetries: Number(process.env.NOTIFICATION_MAX_RETRIES || 3),
-  retryBackoffMs: Number(process.env.NOTIFICATION_RETRY_BACKOFF_MS || 5000),
-  defaultPriority: 'NORMAL'
+  maxRetries: env.NOTIFICATION_MAX_RETRIES,
+  retryBackoffMs: env.NOTIFICATION_RETRY_BACKOFF_MS,
+  defaultPriority: NOTIFICATION_PRIORITIES.NORMAL,
 } as const;
+

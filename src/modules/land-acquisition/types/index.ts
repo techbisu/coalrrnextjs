@@ -109,4 +109,8 @@ export interface ScheduleDetail {
   adjacent_colliery?: string
   adjacent_collieries?: string[]
   adjacent_collieries_raw?: string[]
+  rate_tenancy_with_emp?: number
+  rate_tenancy_no_emp?: number
+  rate_govt_land?: number
+  rate_forest_land?: number
 }

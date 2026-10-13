@@ -62,9 +62,11 @@ export async function PATCH(
       return NextResponse.json({ error: `Proposal '${id}' not found` }, { status: 404 })
     }
 
-    if (!['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status)) {
+    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true
+    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) || ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.current_stage_cd) || isLimitBreached
+    if (!isDrafting) {
       return NextResponse.json(
-        { error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' },
+        { error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.' },
         { status: 409 }
       )
     }

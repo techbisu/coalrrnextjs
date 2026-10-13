@@ -16,6 +16,10 @@ export interface UpdateProposalRequest {
   area_office?: string
   adjacent_collieries?: string[]
   notification_date?: Date
+  rate_tenancy_land_with_emp?: number
+  rate_tenancy_land_no_emp?: number
+  rate_govt_land?: number
+  rate_forest_land?: number
   user_id: string
 }
 
@@ -45,6 +49,10 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
       areaOffice: request.area_office,
       adjacentCollieries: request.adjacent_collieries,
       notificationDate: request.notification_date,
+      rateTenancyWithEmp: request.rate_tenancy_land_with_emp,
+      rateTenancyNoEmp: request.rate_tenancy_land_no_emp,
+      rateGovtLand: request.rate_govt_land,
+      rateForestLand: request.rate_forest_land,
     })
 
     if (updateResult.isFailure) {

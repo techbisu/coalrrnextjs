@@ -1224,6 +1224,28 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     return updated;
   }
 
+  async updateProposalRates(proposalId: string, rates: {
+    rate_tenancy_land_with_emp?: number;
+    rate_tenancy_land_no_emp?: number;
+    rate_govt_land?: number;
+    rate_forest_land?: number;
+  }): Promise<ProposalDTO> {
+    const dataToUpdate: any = {};
+    if (rates.rate_tenancy_land_with_emp !== undefined) dataToUpdate.rate_tenancy_land_with_emp = rates.rate_tenancy_land_with_emp;
+    if (rates.rate_tenancy_land_no_emp !== undefined) dataToUpdate.rate_tenancy_land_no_emp = rates.rate_tenancy_land_no_emp;
+    if (rates.rate_govt_land !== undefined) dataToUpdate.rate_govt_land = rates.rate_govt_land;
+    if (rates.rate_forest_land !== undefined) dataToUpdate.rate_forest_land = rates.rate_forest_land;
+
+    await db.acq_proposal.update({
+      where: { proposal_id: proposalId },
+      data: dataToUpdate
+    });
+
+    const updated = await this.getProposalById(proposalId);
+    if (!updated) throw new Error('Proposal not found post rate update');
+    return updated;
+  }
+
   async findAreaNameByCode(codeOrName: string): Promise<string | null> {
     const area = await db.area.findFirst({
       where: { OR: [{ area_cd: codeOrName }, { area_en: codeOrName }] }
@@ -1297,11 +1319,13 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       },
     }).catch(() => null);
 
+    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached';
+
     return {
       proposal_id: proposal.proposal_id,
       overall_status: proposal.overall_status,
       current_stage_cd: proposal.current_stage_cd,
-      plots_locked: flag?.flag_value === true,
+      plots_locked: !isLimitBreached && flag?.flag_value === true,
       plot_count: proposal._count.plot_schedule,
     };
   }
@@ -1356,8 +1380,9 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       },
     }).catch(() => null);
 
-    const isPlotsLocked = flag?.flag_value === true;
-    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
+    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached';
+    const isPlotsLocked = (flag?.flag_value === true) && !isLimitBreached;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached);
 
     if (isPlotsLocked) {
       return { allowed: false, reason: 'LOCKED' };

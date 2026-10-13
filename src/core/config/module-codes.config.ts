@@ -297,10 +297,15 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
   )
 }
 
+export { WORKFLOW_STATES, isKnownWorkflowState } from '@/core/workflow/config/workflow-states.config'
+
 /**
  * Canonical drafting/preparation phases across all acquisition modes and workflows.
  * In any of these phases, plot additions, modifications, and deletions are permitted
  * unless the schedule has been explicitly locked (plots_locked = true).
+ *
+ * NOTE: For dynamic, 100% DB-driven evaluation, use `workflowStateService.allowsEdit(workflowCode, state)`.
+ * This Set is retained as a safe backward-compatible synchronous fallback for UI components.
  */
 export const DRAFTING_PHASES = new Set<string>([
   'Drafting',
@@ -315,6 +320,8 @@ export const DRAFTING_PHASES = new Set<string>([
   'DOCKET_PREP',
   'DocketPrep',
   'LimitBreached',
+  'LIMIT_BREACHED',
+  'LIMITBREACHED',
 ])
 
 /**
@@ -331,4 +338,5 @@ export function isDraftingState(stateOrPhase?: string | null): boolean {
   }
   return false
 }
+
 

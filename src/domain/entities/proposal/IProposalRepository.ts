@@ -139,6 +139,12 @@ export interface IProposalRepository {
   getProposalDetailsWithPlots(proposalId: string): Promise<any>;
   getMouzaAbstract(proposalId: string): Promise<MouzaAbstractResultDTO | null>;
   updateProposalCostSheet(proposalId: string, costData: ProposalCostSheetData): Promise<ProposalDTO>;
+  updateProposalRates(proposalId: string, rates: {
+    rate_tenancy_land_with_emp?: number;
+    rate_tenancy_land_no_emp?: number;
+    rate_govt_land?: number;
+    rate_forest_land?: number;
+  }): Promise<ProposalDTO>;
 
   addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void>;
   updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void>;

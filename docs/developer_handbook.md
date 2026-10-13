@@ -122,7 +122,7 @@ Configuration in COALRR is decentralized and domain-specific to avoid a massive 
 - **Application Config:** Environment variables (`.env`) validated via `env.ts` and consumed by module-specific config files (`src/core/config/*.config.ts`).
 - **Database Config:** Multi-schema Prisma schema handles connection pooling and connection strings via `DATABASE_URL`.
 - **Authentication Config:** Configured inside `src/core/config/auth.config.ts` (token expiry, session idle timeout, rate limits).
-- **Notification Config:** Event subscriptions and handlers are registered in `src/core/notifications/EventBus.ts` and `src/core/jobs/handlers/`.
+- **Notification & Email Config (DEC-22):** Environment variables (`SMTP_*`, `NOTIFICATION_*`) are validated at startup via `src/core/config/env.ts` (Zod schema with CRLF/quote sanitization). Module configs (`src/core/config/email.config.ts` and `src/core/config/notification.config.ts`) read strictly from validated `env` with zero raw `process.env.*` access. Canonical channels, priorities, and statuses are centralized in `src/core/config/notification-channels.config.ts`.
 - **Storage Config:** Environment variables dictate whether the `StorageProvider` uses local disk or remote buckets (`STORAGE_PROVIDER=minio`).
 - **Localization Config:** Language fallback and routing managed by `next-intl` in `middleware.ts`. Seeded module-wise via `prisma/seed/translations.seed.ts`.
 - **Workflow Config:** Workflows are completely **database-driven** via `public.workflow_states` (state catalogue and linear order) and `public.workflow_transitions` (transition graph, role authorization, guard keys).
@@ -157,12 +157,24 @@ Allows visual reconstruction of any entity's timeline.
 
 ---
 
-## 10. Notification Framework
-Uses Event Driven Design.
+## 10. Notification Framework (DEC-22)
+Uses Event-Driven Design backed by the Transactional Outbox Pattern and Clean Architecture layering:
+
 ```typescript
-EventBus.publish({ eventName: 'PROJECT_LOCKED', data: { id } })
+// Atomic write within use case business transaction
+await EventBus.publish({
+  event_name: 'PROJECT_LOCKED',
+  module: 'project-master',
+  entity_id: project.id,
+  user_id: user.id,
+  data: { projectName: project.name, lockedBy: user.name }
+}, tx)
 ```
-Subscribers in `src/core/notifications` handle pushing emails, SMS, or in-app alerts based on preferences.
+
+1. **Transactional Outbox Layering**: `EventBus.publish()` persists events to `public.outbox_events` via `IOutboxRepository` (`PrismaOutboxRepository`), participating in the ambient transaction `tx`.
+2. **Immediate Polling**: Enqueues `pollOutbox` to `JobDispatcherService` (runs immediately in dev; Redis BullMQ in prod), backed by a 60-second repeatable BullMQ safety-net job.
+3. **Canonical Constants**: All code uses `NOTIFICATION_CHANNELS` (`EMAIL`, `SMS`, `IN_APP`, `PUSH`), `NOTIFICATION_PRIORITIES` (`URGENT`, `HIGH`, `NORMAL`, `LOW`), and `NOTIFICATION_STATUSES` (`PENDING`, `PROCESSING`, `DELIVERED`, `FAILED`, `CANCELLED`) from `@/core/config/notification-channels.config`.
+4. **Hardened TemplateEngine**: Double braces `{{var}}` sanitize against XSS via HTML entity escaping; triple braces `{{{var}}}` permit raw HTML; dot notation (`{{user.profile.name}}`) resolves nested objects; missing keys fall back to `""` with warning logs.
 
 ---
 
@@ -218,8 +230,11 @@ Decouples modules. Project Master fires `PROJECT_UPDATED`, and Land Acquisition 
 
 ---
 
-## 19. Background Job Framework
-In-memory queue for dev. Future production will use **BullMQ + Redis** for asynchronous PDF generation and heavy R&R payroll calculations.
+## 19. Background Job Framework (DEC-5 & DEC-22)
+All asynchronous jobs are dispatched through the centralized `JobDispatcherService`:
+- **Development**: In-process immediate execution.
+- **Production**: Distributed Redis-backed **BullMQ** queues with automatic backoff retries and failure logging.
+- **DEC-5 Invariant**: Use cases and job handlers (such as `dispatchNotification.job.ts`) are **strictly prohibited** from inspecting `process.env.NODE_ENV` inline. All environment branching is encapsulated entirely within `JobDispatcherService`.
 
 ---
 
@@ -302,7 +317,8 @@ Next.js `src/proxy.ts` (Next.js 16+ convention). Protects routes, enforces secur
 ---
 
 ## 30. Validators
-Uses Zod schemas (`src/application/validators`). Shared between client-side form validation and API payload validation.
+Uses Zod schemas (`src/shared/schemas/` per `validation.md`). Shared between client-side form validation and API payload validation.
+- **Notification Templates (DEC-22):** `NotificationTemplateSchema` (`src/shared/schemas/notification-template.schema.ts`) validates channel requirements, regex code (`/^[A-Z0-9_]+$/`), mandatory email subjects, and localized error keys (`validation.*`).
 
 ---
 
@@ -312,7 +328,45 @@ Uses Zod schemas (`src/application/validators`). Shared between client-side form
   `formatINR()` (₹ currency, NaN-safe), `formatNumber()` (Indian grouping), `formatFixedNumber()` (trailing-zero decimals, e.g. acres), `formatDate()` / `formatDateTime()` (en-IN), `formatINRCompact()` (₹ Cr / Lakhs), `formatBytes()`, `maskPan()` (masked PAN display), `timeAgo()`, `daysUntil()`.
 - **`src/lib/utils.ts`** — `cn()` for Tailwind class merging.
 - **`src/shared/utils/plot.utils.ts` — canonical plot-number SSoT.** `getDisplayPlotNo()` (strip LGD prefix, attach LR/RS/CS tag), `formatPlotHumanReadable()` (`LR 42/12` from components), `generatePlotNo()` (composite key builder), `autoSetOptionalPlotFields()`. Never re-implement plot formatting locally (e.g. trim-only copies in resolvers).
+- **`src/shared/utils/file-tags.ts` — canonical file tags parser SSoT.** `safeParseTags()` safely normalizes polymorphic PostgreSQL `file_record.tags` (JSON string arrays, comma-delimited strings, maps, or arrays) into `string[] | null`. Eliminates unhandled `SyntaxError` exceptions in repositories, server actions, and dossier downloads.
 - **`src/shared/utils/`** — other shared helpers (e.g. `debounce`, `epoch`).
+
+---
+
+## 31a. Workflow State Machine & Mutability Guidelines (DEC-4 & DEC-21)
+
+All statutory state progressions, lifecycle checks, and edit gating across the 9 workflow machines (`LAND_SCHEDULE_CBA`, `LAND_SCHEDULE_DP`, `LAND_SCHEDULE_RFCTLARR`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `PAF_CENSUS`, `POSSESSION`, `RNR_PAYROLL`, `DISBURSEMENT`) follow strict database-driven invariants:
+
+1. **ZERO Raw String Literals for States**:
+   - **FORBIDDEN**: Never write inline string literals for workflow states (e.g., `'DRAFT'`, `'Drafting'`, `'UnitSubmitted'`, `'AwardPublished'`, `'EXECUTED'`).
+   - **MANDATORY**: Always import and use `WORKFLOW_STATES` from `@/core/workflow/config/workflow-states.config`:
+     ```typescript
+     import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+
+     // ✅ Correct compile-time constant usage
+     if (payroll.overall_status === WORKFLOW_STATES.COMPENSATION_PAYROLL.AWARD_PUBLISHED) { ... }
+     if (possession.status === WORKFLOW_STATES.POSSESSION.AWAITING_DISPATCH) { ... }
+     ```
+   - Use `isKnownWorkflowState(machine, candidate)` as a type guard when validating incoming status strings.
+
+2. **Entity Mutability & Editing Permissions (`allows_edit`)**:
+   - **FORBIDDEN**: Never hardcode inline phase lists (e.g., `['Drafting', 'Preparation'].includes(status)`) to decide if a proposal, plot schedule, census record, or payroll line can be edited or deleted.
+   - **MANDATORY**: Query the database-driven capability flag via `workflowStateService.allowsEdit(workflowCode, stateCode)`:
+     ```typescript
+     import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+     import { resolveWorkflowCode, MODULE_CODES } from '@/core/config/module-codes.config'
+
+     const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id)
+     const isEditable = await workflowStateService.allowsEdit(wfCode, proposal.current_stage_cd || proposal.overall_status)
+     if (!isEditable) {
+       return Fail('Entity modifications are restricted to editable drafting states.')
+     }
+     ```
+   - For UI components requiring immediate client-side rendering where async calls are impractical, use `isDraftingState(phase)` from `module-codes.config.ts` as a secondary fallback, backed by server-side `allowsEdit()` validation upon submission.
+
+3. **CI Drift Guard**:
+   - All additions or changes to workflow states in `public.workflow_states` must be accompanied by an update in `WORKFLOW_STATES` in `src/core/workflow/config/workflow-states.config.ts`.
+   - Invariants are verified by `tests/unit/workflow/workflow-state-drift.test.ts`.
 
 ---
 
@@ -349,6 +403,7 @@ Global try/catch in APIs returns `serverError(message)`. Domain errors (e.g., `V
 ## 36. Security Guidelines
 - CSRF protection via Next.js defaults.
 - XSS protection via React DOM escaping.
+- **Notification Template XSS Protection (DEC-22)**: `TemplateEngine.compile()` automatically entity-escapes (`&`, `<`, `>`, `"`, `'`, `` ` ``) variables interpolated via `{{var}}`. Raw unescaped HTML interpolation is strictly limited to intentional `{{{var}}}` syntax. Missing keys resolve to empty strings to prevent raw template token leaks.
 - No direct database IDs in URLs (use CUIDs or slugs).
 
 ---

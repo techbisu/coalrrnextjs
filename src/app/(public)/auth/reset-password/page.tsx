@@ -3,6 +3,7 @@
 'use client'
 
 import React, { useState, Suspense } from 'react'
+import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Lock, Loader2, ArrowRight, CheckCircle2 } from 'lucide-react'
@@ -128,7 +129,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl overflow-hidden shrink-0">
-            <img src="/logo.svg" alt="COALRR Logo" className="h-full w-full object-contain" />
+            <Image src="/logo.svg" alt="COALRR Logo" width={56} height={56} priority unoptimized className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">COALRR</h1>
           <p className="text-sm text-muted-foreground">Account Recovery</p>

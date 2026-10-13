@@ -280,8 +280,14 @@ The database is divided into 13 PostgreSQL schemas according to domain boundarie
 | `paf` | Project Affected Families (PAF) census | `paf_family`, `paf_member` |
 | `payroll` | Land compensation payroll & award publish | `compensation_payroll`, `compensation_payroll_line` |
 | `possession` | Land possession certificates & evidence | `possession_record`, `possession_plot` |
-| `public` | Shared cross-cutting framework entities | `workflow_task`, `outbox_events`, `document_instance` |
+| `public` | Shared cross-cutting framework entities | `workflow_states`, `workflow_transitions`, `workflow_task`, `outbox_events`, `document_instance` |
 | `rnr` | Rehabilitation & Resettlement awards & payroll | `rnr_payroll`, `rnr_payroll_line` |
+
+### Workflow State Machine Catalog & Capability Columns (M70, M71, DEC-21)
+The PostgreSQL catalog houses the Single Source of Truth for all workflow state transitions across the platform:
+- **`public.workflow_states` (101 rows)**: Explicitly defines state codes for all 9 workflow machines (`LAND_SCHEDULE_CBA`, `LAND_SCHEDULE_DP`, `LAND_SCHEDULE_RFCTLARR`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `PAF_CENSUS`, `POSSESSION`, `RNR_PAYROLL`, `DISBURSEMENT`).
+  - **M70 Capability Columns**: Added `allows_edit BOOLEAN NOT NULL DEFAULT false`, `is_initial BOOLEAN NOT NULL DEFAULT false`, and `phase_category VARCHAR(40) NOT NULL DEFAULT 'OPERATIONAL'` to enforce edit gating dynamically in the database without hardcoded string arrays.
+- **`public.workflow_transitions` (165 rows)**: Directed acyclic graphs detailing legal transitions between states, required roles (`required_role`), and statutory permissions (`required_permission`). Seeded and completed in migration `M71_seed_missing_module_transitions.sql`.
 
 ### Agent Memory Protocol & Schema Sync
 - Single Source of Truth: `.agent-memory/schema-map.md`

@@ -17,8 +17,10 @@ export class UpdateProposalCostSheetUseCase {
         return Result.fail(new Error(`Proposal '${proposalId}' not found`))
       }
 
-      if (!['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.overall_status)) {
-        return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.')
+      const isLimitBreached = existing.overall_status === 'LimitBreached' || existing.current_stage_cd === 'LimitBreached' || (existing as any).is_limit_breached === true
+      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.overall_status) || ['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.current_stage_cd) || isLimitBreached
+      if (!isDrafting) {
+        return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
       }
 
       const updated = await this.proposalRepository.updateProposalCostSheet(proposalId, parsed.data)

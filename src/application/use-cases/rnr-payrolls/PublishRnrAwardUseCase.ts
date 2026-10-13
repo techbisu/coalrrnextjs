@@ -4,6 +4,7 @@ import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payr
 import { PublishRnrAwardSchema, PublishRnrAwardInput } from '@/shared/schemas/rnr-payroll.schema';
 import { rnrConfig } from '@/core/config/rnr.config';
 import { Audit } from '@/core/audit/services/AuditService';
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config';
 
 export type PublishRnrAwardDto = PublishRnrAwardInput;
 
@@ -56,13 +57,12 @@ export class PublishRnrAwardUseCase implements IUseCase<PublishRnrAwardDto, RnrP
       published_at: publishedAt,
       published_by: input.published_by,
       website_url: input.website_url ?? null,
-      village_pasting_confirmed: Boolean(input.village_pasting_confirmed),
     };
 
     // Transition state to RnRAwardApproved
     const updated = await this.rnrPayrollRepo.updateState(
       payroll.id,
-      'RnRAwardApproved',
+      WORKFLOW_STATES.RNR_PAYROLL.RNR_AWARD_APPROVED,
       awardNo,
       metaObj
     );

@@ -151,6 +151,61 @@ export class ConfigCacheService {
     })
   }
 
+  /**
+   * Retrieve cached workflow states with capability flags from public.workflow_states.
+   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4).
+   */
+  static async getWorkflowMachineStates(workflowCode: string) {
+    const cacheKey = `config:workflow_machine_states:${workflowCode}`
+    return this.fetchWithCache(cacheKey, async () => {
+      const rows = await db.workflow_states.findMany({
+        where: { workflow_code: workflowCode, is_active: true },
+        select: {
+          state_code: true,
+          label: true,
+          step_order: true,
+          is_terminal: true,
+          allows_edit: true,
+          is_initial: true,
+          phase_category: true,
+        },
+        orderBy: { step_order: 'asc' },
+      })
+
+      return rows.map((r) => ({
+        state_code: r.state_code,
+        label: r.label,
+        step_order: Number(r.step_order),
+        is_terminal: r.is_terminal,
+        allows_edit: r.allows_edit,
+        is_initial: r.is_initial,
+        phase_category: r.phase_category,
+      }))
+    })
+  }
+
+  /**
+   * Retrieve cached transitions for a workflow machine from public.workflow_transitions.
+   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4).
+   */
+  static async getWorkflowMachineTransitions(workflowCode: string) {
+    const cacheKey = `config:workflow_machine_transitions:${workflowCode}`
+    return this.fetchWithCache(cacheKey, async () => {
+      return db.workflow_transitions.findMany({
+        where: { workflow_code: workflowCode, is_active: true },
+        select: {
+          transition_name: true,
+          label: true,
+          from_state: true,
+          to_state: true,
+          required_role: true,
+          required_permission: true,
+        },
+        orderBy: { sort_order: 'asc' },
+      })
+    })
+  }
+
 
   /**
    * Generic Multi-Tiered Fetch (L1 Memory -> L2 Redis -> DB Fallback)
