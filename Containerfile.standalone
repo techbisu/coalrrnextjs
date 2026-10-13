@@ -35,6 +35,20 @@ COPY --chown=node:node public ./public
 # Ensure upload directory exists inside standalone structure and public files are readable
 RUN mkdir -p uploads && chmod -R 755 public uploads
 
+# Resolve Turbopack host-path symlinks/junctions in .next/node_modules to container's /app/node_modules
+RUN if [ -d .next/node_modules ]; then \
+      find .next/node_modules -type l | while read -r link; do \
+        target=$(readlink "$link"); \
+        base=$(basename "$target"); \
+        parent=$(basename "$(dirname "$target")"); \
+        if [ "$parent" = "@prisma" ] || [ "$parent" = "@aws-sdk" ]; then \
+          ln -sf "/app/node_modules/$parent/$base" "$link"; \
+        else \
+          ln -sf "/app/node_modules/$base" "$link"; \
+        fi; \
+      done; \
+    fi
+
 EXPOSE 3000
 
 CMD ["node", "server.js"]

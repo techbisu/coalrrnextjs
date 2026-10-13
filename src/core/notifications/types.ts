@@ -1,3 +1,5 @@
+import type { NotificationChannel } from '@/core/config/notification-channels.config';
+
 export interface EventPayload {
   event_name: string;
   module: string;
@@ -9,8 +11,9 @@ export interface EventPayload {
 
 export interface NotificationJob {
   logId: string;
-  channel: 'EMAIL' | 'SMS' | 'IN_APP' | 'PUSH';
+  channel: NotificationChannel;
   recipient_contact: string; // e.g. email address, phone, or user ID
   payload: Record<string, any>; // Rendered template subject/body
   retry_count: number;
 }
+

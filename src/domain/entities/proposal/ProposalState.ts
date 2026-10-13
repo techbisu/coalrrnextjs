@@ -23,9 +23,9 @@ export class ProposalState {
     return this.value === 'Drafting' || this.value === 'LimitBreached';
   }
 
-  /** Submission is a one-way transition out of Drafting */
+  /** Submission is allowed from Drafting or LimitBreached (resubmission after adjustment) */
   canBeSubmitted(): boolean {
-    return this.value === 'Drafting';
+    return this.value === 'Drafting' || this.value === 'LimitBreached';
   }
 
   canBeApproved(): boolean {

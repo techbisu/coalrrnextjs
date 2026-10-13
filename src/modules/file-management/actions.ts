@@ -3,6 +3,8 @@
 import { uploadFileUseCase, deleteFileUseCase, getFilePreviewUseCase } from '@/infrastructure/di/Container';
 import { revalidatePath } from 'next/cache';
 
+import { safeParseTags } from '@/shared/utils/file-tags';
+
 export async function uploadFileAction(formData: FormData) {
   try {
     const file = formData.get('file') as File;
@@ -12,7 +14,7 @@ export async function uploadFileAction(formData: FormData) {
     const mimeType = formData.get('mime_type') as string || file.type;
     const ownerId = formData.get('owner_id') as string || 'system';
     const tagsString = formData.get('tags') as string;
-    const tags = tagsString ? JSON.parse(tagsString) : undefined;
+    const tags = tagsString ? (safeParseTags(tagsString) ?? undefined) : undefined;
     
     const entityType = formData.get('entity_type') as string;
     const entityId = formData.get('entity_id') as string;

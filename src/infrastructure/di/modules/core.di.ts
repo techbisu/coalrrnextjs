@@ -14,6 +14,7 @@ import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infr
 import { fileRepository, uploadFileUseCase, storageProvider } from './file.di'
 
 import { PrismaNotificationStorage } from '@/infrastructure/persistence/repositories/PrismaNotificationStorage'
+import { PrismaOutboxRepository } from '@/infrastructure/persistence/repositories/PrismaOutboxRepository'
 import { NotificationConfig } from '@/core/notifications/NotificationConfig'
 import { Audit } from '@/core/audit/services/AuditService'
 
@@ -78,12 +79,14 @@ const globalForCoreDI = globalThis as unknown as {
   manualMilestoneService: ManualMilestoneService | undefined
   workflowStateRepository: any | undefined
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
+  outboxRepository: PrismaOutboxRepository | undefined
 }
 
 export const nomineePoolRepository = new PrismaNomineePoolRepository()
 const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 const notificationStorage = new PrismaNotificationStorage()
+export const outboxRepository = globalForCoreDI.outboxRepository ?? new PrismaOutboxRepository()
 const workflowStateRepository = globalForCoreDI.workflowStateRepository ?? ({} as any)
 
 // Initialize Global Configs
@@ -189,6 +192,7 @@ export const Container = {
   documentTemplateRepository,
   workflowStateRepository,
   documentSignatureRequirementResolver,
+  outboxRepository,
 }
 
 if (process.env.NODE_ENV !== 'production') {
@@ -212,4 +216,5 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.healthCheckRepository = healthCheckRepository
   globalForCoreDI.healthService = healthService
   globalForCoreDI.masterLookupRepository = masterLookupRepository
+  globalForCoreDI.outboxRepository = outboxRepository
 }

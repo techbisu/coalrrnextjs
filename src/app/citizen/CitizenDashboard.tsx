@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
@@ -73,15 +74,24 @@ const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: Rea
   PAID:          { label: 'Paid',             color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <Star className="h-3.5 w-3.5" /> },
 }
 
+export type FormIClaimDTO = Claim
+
+export interface CitizenDashboardProps {
+  fullName: string
+  panLast4: string
+  kycStatus: string
+  initialClaims?: FormIClaimDTO[]
+  initialKycStatus?: string
+}
+
 export function CitizenDashboard({
   fullName,
   panLast4,
   kycStatus,
-}: {
-  fullName: string
-  panLast4: string
-  kycStatus: string
-}) {
+  initialClaims,
+  initialKycStatus,
+}: CitizenDashboardProps) {
+  const currentKycStatus = initialKycStatus || kycStatus
   const t = useAppTranslation('citizen')
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
@@ -98,8 +108,9 @@ export function CitizenDashboard({
   const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
-    queryKey: ['claims'],
+    queryKey: ['citizen-claims'],
     queryFn: fetchClaims,
+    initialData: initialClaims,
   })
 
   const loadCaps = () => {
@@ -120,7 +131,7 @@ export function CitizenDashboard({
 
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
-  const isKycVerified = kycStatus === 'VERIFIED'
+  const isKycVerified = currentKycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
 
   const claimsList: Claim[] = React.useMemo(() => {
@@ -249,7 +260,7 @@ export function CitizenDashboard({
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 overflow-hidden shrink-0">
-              <img src="/logo.svg" alt="COALRR" className="h-full w-full object-contain" />
+              <Image src="/logo.svg" alt="COALRR" width={36} height={36} priority unoptimized className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-sm font-semibold leading-tight">{fullName || 'Citizen'}</p>
@@ -280,7 +291,7 @@ export function CitizenDashboard({
               : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'
           )}>
             <ShieldCheck className="h-4 w-4" />
-            {t('status.kyc', 'KYC')}: <span className="font-bold">{kycStatus}</span>
+            {t('status.kyc', 'KYC')}: <span className="font-bold">{currentKycStatus}</span>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
             <Landmark className="h-4 w-4 text-muted-foreground" />

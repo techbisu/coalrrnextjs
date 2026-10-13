@@ -143,8 +143,9 @@ export function ProposalPlotsTab({
   const t = useAppTranslation('land_acquisition')
   const rawStatus = (schedule as any).overall_status || schedule.state || ''
   const normalizedState = getNormalizedState(rawStatus)
-  const isDrafting = (isDraftingState(rawStatus) || isDraftingState(schedule.state)) && !schedule.plots_locked
-  const isLocked = schedule.plots_locked
+  const isLimitBreached = rawStatus === 'LimitBreached' || schedule.state === 'LimitBreached' || Boolean((schedule as any).is_limit_breached)
+  const isDrafting = (isDraftingState(rawStatus) || isDraftingState(schedule.state) || isLimitBreached) && (!schedule.plots_locked || isLimitBreached)
+  const isLocked = schedule.plots_locked && !isLimitBreached
 
   // Permission logic
   const hasGrievances = (schedule as any).grievances?.some((g: any) => !g.resolution)

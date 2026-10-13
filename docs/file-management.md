@@ -41,7 +41,7 @@ model file_record {
   id              String            @id
   original_name   String
   owner_id        String?
-  tags            String?           // Comma-separated tags, e.g. "Justification Note,Survey Map"
+  tags            String?           // Comma-separated tags or JSON-serialized array e.g. '["Tag1"]' or "Tag1, Tag2"
   status          String            @default("ACTIVE")
   checksum        String?           @unique
   entry_ts        DateTime          @default(now())
@@ -78,6 +78,38 @@ model file_version {
   @@schema("public")
 }
 ```
+
+---
+
+### 2.1 File Tags Storage & Resilient Parsing (`safeParseTags`)
+
+In PostgreSQL (`public.file_record.tags`), tags are stored in a nullable text column (`String?`). Depending on the ingestion source (legacy uploads, bulk imports, JSON payload payloads, or direct SQL inserts), `tags` may contain:
+- `null` / `undefined` / empty string
+- JSON-serialized string arrays (e.g., `'["Justification Note", "Survey Map"]'`)
+- JSON-serialized object / map strings (e.g., `'{"category": "valuation"}'`)
+- Comma-delimited plain text strings (e.g., `"Rate Valuation, Land"`)
+- Plain scalar strings (e.g., `"Rate Valuation"`)
+- In-memory `string[]` arrays
+
+#### Safe Parsing Contract (`src/shared/utils/file-tags.ts`)
+To eliminate unhandled `SyntaxError` crashes during file retrieval, download resolution, dossier docket packaging, or metadata updates, all database repositories (`PrismaFileRepository`) and server actions MUST use `safeParseTags(tags: unknown): string[] | null`:
+
+```typescript
+import { safeParseTags } from '@/shared/utils/file-tags'
+
+// Usage in Prisma File Repository / Domain Mappers:
+const normalizedTags = safeParseTags(record.tags) // returns string[] | null
+```
+
+#### Parsing Behavior Table
+| Input Pattern | Example | Output |
+|---|---|---|
+| `null` / `undefined` / `""` | `null` or `""` | `null` |
+| JSON Array String | `'["Rate Valuation", "Survey"]'` | `['Rate Valuation', 'Survey']` |
+| JSON Object String | `'{"tag1": "Valuation"}'` | `['Valuation']` |
+| Comma-separated String | `"Land, Schedule, Map"` | `['Land', 'Schedule', 'Map']` |
+| Plain Single String | `"Justification Note"` | `['Justification Note']` |
+| Native Array | `['Survey', 'Map']` | `['Survey', 'Map']` |
 
 ---
 

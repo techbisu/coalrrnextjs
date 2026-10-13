@@ -8,9 +8,8 @@ The Audit Module provides a scalable, queue-based mechanism to automatically tra
 ### 1. Database Schema
 Located in the `audit` schema in PostgreSQL:
 - **`activity_log`**: Stores high-level activity summaries (e.g. "Data Modified in table projects"). Contains user IDs, IP Addresses, and User Agents.
-- **`application_log`**: Stores the raw JSON differences (`old_data`, `new_data`) for detailed SQL tracking.
-- **`captcha_audit_log`**: Stores CAPTCHA generation and validation attempts, client IP addresses, action/purpose contexts, and verification results (relocated to `audit` schema via `M69_relocate_phase1_domain_and_audit_tables.sql`).
 - **`signed_url_log`**: Stores access logs for time-limited, cryptographically signed document downloads, client IP addresses, and timestamps (relocated to `audit` schema via `M69_relocate_phase1_domain_and_audit_tables.sql`).
+- *Note*: Security verification events (e.g., CAPTCHA challenges) are logged as custom activities directly into `activity_log`.
 
 ### 2. Domain Layer
 - **`ActivityLog` & `ApplicationLog`**: Domain entities representing the log structures.

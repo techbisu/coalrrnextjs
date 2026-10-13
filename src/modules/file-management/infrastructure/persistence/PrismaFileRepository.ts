@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto'
 import { IFileRepository, FileAttachmentDetail, CreateFileWithAttachmentInput } from '../../domain/repositories/IFileRepository'
 import { FileRecord, FileVersion } from '../../domain/entities/FileRecord'
 
+import { safeParseTags } from '@/shared/utils/file-tags'
+
 export class PrismaFileRepository implements IFileRepository {
   async findByChecksum(checksum: string): Promise<{ file: FileRecord, activeVersionNumber: number } | null> {
     const existing = await db.file_record.findUnique({
@@ -18,7 +20,7 @@ export class PrismaFileRepository implements IFileRepository {
         originalName: existing.original_name || '',
         checksum: existing.checksum || '',
         ownerId: existing.owner_id || 'system',
-        tags: existing.tags ? JSON.parse(existing.tags) : null,
+        tags: safeParseTags(existing.tags),
         isActive: existing.is_active ?? true,
       }),
       activeVersionNumber: existing.file_version[0]?.version_number || 1
@@ -39,7 +41,7 @@ export class PrismaFileRepository implements IFileRepository {
         originalName: existing.original_name || '',
         checksum: existing.checksum || '',
         ownerId: existing.owner_id || 'system',
-        tags: existing.tags ? JSON.parse(existing.tags) : null,
+        tags: safeParseTags(existing.tags),
         isActive: existing.is_active ?? true,
       }),
       activeVersion: FileVersion.create({

@@ -92,8 +92,9 @@ export async function POST(
       }
     }).catch(() => null);
 
-    const isPlotsLocked = flag?.flag_value === true || (proposal as any).plots_locked === true;
-    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !isPlotsLocked;
+    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true;
+    const isPlotsLocked = (flag?.flag_value === true || (proposal as any).plots_locked === true) && !isLimitBreached;
+    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && !isPlotsLocked;
     if (!isDrafting) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },

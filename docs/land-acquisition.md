@@ -16,6 +16,7 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 - **High-Speed 2-Step Wizard**:
   - **Step 1: Mode & Basic Parameters**: Workflow Type (Standard vs Draft PR Stage 1.4), Target Mining Project (`<ProjectSelect lockedOnly />`), Primary Acquisition Mode (`STANDARD_ACQ_MODES`: Direct Purchase, CBA Act, RFCTLARR Act), Proposal Reference No, and Notification/Proposal Date.
   - **Step 2: Techno-Economic Rates & Justification**: Per-acre compensation rates (Tenancy with emp, Tenancy without emp, Govt land, Forest land) + Form-XXII Item 8 inevitable justification.
+- **Auto-Selected Proposal Date**: The "Notification / Proposal Date" field automatically pre-selects the current date (`format(new Date(), 'yyyy-MM-dd')`) upon form initialization and whenever the modal opens, eliminating manual date picking while preserving calendar picker adjustment capability.
 - **Redundancy Cleanup**: Primary Acquisition Mode options render strictly `STANDARD_ACQ_MODES` (Direct Purchase, CBA Act, RFCTLARR Act). The "Draft Project Expansion / Checklist 1.4" option is removed from the primary mode picker because Draft PR Stage is already selected at the top level as `DRAFT_PR_CHECKLIST_1_4`.
 - **UI Conditional Hiding**: When "Draft PR Stage (Checklist 1.4)" is selected, the Primary Acquisition Mode picker is automatically hidden.
 - **Dynamic Master Mapping**: Primary Acquisition Mode maps directly to `master.acqu_mode.acq_mode_id` (`1` = CBA, `2` = RFCTLARR, `6` = Direct Purchase).

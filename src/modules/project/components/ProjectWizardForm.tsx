@@ -597,8 +597,26 @@ export function ProjectWizardForm({
 
           <div className="sm:col-span-2 space-y-1">
             <Label className="text-xs font-medium text-muted-foreground">Sanctioned Employment Quota (Jobs)</Label>
-            <Input type="number" {...register('sanctioned_employment_count', { valueAsNumber: true })} />
-            <div className="min-h-[1.25rem] text-xs text-destructive">{errors.sanctioned_employment_count?.message}</div>
+            <Input
+              type="number"
+              min="0"
+              max="2147483647"
+              placeholder="e.g. 500 (number of sanctioned job posts, not monetary budget)"
+              {...register('sanctioned_employment_count', { valueAsNumber: true })}
+            />
+            <div className="min-h-[1.25rem] text-xs text-destructive">
+              {errors.sanctioned_employment_count?.message &&
+                t(
+                  errors.sanctioned_employment_count.message,
+                  errors.sanctioned_employment_count.message === 'validation.project.employment_quota_max_limit'
+                    ? 'Sanctioned Employment Quota must be a valid job headcount between 0 and 2,147,483,647 jobs (int4). If entering a monetary project budget, please enter it in the Land/R&R Budget fields above.'
+                    : errors.sanctioned_employment_count.message === 'validation.integer'
+                    ? 'Employment quota must be a whole integer number of jobs (no decimals).'
+                    : errors.sanctioned_employment_count.message === 'validation.positive_number'
+                    ? 'Employment quota cannot be negative.'
+                    : errors.sanctioned_employment_count.message
+                )}
+            </div>
           </div>
         </div>
       )}
