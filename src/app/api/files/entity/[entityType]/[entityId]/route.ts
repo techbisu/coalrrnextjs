@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container } from '@/infrastructure/di/Container'
 import { v4 as uuidv4 } from 'uuid'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import path from 'path'
 import fs from 'fs/promises'
 
@@ -36,7 +36,12 @@ function resolveFilePermissions(entityType: string): { view: string; upload: str
  */
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
-    const { entityType, entityId } = await ctx.params
+    const { entityType: rawEntityType, entityId } = await ctx.params
+    let entityType = rawEntityType
+    try {
+      entityType = normalizeCheckableEntityType(rawEntityType)
+    } catch {}
+
     const { view } = resolveFilePermissions(entityType)
     const auth = await authorizeApi(view)
     if (!auth.success) return auth.response
@@ -88,7 +93,12 @@ export async function GET(req: NextRequest, ctx: Ctx) {
  */
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
-    const { entityType, entityId } = await ctx.params
+    const { entityType: rawEntityType, entityId } = await ctx.params
+    let entityType = rawEntityType
+    try {
+      entityType = normalizeCheckableEntityType(rawEntityType)
+    } catch {}
+
     const { upload } = resolveFilePermissions(entityType)
     const auth = await authorizeApi(upload)
     if (!auth.success) return auth.response

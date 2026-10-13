@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authorizeApi } from '@/authorization/middleware/authorize';
 import { db } from '@/lib/db';
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -14,7 +15,7 @@ export async function GET(request: Request, ctx: Ctx) {
     // Fetch files attached to this project
     const attachments = await db.file_attachment.findMany({
       where: {
-        entity_type: 'project-master',
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.PROJECT, 'project-master', 'project_master'] },
         entity_id: id,
       },
       include: {

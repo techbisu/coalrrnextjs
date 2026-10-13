@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { isPrivileged } from '@/core/authorization/privilege';
 import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
-import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance } from './WorkflowTransitionAuthority';
 import type {
   WorkflowSnapshot,
@@ -30,11 +30,14 @@ export class WorkflowSnapshotQueryService {
       allowRepair?: boolean;
     }
   ): Promise<WorkflowSnapshot> {
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
+
     if (options?.allowRepair) {
       const { workflowRepairService } = await import('./WorkflowRepairService');
       await workflowRepairService.repairWorkflow({
-        moduleCode,
-        entityType,
+        moduleCode: canonicalModule,
+        entityType: canonicalEntityType,
         entityId,
         userId: context.userId,
         role: context.role,
@@ -42,12 +45,16 @@ export class WorkflowSnapshotQueryService {
     }
 
     const instance = await db.process_instance.findFirst({
-      where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+      where: {
+        entity_type: { in: [canonicalEntityType, entityType] },
+        entity_id: entityId,
+        status: 'ACTIVE',
+      },
     });
 
     if (!instance) {
       // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
-      return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
+      return this.buildEntityFallbackSnapshot(canonicalModule, canonicalEntityType, entityId, context);
     }
 
     // 1. Fetch Timeline Events
@@ -724,8 +731,11 @@ export class WorkflowSnapshotQueryService {
       'Cancelled',
     ]) as ReadonlySet<string>;
 
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
+
     // 1. Resolve domain state based on entityType / moduleCode
-    if (moduleCode === 'LAND_SCHEDULE' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || entityType === 'acq_land_schedule') {
+    if (canonicalModule === MODULE_CODES.LAND_SCHEDULE || canonicalEntityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
       try {
         const proposal = await db.acq_proposal.findUnique({
           where: { proposal_id: entityId },
@@ -756,7 +766,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch acq_proposal', err);
       }
-    } else if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
+    } else if (canonicalModule === MODULE_CODES.POSSESSION || canonicalEntityType === CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD) {
       try {
         const record = await (db as any).record.findFirst({
           where: {
@@ -786,7 +796,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch possession record', err);
       }
-    } else if (moduleCode === 'RNR_PAYROLL' || entityType === 'rnr_payroll') {
+    } else if (canonicalModule === MODULE_CODES.RNR_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
       try {
         const pr = await (db as any).payroll.findFirst({
           where: {
@@ -807,7 +817,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R payroll', err);
       }
-    } else if (moduleCode === 'COMPENSATION_PAYROLL' || entityType === 'compensation_payroll') {
+    } else if (canonicalModule === MODULE_CODES.COMPENSATION_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
         const cp = await (db as any).compensation_payroll.findFirst({
           where: {
@@ -828,7 +838,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch compensation payroll', err);
       }
-    } else if (moduleCode === 'EMPLOYMENT_APP' || entityType === 'employment_application') {
+    } else if (canonicalModule === MODULE_CODES.EMPLOYMENT_APP || canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       try {
         const ea = await (db as any).employment_application.findFirst({
           where: {
@@ -846,7 +856,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch employment application', err);
       }
-    } else if (moduleCode === 'PROJECT' || entityType === 'project') {
+    } else if (canonicalModule === MODULE_CODES.PROJECT || canonicalEntityType === CHECKABLE_ENTITY_TYPES.PROJECT) {
       try {
         const proj = await db.project.findFirst({
           where: { projCd: entityId }

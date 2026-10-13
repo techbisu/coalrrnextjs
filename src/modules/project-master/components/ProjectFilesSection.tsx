@@ -7,6 +7,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ClearanceRequirementService } from '@/core/compliance/services/ClearanceRequirementService'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export function ProjectFilesSection({ projectId, prDocs = [] }: { projectId: string; prDocs?: UploadedDoc[] }) {
   const t = useAppTranslation('project_master')
@@ -67,7 +68,7 @@ export function ProjectFilesSection({ projectId, prDocs = [] }: { projectId: str
                     checklist_item_key={c.key}
                     label={c.label}
                     mode="single"
-                    entity_type="project-master"
+                    entity_type={CHECKABLE_ENTITY_TYPES.PROJECT}
                     entity_id={projectId}
                     module={c.key}
                     onChange={handleUploadSuccess}

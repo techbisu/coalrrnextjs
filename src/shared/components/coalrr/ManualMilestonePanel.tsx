@@ -39,20 +39,21 @@ export interface MilestoneDefinition {
 }
 
 /** Query key for DB-driven milestone definitions (exported for invalidation/prefetch). */
-export const milestoneDefinitionsQueryKey = (moduleCode: string, entityType?: string) =>
-  ['milestone-definitions', moduleCode, entityType ?? null] as const
+export const milestoneDefinitionsQueryKey = (moduleCode: string, entityType?: string, acqModeId?: number | string) =>
+  ['milestone-definitions', moduleCode, entityType ?? null, acqModeId ? String(acqModeId) : null] as const
 
 /**
- * Hook fetching DB-driven milestone definitions for a module.
+ * Hook fetching DB-driven milestone definitions for a module and optional acquisition mode.
  * Replaces the former hardcoded `milestoneConfig` import (DB is the source of truth).
  * Uses TanStack Query for caching, retries, and request de-duplication.
  */
-export function useMilestoneDefinitions(moduleCode: string, entityType?: string) {
+export function useMilestoneDefinitions(moduleCode: string, entityType?: string, acqModeId?: number | string) {
   const query = useQuery<readonly MilestoneDefinition[], Error>({
-    queryKey: milestoneDefinitionsQueryKey(moduleCode, entityType),
+    queryKey: milestoneDefinitionsQueryKey(moduleCode, entityType, acqModeId),
     queryFn: async () => {
       const params = new URLSearchParams({ moduleCode })
       if (entityType) params.set('entityType', entityType)
+      if (acqModeId !== undefined && acqModeId !== null) params.set('acqModeId', String(acqModeId))
       const res = await fetch(`/api/milestones/definitions?${params.toString()}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
@@ -147,9 +148,15 @@ export function ManualMilestonePanel({
     try {
       setSubmitting(true)
       
-      const typeToSubmit = selectedType === 'OTHER_MILESTONE' && formData.custom_title.trim() !== ''
-        ? formData.custom_title.trim()
+      const isOther = selectedType === 'OTHER_MILESTONE'
+      const customTitle = formData.custom_title.trim()
+      const typeToSubmit = isOther && customTitle !== ''
+        ? 'OTHER_MILESTONE'
         : selectedType
+
+      const remarksToSubmit = isOther && customTitle !== ''
+        ? (formData.remarks ? `[${customTitle}] ${formData.remarks}` : `[${customTitle}]`)
+        : formData.remarks
 
       if (editingId && onEditSubmit) {
         await onEditSubmit(editingId, {
@@ -157,7 +164,7 @@ export function ManualMilestonePanel({
           authority: formData.authority,
           reference_no: formData.reference_no,
           outcome: formData.outcome,
-          remarks: formData.remarks,
+          remarks: remarksToSubmit,
           document_id: formData.document_id
         })
       } else if (onAddSubmit) {
@@ -166,7 +173,7 @@ export function ManualMilestonePanel({
           authority: formData.authority,
           reference_no: formData.reference_no,
           outcome: formData.outcome,
-          remarks: formData.remarks,
+          remarks: remarksToSubmit,
           document_id: formData.document_id
         })
       }
@@ -216,13 +223,27 @@ export function ManualMilestonePanel({
     return opt.requires.every(req => approvedTypes.has(req))
   })
 
+  // Ensure dropdown is never empty: if availableOptions is empty, offer unblocked items or OTHER_MILESTONE fallback
+  const displayOptions = React.useMemo(() => {
+    if (availableOptions.length > 0) return availableOptions
+    if (config.length > 0) {
+      const unblocked = config.filter(c => !c.requires || c.requires.length === 0)
+      if (unblocked.length > 0) return unblocked
+    }
+    return [
+      {
+        id: 'OTHER_MILESTONE',
+        label: t('milestones_ui.other_milestone', { defaultValue: 'Other Statutory Milestone' }),
+        requires: [] as readonly string[],
+      }
+    ]
+  }, [availableOptions, config, t])
+
   // Keep the selected type valid by deriving it during render instead of
-  // correcting state in an effect (react-hooks/set-state-in-effect). If the
-  // stored type is no longer offered (e.g. prerequisites not met yet), fall
-  // back to the first available option; with no options, keep the stored type.
-  const selectedType = availableOptions.some(o => o.id === formData.milestone_type)
+  // correcting state in an effect (react-hooks/set-state-in-effect).
+  const selectedType = displayOptions.some(o => o.id === formData.milestone_type)
     ? formData.milestone_type
-    : availableOptions[0]?.id ?? formData.milestone_type
+    : displayOptions[0]?.id ?? 'OTHER_MILESTONE'
 
   return (
     <div className={cn('space-y-4', className)}>
@@ -331,11 +352,11 @@ export function ManualMilestonePanel({
                 onChange={(e) => setFormData({ ...formData, milestone_type: e.target.value })}
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                {availableOptions.map(opt => (
+                {displayOptions.map(opt => (
                   <option key={opt.id} value={opt.id}>{opt.label}</option>
                 ))}
               </select>
-              {availableOptions.length < config.length && (
+              {config.length > 0 && availableOptions.length < config.length && (
                 <p className="text-xs text-muted-foreground">{t('milestones_ui.prereq_note')}</p>
               )}
             </div>

@@ -6,10 +6,16 @@ import { registerMilestoneHook } from '@/core/workflow/interfaces/IWorkflowMiles
 import { landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService';
 import { withRequestContext } from '@/app/api/_server';
 
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+
 // Composition boundary: the land-acq module registers its milestone hook so
 // core's ManualMilestoneService can auto-complete matching workflow tasks
 // without importing domain services (dependency arrow points inward).
 // Map semantics make re-registration idempotent.
+registerMilestoneHook(CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, {
+  onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
+    landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
+});
 registerMilestoneHook('proposal', {
   onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
     landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
@@ -27,7 +33,10 @@ export async function GET(
 
     try {
       const milestones = await db.manual_milestone.findMany({
-        where: { entity_type: 'proposal', entity_id: id },
+        where: {
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'proposal', 'acq_proposal'] },
+          entity_id: id
+        },
         orderBy: { sent_at: 'desc' }
       });
 
@@ -71,7 +80,7 @@ export async function POST(
 
       // ── DB-driven dependency validation via ManualMilestoneService ────────
       const result = await manualMilestoneService.recordMilestone({
-        entity_type: 'proposal',
+        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: id,
         milestone_type: milestone_type || 'GENERAL_MILESTONE',
         authority,

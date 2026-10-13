@@ -24,8 +24,8 @@ export { ApprovalPanel } from './ApprovalPanel'
 export { PartialAreaInputDialog } from './PartialAreaInputDialog'
 export type { PartialAreaInputDialogProps } from './PartialAreaInputDialog'
 
-export { ManualMilestonePanel } from './ManualMilestonePanel'
-export type { Milestone, ManualMilestonePanelProps } from './ManualMilestonePanel'
+export { ManualMilestonePanel, useMilestoneDefinitions } from './ManualMilestonePanel'
+export type { Milestone, ManualMilestonePanelProps, MilestoneDefinition } from './ManualMilestonePanel'
 
 export { LimitCheckPanel } from './LimitCheckPanel'
 export type { LimitDetails, LimitCheckPanelProps } from './LimitCheckPanel'

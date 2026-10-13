@@ -104,8 +104,22 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const plots = prop.plot_schedule.map(p => p.plot_no);
 
+    // Live workflow phase check: if an active process_instance exists, its current_phase is authoritative
+    let effectiveStageCd = prop.current_stage_cd;
+    try {
+      const liveInstance = await (client as any).process_instance?.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: id },
+        select: { current_phase: true, status: true },
+      });
+      if (liveInstance?.current_phase) {
+        effectiveStageCd = liveInstance.current_phase;
+      }
+    } catch {
+      // ignore if process_instance is inaccessible or mocked out in tests
+    }
+
     // Map workflow phase codes to domain ProposalState values
-    const domainState = await PrismaAcqProposalRepository.workflowPhaseToState(prop.current_stage_cd);
+    const domainState = await PrismaAcqProposalRepository.workflowPhaseToState(effectiveStageCd);
 
     return Proposal.reconstitute({
       id: prop.proposal_id.toString(),
@@ -187,14 +201,33 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const finalMineCd: string = validMineCd || validAreaCd || 'UNK';
 
+    const existingRecord = await client.acq_proposal.findUnique({
+      where: { proposal_id: data.id },
+      select: { current_stage_cd: true, overall_status: true }
+    });
+
+    let updateStageCd = data.state.slice(0, 30);
+    let updateOverallStatus = data.state.slice(0, 20);
+
+    // If existing record already has a granular workflow stage (e.g. DP_PREPARATION)
+    // and domain data.state is 'Drafting' or 'InApproval', do not regress the granular stage
+    if (existingRecord?.current_stage_cd) {
+      if (data.state === 'Drafting' && isDraftingState(existingRecord.current_stage_cd)) {
+        updateStageCd = existingRecord.current_stage_cd;
+        updateOverallStatus = 'Drafting';
+      } else if (data.state === 'InApproval' && !['Drafting', 'Approved', 'Rejected'].includes(existingRecord.current_stage_cd)) {
+        updateStageCd = existingRecord.current_stage_cd;
+      }
+    }
+
     await client.acq_proposal.upsert({
       where: { proposal_id: data.id },
       update: {
         proposal_no: data.scheduleCode,
         purpose_justification: data.proposalTitle,
         cross_colliery_cds: data.adjacentCollieries,
-        current_stage_cd: data.state.slice(0, 30),
-        overall_status: data.state.slice(0, 20),
+        current_stage_cd: updateStageCd,
+        overall_status: updateOverallStatus,
         tot_acq_area: Number(data.totalAreaAcres),
         proposal_type: data.proposalType,
         rate_tenancy_land_with_emp: data.rateTenancyWithEmp,
@@ -533,6 +566,24 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       }
     }
 
+    let effectiveStageCd = prop.current_stage_cd;
+    let effectiveOverallStatus = prop.overall_status;
+    try {
+      const liveInstance = await db.process_instance.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: proposalId },
+        select: { current_phase: true, status: true },
+      });
+      if (liveInstance?.current_phase) {
+        effectiveStageCd = liveInstance.current_phase;
+        // If current phase is in drafting phases, ensure effective overall status is Drafting
+        if (isDraftingState(liveInstance.current_phase)) {
+          effectiveOverallStatus = 'Drafting';
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     return {
       proposal_id: prop.proposal_id,
       proposal_no: prop.proposal_no,
@@ -563,8 +614,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       is_disputed_land: flagMap['is_disputed_land'] ?? false,
       has_formal_negotiation: flagMap['has_formal_negotiation'] ?? false,
       plots_locked: flagMap['plots_locked'] ?? (prop as any).plots_locked ?? false,
-      current_stage_cd: prop.current_stage_cd,
-      overall_status: prop.overall_status,
+      current_stage_cd: effectiveStageCd,
+      overall_status: effectiveOverallStatus,
       entry_by: prop.entry_by
     };
   }

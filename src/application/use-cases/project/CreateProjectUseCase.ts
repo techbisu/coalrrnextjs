@@ -7,6 +7,7 @@ import { Project, IProjectRepository } from '@/domain/entities/project'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Audit } from '@/core/audit/services/AuditService'
 import { MAX_EMPLOYMENT_QUOTA } from '@/shared/schemas/project.schema'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface CreateProjectRequest {
   proj_cd?: string
@@ -152,7 +153,7 @@ export class CreateProjectUseCase implements IUseCase<CreateProjectRequest, Crea
       for (const event of domainEvents) {
         await EventBus.publish({
           event_name: event.event_type,
-          module: 'project-master',
+          module: MODULE_CODES.PROJECT,
           user_id: request.user_id,
           entity_id: event.aggregateId,
           data: event.payload,

@@ -6,6 +6,7 @@ import { IUseCase, Result, Fail, Ok } from '@/core'
 import { IProjectRepository } from '@/domain'
 import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface DeleteProjectRequest {
   id: string
@@ -40,7 +41,7 @@ export class DeleteProjectUseCase implements IUseCase<DeleteProjectRequest, Dele
     // 3. Publish events
     await EventBus.publish({
       event_name: 'PROJECT_DELETED',
-      module: 'project-master',
+      module: MODULE_CODES.PROJECT,
       user_id: request.user_id,
       entity_id: request.id,
       data: { id: request.id, name: project.projNm },
@@ -49,7 +50,7 @@ export class DeleteProjectUseCase implements IUseCase<DeleteProjectRequest, Dele
     // 4. Audit logging
     AuditQueue.push({
       event_type: 'DELETE_PROJECT',
-      module_name: 'project-master',
+      module_name: MODULE_CODES.PROJECT,
       entity_name: 'mst_project',
       entity_id: request.id,
       user_id: request.user_id,

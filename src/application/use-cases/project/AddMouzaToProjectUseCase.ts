@@ -2,6 +2,7 @@ import { IUseCase, Result, Fail, Ok } from '@/core'
 import { ComplianceMonitorService } from '@/core/compliance/services/ComplianceMonitorService'
 import { IProjectRepository } from '@/domain/entities/project/ProjectRepository.interface'
 import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface AddMouzaToProjectRequest {
   projectId: string
@@ -36,9 +37,10 @@ export class AddMouzaToProjectUseCase implements IUseCase<AddMouzaToProjectReque
     }
 
     // Since it's authorized (or project isn't locked yet), we can add it to the project mouzas mapping
-    await this.projectRepository.updateProjectLocations(request.projectId, project.mineCds, [request.mouzaLgd]); await EventBus.publish({
+    await this.projectRepository.updateProjectLocations(request.projectId, project.mineCds, [request.mouzaLgd]);
+    await EventBus.publish({
       event_name: 'MOUZA_ADDED_TO_PROJECT',
-      module: 'project-master',
+      module: MODULE_CODES.PROJECT,
       user_id: request.userId,
       entity_id: request.projectId,
       data: {

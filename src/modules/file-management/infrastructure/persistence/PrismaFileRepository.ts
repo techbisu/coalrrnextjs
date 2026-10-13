@@ -4,6 +4,7 @@ import { IFileRepository, FileAttachmentDetail, CreateFileWithAttachmentInput } 
 import { FileRecord, FileVersion } from '../../domain/entities/FileRecord'
 
 import { safeParseTags } from '@/shared/utils/file-tags'
+import { normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 export class PrismaFileRepository implements IFileRepository {
   async findByChecksum(checksum: string): Promise<{ file: FileRecord, activeVersionNumber: number } | null> {
@@ -135,11 +136,16 @@ export class PrismaFileRepository implements IFileRepository {
   }
 
   async createAttachment(params: { fileId: string, entityType: string, entityId: string, module?: string, attachedBy: string }): Promise<void> {
+    let canonical = params.entityType
+    try {
+      canonical = normalizeCheckableEntityType(params.entityType)
+    } catch {}
+
     await db.file_attachment.create({
       data: {
         file_attachment_id: randomUUID(),
         file_id: params.fileId,
-        entity_type: params.entityType,
+        entity_type: canonical,
         entity_id: params.entityId,
         module: params.module,
         attached_by: params.attachedBy,
@@ -163,9 +169,15 @@ export class PrismaFileRepository implements IFileRepository {
   }
 
   async findAttachmentsByEntity(entityType: string, entityId: string): Promise<FileAttachmentDetail[]> {
+    let targetTypes: string[] = [entityType]
+    try {
+      const canonical = normalizeCheckableEntityType(entityType)
+      targetTypes = Array.from(new Set([canonical, entityType]))
+    } catch {}
+
     const attachments = await db.file_attachment.findMany({
       where: {
-        entity_type: entityType,
+        entity_type: { in: targetTypes },
         entity_id: entityId,
       },
       include: {
@@ -184,15 +196,21 @@ export class PrismaFileRepository implements IFileRepository {
   }
 
   async createAttachmentBatch(attachments: Array<{ fileId: string; entityType: string; entityId: string; module?: string; attachedBy: string }>): Promise<number> {
-    const attachmentsToCreate = attachments.map((a) => ({
-      file_attachment_id: randomUUID(),
-      file_id: a.fileId,
-      entity_type: a.entityType,
-      entity_id: a.entityId,
-      module: a.module || 'general',
-      attached_by: String(a.attachedBy),
-      updt_ts: new Date(),
-    }))
+    const attachmentsToCreate = attachments.map((a) => {
+      let canonical = a.entityType
+      try {
+        canonical = normalizeCheckableEntityType(a.entityType)
+      } catch {}
+      return {
+        file_attachment_id: randomUUID(),
+        file_id: a.fileId,
+        entity_type: canonical,
+        entity_id: a.entityId,
+        module: a.module || 'general',
+        attached_by: String(a.attachedBy),
+        updt_ts: new Date(),
+      }
+    })
 
     const result = await db.file_attachment.createMany({
       data: attachmentsToCreate,

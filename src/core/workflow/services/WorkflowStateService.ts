@@ -36,9 +36,13 @@ export class WorkflowStateService {
   async allowsEdit(workflowCode: string, stateCode?: string | null): Promise<boolean> {
     if (!stateCode) return false;
     if (isDraftingState(stateCode)) return true;
-    const states = await this.getStatesForMachine(workflowCode);
-    const found = states.find((s) => s.state_code === stateCode);
-    return found?.allows_edit ?? false;
+    try {
+      const states = await this.getStatesForMachine(workflowCode);
+      const found = states.find((s) => s.state_code === stateCode);
+      return found?.allows_edit ?? false;
+    } catch {
+      return false;
+    }
   }
 
   /**

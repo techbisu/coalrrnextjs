@@ -6,6 +6,7 @@ import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reactio
 import { Result } from '@/core/result/Result'
 import { Audit } from '@/core/audit/services/AuditService'
 import { db } from '@/lib/db'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface DomainEventHandlerResult {
   handled: boolean
@@ -52,14 +53,13 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
           INSERT INTO claims.notification_publication (
             publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
           ) VALUES (
-            'CLAIM_INTAKE', 'acq_land_schedule', ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef}
+            'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}, ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef}
           );
         `.catch(() => {})
       }
 
       const { processInstanceService } = await import('@/core/workflow/services/ProcessInstanceService')
       const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
-      const { CHECKABLE_ENTITY_TYPES, MODULE_CODES } = await import('@/core/config/module-codes.config')
 
       const pafInstanceResult = await processInstanceService.getOrCreateInstance(
         CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -88,7 +88,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
     try {
       await db.manual_milestone.create({
         data: {
-          entity_type: 'acq_land_schedule',
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
           entity_id: proposalId,
           milestone_code: 'POSSESSION_TAKEN',
           status: 'COMPLETED',
