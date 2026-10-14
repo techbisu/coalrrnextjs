@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService';
+import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 
 /**
  * POST /api/workflow/snapshot/[moduleCode]/[entityType]/[entityId]/repair
@@ -19,6 +20,9 @@ export async function POST(
       );
     }
 
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
+
     const authUser = await getCurrentUser();
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -27,8 +31,8 @@ export async function POST(
     const userId = authUser.id && !isNaN(Number(authUser.id)) ? Number(authUser.id) : undefined;
 
     const result = await workflowRepairService.repairWorkflow({
-      moduleCode,
-      entityType,
+      moduleCode: canonicalModule,
+      entityType: canonicalEntityType,
       entityId,
       userId,
       role: authUser.roles?.[0],

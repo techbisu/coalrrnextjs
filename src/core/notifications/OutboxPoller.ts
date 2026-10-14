@@ -13,9 +13,10 @@
  * Locking uses SELECT ... FOR UPDATE SKIP LOCKED to safely fan out across
  * multiple pod replicas without double-delivery.
  */
-import { db } from '@/lib/db'
 import { v4 as uuidv4 } from 'uuid'
 import { jobConfig } from '@/core/config/job.config'
+import { NOTIFICATION_STATUSES } from '@/core/config/notification-channels.config'
+import type { IOutboxRepository } from '@/core/notifications/repositories/IOutboxRepository'
 
 export type DispatchFn = (
   jobName: string,
@@ -24,29 +25,23 @@ export type DispatchFn = (
 ) => Promise<void>
 
 export class OutboxPoller {
+  constructor(private readonly outboxRepo?: IOutboxRepository) {}
+
+  private async getRepository(): Promise<IOutboxRepository> {
+    if (this.outboxRepo) return this.outboxRepo
+    const { outboxRepository } = await import('@/infrastructure/di/Container')
+    return outboxRepository as IOutboxRepository
+  }
+
   async poll(
     dispatch: DispatchFn,
     batchSize = jobConfig.outboxBatchSize
   ): Promise<number> {
     const lockId = uuidv4()
+    const repo = await this.getRepository()
 
     // ── 1. Claim a batch atomically (SKIP LOCKED → safe for concurrent pollers)
-    await db.$executeRaw`
-      UPDATE public.outbox_events
-      SET status = 'PROCESSING', locked_by = ${lockId}::uuid
-      WHERE id IN (
-        SELECT id FROM public.outbox_events
-        WHERE status = 'PENDING' AND attempts < max_attempts
-        ORDER BY created_at ASC
-        LIMIT ${batchSize}
-        FOR UPDATE SKIP LOCKED
-      )
-    `
-
-    const events = await db.$queryRaw<any[]>`
-      SELECT * FROM public.outbox_events
-      WHERE locked_by = ${lockId}::uuid AND status = 'PROCESSING'
-    `
+    const events = await repo.claimPendingBatch(batchSize, lockId)
 
     if (events.length === 0) return 0
 
@@ -60,28 +55,22 @@ export class OutboxPoller {
           priority: isOtp ? 1 : 3,
         })
 
-        // ── 3. Mark delivered
-        await db.$executeRaw`
-          UPDATE public.outbox_events
-          SET status = 'DELIVERED', processed_at = now(), locked_by = NULL
-          WHERE id = ${event.id}::uuid
-        `
+        // ── 3. Mark delivered via repository
+        await repo.markProcessed(event.id, NOTIFICATION_STATUSES.DELIVERED)
         delivered++
       } catch (err: any) {
         const newAttempts = (event.attempts ?? 0) + 1
         const newStatus =
           newAttempts >= (event.max_attempts ?? jobConfig.outboxMaxAttempts)
-            ? 'FAILED'
-            : 'PENDING'
+            ? NOTIFICATION_STATUSES.FAILED
+            : NOTIFICATION_STATUSES.PENDING
 
-        await db.$executeRaw`
-          UPDATE public.outbox_events
-          SET status = ${newStatus},
-              attempts = ${newAttempts},
-              locked_by = NULL,
-              error_msg = ${err.message ?? 'unknown error'}
-          WHERE id = ${event.id}::uuid
-        `
+        await repo.markProcessed(
+          event.id,
+          newStatus,
+          err.message ?? 'unknown error',
+          newAttempts
+        )
         console.error(
           `[OutboxPoller] Event ${event.id} failed (attempt ${newAttempts}):`,
           err.message
@@ -92,3 +81,4 @@ export class OutboxPoller {
     return delivered
   }
 }
+

@@ -1,7 +1,7 @@
 import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { uploadFileUseCase, linkFileUseCase, deleteFileUseCase } from '@/infrastructure/di/Container'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 
 export interface UploadDocumentDTO {
@@ -28,7 +28,7 @@ export class ProposalDocumentPackageService {
       // seal's integrity guarantee — refuse (the dossier was certified for
       // the apex sanction exactly as sealed).
       const sealed = await sealDossierUseCase.assertMutationAllowed({
-        checkableType: 'PROPOSAL',
+        checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         checkableId: data.proposalId,
         mutation: 'document',
       })
@@ -55,7 +55,7 @@ export class ProposalDocumentPackageService {
       // 3. Link file to Proposal entity
       const linkResult = await linkFileUseCase.execute({
         fileId: fileId as string,
-        entityType: 'PROPOSAL',
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: data.proposalId,
         module: data.module || MODULE_CODES.LAND_SCHEDULE,
         ownerId: data.userId,
@@ -76,7 +76,10 @@ export class ProposalDocumentPackageService {
   async getPackageDocuments(proposalId: string): Promise<Result<any[]>> {
     try {
       const attachments = await db.file_attachment.findMany({
-        where: { entity_type: 'PROPOSAL', entity_id: proposalId },
+        where: {
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'PROPOSAL', 'proposal'] },
+          entity_id: proposalId,
+        },
         include: {
           file_record: {
             include: {
@@ -116,14 +119,18 @@ export class ProposalDocumentPackageService {
       // CR4 dossier seal: removing artifacts under an active seal is the
       // 'missing' divergence — refuse before touching storage.
       const sealed = await sealDossierUseCase.assertMutationAllowed({
-        checkableType: 'PROPOSAL',
+        checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         checkableId: proposalId,
         mutation: 'attachment',
       })
       if (!sealed.isSuccess) return Fail(String(sealed.error))
 
       const attachment = await db.file_attachment.findFirst({
-        where: { file_attachment_id: attachmentId, entity_id: proposalId, entity_type: 'PROPOSAL' }
+        where: {
+          file_attachment_id: attachmentId,
+          entity_id: proposalId,
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'PROPOSAL', 'proposal'] },
+        }
       })
 
       if (!attachment) return Fail('Attachment not found')

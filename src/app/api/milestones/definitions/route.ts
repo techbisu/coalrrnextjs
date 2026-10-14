@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { MODULE_CODES, WORKFLOW_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 export async function GET(req: NextRequest) {
   const auth = await authorizeApi(['milestone.view', 'proposal.view', 'workflow.view'])
@@ -16,13 +17,24 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl
     const moduleCode = searchParams.get('moduleCode')
+    const acqModeId = searchParams.get('acqModeId') || undefined
     const entityType = searchParams.get('entityType') || undefined
 
-    if (!moduleCode) {
-      return NextResponse.json({ error: 'moduleCode query param is required' }, { status: 400 })
+    if (!moduleCode && !acqModeId) {
+      return NextResponse.json({ error: 'moduleCode or acqModeId query param is required' }, { status: 400 })
     }
 
-    const result = await manualMilestoneService.getDefinitionsForModule(moduleCode, entityType)
+    const rawModule = moduleCode?.trim()
+    const targetModule = (rawModule && Object.values(WORKFLOW_CODES).includes(rawModule as any))
+      ? rawModule
+      : (rawModule ? normalizeModuleCode(rawModule) : MODULE_CODES.LAND_SCHEDULE)
+    let canonicalEntity = entityType || undefined
+    if (entityType) {
+      try {
+        canonicalEntity = normalizeCheckableEntityType(entityType)
+      } catch {}
+    }
+    const result = await manualMilestoneService.getDefinitionsForModule(targetModule, canonicalEntity, acqModeId)
     if (!result.isSuccess) {
       return NextResponse.json({ error: result.error }, { status: 500 })
     }

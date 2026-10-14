@@ -2,7 +2,8 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository, PlotScheduleDTO, PlotScheduleLandTypeDTO, DuplicatePlotException } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES, isDraftingState } from '@/core/config/module-codes.config';
+import { MODULE_CODES, isDraftingState, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
 
 export interface AddPlotsRequest {
   proposalId: string;
@@ -27,7 +28,10 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         return Fail('Proposal not found');
       }
 
-      const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !proposal.plots_locked;
+      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, (proposal as any).acq_mode_id ?? 1);
+      const isDbEditable = await workflowStateService.allowsEdit(wfCode, proposal.current_stage_cd || proposal.overall_status);
+      const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true;
+      const isDrafting = (isDbEditable || isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && (!proposal.plots_locked || isLimitBreached);
       if (!isDrafting) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }

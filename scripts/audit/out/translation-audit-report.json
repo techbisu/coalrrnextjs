@@ -1,0 +1,3974 @@
+{
+  "summary": {
+    "totalDistinctDbKeys": 2264,
+    "totalDistinctSeedKeys": 1431,
+    "totalCodeUsages": 1484,
+    "totalDistinctCodeKeys": 1329,
+    "codeKeysMissingInDbCount": 0,
+    "codeKeysMissingInSeedCount": 469,
+    "dbKeysMissingHindiCount": 396,
+    "dbKeysMissingBengaliCount": 2262,
+    "seedKeysMissingHindiCount": 166,
+    "seedKeysMissingBengaliCount": 1431
+  },
+  "codeKeysMissingInDb": [],
+  "codeKeysMissingInSeed": [
+    {
+      "moduleKey": "common::saving",
+      "occurrences": 1,
+      "file": "src/app/(dashboard)/admin/roles/RolePermissionsDialog.tsx",
+      "line": 200,
+      "rawKey": "common.saving",
+      "context": "{saving ? <><Loader2 className=\"mr-2 h-4 w-4 animate-spin\" /> {t('common.saving', 'Saving...')} </> "
+    },
+    {
+      "moduleKey": "error::desc",
+      "occurrences": 1,
+      "file": "src/app/(dashboard)/error.tsx",
+      "line": 24,
+      "rawKey": "desc",
+      "context": "{t('desc')}"
+    },
+    {
+      "moduleKey": "error::digest",
+      "occurrences": 1,
+      "file": "src/app/(dashboard)/error.tsx",
+      "line": 35,
+      "rawKey": "digest",
+      "context": "{t('digest')} {error.digest}"
+    },
+    {
+      "moduleKey": "error::try_again",
+      "occurrences": 1,
+      "file": "src/app/(dashboard)/error.tsx",
+      "line": 43,
+      "rawKey": "try_again",
+      "context": "{t('try_again')}"
+    },
+    {
+      "moduleKey": "auth::reset.passwords_mismatch",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 29,
+      "rawKey": "reset.passwords_mismatch",
+      "context": "toast.error(t('reset.passwords_mismatch'))"
+    },
+    {
+      "moduleKey": "auth::reset.password_too_short",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 33,
+      "rawKey": "reset.password_too_short",
+      "context": "toast.error(t('reset.password_too_short'))"
+    },
+    {
+      "moduleKey": "auth::reset.reset_failed",
+      "occurrences": 2,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 45,
+      "rawKey": "reset.reset_failed",
+      "context": "if (!r.ok) throw new Error(data.error || t('reset.reset_failed'))"
+    },
+    {
+      "moduleKey": "auth::reset.invalid_token",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 62,
+      "rawKey": "reset.invalid_token",
+      "context": "<p className=\"text-destructive font-medium text-sm\">{t('reset.invalid_token')}</p>"
+    },
+    {
+      "moduleKey": "auth::reset.return_to_login",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 63,
+      "rawKey": "reset.return_to_login",
+      "context": "<Button variant=\"link\" onClick={() => router.push('/')} className=\"mt-2 text-xs\">{t('reset.return_to"
+    },
+    {
+      "moduleKey": "auth::reset.password_reset_success",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 72,
+      "rawKey": "reset.password_reset_success",
+      "context": "<h3 className=\"text-lg font-medium text-foreground\">{t('reset.password_reset_success')}</h3>"
+    },
+    {
+      "moduleKey": "auth::reset.password_reset_success_desc",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 73,
+      "rawKey": "reset.password_reset_success_desc",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('reset.password_reset_success_desc')}</p>"
+    },
+    {
+      "moduleKey": "auth::reset.redirecting",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 74,
+      "rawKey": "reset.redirecting",
+      "context": "<p className=\"text-xs text-muted-foreground animate-pulse\">{t('reset.redirecting')}</p>"
+    },
+    {
+      "moduleKey": "auth::reset.create_new_password",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 82,
+      "rawKey": "reset.create_new_password",
+      "context": "<h3 className=\"text-lg font-medium text-foreground\">{t('reset.create_new_password')}</h3>"
+    },
+    {
+      "moduleKey": "auth::reset.enter_new_password",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 83,
+      "rawKey": "reset.enter_new_password",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('reset.enter_new_password')}</p>"
+    },
+    {
+      "moduleKey": "auth::reset.new_password",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 87,
+      "rawKey": "reset.new_password",
+      "context": "<Label className=\"text-xs\">{t('reset.new_password')}</Label>"
+    },
+    {
+      "moduleKey": "auth::reset.confirm_password",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 103,
+      "rawKey": "reset.confirm_password",
+      "context": "<Label className=\"text-xs\">{t('reset.confirm_password')}</Label>"
+    },
+    {
+      "moduleKey": "auth::reset.update_password",
+      "occurrences": 1,
+      "file": "src/app/(public)/auth/reset-password/page.tsx",
+      "line": 119,
+      "rawKey": "reset.update_password",
+      "context": "{loading ? <Loader2 className=\"h-4 w-4 animate-spin\" /> : <ArrowRight className=\"h-4 w-4\" />} {t('re"
+    },
+    {
+      "moduleKey": "land_acquisition::no_proposals_title",
+      "occurrences": 1,
+      "file": "src/modules/land-acquisition/components/AcquisitionList.tsx",
+      "line": 44,
+      "rawKey": "no_proposals_title",
+      "context": "<AlertTitle>{t('no_proposals_title', 'No acquisition proposals yet')}</AlertTitle>"
+    },
+    {
+      "moduleKey": "land_acquisition::no_proposals_desc",
+      "occurrences": 1,
+      "file": "src/modules/land-acquisition/components/AcquisitionList.tsx",
+      "line": 46,
+      "rawKey": "no_proposals_desc",
+      "context": "{t('no_proposals_desc', 'Create your first land acquisition proposal against a locked project baseli"
+    },
+    {
+      "moduleKey": "land_acquisition::proposal_created_title",
+      "occurrences": 1,
+      "file": "src/modules/land-acquisition/components/CreateProposalDialog.tsx",
+      "line": 171,
+      "rawKey": "proposal_created_title",
+      "context": "toast.success(t('proposal_created_title'), {"
+    },
+    {
+      "moduleKey": "land_acquisition::proposal_created_desc",
+      "occurrences": 1,
+      "file": "src/modules/land-acquisition/components/CreateProposalDialog.tsx",
+      "line": 172,
+      "rawKey": "proposal_created_desc",
+      "context": "description: data.message ?? t('proposal_created_desc'),"
+    },
+    {
+      "moduleKey": "land_acquisition::proposal_create_error",
+      "occurrences": 1,
+      "file": "src/modules/land-acquisition/components/CreateProposalDialog.tsx",
+      "line": 184,
+      "rawKey": "proposal_create_error",
+      "context": "onError: (e: Error) => toast.error(e.message || t('proposal_create_error')),"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_fix_fields",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 158,
+      "rawKey": "wizard_fix_fields",
+      "context": "toast.error(t('wizard_fix_fields', 'Please fix the highlighted fields before continuing'))"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_config_invalid",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 191,
+      "rawKey": "wizard_config_invalid",
+      "context": "throw new Error(t('wizard_config_invalid', 'Statutory configuration invalid — fix the highlighted fi"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_create_failed",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 212,
+      "rawKey": "wizard_create_failed",
+      "context": "throw new Error(data.error || t('wizard_create_failed', 'Failed to create payroll batch'))"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_created",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 215,
+      "rawKey": "wizard_created",
+      "context": "toast.success(t('wizard_created', 'Compensation Payroll Batch Created'), {"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_created_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 216,
+      "rawKey": "wizard_created_desc",
+      "context": "description: t('wizard_created_desc', { code: data.payroll_code }, 'Code: {code}'),"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_failed",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 227,
+      "rawKey": "wizard_failed",
+      "context": "toast.error(t('wizard_failed', 'Batch Creation Failed'), { description: e.message })"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 241,
+      "rawKey": "wizard_title",
+      "context": "{t('wizard_title', 'Initialize Compensation Payroll Batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_subtitle",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 244,
+      "rawKey": "wizard_subtitle",
+      "context": "{t('wizard_subtitle', '3-Step statutory batch setup with automated rate parameters and double-award "
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_step1",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 250,
+      "rawKey": "wizard_step1",
+      "context": "{t('wizard_step1', '1. Scope')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_step2",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 254,
+      "rawKey": "wizard_step2",
+      "context": "{t('wizard_step2', '2. Payees')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_step3",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 258,
+      "rawKey": "wizard_step3",
+      "context": "{t('wizard_step3', '3. Review')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_field_project",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 270,
+      "rawKey": "wizard_field_project",
+      "context": "<Label className=\"text-xs font-semibold\">{t('wizard_field_project', 'Select Project Master')}</Label"
+    },
+    {
+      "moduleKey": "payroll_builder::select_project_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 279,
+      "rawKey": "select_project_ph",
+      "context": "placeholder={t('select_project_ph', 'Select a project...')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_err_project",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 282,
+      "rawKey": "wizard_err_project",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('wizard_err_project', 'Please select a projec"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_field_proposal",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 287,
+      "rawKey": "wizard_field_proposal",
+      "context": "<Label className=\"text-xs font-semibold\">{t('wizard_field_proposal', 'Acquisition Proposal Reference"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_proposal_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 294,
+      "rawKey": "wizard_proposal_ph",
+      "context": "placeholder={t('wizard_proposal_ph', 'Paste proposal UUID or leave empty for standalone batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_err_proposal",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 298,
+      "rawKey": "wizard_err_proposal",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('wizard_err_proposal', 'Proposal reference mu"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_field_mode",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 304,
+      "rawKey": "wizard_field_mode",
+      "context": "<Label className=\"text-xs font-semibold\">{t('wizard_field_mode', 'Statutory Acquisition Mode')}</Lab"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_rfctlarr",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 310,
+      "rawKey": "mode_rfctlarr",
+      "context": "<option value={ACQ_MODE_ID.RFCTLARR}>{t('mode_rfctlarr', 'RFCTLARR 2013 (First Schedule)')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_cba",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 311,
+      "rawKey": "mode_cba",
+      "context": "<option value={ACQ_MODE_ID.CBA}>{t('mode_cba', 'Coal Bearing Areas (CBA) Act 1957')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_direct",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 312,
+      "rawKey": "mode_direct",
+      "context": "<option value={ACQ_MODE_ID.DIRECT_PURCHASE}>{t('mode_direct', 'Direct Purchase / Consent')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_mode_hint_rfctlarr",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 316,
+      "rawKey": "wizard_mode_hint_rfctlarr",
+      "context": "? t('wizard_mode_hint_rfctlarr', '100% Solatium on (Land + Assets), 12% statutory escalation on Land"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_mode_hint_cba",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 318,
+      "rawKey": "wizard_mode_hint_cba",
+      "context": "? t('wizard_mode_hint_cba', '30% Solatium on (Land + Assets), 12% escalation from S.9 notification. "
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_mode_hint_direct",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 319,
+      "rawKey": "wizard_mode_hint_direct",
+      "context": ": t('wizard_mode_hint_direct', 'Consensual transfer, 0% statutory solatium/escalation.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_field_mf",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 324,
+      "rawKey": "wizard_field_mf",
+      "context": "<Label className=\"text-xs font-semibold\">{t('wizard_field_mf', 'Multiplication Factor (MF)')}</Label"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_err_mf",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 340,
+      "rawKey": "wizard_err_mf",
+      "context": "{t('wizard_err_mf', { min: MULTIPLICATION_FACTOR_MIN, max: MULTIPLICATION_FACTOR_MAX }, 'Multiplicat"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_mf_hint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 344,
+      "rawKey": "wizard_mf_hint",
+      "context": "{t('wizard_mf_hint', 'Per RFCTLARR First Sched: 1.0 (Urban) to 2.0 (Rural distance factor).')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_s14_label",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 360,
+      "rawKey": "wizard_s14_label",
+      "context": "{t('wizard_s14_label', 'Section 14(1) Agreed Price Consent')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_s14_hint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 363,
+      "rawKey": "wizard_s14_hint",
+      "context": "{t('wizard_s14_hint', 'Check if compensation was determined by formal agreement without statutory mu"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_share_reg_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 377,
+      "rawKey": "wizard_share_reg_title",
+      "context": "{t('wizard_share_reg_title', 'Eligible Share Register (M28)')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_share_reg_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 380,
+      "rawKey": "wizard_share_reg_desc",
+      "context": "{t('wizard_share_reg_desc', 'Authenticated landowners ready for compensation payout.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_selected",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 384,
+      "rawKey": "wizard_selected",
+      "context": "{t('wizard_selected', { count: selectedShareIds.length }, '{count} Selected')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_shares_loading",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 390,
+      "rawKey": "wizard_shares_loading",
+      "context": "{t('wizard_shares_loading', 'Querying Land Share Register...')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_already_in_batch",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 422,
+      "rawKey": "wizard_already_in_batch",
+      "context": "{t('wizard_already_in_batch', 'Already in Batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_eligible",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 426,
+      "rawKey": "wizard_eligible",
+      "context": "{t('wizard_eligible', 'Eligible')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_no_shares",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 436,
+      "rawKey": "wizard_no_shares",
+      "context": "<p>{t('wizard_no_shares', 'No pre-registered shares found for this proposal reference.')}</p>"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_no_shares_hint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 438,
+      "rawKey": "wizard_no_shares_hint",
+      "context": "{t('wizard_no_shares_hint', 'You can proceed to initialize the batch and add payees individually in "
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_summary_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 449,
+      "rawKey": "wizard_summary_title",
+      "context": "title={t('wizard_summary_title', 'Statutory Batch Configuration Summary')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_summary_subtitle",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 450,
+      "rawKey": "wizard_summary_subtitle",
+      "context": "subtitle={t('wizard_summary_subtitle', 'Verify acquisition parameters before creating draft payroll'"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_project_code",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 456,
+      "rawKey": "wizard_project_code",
+      "context": "<span className=\"text-muted-foreground\">{t('wizard_project_code', 'Project Code:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_statutory_mode",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 460,
+      "rawKey": "wizard_statutory_mode",
+      "context": "<span className=\"text-muted-foreground\">{t('wizard_statutory_mode', 'Statutory Mode:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_rfctlarr_short",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 463,
+      "rawKey": "mode_rfctlarr_short",
+      "context": "? t('mode_rfctlarr_short', 'RFCTLARR 2013')"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_cba_short",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 465,
+      "rawKey": "mode_cba_short",
+      "context": "? t('mode_cba_short', 'CBA Act 1957')"
+    },
+    {
+      "moduleKey": "payroll_builder::mode_direct_short",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 466,
+      "rawKey": "mode_direct_short",
+      "context": ": t('mode_direct_short', 'Direct Purchase')}"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_multiplier",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 470,
+      "rawKey": "wizard_multiplier",
+      "context": "<span className=\"text-muted-foreground\">{t('wizard_multiplier', 'Multiplier:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::limits_checking",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 479,
+      "rawKey": "limits_checking",
+      "context": "{t('limits_checking', 'Checking live project limits (area, budget ceiling, employment quota)...')}"
+    },
+    {
+      "moduleKey": "payroll_builder::limits_unavailable",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 487,
+      "rawKey": "limits_unavailable",
+      "context": "<p className=\"text-xs font-semibold text-warning\">{t('limits_unavailable', 'Limit check unavailable'"
+    },
+    {
+      "moduleKey": "payroll_builder::limits_unavailable_desc_wizard",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 489,
+      "rawKey": "limits_unavailable_desc_wizard",
+      "context": "{t('limits_unavailable_desc_wizard', 'Live project limits could not be loaded. Verify the project re"
+    },
+    {
+      "moduleKey": "payroll_builder::back",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 500,
+      "rawKey": "back",
+      "context": "<ArrowLeft className=\"mr-1.5 h-3.5 w-3.5\" /> {t('back', 'Back')}"
+    },
+    {
+      "moduleKey": "payroll_builder::cancel",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 504,
+      "rawKey": "cancel",
+      "context": "{t('cancel', 'Cancel')}"
+    },
+    {
+      "moduleKey": "payroll_builder::continue",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 510,
+      "rawKey": "continue",
+      "context": "{t('continue', 'Continue')} <ArrowRight className=\"ml-1.5 h-3.5 w-3.5\" />"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_initializing",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 519,
+      "rawKey": "wizard_initializing",
+      "context": "{isSubmitting ? t('wizard_initializing', 'Initializing Batch...') : t('wizard_create', 'Create Compe"
+    },
+    {
+      "moduleKey": "payroll_builder::wizard_create",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/CreatePayrollWizard.tsx",
+      "line": 519,
+      "rawKey": "wizard_create",
+      "context": "{isSubmitting ? t('wizard_initializing', 'Initializing Batch...') : t('wizard_create', 'Create Compe"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_sign_error",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 100,
+      "rawKey": "antidup_sign_error",
+      "context": "if (!res.ok) throw new Error(data.error || t('antidup_sign_error', 'Failed to sign anti-duplication "
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_signed",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 104,
+      "rawKey": "antidup_signed",
+      "context": "toast.success(t('antidup_signed', { role }, 'Statutory signature recorded for {role}'))"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_sign_failed_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 109,
+      "rawKey": "antidup_sign_failed_title",
+      "context": "toast.error(t('antidup_sign_failed_title', 'Signature failed'), { description: e.message })"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 125,
+      "rawKey": "antidup_title",
+      "context": "{t('antidup_title', 'Anti-Duplication Certificate (Checklist CL-1.1(3))')}"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 128,
+      "rawKey": "antidup_desc",
+      "context": "{t('antidup_desc', 'Statutory 4-point sequential certification guaranteeing no duplicate compensatio"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_count",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 138,
+      "rawKey": "antidup_count",
+      "context": "{t('antidup_count', { count: signatures.length }, '{count} of 4 Signatures')}"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_doc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 147,
+      "rawKey": "antidup_doc",
+      "context": "<span>{t('antidup_doc', 'Certificate Document')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_signed_by",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 202,
+      "rawKey": "antidup_signed_by",
+      "context": "{t('antidup_signed_by', { name: signed.signed_by, date: new Date(signed.signed_at).toLocaleString('e"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_certified",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 212,
+      "rawKey": "antidup_certified",
+      "context": "{t('antidup_certified', 'Certified')}"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_signing",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 222,
+      "rawKey": "antidup_signing",
+      "context": "{signMutation.isPending ? t('antidup_signing', 'Signing...') : t('antidup_sign', 'Sign & Certify')}"
+    },
+    {
+      "moduleKey": "payroll_builder::antidup_sign",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollAntiDupTab.tsx",
+      "line": 222,
+      "rawKey": "antidup_sign",
+      "context": "{signMutation.isPending ? t('antidup_signing', 'Signing...') : t('antidup_sign', 'Sign & Certify')}"
+    },
+    {
+      "moduleKey": "payroll_builder::compliance_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollComplianceTab.tsx",
+      "line": 34,
+      "rawKey": "compliance_title",
+      "context": "title={t('compliance_title', 'Compensation Payroll Statutory Compliance')}"
+    },
+    {
+      "moduleKey": "payroll_builder::compliance_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollComplianceTab.tsx",
+      "line": 35,
+      "rawKey": "compliance_desc",
+      "context": "description={t('compliance_desc', 'Dynamic checklist rules engine validating Anti-Duplication CL-1.1"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_mode_rfctlarr",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 66,
+      "rawKey": "ov_mode_rfctlarr",
+      "context": "? t('ov_mode_rfctlarr', 'RFCTLARR 2013 (First Sched)')"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_mode_statutory",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 71,
+      "rawKey": "ov_mode_statutory",
+      "context": ": t('ov_mode_statutory', 'Statutory Acquisition')"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_total_award",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 126,
+      "rawKey": "ov_total_award",
+      "context": "{t('ov_total_award', 'Total Award')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_total_award_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 134,
+      "rawKey": "ov_total_award_desc",
+      "context": "<p className=\"mt-1 text-xs text-muted-foreground\">{t('ov_total_award_desc', 'Sum of all approved pay"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_landowners",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 141,
+      "rawKey": "ov_landowners",
+      "context": "{t('ov_landowners', 'Landowners / Payees')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_landowners_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 149,
+      "rawKey": "ov_landowners_desc",
+      "context": "<p className=\"mt-1 text-xs text-muted-foreground\">{t('ov_landowners_desc', 'Registered eligible shar"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_acq_mode",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 156,
+      "rawKey": "ov_acq_mode",
+      "context": "{t('ov_acq_mode', 'Acquisition Mode')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_mf_value",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 163,
+      "rawKey": "ov_mf_value",
+      "context": "{t('ov_mf_value', { factor: formatNumber(payroll.multiplication_factor, 2) }, 'MF: ×{factor}')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_award_status",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 171,
+      "rawKey": "ov_award_status",
+      "context": "{t('ov_award_status', 'Award Status')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_published",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 182,
+      "rawKey": "ov_published",
+      "context": "<CheckCircle2 className=\"h-3 w-3\" /> {t('ov_published', 'Published & Active')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_unallocated",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 187,
+      "rawKey": "ov_unallocated",
+      "context": "<span className=\"text-sm font-semibold text-muted-foreground\">{t('ov_unallocated', 'Unallocated')}</"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_unallocated_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 188,
+      "rawKey": "ov_unallocated_desc",
+      "context": "<p className=\"mt-1 text-xs text-muted-foreground\">{t('ov_unallocated_desc', 'Issued at CMD Sanction'"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_engine_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 197,
+      "rawKey": "ov_engine_title",
+      "context": "title={t('ov_engine_title', 'Statutory Rate Engine & Mode Parameters')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_engine_subtitle",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 198,
+      "rawKey": "ov_engine_subtitle",
+      "context": "subtitle={t('ov_engine_subtitle', 'Mandatory rule-based parameters applied across all payee lines')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_100",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 203,
+      "rawKey": "ov_solatium_100",
+      "context": "{isRfctlarr ? t('ov_solatium_100', '100% Solatium') : isCba ? t('ov_solatium_30', '30% Solatium') : "
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_30",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 203,
+      "rawKey": "ov_solatium_30",
+      "context": "{isRfctlarr ? t('ov_solatium_100', '100% Solatium') : isCba ? t('ov_solatium_30', '30% Solatium') : "
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_0",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 203,
+      "rawKey": "ov_solatium_0",
+      "context": "{isRfctlarr ? t('ov_solatium_100', '100% Solatium') : isCba ? t('ov_solatium_30', '30% Solatium') : "
+    },
+    {
+      "moduleKey": "payroll_builder::field_factor",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 209,
+      "rawKey": "field_factor",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{t('field_factor', 'Multiplication Facto"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_mf_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 211,
+      "rawKey": "ov_mf_desc",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('ov_mf_desc', 'Applies to Base Circle Rate')}</p>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_rate",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 215,
+      "rawKey": "ov_solatium_rate",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{t('ov_solatium_rate', 'Solatium Rate')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_sec100",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 217,
+      "rawKey": "ov_solatium_sec100",
+      "context": "{isRfctlarr ? t('ov_solatium_sec100', '100% (Sec 30(1))') : isCba ? t('ov_solatium_sec30', '30% (Sec"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_sec30",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 217,
+      "rawKey": "ov_solatium_sec30",
+      "context": "{isRfctlarr ? t('ov_solatium_sec100', '100% (Sec 30(1))') : isCba ? t('ov_solatium_sec30', '30% (Sec"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_sec0",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 217,
+      "rawKey": "ov_solatium_sec0",
+      "context": "{isRfctlarr ? t('ov_solatium_sec100', '100% (Sec 30(1))') : isCba ? t('ov_solatium_sec30', '30% (Sec"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_on100",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 220,
+      "rawKey": "ov_solatium_on100",
+      "context": "{isRfctlarr ? t('ov_solatium_on100', '100% on (Land + Assets)') : isCba ? t('ov_solatium_on30', '30%"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_on30",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 220,
+      "rawKey": "ov_solatium_on30",
+      "context": "{isRfctlarr ? t('ov_solatium_on100', '100% on (Land + Assets)') : isCba ? t('ov_solatium_on30', '30%"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_solatium_on0",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 220,
+      "rawKey": "ov_solatium_on0",
+      "context": "{isRfctlarr ? t('ov_solatium_on100', '100% on (Land + Assets)') : isCba ? t('ov_solatium_on30', '30%"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_escalation",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 225,
+      "rawKey": "ov_escalation",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{t('ov_escalation', 'Statutory Escalatio"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_esc_0",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 227,
+      "rawKey": "ov_esc_0",
+      "context": "{isDirectPurchase ? t('ov_esc_0', '0%') : t('ov_esc_12', '12.00% p.a.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_esc_12",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 227,
+      "rawKey": "ov_esc_12",
+      "context": "{isDirectPurchase ? t('ov_esc_0', '0%') : t('ov_esc_12', '12.00% p.a.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_esc_desc_cba",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 230,
+      "rawKey": "ov_esc_desc_cba",
+      "context": "{isCba ? t('ov_esc_desc_cba', 'Calculated from S.9 date') : t('ov_esc_desc', 'Sec 30(3) simple inter"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_esc_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 230,
+      "rawKey": "ov_esc_desc",
+      "context": "{isCba ? t('ov_esc_desc_cba', 'Calculated from S.9 date') : t('ov_esc_desc', 'Sec 30(3) simple inter"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_s14",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 235,
+      "rawKey": "ov_s14",
+      "context": "<span className=\"text-xs text-muted-foreground font-medium\">{t('ov_s14', 'Section 14(1) Consent')}</"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_s14_agreed",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 237,
+      "rawKey": "ov_s14_agreed",
+      "context": "{payroll.is_s14_agreed ? t('ov_s14_agreed', 'Agreed Price') : t('ov_s14_standard', 'Standard Formula"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_s14_standard",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 237,
+      "rawKey": "ov_s14_standard",
+      "context": "{payroll.is_s14_agreed ? t('ov_s14_agreed', 'Agreed Price') : t('ov_s14_standard', 'Standard Formula"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_s14_agreed_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 240,
+      "rawKey": "ov_s14_agreed_desc",
+      "context": "{payroll.is_s14_agreed ? t('ov_s14_agreed_desc', 'Multiplier bypassed per CBA') : t('ov_s14_standard"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_s14_standard_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 240,
+      "rawKey": "ov_s14_standard_desc",
+      "context": "{payroll.is_s14_agreed ? t('ov_s14_agreed_desc', 'Multiplier bypassed per CBA') : t('ov_s14_standard"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_comp_totals",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 250,
+      "rawKey": "ov_comp_totals",
+      "context": "{t('ov_comp_totals', 'Batch Compensation Component Totals')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_net_land",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 254,
+      "rawKey": "ov_net_land",
+      "context": "<span className=\"text-muted-foreground\">{t('ov_net_land', 'Net Land Value:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_net_asset",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 258,
+      "rawKey": "ov_net_asset",
+      "context": "<span className=\"text-muted-foreground\">{t('ov_net_asset', 'Net Asset Value:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_total_solatium",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 262,
+      "rawKey": "ov_total_solatium",
+      "context": "<span className=\"text-muted-foreground\">{t('ov_total_solatium', 'Total Solatium:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_total_escalation",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 266,
+      "rawKey": "ov_total_escalation",
+      "context": "<span className=\"text-muted-foreground\">{t('ov_total_escalation', 'Total Escalation:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_simulator_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 277,
+      "rawKey": "ov_simulator_title",
+      "context": "title={t('ov_simulator_title', 'Statutory Math Simulator')}"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_simulator_subtitle",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 278,
+      "rawKey": "ov_simulator_subtitle",
+      "context": "subtitle={t('ov_simulator_subtitle', \"Test individual land & asset scenarios using this batch's conf"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_sim_land",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 285,
+      "rawKey": "ov_sim_land",
+      "context": "<Label className=\"text-xs font-medium\">{t('ov_sim_land', 'Simulated Base Land Value (₹)')}</Label>"
+    },
+    {
+      "moduleKey": "payroll_builder::ov_sim_asset",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 295,
+      "rawKey": "ov_sim_asset",
+      "context": "<Label className=\"text-xs font-medium\">{t('ov_sim_asset', 'Simulated Asset Value (₹)')}</Label>"
+    },
+    {
+      "moduleKey": "payroll_builder::f_years",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollOverviewTab.tsx",
+      "line": 305,
+      "rawKey": "f_years",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_years', 'Years Since Notification')}</Label>"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_shares_error",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 117,
+      "rawKey": "payees_shares_error",
+      "context": "if (!res.ok) throw new Error(t('payees_shares_error', 'Failed to load eligible shares'))"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_add_error",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 132,
+      "rawKey": "payees_add_error",
+      "context": "if (!res.ok) throw new Error(data.error || t('payees_add_error', 'Failed to add payee line'))"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_added",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 136,
+      "rawKey": "payees_added",
+      "context": "toast.success(t('payees_added', 'Payee line added successfully'), {"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_added_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 138,
+      "rawKey": "payees_added_desc",
+      "context": "description: t('payees_added_desc', { amount: formatINR(data.total_award) }, 'Award amount: {amount}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_add_error_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 148,
+      "rawKey": "payees_add_error_title",
+      "context": "toast.error(t('payees_add_error_title', 'Could not add payee line'), { description: e.message })"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_delete_error",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 159,
+      "rawKey": "payees_delete_error",
+      "context": "if (!res.ok) throw new Error(data.error || t('payees_delete_error', 'Failed to delete payee line'))"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_removed",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 163,
+      "rawKey": "payees_removed",
+      "context": "toast.success(t('payees_removed', 'Payee line removed from batch'))"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_delete_error_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 168,
+      "rawKey": "payees_delete_error_title",
+      "context": "toast.error(t('payees_delete_error_title', 'Could not delete payee line'), { description: e.message "
+    },
+    {
+      "moduleKey": "payroll_builder::col_payee",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 175,
+      "rawKey": "col_payee",
+      "context": "header: t('col_payee', 'Payee / Landowner'),"
+    },
+    {
+      "moduleKey": "payroll_builder::unnamed_payee",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 180,
+      "rawKey": "unnamed_payee",
+      "context": "{r.landowner_name || t('unnamed_payee', 'Unnamed Payee')}"
+    },
+    {
+      "moduleKey": "payroll_builder::pan_badge",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 183,
+      "rawKey": "pan_badge",
+      "context": "{t('pan_badge', { last4: r.payee_pan_last4 }, 'PAN: ••••{last4}')}"
+    },
+    {
+      "moduleKey": "payroll_builder::plot_kh_ref",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 188,
+      "rawKey": "plot_kh_ref",
+      "context": "{r.plot_reference || (r.plot_no ? t('plot_kh_ref', { plot: r.plot_no, khatian: r.khatian_no ?? '-' }"
+    },
+    {
+      "moduleKey": "payroll_builder::no_plot_ref",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 188,
+      "rawKey": "no_plot_ref",
+      "context": "{r.plot_reference || (r.plot_no ? t('plot_kh_ref', { plot: r.plot_no, khatian: r.khatian_no ?? '-' }"
+    },
+    {
+      "moduleKey": "payroll_builder::col_acres",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 195,
+      "rawKey": "col_acres",
+      "context": "header: t('col_acres', 'Acres'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_land_value",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 206,
+      "rawKey": "col_land_value",
+      "context": "header: t('col_land_value', 'Land Value'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_asset_value",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 213,
+      "rawKey": "col_asset_value",
+      "context": "header: t('col_asset_value', 'Asset Value'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_solatium",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 220,
+      "rawKey": "col_solatium",
+      "context": "header: t('col_solatium', 'Solatium'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_escalation",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 230,
+      "rawKey": "col_escalation",
+      "context": "header: t('col_escalation', 'Escalation'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_total_award",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 240,
+      "rawKey": "col_total_award",
+      "context": "header: t('col_total_award', 'Total Award'),"
+    },
+    {
+      "moduleKey": "payroll_builder::col_actions",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 259,
+      "rawKey": "col_actions",
+      "context": "header: t('col_actions', 'Actions'),"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_title_attr",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 268,
+      "rawKey": "inspect_title_attr",
+      "context": "title={t('inspect_title_attr', 'Inspect statutory formula & rate breakdown')}"
+    },
+    {
+      "moduleKey": "payroll_builder::remove_line_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 279,
+      "rawKey": "remove_line_title",
+      "context": "title={t('remove_line_title', 'Remove payee line')}"
+    },
+    {
+      "moduleKey": "payroll_builder::locked_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 284,
+      "rawKey": "locked_title",
+      "context": "<span title={t('locked_title', 'Locked after drafting stage')}>"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_schedule_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 299,
+      "rawKey": "payees_schedule_title",
+      "context": "title={t('payees_schedule_title', 'Compensation Payee Schedule')}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_schedule_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 301,
+      "rawKey": "payees_schedule_desc",
+      "context": "description={t('payees_schedule_desc', { count: lines.length, total: formatINR(payroll.total_award) "
+    },
+    {
+      "moduleKey": "payroll_builder::payees_add_claim",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 313,
+      "rawKey": "payees_add_claim",
+      "context": "{t('payees_add_claim', 'Add Payee Claim')}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_batch_locked",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 317,
+      "rawKey": "payees_batch_locked",
+      "context": "{t('payees_batch_locked', { state: payroll.state }, 'Batch Locked ({state})')}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_empty",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 327,
+      "rawKey": "payees_empty",
+      "context": "emptyMessage={t('payees_empty', 'No payees added to this compensation payroll yet.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_grand_total",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 334,
+      "rawKey": "payees_grand_total",
+      "context": "{t('payees_grand_total', 'Audited Batch Grand Total')}"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_grand_total_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 337,
+      "rawKey": "payees_grand_total_desc",
+      "context": "{t('payees_grand_total_desc', 'Guaranteed zero double-compensation verified via Share Register (M28)"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 353,
+      "rawKey": "inspect_title",
+      "context": "{t('inspect_title', 'Statutory Calculation Audit')}"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 356,
+      "rawKey": "inspect_desc",
+      "context": "{t('inspect_desc', 'Authoritative mathematical trace and rate snapshot locked for this payee line.')"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_payee_name",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 363,
+      "rawKey": "inspect_payee_name",
+      "context": "<span>{t('inspect_payee_name', 'Payee Name:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_plot_ref",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 367,
+      "rawKey": "inspect_plot_ref",
+      "context": "<span>{t('inspect_plot_ref', 'Plot Reference:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_total_award",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 371,
+      "rawKey": "inspect_total_award",
+      "context": "<span>{t('inspect_total_award', 'Total Award:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_formula",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 400,
+      "rawKey": "inspect_formula",
+      "context": "{t('inspect_formula', 'Statutory Formula Applied')}"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_formula_default",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 403,
+      "rawKey": "inspect_formula_default",
+      "context": "{inspectLine.formula_snapshot || t('inspect_formula_default', 'Standard statutory formula: (Land × M"
+    },
+    {
+      "moduleKey": "payroll_builder::inspect_snapshot",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 410,
+      "rawKey": "inspect_snapshot",
+      "context": "{t('inspect_snapshot', 'Statutory Rate Configuration')}"
+    },
+    {
+      "moduleKey": "payroll_builder::close",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 448,
+      "rawKey": "close",
+      "context": "{t('close', 'Close')}"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 460,
+      "rawKey": "delete_title",
+      "context": "{t('delete_title', 'Remove payee line from batch?')}"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_desc_1",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 463,
+      "rawKey": "delete_desc_1",
+      "context": "{t('delete_desc_1', 'This permanently removes')}{' '}<span className=\"font-semibold text-foreground\""
+    },
+    {
+      "moduleKey": "payroll_builder::delete_desc_2",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 464,
+      "rawKey": "delete_desc_2",
+      "context": "{lineToDelete?.plot_reference ? `(${lineToDelete.plot_reference})` : ''} {t('delete_desc_2', 'and it"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_desc_3",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 464,
+      "rawKey": "delete_desc_3",
+      "context": "{lineToDelete?.plot_reference ? `(${lineToDelete.plot_reference})` : ''} {t('delete_desc_2', 'and it"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_keep",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 468,
+      "rawKey": "delete_keep",
+      "context": "<AlertDialogCancel disabled={deleteLine.isPending}>{t('delete_keep', 'Keep Line')}</AlertDialogCance"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_removing",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 477,
+      "rawKey": "delete_removing",
+      "context": "{deleteLine.isPending ? t('delete_removing', 'Removing...') : t('delete_remove', 'Remove Line')}"
+    },
+    {
+      "moduleKey": "payroll_builder::delete_remove",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 477,
+      "rawKey": "delete_remove",
+      "context": "{deleteLine.isPending ? t('delete_removing', 'Removing...') : t('delete_remove', 'Remove Line')}"
+    },
+    {
+      "moduleKey": "payroll_builder::picker_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 491,
+      "rawKey": "picker_title",
+      "context": "{t('picker_title', 'Add Payee Claim to Batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::picker_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 494,
+      "rawKey": "picker_desc",
+      "context": "{t('picker_desc', 'Pick an eligible share from the authenticated Land Share Register (M28) or enter "
+    },
+    {
+      "moduleKey": "payroll_builder::picker_register_label",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 502,
+      "rawKey": "picker_register_label",
+      "context": "{t('picker_register_label', 'Select from Eligible Share Register:')}"
+    },
+    {
+      "moduleKey": "payroll_builder::picker_already_added",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 541,
+      "rawKey": "picker_already_added",
+      "context": "{t('picker_already_added', 'Already Added')}"
+    },
+    {
+      "moduleKey": "payroll_builder::f_landowner",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 553,
+      "rawKey": "f_landowner",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_landowner', 'Landowner Name')} <span className=\"text-de"
+    },
+    {
+      "moduleKey": "payroll_builder::f_landowner_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 557,
+      "rawKey": "f_landowner_ph",
+      "context": "placeholder={t('f_landowner_ph', 'e.g. Ramesh Kumar Sahoo')}"
+    },
+    {
+      "moduleKey": "payroll_builder::f_plot_ref",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 562,
+      "rawKey": "f_plot_ref",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_plot_ref', 'Plot Reference')} <span className=\"text-des"
+    },
+    {
+      "moduleKey": "payroll_builder::f_plot_kh_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 566,
+      "rawKey": "f_plot_kh_ph",
+      "context": "placeholder={t('f_plot_kh_ph', 'e.g. Plot 142/3, Kh 12')}"
+    },
+    {
+      "moduleKey": "payroll_builder::f_owner_ref",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 572,
+      "rawKey": "f_owner_ref",
+      "context": "{t('f_owner_ref', 'Owner Reference')} <span className=\"text-destructive\">*</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::f_owner_ref_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 580,
+      "rawKey": "f_owner_ref_ph",
+      "context": "placeholder={selectedShare?.owner_id ? String(selectedShare.owner_id) : t('f_owner_ref_ph', 'Registe"
+    },
+    {
+      "moduleKey": "payroll_builder::err_owner_ref",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 587,
+      "rawKey": "err_owner_ref",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_owner_ref', 'Owner reference is required"
+    },
+    {
+      "moduleKey": "payroll_builder::from_share_register",
+      "occurrences": 2,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 591,
+      "rawKey": "from_share_register",
+      "context": "? t('from_share_register', 'From Share Register')"
+    },
+    {
+      "moduleKey": "payroll_builder::owner_ref_hint_prefill",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 593,
+      "rawKey": "owner_ref_hint_prefill",
+      "context": "? t('owner_ref_hint_prefill', 'Pre-filled from the Share Register when a share is selected')"
+    },
+    {
+      "moduleKey": "payroll_builder::owner_ref_hint_standalone",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 594,
+      "rawKey": "owner_ref_hint_standalone",
+      "context": ": t('owner_ref_hint_standalone', \"Standalone batch: enter the landowner's register ID or internal ow"
+    },
+    {
+      "moduleKey": "payroll_builder::f_pan",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 599,
+      "rawKey": "f_pan",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_pan', 'PAN Last-4 (masked identity)')}</Label>"
+    },
+    {
+      "moduleKey": "payroll_builder::f_pan_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 608,
+      "rawKey": "f_pan_ph",
+      "context": "placeholder={t('f_pan_ph', 'e.g. 1234')}"
+    },
+    {
+      "moduleKey": "payroll_builder::err_pan",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 613,
+      "rawKey": "err_pan",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_pan', { count: PAN_LAST4_LENGTH }, 'PAN "
+    },
+    {
+      "moduleKey": "payroll_builder::pan_hint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 615,
+      "rawKey": "pan_hint",
+      "context": "<p className=\"text-xs text-muted-foreground\">{selectedShare?.pan_last4 ? t('from_share_register', 'F"
+    },
+    {
+      "moduleKey": "payroll_builder::f_base_land_value",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 619,
+      "rawKey": "f_base_land_value",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_base_land_value', 'Base Land Value (₹)')} <span classNa"
+    },
+    {
+      "moduleKey": "payroll_builder::f_base_land_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 627,
+      "rawKey": "f_base_land_ph",
+      "context": "placeholder={t('f_base_land_ph', 'Circle rate valuation')}"
+    },
+    {
+      "moduleKey": "payroll_builder::err_base_land",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 632,
+      "rawKey": "err_base_land",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_base_land', 'Base land value must be a n"
+    },
+    {
+      "moduleKey": "payroll_builder::f_immovable_asset",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 636,
+      "rawKey": "f_immovable_asset",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_immovable_asset', 'Immovable Asset Value (₹)')}</Label>"
+    },
+    {
+      "moduleKey": "payroll_builder::f_immovable_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 644,
+      "rawKey": "f_immovable_ph",
+      "context": "placeholder={t('f_immovable_ph', 'Structures, trees, crops')}"
+    },
+    {
+      "moduleKey": "payroll_builder::err_asset",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 649,
+      "rawKey": "err_asset",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_asset', 'Asset value must be a non-negat"
+    },
+    {
+      "moduleKey": "payroll_builder::f_share_acres",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 653,
+      "rawKey": "f_share_acres",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_share_acres', 'Share Acres (own share)')} <span classNa"
+    },
+    {
+      "moduleKey": "payroll_builder::f_share_acres_ph",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 663,
+      "rawKey": "f_share_acres_ph",
+      "context": "placeholder={t('f_share_acres_ph', 'e.g. 0.35')}"
+    },
+    {
+      "moduleKey": "payroll_builder::err_share_acres",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 668,
+      "rawKey": "err_share_acres",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_share_acres', 'Share acres must be a pos"
+    },
+    {
+      "moduleKey": "payroll_builder::f_years_s4_s9",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 672,
+      "rawKey": "f_years_s4_s9",
+      "context": "<Label className=\"text-xs font-medium\">{t('f_years_s4_s9', 'Years Since S.4 / S.9 Notification')}</L"
+    },
+    {
+      "moduleKey": "payroll_builder::err_years",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 687,
+      "rawKey": "err_years",
+      "context": "<p className=\"text-xs font-medium text-destructive\">{t('err_years', 'Years must be a whole number (0"
+    },
+    {
+      "moduleKey": "payroll_builder::years_hint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 689,
+      "rawKey": "years_hint",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('years_hint', 'Whole statutory years — escalation is"
+    },
+    {
+      "moduleKey": "payroll_builder::fix_fields",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 733,
+      "rawKey": "fix_fields",
+      "context": "toast.error(t('fix_fields', 'Please fix the highlighted fields'))"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_adding",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 739,
+      "rawKey": "payees_adding",
+      "context": "{addLine.isPending ? t('payees_adding', 'Verifying & Adding...') : t('payees_add_btn', 'Add to Payro"
+    },
+    {
+      "moduleKey": "payroll_builder::payees_add_btn",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollPayeeLinesTab.tsx",
+      "line": 739,
+      "rawKey": "payees_add_btn",
+      "context": "{addLine.isPending ? t('payees_adding', 'Verifying & Adding...') : t('payees_add_btn', 'Add to Payro"
+    },
+    {
+      "moduleKey": "payroll_builder::val_uploaded",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 75,
+      "rawKey": "val_uploaded",
+      "context": "{t('val_uploaded', { count: uploads.length, date: new Date(latest.entry_ts).toLocaleDateString('en-I"
+    },
+    {
+      "moduleKey": "payroll_builder::val_reconciled_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 128,
+      "rawKey": "val_reconciled_title",
+      "context": "? t('val_reconciled_title', '₹0.00-Tolerance Valuation Reconciled')"
+    },
+    {
+      "moduleKey": "payroll_builder::val_pending_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 129,
+      "rawKey": "val_pending_title",
+      "context": ": t('val_pending_title', 'Valuation Reconciliation Pending or Incomplete')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_reconciled_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 133,
+      "rawKey": "val_reconciled_desc",
+      "context": "? t('val_reconciled_desc', 'Sum of all individual payee awards strictly matches batch award header a"
+    },
+    {
+      "moduleKey": "payroll_builder::val_pending_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 134,
+      "rawKey": "val_pending_desc",
+      "context": ": t('val_pending_desc', 'Header and line items difference must be zero before GM / Director vetting."
+    },
+    {
+      "moduleKey": "payroll_builder::val_delta",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 140,
+      "rawKey": "val_delta",
+      "context": "<span className=\"text-xs text-muted-foreground block font-mono\">{t('val_delta', 'Reconciliation Delt"
+    },
+    {
+      "moduleKey": "payroll_builder::val_header_total",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 151,
+      "rawKey": "val_header_total",
+      "context": "<span className=\"text-muted-foreground\">{t('val_header_total', 'Batch Header Total:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::val_sum_lines",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 155,
+      "rawKey": "val_sum_lines",
+      "context": "<span className=\"text-muted-foreground\">{t('val_sum_lines', 'Sum of Payee Lines:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::val_line_count",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 159,
+      "rawKey": "val_line_count",
+      "context": "<span className=\"text-muted-foreground\">{t('val_line_count', 'Line Items Count:')}</span>"
+    },
+    {
+      "moduleKey": "payroll_builder::val_certs_title",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 168,
+      "rawKey": "val_certs_title",
+      "context": "title={t('val_certs_title', 'Departmental Valuation Certificates')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_certs_subtitle",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 169,
+      "rawKey": "val_certs_subtitle",
+      "context": "subtitle={t('val_certs_subtitle', 'Mandatory baseline certificates required to validate rates and as"
+    },
+    {
+      "moduleKey": "payroll_builder::val_upload_btn",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 176,
+      "rawKey": "val_upload_btn",
+      "context": "label={t('val_upload_btn', 'Upload / View Certificates')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_gazette",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 187,
+      "rawKey": "val_cert_gazette",
+      "context": "<span className=\"text-xs font-semibold\">{t('val_cert_gazette', 'Competent Authority Circle Rate Gaze"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_gazette_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 189,
+      "rawKey": "val_cert_gazette_desc",
+      "context": "{t('val_cert_gazette_desc', 'Official Circle / Stamp Valuation notification issued by the District C"
+    },
+    {
+      "moduleKey": "payroll_builder::val_not_uploaded_gazette",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 194,
+      "rawKey": "val_not_uploaded_gazette",
+      "context": "fallbackLabel={t('val_not_uploaded_gazette', 'Not uploaded — tag as circle-rate-gazette')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_structure",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 206,
+      "rawKey": "val_cert_structure",
+      "context": "<span className=\"text-xs font-semibold\">{t('val_cert_structure', 'PWD / State Structure Valuation Re"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_structure_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 208,
+      "rawKey": "val_cert_structure_desc",
+      "context": "{t('val_cert_structure_desc', 'Itemized assessment of houses, wells, tube-wells, borewells, and maso"
+    },
+    {
+      "moduleKey": "payroll_builder::val_not_uploaded_structure",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 213,
+      "rawKey": "val_not_uploaded_structure",
+      "context": "fallbackLabel={t('val_not_uploaded_structure', 'Not uploaded — tag as structure-valuation')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_crop",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 225,
+      "rawKey": "val_cert_crop",
+      "context": "<span className=\"text-xs font-semibold\">{t('val_cert_crop', 'Forest & Horticulture Crop Valuation')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_crop_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 227,
+      "rawKey": "val_cert_crop_desc",
+      "context": "{t('val_cert_crop_desc', 'Valuation certificate for timber, fruit-bearing trees, and standing crops."
+    },
+    {
+      "moduleKey": "payroll_builder::val_not_uploaded_crop",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 232,
+      "rawKey": "val_not_uploaded_crop",
+      "context": "fallbackLabel={t('val_not_uploaded_crop', 'Not uploaded — tag as crop-valuation')}"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_joint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 244,
+      "rawKey": "val_cert_joint",
+      "context": "<span className=\"text-xs font-semibold\">{t('val_cert_joint', 'Surveyor & Land Officer Joint Statemen"
+    },
+    {
+      "moduleKey": "payroll_builder::val_cert_joint_desc",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 246,
+      "rawKey": "val_cert_joint_desc",
+      "context": "{t('val_cert_joint_desc', 'Joint ground inspection statement confirming boundaries, possession, and "
+    },
+    {
+      "moduleKey": "payroll_builder::val_not_uploaded_joint",
+      "occurrences": 1,
+      "file": "src/modules/payrolls/components/tabs/PayrollValuationsTab.tsx",
+      "line": 251,
+      "rawKey": "val_not_uploaded_joint",
+      "context": "fallbackLabel={t('val_not_uploaded_joint', 'Not uploaded — tag as joint-inspection')}"
+    },
+    {
+      "moduleKey": "project_master::statutory_clearance",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/FormXXIIModal.tsx",
+      "line": 237,
+      "rawKey": "statutory_clearance",
+      "context": "<h4 className=\"text-sm font-semibold text-muted-foreground\">{t('statutory_clearance', 'Statutory Cle"
+    },
+    {
+      "moduleKey": "project_master::clearance_obtained",
+      "occurrences": 3,
+      "file": "src/modules/project-master/components/FormXXIIModal.tsx",
+      "line": 243,
+      "rawKey": "clearance_obtained",
+      "context": "<SelectItem value=\"Obtained\">{t('clearance_obtained')}</SelectItem>"
+    },
+    {
+      "moduleKey": "project_master::clearance_pending",
+      "occurrences": 3,
+      "file": "src/modules/project-master/components/FormXXIIModal.tsx",
+      "line": 244,
+      "rawKey": "clearance_pending",
+      "context": "<SelectItem value=\"Pending\">{t('clearance_pending')} / Applied</SelectItem>"
+    },
+    {
+      "moduleKey": "project_master::back",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/FormXXIIModal.tsx",
+      "line": 292,
+      "rawKey": "back",
+      "context": "{t('back')}"
+    },
+    {
+      "moduleKey": "project_master::upload_success",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectFilesSection.tsx",
+      "line": 51,
+      "rawKey": "upload_success",
+      "context": "toast.success(t('upload_success'))"
+    },
+    {
+      "moduleKey": "project_master::files.title",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectFilesSection.tsx",
+      "line": 55,
+      "rawKey": "project_master.files.title",
+      "context": "<SectionCard title={t('project_master.files.title', 'Project Files & Clearances')} icon={FileText} d"
+    },
+    {
+      "moduleKey": "project_master::files.desc",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectFilesSection.tsx",
+      "line": 55,
+      "rawKey": "project_master.files.desc",
+      "context": "<SectionCard title={t('project_master.files.title', 'Project Files & Clearances')} icon={FileText} d"
+    },
+    {
+      "moduleKey": "project_master::required_uploads",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectFilesSection.tsx",
+      "line": 61,
+      "rawKey": "required_uploads",
+      "context": "<AlertTriangle className=\"h-4 w-4\" /> {t('required_uploads')}"
+    },
+    {
+      "moduleKey": "project_master::uploaded_documents",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectFilesSection.tsx",
+      "line": 84,
+      "rawKey": "uploaded_documents",
+      "context": "<CheckCircle2 className=\"h-4 w-4 text-success\" /> {t('uploaded_documents')}"
+    },
+    {
+      "moduleKey": "project_master::delete_error",
+      "occurrences": 2,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 137,
+      "rawKey": "delete_error",
+      "context": "if (!r.ok) throw new Error(t('delete_error'));"
+    },
+    {
+      "moduleKey": "project_master::project_deleted",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 138,
+      "rawKey": "project_deleted",
+      "context": "toast.success(t('project_deleted', 'Project deleted successfully'));"
+    },
+    {
+      "moduleKey": "project_master::search_placeholder",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 326,
+      "rawKey": "search_placeholder",
+      "context": "searchPlaceholder={t('search_placeholder', 'Search by project name, code, or mine...')}"
+    },
+    {
+      "moduleKey": "project_master::no_projects_found",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 419,
+      "rawKey": "no_projects_found",
+      "context": "<p className=\"text-base font-semibold text-foreground\">{t('no_projects_found', 'No projects found')}"
+    },
+    {
+      "moduleKey": "project_master::delete_project",
+      "occurrences": 2,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 443,
+      "rawKey": "delete_project",
+      "context": "<DialogTitle>{t('delete_project', 'Delete Project Baseline')}</DialogTitle>"
+    },
+    {
+      "moduleKey": "project_master::cancel",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectList.tsx",
+      "line": 459,
+      "rawKey": "cancel",
+      "context": "<Button variant=\"outline\" onClick={() => setDeleteConfirmOpen(false)}>{t('cancel', 'Cancel')}</Butto"
+    },
+    {
+      "moduleKey": "project_master::locked_on",
+      "occurrences": 1,
+      "file": "src/modules/project-master/components/ProjectMasterView.tsx",
+      "line": 418,
+      "rawKey": "project_master.locked_on",
+      "context": "{t('project_master.colliery_code', 'Colliery code')} <span className=\"font-mono\">{project.ecl_proj_c"
+    },
+    {
+      "moduleKey": "workflow_inbox::col_project",
+      "occurrences": 3,
+      "file": "src/shared/components/coalrr/ChecklistActionDrawer.tsx",
+      "line": 203,
+      "rawKey": "col_project",
+      "context": "<span className=\"text-muted-foreground\">{t('col_project', 'Project')}:</span>"
+    },
+    {
+      "moduleKey": "workflow_inbox::cancel",
+      "occurrences": 3,
+      "file": "src/shared/components/coalrr/ChecklistActionDrawer.tsx",
+      "line": 302,
+      "rawKey": "cancel",
+      "context": "{t('cancel', 'Cancel')}"
+    },
+    {
+      "moduleKey": "documentUploader::error_type",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 131,
+      "rawKey": "error_type",
+      "context": "toast.error(t('error_type', 'File type not allowed.'))"
+    },
+    {
+      "moduleKey": "documentUploader::error_size",
+      "occurrences": 3,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 138,
+      "rawKey": "error_size",
+      "context": "toast.error(t('error_size', 'File size exceeds the 10MB limit.'))"
+    },
+    {
+      "moduleKey": "documentUploader::desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 298,
+      "rawKey": "desc",
+      "context": "{t('desc', 'Upload a new file or search from your previously uploaded documents.')}"
+    },
+    {
+      "moduleKey": "documentUploader::drop_here",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 321,
+      "rawKey": "drop_here",
+      "context": "{isDragActive ? t('drop_here', 'Drop the files here ...') : t('drag_drop', 'Drag & drop files here, "
+    },
+    {
+      "moduleKey": "documentUploader::drag_drop",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 321,
+      "rawKey": "drag_drop",
+      "context": "{isDragActive ? t('drop_here', 'Drop the files here ...') : t('drag_drop', 'Drag & drop files here, "
+    },
+    {
+      "moduleKey": "documentUploader::supported_formats",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 324,
+      "rawKey": "supported_formats",
+      "context": "{t('supported_formats', 'Supported formats: PDF, JPG, PNG, DOCX (Max 10MB)')}"
+    },
+    {
+      "moduleKey": "documentUploader::upload_queue",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 331,
+      "rawKey": "upload_queue",
+      "context": "<h4 className=\"text-sm font-medium\">{t('upload_queue', 'Upload Queue')}</h4>"
+    },
+    {
+      "moduleKey": "documentUploader::pending",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 340,
+      "rawKey": "pending",
+      "context": "{pf.status === 'pending' && <span className=\"text-xs text-muted-foreground shrink-0\">{t('pending', '"
+    },
+    {
+      "moduleKey": "documentUploader::infected",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/DocumentUploader.tsx",
+      "line": 466,
+      "rawKey": "infected",
+      "context": "<Badge variant=\"destructive\" className=\"text-xs\">{t('infected', 'Infected')}</Badge>"
+    },
+    {
+      "moduleKey": "workflow_inbox::col_role",
+      "occurrences": 2,
+      "file": "src/shared/components/coalrr/ReviewDecisionDialog.tsx",
+      "line": 140,
+      "rawKey": "col_role",
+      "context": "<span className=\"text-muted-foreground\">{t('col_role', 'Assigned Role')}:</span>"
+    },
+    {
+      "moduleKey": "Dashboard::view.overview_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 80,
+      "rawKey": "view.overview_title",
+      "context": "<h2 className=\"text-xl font-bold tracking-tight\">{t('view.overview_title')}</h2>"
+    },
+    {
+      "moduleKey": "Dashboard::view.overview_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 93,
+      "rawKey": "view.overview_desc",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('view.overview_desc')}</p>"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_projects",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 99,
+      "rawKey": "view.kpi_projects",
+      "context": "<StatTile label={t('view.kpi_projects')} value={data?.stats.projectCount ?? 0} icon={Building2} acce"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_projects_sub",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 99,
+      "rawKey": "view.kpi_projects_sub",
+      "context": "<StatTile label={t('view.kpi_projects')} value={data?.stats.projectCount ?? 0} icon={Building2} acce"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_plots",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 100,
+      "rawKey": "view.kpi_plots",
+      "context": "<StatTile label={t('view.kpi_plots')} value={data?.stats.plotCount ?? 0} icon={MapPin} accent=\"emera"
+    },
+    {
+      "moduleKey": "Dashboard::view.unit_acres",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 100,
+      "rawKey": "view.unit_acres",
+      "context": "<StatTile label={t('view.kpi_plots')} value={data?.stats.plotCount ?? 0} icon={MapPin} accent=\"emera"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_form1",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 101,
+      "rawKey": "view.kpi_form1",
+      "context": "<StatTile label={t('view.kpi_form1')} value={data?.stats.claimCount ?? 0} icon={FileText} accent=\"vi"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_payrolls",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 102,
+      "rawKey": "view.kpi_payrolls",
+      "context": "<StatTile label={t('view.kpi_payrolls')} value={data?.stats.payrollCount ?? 0} icon={Calculator} acc"
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_ledger",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 103,
+      "rawKey": "view.kpi_ledger",
+      "context": "<StatTile label={t('view.kpi_ledger')} value={data?.stats.ledgerEntryCount ?? 0} icon={Lock} accent="
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_ledger_sub",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 103,
+      "rawKey": "view.kpi_ledger_sub",
+      "context": "<StatTile label={t('view.kpi_ledger')} value={data?.stats.ledgerEntryCount ?? 0} icon={Lock} accent="
+    },
+    {
+      "moduleKey": "Dashboard::view.kpi_employment",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 104,
+      "rawKey": "view.kpi_employment",
+      "context": "<StatTile label={t('view.kpi_employment')} value={data?.stats.employmentAppCount ?? 0} icon={Users} "
+    },
+    {
+      "moduleKey": "Dashboard::view.budget_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 110,
+      "rawKey": "view.budget_title",
+      "context": "<SectionCard title={t('view.budget_title')} icon={IndianRupee} description={t('view.budget_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.budget_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 110,
+      "rawKey": "view.budget_desc",
+      "context": "<SectionCard title={t('view.budget_title')} icon={IndianRupee} description={t('view.budget_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.of_total",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 116,
+      "rawKey": "view.of_total",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('view.of_total', { amount: formatINR(data.stats.tota"
+    },
+    {
+      "moduleKey": "Dashboard::view.remaining",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 123,
+      "rawKey": "view.remaining",
+      "context": "<p className=\"text-xs text-muted-foreground\">{t('view.remaining')}: <span className=\"font-medium tex"
+    },
+    {
+      "moduleKey": "Dashboard::view.alerts_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 129,
+      "rawKey": "view.alerts_title",
+      "context": "<SectionCard title={t('view.alerts_title')} icon={AlertTriangle} description={t('view.alerts_desc')}"
+    },
+    {
+      "moduleKey": "Dashboard::view.alerts_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 129,
+      "rawKey": "view.alerts_desc",
+      "context": "<SectionCard title={t('view.alerts_title')} icon={AlertTriangle} description={t('view.alerts_desc')}"
+    },
+    {
+      "moduleKey": "Dashboard::view.alert_grievances",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 133,
+      "rawKey": "view.alert_grievances",
+      "context": "<AlertRow icon={AlertTriangle} color=\"rose\" label={t('view.alert_grievances')} value={data.stats.ope"
+    },
+    {
+      "moduleKey": "Dashboard::view.alert_sla",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 134,
+      "rawKey": "view.alert_sla",
+      "context": "<AlertRow icon={Clock} color=\"amber\" label={t('view.alert_sla')} value={data.notifications.filter((n"
+    },
+    {
+      "moduleKey": "Dashboard::view.alert_pending_reviews",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 135,
+      "rawKey": "view.alert_pending_reviews",
+      "context": "<AlertRow icon={CheckCircle2} color=\"violet\" label={t('view.alert_pending_reviews')} value={data.sta"
+    },
+    {
+      "moduleKey": "Dashboard::view.land_type_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 144,
+      "rawKey": "view.land_type_title",
+      "context": "<SectionCard title={t('view.land_type_title')} icon={Layers} description={t('view.land_type_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.land_type_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 144,
+      "rawKey": "view.land_type_desc",
+      "context": "<SectionCard title={t('view.land_type_title')} icon={Layers} description={t('view.land_type_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.plots",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 158,
+      "rawKey": "view.plots",
+      "context": "<span className=\"font-medium tabular-nums\">{count} {t('view.plots')}</span>"
+    },
+    {
+      "moduleKey": "Dashboard::view.active_payrolls",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 172,
+      "rawKey": "view.active_payrolls",
+      "context": "title={t('view.active_payrolls')}"
+    },
+    {
+      "moduleKey": "Dashboard::view.active_payrolls_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 174,
+      "rawKey": "view.active_payrolls_desc",
+      "context": "description={t('view.active_payrolls_desc')}"
+    },
+    {
+      "moduleKey": "Dashboard::view.open_builder",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 175,
+      "rawKey": "view.open_builder",
+      "context": "action={<button onClick={() => { setView('payroll-builder'); router.push(routes.payroll.list()); }} "
+    },
+    {
+      "moduleKey": "Dashboard::view.col_code",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 180,
+      "rawKey": "view.col_code",
+      "context": "{ key: 'payroll_code', header: t('view.col_code'), sortable: true, render: (r) => <span className=\"f"
+    },
+    {
+      "moduleKey": "Dashboard::view.col_project",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 181,
+      "rawKey": "view.col_project",
+      "context": "{ key: 'projectName', header: t('view.col_project'), sortable: true },"
+    },
+    {
+      "moduleKey": "Dashboard::view.col_state",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 182,
+      "rawKey": "view.col_state",
+      "context": "{ key: 'state', header: t('view.col_state'), render: (r) => <StateBadge state={r.state} /> },"
+    },
+    {
+      "moduleKey": "Dashboard::view.col_landowners",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 183,
+      "rawKey": "view.col_landowners",
+      "context": "{ key: 'landowner_count', header: t('view.col_landowners'), align: 'right', sortable: true, render: "
+    },
+    {
+      "moduleKey": "Dashboard::view.col_total_award",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 184,
+      "rawKey": "view.col_total_award",
+      "context": "{ key: 'total_award', header: t('view.col_total_award'), align: 'right', sortable: true, render: (r)"
+    },
+    {
+      "moduleKey": "Dashboard::view.col_created",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 185,
+      "rawKey": "view.col_created",
+      "context": "{ key: 'entry_ts', header: t('view.col_created'), render: (r) => <span className=\"text-xs text-muted"
+    },
+    {
+      "moduleKey": "Dashboard::view.grievances_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 197,
+      "rawKey": "view.grievances_title",
+      "context": "<SectionCard title={t('view.grievances_title')} icon={AlertTriangle} description={t('view.grievances"
+    },
+    {
+      "moduleKey": "Dashboard::view.grievances_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 197,
+      "rawKey": "view.grievances_desc",
+      "context": "<SectionCard title={t('view.grievances_title')} icon={AlertTriangle} description={t('view.grievances"
+    },
+    {
+      "moduleKey": "Dashboard::view.grievances_none",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 199,
+      "rawKey": "view.grievances_none",
+      "context": "<p className=\"py-6 text-center text-sm text-muted-foreground\">{t('view.grievances_none')}</p>"
+    },
+    {
+      "moduleKey": "Dashboard::view.days_left",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 207,
+      "rawKey": "view.days_left",
+      "context": "<Clock className=\"mr-1 h-2.5 w-2.5\" /> {t('view.days_left', { days: g.daysRemaining })}"
+    },
+    {
+      "moduleKey": "Dashboard::view.recent_ledger",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 219,
+      "rawKey": "view.recent_ledger",
+      "context": "<SectionCard title={t('view.recent_ledger')} icon={Lock} description={t('view.recent_ledger_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.recent_ledger_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 219,
+      "rawKey": "view.recent_ledger_desc",
+      "context": "<SectionCard title={t('view.recent_ledger')} icon={Lock} description={t('view.recent_ledger_desc')}>"
+    },
+    {
+      "moduleKey": "Dashboard::view.loading_tasks",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/DashboardView.tsx",
+      "line": 372,
+      "rawKey": "view.loading_tasks",
+      "context": "{t('view.loading_tasks', 'Loading pending workflow tasks...')}"
+    },
+    {
+      "moduleKey": "employment::subtitle",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentView.tsx",
+      "line": 299,
+      "rawKey": "subtitle",
+      "context": "{t('subtitle', '12-Column Statutory Workspace: Dossier, Live 8-Gate Checklist, and Atomic Appointmen"
+    },
+    {
+      "moduleKey": "employment_wizard::draft_created",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 297,
+      "rawKey": "draft_created",
+      "context": "toast.success(t('draft_created'), {"
+    },
+    {
+      "moduleKey": "employment_wizard::reference_label",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 298,
+      "rawKey": "reference_label",
+      "context": "description: `${t('reference_label')}: ${app.application_code}`,"
+    },
+    {
+      "moduleKey": "employment_wizard::create_failed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 303,
+      "rawKey": "create_failed",
+      "context": "onError: (e: Error) => toast.error(t('create_failed'), { description: e.message }),"
+    },
+    {
+      "moduleKey": "employment_wizard::bio_saved",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 325,
+      "rawKey": "bio_saved",
+      "context": "toast.success(t('bio_saved'), { description: t('bio_saved_desc') })"
+    },
+    {
+      "moduleKey": "employment_wizard::bio_saved_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 325,
+      "rawKey": "bio_saved_desc",
+      "context": "toast.success(t('bio_saved'), { description: t('bio_saved_desc') })"
+    },
+    {
+      "moduleKey": "employment_wizard::save_failed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 328,
+      "rawKey": "save_failed",
+      "context": "onError: (e: Error) => toast.error(t('save_failed'), { description: e.message }),"
+    },
+    {
+      "moduleKey": "employment_wizard::submitted_toast",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 351,
+      "rawKey": "submitted_toast",
+      "context": "toast.success(t('submitted_toast', { code: app.application_code }), {"
+    },
+    {
+      "moduleKey": "employment_wizard::submitted_toast_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 352,
+      "rawKey": "submitted_toast_desc",
+      "context": "description: t('submitted_toast_desc'),"
+    },
+    {
+      "moduleKey": "employment_wizard::submission_failed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 359,
+      "rawKey": "submission_failed",
+      "context": "onError: (e: Error) => toast.error(t('submission_failed'), { description: e.message }),"
+    },
+    {
+      "moduleKey": "employment_wizard::step_auto_saved",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 368,
+      "rawKey": "step_auto_saved",
+      "context": "toast.info(t('step_auto_saved'), { description: t('draft_persisted', { step: next + 1 }) })"
+    },
+    {
+      "moduleKey": "employment_wizard::draft_persisted",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 368,
+      "rawKey": "draft_persisted",
+      "context": "toast.info(t('step_auto_saved'), { description: t('draft_persisted', { step: next + 1 }) })"
+    },
+    {
+      "moduleKey": "employment_wizard::threshold_not_met",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 373,
+      "rawKey": "threshold_not_met",
+      "context": "toast.warning(t('threshold_not_met'), {"
+    },
+    {
+      "moduleKey": "employment_wizard::threshold_not_met_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 374,
+      "rawKey": "threshold_not_met_desc",
+      "context": "description: t('threshold_not_met_desc'),"
+    },
+    {
+      "moduleKey": "employment_wizard::subtitle",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 531,
+      "rawKey": "subtitle",
+      "context": "{t('subtitle')}"
+    },
+    {
+      "moduleKey": "employment_wizard::step_of",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 574,
+      "rawKey": "step_of",
+      "context": "{t('step_of', { current: step + 1, total: WIZARD_STEPS.length })}:{' '}"
+    },
+    {
+      "moduleKey": "employment_wizard::back",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 645,
+      "rawKey": "back",
+      "context": "{t('back')}"
+    },
+    {
+      "moduleKey": "employment_wizard::submit_application",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 664,
+      "rawKey": "submit_application",
+      "context": "{t('submit_application')}"
+    },
+    {
+      "moduleKey": "employment_wizard::start_my_application",
+      "occurrences": 2,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 678,
+      "rawKey": "start_my_application",
+      "context": "{step === 1 && !createAppMutation.isSuccess ? t('start_my_application') : t('next')}"
+    },
+    {
+      "moduleKey": "employment_wizard::next",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 678,
+      "rawKey": "next",
+      "context": "{step === 1 && !createAppMutation.isSuccess ? t('start_my_application') : t('next')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.loading",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 707,
+      "rawKey": "pool.loading",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('pool.loading')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.load_failed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 717,
+      "rawKey": "pool.load_failed",
+      "context": "{t('pool.load_failed')}: {error.message}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.none_found",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 727,
+      "rawKey": "pool.none_found",
+      "context": "<p className=\"text-sm font-medium text-muted-foreground\">{t('pool.none_found')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.none_found_hint",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 729,
+      "rawKey": "pool.none_found_hint",
+      "context": "{t('pool.none_found_hint')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.select_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 738,
+      "rawKey": "pool.select_title",
+      "context": "title={t('pool.select_title')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.select_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 740,
+      "rawKey": "pool.select_desc",
+      "context": "description={t('pool.select_desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.nominee",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 760,
+      "rawKey": "pool.nominee",
+      "context": "{t('pool.nominee')}: <span className=\"font-medium text-foreground\">{pool.nominee_name}</span>"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.contributions",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 761,
+      "rawKey": "pool.contributions",
+      "context": "{' · '}{t('pool.contributions')}: {pool.contributionCount}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.pooled",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 766,
+      "rawKey": "pool.pooled",
+      "context": "{t('pool.pooled')}: <span className=\"font-mono font-semibold tabular-nums text-foreground\">{formatNu"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.acres",
+      "occurrences": 2,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 767,
+      "rawKey": "pool.acres",
+      "context": "/ {formatNumber(EMPLOYMENT_THRESHOLD, 4)} {t('pool.acres')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.apply",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 786,
+      "rawKey": "pool.apply",
+      "context": "{t('pool.apply')}"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.threshold_not_met",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 791,
+      "rawKey": "pool.threshold_not_met",
+      "context": "{t('pool.threshold_not_met')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.loading",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 831,
+      "rawKey": "elig.loading",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('elig.loading')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.pool_unavailable",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 841,
+      "rawKey": "elig.pool_unavailable",
+      "context": "{t('elig.pool_unavailable')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 850,
+      "rawKey": "elig.title",
+      "context": "title={t('elig.title')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 852,
+      "rawKey": "elig.desc",
+      "context": "description={t('elig.desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.field_project",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 857,
+      "rawKey": "elig.field_project",
+      "context": "<InfoTile label={t('elig.field_project')} value={pool.projectName} />"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.field_nominee",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 858,
+      "rawKey": "elig.field_nominee",
+      "context": "<InfoTile label={t('elig.field_nominee')} value={pool.nominee_name} />"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.field_state",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 859,
+      "rawKey": "elig.field_state",
+      "context": "<InfoTile label={t('elig.field_state')} value={pool.state} />"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.field_contributions",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 860,
+      "rawKey": "elig.field_contributions",
+      "context": "<InfoTile label={t('elig.field_contributions')} value={String(pool.contributionCount)} />"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.pooled_total",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 871,
+      "rawKey": "elig.pooled_total",
+      "context": "{t('elig.pooled_total')}: <span className=\"font-mono font-semibold\">{formatNumber(pooled_acreage, 4)"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.threshold",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 876,
+      "rawKey": "elig.threshold",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('elig.threshold')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::pool.unit_ac",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 877,
+      "rawKey": "pool.unit_ac",
+      "context": "<p className=\"text-lg font-semibold tabular-nums\">{formatNumber(EMPLOYMENT_THRESHOLD, 2)} {t('pool.u"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.crossed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 892,
+      "rawKey": "elig.crossed",
+      "context": "✓ {t('elig.crossed')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.short",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 897,
+      "rawKey": "elig.short",
+      "context": "⚠ {t('elig.short', { value: formatNumber(EMPLOYMENT_THRESHOLD - pooled_acreage, 4) })}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.defense_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 908,
+      "rawKey": "elig.defense_title",
+      "context": "<strong>{t('elig.defense_title')}:</strong> {t('elig.defense_desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.defense_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 908,
+      "rawKey": "elig.defense_desc",
+      "context": "<strong>{t('elig.defense_title')}:</strong> {t('elig.defense_desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::elig.back_to_pools",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 914,
+      "rawKey": "elig.back_to_pools",
+      "context": "{t('elig.back_to_pools')}"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 953,
+      "rawKey": "formvi.title",
+      "context": "title={t('formvi.title', 'Form-V Nominee Biodata & Form-VI Undertaking')}"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 955,
+      "rawKey": "formvi.desc",
+      "context": "description={t('formvi.desc', 'PUB-M10-02: Statutory employment bio-data and family declarations')}"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.mandatory_notice",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 962,
+      "rawKey": "formvi.mandatory_notice",
+      "context": "{t('formvi.mandatory_notice', 'All Form-V bio-data and Form-VI declarations are legally binding unde"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.full_name",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 973,
+      "rawKey": "formvi.full_name",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.full_name', 'Full Name of Nominee')} *</FormLa"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.name_placeholder",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 976,
+      "rawKey": "formvi.name_placeholder",
+      "context": "placeholder={t('formvi.name_placeholder', 'Enter nominee full name')}"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.dob",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 991,
+      "rawKey": "formvi.dob",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.dob', 'Date of Birth (DOB)')} *</FormLabel>"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.gender",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1011,
+      "rawKey": "formvi.gender",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.gender', 'Gender')} *</FormLabel>"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.select_gender",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1015,
+      "rawKey": "formvi.select_gender",
+      "context": "<SelectValue placeholder={t('formvi.select_gender', 'Select gender')} />"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.education",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1062,
+      "rawKey": "formvi.education",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.education', 'Highest Qualification')} *</FormL"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.select_education",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1066,
+      "rawKey": "formvi.select_education",
+      "context": "<SelectValue placeholder={t('formvi.select_education', 'Select qualification')} />"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.mobile",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1111,
+      "rawKey": "formvi.mobile",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.mobile', 'Mobile Number (10 digits)')} *</Form"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.address",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1132,
+      "rawKey": "formvi.address",
+      "context": "<FormLabel className=\"text-xs font-medium\">{t('formvi.address', 'Permanent Residential Address')} *<"
+    },
+    {
+      "moduleKey": "employment_wizard::formvi.address_placeholder",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1135,
+      "rawKey": "formvi.address_placeholder",
+      "context": "placeholder={t('formvi.address_placeholder', 'Village, Post, PS, District, PIN')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.xxiii_label",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1290,
+      "rawKey": "docs.xxiii_label",
+      "context": "? [...DOCUMENT_CHECKLIST, { key: 'FORM_XXIII_COUNSELING', label: t('docs.xxiii_label'), required: tr"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1296,
+      "rawKey": "docs.title",
+      "context": "title={t('docs.title')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1298,
+      "rawKey": "docs.desc",
+      "context": "description={t('docs.desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.validation_notice",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1304,
+      "rawKey": "docs.validation_notice",
+      "context": "{t('docs.validation_notice')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.uploaded",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1322,
+      "rawKey": "docs.uploaded",
+      "context": "{t('docs.uploaded')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.pending",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1326,
+      "rawKey": "docs.pending",
+      "context": "{t('docs.pending')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.conditional_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1346,
+      "rawKey": "docs.conditional_title",
+      "context": "<strong>{t('docs.conditional_title')}:</strong> {t('docs.conditional_desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.conditional_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1346,
+      "rawKey": "docs.conditional_desc",
+      "context": "<strong>{t('docs.conditional_title')}:</strong> {t('docs.conditional_desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.accepted_formats",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1353,
+      "rawKey": "docs.accepted_formats",
+      "context": "<strong>{t('docs.accepted_formats')}:</strong> {t('docs.format_detail')}"
+    },
+    {
+      "moduleKey": "employment_wizard::docs.format_detail",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1353,
+      "rawKey": "docs.format_detail",
+      "context": "<strong>{t('docs.accepted_formats')}:</strong> {t('docs.format_detail')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.loading",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1380,
+      "rawKey": "status.loading",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('status.loading')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::status.none_found",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1389,
+      "rawKey": "status.none_found",
+      "context": "<p className=\"text-sm font-medium text-muted-foreground\">{t('status.none_found')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::status.none_found_hint",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1391,
+      "rawKey": "status.none_found_hint",
+      "context": "{t('status.none_found_hint')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1408,
+      "rawKey": "status.title",
+      "context": "title={t('status.title')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1410,
+      "rawKey": "status.desc",
+      "context": "description={t('status.desc')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.submitted",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1423,
+      "rawKey": "status.submitted",
+      "context": "<> · {t('status.submitted')} {timeAgo(application.submitted_at)}</>"
+    },
+    {
+      "moduleKey": "employment_wizard::status.submitted_on",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1429,
+      "rawKey": "status.submitted_on",
+      "context": "<p className=\"text-xs uppercase tracking-wide text-muted-foreground\">{t('status.submitted_on')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::status.countdown_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1447,
+      "rawKey": "status.countdown_title",
+      "context": "{t('status.countdown_title')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.unit_days",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1452,
+      "rawKey": "status.unit_days",
+      "context": "{ value: countdown.d, label: t('status.unit_days') },"
+    },
+    {
+      "moduleKey": "employment_wizard::status.unit_hours",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1453,
+      "rawKey": "status.unit_hours",
+      "context": "{ value: countdown.h, label: t('status.unit_hours') },"
+    },
+    {
+      "moduleKey": "employment_wizard::status.unit_minutes",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1454,
+      "rawKey": "status.unit_minutes",
+      "context": "{ value: countdown.m, label: t('status.unit_minutes') },"
+    },
+    {
+      "moduleKey": "employment_wizard::status.unit_seconds",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1455,
+      "rawKey": "status.unit_seconds",
+      "context": "{ value: countdown.s, label: t('status.unit_seconds') },"
+    },
+    {
+      "moduleKey": "employment_wizard::status.window_ends",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1466,
+      "rawKey": "status.window_ends",
+      "context": "{t('status.window_ends')}:{' '}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.active_flags",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1486,
+      "rawKey": "status.active_flags",
+      "context": "<p className=\"mb-1.5 text-xs font-medium\">{t('status.active_flags')}</p>"
+    },
+    {
+      "moduleKey": "employment_wizard::status.triggered",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1498,
+      "rawKey": "status.triggered",
+      "context": "{k}: {v ? t('status.triggered') : t('status.na')}"
+    },
+    {
+      "moduleKey": "employment_wizard::status.na",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/EmploymentWizardView.tsx",
+      "line": 1498,
+      "rawKey": "status.na",
+      "context": "{k}: {v ? t('status.triggered') : t('status.na')}"
+    },
+    {
+      "moduleKey": "payment_ledger::subtitle",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 108,
+      "rawKey": "subtitle",
+      "context": "<p className=\"text-sm text-muted-foreground\">{t('subtitle')}</p>"
+    },
+    {
+      "moduleKey": "payment_ledger::stats_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 114,
+      "rawKey": "stats_title",
+      "context": "<SectionCard title={t('stats_title')} icon={Lock}>"
+    },
+    {
+      "moduleKey": "payment_ledger::stat_total_entries",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 116,
+      "rawKey": "stat_total_entries",
+      "context": "<div className=\"flex justify-between\"><dt className=\"text-muted-foreground\">{t('stat_total_entries')"
+    },
+    {
+      "moduleKey": "payment_ledger::stat_immutable",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 117,
+      "rawKey": "stat_immutable",
+      "context": "<div className=\"flex justify-between\"><dt className=\"text-muted-foreground\">{t('stat_immutable')}</d"
+    },
+    {
+      "moduleKey": "payment_ledger::stat_disbursed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 118,
+      "rawKey": "stat_disbursed",
+      "context": "<div className=\"flex justify-between\"><dt className=\"text-muted-foreground\">{t('stat_disbursed')}</d"
+    },
+    {
+      "moduleKey": "payment_ledger::integrity_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 122,
+      "rawKey": "integrity_title",
+      "context": "<SectionCard title={t('integrity_title')} icon={Fingerprint}>"
+    },
+    {
+      "moduleKey": "payment_ledger::add_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 126,
+      "rawKey": "add_title",
+      "context": "<SectionCard title={t('add_title')} icon={Plus} description={t('add_desc')}>"
+    },
+    {
+      "moduleKey": "payment_ledger::add_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 126,
+      "rawKey": "add_desc",
+      "context": "<SectionCard title={t('add_title')} icon={Plus} description={t('add_desc')}>"
+    },
+    {
+      "moduleKey": "payment_ledger::entries_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 137,
+      "rawKey": "entries_title",
+      "context": "<SectionCard title={t('entries_title')} icon={Lock} description={t('entries_desc')}>"
+    },
+    {
+      "moduleKey": "payment_ledger::entries_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 137,
+      "rawKey": "entries_desc",
+      "context": "<SectionCard title={t('entries_title')} icon={Lock} description={t('entries_desc')}>"
+    },
+    {
+      "moduleKey": "payment_ledger::load_error",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 141,
+      "rawKey": "load_error",
+      "context": "<AlertDescription>{t('load_error')}</AlertDescription>"
+    },
+    {
+      "moduleKey": "payment_ledger::col_payee",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 148,
+      "rawKey": "col_payee",
+      "context": "{ key: 'payee_name', header: t('col_payee'), sortable: true, render: (r) => <span className=\"font-me"
+    },
+    {
+      "moduleKey": "payment_ledger::col_plot",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 149,
+      "rawKey": "col_plot",
+      "context": "{ key: 'plot_number', header: t('col_plot'), render: (r) => <span className=\"font-mono text-xs\">{r.p"
+    },
+    {
+      "moduleKey": "payment_ledger::col_land",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 150,
+      "rawKey": "col_land",
+      "context": "{ key: 'amount_land', header: t('col_land'), align: 'right', sortable: true, render: (r) => <span cl"
+    },
+    {
+      "moduleKey": "payment_ledger::col_rnr",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 151,
+      "rawKey": "col_rnr",
+      "context": "{ key: 'amount_rnr', header: t('col_rnr'), align: 'right', render: (r) => <span className=\"tabular-n"
+    },
+    {
+      "moduleKey": "payment_ledger::col_total",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 152,
+      "rawKey": "col_total",
+      "context": "{ key: 'total', header: t('col_total'), align: 'right', sortable: true, render: (r) => <span classNa"
+    },
+    {
+      "moduleKey": "payment_ledger::col_paid",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 153,
+      "rawKey": "col_paid",
+      "context": "{ key: 'paid_at', header: t('col_paid'), render: (r) => <span className=\"text-xs text-muted-foregrou"
+    },
+    {
+      "moduleKey": "payment_ledger::col_status",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 154,
+      "rawKey": "col_status",
+      "context": "{ key: 'isImmutable', header: t('col_status'), align: 'center', render: (r) => r.isImmutable ? ("
+    },
+    {
+      "moduleKey": "payment_ledger::sealed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 155,
+      "rawKey": "sealed",
+      "context": "<Badge className=\"gap-1 bg-success-soft text-success-soft-foreground hover:bg-success-soft\"><Lock cl"
+    },
+    {
+      "moduleKey": "payment_ledger::pending",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 157,
+      "rawKey": "pending",
+      "context": "<Badge variant=\"outline\" className=\"text-xs\">{t('pending')}</Badge>"
+    },
+    {
+      "moduleKey": "payment_ledger::pagination_showing",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 169,
+      "rawKey": "pagination_showing",
+      "context": "{t('pagination_showing', { from: page * pageSize + 1, to: Math.min((page + 1) * pageSize, total), to"
+    },
+    {
+      "moduleKey": "payment_ledger::detail_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 199,
+      "rawKey": "detail_title",
+      "context": "<SectionCard title={t('detail_title')} icon={Link2} description={selectedEntry ? selectedEntry.payee"
+    },
+    {
+      "moduleKey": "payment_ledger::select_row_hint",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 199,
+      "rawKey": "select_row_hint",
+      "context": "<SectionCard title={t('detail_title')} icon={Link2} description={selectedEntry ? selectedEntry.payee"
+    },
+    {
+      "moduleKey": "payment_ledger::canonical_input",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 205,
+      "rawKey": "canonical_input",
+      "context": "<p className=\"text-xs uppercase tracking-wide text-muted-foreground\">{t('canonical_input')}</p>"
+    },
+    {
+      "moduleKey": "payment_ledger::click_row_hint",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 219,
+      "rawKey": "click_row_hint",
+      "context": "{t('click_row_hint')}"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_verifying",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 242,
+      "rawKey": "chain_verifying",
+      "context": "<Loader2 className=\"h-4 w-4 animate-spin\" /> {t('chain_verifying')}"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_verify_error",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 252,
+      "rawKey": "chain_verify_error",
+      "context": "<span>{t('chain_verify_error')}</span>"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_verified",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 267,
+      "rawKey": "chain_verified",
+      "context": "<strong>{t('chain_verified')}</strong> {t('chain_verified_detail', { count: chain.verified_count })}"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_verified_detail",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 267,
+      "rawKey": "chain_verified_detail",
+      "context": "<strong>{t('chain_verified')}</strong> {t('chain_verified_detail', { count: chain.verified_count })}"
+    },
+    {
+      "moduleKey": "payment_ledger::db_trigger_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 271,
+      "rawKey": "db_trigger_desc",
+      "context": "{t('db_trigger_desc')}"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_broken",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 282,
+      "rawKey": "chain_broken",
+      "context": "<strong>{t('chain_broken')}</strong>{' '}"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_broken_detail",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 283,
+      "rawKey": "chain_broken_detail",
+      "context": "{t('chain_broken_detail', {"
+    },
+    {
+      "moduleKey": "payment_ledger::chain_broken_at",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 289,
+      "rawKey": "chain_broken_at",
+      "context": "{t('chain_broken_at')}: {chain.broken_at_entry_id.slice(0, 8)}…"
+    },
+    {
+      "moduleKey": "payment_ledger::genesis_pending",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 305,
+      "rawKey": "genesis_pending",
+      "context": "<p className=\"mt-1 text-xs text-muted-foreground/60\">{t('genesis_pending')}</p>"
+    },
+    {
+      "moduleKey": "payment_ledger::entry_sealed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 338,
+      "rawKey": "entry_sealed",
+      "context": "toast.success(t('entry_sealed'), { description: `Hash: ${data.row_hash?.slice(0, 16)}…` })"
+    },
+    {
+      "moduleKey": "payment_ledger::loading_projects",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 345,
+      "rawKey": "loading_projects",
+      "context": "if (!project) return <p className=\"text-xs text-muted-foreground\">{t('loading_projects')}</p>"
+    },
+    {
+      "moduleKey": "payment_ledger::form_plot",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 350,
+      "rawKey": "form_plot",
+      "context": "<Label className=\"text-xs\">{t('form_plot')}</Label>"
+    },
+    {
+      "moduleKey": "payment_ledger::select_option",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 352,
+      "rawKey": "select_option",
+      "context": "<option value=\"\">{t('select_option')}</option>"
+    },
+    {
+      "moduleKey": "payment_ledger::form_land",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 358,
+      "rawKey": "form_land",
+      "context": "<Label className=\"text-xs\">{t('form_land')}</Label>"
+    },
+    {
+      "moduleKey": "payment_ledger::form_rnr",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 362,
+      "rawKey": "form_rnr",
+      "context": "<Label className=\"text-xs\">{t('form_rnr')}</Label>"
+    },
+    {
+      "moduleKey": "payment_ledger::form_payee",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 367,
+      "rawKey": "form_payee",
+      "context": "<Label className=\"text-xs\">{t('form_payee')}</Label>"
+    },
+    {
+      "moduleKey": "payment_ledger::payee_placeholder",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 368,
+      "rawKey": "payee_placeholder",
+      "context": "<Input value={form.payee_name} onChange={(e) => setForm({ ...form, payee_name: e.target.value })} cl"
+    },
+    {
+      "moduleKey": "payment_ledger::seal_append",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 376,
+      "rawKey": "seal_append",
+      "context": "{t('seal_append')}"
+    },
+    {
+      "moduleKey": "payment_ledger::once_sealed_note",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PaymentLedgerView.tsx",
+      "line": 379,
+      "rawKey": "once_sealed_note",
+      "context": "<AlertCircle className=\"h-2.5 w-2.5\" /> {t('once_sealed_note')}"
+    },
+    {
+      "moduleKey": "payroll_builder::transitioned_to",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 258,
+      "rawKey": "transitioned_to",
+      "context": "toast.success(t('transitioned_to', { state: data.newStatusLabel || 'Next Stage' }), {"
+    },
+    {
+      "moduleKey": "payroll_builder::spawned_tasks",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 259,
+      "rawKey": "spawned_tasks",
+      "context": "description: data.spawnedTasks?.length ? t('spawned_tasks', { count: data.spawnedTasks.length }) : u"
+    },
+    {
+      "moduleKey": "payroll_builder::transition_blocked_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 265,
+      "rawKey": "transition_blocked_title",
+      "context": "toast.error(t('transition_blocked_title', 'Workflow Transition Blocked'), { description: e.message }"
+    },
+    {
+      "moduleKey": "payroll_builder::award_published",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 287,
+      "rawKey": "award_published",
+      "context": "toast.success(t('award_published', 'Award Published Successfully'), {"
+    },
+    {
+      "moduleKey": "payroll_builder::award_published_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 288,
+      "rawKey": "award_published_desc",
+      "context": "description: t('award_published_desc', { award_no: data.award_no }, 'Permanent Award No: {award_no}'"
+    },
+    {
+      "moduleKey": "payroll_builder::publication_failed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 294,
+      "rawKey": "publication_failed",
+      "context": "toast.error(t('publication_failed', 'Publication Failed'), { description: e.message })"
+    },
+    {
+      "moduleKey": "payroll_builder::view_title",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 304,
+      "rawKey": "view_title",
+      "context": "<h2 className=\"text-2xl font-bold tracking-tight\">{t('view_title', 'Land Compensation Payrolls')}</h"
+    },
+    {
+      "moduleKey": "payroll_builder::view_subtitle",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 306,
+      "rawKey": "view_subtitle",
+      "context": "{t('view_subtitle', 'Statutory batch compensation management under RFCTLARR 2013 & CBA Act 1957.')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_init_batch",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 311,
+      "rawKey": "view_init_batch",
+      "context": "{t('view_init_batch', 'Initialize Payroll Batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_loading",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 316,
+      "rawKey": "view_loading",
+      "context": "<SectionSkeleton title={t('view_loading', 'Loading compensation payroll batches...')} />"
+    },
+    {
+      "moduleKey": "payroll_builder::view_registered_payees",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 335,
+      "rawKey": "view_registered_payees",
+      "context": "{t('view_registered_payees', { count: p.landowner_count }, '{count} Registered Payees')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_back_to_batches",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 399,
+      "rawKey": "view_back_to_batches",
+      "context": "{t('view_back_to_batches', 'Back to Batches')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_award",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 406,
+      "rawKey": "view_award",
+      "context": "{t('view_award', { award_no: payroll.award_no }, 'Award: {award_no}')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_new_batch",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 418,
+      "rawKey": "view_new_batch",
+      "context": "{t('view_new_batch', 'New Batch')}"
+    },
+    {
+      "moduleKey": "payroll_builder::view_entity_type",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 427,
+      "rawKey": "view_entity_type",
+      "context": "entityTypeLabel={t('view_entity_type', 'Compensation Payroll')}"
+    },
+    {
+      "moduleKey": "payroll_builder::tab_overview",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 441,
+      "rawKey": "tab_overview",
+      "context": "{t('tab_overview', 'Overview')}"
+    },
+    {
+      "moduleKey": "payroll_builder::tab_payees",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 444,
+      "rawKey": "tab_payees",
+      "context": "{t('tab_payees', { count: payroll.landowner_count }, 'Payees ({count})')}"
+    },
+    {
+      "moduleKey": "payroll_builder::tab_compliance",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 447,
+      "rawKey": "tab_compliance",
+      "context": "{t('tab_compliance', 'Compliance')}"
+    },
+    {
+      "moduleKey": "payroll_builder::tab_valuations",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 450,
+      "rawKey": "tab_valuations",
+      "context": "{t('tab_valuations', 'Valuations')}"
+    },
+    {
+      "moduleKey": "payroll_builder::tab_antidup",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 453,
+      "rawKey": "tab_antidup",
+      "context": "{t('tab_antidup', 'Anti-Dup (CL-1.1)')}"
+    },
+    {
+      "moduleKey": "payroll_builder::actor_perspective",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 486,
+      "rawKey": "actor_perspective",
+      "context": "{t('actor_perspective', 'Active Actor Perspective')}"
+    },
+    {
+      "moduleKey": "payroll_builder::role_opt_unit_office",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 495,
+      "rawKey": "role_opt_unit_office",
+      "context": "<option value=\"unit_office\">{t('role_opt_unit_office', 'Unit Office / Surveyor')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::role_opt_area_office",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 496,
+      "rawKey": "role_opt_area_office",
+      "context": "<option value=\"area_office\">{t('role_opt_area_office', 'Area Land Officer / AGM')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::role_opt_gm_planning",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 497,
+      "rawKey": "role_opt_gm_planning",
+      "context": "<option value=\"gm_planning\">{t('role_opt_gm_planning', 'GM (Planning)')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::role_opt_gm_finance",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 498,
+      "rawKey": "role_opt_gm_finance",
+      "context": "<option value=\"gm_finance\">{t('role_opt_gm_finance', 'GM (Finance)')}</option>"
+    },
+    {
+      "moduleKey": "payroll_builder::cmd_sanction_granted",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 509,
+      "rawKey": "cmd_sanction_granted",
+      "context": "{t('cmd_sanction_granted', 'CMD Sanction Granted')}"
+    },
+    {
+      "moduleKey": "payroll_builder::cmd_sanction_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 512,
+      "rawKey": "cmd_sanction_desc",
+      "context": "{t('cmd_sanction_desc', 'Issue official Gazette award number and launch 60-day public objection / pa"
+    },
+    {
+      "moduleKey": "payroll_builder::publishing_award",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 521,
+      "rawKey": "publishing_award",
+      "context": "{publishAward.isPending ? t('publishing_award', 'Publishing Award...') : t('issue_award', 'Issue Awa"
+    },
+    {
+      "moduleKey": "payroll_builder::issue_award",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 521,
+      "rawKey": "issue_award",
+      "context": "{publishAward.isPending ? t('publishing_award', 'Publishing Award...') : t('issue_award', 'Issue Awa"
+    },
+    {
+      "moduleKey": "payroll_builder::limits_unavailable_desc",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/PayrollBuilderView.tsx",
+      "line": 567,
+      "rawKey": "limits_unavailable_desc",
+      "context": "{t('limits_unavailable_desc', 'Live project limits could not be loaded. Verify the project reference"
+    },
+    {
+      "moduleKey": "workflow_inbox::subtitle",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/WorkflowInboxView.tsx",
+      "line": 337,
+      "rawKey": "subtitle",
+      "context": "{t('subtitle', 'Statutory workflow tasks, digital signing, and stage gate reviews')}"
+    },
+    {
+      "moduleKey": "workflow_inbox::stat_pending",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/WorkflowInboxView.tsx",
+      "line": 388,
+      "rawKey": "stat_pending",
+      "context": "label={t('stat_pending', 'Pending Tasks')}"
+    },
+    {
+      "moduleKey": "workflow_inbox::stat_completed",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/WorkflowInboxView.tsx",
+      "line": 396,
+      "rawKey": "stat_completed",
+      "context": "label={t('stat_completed', 'Completed Tasks')}"
+    },
+    {
+      "moduleKey": "workflow_inbox::view_proposal",
+      "occurrences": 1,
+      "file": "src/shared/components/coalrr/views/WorkflowInboxView.tsx",
+      "line": 729,
+      "rawKey": "view_proposal",
+      "context": "title={t('view_proposal', 'View Record')}"
+    }
+  ],
+  "dbKeysMissingHindi": [
+    "common::nav.payment-ledger.desc",
+    "common::nav.admin-master.label",
+    "common::nav.admin-master.desc",
+    "common::shell.logout",
+    "common::shell.menu",
+    "common::shell.version",
+    "common::sidebar.workspace",
+    "common::common.cancel",
+    "common::common.locking",
+    "common::common.upload_success",
+    "common::common.upload_failed",
+    "common::common.save_changes",
+    "common::nav.project-master.desc",
+    "common::nav.acquisition.label",
+    "common::nav.acquisition.desc",
+    "common::nav.form-i-wizard.label",
+    "common::nav.form-i-wizard.desc",
+    "common::nav.payroll-builder.label",
+    "common::nav.payroll-builder.desc",
+    "common::nav.payment-ledger.label",
+    "common::nav.nomination.label",
+    "common::nav.paf-census.label",
+    "common::nav.rnr-asset.label",
+    "common::nav.rnr-asset.desc",
+    "common::nav.nomination.desc",
+    "common::nav.employment.label",
+    "common::nav.employment.desc",
+    "common::nav.admin-permissions.label",
+    "common::nav.employment-wizard.label",
+    "common::nav.employment-wizard.desc",
+    "common::nav.workflow-inbox.label",
+    "common::nav.workflow-inbox.desc",
+    "common::nav.admin-settings.label",
+    "common::nav.admin-settings.desc",
+    "common::nav.admin-audit.label",
+    "common::nav.admin-users.label",
+    "common::nav.admin-users.desc",
+    "common::nav.admin-roles.label",
+    "common::nav.admin-roles.desc",
+    "common::nav.admin-permissions.desc",
+    "project_master::lock_success",
+    "project_master::edit_baseline",
+    "project_master::edit_baseline_desc",
+    "project_master::new_project_desc",
+    "project_master::fields.name",
+    "project_master::fields.name_ph",
+    "project_master::fields.state",
+    "project_master::fields.state_ph",
+    "project_master::fields.area",
+    "project_master::fields.area_ph",
+    "project_master::fields.mine",
+    "project_master::fields.mine_ph",
+    "project_master::fields.mouzas",
+    "project_master::fields.mouzas_ph",
+    "project_master::fields.land_limit",
+    "common::common.uploaded",
+    "common::common.view_proposal",
+    "common::common.edit",
+    "common::common.cleared",
+    "common::common.issued_on",
+    "project_master::lock_baseline_title",
+    "project_master::irreversible_op",
+    "project_master::lock_error",
+    "project_master::lock_confirm_prompt",
+    "project_master::lock_type_confirm",
+    "project_master::type_name_to_confirm",
+    "project_master::name_matches",
+    "project_master::expected",
+    "project_master::lock_baseline_btn",
+    "project_master::area_compliance",
+    "project_master::save_error",
+    "project_master::update_success",
+    "project_master::create_success",
+    "project_master::colliery_code",
+    "project_master::plot_schedule.cols.area",
+    "project_master::plot_schedule.cols.exhausted",
+    "project_master::plot_schedule.cols.job_quota",
+    "project_master::budget_compliance.title",
+    "project_master::budget_compliance.within_baseline",
+    "project_master::budget_compliance.breach_warning",
+    "project_master::budget_compliance.desc",
+    "project_master::plot_schedule.cols.mouza",
+    "project_master::aprv_type.initial_pr",
+    "project_master::aprv_type.form_xxii_deviation",
+    "project_master::aprv_level.cmd",
+    "project_master::aprv_level.board_of_directors",
+    "project_master::fields.pr_doc",
+    "project_master::fields.pr_doc_upload",
+    "project_master::form_xxii_error",
+    "project_master::form_xxii_title",
+    "project_master::form_xxii_desc",
+    "project_master::simulate_form_xxii",
+    "project_master::no_projects_desc",
+    "project_master::new_project",
+    "project_master::draft_status",
+    "project_master::switch_project",
+    "project_master::baseline_not_locked_title",
+    "project_master::stats.land_limit",
+    "project_master::stats.budget_ceiling",
+    "project_master::stats.utilized_pct"
+  ],
+  "seedKeysMissingHindiSample": [
+    "common::nav.dashboard.label",
+    "common::nav.dashboard.desc",
+    "common::nav.project-master.label",
+    "common::nav.project-master.desc",
+    "common::nav.acquisition.label",
+    "common::nav.acquisition.desc",
+    "common::nav.form-i-wizard.label",
+    "common::nav.form-i-wizard.desc",
+    "common::nav.paf-census.label",
+    "common::nav.paf-census.desc",
+    "common::nav.rnr-asset.label",
+    "common::nav.rnr-asset.desc",
+    "common::nav.payment-ledger.label",
+    "common::nav.payment-ledger.desc",
+    "common::nav.nomination.label",
+    "common::nav.nomination.desc",
+    "common::nav.employment.label",
+    "common::nav.employment.desc",
+    "common::nav.employment-wizard.label",
+    "common::nav.employment-wizard.desc",
+    "common::nav.workflow-inbox.label",
+    "common::nav.workflow-inbox.desc",
+    "common::nav.admin-settings.label",
+    "common::nav.admin-settings.desc",
+    "common::nav.admin-audit.label",
+    "common::nav.admin-audit.desc",
+    "common::nav.admin-users.label",
+    "common::nav.admin-users.desc",
+    "common::nav.admin-roles.label",
+    "common::nav.admin-roles.desc",
+    "common::nav.admin-permissions.label",
+    "common::nav.admin-permissions.desc",
+    "common::nav.admin-master.label",
+    "common::nav.admin-master.desc",
+    "common::shell.loading",
+    "common::shell.logout",
+    "common::shell.menu",
+    "common::shell.version",
+    "common::sidebar.workspace",
+    "common::common.cancel",
+    "common::common.locking",
+    "common::common.upload_success",
+    "common::common.upload_failed",
+    "common::common.save_changes",
+    "common::common.loading_approvals",
+    "common::common.uploaded",
+    "common::common.view_proposal",
+    "common::common.edit",
+    "common::common.delete",
+    "common::common.cleared",
+    "common::common.issued_on",
+    "project_master::lock_error",
+    "project_master::lock_success",
+    "project_master::lock_baseline_title",
+    "project_master::lock_baseline_desc",
+    "project_master::irreversible_op",
+    "project_master::lock_confirm_prompt",
+    "project_master::lock_type_confirm",
+    "project_master::type_name_to_confirm",
+    "project_master::name_matches",
+    "project_master::expected",
+    "project_master::lock_baseline_btn",
+    "project_master::area_compliance",
+    "project_master::save_error",
+    "project_master::update_success",
+    "project_master::create_success",
+    "project_master::edit_baseline",
+    "project_master::edit_baseline_desc",
+    "project_master::new_project_desc",
+    "project_master::fields.name",
+    "project_master::fields.name_ph",
+    "project_master::fields.state",
+    "project_master::fields.state_ph",
+    "project_master::fields.area",
+    "project_master::fields.area_ph",
+    "project_master::fields.mine",
+    "project_master::fields.mine_ph",
+    "project_master::fields.mouzas",
+    "project_master::fields.mouzas_ph",
+    "project_master::fields.land_limit",
+    "project_master::fields.employment_quota",
+    "project_master::fields.budget_ceiling",
+    "project_master::fields.pr_doc",
+    "project_master::fields.pr_doc_upload",
+    "project_master::form.projectName",
+    "project_master::form.projectNamePlaceholder",
+    "project_master::form.state",
+    "project_master::form.statePlaceholder",
+    "project_master::form.area",
+    "project_master::form.areaPlaceholder",
+    "project_master::form.mine",
+    "project_master::form.minePlaceholder",
+    "project_master::form.landLimitAcres",
+    "project_master::form.landLimitPlaceholder",
+    "project_master::form.employmentQuota",
+    "project_master::form.employmentQuotaPlaceholder",
+    "project_master::form.landBudget",
+    "project_master::form.landBudgetPlaceholder",
+    "project_master::form.rrBudget",
+    "project_master::form.rrBudgetPlaceholder"
+  ],
+  "missingByModule": {}
+}

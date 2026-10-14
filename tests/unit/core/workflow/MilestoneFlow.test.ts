@@ -227,4 +227,59 @@ describe('ManualMilestoneService Flow Unit Tests', () => {
       expect(result.value![0].milestone_type).toBe('SECTION_4_NOTIFICATION')
     })
   })
+
+  describe('Milestone Definitions Retrieval (getDefinitionsForModule)', () => {
+    it('should expand base LAND_SCHEDULE into seeded acquisition sub-modules and normalize entity types', async () => {
+      const mockDefs = [
+        {
+          milestone_code: 'SECTION_4_NOTIFICATION',
+          name: 'Section 4 Gazette Notification',
+          description: 'S4 Gazette',
+          module_code: 'LAND_SCHEDULE_CBA',
+          entity_type: 'acq_land_schedule',
+          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: []
+        },
+        {
+          milestone_code: 'SECTION_7_NOTIFICATION',
+          name: 'Section 7 Gazette Notification',
+          description: 'S7 Gazette',
+          module_code: 'LAND_SCHEDULE_CBA',
+          entity_type: 'acq_land_schedule',
+          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [
+            {
+              is_required: true,
+              milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: {
+                milestone_code: 'SECTION_4_NOTIFICATION',
+                name: 'Section 4 Gazette Notification'
+              }
+            }
+          ]
+        }
+      ]
+
+      vi.mocked((db as any).milestone_definition.findMany).mockResolvedValue(mockDefs as any)
+
+      const result = await milestoneService.getDefinitionsForModule('LAND_SCHEDULE', 'acq_land_schedule')
+
+      expect(result.isSuccess).toBe(true)
+      expect(result.value!).toHaveLength(2)
+      expect(result.value![0].id).toBe('SECTION_4_NOTIFICATION')
+      expect(result.value![1].requires).toEqual(['SECTION_4_NOTIFICATION'])
+
+      const queryArgs = vi.mocked((db as any).milestone_definition.findMany).mock.calls[0][0]
+      expect(queryArgs.where.module_code.in).toContain('LAND_SCHEDULE_CBA')
+      expect(queryArgs.where.module_code.in).toContain('LAND_SCHEDULE_DP')
+      expect(queryArgs.where.module_code.in).toContain('LAND_SCHEDULE_RFCTLARR')
+      expect(queryArgs.where.entity_type).toEqual({ in: ['acq_land_schedule', 'acq_proposal'] })
+    })
+
+    it('should resolve LAND_SCHEDULE_1 to LAND_SCHEDULE_CBA via resolveWorkflowCode', async () => {
+      vi.mocked((db as any).milestone_definition.findMany).mockResolvedValue([])
+
+      await milestoneService.getDefinitionsForModule('LAND_SCHEDULE_1')
+
+      const queryArgs = vi.mocked((db as any).milestone_definition.findMany).mock.calls[0][0]
+      expect(queryArgs.where.module_code.in).toContain('LAND_SCHEDULE_CBA')
+    })
+  })
 })

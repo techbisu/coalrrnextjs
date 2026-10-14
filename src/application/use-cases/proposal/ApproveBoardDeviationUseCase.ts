@@ -1,7 +1,7 @@
 /**
  * Approve Board Deviation Use Case - Unlocks a LIMIT_BREACHED proposal.
  */
-import { MODULE_CODES, ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
+import { MODULE_CODES, ACQ_LAND_SCHEDULE, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { IUseCase, Result, Fail, Ok } from '@/core'
 import { IProposalRepository } from '@/domain/entities/proposal'
 import { IProjectRepository } from '@/domain/entities/project'
@@ -71,14 +71,14 @@ export class ApproveBoardDeviationUseCase implements IUseCase<ApproveBoardDeviat
             file_id: request.signedDocumentFileId,
             entity_type: ACQ_LAND_SCHEDULE,
             entity_id: proposal.id,
-            module: 'land-acquisition',
+            module: MODULE_CODES.LAND_SCHEDULE,
             attached_by: request.user_id,
           },
           {
             file_id: request.signedDocumentFileId,
-            entity_type: 'mst_project',
+            entity_type: CHECKABLE_ENTITY_TYPES.PROJECT,
             entity_id: project.id,
-            module: 'project-master',
+            module: MODULE_CODES.PROJECT,
             attached_by: request.user_id,
           }
         ])
@@ -136,7 +136,7 @@ export class ApproveBoardDeviationUseCase implements IUseCase<ApproveBoardDeviat
     // 8b. Publish to Notification Framework (triggers IN_APP notification)
     await EventBus.publish({
       event_name: 'PROJECT_LIMIT_REVISED',
-      module: 'project-master',
+      module: MODULE_CODES.PROJECT,
       user_id: request.user_id,
       entity_id: project.id,
       data: {

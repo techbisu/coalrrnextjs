@@ -704,11 +704,15 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
 function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
   const t = useAppTranslation('land_acquisition')
+  const modeId = (schedule as any).acq_mode_id ? Number((schedule as any).acq_mode_id) : undefined
+  const workflowCode = modeId ? resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId) : MODULE_CODES.LAND_SCHEDULE
+
   // DB-driven definitions (milestone_definition table) via the definitions API —
   // no hardcoded milestone lists in the client.
   const { definitions: milestoneDefinitions, isLoading: definitionsLoading } = useMilestoneDefinitions(
-    MODULE_CODES.LAND_SCHEDULE,
-    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+    workflowCode,
+    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+    modeId
   )
   const { data: milestones, isLoading } = useQuery<Milestone[]>({
     queryKey: ['proposals', schedule.id, 'milestones'],
@@ -779,11 +783,13 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
 
   const isDirectPurchase = schedule.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE
 
-  const modeMilestoneDefinitions = milestoneDefinitions.filter(d =>
-    d.id === 'OTHER_MILESTONE' || (isDirectPurchase
-      ? !d.id.startsWith('SECTION_')
-      : !['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE', 'VALUATION_APPROVAL', 'POSSESSION_HANDOVER', 'BOARD_SANCTION', 'MUTATION_COMPLETED'].includes(d.id))
-  )
+  const modeMilestoneDefinitions = React.useMemo(() => {
+    if (!milestoneDefinitions || milestoneDefinitions.length === 0) return []
+    const matching = milestoneDefinitions.filter(d => 
+      !d.module_code || d.module_code === workflowCode || d.id === 'OTHER_MILESTONE'
+    )
+    return matching.length > 0 ? matching : milestoneDefinitions
+  }, [milestoneDefinitions, workflowCode])
 
   return (
     <div className="space-y-4">

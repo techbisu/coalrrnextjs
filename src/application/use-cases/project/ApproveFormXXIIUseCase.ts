@@ -5,6 +5,7 @@ import { ProjectApprovalLocation } from '@/domain/entities/project/ProjectApprov
 import { IProjectRepository } from '@/domain/entities/project/ProjectRepository.interface'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Audit } from '@/core/audit/services/AuditService'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface ApproveFormXXIIRequest {
   projectId: string
@@ -54,9 +55,10 @@ export class ApproveFormXXIIUseCase implements IUseCase<ApproveFormXXIIRequest, 
     }
 
     try {
-      await this.projectRepository.approveFormXXII(project, approval, locations); await EventBus.publish({
+      await this.projectRepository.approveFormXXII(project, approval, locations);
+      await EventBus.publish({
         event_name: 'FORM_XXII_APPROVED',
-        module: 'project-master',
+        module: MODULE_CODES.PROJECT,
         user_id: request.userId,
         entity_id: project.id,
         data: {

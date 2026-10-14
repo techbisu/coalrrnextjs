@@ -5,11 +5,17 @@ import { manualMilestoneService } from '@/core/workflow/services/ManualMilestone
 import { registerMilestoneHook } from '@/core/workflow/interfaces/IWorkflowMilestoneHook';
 import { landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService';
 import { withRequestContext } from '@/app/api/_server';
+import { normalizeCheckableEntityType, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
 // Composition boundary: the land-acq module registers its milestone hook so
 // core's ManualMilestoneService can auto-complete matching workflow tasks
 // without importing domain services (dependency arrow points inward).
 // Map semantics make re-registration idempotent.
+registerMilestoneHook(CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, {
+  onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
+    landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
+});
+// Also register alias 'proposal' for backwards compatibility
 registerMilestoneHook('proposal', {
   onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
     landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
@@ -24,10 +30,14 @@ export async function GET(
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;
+    const canonicalType = normalizeCheckableEntityType(entityType);
 
     try {
       const milestones = await db.manual_milestone.findMany({
-        where: { entity_type: entityType, entity_id: entityId },
+        where: {
+          entity_type: { in: Array.from(new Set([canonicalType, entityType])) },
+          entity_id: entityId
+        },
         orderBy: { sent_at: 'desc' }
       });
 
@@ -69,9 +79,11 @@ export async function POST(
       const body = await request.json();
       const { milestone_type, authority, reference_no, outcome, remarks, document_id } = body;
 
+      const canonicalType = normalizeCheckableEntityType(entityType);
+
       // ── DB-driven dependency validation via ManualMilestoneService ────────
       const result = await manualMilestoneService.recordMilestone({
-        entity_type: entityType,
+        entity_type: canonicalType,
         entity_id: entityId,
         milestone_type: milestone_type || 'GENERAL_MILESTONE',
         authority,

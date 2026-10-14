@@ -71,7 +71,7 @@ export function CreateProposalDialog({
     proposal_no: '',
     description: '',
     mine_cd: '',
-    notification_date: '',
+    notification_date: format(new Date(), 'yyyy-MM-dd'),
     rate_tenancy_land_with_emp: 0,
     rate_tenancy_land_no_emp: 0,
     rate_govt_land: 0,
@@ -79,6 +79,15 @@ export function CreateProposalDialog({
     employment_proposed_count: 0,
     employment_system: 'PACKAGE_DEAL',
   })
+
+  React.useEffect(() => {
+    if (open) {
+      setForm((f) => ({
+        ...f,
+        notification_date: f.notification_date || format(new Date(), 'yyyy-MM-dd'),
+      }))
+    }
+  }, [open])
 
   React.useEffect(() => {
     if (!form.project_id) return
@@ -165,7 +174,7 @@ export function CreateProposalDialog({
       setStep(1)
       setForm({
         project_id: '', acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE, proposal_type: 'STANDARD_LAP', proposal_no: '', description: '',
-        mine_cd: '', notification_date: '',
+        mine_cd: '', notification_date: format(new Date(), 'yyyy-MM-dd'),
         rate_tenancy_land_with_emp: 0, rate_tenancy_land_no_emp: 0, rate_govt_land: 0, rate_forest_land: 0,
         employment_proposed_count: 0, employment_system: 'PACKAGE_DEAL',
       })
@@ -309,8 +318,8 @@ export function CreateProposalDialog({
                 <div className="space-y-1">
                   <Label className="text-xs font-medium text-muted-foreground">Notification / Proposal Date</Label>
                   <DatePicker
-                    value={form.notification_date ? new Date(form.notification_date) : undefined}
-                    onChange={(date) => setForm({ ...form, notification_date: date ? format(date, 'yyyy-MM-dd') : '' })}
+                    value={form.notification_date ? new Date(form.notification_date) : new Date()}
+                    onChange={(date) => setForm({ ...form, notification_date: date ? format(date, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd') })}
                   />
                   <div className="min-h-[1.25rem]"></div>
                 </div>

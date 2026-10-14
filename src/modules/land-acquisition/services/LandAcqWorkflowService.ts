@@ -14,7 +14,7 @@
 
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID, WORKFLOW_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID, WORKFLOW_CODES, isDraftingState } from '@/core/config/module-codes.config'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { resolveTargetFsmState } from '@/core/workflow/services/WorkflowTransitionAuthority'
 import { resolveWorkflowCode } from '@/core/config/module-codes.config'
@@ -134,14 +134,18 @@ export class LandAcqWorkflowService {
           ],
           is_active: true,
         },
-        select: { required_for_transition: true },
+        select: { workflow_state_code: true, group_code: true },
       });
-      const initialFsmState = initialGroup?.required_for_transition || initialPhase;
+      const initialFsmState = initialGroup?.group_code || initialPhase;
+      const initialOverallStatus = isDraftingState(initialGroup?.workflow_state_code || initialFsmState) ? 'Drafting' : 'InApproval';
 
       // Sync proposal current_stage_cd with the initial workflow FSM state code
       await db.acq_proposal.update({
         where: { proposal_id: proposalId },
-        data: { current_stage_cd: initialFsmState }
+        data: {
+          current_stage_cd: initialFsmState,
+          overall_status: initialOverallStatus,
+        }
       })
 
       return Ok({ instanceId: instance.id, phase: initialPhase, tasksSpawned: spawnResult.value!.spawned })

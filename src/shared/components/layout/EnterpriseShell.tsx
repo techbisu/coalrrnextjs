@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Image from 'next/image'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Map, FileText, Calculator, Lock, Users,
@@ -342,7 +343,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
         </Button>
         <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => router.push('/')}>
           <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden shrink-0">
-            <img src="/logo.svg" alt="COALRR Logo" className="h-full w-full object-contain" />
+            <Image src="/logo.svg" alt="COALRR Logo" width={32} height={32} priority unoptimized className="h-full w-full object-contain" />
           </div>
           <div className="hidden sm:block">
             <p className="text-sm font-bold leading-tight">COALRR</p>

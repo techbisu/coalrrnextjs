@@ -80,6 +80,10 @@ export interface UpdateProposalProps {
   areaOffice?: string
   adjacentCollieries?: string[]
   notificationDate?: Date
+  rateTenancyWithEmp?: number
+  rateTenancyNoEmp?: number
+  rateGovtLand?: number
+  rateForestLand?: number
 }
 
 export class ProposalNotEditableException extends DomainException {
@@ -366,6 +370,38 @@ export class Proposal extends AggregateRoot<string> {
 
     if (props.notificationDate !== undefined) {
       this._notificationDate = props.notificationDate
+    }
+
+    if (props.rateTenancyWithEmp !== undefined) {
+      if (props.rateTenancyWithEmp < 0) {
+        errors.push({ field: 'rateTenancyWithEmp', message: 'Rate must be non-negative' })
+      } else {
+        this._rateTenancyWithEmp = props.rateTenancyWithEmp
+      }
+    }
+
+    if (props.rateTenancyNoEmp !== undefined) {
+      if (props.rateTenancyNoEmp < 0) {
+        errors.push({ field: 'rateTenancyNoEmp', message: 'Rate must be non-negative' })
+      } else {
+        this._rateTenancyNoEmp = props.rateTenancyNoEmp
+      }
+    }
+
+    if (props.rateGovtLand !== undefined) {
+      if (props.rateGovtLand < 0) {
+        errors.push({ field: 'rateGovtLand', message: 'Rate must be non-negative' })
+      } else {
+        this._rateGovtLand = props.rateGovtLand
+      }
+    }
+
+    if (props.rateForestLand !== undefined) {
+      if (props.rateForestLand < 0) {
+        errors.push({ field: 'rateForestLand', message: 'Rate must be non-negative' })
+      } else {
+        this._rateForestLand = props.rateForestLand
+      }
     }
 
     if (errors.length > 0) {

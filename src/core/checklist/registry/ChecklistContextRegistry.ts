@@ -1,5 +1,6 @@
 import { IChecklistContextResolver } from '../interfaces/IChecklistContextResolver';
 import { GenericEntityContextResolver } from '../services/GenericEntityContextResolver';
+import { normalizeModuleCode } from '@/core/config/module-codes.config';
 
 /**
  * ChecklistContextRegistry
@@ -19,19 +20,23 @@ export class ChecklistContextRegistry {
   private resolvers = new Map<string, IChecklistContextResolver>();
 
   register(moduleCode: string, resolver: IChecklistContextResolver) {
+    const canonical = normalizeModuleCode(moduleCode);
+    this.resolvers.set(canonical, resolver);
     this.resolvers.set(moduleCode, resolver);
   }
 
   getResolver(moduleCode: string): IChecklistContextResolver {
-    const resolver = this.resolvers.get(moduleCode);
+    const canonical = normalizeModuleCode(moduleCode);
+    const resolver = this.resolvers.get(canonical) || this.resolvers.get(moduleCode);
     if (resolver) return resolver;
 
     // Fallback: generic resolver that reads context from process_definition config
-    console.info(`[ChecklistContextRegistry] No specific resolver for module "${moduleCode}". Falling back to GenericEntityContextResolver.`);
-    return new GenericEntityContextResolver(moduleCode);
+    console.info(`[ChecklistContextRegistry] No specific resolver for module "${canonical}". Falling back to GenericEntityContextResolver.`);
+    return new GenericEntityContextResolver(canonical);
   }
 
   hasResolver(moduleCode: string): boolean {
-    return this.resolvers.has(moduleCode);
+    const canonical = normalizeModuleCode(moduleCode);
+    return this.resolvers.has(canonical) || this.resolvers.has(moduleCode);
   }
 }

@@ -95,7 +95,16 @@ export function normalizeCheckableEntityType(rawType?: string | null): Checkable
   if (upper === 'FORM_I_CLAIM' || upper === 'FORM_I') {
     return CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM
   }
-  if (upper === 'PROJECT' || upper === 'PROJECT_MODULE') {
+  if (
+    upper === 'PROJECT' ||
+    upper === 'PROJECT_MODULE' ||
+    upper === 'PROJECT_MASTER' ||
+    upper === 'PROJECT-MASTER' ||
+    upper === 'MST_PROJECT' ||
+    lower === 'project-master' ||
+    lower === 'mst_project' ||
+    lower === 'mst-project'
+  ) {
     return CHECKABLE_ENTITY_TYPES.PROJECT
   }
   if (upper === 'PAF_FAMILY' || upper === 'PAF' || lower === 'paf_family') {
@@ -166,7 +175,14 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   }
 
   // Project aliases
-  if (upper === 'PROJECT' || upper === 'PROJECT_MODULE' || upper === 'PROJECT_MASTER') {
+  if (
+    upper === 'PROJECT' ||
+    upper === 'PROJECT_MODULE' ||
+    upper === 'PROJECT_MASTER' ||
+    upper === 'PROJECT-MASTER' ||
+    upper === 'MST_PROJECT' ||
+    upper === 'MST-PROJECT'
+  ) {
     return 'PROJECT'
   }
 
@@ -188,6 +204,16 @@ export function normalizeModuleCode(rawCode?: string | null): CanonicalModuleCod
   // Disbursement & Ledger aliases
   if (upper === 'DISBURSEMENT' || upper === 'PAYOUT' || upper === 'DISBURSEMENT_ORDER') {
     return 'DISBURSEMENT'
+  }
+
+  // Document Engine aliases
+  if (upper === 'DOCUMENT_ENGINE' || upper === 'DOCUMENT' || upper === 'DOC_ENGINE') {
+    return 'DOCUMENT_ENGINE'
+  }
+
+  // File Management aliases
+  if (upper === 'FILE_MANAGEMENT' || upper === 'FILES' || upper === 'FILE') {
+    return 'FILE_MANAGEMENT'
   }
 
   return 'LAND_SCHEDULE' // Default safe fallback
@@ -297,10 +323,15 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
   )
 }
 
+export { WORKFLOW_STATES, isKnownWorkflowState } from '@/core/workflow/config/workflow-states.config'
+
 /**
  * Canonical drafting/preparation phases across all acquisition modes and workflows.
  * In any of these phases, plot additions, modifications, and deletions are permitted
  * unless the schedule has been explicitly locked (plots_locked = true).
+ *
+ * NOTE: For dynamic, 100% DB-driven evaluation, use `workflowStateService.allowsEdit(workflowCode, state)`.
+ * This Set is retained as a safe backward-compatible synchronous fallback for UI components.
  */
 export const DRAFTING_PHASES = new Set<string>([
   'Drafting',
@@ -315,6 +346,8 @@ export const DRAFTING_PHASES = new Set<string>([
   'DOCKET_PREP',
   'DocketPrep',
   'LimitBreached',
+  'LIMIT_BREACHED',
+  'LIMITBREACHED',
 ])
 
 /**
@@ -331,4 +364,5 @@ export function isDraftingState(stateOrPhase?: string | null): boolean {
   }
   return false
 }
+
 

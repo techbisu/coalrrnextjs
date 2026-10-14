@@ -12,6 +12,7 @@ import {
   FormDNominationInput
 } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export class PrismaNomineePoolRepository implements INomineePoolRepository {
   async findAllPools(): Promise<any[]> {
@@ -528,27 +529,32 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
   }
 
   async updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void> {
-    await db.file_attachment.upsert({
+    const existing = await db.file_attachment.findFirst({
       where: {
-        file_id_entity_type_entity_id: {
-          file_id: signedFormADocId,
-          entity_type: 'NOMINEE_POOL',
-          entity_id: poolId,
-        },
-      },
-      create: {
-        file_attachment_id: randomUUID(),
         file_id: signedFormADocId,
-        entity_type: 'NOMINEE_POOL',
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
         entity_id: poolId,
-        module: 'EMPLOYMENT',
-        attached_by: actorId ?? 'system',
-        updt_ts: new Date(),
-      },
-      update: {
-        updt_ts: new Date(),
       },
     })
+
+    if (existing) {
+      await db.file_attachment.update({
+        where: { file_attachment_id: existing.file_attachment_id },
+        data: { updt_ts: new Date() },
+      })
+    } else {
+      await db.file_attachment.create({
+        data: {
+          file_attachment_id: randomUUID(),
+          file_id: signedFormADocId,
+          entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
+          entity_id: poolId,
+          module: 'EMPLOYMENT',
+          attached_by: actorId ?? 'system',
+          updt_ts: new Date(),
+        },
+      })
+    }
   }
 
   async getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any> {
@@ -682,7 +688,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     const signedAttachments = poolIds.length > 0
       ? await db.file_attachment.findMany({
           where: {
-            entity_type: 'NOMINEE_POOL',
+            entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
             entity_id: { in: poolIds },
           },
         })

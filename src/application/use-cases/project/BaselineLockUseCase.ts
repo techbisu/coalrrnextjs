@@ -3,6 +3,7 @@ import { IProjectRepository } from '@/domain/entities/project/ProjectRepository.
 import { ProjectApproval } from '@/domain/entities/project/ProjectApproval'
 import { ProjectApprovalLocation } from '@/domain/entities/project/ProjectApprovalLocation'
 import { EventBus } from '@/core/notifications/EventBus'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { db } from '@/lib/db'
 
 export interface BaselineLockRequest {
@@ -111,9 +112,10 @@ export class BaselineLockUseCase implements IUseCase<BaselineLockRequest, void> 
             updtTs: Math.floor(Date.now() / 1000)
           }
         })
-      }); await EventBus.publish({
+      });
+      await EventBus.publish({
         event_name: 'PROJECT_BASELINE_LOCKED',
-        module: 'project-master',
+        module: MODULE_CODES.PROJECT,
         user_id: request.userId,
         entity_id: project.id,
         data: {

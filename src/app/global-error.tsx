@@ -33,7 +33,7 @@ export default function GlobalError({
         >
           <AlertTriangle style={{ width: 48, height: 48, opacity: 0.6 }} aria-hidden />
           <p style={{ fontSize: '1.5rem', fontWeight: 700 }}>Something went wrong</p>
-          <p style={{ fontSize: '0.875rem', opacity: 0.7, maxWidth: 28 }}>
+          <p style={{ fontSize: '0.875rem', opacity: 0.7, maxWidth: '28rem' }}>
             An unexpected error occurred. Please try again.
           </p>
           <Button onClick={() => reset()}>Try again</Button>

@@ -25,6 +25,7 @@ import { DeletePlotUseCase } from '@/application/use-cases/proposal/DeletePlotUs
 import { ApproveBoardDeviationUseCase } from '@/application/use-cases/proposal/ApproveBoardDeviationUseCase'
 import { GetMouzaAbstractUseCase } from '@/application/use-cases/proposal/GetMouzaAbstractUseCase'
 import { UpdateProposalCostSheetUseCase } from '@/application/use-cases/proposal/UpdateProposalCostSheetUseCase'
+import { UpdateProposalRatesUseCase } from '@/application/use-cases/proposal/UpdateProposalRatesUseCase'
 import { LockPlotScheduleUseCase } from '@/application/use-cases/proposal/LockPlotScheduleUseCase'
 import { UpdatePlotScheduleStatusUseCase } from '@/application/use-cases/proposal/UpdatePlotScheduleStatusUseCase'
 import { plotRepository } from './land.di'
@@ -36,6 +37,7 @@ const globalForProposalDI = globalThis as unknown as {
   getProposalDetailsUseCase: GetProposalDetailsUseCase | undefined
   getMouzaAbstractUseCase: GetMouzaAbstractUseCase | undefined
   updateProposalCostSheetUseCase: UpdateProposalCostSheetUseCase | undefined
+  updateProposalRatesUseCase: UpdateProposalRatesUseCase | undefined
   submitProposalUseCase: SubmitProposalUseCase | undefined
   updateProposalUseCase: UpdateProposalUseCase | undefined
   updateChecklistItemUseCase: UpdateChecklistItemUseCase | undefined
@@ -176,6 +178,10 @@ export const updateProposalCostSheetUseCase =
   globalForProposalDI.updateProposalCostSheetUseCase ??
   new UpdateProposalCostSheetUseCase(acqProposalRepository)
 
+export const updateProposalRatesUseCase =
+  globalForProposalDI.updateProposalRatesUseCase ??
+  new UpdateProposalRatesUseCase(acqProposalRepository)
+
 export const lockPlotScheduleUseCase =
   globalForProposalDI.lockPlotScheduleUseCase ??
   new LockPlotScheduleUseCase(acqProposalRepository)
@@ -194,6 +200,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.getProposalDetailsUseCase = getProposalDetailsUseCase
   globalForProposalDI.getMouzaAbstractUseCase = getMouzaAbstractUseCase
   globalForProposalDI.updateProposalCostSheetUseCase = updateProposalCostSheetUseCase
+  globalForProposalDI.updateProposalRatesUseCase = updateProposalRatesUseCase
   globalForProposalDI.submitProposalUseCase = submitProposalUseCase
   globalForProposalDI.updateProposalUseCase = updateProposalUseCase
   globalForProposalDI.updateChecklistItemUseCase = updateChecklistItemUseCase

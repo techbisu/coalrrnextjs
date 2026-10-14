@@ -71,3 +71,11 @@ export const InitiateProposalSchema = z.object({
 });
 export type InitiateProposalInput = z.infer<typeof InitiateProposalSchema>;
 
+export const UpdateProposalRatesSchema = z.object({
+  rate_tenancy_land_with_emp: z.number().nonnegative('validation.positive_number').optional(),
+  rate_tenancy_land_no_emp: z.number().nonnegative('validation.positive_number').optional(),
+  rate_govt_land: z.number().nonnegative('validation.positive_number').optional(),
+  rate_forest_land: z.number().nonnegative('validation.positive_number').optional(),
+});
+
+export type UpdateProposalRatesInput = z.infer<typeof UpdateProposalRatesSchema>;

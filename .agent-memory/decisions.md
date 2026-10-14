@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-19)
+## Ratified Architectural Decisions (DEC-1 through DEC-21)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -409,13 +409,71 @@
 
 ---
 
-### DEC-21: M2/M3 Master-Slice Ownership Topology, Share Register Bridge, and Tally Matching Engine
+### DEC-21: Universal Database-Driven Workflow State Machine & state_code Harmonization
+- **Date**: 2026-10-12
+- **Status**: **AFFIRMED & BINDING**
+- **Context**:
+  Historical evolution across COALRR's 8 statutory acquisition regimes (CBA Act 1957, Direct Purchase, RFCTLARR 2013, Form-I Citizen Claims, PAF Family Resettlement, Possession Handover, Compensation Payroll, and R&R Payroll) resulted in divergent state naming conventions and dual-source drift. Some modules relied on PascalCase states (e.g., `Drafting`, `UnitSubmitted`, `AwardPublished`), while others utilized UPPER_SNAKE_CASE (e.g., `DRAFT`, `CONVERGENCE_VERIFIED`, `EXECUTED`). Additionally, use cases and UI components occasionally used hardcoded string comparisons or phantom states not seeded in `public.workflow_states` (e.g., in R&R payrolls expecting `AwardPublished` instead of the seeded terminal state `RnRAwardApproved`).
+- **Decision**:
+  1. **Dual Schema Harmonization (M70 & M71)**:
+     - All 8 workflow machines are explicitly cataloged and verified in `public.workflow_states` (101 active state rows) and `public.workflow_transitions` (116 transitions).
+     - Database migrations M70 (`harmonize_possession_workflow_states.sql`) and M71 (`harmonize_rnr_payroll_workflow_states.sql`) align database records and foreign key constraints with canonical state codes.
+  2. **TypeScript Single Source of Truth (`WORKFLOW_STATES`)**:
+     - `src/core/workflow/config/workflow-states.config.ts` serves as the authoritative compile-time registry.
+     - Raw string literals for workflow states in application code, use cases, and repositories are strictly banned. All code must reference `WORKFLOW_STATES.<MACHINE>.<STATE>`.
+     - Type guard `isKnownWorkflowState(machine, candidate)` provides safe runtime and compile-time validation.
+  3. **Universal Database Workflow State Service (`WorkflowStateService`)**:
+     - Reusable, process-cached `WorkflowStateService` (`src/core/workflow/services/WorkflowStateService.ts`) provides unified access to state metadata (`step_order`, `is_terminal`, `allows_edit`, `is_initial`, `phase_category`) and permitted transitions (`required_role`, `required_permission`).
+     - Validation helper `canTransition(workflowCode, fromState, toState)` enforces DB-configured DAG rules before mutations occur.
+  4. **Automated Drift Guard in CI**:
+     - `tests/unit/workflow/workflow-state-drift.test.ts` guarantees zero drift between TypeScript `WORKFLOW_STATES` constants and the physical PostgreSQL catalog (`public.workflow_states` and `public.workflow_transitions`).
+- **Consequences**:
+  - Eliminates silent runtime bugs arising from case discrepancies and invalid state transitions.
+  - Ensures clean UI state rendering and role-based action gate verification across all 8 workflows.
+
+---
+
+### DEC-22: Configurable Notification Subsystem & Outbox Repository Clean Architecture Layering
+- **Date**: 2026-10-12
+- **Status**: **AFFIRMED & BINDING**
+- **Context**:
+  The notifications subsystem previously exhibited architectural deviations:
+  - Configuration drift: Direct unvalidated `process.env.*` reads in `src/core/config/email.config.ts` and `src/core/config/notification.config.ts` circumventing `src/core/config/env.ts` (violating `config-management.md`).
+  - Raw string constants: Channels (`'EMAIL'`, `'SMS'`, `'IN_APP'`, `'PUSH'`), priorities (`'URGENT'`, `'HIGH'`, `'NORMAL'`, `'LOW'`), and outbox statuses (`'PENDING'`, `'PROCESSING'`, `'DELIVERED'`, `'FAILED'`) were scattered as raw string literals.
+  - Clean Architecture boundary violations: `EventBus.ts` and `OutboxPoller.ts` executed direct Prisma calls (`(client as any).outbox_events.create`) and raw SQL queries (`$executeRaw`, `$queryRaw`) outside repositories (violating DEC-2 and DEC-16).
+  - Background worker branching leak: `dispatchNotification.job.ts` inspected `process.env.NODE_ENV === 'development'` inline, violating DEC-5 and `background-jobs.md`.
+  - Security vulnerability: `TemplateEngine.ts` interpolated variables directly into HTML templates without entity escaping, introducing XSS vulnerability and undefined key retention.
+- **Decision**:
+  1. **Validated Config Unification**:
+     - Extended `src/core/config/env.ts` with explicit zod transformations and defaults for all `SMTP_*` and `NOTIFICATION_*` environment variables.
+     - Refactored `email.config.ts` and `notification.config.ts` to consume only typed, validated `env`.
+  2. **Canonical Notification Constants & Validation Schema**:
+     - Created `src/core/config/notification-channels.config.ts` as the single source of truth for `NOTIFICATION_CHANNELS`, `NOTIFICATION_PRIORITIES`, and `NOTIFICATION_STATUSES`.
+     - Created `src/shared/schemas/notification-template.schema.ts` per `validation.md` with translation error keys (`validation.*`) and `safeParse` compliance.
+  3. **Repository Decoupling for Outbox & Domain Events (DEC-16)**:
+     - Established `IOutboxRepository` interface (`src/core/notifications/repositories/IOutboxRepository.ts`) and implementation `PrismaOutboxRepository` (`src/infrastructure/persistence/repositories/PrismaOutboxRepository.ts`).
+     - Decoupled `EventBus.ts` and `OutboxPoller.ts` to route all queries and atomic transaction commits through `IOutboxRepository`.
+     - Registered `outboxRepository` in `Container.ts` (`src/infrastructure/di/modules/core.di.ts`).
+  4. **Template Engine Hardening & XSS Sanitization**:
+     - Hardened `TemplateEngine.ts` with HTML entity escaping (`&`, `<`, `>`, `"`, `'`, `` ` ``) for double-brace `{{var}}` variables.
+     - Added support for intentional unescaped HTML snippets via triple-brace `{{{var}}}`.
+     - Implemented missing key safety with empty string fallbacks and warnings to eliminate raw template syntax leakage.
+  5. **Environment Dispatch Decoupling**:
+     - Eliminated inline `process.env.NODE_ENV` branching in `dispatchNotification.job.ts`, delegating all environment execution decisions solely to `JobDispatcherService` (DEC-5).
+- **Consequences**:
+  - Full Clean Architecture / DDD compliance across the notification lifecycle.
+  - Zero raw `process.env.*` reads across notification and email modules.
+  - Elimination of XSS vulnerabilities in dynamically rendered emails and notifications.
+
+---
+
+### DEC-23: M2/M3 Master-Slice Ownership Topology, Share Register Bridge, and Tally Matching Engine
 - **Date**: 2026-10-13
-- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M70 applied, 33/33 unit tests passing, tsc clean)
+- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M73 applied, 33/33 unit tests passing, tsc clean)
 - **Context**:
   Historical schema design in `master.khatian` included `plot_id` directly on the khatian header, which structurally broke multi-plot khatians where a single tenancy document covers multiple distinct land plots. Furthermore, RoR schedule ingestion lacked a permanent junction to track plot-level acreage extents separately from owner-level slice holdings, leading to duplicate `master.land_owner` rows during citizen claim verification because RoR-imported owners have `pan_hash IS NULL`.
 - **Decision**:
-  1. **Canonical Normalized Master Topology (M70)**:
+  1. **Canonical Normalized Master Topology (M73)**:
      - Multi-plot khatians resolve via `master.khatian_plot` junction table (`khatian_plot_id`, `khatian_id`, `plot_id`, `plot_share_acres`), decoupling `plot_id` from `master.khatian`.
      - Owner slice holdings resolve via `master.khatian_share` (`share_id`, `khatian_plot_id`, `owner_id`, `share_acres`).
   2. **Proposal-Scoped Share Register Slices**:
@@ -434,11 +492,11 @@
 
 ---
 
-### DEC-22: Khatian Share Uniqueness Scoped to Plot Extent (M71)
+### DEC-24: Khatian Share Uniqueness Scoped to Plot Extent (M74)
 - **Date**: 2026-10-13
-- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M71 applied, schema memory fresh)
+- **Status**: **AFFIRMED & IMPLEMENTED** (Migration M74 applied, schema memory fresh)
 - **Context**:
-  Under legacy migration M53, `master.khatian_share` had a partial unique index `uq_khatian_owner_active` defined on `(khatian_id, owner_id) WHERE status = 'ACTIVE'`. With M70 decoupling plots into the M:N junction `master.khatian_plot` (`khatian_plot_id`), a single Khatian can legitimately encompass multiple land plots where a single landowner holds fractional acreage shares across several or all plots within that Khatian. Ingestion and claim materialization failed with `Unique constraint failed on the constraint: uq_khatian_owner_active` when attempting to insert the owner's share on the second plot.
+  Under legacy migration M53, `master.khatian_share` had a partial unique index `uq_khatian_owner_active` defined on `(khatian_id, owner_id) WHERE status = 'ACTIVE'`. With M73 decoupling plots into the M:N junction `master.khatian_plot` (`khatian_plot_id`), a single Khatian can legitimately encompass multiple land plots where a single landowner holds fractional acreage shares across several or all plots within that Khatian. Ingestion and claim materialization failed with `Unique constraint failed on the constraint: uq_khatian_owner_active` when attempting to insert the owner's share on the second plot.
 - **Decision**:
   1. The legacy unique index `uq_khatian_owner_active` on `(khatian_id, owner_id)` is dropped.
   2. The canonical active uniqueness index is realigned to `(khatian_plot_id, owner_id)`:

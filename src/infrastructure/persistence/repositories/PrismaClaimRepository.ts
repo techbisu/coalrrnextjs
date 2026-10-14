@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRepository";
 import { createHash, randomUUID } from "crypto";
 import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
+import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
@@ -83,7 +84,7 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: "form_i_claim" },
+      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] } },
     });
 
     const signedAttachmentMap = new Map<string, string>();
@@ -193,7 +194,7 @@ export class PrismaClaimRepository implements IClaimRepository {
         })
       : null;
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: "form_i_claim", entity_id: id },
+      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] }, entity_id: id },
     });
     const signedAtt = attachments.find(
       (a) => a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")
@@ -751,7 +752,7 @@ async function syncFileAttachments(claimId: string, data: any) {
     try {
       const existing = await db.file_attachment.findFirst({
         where: {
-          entity_type: "form_i_claim",
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] },
           entity_id: claimId,
           OR: [
             { module: doc.module },
@@ -765,7 +766,7 @@ async function syncFileAttachments(claimId: string, data: any) {
           data: {
             file_attachment_id: randomUUID(),
             file_id: doc.fileId,
-            entity_type: "form_i_claim",
+            entity_type: CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM,
             entity_id: claimId,
             module: doc.module,
             attached_by: "system",

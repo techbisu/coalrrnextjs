@@ -73,17 +73,22 @@ This module is responsible for the core layer of the application. It encapsulate
 | `core/master-lookup/index.ts` | Provides functionality related to index. |
 | `core/master-lookup/infrastructure/PrismaMasterLookupRepository.ts` | Handles database operations for PrismaMasterLookup. |
 | `core/master-lookup/types/index.ts` | Provides functionality related to index. |
-| `core/notifications/EventBus.ts` | Provides functionality related to EventBus. |
+| `core/config/email.config.ts` | Typed SMTP configuration consuming validated env layer (DEC-22). |
+| `core/config/notification.config.ts` | Notification retries, backoff, and default priority config (DEC-22). |
+| `core/config/notification-channels.config.ts` | Canonical SSoT for notification channels, priorities, and statuses (DEC-22). |
+| `core/notifications/EventBus.ts` | Atomic outbox persistence orchestrator decoupled via IOutboxRepository (DEC-22). |
 | `core/notifications/interfaces/INotificationStorage.ts` | Provides functionality related to INotificationStorage. |
 | `core/notifications/NotificationConfig.ts` | Provides functionality related to NotificationConfig. |
+| `core/notifications/OutboxPoller.ts` | Outbox polling worker decoupled via IOutboxRepository with SKIP LOCKED batching (DEC-22). |
 | `core/notifications/providers/MockProviders.ts` | Provides functionality related to MockProviders. |
 | `core/notifications/providers/ProviderInterface.ts` | Provides functionality related to ProviderInterface. |
+| `core/notifications/repositories/IOutboxRepository.ts` | Clean Architecture repository interface for transactional outbox persistence (DEC-22). |
 | `core/notifications/RuleEngine.ts` | Provides functionality related to RuleEngine. |
-| `core/notifications/services/ChannelRouter.ts` | Provides functionality related to ChannelRouter. |
+| `core/notifications/services/ChannelRouter.ts` | Routes events to notification log and dispatches background delivery jobs (DEC-22). |
 | `core/notifications/services/NotificationQueue.ts` | Provides functionality related to NotificationQueue. |
 | `core/notifications/services/RecipientResolver.ts` | Provides functionality related to RecipientResolver. |
-| `core/notifications/services/TemplateEngine.ts` | Provides functionality related to TemplateEngine. |
-| `core/notifications/types.ts` | Provides functionality related to types. |
+| `core/notifications/services/TemplateEngine.ts` | XSS-hardened template interpolation with HTML entity escaping and raw HTML support (DEC-22). |
+| `core/notifications/types.ts` | Notification and event payload type definitions (DEC-22). |
 | `core/result/Result.ts` | Provides functionality related to Result. |
 | `core/storage/index.ts` | Provides functionality related to index. |
 | `core/storage/IStorageProvider.ts` | Provides functionality related to IStorageProvider. |

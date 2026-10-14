@@ -18,6 +18,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { DocumentUploader } from '@/shared/components/coalrr'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
 import type { UploadedDoc } from '@/shared/components/coalrr'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 
 interface ProjectData {
   id: string
@@ -279,9 +280,9 @@ export function FormXXIIModal({
                     documents={doc ? [doc] : []}
                     onChange={(docs) => setDoc(Array.isArray(docs) ? docs[0] : docs)}
                     onRemove={() => setDoc(null)}
-                    entity_type="mst_project"
+                    entity_type={CHECKABLE_ENTITY_TYPES.PROJECT}
                     entity_id={project.id}
-                    module="project-master"
+                    module={MODULE_CODES.PROJECT}
                   />
                 </div>
               </>

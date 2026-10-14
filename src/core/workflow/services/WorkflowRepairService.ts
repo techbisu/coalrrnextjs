@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from '@/lib/db';
-import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { Ok, Fail, type Result } from '@/core/result/Result';
 
 export interface WorkflowRepairRequest {
@@ -25,22 +25,22 @@ export class WorkflowRepairService {
    * 3. Auto-completes pending prerequisite tasks if corresponding data already exists in DB.
    */
   async repairWorkflow(request: WorkflowRepairRequest): Promise<Result<WorkflowRepairResult>> {
-    const { moduleCode, entityType, entityId, userId } = request;
+    const moduleCode = normalizeModuleCode(request.moduleCode);
+    const entityType = normalizeCheckableEntityType(request.entityType);
+    const { entityId, userId } = request;
     const actionsTaken: string[] = [];
     let repaired = false;
 
     try {
       let instance = await db.process_instance.findFirst({
-        where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+        where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId, status: 'ACTIVE' },
       });
 
       // 1. Missing Process Instance initialization
       if (!instance) {
         if (
           moduleCode === MODULE_CODES.LAND_SCHEDULE ||
-          moduleCode === 'LAND_SCHEDULE' ||
-          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-          entityType === 'acq_land_schedule'
+          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
         ) {
           const proposal = await db.acq_proposal.findUnique({
             where: { proposal_id: entityId },
@@ -57,7 +57,7 @@ export class WorkflowRepairService {
               repaired = true;
             }
           }
-        } else if (moduleCode === 'PAF_CENSUS' || entityType === 'paf_family') {
+        } else if (moduleCode === MODULE_CODES.PAF_CENSUS || entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
           const { PafWorkflowService } = await import('@/modules/paf/services/PafWorkflowService');
           const pafSvc = new PafWorkflowService();
           const res = await pafSvc.initPafWorkflow(entityId, String(userId || 1));
@@ -68,7 +68,7 @@ export class WorkflowRepairService {
         }
 
         instance = await db.process_instance.findFirst({
-          where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+          where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId, status: 'ACTIVE' },
         });
       }
 
@@ -91,9 +91,7 @@ export class WorkflowRepairService {
       if (
         !hasCurrentPhaseTasks &&
         (moduleCode === MODULE_CODES.LAND_SCHEDULE ||
-          moduleCode === 'LAND_SCHEDULE' ||
-          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-          entityType === 'acq_land_schedule') &&
+          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) &&
         isInitialPhase
       ) {
         const proposal = await db.acq_proposal.findUnique({
@@ -120,9 +118,7 @@ export class WorkflowRepairService {
       // 4. Auto-complete pending stage tasks if data is already present in DB
       if (
         entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-        entityType === 'acq_land_schedule' ||
-        moduleCode === MODULE_CODES.LAND_SCHEDULE ||
-        moduleCode === 'LAND_SCHEDULE'
+        moduleCode === MODULE_CODES.LAND_SCHEDULE
       ) {
         const proposal = await db.acq_proposal.findUnique({
           where: { proposal_id: entityId },
