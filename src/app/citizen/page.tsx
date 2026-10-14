@@ -34,7 +34,7 @@ export default async function CitizenHomePage() {
         id: p.id,
         plot_no: p.plot_no,
         khatian_no: p.khatian_no,
-        own_share_acres: p.own_share_acres,
+        own_share_acres: p.own_share_acres != null ? Number(p.own_share_acres) : 0,
         opted_monetary: p.opted_monetary_in_lieu ?? p.opted_monetary_in_lieu_of_employment ?? false,
         title_approval_status: p.title_approval_status,
       })),
