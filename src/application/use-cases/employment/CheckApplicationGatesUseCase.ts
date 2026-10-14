@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { db } from '@/lib/db'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface GateResult {
   gate_no: number
@@ -93,7 +94,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       // ── Gate 4: 21-Day Publication Window Cleared ──
       const activeFreezes = await db.workflow_freeze.findMany({
         where: {
-          entity_type: 'employment_application',
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entity_id: applicationId,
           status: 'ACTIVE',
         },

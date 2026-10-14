@@ -663,6 +663,10 @@ export class PrismaClaimRepository implements IClaimRepository {
     if (village_lgd !== undefined) updatePayload.village_lgd = village_lgd;
     if (data.photo_doc_id !== undefined) updatePayload.photo_doc_id = data.photo_doc_id;
 
+    if (signed_form_i_doc_id !== undefined || data.signed_form_i_doc_id !== undefined) {
+      updatePayload.signed_form_i_doc_id = signed_form_i_doc_id || data.signed_form_i_doc_id;
+    }
+
     if (data.signed_form_i_doc_id && !data.state) {
       updatePayload.state = "UnitSubmitted";
     }
@@ -734,6 +738,68 @@ export class PrismaClaimRepository implements IClaimRepository {
         allPlotsApproved: unapprovedCount === 0,
       };
     });
+  }
+
+  async recordPublicationNotice(params: {
+    claimId: string
+    proposalId: string
+    windowDays: number
+    now: Date
+    expiresAt: Date
+    userId?: string
+  }): Promise<void> {
+    const { claimId, proposalId, windowDays, now, expiresAt, userId } = params;
+
+    // 1. Try creating/updating claims.notification_publication
+    try {
+      await db.$executeRaw`
+        INSERT INTO claims.notification_publication (
+          publication_id,
+          publication_type,
+          claim_id,
+          proposal_id,
+          window_days,
+          published_ts,
+          window_expires_ts,
+          is_window_clear,
+          web_url,
+          entry_by
+        ) VALUES (
+          gen_random_uuid(),
+          'FORM_III',
+          ${claimId},
+          ${proposalId},
+          ${windowDays},
+          ${now},
+          ${expiresAt},
+          false,
+          ${'/public/form-iii/' + claimId},
+          ${userId || 'system'}
+        )
+      `;
+    } catch {
+      // Table may not be created in dev db; non-blocking fallback
+    }
+
+    // 2. Apply workflow freezes in disbursement schema
+    try {
+      await db.$executeRaw`
+        INSERT INTO disbursement.workflow_freeze (
+          id,
+          entity_type,
+          entity_id,
+          freeze_type,
+          reason,
+          status,
+          created_at
+        ) VALUES
+          (gen_random_uuid(), 'form_i_claim', ${claimId}, 'PAYOUT_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now}),
+          (gen_random_uuid(), 'form_i_claim', ${claimId}, 'POSSESSION_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now})
+        ON CONFLICT DO NOTHING
+      `;
+    } catch {
+      // Non-blocking fallback
+    }
   }
 }
 

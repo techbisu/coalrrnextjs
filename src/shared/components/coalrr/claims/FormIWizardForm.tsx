@@ -57,11 +57,13 @@ export function Wizard({
   initialClaim,
   onDone,
   onOpenWorkspace,
+  onClaimSubmitted,
 }: {
   plots?: PlotItem[];
   initialClaim?: Claim | null;
   onDone: () => void;
-  onOpenWorkspace?: (claimId: string) => void;
+  onOpenWorkspace?: (claimId: string, claimData?: Claim) => void;
+  onClaimSubmitted?: (claim: Claim) => void;
 }) {
   const t = useAppTranslation("form_i_claim");
   const qc = useQueryClient();
@@ -911,7 +913,7 @@ export function Wizard({
         );
       return { ...data, isEdit };
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       const claimId = data.id || data.claim_code || initialClaim?.id;
       if (data.isEdit) {
         toast.success(
@@ -924,8 +926,59 @@ export function Wizard({
       }
       qc.invalidateQueries({ queryKey: ["claims"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
-      if (claimId && onOpenWorkspace && !data.isEdit) {
-        onOpenWorkspace(claimId);
+      qc.invalidateQueries({ queryKey: ["citizen-claims"] });
+
+      if (data.isEdit) {
+        onDone();
+        return;
+      }
+
+      const primaryPlot: Partial<PlotEntry> = plotEntries[0] || {};
+      const calculatedShareAcres = plotEntries
+        .reduce((sum, p) => sum + (Number(p.own_share_acres) || 0), 0)
+        .toFixed(4);
+
+      let fullClaim: Claim = {
+        id: data.id || claimId,
+        claim_code: data.claim_code || claimId,
+        claimant_name: form.claimant_name || citizenProfile?.name || "Citizen",
+        father_husband_name: form.father_husband_name || "",
+        pan_number: form.panNumber || identifier,
+        gender: form.gender,
+        date_of_birth: form.date_of_birth,
+        state: data.state || "Drafting",
+        plot_id: String(primaryPlot.plot_id || ""),
+        plot_number: String(primaryPlot.plot_no || ""),
+        mouza: String(primaryPlot.mouza_name || ""),
+        land_type: "AGRICULTURAL",
+        own_share_acres: String(data.total_claim_share_acres || calculatedShareAcres || "0"),
+        opted_monetary_in_lieu_of_employment: Boolean(
+          plotEntries.some((p) => Boolean(p.opted_monetary_in_lieu_of_employment)) ||
+          form.opted_monetary_in_lieu_of_employment
+        ),
+        signed_form_i_doc_id: undefined,
+        submitted_at: data.submitted_at || new Date().toISOString(),
+        transparency_window_ends_at: data.transparency_window_ends_at || null,
+        daysRemaining: data.daysRemaining ?? null,
+        entry_ts: data.entry_ts || data.submitted_at || new Date().toISOString(),
+      };
+
+      try {
+        const res = await fetch(`/api/claims/${fullClaim.id}`);
+        if (res.ok) {
+          const fetched = await res.json();
+          if (fetched && fetched.id) {
+            fullClaim = { ...fullClaim, ...fetched };
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch full claim details:", err);
+      }
+
+      if (onClaimSubmitted) {
+        onClaimSubmitted(fullClaim);
+      } else if (claimId && onOpenWorkspace) {
+        onOpenWorkspace(claimId, fullClaim);
       } else {
         onDone();
       }

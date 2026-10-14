@@ -469,4 +469,18 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
 
     return { success: true }
   }
+
+  async findByOwnerId(ownerId: string, tx?: TxClient): Promise<any[]> {
+    const client = this.getDb(tx)
+    return client.share_register.findMany({
+      where: { owner_id: ownerId },
+      select: {
+        share_reg_id: true,
+        schedule_id: true,
+        plot_id: true,
+        share_status: true,
+        acq_mode_id: true,
+      },
+    })
+  }
 }

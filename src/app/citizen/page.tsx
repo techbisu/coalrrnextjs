@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { CitizenDashboard, type FormIClaimDTO } from './CitizenDashboard'
 import { claimRepository } from '@/infrastructure/di/Container'
+import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,19 +18,47 @@ export default async function CitizenHomePage() {
       citizen_id: citizen.id,
     })
 
-    initialClaims = (rawClaims || []).map((c: any) => ({
-      id: c.id,
-      claim_code: c.claim_code,
-      claimant_name: citizen.full_name || 'Citizen',
-      father_husband_name: c.father_husband_name || '',
-      pan_number_masked: citizen.pan_last4 ? `•••• ${citizen.pan_last4}` : '',
-      state: c.state,
-      submitted_at: c.submitted_at ? new Date(c.submitted_at).toISOString() : null,
-      transparency_window_ends_at: c.transparency_window_ends_at
-        ? new Date(c.transparency_window_ends_at).toISOString()
-        : null,
-      daysRemaining: null,
-      ecl_approval_status: c.ecl_approval_status || null,
+    const claimIds = (rawClaims || []).map((c: any) => c.id).filter(Boolean)
+    const photoMap = new Map<string, string>()
+    if (claimIds.length > 0) {
+      try {
+        const photoFiles = await db.file_attachment.findMany({
+          where: {
+            entity_id: { in: claimIds },
+            module: 'LAND_LOSER_PHOTO',
+          },
+          select: { entity_id: true, file_id: true },
+        })
+        photoFiles.forEach((pf) => {
+          if (pf.entity_id && pf.file_id) photoMap.set(pf.entity_id, pf.file_id)
+        })
+      } catch {}
+    }
+
+    initialClaims = (rawClaims || []).map((c: any) => {
+      const now = Date.now()
+      const submittedAt = c.submitted_at ? new Date(c.submitted_at) : (c.entry_ts ? new Date(c.entry_ts) : null)
+      const twEndsDate = c.transparency_window_ends_at
+        ? new Date(c.transparency_window_ends_at)
+        : (submittedAt ? new Date(submittedAt.getTime() + 21 * 86400000) : null)
+      const twEnds = twEndsDate ? twEndsDate.getTime() : null
+      const daysRemaining = twEnds ? Math.ceil((twEnds - now) / 86400000) : null
+
+      return {
+        id: c.id,
+        claim_code: c.claim_code,
+        claimant_name: citizen.full_name || 'Citizen',
+        father_husband_name: c.father_husband_name || citizen.father_husband_name || '',
+        pan_number_masked: citizen.pan_last4 ? `•••• ${citizen.pan_last4}` : '',
+        pan_number: citizen.pan_number || null,
+        photo_doc_id: c.photo_doc_id || photoMap.get(c.id) || null,
+        gender: c.gender || citizen.gender || null,
+        state: c.state,
+        submitted_at: submittedAt ? submittedAt.toISOString() : null,
+        transparency_window_ends_at: twEndsDate ? twEndsDate.toISOString() : null,
+        daysRemaining,
+        signed_form_i_doc_id: c.signed_form_i_doc_id || null,
+        ecl_approval_status: c.ecl_approval_status || null,
       plots: (c.form_i_claim_plot || []).map((p: any) => ({
         id: p.id,
         plot_no: p.plot_no,
@@ -58,7 +87,8 @@ export default async function CitizenHomePage() {
       mouza: '',
       land_type: '',
       opted_monetary_in_lieu_of_employment: false,
-    })) as FormIClaimDTO[]
+    }
+  }) as FormIClaimDTO[]
   } catch (err) {
     console.error('Failed to prefetch citizen claims:', err)
   }

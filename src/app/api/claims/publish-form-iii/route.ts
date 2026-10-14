@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
 import { randomUUID } from 'crypto'
+import { claimRepository } from '@/infrastructure/di/Container'
 
 export async function POST(req: NextRequest) {
   try {
@@ -55,56 +56,15 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Try creating/updating claims.notification_publication via raw SQL if the table exists
-    try {
-      await db.$executeRaw`
-        INSERT INTO claims.notification_publication (
-          publication_id,
-          publication_type,
-          claim_id,
-          proposal_id,
-          window_days,
-          published_ts,
-          window_expires_ts,
-          is_window_clear,
-          web_url,
-          entry_by
-        ) VALUES (
-          gen_random_uuid(),
-          'FORM_III',
-          ${claim.id},
-          ${proposalId},
-          ${window_days},
-          ${now},
-          ${expiresAt},
-          false,
-          ${'/public/form-iii/' + claim.id},
-          ${user?.id || 'system'}
-        )
-      `
-    } catch {
-      // Table may not be created in dev db; non-blocking fallback
-    }
-
-    // Apply workflow freezes (PAYOUT_FROZEN, POSSESSION_FROZEN) in disbursement schema if table exists
-    try {
-      await db.$executeRaw`
-        INSERT INTO disbursement.workflow_freeze (
-          id,
-          entity_type,
-          entity_id,
-          freeze_type,
-          reason,
-          status,
-          created_at
-        ) VALUES
-          (gen_random_uuid(), 'form_i_claim', ${claim.id}, 'PAYOUT_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now}),
-          (gen_random_uuid(), 'form_i_claim', ${claim.id}, 'POSSESSION_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now})
-        ON CONFLICT DO NOTHING
-      `
-    } catch {
-      // Non-blocking fallback
-    }
+    // Record publication notice and apply workflow freezes via repository
+    await claimRepository.recordPublicationNotice({
+      claimId: claim.id,
+      proposalId,
+      windowDays: window_days,
+      now,
+      expiresAt,
+      userId: user?.id,
+    })
 
     // Advance Form-I Claim state to Published / PublicWindow
     await db.form_i_claim.update({

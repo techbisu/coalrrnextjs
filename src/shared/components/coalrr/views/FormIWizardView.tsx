@@ -50,6 +50,7 @@ import type { Claim } from "../claims/ClaimTypes";
 import { fetchClaims, fetchPlots, fetchProjects, fetchForm2Batches, fetchForm3Batches, getDisplayPlotNo } from "../claims/ClaimTypes";
 import { ClaimStatusBadge } from "../claims/ClaimStatusBadge";
 import { FormIUploadWorkspaceModal } from "../claims/FormIUploadWorkspaceModal";
+import { FormISubmissionSuccessDialog } from "../claims/FormISubmissionSuccessDialog";
 import { ClaimReviewCertifyView } from "../claims/ClaimReviewCertifyView";
 import { ClaimECLView } from "../claims/ClaimECLView";
 import { Wizard } from "../claims/FormIWizardForm";
@@ -131,12 +132,36 @@ export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";
   initialClaim?: Claim | null;
   onBack?: () => void;
+  onClaimSubmitted?: (claim: Claim) => void;
+}
+
+function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
+  const [hasError, setHasError] = React.useState(false)
+  const initial = (name?.[0] || 'U').toUpperCase()
+
+  if (!photoDocId || hasError) {
+    return (
+      <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+        {initial}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={`/api/files/${photoDocId}/download`}
+      alt={name || 'Applicant'}
+      className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+      onError={() => setHasError(true)}
+    />
+  )
 }
 
 export function FormIWizardView({
   initialMode = "list",
   initialClaim = null,
   onBack,
+  onClaimSubmitted,
 }: FormIWizardViewProps = {}) {
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
@@ -154,6 +179,7 @@ export function FormIWizardView({
     null
   );
   const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
+  const [submittedSuccessClaim, setSubmittedSuccessClaim] = React.useState<Claim | null>(null);
 
   // Filter & Search states for Form 1 Claims Card
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -825,20 +851,10 @@ export function FormIWizardView({
                         sortable: true,
                         render: (r) => (
                           <div className="flex items-center gap-2.5">
-                            {r.photo_doc_id ? (
-                              <img
-                                src={`/api/files/${r.photo_doc_id}/download`}
-                                alt={r.claimant_name || "Applicant"}
-                                className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
-                                onError={(e) => {
-                                  (e.target as HTMLElement).style.display = "none";
-                                }}
-                              />
-                            ) : (
-                              <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
-                                {(r.claimant_name?.[0] || "U").toUpperCase()}
-                              </div>
-                            )}
+                            <LandLoserAvatar
+                              photoDocId={r.photo_doc_id}
+                              name={r.claimant_name}
+                            />
                             <div className="space-y-0.5">
                               <div className="font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5 flex-wrap">
                                 <span>{r.claimant_name}</span>
@@ -929,20 +945,25 @@ export function FormIWizardView({
                         header: "21-day SLA",
                         align: "right",
                         render: (r) => {
-                          if (!r.transparency_window_ends_at)
+                          const twEnds = r.transparency_window_ends_at
+                            ? new Date(r.transparency_window_ends_at).getTime()
+                            : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null));
+                          if (!twEnds)
                             return (
                               <span className="text-[10px] text-muted-foreground">—</span>
                             );
-                          const days = r.daysRemaining ?? 0;
+                          const days = r.daysRemaining !== null && r.daysRemaining !== undefined
+                            ? r.daysRemaining
+                            : Math.ceil((twEnds - Date.now()) / 86400000);
                           return (
                             <Badge
                               variant="outline"
                               className={
                                 days < 0
-                                    ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
-                                    : days < 5
-                                      ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
-                                      : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
+                                  ? "border-rose-300 bg-rose-100 text-rose-700 text-[10px] py-0 h-5"
+                                  : days < 5
+                                    ? "border-amber-300 bg-amber-100 text-amber-700 text-[10px] py-0 h-5"
+                                    : "border-emerald-300 bg-emerald-50 text-emerald-700 text-[10px] py-0 h-5"
                               }
                             >
                               <Clock className="mr-1 h-2.5 w-2.5" />
@@ -1335,6 +1356,16 @@ export function FormIWizardView({
         </DialogContent>
       </Dialog>
 
+      {/* Form-I Submission Success Dialog */}
+      <FormISubmissionSuccessDialog
+        claim={submittedSuccessClaim}
+        onClose={() => setSubmittedSuccessClaim(null)}
+        onProceedToUpload={(claim) => {
+          setSubmittedSuccessClaim(null);
+          setUploadingClaim(claim);
+        }}
+      />
+
       {/* Document Engine Workspace Modal */}
       <DocumentWorkspaceModal
         isOpen={isWorkspaceOpen}
@@ -1355,16 +1386,32 @@ export function FormIWizardView({
               setMode("list");
             }
           }}
-          onOpenWorkspace={(claimId) => {
+          onClaimSubmitted={(newClaim) => {
             setEditingClaim(null);
-            if (onBack) {
-              onBack();
+            if (onClaimSubmitted) {
+              onClaimSubmitted(newClaim);
             } else {
               setMode("list");
+              setSubmittedSuccessClaim(newClaim);
             }
-            setWorkspaceTemplateCode("FORM_I");
-            setWorkspaceClaimId(claimId);
-            setIsWorkspaceOpen(true);
+          }}
+          onOpenWorkspace={(claimId, claimData) => {
+            setEditingClaim(null);
+            if (onClaimSubmitted && claimData) {
+              onClaimSubmitted(claimData);
+            } else if (claimData) {
+              setMode("list");
+              setSubmittedSuccessClaim(claimData);
+            } else {
+              if (onBack) {
+                onBack();
+              } else {
+                setMode("list");
+              }
+              setWorkspaceTemplateCode("FORM_I");
+              setWorkspaceClaimId(claimId);
+              setIsWorkspaceOpen(true);
+            }
           }}
         />
       )}

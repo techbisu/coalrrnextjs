@@ -148,11 +148,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         }
       }
 
-      // Prevent duplicate claim by same land loser on same plot
-      if (primaryPlotId) {
-        const existing = await this.claimRepository.findByCitizenAndPlot(citizen_id_hash, primaryPlotId)
-        if (existing) return Fail('A Form-I claim already exists for this citizen on this plot')
-      }
+      // Note: A citizen may submit multiple Form-I claims across distinct shares, khatians, or land parcels
 
       const pan_number_enc = pan_no ? IdentityCryptoService.encrypt(pan_no) : null
       const epic_no_enc = epic_no ? IdentityCryptoService.encrypt(epic_no) : null

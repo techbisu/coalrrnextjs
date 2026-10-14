@@ -199,6 +199,7 @@ export function FormIUploadWorkspaceModal({
         `Signed Form-I document for ${claim.claim_code} saved successfully!`
       );
       qc.invalidateQueries({ queryKey: ["claims"] });
+      qc.invalidateQueries({ queryKey: ["citizen-claims"] });
       onClose();
     } catch (e: any) {
       toast.error("Failed to save document", { description: e.message });
