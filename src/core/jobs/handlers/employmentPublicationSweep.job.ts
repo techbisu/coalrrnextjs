@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { Result } from '@/core/result/Result'
 import { employmentConfig } from '@/core/config/employment.config'
 import { Audit } from '@/core/audit/services/AuditService'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface EmploymentPublicationSweepResult {
   swept_count: number
@@ -34,7 +35,7 @@ export async function employmentPublicationSweepJob(
         status: 'ACTIVE',
         OR: [
           { freeze_type: 'EMPLOYMENT_FROZEN' },
-          { entity_type: 'employment_application' },
+          { entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION },
         ],
       },
     })

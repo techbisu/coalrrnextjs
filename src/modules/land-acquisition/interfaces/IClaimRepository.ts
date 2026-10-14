@@ -18,6 +18,14 @@ export interface IClaimRepository {
     scrutinyRemarks?: string,
     legalSearchingDocId?: string
   ): Promise<CertifyPlotsResult>
+  recordPublicationNotice(params: {
+    claimId: string
+    proposalId: string
+    windowDays: number
+    now: Date
+    expiresAt: Date
+    userId?: string
+  }): Promise<void>
 }
 
 

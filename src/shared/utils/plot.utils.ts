@@ -122,10 +122,10 @@ export function getDisplayPlotNo(
 export function getPlotTypeCode(typeVal: string | number | null | undefined): string {
   if (!typeVal) return '1'; // Default to LR (West Bengal Hal)
   const val = String(typeVal).trim().toUpperCase();
-  if (val === '1' || val === 'LR') return '1';
-  if (val === '2' || val === 'RS') return '2';
-  if (val === '3' || val === 'CS') return '3';
-  return val.slice(0, 4);
+  if (val === '1' || val === 'LR' || val.startsWith('LR')) return '1';
+  if (val === '2' || val === 'RS' || val.startsWith('RS')) return '2';
+  if (val === '3' || val === 'CS' || val.startsWith('CS')) return '3';
+  return '1';
 }
 
 /**
@@ -135,10 +135,10 @@ export function getPlotTypeCode(typeVal: string | number | null | undefined): st
 export function getPlotTypeLabel(typeVal: string | number | null | undefined): string {
   if (!typeVal) return 'LR';
   const val = String(typeVal).trim().toUpperCase();
-  if (val === '1' || val === 'LR') return 'LR';
-  if (val === '2' || val === 'RS') return 'RS';
-  if (val === '3' || val === 'CS') return 'CS';
-  return val;
+  if (val === '1' || val === 'LR' || val.startsWith('LR')) return 'LR';
+  if (val === '2' || val === 'RS' || val.startsWith('RS')) return 'RS';
+  if (val === '3' || val === 'CS' || val.startsWith('CS')) return 'CS';
+  return 'LR';
 }
 
 /**
@@ -148,7 +148,8 @@ export function extractPlotType(plotItem: any): { code: string; label: string } 
   if (!plotItem) return { code: '1', label: 'LR' };
   
   if (typeof plotItem === 'object') {
-    const directTy = plotItem.plot_ty || plotItem.khatian_type || plotItem.land_type;
+    // Note: Do NOT fall back to land_type (e.g. 'Agricultural'), which is land classification, not tenancy type
+    const directTy = plotItem.khatian_type || plotItem.plot_ty;
     if (directTy) {
       const code = getPlotTypeCode(directTy);
       return { code, label: getPlotTypeLabel(code) };

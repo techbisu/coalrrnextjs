@@ -3,7 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { dec, iso } from '@/app/api/_lib'
 import { db } from '@/lib/db'
-import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { getDisplayPlotNo, getPlotTypeLabel } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { createHash } from 'crypto'
 import fs from 'fs'
@@ -98,6 +98,8 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             plot_no: rawNo,
             display_plot_no: cleanPlotNo,
             khatian_no: cp.khatian_no || '-',
+            khatian_type: getPlotTypeLabel(cp.khatian_type || plotInfo?.plot_ty || 'LR'),
+            plot_ty: getPlotTypeLabel(plotInfo?.plot_ty || cp.khatian_type || 'LR'),
             own_share_acres: shareVal,
             total_ror_area: Number(cp.total_ror_area ?? 0),
             mouza: plotInfo?.mouza?.mouza_en || (plotInfo?.jl_no ? `JL-${plotInfo.jl_no} Mouza` : "N/A"),
@@ -141,9 +143,12 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           ? Array.from(new Set(mappedPlots.map(mp => mp.khatian_no).filter((k: string) => k && k !== '-'))).join(', ') || c.khatian_no || '-'
           : (c.khatian_no || '-')
 
+        const submittedAtMs = c.submitted_at
+          ? new Date(c.submitted_at).getTime()
+          : (c.entry_ts ? new Date(c.entry_ts).getTime() : null)
         const twEnds = c.transparency_window_ends_at
           ? new Date(c.transparency_window_ends_at).getTime()
-          : null
+          : (submittedAtMs ? submittedAtMs + 21 * 86400000 : null)
         const daysRemaining = twEnds ? Math.ceil((twEnds - now) / 86400000) : null
 
         const primaryProposalObj: any = proposalMap.get(String((p as any)?.proposal_id || mappedPlots[0]?.proposal_id))
@@ -258,6 +263,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           land_type: p?.plot_ty || "Agricultural",
           own_share_acres: totalShareAcres,
           khatian_no: khatianNoStr,
+          khatian_type: mappedPlots[0]?.khatian_type || 'LR',
           plots: mappedPlots,
           form_i_claim_plot: mappedPlots,
           plot_count: mappedPlots.length > 0 ? mappedPlots.length : 1,
@@ -286,7 +292,7 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.state || "Drafting",
           ecl_approval_status: c.ecl_approval_status || "PENDING",
           submitted_at: iso(c.submitted_at),
-          transparency_window_ends_at: iso(c.transparency_window_ends_at),
+          transparency_window_ends_at: iso(c.transparency_window_ends_at) || (twEnds ? new Date(twEnds).toISOString() : null),
           daysRemaining,
           entry_ts: c.entry_ts
             ? new Date(c.entry_ts).toISOString()

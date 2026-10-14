@@ -75,4 +75,5 @@ export interface IShareRegisterRepository {
     actor: string
   }): Promise<any>
   deleteEntry(shareRegId: string): Promise<{ success: boolean; error?: string }>
+  findByOwnerId(ownerId: string, tx?: TxClient): Promise<any[]>
 }

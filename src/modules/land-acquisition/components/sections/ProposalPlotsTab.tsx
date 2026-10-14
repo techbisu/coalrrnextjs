@@ -7,6 +7,7 @@ import {
   Tag, Info, Scale, ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '@/authorization/providers/AuthProvider'
+import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 import { DataTable } from '@/shared/components/coalrr'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -149,7 +150,7 @@ export function ProposalPlotsTab({
 
   // Permission logic
   const hasGrievances = (schedule as any).grievances?.some((g: any) => !g.resolution)
-  const isAGM = user?.roles.includes('area_gm')
+  const isAGM = hasRole(user, 'area_gm')
   const canEdit = isDrafting || (hasGrievances && isAGM)
 
   // Amendment A6: Prior purchase tagging allowed during CrossCollieryVerification or Drafting
@@ -157,7 +158,7 @@ export function ProposalPlotsTab({
     normalizedState === 'CrossCollieryVerification' ||
     normalizedState === 'UnitSubmitted' ||
     Boolean(schedule.adjacent_colliery) ||
-    Boolean(user?.roles?.some(r => r.includes('adjacent') || r.includes('surveyor') || r.includes('admin')))
+    hasAnyRole(user, ['adjacent', 'surveyor', 'admin', 'Super Administrator'])
 
   const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<'ALL' | 'A' | 'B' | 'C'>('ALL')
