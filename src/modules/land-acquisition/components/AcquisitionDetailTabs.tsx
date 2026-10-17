@@ -5,7 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { Can } from '@/authorization/components/Can'
 import {
-  SectionCard, DataTable, StateBadge, SmartChecklist, ApprovalPanel, StatusTimeline, WorkflowActionCommandCenter, PartialAreaInputDialog, ProcessActionCenter, UnifiedWorkflowTimeline, WorkflowTimelineFeed, WorkflowActionBar
+  SectionCard, DataTable, StateBadge, SmartChecklist, ApprovalPanel, StatusTimeline, WorkflowActionCommandCenter, PartialAreaInputDialog, ProcessActionCenter, UnifiedWorkflowTimeline, WorkflowTimelineFeed, WorkflowActionBar,
+  SectionStatusCards, UnifiedRoutingActionDialog
 } from '@/shared/components/coalrr'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config'
@@ -114,6 +115,8 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
   const [chosenTab, setChosenTab] = React.useState<'checklist' | 'plots' | 'milestones' | null>(null)
   const [selectedTransition, setSelectedTransition] = React.useState<WorkflowTransitionOption | null>(null)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
+  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = React.useState(false)
+  const [routingActionType, setRoutingActionType] = React.useState<'FORWARD' | 'RETURN' | 'ESCALATE' | 'REVIEW_REQUEST'>('FORWARD')
 
   const actorRole = mapUserRole(user?.roles?.[0])
 
@@ -124,7 +127,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
     actorRole
   )
 
-  const modeId = (schedule as any).acq_mode_id ? Number((schedule as any).acq_mode_id) : undefined
+  const modeId = schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined
   const workflowCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId)
   const { data: dbStatesData, isLoading: statesLoading } = useQuery({
     queryKey: ['workflow-states', workflowCode],
@@ -200,6 +203,19 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             }}
           />
 
+          <SectionStatusCards
+            proposalId={schedule.id}
+            currentState={currentStateCode}
+            onNavigateTab={(tab) => {
+              if (tab === 'plots' || tab === 'cost-sheet') chooseTab('plots')
+              else if (tab === 'checklist') chooseTab('checklist')
+            }}
+            onTriggerForward={() => {
+              setRoutingActionType('FORWARD')
+              setIsRoutingDialogOpen(true)
+            }}
+          />
+
           <Tabs value={activeTab} onValueChange={(val: any) => chooseTab(val)} className="w-full">
             <TabsList className="w-fit flex-wrap">
               <TabsTrigger value="checklist"><FileText className="mr-2 h-3.5 w-3.5" /> {t('tabs.checklist')}</TabsTrigger>
@@ -231,7 +247,9 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             onActionTriggered={handleProcessUpdated}
             onSelectTransition={(t) => {
               setSelectedTransition(t)
-              setIsDialogOpen(true)
+              const action = (t.name?.toLowerCase().includes('return') || t.name?.toLowerCase().includes('reject')) ? 'RETURN' : 'FORWARD'
+              setRoutingActionType(action)
+              setIsRoutingDialogOpen(true)
             }}
           />
           <ProposalMetaBreakdownCard schedule={schedule} />
@@ -246,6 +264,15 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         moduleCode={MODULE_CODES.LAND_SCHEDULE}
         entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         transition={selectedTransition as any}
+      />
+
+      <UnifiedRoutingActionDialog
+        open={isRoutingDialogOpen}
+        onOpenChange={setIsRoutingDialogOpen}
+        entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+        entityId={schedule.id}
+        defaultAction={routingActionType}
+        onSuccess={handleProcessUpdated}
       />
 
       {/* Mobile: compact jump bar to the sidebar action panel — navigation only;
@@ -704,7 +731,7 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
 function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
   const t = useAppTranslation('land_acquisition')
-  const modeId = (schedule as any).acq_mode_id ? Number((schedule as any).acq_mode_id) : undefined
+  const modeId = schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined
   const workflowCode = modeId ? resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId) : MODULE_CODES.LAND_SCHEDULE
 
   // DB-driven definitions (milestone_definition table) via the definitions API —

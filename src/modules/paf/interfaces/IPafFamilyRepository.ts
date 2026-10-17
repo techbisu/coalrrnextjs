@@ -114,10 +114,10 @@ export interface CreateMemberDto {
 
 export interface IPafFamilyRepository {
   /**
-   * Atomically increments the per-proposal sequence and returns the new PAF ID string.
-   * Must be called inside the same transaction as family creation.
+   * Allocates a 16-digit numeric PAF ID (DEC-11, BR-36) with embedded area code.
+   * Returns Fail('PAF_ID_AREA_REQUIRED') if area code cannot be resolved.
    */
-  allocatePafId(projCd: string): Promise<Result<string, string>>
+  allocatePafId(areaOrProposalId: string): Promise<Result<string, string>>
 
   /**
    * Resolves the project code (master.project.proj_cd) for a proposal.

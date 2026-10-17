@@ -14,7 +14,7 @@
 
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID, WORKFLOW_CODES, isDraftingState } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID, WORKFLOW_CODES } from '@/core/config/module-codes.config'
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
 import { resolveTargetFsmState } from '@/core/workflow/services/WorkflowTransitionAuthority'
 import { resolveWorkflowCode } from '@/core/config/module-codes.config'
@@ -136,17 +136,6 @@ export class LandAcqWorkflowService {
         },
         select: { workflow_state_code: true, group_code: true },
       });
-      const initialFsmState = initialGroup?.group_code || initialPhase;
-      const initialOverallStatus = isDraftingState(initialGroup?.workflow_state_code || initialFsmState) ? 'Drafting' : 'InApproval';
-
-      // Sync proposal current_stage_cd with the initial workflow FSM state code
-      await db.acq_proposal.update({
-        where: { proposal_id: proposalId },
-        data: {
-          current_stage_cd: initialFsmState,
-          overall_status: initialOverallStatus,
-        }
-      })
 
       return Ok({ instanceId: instance.id, phase: initialPhase, tasksSpawned: spawnResult.value!.spawned })
     } catch (e: any) {
@@ -557,70 +546,6 @@ export class LandAcqWorkflowService {
         },
         factsResult.facts
       )
-
-      if (transitionResult.isSuccess) {
-        // Resolve canonical FSM state (BR-21, fail-loud): state-code hit first,
-        // then process_step_group.workflow_state_code mapping. NO literal
-        // fallback — an unresolvable target is a config defect, not a pass.
-        const proposalRow = await db.acq_proposal.findUnique({
-          where: { proposal_id: proposalId },
-          select: { workflow_code: true },
-        });
-        if (!proposalRow?.workflow_code) {
-          return Fail(`acq_proposal ${proposalId} has no workflow_code (seed invariant violated); cannot resolve canonical FSM state`);
-        }
-        const directState = await db.workflow_states.findFirst({
-          where: { workflow_code: proposalRow.workflow_code, state_code: targetPhase, is_active: true },
-          select: { state_code: true },
-        });
-        let canonicalFsmState: string | null = directState?.state_code ?? null;
-        if (!canonicalFsmState) {
-          const targetGroup = await db.process_step_group.findFirst({
-            where: {
-              group_code: targetPhase,
-              process_code: { in: [proposalRow.workflow_code, 'LAND_SCHEDULE'] },
-              is_active: true,
-            },
-            select: { required_for_transition: true },
-          });
-          canonicalFsmState = targetGroup?.required_for_transition ?? null;
-        }
-        if (!canonicalFsmState) {
-          return Fail(`Target phase '${targetPhase}' resolves to no canonical workflow state on ${proposalRow.workflow_code} — forward refused (BR-21)`);
-        }
-
-        // Spine sync (E2/T2A): overall_status mirrors the canonical FSM state on
-        // EVERY forward; run-completion terminals map to the legacy summary codes.
-        const overallStatusUpdate: string =
-          canonicalFsmState === 'Published' ? 'APPROVED'
-          : canonicalFsmState === 'Rejected' ? 'REJECTED'
-          : canonicalFsmState;
-
-        // CR2(b) — instance closure happens ONLY on run-completion terminals
-        // (Published★ / Rejected★). AdministrativeApproval is terminal-FLAGGED
-        // as a GATE (M58: the apex sanction is recorded there), but the run
-        // continues through gazette/deed/mutation phases — closing the instance
-        // here would strand every proposal mid-chain.
-        const isRunComplete = RUN_COMPLETION_TERMINAL_STATES.has(canonicalFsmState);
-
-        await db.$transaction([
-          // 1. Sync proposal spine with canonical FSM state on EVERY forward
-          db.acq_proposal.update({
-            where: { proposal_id: proposalId },
-            data: {
-              current_stage_cd: canonicalFsmState,
-              overall_status: overallStatusUpdate,
-            },
-          }),
-          // 2. Only on run completion, mark process instance as COMPLETED
-          ...(isRunComplete ? [
-            db.process_instance.update({
-              where: { id: instance.id },
-              data: { status: 'COMPLETED', completed_at: new Date() },
-            })
-          ] : []),
-        ]);
-      }
 
       return transitionResult
     } catch (e: any) {

@@ -203,7 +203,8 @@ export class PrismaPossessionRepository implements IPossessionRepository {
   }
 
   private getDb(tx?: TxClient): any {
-    return tx ?? db;
+    if (tx) return tx as any;
+    return db as any;
   }
 
   async createRecord(record: Partial<PossessionRecordEntity>, tx?: TxClient): Promise<PossessionRecordEntity> {

@@ -147,8 +147,7 @@ describe('Workflow Snapshot Route & Service Robustness', () => {
       vi.mocked(db.process_instance.findFirst).mockResolvedValue(null);
       vi.mocked(db.acq_proposal.findUnique).mockResolvedValue({
         proposal_id: 'prop-fallback-01',
-        current_stage_cd: 'DP_AREA_REVIEW',
-        overall_status: 'IN_PROGRESS',
+        overall_status: 'DP_AREA_REVIEW',
         proposal_no: 'PROP/2026/001',
       } as any);
       vi.mocked(db.workflow_action_history.findMany).mockResolvedValue([]);

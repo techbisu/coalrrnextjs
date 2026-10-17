@@ -58,6 +58,16 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
               `PAY-ALREADY-PURCHASED: Cannot compensate plot ${input.plot_no} — plot is fully purchased/vested by ECL (Annexure B)`
             );
           }
+
+          // Partial plot Annexure C check: available_area arithmetic
+          if (plotSchedule.available_area !== undefined && plotSchedule.available_area !== null) {
+            const avail = Number(plotSchedule.available_area);
+            if (Number(input.own_share_acres) > avail) {
+              return Fail(
+                `PAY-EXCEEDS-AVAILABLE-AREA: Cannot compensate ${input.own_share_acres} acres on plot ${input.plot_no} — available unpurchased area is ${avail} acres`
+              );
+            }
+          }
         }
       }
 

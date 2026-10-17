@@ -440,6 +440,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     acq_status?: string;
     previously_purchased_area?: number;
     total_ror_area?: number;
+    available_area?: number;
   } | null> {
     const rawPlot = plotNo.trim();
     const cleanPlot = rawPlot.replace(/^(LR|RS|CS)\s+/i, '');
@@ -460,6 +461,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
         acq_status: true,
         previously_purchased_area: true,
         total_ror_area: true,
+        available_area: true,
       },
     });
 
@@ -470,6 +472,7 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
       acq_status: plot.acq_status ?? undefined,
       previously_purchased_area: Number(plot.previously_purchased_area || 0),
       total_ror_area: Number(plot.total_ror_area || 0),
+      available_area: Number((plot as any).available_area || 0),
     };
   }
 }

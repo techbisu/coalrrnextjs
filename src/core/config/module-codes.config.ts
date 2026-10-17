@@ -290,9 +290,9 @@ const LAND_SCHEDULE_MACHINE_CODES: readonly string[] = [
  *
  * Other modules pass through unchanged (workflow_code === module code).
  */
-export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string | number): string {
+export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string | number | bigint): string {
   const canonicalModule = normalizeModuleCode(moduleCode)
-  if (!acqModeIdOrCode) return canonicalModule
+  if (acqModeIdOrCode == null || acqModeIdOrCode === '') return canonicalModule
 
   const sanitized = String(acqModeIdOrCode).toUpperCase().trim().replace(/[^A-Z0-9]/g, '_')
 
@@ -326,12 +326,15 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
 export { WORKFLOW_STATES, isKnownWorkflowState } from '@/core/workflow/config/workflow-states.config'
 
 /**
- * Canonical drafting/preparation phases across all acquisition modes and workflows.
- * In any of these phases, plot additions, modifications, and deletions are permitted
- * unless the schedule has been explicitly locked (plots_locked = true).
+ * @deprecated Phase 2 Mutability Purge (DEC-4 / M73).
+ * Do NOT use for production mutation gating or authorization checks.
+ * Mutation gating MUST use the canonical 2-line authority:
+ *   const state = await resolveCurrentState(proposal);
+ *   const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+ * Or synchronously in UI:
+ *   workflowStateService.allowsEditSync(state)
  *
- * NOTE: For dynamic, 100% DB-driven evaluation, use `workflowStateService.allowsEdit(workflowCode, state)`.
- * This Set is retained as a safe backward-compatible synchronous fallback for UI components.
+ * Retained strictly as a backward-compatible synchronous fallback for legacy tests or offline UI components.
  */
 export const DRAFTING_PHASES = new Set<string>([
   'Drafting',
@@ -351,6 +354,9 @@ export const DRAFTING_PHASES = new Set<string>([
 ])
 
 /**
+ * @deprecated Phase 2 Mutability Purge (DEC-4 / M73).
+ * Use `workflowStateService.allowsEdit(workflowCode, state)` or `workflowStateService.allowsEditSync(state)`.
+ *
  * Returns true if the given workflow state, phase, or overall status corresponds
  * to an editable drafting or preparation phase.
  */

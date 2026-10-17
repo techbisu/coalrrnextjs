@@ -34,19 +34,19 @@ export function UpdateRatesDialog({
   const [loading, setLoading] = useState(false)
 
   const [form, setForm] = useState({
-    rate_tenancy_land_with_emp: Number((schedule as any).rate_tenancy_with_emp || 0),
-    rate_tenancy_land_no_emp: Number((schedule as any).rate_tenancy_no_emp || 0),
-    rate_govt_land: Number((schedule as any).rate_govt_land || 0),
-    rate_forest_land: Number((schedule as any).rate_forest_land || 0),
+    rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp || 0),
+    rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp || 0),
+    rate_govt_land: Number(schedule.rate_govt_land || 0),
+    rate_forest_land: Number(schedule.rate_forest_land || 0),
   })
 
   React.useEffect(() => {
     if (open) {
       setForm({
-        rate_tenancy_land_with_emp: Number((schedule as any).rate_tenancy_with_emp || 0),
-        rate_tenancy_land_no_emp: Number((schedule as any).rate_tenancy_no_emp || 0),
-        rate_govt_land: Number((schedule as any).rate_govt_land || 0),
-        rate_forest_land: Number((schedule as any).rate_forest_land || 0),
+        rate_tenancy_land_with_emp: Number(schedule.rate_tenancy_with_emp || 0),
+        rate_tenancy_land_no_emp: Number(schedule.rate_tenancy_no_emp || 0),
+        rate_govt_land: Number(schedule.rate_govt_land || 0),
+        rate_forest_land: Number(schedule.rate_forest_land || 0),
       })
     }
   }, [open, schedule])

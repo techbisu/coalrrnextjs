@@ -179,7 +179,28 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   PROJECT_BASELINE_LOCKED: createAuditHandler('PROJECT_BASELINE_LOCKED'),
   PROJECT_LOCKED: createAuditHandler('PROJECT_LOCKED'),
 
-  // Workflow & Docs
+  // Workflow & Sections
+  WORKFLOW_ROUTE_CHANGED: async (payload: any) => {
+    // Notify-only event; connects to audit & SSE stream.
+    // Routing correctness NEVER rides events (router is synchronous in-tx); events notify only.
+    try {
+      await Audit.logCustomAction({
+        activity: `Workflow route changed: ${payload.data?.action_type || 'ROUTING_ACTION'} on ${payload.data?.entity_type || payload.module}:${payload.data?.entity_id || payload.entity_id}`,
+        userId: String(payload.user_id || 'system'),
+      })
+    } catch {}
+    return { handled: true, action: 'WORKFLOW_ROUTE_CHANGED_NOTIFIED' }
+  },
+  SECTION_COMPLETED: async (payload: any) => {
+    // Powers workspace live badges & notifications
+    try {
+      await Audit.logCustomAction({
+        activity: `Section completed: ${payload.data?.section_key} on ${payload.data?.entity_type || payload.module}:${payload.data?.entity_id || payload.entity_id} (is_complete=${payload.data?.is_complete})`,
+        userId: String(payload.user_id || 'system'),
+      })
+    } catch {}
+    return { handled: true, action: 'SECTION_COMPLETED_NOTIFIED' }
+  },
   WORKFLOW_UPDATED: createAuditHandler('WORKFLOW_UPDATED'),
   DOCUMENT_REVIEWED: createAuditHandler('DOCUMENT_REVIEWED'),
   DOCUMENT_REVISION_REQUESTED: createAuditHandler('DOCUMENT_REVISION_REQUESTED'),
@@ -192,6 +213,8 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   MASTER_DATA_UPDATED: createAuditHandler('MASTER_DATA_AUDITED'),
   SETTINGS_CHANGED: createAuditHandler('SETTINGS_CHANGED'),
   USER_LOGIN_OTP: createAuditHandler('USER_LOGIN_OTP'),
+  USER_LOGIN_OTP_EMAIL_FALLBACK: createAuditHandler('USER_LOGIN_OTP_EMAIL_FALLBACK'),
+  USER_ROLE_ASSIGNED: createAuditHandler('USER_ROLE_ASSIGNED'),
   GENERIC_OTP_REQUESTED: createAuditHandler('GENERIC_OTP_REQUESTED'),
   ADMIN_ROLE_CREATED: createAuditHandler('ADMIN_ROLE_CREATED'),
   ADMIN_ROLE_UPDATED: createAuditHandler('ADMIN_ROLE_UPDATED'),

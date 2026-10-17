@@ -35,7 +35,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
   // Fetch summary data
   useEffect(() => {
     if (pafId) {
-      fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
+      fetch(`/api/paf/family/${pafId}`)
         .then((res) => {
           if (!res.ok) return null
           return res.json()
@@ -54,7 +54,7 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
   const onSubmit = async (data: Step5Input) => {
     setIsSubmitting(true)
     try {
-      const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}/submit`, {
+      const res = await fetch(`/api/paf/family/${pafId}/submit`, {
         method: 'POST',
       })
       

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { acqProposalRepository, updateProposalCostSheetUseCase } from '@/infrastructure/di/Container'
+import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
 
 export async function GET(
   request: NextRequest,
@@ -62,9 +65,10 @@ export async function PATCH(
       return NextResponse.json({ error: `Proposal '${id}' not found` }, { status: 404 })
     }
 
-    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true
-    const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.overall_status) || ['Drafting', 'DRAFT', 'DRAFTING'].includes(proposal.current_stage_cd) || isLimitBreached
-    if (!isDrafting) {
+    const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+    const state = await resolveCurrentState(id);
+    const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+    if (!isEditable) {
       return NextResponse.json(
         { error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.' },
         { status: 409 }

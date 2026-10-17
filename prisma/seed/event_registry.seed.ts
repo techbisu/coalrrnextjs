@@ -9,6 +9,8 @@ export async function seedEventRegistry(db: PrismaClient) {
     { event_name: 'USER_ROLE_ASSIGNED', module: 'iam', description: 'Triggered when a User is assigned a new Role' },
     { event_name: 'SETTINGS_CHANGED', module: 'admin', description: 'Triggered when Enterprise Settings are modified' },
     { event_name: 'PROPOSAL_APPROVED', module: 'land-acquisition', description: 'Triggered when a Land Schedule is approved' },
+    { event_name: 'WORKFLOW_ROUTE_CHANGED', module: 'workflow', description: 'Triggered when a routing action is executed (notifies SSE & inbox)' },
+    { event_name: 'SECTION_COMPLETED', module: 'workflow', description: 'Triggered when a workspace section completeness status changes' },
   ]
 
   for (const evt of events) {

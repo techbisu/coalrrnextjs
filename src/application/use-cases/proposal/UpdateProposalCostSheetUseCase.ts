@@ -1,6 +1,9 @@
-import { IProposalRepository, ProposalDTO, ProposalCostSheetData } from '@/domain/entities/proposal'
+import { IProposalRepository, ProposalDTO } from '@/domain/entities/proposal'
 import { Result, Fail } from '@/core/result/Result'
 import { proposalCostSheetSchema, ProposalCostSheetInput } from '@/shared/schemas/proposal-cost-sheet.schema'
+import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 
 export class UpdateProposalCostSheetUseCase {
   constructor(private proposalRepository: IProposalRepository) {}
@@ -17,13 +20,34 @@ export class UpdateProposalCostSheetUseCase {
         return Result.fail(new Error(`Proposal '${proposalId}' not found`))
       }
 
-      const isLimitBreached = existing.overall_status === 'LimitBreached' || existing.current_stage_cd === 'LimitBreached' || (existing as any).is_limit_breached === true
-      const isDrafting = ['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.overall_status) || ['Drafting', 'DRAFT', 'DRAFTING'].includes(existing.current_stage_cd) || isLimitBreached
-      if (!isDrafting) {
+      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, existing.acq_mode_id)
+      const state = await resolveCurrentState(proposalId)
+      const isEditable = await workflowStateService.allowsEdit(wfCode, state)
+      if (!isEditable) {
         return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
       }
 
       const updated = await this.proposalRepository.updateProposalCostSheet(proposalId, parsed.data)
+
+      // Dispatch SECTION_COMPLETED for live workspace badges
+      const { EventBus } = await import('@/core/notifications/EventBus')
+      const { CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config')
+      const { nowEpoch } = await import('@/shared/utils/epoch')
+
+      await EventBus.publish({
+        event_name: 'SECTION_COMPLETED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: proposalId,
+        user_id: String((existing as any)?.entry_by || 'system'),
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          section_key: 'CALCULATION_SHEET',
+          is_complete: true,
+          completed_at: Number(nowEpoch()),
+        },
+      }).catch((e) => console.warn('[UpdateProposalCostSheetUseCase] EventBus.publish warning:', e))
+
       return Result.ok(updated)
     } catch (err: any) {
       return Result.fail(new Error(err.message || 'Failed to update proposal cost sheet'))

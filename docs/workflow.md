@@ -1,284 +1,159 @@
-# Workflow Engine & Inbox Architecture Documentation
+# COALRR Workflow Engine Architecture
 
-## 1. Overview & System Purpose
-
-The **COALRR Workflow Engine & Unified Inbox** orchestrates all multi-tier colliery and statutory lifecycle processes across Land Acquisition (CBA Act 1957, RFCTLARR Act 2013, Direct Purchase), Claims Verification, PAF Census, and Compensation / R&R Payrolls.
-
-The architecture eliminates legacy table disconnects by unifying desk-level work items directly in `public.workflow_task`, while governing macro statutory transitions through `WorkflowEngineServer` and database-seeded finite state machines (`public.workflow_states` & `public.workflow_transitions`).
+> **Status**: RATIFIED POST-SIMPLIFICATION SPECIFICATION (M2 Release)  
+> **Architecture**: Clean Architecture / Single-Writer State Spine / Database-Driven FSM (DEC-4, DEC-10, DEC-21, DEC-25)  
+> **Authoritative Invariants**: BR-21 (Fail-Loud), BR-22 (No Inline Roles), BR-23 (Scope Join), BR-29 (Routing Action), BR-30 (Assignment Pinning), BR-31 (One Owner), BR-32 (Immutability), BR-33 (Review-Only), BR-34 (Derived Sections).
 
 ---
 
-## 2. Core Architecture: Macro vs. Micro Orchestration
+## 1. Overview & Architecture Purpose
 
-COALRR enforces a 2-level hierarchical process model:
+The **COALRR Workflow Engine** coordinates multi-tier colliery, area, and headquarters approval lifecycles across Land Acquisition (CBA Act 1957, RFCTLARR Act 2013, Direct Purchase), Claims Verification, PAF Census, and Compensation / R&R Payrolls.
 
-```mermaid
-flowchart TD
-    subgraph Macro Level ["Macro Statutory State Machine (FSM)"]
-        FSMState["public.workflow_states (101 canonical states)"]
-        FSMTrans["public.workflow_transitions (116 transitions)"]
-        OverallStatus["acquisition.acq_proposal.overall_status (VARCHAR(50))"]
-    end
-
-    subgraph Micro Level ["Micro Operational Desk Level"]
-        PSG["public.process_step_group (Step Groups)"]
-        PSD["public.process_step_definition (Step Templates)"]
-        WT["public.workflow_task (Live Runtime Tasks)"]
-    end
-
-    subgraph Orchestration Engine
-        WES["WorkflowEngineServer (Macro Transition Router)"]
-        TWE["TaskWorkflowEngine (Micro Task & Phase Spawner)"]
-        PIS["ProcessInstanceService (Instance Manager)"]
-        TLS["TimelineService (Audit Logger)"]
-    end
-
-    WES -->|Evaluate Rules & Permissions| FSMTrans
-    WES -->|Advance Macro Status| OverallStatus
-    WES -->|Delegate Step Group Hop| TWE
-    TWE -->|Spawn Required Tasks| WT
-    TWE -->|Record Audit Event| TLS
-    WT -->|Task Completion Events| TWE
-```
-
-### 1. Macro Statutory Level (`public.workflow_states`)
-- Tracks formal legal progress: Section 4/7/9/11 Gazette publications, Administrative Approvals, Mutation, and Disbursement.
-- Governed by state machine codes (`MODULE_CODES.LAND_SCHEDULE_CBA`, `LAND_SCHEDULE_DP`, `LAND_SCHEDULE_RFCTLARR`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `FORM_I_CLAIM`).
-- Macro transitions require canonical statutory permissions (`public.workflow_transitions.required_permission`), e.g., `proposal.submit`, `proposal.approve`, `payroll.forward`.
-
-### 2. Micro Operational Level (`public.process_step_group` & `public.workflow_task`)
-- Operational task groups mapped via foreign key `workflow_state_code` to `workflow_states.state_code` ($N \text{ groups} : 1 \text{ state}$).
-- Advance `process_instance.current_phase`.
-- Spawns operational desk-level tasks assigned to specific colliery user roles (`Surveyor`, `Land Officer`, `Area Land Officer`, `General Manager`, `Finance Officer`).
-- Macro state advances only when the last operational step group for that state is exhausted.
+Following the **M2 Workflow Simplification-by-Deletion**, all competing dual spines, secondary status columns, static heuristic sets, and ad-hoc locking mechanisms have been permanently eliminated. The platform operates on a **Single-Writer State Machine Spine** where:
+1. `public.process_instance.current_phase` is the sole operational phase of any workflow run, written exclusively by `TaskWorkflowEngine`.
+2. Macro domain status on parent records (e.g. `acquisition.acq_proposal.overall_status`) is synchronized atomically by `TaskWorkflowEngine` at major milestones.
+3. Mutability is derived dynamically via `public.workflow_states.allows_edit`.
+4. Routing transitions, consultative reviews, and returns are executed via `RoutingActionService` and recorded in the append-only ledger `public.workflow_routing_action`.
+5. Section readiness is computed on demand via `SectionRegistry`.
 
 ---
 
-## 3. Workflow Inbox: Direct Anchoring to `public.workflow_task`
+## 2. The One-Owner Architecture Table
 
-### Elimination of Legacy Review Task Table
-Historically, workflow tasks suffered from a disconnect: certain endpoints queried an empty legacy table (`public.workflow_review_task`), leaving user inboxes blank even while active processes were running.
+Every fundamental operational question in COALRR has exactly **ONE** owning table and resolution mechanism. Fallback `OR` expressions and competing columns are prohibited.
 
-The current platform unifies all operational actions onto `public.workflow_task`:
-- **Repository Interface**: `IWorkflowTaskRepository` (`src/domain/repositories/IWorkflowTaskRepository.ts`)
-- **Prisma Implementation**: `PrismaWorkflowTaskRepository` (`src/infrastructure/persistence/repositories/PrismaWorkflowTaskRepository.ts`)
-- **Use Case**: `GetWorkflowInboxUseCase` (`src/application/use-cases/workflow/GetWorkflowInboxUseCase.ts`)
-- **Endpoint**: `GET /api/workflow/inbox` (`src/app/api/workflow/inbox/route.ts`)
-
-### Task Hydration & Scope Filtering
-Tasks are queried with strict role/user assignment filtering:
-- **`scope: 'my'`**: Filters for tasks directly assigned to `user.id` or matching any of the user's active `roles` (Title Case matching).
-- **`scope: 'all'`**: Visible to managers or users with `workflow.view_all` permission.
-- **Polymorphic Hydration**: Each task resolves its parent `process_instance` to supply `entity_type` (e.g. `acq_land_schedule`) and `entity_id` (e.g. proposal ID), enabling instant deep navigation.
+| Question | Single Owner / SSoT | Resolution Mechanism | Invariant |
+|---|---|---|---|
+| **Where is this entity?** | `public.process_instance.current_phase` | `resolveCurrentState(entityId)` (macro domain status mirrored to `overall_status`) | BR-31 |
+| **Can I edit?** | `public.workflow_states.allows_edit` | `workflowStateService.allowsEdit(workflowCode, state)` | BR-31 |
+| **What's next?** | `public.workflow_transitions` | Dynamic route query via `TransitionRouter.resolveRoute(...)` | BR-21 |
+| **Did this action happen?** | `public.workflow_routing_action` | Canonical immutable ledger of all forward, return, and review hops | BR-29, BR-32 |
+| **Is this section done?** | `SectionRegistry` | Pure dynamic evaluator from live domain facts, never stored | BR-34 |
+| **Whose scope?** | `UserScopeService.scopeToWhere` | Joined through user organization scopes (`tier.unit_office`, `tier.area_office`, `tier.hq_office`) | BR-23 |
+| **Who knows?** | `TimelineService` & `EventBus` | Transactional outbox events (`WORKFLOW_ROUTE_CHANGED`, `SECTION_COMPLETED`) | BR-6, DEC-22 |
 
 ---
 
-## 4. Task Types & UX Interaction Ceremonies
+## 3. Two-Line Entity Mutability Formula
 
-Tasks in `public.workflow_task` are strictly categorized by `task_type`. In the UI (`WorkflowInboxView.tsx`), each task type activates a specialized interaction ceremony:
-
-| Task Type | Icon | Interactive Ceremony | Component | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| **`SIGNATURE`** | `PenTool` (Blue) | Digital Signing Ceremony Modal | `<SignatureConfirmationDialog>` | Prompts user for legal affirmation, validates signing key/role against `document_template_signature`, and records verified cryptographic signature. |
-| **`CHECKLIST`** | `ListChecks` (Violet) | Verification Drawer | `<ChecklistActionDrawer>` | Renders dynamic statutory checklist rules, evaluates AST condition expressions (`{ op, field, value }`), and allows document verification and attachment review. |
-| **`REVIEW`** | `FileText` (Amber) | Decision Modal with Mandatory Remarks | `<ReviewDecisionDialog>` | Renders proposal/claim dossier details, allows Approve, Reject, or Return to Previous Phase. **Mandatory remarks/comments required**. |
-| **`APPROVAL`** | `ShieldCheck` (Emerald) | Formal Sanction Decision Dialog | `<ReviewDecisionDialog>` | High-tier approval ceremony (CMD Sanction, Board Approval) enforcing mandatory remarks and immutable audit trail. |
-| **`DATA_ENTRY`** | `Layers` (Primary) | Direct Deep Navigation | In-place view router | Navigates the officer directly to the respective entity editor (plot schedule grid, claim review sheet, payroll builder). |
-
----
-
-## 5. Real-Time SSE Streaming & SLA Urgency Badging
-
-### Real-Time Event Pipeline
-The workflow inbox eliminates manual page reloads by establishing a persistent Server-Sent Events (SSE) connection:
-1. When a task is completed (`POST /api/workflow/tasks/complete`) or a phase is transitioned (`POST /api/workflow/transition`), the engine dispatches domain events to `EventBus`.
-2. An event is recorded into `public.outbox_events` and `public.timeline_event`.
-3. The SSE stream handler (`GET /api/workflow/realtime/stream`) monitors outbox events and pushes `WORKFLOW_UPDATED` payloads to connected clients.
-4. The client hook `useDashboardRealtime` or inbox listener invalidates React Query cache keys (`['workflow-inbox']`, `['dashboard']`), updating the UI immediately.
-
-### SLA Urgency Engine
-Every task tracks an optional statutory deadline `due_at`. The inbox renders real-time urgency indicators:
+All use cases, API routes, and components evaluate entity mutability using the unified 2-line formula:
 
 ```typescript
-// SLA Urgency Calculation (diffMs = dueTime - now)
-if (diffMs < 0) {
-  // Overdue: Pulsating destructive badge
-  <Badge variant="destructive" className="animate-pulse">
-    <AlertTriangle className="h-2.5 w-2.5" />
-    Overdue by {overdueDays} days
-  </Badge>
-} else if (diffHours <= 24) {
-  // Critical SLA (< 24 Hours)
-  <Badge className="border-warning bg-warning-soft text-warning-soft-foreground">
-    <Clock className="h-2.5 w-2.5" />
-    {diffHours} hours remaining
-  </Badge>
-} else if (diffDays <= 3) {
-  // Approaching SLA (< 3 Days)
-  <Badge className="border-warning bg-warning-soft text-warning-soft-foreground">
-    {diffDays} days remaining
-  </Badge>
-} else {
-  // Standard SLA
-  <Badge variant="outline" className="text-muted-foreground">Standard SLA</Badge>
+// ✅ CANONICAL 2-LINE FORMULA (No dual spines, no static Set, no plots_locked)
+const state = await resolveCurrentState(proposalId);
+const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+if (!isEditable) {
+  return Fail({ code: 'MUTABILITY_LOCKED', message: 'Entity is locked in current workflow state.' });
 }
 ```
 
----
-
-## 6. `WorkflowEngineServer`: Macro-Phase Transition Orchestration
-
-[`WorkflowEngineServer.ts`](file:///d:/coalrrnextjs/src/core/workflow/WorkflowEngineServer.ts) is the central server-side authority for executing workflow state transitions.
-
-### Key Capabilities & Boundary Gates
-1. **Routing Modes (`mode`)**:
-   - `auto`: System automatically computes eligible desks and users based on colliery organization tiers and role hierarchies.
-   - `suggest`: Forwarding user selects assignees strictly from within the system-computed eligible desk set.
-   - `override`: Privileged user reassigns outside the computed set. Bounded by role checks and generates a high-severity `TIMELINE_OVERRIDE` audit log.
-2. **Mandatory Justification Remarks**:
-   - Every forward transition or return-to-previous action requires non-empty remarks validated at the schema level (`WorkflowTransitionSchema`).
-3. **Blocking Task & Checklist Verification**:
-   - Verifies that zero unresolved blocking tasks (`is_blocking: true`, `status: 'PENDING'`) exist for the current operational phase.
-   - Verifies that all mandatory checklist requirements are satisfied.
-4. **Dossier Seal at Apex Entry (DEC-9 Compliance)**:
-   - When entering apex sanction states (`CmdSanctionPending` or `AdministrativeApproval`), the engine pre-asserts that the dossier is fully populated and executes `SealDossierUseCase`, locking all artifacts into an immutable ZIP bundle.
-5. **Macro FSM Advancement**:
-   - Once all step groups within a statutory state are satisfied, the engine advances `acquisition.acq_proposal.overall_status` (or the equivalent domain entity status).
-6. **Outbox & Timeline Emission**:
-   - Inserts audit records into `public.timeline_event` and `public.outbox_events` in the same database transaction.
-   - Dispatches background notifications via `JobDispatcherService`.
+- Synchronous client rendering uses `workflowStateService.allowsEditSync(state)` backed by database capabilities.
+- When proposals enter `LimitBreached` due to budget or land quota overrun, `allows_edit` remains `true` in `public.workflow_states` to allow self-remediation (plot adjustments, rate corrections) without administrative DB intervention.
 
 ---
 
-## 7. Universal 3-Layer Workflow Architecture (DEC-4 & DEC-21)
+## 4. Routing Action Contract (`public.workflow_routing_action`)
 
-To eliminate hardcoded string comparisons and dual-source drift across COALRR's 9 statutory acquisition and rehabilitation machines, the system employs a synchronized 3-layer workflow architecture:
+All lifecycle transitions, supervisor returns, and consultative reviews pass through `RoutingActionService` (`POST /api/workflow/routing-action`) and append to `public.workflow_routing_action`.
 
-```mermaid
-flowchart TD
-    subgraph Layer1 ["Layer 1: PostgreSQL Relational Catalog (Physical SSoT)"]
-        WS["public.workflow_states (101 active state rows)<br/>• state_code<br/>• step_order<br/>• allows_edit (M70)<br/>• is_initial (M70)<br/>• phase_category (M70)<br/>• is_terminal"]
-        WT["public.workflow_transitions (165 transitions)<br/>• from_state ➔ to_state<br/>• required_role<br/>• required_permission"]
-    end
+### 4.1 Action Types & Semantics
 
-    subgraph Layer2 ["Layer 2: TypeScript Authoritative Registry (Compile-Time SSoT)"]
-        WSC["src/core/workflow/config/workflow-states.config.ts<br/>• WORKFLOW_STATES.&lt;MACHINE&gt;.&lt;STATE&gt;<br/>• isKnownWorkflowState() type guard"]
-        MC["src/core/config/module-codes.config.ts<br/>• resolveWorkflowCode() (Mode ➔ Machine)"]
-    end
+| Action Type | State Machine Effect | Blocking Guards Evaluated? | Spawns Tasks? | Description |
+|---|---|---|---|---|
+| **`FORWARD`** | Advances `current_phase` to target | Yes (tasks, checklist, sections, EDX) | Yes (next phase tasks) | Standard forward progression through the approval hierarchy. |
+| **`RETURN`** | Reverts `current_phase` to upstream phase | No (remediation path) | Yes (rework tasks for upstream actor) | Rejects or returns proposal for corrections with remediation guidance. |
+| **`ESCALATE`** | Advances `current_phase` to escalation state | Yes (apex approval guards) | Yes (board / apex tasks) | Escalates over-budget or disputed proposals to Board / Director tier. |
+| **`REVIEW_REQUEST`** | **NO STATE CHANGE** (`current_phase` stays) | No (consultation) | Yes (non-blocking advisory task) | Sends proposal out for review without advancing state (BR-33). |
+| **`REVIEW_RESPONSE`** | **NO STATE CHANGE** (`current_phase` stays) | No (consultation completion) | No (completes advisory task) | Reviewer completes advisory review with written comments. |
+| **`RE_EXECUTE`** | Reverts & re-advances phase | Yes (fresh evaluation) | Yes (replaces target tasks) | Safe correction of routing error under strict pre-conditions (BR-30). |
 
-    subgraph Layer3 ["Layer 3: Cached Runtime Service & Verification"]
-        WSS["src/core/workflow/services/WorkflowStateService.ts<br/>• workflowStateService.allowsEdit(machine, state)<br/>• workflowStateService.getInitialState(machine)<br/>• workflowStateService.isTerminal(machine, state)<br/>• workflowStateService.getOutboundTransitions(machine, state)"]
-        CI["tests/unit/workflow/workflow-state-drift.test.ts<br/>• Zero-Drift CI Guard"]
-    end
+### 4.2 Routing Modes
 
-    WS <-->|Synchronized via CI Drift Guard| WSC
-    WT <-->|Verified via CI Drift Guard| CI
-    WS -->|In-Process RAM Cache (Map)| WSS
-    WSC -->|Type Contracts| WSS
-```
+- **`AUTO`**: Target desk roles and assignees are deterministically computed by `TransitionRouter.resolveRoute` ($assignees = \text{desk role} \land \text{entity scope}$).
+- **`SUGGEST`**: The initiator selects specific assignees from a pre-filtered list of eligible scoped officers returned by `TransitionRouter`.
+- **`OVERRIDE`**: Privileged administrators select an alternative desk with mandatory audited justification.
 
-### 7.1 Database Capability Columns (`public.workflow_states` / M70)
-Introduced in migration `M70_workflow_states_capability_flags.sql`, `public.workflow_states` includes explicit semantic capability flags:
-- **`allows_edit BOOLEAN NOT NULL DEFAULT false`**: Authoritative indicator whether entity mutation/editing (such as adding/modifying plot schedule rows, editing PAF family details, or updating payroll lines) is permissible in this state.
-- **`is_initial BOOLEAN NOT NULL DEFAULT false`**: Flags the designated initial/intake state for a machine (e.g. `Drafting`, `DRAFT`, `PAF_INTAKE`, `AWAITING_DISPATCH`, `POOLING`).
-- **`phase_category VARCHAR(40) NOT NULL DEFAULT 'OPERATIONAL'`**: High-level semantic categorization used across UI banners and audit grouping (`DRAFTING`, `VETTING`, `SANCTION`, `STATUTORY_NOTICE`, `SETTLEMENT`, `TERMINAL`, `OPERATIONAL`).
+### 4.3 Mandatory Justification Gate (BR-29)
 
-### 7.2 Supersession of Static `DRAFTING_PHASES` Heuristic
-Historically, application use cases and UI components checked mutability against a hardcoded 12-string Set (`DRAFTING_PHASES` in `module-codes.config.ts` or local copies in repositories).
-- **Superseded by**: `workflowStateService.allowsEdit(workflowCode, stateCode)` (or in synchronous UI hooks, DB-hydrated state flags).
-- **Migration & Compatibility**: `DRAFTING_PHASES` and `isDraftingState()` are retained exclusively as a safe backward-compatible synchronous fallback, while all domain use cases (e.g. `AddPlotsToProposalUseCase`, `DeletePlotUseCase`, `UpdatePlotUseCase`) evaluate `workflowStateService.allowsEdit(wfCode, stage)`.
+Every routing action requires a `justification` string of at least **20 non-whitespace characters** (`validation.justification_min_length`). Submissions with shorter or empty justifications fail-closed with HTTP 400 Bad Request.
 
----
+### 4.4 Review-Only Non-Advancement Semantics (BR-33)
 
-## 8. Catalog of Seeded Workflow Machines (101 States Across 9 Machines)
+Consultative reviews (`REVIEW_REQUEST` and `REVIEW_RESPONSE`) provide formal inter-departmental consultation (e.g. Legal vetting, Mining Survey scrutiny, Finance pre-check) without triggering state machine transitions:
+1. `process_instance.current_phase` and `overall_status` remain completely unchanged.
+2. The entity's `allows_edit` capability remains governed strictly by its active statutory state.
+3. An advisory non-blocking task (`task_type = 'REVIEW'`, `is_blocking = false`) is assigned to the requested reviewer.
+4. UI displays location projection: `{current_phase} (out for review with {reviewer})`.
+5. Upon completion, `REVIEW_RESPONSE` completes the advisory task and links back to the request via `parent_return_id`.
 
-The database catalog registers 101 active states distributed across 9 specialized workflow machines:
+### 4.5 Assignment Pinning & Safe Re-Execution (BR-30)
 
-| Machine (`workflow_code`) | Domain / Statutory Scope | States | Initial State | Terminal States |
-| :--- | :--- | :---: | :--- | :--- |
-| **`LAND_SCHEDULE_CBA`** | Coal Bearing Areas (Acq & Dev) Act 1957 gazette staircase | **23** | `Drafting` | `Published`, `Rejected` |
-| **`LAND_SCHEDULE_DP`** | Direct Purchase & negotiated bilateral deeds | **19** | `Drafting` | `Published`, `Rejected` |
-| **`LAND_SCHEDULE_RFCTLARR`** | RFCTLARR Act 2013 statutory notification regime | **17** | `Drafting` | `Published`, `Rejected` |
-| **`COMPENSATION_PAYROLL`** | Colliery land compensation sanction & award publishing | **8** | `Drafting` | `AwardPublished`, `Rejected` |
-| **`EMPLOYMENT_APP`** | Coal company employment sponsorship & 2-acre nominee pooling | **9** | `POOLING` | `APPOINTED`, `REJECTED` |
-| **`PAF_CENSUS`** | Project Affected Families (PAF) baseline socio-economic census | **4** | `PAF_INTAKE` | `PAF_LOCKED` |
-| **`POSSESSION`** | Physical land possession certificates & PAF demolition checks | **7** | `AWAITING_DISPATCH` | `SIGNED_LOCKED`, `REJECTED` |
-| **`RNR_PAYROLL`** | Rehabilitation & Resettlement grant/annuity award approvals | **8** | `Drafting` | `RnRAwardApproved`, `Rejected` |
-| **`DISBURSEMENT`** | Financial payment order RTGS execution & Form-D hash ledger | **6** | `DRAFT` | `RECONCILED`, `FAILED_EXECUTION` |
-
-### 8.1 Detailed Lifecycle State Matrix
-
-```text
-LAND_SCHEDULE_CBA (23 states):
-  Drafting [Edit] ➔ UnitSubmitted ➔ CrossCollieryVerification ➔ Reconciled ➔ AreaVetting ➔ HqVetting ➔
-  DirectorConsentPending ➔ CmdSanctionPending ➔ AdministrativeApproval ➔ BoardEscalation ➔
-  GazetteS4Pending ➔ GazetteS4Published ➔ Sec7Preparation [Edit] ➔ GazetteS7Pending ➔
-  GazetteS7Published ➔ CensusInProgress ➔ GazetteS9Pending ➔ GazetteS9Published ➔
-  GazetteS11Pending ➔ GazetteS11Published ➔ MutationPending ➔ Published [Terminal] / Rejected [Terminal]
-
-LAND_SCHEDULE_DP (19 states):
-  Drafting [Edit] ➔ UnitSubmitted ➔ CrossCollieryVerification ➔ Reconciled ➔ AreaVetting ➔ HqVetting ➔
-  DirectorConsentPending ➔ CmdSanctionPending ➔ AdministrativeApproval ➔ BoardEscalation ➔
-  DocketIssued ➔ NegotiationInProgress ➔ RateFinalized ➔ DeedExecutionPending ➔
-  DeedExecuted ➔ CompensationPending ➔ MutationPending ➔ Published [Terminal] / Rejected [Terminal]
-
-LAND_SCHEDULE_RFCTLARR (17 states):
-  Drafting [Edit] ➔ UnitSubmitted ➔ CrossCollieryVerification ➔ Reconciled ➔ AreaVetting ➔ HqVetting ➔
-  DirectorConsentPending ➔ CmdSanctionPending ➔ AdministrativeApproval ➔ BoardEscalation ➔
-  StateLaApplicationPending ➔ CostDepositPending ➔ Sec19Pending ➔ Sec19Published ➔
-  MutationPending ➔ Published [Terminal] / Rejected [Terminal]
-
-COMPENSATION_PAYROLL (8 states):
-  Drafting [Edit] ➔ UnitSubmitted ➔ AreaVetting ➔ HqVetting ➔ DirectorConsent ➔
-  CmdSanction ➔ AwardPublished [Terminal] / Rejected [Terminal]
-
-RNR_PAYROLL (8 states):
-  Drafting [Edit] ➔ UnitSubmitted ➔ AreaVetting ➔ HqVetting ➔ DirectorConsent ➔
-  CmdSanction ➔ RnRAwardApproved [Terminal] / Rejected [Terminal]
-
-DISBURSEMENT (6 states):
-  DRAFT [Edit] ➔ CONVERGENCE_VERIFIED ➔ FINANCE_APPROVED ➔ EXECUTED ➔
-  RECONCILED [Terminal] / FAILED_EXECUTION [Terminal]
-
-EMPLOYMENT_APP (9 states):
-  POOLING [Edit] ➔ THRESHOLD_MET [Edit] ➔ FORM_V_SUBMITTED ➔ UNIT_VERIFICATION ➔
-  AREA_VERIFICATION ➔ HQ_SCREENING ➔ WEBSITE_PUBLICATION ➔ APPOINTED [Terminal] / REJECTED [Terminal]
-
-PAF_CENSUS (4 states):
-  PAF_INTAKE [Edit] ➔ PAF_FIELDSURVEY ➔ PAF_VERIFICATION ➔ PAF_LOCKED [Terminal]
-
-POSSESSION (7 states):
-  AWAITING_DISPATCH [Edit] ➔ DISPATCHED ➔ CAPTURED ➔ GEOTAG_VERIFIED ➔
-  SIGNED_LOCKED [Terminal] / INCOMPLETE / REJECTED [Terminal]
-```
+- **Assignment Pinning**: Tasks in `public.workflow_task` can only be completed by the assigned user, an officer holding the assigned role within the entity's scope, or a privileged administrator (`*`). Unauthorized completions fail-closed with HTTP 403.
+- **Safe Re-Execution**: If an officer routes a proposal to the wrong desk, `reExecuteAction` allows atomic correction IF:
+  1. Zero tasks have been completed in the target phase (`completedTasksInTarget === 0`).
+  2. No subsequent checklist or EDX submission has occurred.
+  3. The caller is the original actioner or a supervisor.
+  The original routing action is marked `SUPERSEDED`, target tasks are cancelled, and the corrected route is executed linking `supersedes_id`.
 
 ---
 
-## 9. Automated Drift Guard & Continuous Validation
+## 5. SectionRegistry & Derived Completion Policies (BR-34)
 
-To enforce strict architectural compliance across database migrations and code changes, the platform runs an automated verification suite:
+In COALRR, proposal subsections (`PLOT_SCHEDULE`, `RATES`, `CHECKLIST`, `DOCUMENTS`, `SOCIO_ECONOMIC`) compute completeness dynamically via `SectionRegistry` (`src/core/workflow/sections/SectionRegistry.ts`).
 
-- **Test Suite**: `tests/unit/workflow/workflow-state-drift.test.ts`
-- **Validation Invariants**:
-  1. **Zero State Code Drift**: Asserts that every state code defined in TypeScript `WORKFLOW_STATES` exists verbatim in `public.workflow_states`, and vice versa.
-  2. **Initial & Terminal Integrity**: Asserts that every active workflow machine has $\ge 1$ designated initial state (`is_initial = true`) and $\ge 1$ terminal state (`is_terminal = true`).
-  3. **Drafting Capability Integrity**: Asserts that every active workflow machine has $\ge 1$ editable state (`allows_edit = true`) for data entry and preparation.
-  4. **Outbound Transition Graph**: Asserts that all machines have valid directed transitions registered in `public.workflow_transitions`.
+### 5.1 Evaluator Contracts
+
+| Section Key | Target Entity | Dynamic Completion Criteria |
+|---|---|---|
+| **`PLOT_SCHEDULE`** | `acq_land_schedule` | At least 1 plot exists AND all plots have non-zero area AND zero unresolved overlaps. |
+| **`RATES`** | `acq_land_schedule` | Per-acre rates are set for all land types present in the plot schedule. |
+| **`CHECKLIST`** | `acq_land_schedule` | 100% of mandatory checklist rules matching the mode and active state are satisfied. |
+| **`DOCUMENTS`** | `acq_land_schedule` | Required statutory attachments (Form-VII, Form-XXII) are uploaded and verified. |
+| **`SOCIO_ECONOMIC`**| `paf_census` | PAF family count $> 0$ and baseline socio-economic survey completed. |
+
+### 5.2 Transition Gate Enforcement
+
+When `FORWARD` is invoked, `RoutingActionService` queries `SectionRegistry.evaluateAll(entityType, entityId)`:
+- If all required sections for the target transition are satisfied, routing proceeds.
+- If any required section is incomplete, routing fails-closed with HTTP 409 Conflict naming the failing sections in the response payload.
 
 ---
 
-## 10. Key Files & Reference Matrix
+## 6. CONFIG RECIPES Table (The Payoff Table)
 
-| Component | Path | Responsibility |
-| :--- | :--- | :--- |
-| **Workflow States Config (SSoT)** | [`src/core/workflow/config/workflow-states.config.ts`](file:///d:/coalrrnextjs/src/core/workflow/config/workflow-states.config.ts) | Authoritative compile-time constants for all 101 state codes |
-| **Workflow State Service** | [`src/core/workflow/services/WorkflowStateService.ts`](file:///d:/coalrrnextjs/src/core/workflow/services/WorkflowStateService.ts) | In-process cached state querying (`allowsEdit`, `isTerminal`, `getInitialState`) |
-| **Module Codes Config** | [`src/core/config/module-codes.config.ts`](file:///d:/coalrrnextjs/src/core/config/module-codes.config.ts) | Canonical acquisition mode to workflow code resolution |
-| **Workflow Engine Server** | [`src/core/workflow/WorkflowEngineServer.ts`](file:///d:/coalrrnextjs/src/core/workflow/WorkflowEngineServer.ts) | Macro transition routing and pre-condition validation |
-| **Task Workflow Engine** | [`src/core/workflow/TaskWorkflowEngine.ts`](file:///d:/coalrrnextjs/src/core/workflow/TaskWorkflowEngine.ts) | Micro step group spawner and task completion lifecycle |
-| **Workflow Inbox Use Case** | [`src/application/use-cases/workflow/GetWorkflowInboxUseCase.ts`](file:///d:/coalrrnextjs/src/application/use-cases/workflow/GetWorkflowInboxUseCase.ts) | Inbox task retrieval and statistics aggregation |
-| **Workflow Task Repository** | [`src/infrastructure/persistence/repositories/PrismaWorkflowTaskRepository.ts`](file:///d:/coalrrnextjs/src/infrastructure/persistence/repositories/PrismaWorkflowTaskRepository.ts) | Database queries on `public.workflow_task` |
-| **Workflow Inbox View** | [`src/shared/components/coalrr/views/WorkflowInboxView.tsx`](file:///d:/coalrrnextjs/src/shared/components/coalrr/views/WorkflowInboxView.tsx) | User inbox UI, task type filters, search, and ceremony modals |
-| **Realtime Stream Route** | [`src/app/api/workflow/realtime/stream/route.ts`](file:///d:/coalrrnextjs/src/app/api/workflow/realtime/stream/route.ts) | SSE endpoint streaming outbox updates |
-| **Transition Route** | [`src/app/api/workflow/transition/route.ts`](file:///d:/coalrrnextjs/src/app/api/workflow/transition/route.ts) | HTTP endpoint invoking `WorkflowEngineServer` |
-| **Workflow Drift Guard Test** | [`tests/unit/workflow/workflow-state-drift.test.ts`](file:///d:/coalrrnextjs/tests/unit/workflow/workflow-state-drift.test.ts) | Vitest drift validation between database catalog and TypeScript SSoT |
+Under the simplified architecture, adding or adjusting workflow behavior requires **pure database configuration** rather than custom code:
+
+| What you want to change | How you do it now | Code changes required? |
+|---|---|---|
+| **Add a new operational step** | `INSERT INTO public.process_step_definition` with `group_code`, `step_label`, `required_role`, `is_mandatory`. | **0 LOC** (TaskWorkflowEngine auto-spawns) |
+| **Add a statutory approval state** | `INSERT INTO public.workflow_states` + `public.workflow_transitions` with required permissions. | **0 LOC** (TransitionRouter auto-discovers) |
+| **Change an edit permission** | `UPDATE public.workflow_states SET allows_edit = true/false WHERE state_code = '...'`. | **0 LOC** (`workflowStateService` reads DB capability) |
+| **Introduce a mandatory checklist item** | `INSERT INTO master.checklist_requirement_rule` with `chk_code` and AST `show_if` condition. | **0 LOC** (`ConditionEvaluator` auto-evaluates) |
+| **Add a consultative review step** | Call `POST /api/workflow/routing-action` with `action_type = 'REVIEW_REQUEST'`. | **0 LOC** (Advisory task auto-dispatched) |
+| **Adjust approval hierarchy desk** | `UPDATE public.process_step_definition SET required_role = '...' WHERE step_code = '...'`. | **0 LOC** (`TransitionRouter` re-scopes assignees) |
+| **Add a custom section gate** | Register evaluator in `SectionRegistry` with domain condition function. | Isolated 10-line evaluator function |
+
+---
+
+## 7. Timeline Projection Specification
+
+The proposal timeline (`WorkflowTimelineFeed.tsx`) is a unified, chronological projection synthesized from three database sources:
+
+1. **`public.workflow_routing_action`**: Forward, return, escalate, and review decisions with officer name, role, mode (`AUTO`/`SUGGEST`/`OVERRIDE`), justification narrative, and recommendation.
+2. **`public.timeline_event`**: Task completions, document generations, digital signatures, and milestone seals.
+3. **`public.manual_milestone`**: Statutory gazette publications, cabinet sanctions, and land registry deeds.
+
+Events are ordered strictly by timestamp (`nowEpoch`), with superseded routing actions visually tagged and review consultations rendered as threaded advisory callouts.
+
+---
+
+## 8. Deleted-Concepts Obituary
+
+| Retired Concept | Defect / Reason for Deletion | Replacement Authority |
+|---|---|---|
+| **`current_stage_cd`** | Dual-spine competition on `acq_proposal`; drifted from `process_instance.current_phase`; required brittle repository overlays. | Dropped in M72. Single writer `TaskWorkflowEngine` updates `process_instance.current_phase` and syncs `overall_status`. |
+| **`plots_locked`** | Redundant boolean in `entity_flag`; collided with workflow state mutability; required complex bypass logic (`!plots_locked \|\| isLimitBreached`). | Dropped in M73. Dynamic capability `workflowStateService.allowsEdit()` backed by `public.workflow_states.allows_edit`. |
+| **`isDraftingState` / `DRAFTING_PHASES`** | Hardcoded static JavaScript `Set<string>` containing 12 phase strings; diverged when states were renamed in PostgreSQL. | Purged in M74. Dynamic query to `public.workflow_states.allows_edit` via `ConfigCacheService` (DEC-4). |
+| **`workflow_review_task`** | Disconnected legacy table that caused blank inbox bugs. | Purged in M72. Unified runtime tasks in `public.workflow_task` + routing actions in `workflow_routing_action`. |
+| **Upper-case entity types (`LAND_SCHEDULE`)** | Mismatched entity types required dual `OR: [{ entity_type }, { workflow_code }]` queries. | Standardized on canonical `CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE` (`'acq_land_schedule'`). |

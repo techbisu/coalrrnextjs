@@ -63,6 +63,19 @@ export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInp
         return Fail('No valid plot schedules found for the specified IDs');
       }
 
+      for (const plot of plots) {
+        if (plot.acq_status === 'DROPPED' || plot.annexure_state === 'B') {
+          return Fail(
+            `Cannot dispatch possession: plot ${plot.plot_no ?? plot.schedule_id} is DROPPED/Annexure B`
+          );
+        }
+        if (plot.poss_status && plot.poss_status !== 'PENDING') {
+          return Fail(
+            `Cannot dispatch possession: plot ${plot.plot_no ?? plot.schedule_id} has possession status '${plot.poss_status}', expected 'PENDING'`
+          );
+        }
+      }
+
       // 5. Create initial possession record advancing directly to DISPATCHED
       const possessionId = `POSS-${input.proposal_id.slice(0, 8)}-${Date.now().toString().slice(-6)}`;
       const nowEpoch = BigInt(Math.floor(Date.now() / 1000));

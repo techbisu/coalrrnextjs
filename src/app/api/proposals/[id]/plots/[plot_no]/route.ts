@@ -6,7 +6,9 @@ import { updatePlotUseCase, deletePlotUseCase } from '@/infrastructure/di/Contai
 import { PlotScheduleSchema } from '@/core/validation/schemas/plot-schedule.schema';
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { withRequestContext } from '@/app/api/_server';
-import { CHECKABLE_ENTITY_TYPES, isDraftingState } from '@/core/config/module-codes.config';
+import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
 
 export async function GET(
   request: NextRequest,
@@ -89,26 +91,16 @@ export async function PUT(
   try {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true, current_stage_cd: true }
+      select: { proposal_id: true, overall_status: true, acq_mode_id: true }
     });
     if (!proposal) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
-    const flag = await db.entity_flag.findUnique({
-      where: {
-        entity_type_entity_id_flag_code: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          flag_code: 'plots_locked',
-        }
-      }
-    }).catch(() => null);
-
-    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true;
-    const isPlotsLocked = (flag?.flag_value === true || (proposal as any).plots_locked === true) && !isLimitBreached;
-    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && !isPlotsLocked;
-    if (!isDrafting) {
+    const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+    const state = await resolveCurrentState(proposalId);
+    const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+    if (!isEditable) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },
         { status: 409 }
@@ -216,26 +208,16 @@ export async function DELETE(
   try {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true, current_stage_cd: true }
+      select: { proposal_id: true, overall_status: true, acq_mode_id: true }
     });
     if (!proposal) {
       return NextResponse.json({ error: 'Proposal not found' }, { status: 404 });
     }
 
-    const flag = await db.entity_flag.findUnique({
-      where: {
-        entity_type_entity_id_flag_code: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          flag_code: 'plots_locked',
-        }
-      }
-    }).catch(() => null);
-
-    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true;
-    const isPlotsLocked = (flag?.flag_value === true || (proposal as any).plots_locked === true) && !isLimitBreached;
-    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && !isPlotsLocked;
-    if (!isDrafting) {
+    const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+    const state = await resolveCurrentState(proposalId);
+    const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+    if (!isEditable) {
       return NextResponse.json(
         { error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' },
         { status: 409 }

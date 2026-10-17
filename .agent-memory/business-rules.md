@@ -362,5 +362,203 @@
 - **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter + Possession Use Cases
 - **Last Verified**: 2026-10-09
 
+---
+
+### BR-31: Single Possession-Taken Writer Invariant & Downstream Plot Usability Gate Topology
+- **Category**: Statutory Land Usability / Inter-Module Gate Invariants (M2–M10)
+- **Rule Statement**:
+  1. **Single-Writer Invariant for Physical Possession (`poss_status = 'TAKEN'`)**:
+     The physical possession status `acquisition.plot_schedule.poss_status = 'TAKEN'` must be written **EXCLUSIVELY** by the PostgreSQL database trigger `possession.on_possession_locked()` upon `possession.record.status = 'SIGNED_LOCKED'`. No application route, seeder, background job, or repair service may write `'TAKEN'` directly. Annexure-B plots carry `'N/A'`.
+  2. **Canonical Foreign Key Join for M10 Gate 8**:
+     Physical land possession verification for Patta land plots in Nominee Pool contributions must strictly join `acquisition.plot_schedule.schedule_id = claims.share_register.schedule_id`. Joining on `plot_no` is strictly forbidden because `claims.share_register` does not possess a `plot_no` column.
+  3. **Fail-Loud Possession Verification (BR-21)**:
+     `CheckApplicationGatesUseCase` must fail loud and report `FAILED` if the physical possession query encounters a database error; silent error catching (`catch { gate8Passed = true }`) is strictly forbidden.
+  4. **M5 Dispatch Plot Schedule Gating**:
+     `DispatchPossessionUseCase` must verify that every requested plot schedule currently has `poss_status = 'PENDING'` and `acq_status != 'DROPPED'`, and is not marked as Annexure B (`annexure_state != 'B'`).
+  5. **M4 Partial Plot Capacity Guard**:
+     `AddPayrollLineUseCase` must enforce that on partial-plot Annexure C plots ($0 < P < T$), the compensated share acres do not exceed the stored generated capacity `plot_schedule.available_area` (`PAY-EXCEEDS-AVAILABLE-AREA`).
+  6. **M9 Contribution Gate Integration**:
+     All nominee contribution paths (`SubmitFormAUseCase`, `InternalNominateUseCase`) must execute `CheckNominationEligibilityUseCase`, verifying that `share_register.share_status IN ('CONFIRMED', 'PAID')` and the contributing plot schedule has `poss_status = 'TAKEN'`.
+- **Verification Status**: **HOLDS** (Empirically pinned 2026-10-14)
+- **Code & Catalog Evidence**:
+  - Database Trigger: `possession.on_possession_locked()` (`db/migrations/M35_physical_possession.sql`)
+  - Database Migration: `db/migrations/M73_fix_gate8_patta_possession_join.sql`
+  - Canonical Reference Matrix: `docs/m2-plot-usability-matrix.md`
+  - Application Gate Use Cases: `CheckApplicationGatesUseCase.ts`, `DispatchPossessionUseCase.ts`, `AddPayrollLineUseCase.ts`, `CheckNominationEligibilityUseCase.ts`, `SubmitFormAUseCase.ts`, `InternalNominateUseCase.ts`
+  - Repositories: `PrismaPossessionRepository.ts`, `PrismaPayrollsRepository.ts`
+  - Unit Tests: `tests/unit/gates/plot-usability-gate-matrix.test.ts` (10/10 passing tests)
+- **Enforcement Layer**: PostgreSQL DB Triggers & Generated Columns + Application Use Case Guards + Automated Test Suite
+- **Last Verified**: 2026-10-14
+
+---
+
+### BR-35: Inter-Module Data Availability Contracts (Single Source of Truth)
+- **Category**: Inter-Module Architecture / Data Availability Contracts (M1–M10)
+- **Rule Statement**:
+  1. **Contract-Driven Availability**: Inter-module data availability across all 10 COALRR modules (M1 through M10) is strictly contract-driven. No downstream module may query or consume another module's database tables except through the explicit, verified status contract published in `docs/module-data-contracts.md` and referenced in `docs/prd.md §X.9`.
+  2. **Zero Ad-Hoc Joins**: Downstream entry use cases (e.g., `CreateProposalUseCase`, `share-register/route.ts`, `get_eligible_shares`, `check_unlock_gate`, `check_convergence`, `CheckApplicationGatesUseCase`, `PriorPurchaseResolutionService`) must evaluate the exact load-bearing columns and FSM/ledger statuses defined in the contract matrix. Fabricating ad-hoc table joins or bypassing upstream administrative locks is strictly forbidden.
+  3. **Mandatory Handoff Governance**: Any newly introduced cross-module data handoff or schema integration requires authoring a corresponding verified contract row in `docs/module-data-contracts.md` with explicit writer, trigger, mode exceptions, and code citations before the consuming feature may merge.
+  4. **Unbroken Lifecycle Chain**: The platform enforces an unbroken cradle-to-grave lifecycle chain: Project Baseline Locked ($M1$) $\rightarrow$ Acquisition Notified ($M2$) $\rightarrow$ Share Register Pre-Locked ($M3$) $\rightarrow$ Compensation Award Published ($M4$) $\rightarrow$ Physical Possession Locked / `poss_status = 'TAKEN'` ($M5$) $\rightarrow$ PAF Census Locked ($M6$) $\rightarrow$ R&R Award Approved ($M7$) $\rightarrow$ Convergence & Form-D Ledger Sealed ($M8$) $\rightarrow$ Nominee Pool Threshold Met ($\ge 2.0000$ ac) ($M9$) $\rightarrow$ Employment Appointed & Quota Allocated ($M10$) $\rightarrow$ Land Mutation & Prior Purchase Recirculation ($M10 \rightarrow M2$).
+- **Verification Status**: **AUDITED & RATIFIED** (Empirically audited 2026-10-15 across 15 contracts: 9 VERIFIED, 3 PARTIAL, 2 DOCS-ONLY, 1 MISSING; complete findings, obituary list, and prioritized backlog recorded in `docs/contract-implementation-audit.md`)
+- **Code & Catalog Evidence**:
+  - Master Reference Matrix: `docs/module-data-contracts.md` (Rows C1 through C15)
+  - Canonical Implementation Audit: `docs/contract-implementation-audit.md`
+  - Canonical PRD References: `docs/prd.md` (§5–§14)
+  - Upstream Gates & Stored Procedures: `CreateProposalUseCase.ts`, `ManualMilestoneService.ts`, `share-register/route.ts`, `SubmitClaimUseCase.ts`, `AddPayrollLineUseCase.ts`, `PrismaPossessionRepository.ts` (`check_unlock_gate`), `LockPafCensusUseCase.ts`, `AddRnrPayrollLineUseCase.ts`, `PrismaDisbursementRepository.ts` (`check_convergence`), `ExecuteDisbursementPaymentUseCase.ts`, `CheckApplicationGatesUseCase.ts`, `appoint_nominee` (`M46`/`M73`), `PriorPurchaseResolutionService.ts`, `onClaimPaymentEligible.reaction.ts`
+- **Enforcement Layer**: Clean Architecture Application Use Cases + PostgreSQL Triggers/Stored Procedures + Permanent Append-Only Ledgers
+- **Last Verified**: 2026-10-15
+
+---
+
+### BR-36: PAF Identifier 16-Digit Verhoeff-Checked Numeric Code (Single Stored Form)
+- **Category**: Entity Identity / Cryptographic Validation / PAF Lifecycle (M6)
+- **Rule Statement**:
+  1. **Canonical 16-Digit Numeric Contract (`4-11-1`)**:
+     Every Project Affected Family identifier (`paf_id`) across the entire platform must be a 16-digit string consisting of:
+     - Digits 1–4: `area_cd`, zero-padded to 4 digits (e.g. `'4101'` for Bankola Area).
+     - Digits 5–15: 11 cryptographically secure pseudorandom decimal digits generated via `crypto.randomInt(0, 10)`.
+     - Digit 16: Verhoeff check digit computed over digits 1–15 via Dihedral group $D_5$ multiplication/permutation tables.
+  2. **Single Stored Form Invariant**:
+     The pure unspaced 16-digit numeric string (e.g. `'4101847293051647'`) is the sole format permitted in the database (`paf.paf_family.paf_id`), API request/response paths, query parameters, timeline events, and QR payloads.
+  3. **Presentation-Only Aadhaar Spacing**:
+     Grouped 4-4-4-4 spacing (`'4101 8472 9305 1647'`) is strictly render-only, produced exclusively by `PafCardFormatter.formatDisplay()`. Spacing and hyphens must never be stored in persistent storage or route payloads.
+  4. **String-Type Invariant**:
+     `paf_id` must remain typed strictly as `string` throughout the entire codebase. Converting `paf_id` via `Number()` or `parseInt()` is strictly forbidden due to JavaScript 53-bit IEEE 754 precision overflow ($10^{16} > 2^{53} - 1$).
+  5. **Validation & Fail-Loud Contract**:
+     All API routes and form inputs must validate incoming IDs using `PafCodeSchema.safeParse()`. Checksum failure immediately returns HTTP 400 (`validation.paf_code_checksum`). Legacy slash or hex formats immediately return HTTP 400 (`validation.paf_code_unsupported_format`). Generating an ID without an area code fails loud with `PAF_ID_AREA_REQUIRED`.
+  6. **Obituary of Legacy Slash Workarounds**:
+     The legacy slash format (`PAF/<PROJ_CD>/<SEQ>`) and interim §75 hex sample format (`XXXX-AAAA-XXXX-XXXX`) are fully superseded and decommissioned. All URL `decodeURIComponent` workarounds on PAF routes and Next.js catch-all routes (`[...pafId]`) are permanently excised.
+  7. **Multi-Layer Uniqueness Protections**:
+     - *Layer 1 (Entropy)*: $10^{11}$ combinations per area code via CSPRNG `crypto.randomInt(0, 10)`.
+     - *Layer 2 (Lookahead)*: `allocatePafId` verifies candidate non-existence in database before issuing.
+     - *Layer 3 (Atomic Insert Retry)*: `PrismaPafFamilyRepository.create` retries up to 3 times with a fresh re-allocated ID on `paf_family_pkey` / `P2002` collisions on `paf_id`, cleanly distinguished from PAN uniqueness violations (`duplicate_pan_in_proposal`).
+     - *Layer 4 (In-Batch Deduplication)*: `importAgencyCensus.job.ts` tracks `seenPafIdsInBatch`, rejecting duplicate IDs via `validation.duplicate_paf_id_in_batch` and preventing intra-batch collisions.
+- **Verification Status**: **HOLDS** (Empirically verified across 7 test suites / 78 passing tests)
+- **Code & Catalog Evidence**:
+  - Value Object & Generator: `src/domain/value-objects/PafId.ts` (`PafId.generate`, `PafId.validate`, `PafId.areaOf`)
+  - Verhoeff Utility: `src/lib/utils/verhoeff.ts` (`verhoeffCheckDigit`, `verhoeffValidate`)
+  - Canonical Zod Schema: `src/shared/schemas/paf-code.schema.ts` (`PafCodeSchema`)
+  - Card Formatter: `src/modules/paf/services/PafCardFormatter.ts` (`formatDisplay`, `deriveSecurityIdentifier`)
+  - Repository Allocation & Atomic Retry: `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts` (`allocatePafId`, `create`)
+  - Background Job Ingestion: `src/core/jobs/handlers/importAgencyCensus.job.ts` (`seenPafIdsInBatch`)
+  - Route Handlers: `src/app/api/paf/family/[id]/*` (strictly validated via `PafCodeSchema`)
+  - Unit & Property Tests: `tests/unit/utils/verhoeff.test.ts`, `tests/unit/domain/PafId.test.ts`, `tests/unit/domain/PafId-property.test.ts` (10,000 property checks), `tests/unit/paf/paf-digital-card.test.ts`, `tests/unit/application/use-cases/paf/importAgencyCensus.job.test.ts`, `tests/unit/application/use-cases/paf/PafApiAndSecurity.test.ts`, `tests/unit/paf/paf-format-guarantee.test.ts` (includes atomic retry tests & static codebase AST grep for 0 Number/parseInt violations)
+- **Enforcement Layer**: Domain Value Objects + Zod Schema Boundary Validation + Verhoeff Cryptographic Arithmetic + Static AST Codebase Scanners + Atomic Repository Insert Retry
+- **Last Verified**: 2026-10-14
+
+---
+
+### BR-29: Routing Action Invariants & Mandatory Justification Gate
+- **Category**: Workflow Engine / Audit Traceability / Justification Boundary
+- **Rule Statement**:
+  1. **Canonical Action Types**: Every routing transition must specify an action type from the closed set: `FORWARD`, `RETURN`, `ESCALATE`, `REVIEW_REQUEST`, `REVIEW_RESPONSE`, or `RE_EXECUTE`.
+  2. **Mandatory Non-Empty Justification ($\ge 20$ chars)**: Every routing action requires a justification comment containing at least 20 non-whitespace characters (`validation.justification_min_length`). Whitespace-only or shorter remarks fail-closed.
+  3. **Append-Only Immutability**: All routing decisions are appended to `public.workflow_routing_action`. History rows are never updated or deleted; amendments are recorded via `supersedes_id` linking the prior record.
+  4. **Review-Only Non-Advancement**: `REVIEW_REQUEST` and `REVIEW_RESPONSE` actions provide consultative review without altering `process_instance.current_phase` or advancing the statutory workflow state.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/workflow/simplification/routing-action.test.ts` & `review-only-non-advancement.test.ts`)
+- **Code & Catalog Evidence**:
+  - DDL: `db/migrations/M75_workflow_routing_action.sql` (`chk_wra_action_type`, `chk_wra_mode`, `chk_wra_status`)
+  - Schema: `src/shared/schemas/routing-action.schema.ts` (`ExecuteRoutingActionSchema`)
+  - Service: `src/core/workflow/services/RoutingActionService.ts` (`executeAction`)
+  - Tests: `tests/unit/workflow/simplification/routing-action.test.ts`, `tests/unit/workflow/simplification/review-only-non-advancement.test.ts`
+- **Enforcement Layer**: PostgreSQL CHECK Constraints + Zod Schema Boundary + RoutingActionService Pre-Condition Guards
+- **Last Verified**: 2026-10-15
+
+---
+
+### BR-30: Complete-Task Assignment Pinning & Safe Re-Execution Protocol
+- **Category**: Workflow Security / Task Claim Pinning / Re-Execution Boundary
+- **Rule Statement**:
+  1. **Assignment Pinning**: A task can only be completed by:
+     - The officer explicitly assigned to the task (`assigned_user_id === user.id`), OR
+     - An officer holding `assigned_role` matching the entity scope, OR
+     - A privileged administrator holding wildcard `*` permission (`isPrivileged(user)`).
+     Any unassigned, non-scoped officer attempting completion is rejected fail-loud with HTTP 403 naming the desk and holder.
+  2. **Privileged Override Auditing**: When a privileged administrator completes a task on behalf of an officer, the action is recorded with `eventType: 'TIMELINE_OVERRIDE'` capturing both the actor and original assignee.
+  3. **Safe Re-Execution Pre-Conditions**:
+     - Zero tasks have been completed in the target phase (`completedTasksInTarget === 0`).
+     - No subsequent checklist or EDX submission has occurred.
+     - The actor must be the original actioner or a privileged administrator.
+  4. **Atomic Re-Execution**:
+     - Marks previous action `SUPERSEDED`.
+     - Reverts workflow phase on `process_instance`.
+     - Cancels pending tasks in target phase (`status = 'CANCELLED'`).
+     - Appends new routing action with `supersedes_id` referencing the superseded record.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/workflow/simplification/assignee-only-completion.test.ts` & `routing-action.test.ts`)
+- **Code & Catalog Evidence**:
+  - Engine: `src/core/workflow/TaskWorkflowEngine.ts` (`completeTask` Assignment Pin)
+  - Service: `src/core/workflow/services/RoutingActionService.ts` (`reExecuteAction`)
+  - Routes: `src/app/api/workflow/routing-action/[id]/re-execute/route.ts`
+  - Tests: `tests/unit/workflow/simplification/assignee-only-completion.test.ts`
+- **Enforcement Layer**: TaskWorkflowEngine Atomic Claim + RoutingActionService Pre-Conditions + TimelineService Audit
+### BR-31: One-Owner Architecture Table (SSoT State Resolution)
+- **Category**: Workflow Architecture / Single Source of Truth
+- **Rule Statement**: Every critical workflow question across the platform has exactly ONE owning table and resolution mechanism. Competing dual spines, redundant boolean columns, and static heuristic sets are strictly forbidden.
+  | Question | Single Owner / SSoT | Resolution Mechanism |
+  |---|---|---|
+  | **Where is this entity?** | `public.process_instance.current_phase` | Resolved via `resolveCurrentState(entityId)` (macro status reflected on `overall_status`) |
+  | **Can I edit?** | `public.workflow_states.allows_edit` | Resolved via `workflowStateService.allowsEdit(workflowCode, state)` |
+  | **What's next?** | `public.workflow_transitions` | Dynamic routing query via `TransitionRouter.resolveRoute(...)` |
+  | **Did this action happen?** | `public.workflow_routing_action` | Canonical immutable ledger of every forward, return, and review hop |
+  | **Is this section done?** | `SectionRegistry` | Pure derived evaluator from live domain facts, never stored as static boolean |
+  | **Whose scope?** | `UserScopeService.scopeToWhere` | Joined through user organization scopes (Mine / Area / HQ) |
+  | **Who knows?** | `TimelineService` & `EventBus` | Transactional outbox events (`WORKFLOW_ROUTE_CHANGED`, `SECTION_COMPLETED`) |
+- **Verification Status**: **HOLDS** (Verified across Phase 8 CI Guard suites)
+- **Code & Catalog Evidence**:
+  - `src/core/workflow/services/resolveCurrentState.ts`
+  - `src/core/workflow/services/WorkflowStateService.ts`
+  - `src/core/workflow/sections/SectionRegistry.ts`
+  - `src/core/workflow/services/RoutingActionService.ts`
+- **Enforcement Layer**: Single-Writer Invariant (`TaskWorkflowEngine`) + Single Source of Truth Services
+- **Last Verified**: 2026-10-17
+
+---
+
+### BR-32: Routing Action Immutability & Supersede-Only Correction
+- **Category**: Audit Integrity / Statutory Traceability
+- **Rule Statement**: Records in `public.workflow_routing_action` are strictly append-only and immutable. UPDATE and DELETE operations are prohibited. When a routing error must be corrected before downstream work begins:
+  1. The pre-conditions for safe re-execution must be met (zero completed tasks in target phase, zero subsequent submissions, actor is original initiator or privileged supervisor).
+  2. The previous action is marked `status = 'SUPERSEDED'`.
+  3. A new routing action is appended with `supersedes_id` pointing to the previous record, maintaining an unbroken cryptographic and statutory audit trail.
+- **Verification Status**: **HOLDS** (Verified in `tests/unit/workflow/simplification/routing-action.test.ts`)
+- **Code & Catalog Evidence**:
+  - Database Table: `public.workflow_routing_action` (`supersedes_id` self-FK)
+  - Service: `src/core/workflow/services/RoutingActionService.ts` (`reExecuteAction`)
+  - Route: `src/app/api/workflow/routing-action/[id]/re-execute/route.ts`
+- **Enforcement Layer**: PostgreSQL Schema Constraints + RoutingActionService Pre-Condition Gates
+- **Last Verified**: 2026-10-17
+
+---
+
+### BR-33: Review-Only Never Advances State
+- **Category**: Consultation Protocol / State Machine Boundary
+- **Rule Statement**: Consultative advisory actions (`action_type = 'REVIEW_REQUEST'` and `'REVIEW_RESPONSE'`) must NEVER advance `process_instance.current_phase` or alter `acquisition.acq_proposal.overall_status`.
+  - Advisory tasks spawned for review are non-blocking (`is_blocking = false`).
+  - The entity remains in its active statutory state, and editing permissions (`allows_edit`) remain governed exclusively by that state.
+  - Location projection displays `{current_phase} (out for review with {reviewer})`.
+  - `REVIEW_RESPONSE` completes the advisory task and links back to the originating request via `parent_return_id` without triggering FSM transition guards.
+- **Verification Status**: **HOLDS** (Verified in `tests/unit/workflow/simplification/review-only-non-advancement.test.ts`)
+- **Code & Catalog Evidence**:
+  - Service: `src/core/workflow/services/RoutingActionService.ts` (`handleReviewRequest`, `handleReviewResponse`)
+  - Component: `src/shared/components/coalrr/workflow/ReviewAdvisoryTaskCard.tsx`
+  - Tests: `tests/unit/workflow/simplification/review-only-non-advancement.test.ts`
+- **Enforcement Layer**: RoutingActionService Isolation + Non-Blocking Task Engine Flags
+- **Last Verified**: 2026-10-17
+
+---
+
+### BR-34: Section Completion is Derived, Never Stored
+- **Category**: Domain State Derivation / Mutability Boundary
+- **Rule Statement**: Completion status of entity subsections (e.g. `PLOT_SCHEDULE`, `RATES`, `CHECKLIST`, `DOCUMENTS`, `SOCIO_ECONOMIC`) must be computed dynamically on demand from domain tables via `SectionRegistry` evaluators. Persisting static boolean completion flags (such as `plots_locked`, `rates_completed`, `checklist_done`) on the parent proposal record is strictly forbidden to eliminate synchronization drift.
+  - Forward transition gates evaluate section completeness dynamically via `SectionRegistry.evaluateAll()`.
+  - Transitions fail-closed with HTTP 409 naming the failing sections if mandatory sections are incomplete.
+- **Verification Status**: **HOLDS** (Verified in `tests/unit/workflow/simplification/section-resolution.test.ts`)
+- **Code & Catalog Evidence**:
+  - Registry: `src/core/workflow/sections/SectionRegistry.ts`
+  - Service: `src/core/workflow/services/RoutingActionService.ts` (section gate check)
+  - UI Component: `src/modules/land-acquisition/components/sections/SectionStatusCards.tsx`
+  - Tests: `tests/unit/workflow/simplification/section-resolution.test.ts`
+- **Enforcement Layer**: SectionRegistry Pure Evaluator Functions + Forward Transition Boundary Gates
+- **Last Verified**: 2026-10-17
 
 

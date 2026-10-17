@@ -32,7 +32,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
       proposal_id: true,
       acq_mode_id: true,
       proj_cd: true,
-      current_stage_cd: true,
+      overall_status: true,
       total_employment_cost_est: true,
       cross_colliery_cds: true,
       tot_acq_area: true,
@@ -248,7 +248,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
     acqModeId:            Number(proposal.acq_mode_id),
     is_rfctlarr:          Number(proposal.acq_mode_id) === ACQ_MODE_ID.RFCTLARR,
     is_board_approval_req: resolved_is_board_approval_req,
-    stage: proposal.current_stage_cd
+    stage: proposal.overall_status
   }
 
   // 7. Write computed flags back to entity_flag so the table stays in sync

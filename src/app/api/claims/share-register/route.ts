@@ -256,7 +256,14 @@ export async function POST(req: NextRequest) {
       if (!proposal) return badRequest('Proposal not found')
 
       const schedules = await db.plot_schedule.findMany({
-        where: { proposal_id, del_ts: null },
+        where: {
+          proposal_id,
+          del_ts: null,
+          acq_status: { notIn: ['DROPPED'] },
+          NOT: {
+            annexure_state: 'B',
+          },
+        },
       })
 
       if (schedules.length === 0) {
