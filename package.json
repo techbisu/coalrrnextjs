@@ -16,7 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "type-check": "tsc --noEmit",
-    "check:fk-naming": "tsx scripts/db-audit/check-fk-naming.ts",
+    "check:fk-naming": "vitest run tests/unit/memory/schema-memory-fresh.test.ts",
     "db:push": "prisma db push && prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",

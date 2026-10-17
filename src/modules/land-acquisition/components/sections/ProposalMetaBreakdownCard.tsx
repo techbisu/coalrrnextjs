@@ -44,10 +44,10 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
     }))
     .sort((a, b) => b.acres - a.acres)
 
-  const rateTenancyWithEmp = Number((schedule as any).rate_tenancy_with_emp || 0)
-  const rateTenancyNoEmp = Number((schedule as any).rate_tenancy_no_emp || 0)
-  const rateGovt = Number((schedule as any).rate_govt_land || 0)
-  const rateForest = Number((schedule as any).rate_forest_land || 0)
+  const rateTenancyWithEmp = Number(schedule.rate_tenancy_with_emp || 0)
+  const rateTenancyNoEmp = Number(schedule.rate_tenancy_no_emp || 0)
+  const rateGovt = Number(schedule.rate_govt_land || 0)
+  const rateForest = Number(schedule.rate_forest_land || 0)
 
   const rateRows: Array<{ labelKey: string; value: number }> = [
     { labelKey: 'rates.tenancy_with_emp', value: rateTenancyWithEmp },

@@ -142,7 +142,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
    */
   async allocatePafId(areaOrProposalId?: string): Promise<Result<string, string>> {
     try {
-      let areaCd = '4101'
+      let areaCd = ''
       const param = areaOrProposalId?.trim()
 
       if (param) {
@@ -155,22 +155,28 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           if (proposal?.area_cd) {
             areaCd = String(proposal.area_cd)
           }
-        } else if (/^\d{3,6}$/.test(param)) {
-          // Direct numeric area code passed (e.g. '4101')
+        } else if (/^\d{1,6}$/.test(param)) {
+          // Direct numeric area code passed (e.g. '4101' or '101')
           areaCd = param
         } else {
-          // Fallback check if it's a project code with numeric digits or letters
+          // Project code or string with embedded digits
           const clean = param.replace(/[^0-9]/g, '')
-          if (clean.length >= 4) {
+          if (clean.length > 0) {
             areaCd = clean.slice(0, 4)
           }
         }
       }
 
-      // Generate unique card-format PAF ID with embedded area code (e.g. D763-4101-E9FD-ADC9)
+      // Fail loud: missing area_cd returns named error (BR-21), never a silent default
+      if (!areaCd || !areaCd.replace(/\D/g, '')) {
+        return Fail('PAF_ID_AREA_REQUIRED')
+      }
+
+      // Generate unique 16-digit numeric PAF ID (DEC-11, BR-36) with embedded area code
       // Retry loop to guarantee zero database collision
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const candidate = PafId.generate(areaCd).value
+      const MAX_ATTEMPTS = 5
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        const candidate = PafId.generate(areaCd)
         const existing = await db.paf_family.findUnique({
           where: { paf_id: candidate },
           select: { paf_id: true },
@@ -180,65 +186,99 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
         }
       }
 
-      return Fail('paf.sequence_allocation_failed')
+      return Fail(`PAF_ID_ALLOCATION_COLLISION_EXHAUSTED: Failed after ${MAX_ATTEMPTS} attempts`)
     } catch (e) {
+      if (e instanceof Error && e.message === 'PAF_ID_AREA_REQUIRED') {
+        return Fail('PAF_ID_AREA_REQUIRED')
+      }
       return Fail(e instanceof Error ? e.message : String(e))
     }
   }
 
   async create(props: PafFamilyProps): Promise<Result<PafFamilyDetail, string>> {
-    try {
-      // Ensure proj_cd is a valid project in master.project to satisfy fk_paf_family_project
-      let targetProjCd = props.proj_cd
-      if (!targetProjCd || targetProjCd === 'ECL') {
-        const resolved = await this.findProjectCodeByProposalId(props.proposal_id)
-        if (resolved) {
-          targetProjCd = resolved
-        } else {
-          targetProjCd = '204999M9990001'
-        }
-      }
+    let currentPafId = props.paf_id
+    const MAX_INSERT_ATTEMPTS = 3
 
-      await db.paf_family.create({
-        data: {
-          paf_id: props.paf_id,
-          proposal_id: props.proposal_id,
-          proj_cd: targetProjCd,
-          family_head_name: props.family_head_name,
-          pan_hash: props.pan_hash,
-          pan_last4: props.pan_last4,
-          pan_verified: props.pan_verified,
-          pan_verified_by: props.pan_verified_by ?? null,
-          pan_verified_ts: props.pan_verified_ts ?? null,
-          aadhaar_hash: props.aadhaar_hash ?? null,
-          aadhaar_last4: props.aadhaar_last4 ?? null,
-          owner_id: props.owner_id ?? null,
-          category: props.category,
-          category_description: props.category_description ?? null,
-          dependency_years: props.dependency_years ?? null,
-          sc_st_obc: props.sc_st_obc ?? null,
-          is_bpl: props.is_bpl ?? false,
-          is_female_headed: props.is_female_headed ?? false,
-          has_disabled_member: props.has_disabled_member ?? false,
-          income_source: props.income_source ?? null,
-          occupation: props.occupation ?? null,
-          socioeconomic: (props.socioeconomic ?? {}) as any,
-          census_state: props.census_state,
-          source: props.source,
-          entry_by: props.entry_by,
-          entry_ts: BigInt(props.entry_ts),
-        },
-      })
-      const detail = await this.findById(props.paf_id)
-      if (!detail) return Fail('paf.create_returned_null')
-      return Ok(detail)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      if (msg.includes('uq_paf_pan_per_proposal') || msg.includes('Unique constraint')) {
-        return Fail('paf.duplicate_pan_in_proposal')
+    // Ensure proj_cd is a valid project in master.project to satisfy fk_paf_family_project
+    let targetProjCd = props.proj_cd
+    if (!targetProjCd || targetProjCd === 'ECL') {
+      const resolved = await this.findProjectCodeByProposalId(props.proposal_id)
+      if (resolved) {
+        targetProjCd = resolved
+      } else {
+        targetProjCd = '204999M9990001'
       }
-      return Fail(msg)
     }
+
+    for (let attempt = 1; attempt <= MAX_INSERT_ATTEMPTS; attempt++) {
+      try {
+        await db.paf_family.create({
+          data: {
+            paf_id: currentPafId,
+            proposal_id: props.proposal_id,
+            proj_cd: targetProjCd,
+            family_head_name: props.family_head_name,
+            pan_hash: props.pan_hash,
+            pan_last4: props.pan_last4,
+            pan_verified: props.pan_verified,
+            pan_verified_by: props.pan_verified_by ?? null,
+            pan_verified_ts: props.pan_verified_ts ?? null,
+            aadhaar_hash: props.aadhaar_hash ?? null,
+            aadhaar_last4: props.aadhaar_last4 ?? null,
+            owner_id: props.owner_id ?? null,
+            category: props.category,
+            category_description: props.category_description ?? null,
+            dependency_years: props.dependency_years ?? null,
+            sc_st_obc: props.sc_st_obc ?? null,
+            is_bpl: props.is_bpl ?? false,
+            is_female_headed: props.is_female_headed ?? false,
+            has_disabled_member: props.has_disabled_member ?? false,
+            income_source: props.income_source ?? null,
+            occupation: props.occupation ?? null,
+            socioeconomic: (props.socioeconomic ?? {}) as any,
+            census_state: props.census_state,
+            source: props.source,
+            entry_by: props.entry_by,
+            entry_ts: BigInt(props.entry_ts),
+          },
+        })
+        const detail = await this.findById(currentPafId)
+        if (!detail) return Fail('paf.create_returned_null')
+        return Ok(detail)
+      } catch (e: any) {
+        const msg = e instanceof Error ? e.message : String(e)
+
+        // Check if collision is on primary key paf_id (microsecond concurrency race)
+        const isPafIdCollision =
+          msg.includes('paf_family_pkey') ||
+          msg.includes('Key (paf_id)') ||
+          (e?.code === 'P2002' && (e?.meta?.target?.includes?.('paf_id') || msg.includes('paf_id')))
+
+        if (isPafIdCollision && attempt < MAX_INSERT_ATTEMPTS) {
+          const realloc = await this.allocatePafId(props.proposal_id)
+          if (realloc.isSuccess) {
+            currentPafId = realloc.value
+            continue
+          }
+        }
+
+        if (
+          msg.includes('uq_paf_pan_per_proposal') ||
+          msg.includes('pan_hash') ||
+          (e?.code === 'P2002' && (e?.meta?.target?.includes?.('pan_hash') || e?.meta?.target?.includes?.('proposal_id')))
+        ) {
+          return Fail('paf.duplicate_pan_in_proposal')
+        }
+
+        if (isPafIdCollision) {
+          return Fail('paf.paf_id_collision')
+        }
+
+        return Fail(msg)
+      }
+    }
+
+    return Fail('paf.create_failed_after_retries')
   }
 
   async saveDraft(pafId: string, patch: Partial<PafFamilyProps>): Promise<Result<void, string>> {
@@ -319,17 +359,27 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       WHERE paf_id = ${pafId}
       ORDER BY entry_ts ASC
     `
-    const cards = await db.$queryRaw<any[]>`
-      SELECT * FROM paf.paf_card
-      WHERE paf_id = ${pafId} AND card_status = 'ACTIVE'
-      ORDER BY entry_ts DESC
-      LIMIT 1
-    `.catch(() => [])
+    let cards: any[] = []
+    try {
+      cards = (await db.$queryRaw<any[]>`
+        SELECT * FROM paf.paf_card
+        WHERE paf_id = ${pafId} AND card_status = 'ACTIVE'
+        ORDER BY entry_ts DESC
+        LIMIT 1
+      `) ?? []
+    } catch {
+      cards = []
+    }
 
-    const proposal = await db.acq_proposal.findUnique({
-      where: { proposal_id: rows[0].proposal_id },
-      select: { notification_dt: true, gazette_s4_dt: true, gazette_s9_dt: true, proposal_dt: true },
-    }).catch(() => null)
+    let proposal: any = null
+    try {
+      proposal = await db.acq_proposal.findUnique({
+        where: { proposal_id: rows[0].proposal_id },
+        select: { notification_dt: true, gazette_s4_dt: true, gazette_s9_dt: true, proposal_dt: true },
+      })
+    } catch {
+      proposal = null
+    }
 
     const cutOff = proposal?.notification_dt || proposal?.gazette_s4_dt || proposal?.gazette_s9_dt || proposal?.proposal_dt || null
 

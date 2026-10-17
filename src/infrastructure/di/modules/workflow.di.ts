@@ -6,3 +6,4 @@ export const getWorkflowInboxUseCase = new GetWorkflowInboxUseCase(workflowTaskR
 
 export { workflowEngineServer, workflowService } from '@/core/workflow/WorkflowEngineServer'
 export { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+export { sectionRegistry, SectionRegistry } from '@/core/workflow/sections/SectionRegistry'

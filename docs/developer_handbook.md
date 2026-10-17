@@ -205,10 +205,13 @@ Fallback is always English.
 
 ---
 
-## 15. Workflow Engine
-Finite State Machine inside `src/core/workflow`.
-States include `Draft`, `Submitted`, `Approved`.
-Transitions are protected by **Guards** (e.g., cannot approve proposal if area exceeds budget).
+## 15. Workflow Engine (Single-Writer State Machine Spine)
+Database-driven finite state machines configured in `public.workflow_states` and `public.workflow_transitions` (DEC-4, DEC-10, DEC-21).
+- **Single-Writer Authority**: Only `TaskWorkflowEngine` writes to `process_instance.current_phase` and synchronizes macro domain status (`acq_proposal.overall_status`).
+- **Current State Resolution**: Always call `resolveCurrentState(entityId)` to determine the canonical active state (BR-31).
+- **Routing Actions**: All forward, return, escalate, and review actions execute via `RoutingActionService.executeAction()` appending to `public.workflow_routing_action` (BR-29, BR-32).
+- **Review-Only Consultation**: `REVIEW_REQUEST` and `REVIEW_RESPONSE` provide consultative review without mutating `current_phase` (BR-33).
+- **Dynamic Section Gating**: Subsection readiness is evaluated dynamically on-demand via `SectionRegistry` (BR-34). Forward gates fail-closed if mandatory sections are incomplete.
 
 ---
 
@@ -350,23 +353,30 @@ All statutory state progressions, lifecycle checks, and edit gating across the 9
    - Use `isKnownWorkflowState(machine, candidate)` as a type guard when validating incoming status strings.
 
 2. **Entity Mutability & Editing Permissions (`allows_edit`)**:
-   - **FORBIDDEN**: Never hardcode inline phase lists (e.g., `['Drafting', 'Preparation'].includes(status)`) to decide if a proposal, plot schedule, census record, or payroll line can be edited or deleted.
-   - **MANDATORY**: Query the database-driven capability flag via `workflowStateService.allowsEdit(workflowCode, stateCode)`:
+   - **FORBIDDEN**: Never write inline phase checks, static Sets (`DRAFTING_PHASES`), or legacy boolean flags (`plots_locked`).
+   - **MANDATORY**: Query dynamic database capabilities via the canonical **2-line formula**:
      ```typescript
+     import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
      import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
      import { resolveWorkflowCode, MODULE_CODES } from '@/core/config/module-codes.config'
 
      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id)
-     const isEditable = await workflowStateService.allowsEdit(wfCode, proposal.current_stage_cd || proposal.overall_status)
+     const state = await resolveCurrentState(proposalId)
+     const isEditable = await workflowStateService.allowsEdit(wfCode, state)
      if (!isEditable) {
-       return Fail('Entity modifications are restricted to editable drafting states.')
+       return Fail({ code: 'MUTABILITY_LOCKED', message: 'Entity is locked in current workflow state.' })
      }
      ```
-   - For UI components requiring immediate client-side rendering where async calls are impractical, use `isDraftingState(phase)` from `module-codes.config.ts` as a secondary fallback, backed by server-side `allowsEdit()` validation upon submission.
+   - Synchronous client rendering uses `workflowStateService.allowsEditSync(state)` backed by database capabilities.
 
 3. **CI Drift Guard**:
    - All additions or changes to workflow states in `public.workflow_states` must be accompanied by an update in `WORKFLOW_STATES` in `src/core/workflow/config/workflow-states.config.ts`.
-   - Invariants are verified by `tests/unit/workflow/workflow-state-drift.test.ts`.
+   - Invariants are verified by `tests/unit/workflow/workflow-state-drift.test.ts` and `tests/unit/workflow/simplification/zero-literals.test.ts`.
+
+4. **`LimitBreached` Self-Remediation Mutability**:
+   - When proposals breach project master limits, they enter canonical state `overall_status = 'LimitBreached'`.
+   - Proposals in this state deliberately maintain `allows_edit = true` in `public.workflow_states` for plot additions, plot updates/deletions, and per-acre rate adjustments ([`UpdateProposalRatesUseCase`](file:///d:/coalrrnextjs/src/application/use-cases/proposal/UpdateProposalRatesUseCase.ts) / `PATCH /api/proposals/[id]/rates`) to permit self-remediation without administrative database intervention.
+   - Dual-spine column `current_stage_cd` and entity flag `plots_locked` are permanently dropped (Migrations M72 & M73).
 
 ---
 

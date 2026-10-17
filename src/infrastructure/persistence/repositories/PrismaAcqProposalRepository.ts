@@ -2,11 +2,13 @@ import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandType
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, isDraftingState } from '@/core/config/module-codes.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 import { nowEpoch } from '@/shared/utils/epoch';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
 
 export class PrismaAcqProposalRepository implements IProposalRepository {
 
@@ -14,7 +16,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
   // Terminal set comes from the shared ConfigCacheService cached getter
   // (TTL 5 min, invalidatable) — no private copy, no fabricated fallback.
   /**
-   * Map workflow phase codes (current_stage_cd) to ProposalState domain values.
+   * Map workflow phase codes to ProposalState domain values.
    * The domain entity only cares about: Drafting, InApproval, Approved, Rejected, Cancelled.
    * The detailed phase is the workflow engine's concern.
    */
@@ -104,22 +106,16 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const plots = prop.plot_schedule.map(p => p.plot_no);
 
-    // Live workflow phase check: if an active process_instance exists, its current_phase is authoritative
-    let effectiveStageCd = prop.current_stage_cd;
+    // Single Spine: resolve canonical state via resolveCurrentState
+    let canonicalState = prop.overall_status;
     try {
-      const liveInstance = await (client as any).process_instance?.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: id },
-        select: { current_phase: true, status: true },
-      });
-      if (liveInstance?.current_phase) {
-        effectiveStageCd = liveInstance.current_phase;
-      }
+      canonicalState = await resolveCurrentState(id);
     } catch {
-      // ignore if process_instance is inaccessible or mocked out in tests
+      // fallback to overall_status if process_instance is unseeded (e.g. mock unit tests)
     }
 
     // Map workflow phase codes to domain ProposalState values
-    const domainState = await PrismaAcqProposalRepository.workflowPhaseToState(effectiveStageCd);
+    const domainState = await PrismaAcqProposalRepository.workflowPhaseToState(canonicalState);
 
     return Proposal.reconstitute({
       id: prop.proposal_id.toString(),
@@ -201,33 +197,12 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
 
     const finalMineCd: string = validMineCd || validAreaCd || 'UNK';
 
-    const existingRecord = await client.acq_proposal.findUnique({
-      where: { proposal_id: data.id },
-      select: { current_stage_cd: true, overall_status: true }
-    });
-
-    let updateStageCd = data.state.slice(0, 30);
-    let updateOverallStatus = data.state.slice(0, 20);
-
-    // If existing record already has a granular workflow stage (e.g. DP_PREPARATION)
-    // and domain data.state is 'Drafting' or 'InApproval', do not regress the granular stage
-    if (existingRecord?.current_stage_cd) {
-      if (data.state === 'Drafting' && isDraftingState(existingRecord.current_stage_cd)) {
-        updateStageCd = existingRecord.current_stage_cd;
-        updateOverallStatus = 'Drafting';
-      } else if (data.state === 'InApproval' && !['Drafting', 'Approved', 'Rejected'].includes(existingRecord.current_stage_cd)) {
-        updateStageCd = existingRecord.current_stage_cd;
-      }
-    }
-
     await client.acq_proposal.upsert({
       where: { proposal_id: data.id },
       update: {
         proposal_no: data.scheduleCode,
         purpose_justification: data.proposalTitle,
         cross_colliery_cds: data.adjacentCollieries,
-        current_stage_cd: updateStageCd,
-        overall_status: updateOverallStatus,
         tot_acq_area: Number(data.totalAreaAcres),
         proposal_type: data.proposalType,
         rate_tenancy_land_with_emp: data.rateTenancyWithEmp,
@@ -248,8 +223,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         purpose_justification: data.proposalTitle,
         cross_colliery_cds: data.adjacentCollieries,
         is_within_pr_limit: true,
-        current_stage_cd: data.state.slice(0, 30),
-        overall_status: data.state.slice(0, 20),
+        overall_status: data.state.slice(0, 20) || 'Drafting',
         tot_acq_area: Number(data.totalAreaAcres),
         entry_by: data.proposedBy,
         proposal_type: data.proposalType,
@@ -443,8 +417,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           rate_forest_land: data.proposal.rate_forest_land ?? 0,
           employment_proposed_count: data.proposal.employment_proposed_count ?? 0,
           employment_system: data.proposal.employment_system ?? 'PACKAGE_DEAL',
-          current_stage_cd: data.proposal.current_stage_cd,
-          overall_status: data.proposal.overall_status,
+          overall_status: data.proposal.overall_status ?? 'Drafting',
           entry_by: data.proposal.entry_by
         }
       });
@@ -566,24 +539,6 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       }
     }
 
-    let effectiveStageCd = prop.current_stage_cd;
-    let effectiveOverallStatus = prop.overall_status;
-    try {
-      const liveInstance = await db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: proposalId },
-        select: { current_phase: true, status: true },
-      });
-      if (liveInstance?.current_phase) {
-        effectiveStageCd = liveInstance.current_phase;
-        // If current phase is in drafting phases, ensure effective overall status is Drafting
-        if (isDraftingState(liveInstance.current_phase)) {
-          effectiveOverallStatus = 'Drafting';
-        }
-      }
-    } catch {
-      // ignore
-    }
-
     return {
       proposal_id: prop.proposal_id,
       proposal_no: prop.proposal_no,
@@ -613,9 +568,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       has_tribal_land: flagMap['has_tribal_land'] ?? false,
       is_disputed_land: flagMap['is_disputed_land'] ?? false,
       has_formal_negotiation: flagMap['has_formal_negotiation'] ?? false,
-      plots_locked: flagMap['plots_locked'] ?? (prop as any).plots_locked ?? false,
-      current_stage_cd: effectiveStageCd,
-      overall_status: effectiveOverallStatus,
+      plots_locked: !workflowStateService.allowsEditSync(prop.overall_status),
+      overall_status: prop.overall_status,
       entry_by: prop.entry_by
     };
   }
@@ -758,73 +712,36 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       }
     });
 
-    // Live workflow phase overlay (same rule as getProposalDetailsWithPlots):
-    // list badges must show process_instance.current_phase — overall_status only
-    // advances at terminal, so legacy rows go stale. One batched query, no N+1
-    // (process_instance is @@unique([entity_type, entity_id]) — one row per proposal).
-    const proposalIds = props.map(p => p.proposal_id);
-    if (proposalIds.length > 0) {
-      const liveInstances = await db.process_instance.findMany({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: { in: proposalIds } },
-        select: { entity_id: true, current_phase: true },
-      });
-      const phaseByEntity = new Map<string, string>();
-      for (const pi of liveInstances) {
-        if (pi.current_phase) phaseByEntity.set(pi.entity_id, pi.current_phase);
-      }
-      for (const p of props) {
-        const livePhase = phaseByEntity.get(p.proposal_id);
-        if (livePhase) (p as any).current_stage_cd = livePhase;
-      }
-    }
-
     return props;
   }
   async getProposalDetailsWithPlots(proposalId: string): Promise<any> {
-    // Polymorphic link (entity_type + entity_id, no FK relation) means the
-    // live process instance cannot be included — fetch it in parallel.
-    const [prop, liveInstance] = await Promise.all([
-      db.acq_proposal.findUnique({
-        where: { proposal_id: proposalId },
-        include: {
-          area: true,
-          mine: true,
-          project: {
-            include: {
-              approvals: {
-                include: {
-                  locations: true,
-                },
-              },
-            },
-          },
-          plot_schedule: {
-            include: {
-              mouza: true,
-              plot_schedule_land_type: {
-                include: {
-                  landtype: true,
-                  sub_landtype: true,
-                },
+    const prop = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      include: {
+        area: true,
+        mine: true,
+        project: {
+          include: {
+            approvals: {
+              include: {
+                locations: true,
               },
             },
           },
         },
-      }),
-      db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: proposalId },
-        select: { current_phase: true, status: true },
-      }),
-    ]);
-    if (!prop) return prop;
-
-    // Live workflow phase overlay: process_instance.current_phase is the
-    // authoritative stage for the detail header — overall_status/current_stage_cd
-    // only advance at terminal (legacy rows can be stale), so mirror the live
-    // phase onto current_stage_cd for every consumer of this read path.
-    if (liveInstance?.current_phase) {
-      (prop as any).current_stage_cd = liveInstance.current_phase;
-    }
+        plot_schedule: {
+          include: {
+            mouza: true,
+            plot_schedule_land_type: {
+              include: {
+                landtype: true,
+                sub_landtype: true,
+              },
+            },
+          },
+        },
+      },
+    });
     return prop;
   }
   async getPlotsByProposalId(proposalId: string): Promise<PlotScheduleDTO[]> {
@@ -1348,35 +1265,31 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     });
   }
 
-  async getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; current_stage_cd?: string; plots_locked: boolean; plot_count: number } | null> {
+  async getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null> {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
       select: {
         proposal_id: true,
         overall_status: true,
-        current_stage_cd: true,
+        acq_mode_id: true,
         _count: { select: { plot_schedule: true } },
       },
     });
     if (!proposal) return null;
 
-    const flag = await db.entity_flag.findUnique({
-      where: {
-        entity_type_entity_id_flag_code: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          flag_code: 'plots_locked',
-        },
-      },
-    }).catch(() => null);
-
-    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached';
+    const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+    let isEditable = false;
+    try {
+      const state = await resolveCurrentState(proposalId);
+      isEditable = await workflowStateService.allowsEdit(wfCode, state);
+    } catch {
+      isEditable = workflowStateService.allowsEditSync(proposal.overall_status);
+    }
 
     return {
       proposal_id: proposal.proposal_id,
       overall_status: proposal.overall_status,
-      current_stage_cd: proposal.current_stage_cd,
-      plots_locked: !isLimitBreached && flag?.flag_value === true,
+      plots_locked: !isEditable,
       plot_count: proposal._count.plot_schedule,
     };
   }
@@ -1389,57 +1302,23 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         updt_ts: now,
       },
     });
-
-    await db.entity_flag.upsert({
-      where: {
-        entity_type_entity_id_flag_code: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          flag_code: 'plots_locked',
-        },
-      },
-      create: {
-        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-        entity_id: proposalId,
-        flag_code: 'plots_locked',
-        flag_value: true,
-        entry_by: 'system',
-      },
-      update: {
-        flag_value: true,
-        updt_ts: new Date(),
-      },
-    });
   }
 
   async checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }> {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: proposalId },
-      select: { overall_status: true, current_stage_cd: true },
+      select: { proposal_id: true, overall_status: true, acq_mode_id: true },
     });
     if (!proposal) {
       return { allowed: false, reason: 'NOT_FOUND' };
     }
 
-    const flag = await db.entity_flag.findUnique({
-      where: {
-        entity_type_entity_id_flag_code: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          flag_code: 'plots_locked',
-        },
-      },
-    }).catch(() => null);
+    const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+    const state = await resolveCurrentState(proposalId);
+    const isEditable = await workflowStateService.allowsEdit(wfCode, state);
 
-    const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached';
-    const isPlotsLocked = (flag?.flag_value === true) && !isLimitBreached;
-    const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached);
-
-    if (isPlotsLocked) {
+    if (!isEditable) {
       return { allowed: false, reason: 'LOCKED' };
-    }
-    if (!isDrafting) {
-      return { allowed: false, reason: 'NOT_DRAFTING' };
     }
 
     return { allowed: true };

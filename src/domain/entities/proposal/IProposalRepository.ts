@@ -22,7 +22,6 @@ export interface ProposalDTO {
   other_costs_est?: number;
   grand_total_cost_est?: number;
   revenue_plan_doc_id?: string;
-  current_stage_cd: string;
   overall_status: string;
   tot_acq_area?: number;
   tot_aprv_area?: number;
@@ -149,7 +148,7 @@ export interface IProposalRepository {
   addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void>;
   updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void>;
   deletePlot(proposalId: string, plotNo: string): Promise<void>;
-  getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; current_stage_cd?: string; plots_locked: boolean; plot_count: number } | null>;
+  getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null>;
   lockPlotSchedule(proposalId: string): Promise<void>;
   checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;
   getPlotsSummary(proposalId: string): Promise<any[]>;

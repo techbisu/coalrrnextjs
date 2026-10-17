@@ -57,7 +57,6 @@ describe('M2 Lock Points: 3-Layer Enforcement (Domain & Use-Cases)', () => {
         purpose_justification: 'Test',
         is_within_pr_limit: true,
         requires_board_approval: false,
-        current_stage_cd: 'Drafting',
         overall_status: 'Drafting',
         entry_by: 'test-user-id',
       }),
@@ -428,7 +427,6 @@ describe('M2 Lock Points: Layer 1 API Route Guards (409 Conflict)', () => {
       purpose_justification: 'Test',
       is_within_pr_limit: true,
       requires_board_approval: false,
-      current_stage_cd: 'UnitSubmitted',
       overall_status: 'UnitSubmitted',
       entry_by: 'test-user-id',
     })

@@ -5,6 +5,7 @@ import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance } from './WorkflowTransitionAuthority';
+import { SectionRegistry } from '../sections/SectionRegistry';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
@@ -113,6 +114,32 @@ export class WorkflowSnapshotQueryService {
     const currentPhase = instance.current_phase;
     const currentPhaseName = phaseNames[currentPhase] || currentPhase.replace(/_/g, ' ');
 
+    // ── Dynamic Section Task Status Resolution (Phase 3) ──
+    let entityData: any = null;
+    if (canonicalModule === MODULE_CODES.LAND_SCHEDULE || canonicalEntityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+      try {
+        entityData = await db.acq_proposal.findUnique({
+          where: { proposal_id: entityId },
+          include: { plot_schedule: true },
+        });
+      } catch {}
+    }
+
+    const dynamicCompletedSectionTasks = new Set<string>();
+    tasks.forEach(t => {
+      const meta = (t.metadata_json as any) || {};
+      const sectionKey =
+        meta.section_key ||
+        (t.task_type === 'SECTION' ? t.task_label : null) ||
+        (meta.action_code === 'PLOT_ADDED' ? 'PLOT_SCHEDULE' :
+         meta.action_code === 'COST_CALC_SUBMITTED' ? 'CALCULATION_SHEET' :
+         meta.action_code === 'ADJACENT_MINES_SELECTED' ? 'ADJACENT_MINES' : null);
+
+      if (sectionKey && entityData && SectionRegistry.isComplete(entityData, sectionKey)) {
+        dynamicCompletedSectionTasks.add(t.workflow_task_id);
+      }
+    });
+
     // Map tasks to PendingActions — only include CURRENT phase tasks
     // Viewer's real role candidates (session roles + resolved context role) —
     // used for task classification and transition gating below.
@@ -128,7 +155,7 @@ export class WorkflowSnapshotQueryService {
     };
 
     const allCurrentPhasePending: WorkflowPendingAction[] = tasks
-      .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase)
+      .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase && !dynamicCompletedSectionTasks.has(t.workflow_task_id))
       // Filter out orphan ad-hoc tasks without sig_permission (created by intra_phase_forward)
       .filter(t => {
         if (t.task_type !== 'SIGNATURE' && t.task_type !== 'DOCUMENT_SIGNATURE') return true;
@@ -284,12 +311,14 @@ export class WorkflowSnapshotQueryService {
       };
 
       const completedKeys = new Set(
-        phaseTasks.filter(t => t.status === 'COMPLETED').map(getTaskSemanticKey)
+        phaseTasks
+          .filter(t => t.status === 'COMPLETED' || dynamicCompletedSectionTasks.has(t.workflow_task_id))
+          .map(getTaskSemanticKey)
       );
 
       // A pending task is considered a stale duplicate only if an identical task has already been completed in this phase
       const hasGenuinePending = phaseTasks.some(
-        t => t.status === 'PENDING' && !completedKeys.has(getTaskSemanticKey(t))
+        t => t.status === 'PENDING' && !dynamicCompletedSectionTasks.has(t.workflow_task_id) && !completedKeys.has(getTaskSemanticKey(t))
       );
 
       const phaseStatus: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrentPhase 
@@ -366,7 +395,7 @@ export class WorkflowSnapshotQueryService {
       // If the phase is WAITING, also include genuine pending tasks (with PENDING / WAITING_ON_ASSIGNEE status).
       const nonCurrentPending: WorkflowPendingAction[] = phaseTasks
         .filter(t => {
-          if (t.status === 'COMPLETED') return true;
+          if (t.status === 'COMPLETED' || dynamicCompletedSectionTasks.has(t.workflow_task_id)) return true;
           if (t.status === 'PENDING' && phaseStatus === 'WAITING') {
             return !completedKeys.has(getTaskSemanticKey(t));
           }
@@ -374,10 +403,11 @@ export class WorkflowSnapshotQueryService {
         })
         .map(t => {
           const meta = (t.metadata_json as any) || {};
-          const isPending = t.status === 'PENDING';
+          const isDynamicallyComplete = dynamicCompletedSectionTasks.has(t.workflow_task_id);
+          const isPending = t.status === 'PENDING' && !isDynamicallyComplete;
           return {
             id: t.workflow_task_id,
-            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
+            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : (t.task_type === 'SECTION' ? 'SECTION' : t.task_type)) as WorkflowPendingActionType,
             code: t.task_type,
             label: t.task_label || t.task_type,
             status: isPending ? ('PENDING' as const) : ('COMPLETED' as const),
@@ -739,11 +769,11 @@ export class WorkflowSnapshotQueryService {
       try {
         const proposal = await db.acq_proposal.findUnique({
           where: { proposal_id: entityId },
-          select: { proposal_id: true, current_stage_cd: true, overall_status: true }
+          select: { proposal_id: true, overall_status: true }
         }).catch(() => null);
 
         if (proposal) {
-          stateCode = proposal.current_stage_cd || 'INITIATION';
+          stateCode = proposal.overall_status || 'INITIATION';
           const fallbackPhaseNames: Record<string, string> = {
             INITIATION: 'Proposal Initiation & Drafting',
             CBA_PREPARATION: 'Preparation',

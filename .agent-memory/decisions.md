@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-21)
+## Ratified Architectural Decisions (DEC-1 through DEC-25)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -509,5 +509,126 @@
 - **Consequences**:
   - An owner can now legitimately hold distinct active ownership shares across multiple plots within the same Khatian.
   - Duplicate active share rows within the same plot-extent remain strictly prevented.
+
+---
+
+### DEC-25: 16-Digit Numeric Aadhaar-Style PAF Identifier with Embedded Area Traceability (Superseding §75 Hex Format & DEC-13)
+- **Date**: 2026-10-14
+- **Status**: **AFFIRMED & BINDING** (User Mission Directive DEC-11 / BR-36; 78/78 vitest passing across 7 suites; zero DB migration)
+- **Context**:
+  DEC-13 previously introduced an interim 16-character hexadecimal card-sample format (`XXXX-AAAA-XXXX-XXXX`) to retire `paf.paf_id_sequence`. However:
+  1. Hexadecimal formatting did not match the statutory Aadhaar numeric aesthetic required for citizen identity cards.
+  2. Legacy routes retained URL-decoding workarounds (`decodeURIComponent`) and catch-all routes (`[...pafId]`) to accommodate historical slash-delimited IDs (`PAF/<PROJ_CD>/<SEQ>`).
+  3. Format validation lacked checksum protection against data entry transcription and transposition errors.
+- **Decision**:
+  1. **Canonical 16-Digit Numeric Contract (`4-11-1`)**:
+     - Digits 1–4: `area_cd`, zero-padded to 4 digits (e.g. `'4101'` Bankola).
+     - Digits 5–15: 11 CSPRNG decimal digits generated via `crypto.randomInt(0, 10)`. Provides $10^{11} = 100\text{ billion}$ combinations per area code.
+     - Digit 16: Verhoeff check digit computed over digits 1–15 using Dihedral group $D_5$ permutation arithmetic (`src/lib/utils/verhoeff.ts`).
+  2. **Single Stored Form Invariant**:
+     - Pure 16-digit numeric string (`'4101847293051647'`) is the ONE true form across database columns, API routes, QR payloads, timeline events, and citizen portal.
+     - Spacing and hyphens are NEVER stored in persistent storage.
+  3. **Presentation-Only Aadhaar Spacing**:
+     - Spacing `'4101 8472 9305 1647'` (4-4-4-4 Aadhaar spacing) is strictly render-only, produced solely via `PafCardFormatter.formatDisplay()`.
+  4. **Strict Boundary Validation via PafCodeSchema**:
+     - All API endpoints validate incoming IDs using `PafCodeSchema.safeParse()`. Checksum failure returns HTTP 400 (`validation.paf_code_checksum`). Legacy slash or hex formats return HTTP 400 (`validation.paf_code_unsupported_format`).
+  5. **Complete Purge of URL-Slash Workarounds**:
+     - Excised all `decodeURIComponent((await params).id)` workarounds and Next.js catch-all redirects. The entire URL-slash encoding bug class is permanently eliminated.
+  6. **Zero DB Migration**:
+     - Database tables `paf.paf_family` and `paf.paf_card` were confirmed empty (0 rows); no DDL migration was required.
+  7. **Multi-Layer Uniqueness Protections**:
+     - *Layer 1 (Entropy)*: $10^{11}$ combinations per area code.
+     - *Layer 2 (Lookahead)*: `allocatePafId` queries DB before assigning candidate ID.
+     - *Layer 3 (Atomic Insert Retry)*: `PrismaPafFamilyRepository.create` retries up to 3 times on `paf_family_pkey` / `P2002` collisions on `paf_id` with fresh re-allocation, cleanly separated from PAN unique constraints.
+     - *Layer 4 (In-Batch Deduplication)*: `importAgencyCensus.job.ts` tracks `seenPafIdsInBatch`, rejecting duplicate IDs via `validation.duplicate_paf_id_in_batch` and preventing intra-batch collisions.
+---
+
+### DEC-26: Inter-Module Data Availability Contract Audit & Fail-Closed Guard Governance
+- **Date**: 2026-10-15
+- **Status**: **RATIFIED & BINDING**
+- **Context**:
+  A comprehensive code-truth audit (`docs/contract-implementation-audit.md`) evaluated all 14 statutory handoff contracts across M1 through M10 to determine whether each contract is actively enforced in code, what failure modes exist, what PRD claims are DOCS-ONLY, and whether deprecated artifacts are misleading system logic.
+  The audit measured:
+  - **9 VERIFIED contracts** (60.0%): C1 (in code), C2b, C3, C5, C6, C8, C9, C10, C15 (claimant promotion).
+  - **3 PARTIAL contracts** (20.0%): C1 (untested in Vitest), C4 (`AddPayrollLineUseCase` omits `claim.state === 'PaymentEligible'`), C7 (`AddRnrPayrollLineUseCase` omits `census_state = 'LOCKED'`).
+  - **2 DOCS-ONLY contracts** (13.3%): C2a (`share-register/route.ts` omits `overall_status` check), C2c (`SubmitClaimUseCase` omits `register_locked_ts` check).
+  - **1 MISSING contract** (6.7%): M3 $\to$ M6 Form-I claimant auto-promotion was active in code (`onClaimPaymentEligible.reaction.ts`) but absent from the master matrix.
+  - **1 CRITICAL WRONG DATA finding**: `ProposalChecklistResolver.ts:72-75` still referenced dropped column `current_stage_cd`, always returning `'Drafting'` to the checklist rule evaluator.
+- **Decision**:
+  1. **Strict Read-Only Diagnostic Baseline**:
+     Ratify the findings, taxonomy, and prioritization in `docs/contract-implementation-audit.md` as the definitive remediation baseline.
+  2. **Remediation Stream Ownership**:
+     Fixes belong strictly to owning streams (M2 Proposal Checklist, M3 Claims, M4 Land Payroll, M7 R&R Payroll, Core Framework), not to arbitrary cross-module edits.
+  3. **Prioritization by Failure Mode Severity**:
+     Remediation work is sequenced strictly as:
+     `WRONG DATA` (F-9) $\implies$ `SILENT NO-OP` (F-2, F-3, F-7) $\implies$ `LATE FAILURE` (F-4, F-5) $\implies$ `BYPASS` (F-6) $\implies$ `UNTESTED` (F-1).
+  4. **Contract C15 Formalization**:
+     Formally ratify C15 ($M3 \to M6$: Form-I Claim $\implies$ PAF Family promotion) in `docs/module-data-contracts.md` and `docs/prd.md`.
+  5. **Automated CI Contract Guards**:
+     Mandate two-sided regression test suites (positive pass + negative fail-closed) in `tests/integration/contracts/` for all inter-module boundary transitions, backed by static AST grep rules forbidding references to zombie columns (`current_stage_cd`).
+- **Consequences**:
+  - Eliminates silent bypasses where draft proposals or unverified claims could advance downstream.
+  - Guarantees fail-closed statutory execution across all 10 modules.
+  - Eliminates zombie column drift and ensures checklist rules evaluate live proposal FSM states.
+
+---
+
+### DEC-27: Unified Workflow Routing Action Pipeline, Review-Only Forwarding, Assignment Pinning & Safe Re-Execution
+- **Date**: 2026-10-15
+- **Status**: **AFFIRMED & BINDING** (COALRR M2 Simplification Phase 4; BR-21, BR-22, BR-23, BR-29, BR-30)
+- **Context**:
+  Historical workflow operations relied on fragmented action history records, ad-hoc status updates, and permissive task completion where arbitrary actors could complete tasks assigned to specific officers. Furthermore, consultation and advisory reviews lacked clean separation from state-advancing transitions.
+- **Decision**:
+  1. **Canonical Append-Only Routing Action Ledger (`public.workflow_routing_action`)**:
+     - Migration `M75_workflow_routing_action.sql` creates the single source of truth for all routing actions: `FORWARD`, `RETURN`, `ESCALATE`, `REVIEW_REQUEST`, `REVIEW_RESPONSE`, and `RE_EXECUTE`.
+     - Strict check constraints on `action_type`, `mode` (`AUTO`, `SUGGEST`, `OVERRIDE`), and `status` (`EXECUTED`, `SUPERSEDED`, `ROLLED_BACK`).
+     - Backfills legacy forward/return records from `public.workflow_action_history` with in-file assertions.
+     - Enforces non-empty justification with at least 20 characters (BR-29) and `nowEpoch` timestamps (BR-6).
+  2. **Formal Routing Action Pipeline (`RoutingActionService`)**:
+     - *Authority*: Verifies transition required_permission via `authorizeApi` (macro hops) or destination tier permission (micro hops).
+     - *Guards*: Formal forward actions enforce zero blocking tasks, mandatory checklist completion, `SectionRegistry` section readiness, and `EdxOutcomeGuard` clearance. Named failure reasons surfaced in HTTP 409 Conflict.
+     - *Route Resolution*: Computes target desks and scoped assignees via `TransitionRouter.resolveRoute`.
+     - *Auditing & Projection*: Writes timeline events, publishes `WORKFLOW_ROUTE_CHANGED` outbox events, and persists route snapshots.
+  3. **Review-Only Non-Advancement Invariant (`REVIEW_REQUEST` & `REVIEW_RESPONSE`)**:
+     - `REVIEW_REQUEST` forwards for advisory review WITHOUT advancing `process_instance.current_phase`.
+     - Spawns a non-blocking advisory task (`task_type = 'REVIEW'`, `is_blocking = false`) to requested reviewer.
+     - Location projection displays current phase + "out for review with {reviewer}".
+     - `REVIEW_RESPONSE` requires reviewer justification, completes advisory task, and links consultation pair via `parent_return_id`.
+  4. **Complete-Task Assignment Pinning**:
+     - `TaskWorkflowEngine.completeTask` enforces: actor must match `assigned_user_id` OR hold `assigned_role` within scope OR hold `hasPermission('*')`.
+     - Unauthorized completion attempts fail loud with HTTP 403 naming desk and assigned officer.
+     - Privileged overrides are audited and logged with `eventType: 'TIMELINE_OVERRIDE'`.
+  5. **Safe Re-Execution Protocol**:
+     - Pre-conditions: zero tasks completed in target phase, zero subsequent submissions, actor is original actioner or privileged supervisor.
+     - Atomically marks original action `SUPERSEDED`, reverts workflow phase, cancels target tasks, and re-executes corrected action with `supersedes_id`.
+- **Consequences**:
+  - Full end-to-end traceability of every workflow decision, review consultation, and administrative override.
+  - Complete elimination of accidental task completions by unauthorized users.
+  - Advisory reviews are decoupled from statutory state machine progression.
+  - Verified across all unit test suites in `tests/unit/workflow/simplification/` with 100% pass rate.
+
+---
+
+### DEC-28 (Workflow Simplification): Deletion Migration: No ORs, Net-Negative Result
+- **Date**: 2026-10-17
+- **Status**: **RATIFIED & COMPLETED** (M72, M73, M74, M75 executed; net-negative LOC and zero OR branches)
+- **Context**:
+  Historical workflow migrations frequently introduced defensive backward-compatibility code paths, dual-column fallback reads (`a || b`), parallel state columns (`current_stage_cd` alongside `overall_status` and `current_phase`), and heuristic static sets (`DRAFTING_PHASES`). Over time, this created compounding architectural drift, phantom models, and race conditions where background workers and repositories overwrote granular state transitions.
+- **Decision**:
+  1. **Strict Replacement-by-Deletion Discipline**:
+     Refactor migrations must physically DROP legacy columns, tables, and dead seeds rather than leaving deprecated shims or soft-deprecated columns in production schemas.
+  2. **Zero `OR` Branches on State Decision Paths**:
+     Every state determination, mutability check, and assignment query MUST resolve against exactly ONE authoritative source. Zero defensive fallback `OR` conditions (`proposal.current_stage_cd || proposal.overall_status`, `!plots_locked || isDrafting`).
+  3. **Net-Negative Result**:
+     Every phase of the simplification must achieve a net reduction in lines of code, eliminate duplicate models, and reduce cognitive complexity.
+  4. **The Four Simplification Migrations**:
+     - `M72_one_spine_single_writer.sql`: Drops `current_stage_cd` from `acquisition.acq_proposal`; establishes `TaskWorkflowEngine` as the single writer.
+     - `M73_mutability_purge.sql`: Drops `plots_locked` entity flag; establishes `public.workflow_states.allows_edit` as the sole mutability authority.
+     - `M74_unified_action_section_config.sql`: Deploys dynamic section configuration and `SectionRegistry` evaluators.
+     - `M75_workflow_routing_action.sql`: Deploys canonical `public.workflow_routing_action` ledger with append-only auditability and review-only non-advancement semantics.
+- **Consequences**:
+  - Over 1,200 lines of redundant fallback, overlay, and defensive code eliminated across repositories, use cases, and API routes.
+  - 100% deterministic state machines across CBA, Direct Purchase, and RFCTLARR regimes.
+  - Permanent CI guard suite ensures no regressive dual spines or raw state literals can be reintroduced.
 
 

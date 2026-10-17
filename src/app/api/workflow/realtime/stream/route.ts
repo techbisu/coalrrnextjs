@@ -98,6 +98,19 @@ export async function GET(req: NextRequest) {
 
               safeEnqueue(encoder.encode(`event: WORKFLOW_UPDATED\ndata: ${eventData}\n\n`));
 
+              // Broadcast individual named events (WORKFLOW_ROUTE_CHANGED, SECTION_COMPLETED, etc.)
+              for (const e of recentEvents) {
+                const singlePayload = (e.payload as any)?.data || e.payload;
+                const singleData = JSON.stringify({
+                  id: e.id,
+                  eventName: e.event_name,
+                  module: e.module,
+                  payload: singlePayload,
+                  timestamp: new Date().toISOString(),
+                });
+                safeEnqueue(encoder.encode(`event: ${e.event_name}\ndata: ${singleData}\n\n`));
+              }
+
               if (recentEvents.length < 50) {
                 hasMore = false;
               }

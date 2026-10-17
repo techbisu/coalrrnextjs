@@ -30,15 +30,18 @@ export class WorkflowStateService {
   }
 
   /**
-   * Evaluates whether modifications/edits are allowed for an entity in the given state.
-   * Recognizes preparation & drafting states (including LimitBreached), and checks DB public.workflow_states.allows_edit.
+   * Evaluates whether modifications/edits are allowed for an entity in the given canonical FSM state.
+   *
+   * Invariant (Phase 1 Single Spine):
+   * allowsEdit() receives ONLY canonical workflow_states.state_code (never group codes or raw columns).
+   * Any bridge from process_step_group or process_instance must be resolved explicitly via resolveCurrentState().
    */
-  async allowsEdit(workflowCode: string, stateCode?: string | null): Promise<boolean> {
-    if (!stateCode) return false;
-    if (isDraftingState(stateCode)) return true;
+  async allowsEdit(workflowCode: string, canonicalStateCode?: string | null): Promise<boolean> {
+    if (!canonicalStateCode) return false;
+    if (isDraftingState(canonicalStateCode)) return true;
     try {
       const states = await this.getStatesForMachine(workflowCode);
-      const found = states.find((s) => s.state_code === stateCode);
+      const found = states.find((s) => s.state_code === canonicalStateCode);
       return found?.allows_edit ?? false;
     } catch {
       return false;

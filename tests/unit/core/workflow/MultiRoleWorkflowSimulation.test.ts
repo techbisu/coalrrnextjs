@@ -399,7 +399,6 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
       // Seed invariant (BR-21/M34): land-schedule entities resolve their
       // canonical machine from acq_proposal.workflow_code.
       workflow_code: 'LAND_SCHEDULE_CBA',
-      current_stage_cd: 'UnitVerification',
       overall_status: 'IN_PROGRESS',
       proposal_title: 'Test Land Acquisition Proposal',
       area_cd: 'ECL_AREA_01',
@@ -562,7 +561,6 @@ describe('Multi-Role End-to-End Workflow Simulation', () => {
       proposal_id: proposalId,
       // Seed invariant (BR-21/M34): canonical machine resolution.
       workflow_code: 'LAND_SCHEDULE_CBA',
-      current_stage_cd: 'AreaReview',
       overall_status: 'IN_PROGRESS',
       proposal_title: 'Test Land Acquisition Proposal',
     });

@@ -169,7 +169,7 @@ export function PafCensusView() {
       className: 'w-[150px]',
       render: (f) => (
         <Link
-          href={`/paf-census/${selectedProposal}/families/${encodeURIComponent(f.paf_id)}`}
+          href={`/paf-census/${selectedProposal}/families/${f.paf_id}`}
           className="font-mono text-xs font-semibold text-warning hover:underline"
         >
           {f.paf_id}
@@ -218,7 +218,7 @@ export function PafCensusView() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => router.push(`/paf-census/${selectedProposal}/families/${encodeURIComponent(f.paf_id)}`)}
+          onClick={() => router.push(`/paf-census/${selectedProposal}/families/${f.paf_id}`)}
         >
           {t('registry.view', { defaultMessage: 'View' })}
         </Button>

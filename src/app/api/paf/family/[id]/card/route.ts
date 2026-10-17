@@ -4,13 +4,23 @@ import { PAF_PERMISSIONS } from '@/core/config/paf.config'
 import { getPafFamilyUseCase, generatePafCardUseCase } from '@/infrastructure/di/Container'
 import { pafRepository } from '@/infrastructure/di/modules/paf.di'
 import { PafCardFormatter } from '@/modules/paf/services/PafCardFormatter'
+import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await authorizeApi(PAF_PERMISSIONS.VIEW)
     if (!auth.success) return auth.response
 
-    const pafId = decodeURIComponent((await params).id)
+    const rawId = (await params).id
+    const parsed = PafCodeSchema.safeParse(rawId)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'validation.paf_code_checksum' },
+        { status: 400 }
+      )
+    }
+
+    const pafId = parsed.data
 
     // 1. Fetch family record
     const familyResult = await getPafFamilyUseCase.execute({ paf_id: pafId })
@@ -45,8 +55,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       formattedCard,
     })
   } catch (e: any) {
-    const pafId = decodeURIComponent((await params).id)
-    console.error(`[API] GET /api/paf/family/${pafId}/card error:`, e)
+    const rawId = (await params).id
+    console.error(`[API] GET /api/paf/family/${rawId}/card error:`, e)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
 }

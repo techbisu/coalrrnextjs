@@ -41,6 +41,7 @@ import {
   ReviewDecisionDialog,
   ChecklistActionDrawer,
 } from '@/shared/components/coalrr'
+import { ReviewAdvisoryTaskCard } from '@/shared/components/coalrr/workflow/ReviewAdvisoryTaskCard'
 import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 interface WorkflowInboxResponse {
@@ -593,6 +594,18 @@ export function WorkflowInboxView() {
         ) : (
           <div className="divide-y divide-border/60">
             {tasks.map((task) => {
+              if (task.task_type === 'REVIEW' || task.task_type === 'REVIEW-ADVISORY') {
+                return (
+                  <div key={task.workflow_task_id} className="p-3 border-b last:border-b-0">
+                    <ReviewAdvisoryTaskCard
+                      task={task}
+                      onTaskResponded={() => refetch()}
+                      onNavigateProposal={(id) => router.push(`/proposals/${id}`)}
+                    />
+                  </div>
+                )
+              }
+
               const isBlocking = task.is_blocking
               const proposalNo = task.proposal?.proposal_no || task.process_instance?.entity_id
               const projectName = task.proposal?.project_name

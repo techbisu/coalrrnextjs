@@ -1,21 +1,25 @@
 /**
- * PafId Value Object
+ * PafId Value Object (DEC-11, BR-36)
  *
- * Format: PAF/<PROJ_CD>/<seq 0001>
- * Example: PAF/PRJ0001/0042
+ * Replaces the legacy §75 hex card-sample format (XXXX-AAAA-XXXX-XXXX) and
+ * old slash-based format (PAF/<PROJ_CD>/<SEQ>) with an Aadhaar-style 16-digit numeric code:
  *
- * - PROJ_CD: 1–30 uppercase alphanumeric/underscore chars
- * - seq: zero-padded 4-digit integer (0001–9999)
+ * - Digit  1–4  : area_cd, zero-padded to 4 digits (e.g. '4101' Bankola)
+ * - Digit  5–15 : 11 CSPRNG digits (crypto.randomInt)
+ * - Digit  16   : Verhoeff check digit over digits 1–15, computed LAST
  *
- * Usage:
- *   const id = PafId.create('PAF/PRJ0001/0042')
- *   const id = PafId.fromParts('PRJ0001', 42)  // → 'PAF/PRJ0001/0042'
+ * Stored Form   : 16-digit numeric STRING ('4101847293051647') — the ONE true form
+ *                 across DB, URLs, timeline, portal.
+ * Display Form  : '4101 8472 9305 1647' (4-4-4-4 Aadhaar spacing) — render-only via PafCardFormatter.
+ * Validity      : Verhoeff algorithm, generator-agnostic, detection-only (proves structure + no-typo).
+ * Uniqueness    : Allocator's collision check-and-retry against paf.paf_family.
+ * Area Semantics: Prefix = office-level traceability / analytics grouping only;
+ *                 NEVER used for identity resolution (exact full-string equality always).
  */
+
 import crypto from 'crypto'
 import { Result, Ok, Fail } from '@/core/result/Result'
-import { PAF_ID_FORMAT_REGEX } from '@/core/config/paf.config'
-
-const CARD_CODE_REGEX = /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/
+import { verhoeffCheckDigit, verhoeffValidate } from '@/lib/utils/verhoeff'
 
 export class PafId {
   private readonly _value: string
@@ -24,34 +28,80 @@ export class PafId {
     this._value = value
   }
 
-  static create(raw: string): Result<PafId, string> {
-    if (!raw || typeof raw !== 'string') {
-      return Fail('validation.paf_id_invalid')
+  /**
+   * Extracts and pads the meaningful 4-digit area prefix.
+   * Fail loud: empty/non-numeric area throws 'PAF_ID_AREA_REQUIRED' (BR-21).
+   * Short codes (e.g. '101') are zero-padded to 4 digits ('0101').
+   */
+  static buildMeaningfulDigits(areaCd: string): string {
+    if (!areaCd || typeof areaCd !== 'string') {
+      throw new Error('PAF_ID_AREA_REQUIRED')
     }
-    const trimmed = raw.trim().toUpperCase()
-    if (!PAF_ID_FORMAT_REGEX.test(trimmed)) {
-      return Fail('validation.paf_id_invalid')
+    const digitsOnly = areaCd.replace(/\D/g, '')
+    if (!digitsOnly) {
+      throw new Error('PAF_ID_AREA_REQUIRED')
     }
-    return Ok(new PafId(trimmed))
+    return digitsOnly.length >= 4 ? digitsOnly.slice(-4) : digitsOnly.padStart(4, '0')
   }
 
   /**
-   * Generates a unique PAF ID matching the digital card sample code:
-   * Format: XXXX-AAAA-XXXX-XXXX (e.g. D763-4101-E9FD-ADC9)
-   * where AAAA is the embedded 4-digit Area Code (default '4101').
-   * Carries 48 bits of cryptographic random entropy across the other 3 segments.
+   * Generates a 16-digit canonical PAF ID string (DEC-11).
+   * 4 area digits + 11 CSPRNG digits + 1 Verhoeff check digit (computed LAST).
+   * Check digit is always appended, never precomputed over stale digits.
    */
-  static generate(areaCd: string = '4101'): PafId {
-    const cleanArea = String(areaCd || '4101').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-    const normArea = cleanArea.length >= 4 ? cleanArea.slice(-4) : cleanArea.padStart(4, '0')
+  static generate(areaCd: string): string {
+    const prefix = PafId.buildMeaningfulDigits(areaCd)
+    let body = ''
+    for (let i = 0; i < 11; i++) {
+      body += crypto.randomInt(0, 10).toString()
+    }
+    const digits15 = prefix + body
+    const checkDigit = verhoeffCheckDigit(digits15)
+    return digits15 + checkDigit
+  }
 
-    const bytes = crypto.randomBytes(6).toString('hex').toUpperCase()
-    const part1 = bytes.slice(0, 4)
-    const part3 = bytes.slice(4, 8)
-    const part4 = crypto.randomBytes(2).toString('hex').toUpperCase()
+  /**
+   * Generator-agnostic structural and checksum validator.
+   * Strips spaces/hyphens, checks 16 digits, and verifies Verhoeff checksum.
+   * Detection-only: proves structure + transcription accuracy (validity != existence != authenticity).
+   */
+  static validate(raw: string): boolean {
+    if (!raw || typeof raw !== 'string') return false
+    const cleaned = raw.replace(/[\s-]/g, '')
+    if (!/^\d{16}$/.test(cleaned)) return false
+    return verhoeffValidate(cleaned)
+  }
 
-    const code = `${part1}-${normArea}-${part3}-${part4}`
-    return new PafId(code)
+  /**
+   * Extracts 4-digit area prefix for grouping and analytics ONLY.
+   * Identity resolution MUST always use full-string equality.
+   */
+  static areaOf(pafId: string): string {
+    if (!pafId || typeof pafId !== 'string') return ''
+    const cleaned = pafId.replace(/[\s-]/g, '')
+    return cleaned.slice(0, 4)
+  }
+
+  /**
+   * Value Object factory returning Result<PafId, string>.
+   */
+  static create(raw: string): Result<PafId, string> {
+    if (!raw || typeof raw !== 'string') {
+      return Fail('validation.paf_code_format')
+    }
+    const trimmed = raw.trim()
+    // Identify legacy formats to return a specific unsupported format error
+    if (/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(trimmed) || /^PAF\//.test(trimmed)) {
+      return Fail('validation.paf_code_unsupported_format')
+    }
+    const cleaned = trimmed.replace(/[\s-]/g, '')
+    if (!/^\d{16}$/.test(cleaned)) {
+      return Fail('validation.paf_code_format')
+    }
+    if (!verhoeffValidate(cleaned)) {
+      return Fail('validation.paf_code_checksum')
+    }
+    return Ok(new PafId(cleaned))
   }
 
   /**
@@ -61,47 +111,8 @@ export class PafId {
     return PafId.create(raw)
   }
 
-  /**
-   * Builds a PAF ID from parts (for legacy sequence support or explicit parts).
-   */
-  static fromParts(projCdOrArea: string, seq?: number): Result<PafId, string> {
-    if (seq !== undefined) {
-      const raw = `PAF/${projCdOrArea.toUpperCase()}/${String(seq).padStart(4, '0')}`
-      return PafId.create(raw)
-    }
-    return Ok(PafId.generate(projCdOrArea))
-  }
-
   get value(): string {
     return this._value
-  }
-
-  get isCardFormat(): boolean {
-    return CARD_CODE_REGEX.test(this._value)
-  }
-
-  /**
-   * Extracts embedded area code (segment 2) if in card format.
-   */
-  get areaCd(): string | null {
-    if (this.isCardFormat) {
-      return this._value.split('-')[1]
-    }
-    return null
-  }
-
-  get projCd(): string {
-    if (this._value.includes('/')) {
-      return this._value.split('/')[1]
-    }
-    return this._value.split('-')[1] || 'ECL'
-  }
-
-  get seq(): number {
-    if (this._value.includes('/')) {
-      return parseInt(this._value.split('/')[2], 10)
-    }
-    return 1
   }
 
   toString(): string {
@@ -110,7 +121,7 @@ export class PafId {
 }
 
 // ============================================================
-// Asset ID VO (simpler — 'AST/<paf_id>/<n>')
+// Asset ID VO (retained: 'AST/<paf_id>/<seq>')
 // ============================================================
 
 export class AssetId {

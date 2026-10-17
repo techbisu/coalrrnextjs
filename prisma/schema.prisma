@@ -580,7 +580,7 @@ model document_instance {
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
   @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
-  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY (ARRAY[('STALE'::character varying)::text, ('GENERATING'::character varying)::text]))"))
+  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY ((ARRAY['STALE'::character varying, 'GENERATING'::character varying])::text[]))"))
   @@schema("public")
 }
 
@@ -772,6 +772,7 @@ model form_i_claim {
   compensation_payroll_line            compensation_payroll_line[]
 
   @@index([match_status], map: "idx_form_i_claim_match_status")
+  @@index([share_reg_id], map: "idx_form_i_claim_share_reg_id", where: raw("(share_reg_id IS NOT NULL)"))
   @@schema("claims")
 }
 
@@ -1244,7 +1245,6 @@ model acq_proposal {
   total_rehab_cost_est       Decimal?               @db.Decimal(18, 2)
   total_employment_cost_est  Decimal?               @db.Decimal(18, 2)
   revenue_plan_doc_id        BigInt?
-  current_stage_cd           String                 @default("DOCKET_PREP") @db.VarChar(30)
   overall_status             String                 @default("DRAFT") @db.VarChar(50)
   tot_acq_area               Decimal?               @db.Decimal(12, 4)
   tot_aprv_area              Decimal?               @db.Decimal(12, 4)
@@ -1295,11 +1295,9 @@ model acq_proposal {
   record                     record[]
   payroll                    payroll[]
 
-  @@index([acq_mode_id, current_stage_cd, overall_status], map: "idx_acq_proposal_mode_stage")
   @@index([area_cd, mine_cd], map: "idx_acq_proposal_area_mine")
   @@index([proj_cd], map: "idx_acq_proposal_proj", where: raw("(del_ts IS NULL)"))
   @@index([proj_cd], map: "idx_acq_proposal_proj_cd")
-  @@index([current_stage_cd], map: "idx_acq_proposal_stage", where: raw("(del_ts IS NULL)"))
   @@schema("acquisition")
 }
 
@@ -1620,21 +1618,22 @@ model process_definition {
 }
 
 model process_instance {
-  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_definition_id String             @db.Uuid
-  entity_type           String             @db.VarChar(64)
-  entity_id             String             @db.VarChar(64)
-  current_phase         String             @db.VarChar(60)
-  status                String             @default("ACTIVE") @db.VarChar(20)
-  business_context      Json               @default("{}")
-  started_at            DateTime           @default(now()) @db.Timestamptz(6)
-  completed_at          DateTime?          @db.Timestamptz(6)
-  created_by            String             @db.VarChar(64)
-  entry_ts              DateTime           @default(now()) @db.Timestamptz(6)
-  updt_ts               DateTime           @default(now()) @db.Timestamptz(6)
-  entry_by              String?            @default("system") @db.VarChar(64)
-  updt_by               String?            @db.VarChar(64)
-  process_definition    process_definition @relation(fields: [process_definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  process_definition_id   String                    @db.Uuid
+  entity_type             String                    @db.VarChar(64)
+  entity_id               String                    @db.VarChar(64)
+  current_phase           String                    @db.VarChar(60)
+  status                  String                    @default("ACTIVE") @db.VarChar(20)
+  business_context        Json                      @default("{}")
+  started_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  completed_at            DateTime?                 @db.Timestamptz(6)
+  created_by              String                    @db.VarChar(64)
+  entry_ts                DateTime                  @default(now()) @db.Timestamptz(6)
+  updt_ts                 DateTime                  @default(now()) @db.Timestamptz(6)
+  entry_by                String?                   @default("system") @db.VarChar(64)
+  updt_by                 String?                   @db.VarChar(64)
+  process_definition      process_definition        @relation(fields: [process_definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workflow_routing_action workflow_routing_action[]
 
   @@unique([entity_type, entity_id])
   @@index([entity_type, entity_id], map: "idx_pi_entity")
@@ -1727,6 +1726,9 @@ model process_step_definition {
   updt_ts            DateTime           @default(now()) @db.Timestamptz(6)
   task_type          String             @default("REVIEW") @db.VarChar(40)
   metadata_json      Json?
+  completion_source  String             @default("MANUAL") @db.VarChar(20)
+  completion_key     String?            @db.VarChar(80)
+  section_key        String?            @db.VarChar(60)
   process_step_group process_step_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([group_id, step_key], map: "uq_process_step_def")
@@ -1901,23 +1903,23 @@ model paf_family_member {
 }
 
 model workflow_states {
-  state_id      String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  workflow_code String   @db.VarChar(60)
-  state_code    String   @db.VarChar(60)
-  label         String   @db.VarChar(120)
-  description   String?
-  color         String?  @db.VarChar(100)
-  icon          String?  @db.VarChar(60)
-  step_order    Decimal  @default(0) @db.Decimal(5, 2)
-  is_terminal   Boolean  @default(false)
-  is_active     Boolean  @default(true)
-  allows_edit   Boolean  @default(false)
-  is_initial    Boolean  @default(false)
-  phase_category String  @default("OPERATIONAL") @db.VarChar(40)
-  entry_by      String?  @db.VarChar(50)
-  entry_ts      DateTime @default(now()) @db.Timestamptz(6)
-  updt_ts       DateTime @default(now()) @db.Timestamptz(6)
-  updt_by       String?  @db.VarChar(64)
+  state_id       String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
+  workflow_code  String   @db.VarChar(60)
+  state_code     String   @db.VarChar(60)
+  label          String   @db.VarChar(120)
+  description    String?
+  color          String?  @db.VarChar(100)
+  icon           String?  @db.VarChar(60)
+  step_order     Decimal  @default(0) @db.Decimal(5, 2)
+  is_terminal    Boolean  @default(false)
+  is_active      Boolean  @default(true)
+  entry_by       String?  @db.VarChar(50)
+  entry_ts       DateTime @default(now()) @db.Timestamptz(6)
+  updt_ts        DateTime @default(now()) @db.Timestamptz(6)
+  updt_by        String?  @db.VarChar(64)
+  allows_edit    Boolean  @default(false)
+  is_initial     Boolean  @default(false)
+  phase_category String   @default("OPERATIONAL") @db.VarChar(40)
 
   @@unique([workflow_code, state_code], map: "uq_workflow_state")
   @@index([workflow_code, is_active], map: "idx_workflow_state_active")
@@ -2431,7 +2433,7 @@ model order {
 
   @@index([proposal_id], map: "idx_do_proposal")
   @@index([status], map: "idx_do_status")
-  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY (ARRAY[('EXECUTED'::character varying)::text, ('RECONCILED'::character varying)::text]))"))
+  @@index([executed_ts], map: "idx_do_executed", where: raw("((status)::text = ANY ((ARRAY['EXECUTED'::character varying, 'RECONCILED'::character varying])::text[]))"))
   @@index([owner_id], map: "idx_do_owner", where: raw("(owner_id IS NOT NULL)"))
   @@index([payee_pan_hash], map: "idx_do_payee_pan", where: raw("(payee_pan_hash IS NOT NULL)"))
   @@schema("disbursement")
@@ -2564,26 +2566,13 @@ model employment_nominee_pool {
 
 model land_owner {
   owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pan_hash          String?                   @unique(map: "uq_land_owner_pan_hash_active", where: raw("(pan_hash IS NOT NULL)")) @db.Char(64)
-  pan_last4         String?                   @db.VarChar(4)
+  pan_hash          String                    @unique @db.Char(64)
+  pan_last4         String                    @db.VarChar(4)
   full_name         String                    @db.VarChar(200)
   owner_type        String                    @default("PERSON") @db.VarChar(12)
   owner_code        String?                   @unique @db.VarChar(30)
   entry_by          String                    @db.VarChar(64)
   entry_ts          BigInt                    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
-  nationality       String?                   @default("Indian") @db.VarChar(50)
-  religion          String?                   @db.VarChar(50)
-  caste_category    String?                   @db.VarChar(50)
-  occupation        String?                   @db.VarChar(100)
-  present_address   String?
-  permanent_address String?
-  state_lgd         BigInt?
-  district_lgd      BigInt?
-  block_lgd         BigInt?
-  village_lgd       BigInt?
-  pincode           String?                   @db.VarChar(10)
-  updt_by           String?                   @db.VarChar(64)
-  updt_ts           BigInt?
   nominee_pool      employment_nominee_pool[]
   khatian_share     khatian_share[]
   mutation          mutation[]
@@ -2592,6 +2581,7 @@ model land_owner {
   paf_family_member paf_family_member[]
 
   @@index([pan_last4], map: "idx_land_owner_pan_last4")
+  @@index([pan_hash], map: "idx_land_owner_pan_hash")
   @@schema("master")
 }
 
@@ -2730,9 +2720,10 @@ model form_i_claim_plot {
   opted_monetary_ts      DateTime?    @db.Timestamp(6)
   entry_ts               DateTime?    @default(now()) @db.Timestamp(6)
   updt_ts                DateTime?    @db.Timestamp(6)
-  khatian_type           String?      @db.VarChar(4)
   form_i_claim           form_i_claim @relation(fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_form_i_claim_plot_claim")
 
+  @@index([form_i_claim_id], map: "idx_form_i_claim_plot_claim_id")
+  @@index([share_reg_id], map: "idx_form_i_claim_plot_share_reg_id", where: raw("(share_reg_id IS NOT NULL)"))
   @@schema("claims")
 }
 
@@ -2789,6 +2780,8 @@ model share_register {
   @@unique([proposal_id, khatian_share_id], map: "uq_share_register_proposal_slice")
   @@index([khatian_share_id], map: "idx_share_register_khatian_share_id")
   @@index([pan_hash], map: "idx_share_register_pan_hash")
+  @@index([claim_id], map: "idx_share_register_claim_id", where: raw("(claim_id IS NOT NULL)"))
+  @@index([proposal_id, plot_id], map: "idx_share_register_proposal_plot")
   @@schema("claims")
 }
 
@@ -2892,6 +2885,7 @@ model khatian {
   khatian_plot  khatian_plot[]
   khatian_share khatian_share[]
 
+  @@index([plot_id, khatian_no], map: "idx_khatian_plot_khatian_no")
   @@schema("master")
 }
 
@@ -3013,6 +3007,41 @@ model khatian_plot {
   @@index([khatian_id], map: "idx_khatian_plot_khatian_id")
   @@index([plot_id], map: "idx_khatian_plot_plot_id")
   @@schema("master")
+}
+
+model workflow_routing_action {
+  routing_action_id                                                                               String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  process_instance_id                                                                             String                    @db.Uuid
+  entity_type                                                                                     String                    @db.VarChar(50)
+  entity_id                                                                                       String                    @db.VarChar(100)
+  action_type                                                                                     String                    @db.VarChar(30)
+  from_group                                                                                      String?                   @db.VarChar(60)
+  from_state                                                                                      String?                   @db.VarChar(60)
+  to_group                                                                                        String?                   @db.VarChar(60)
+  to_state                                                                                        String?                   @db.VarChar(60)
+  mode                                                                                            String                    @default("AUTO") @db.VarChar(20)
+  justification                                                                                   String
+  recommendation                                                                                  String?
+  actioned_by                                                                                     BigInt
+  actioned_role                                                                                   String                    @db.VarChar(60)
+  actioned_ts                                                                                     BigInt
+  route_snapshot                                                                                  Json                      @default("{}")
+  status                                                                                          String                    @default("EXECUTED") @db.VarChar(20)
+  supersedes_id                                                                                   String?                   @db.Uuid
+  parent_return_id                                                                                String?                   @db.Uuid
+  created_at                                                                                      DateTime                  @default(now()) @db.Timestamptz(6)
+  workflow_routing_action_workflow_routing_action_parent_return_idToworkflow_routing_action       workflow_routing_action?  @relation("workflow_routing_action_parent_return_idToworkflow_routing_action", fields: [parent_return_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
+  other_workflow_routing_action_workflow_routing_action_parent_return_idToworkflow_routing_action workflow_routing_action[] @relation("workflow_routing_action_parent_return_idToworkflow_routing_action")
+  process_instance                                                                                process_instance          @relation(fields: [process_instance_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  workflow_routing_action_workflow_routing_action_supersedes_idToworkflow_routing_action          workflow_routing_action?  @relation("workflow_routing_action_supersedes_idToworkflow_routing_action", fields: [supersedes_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
+  other_workflow_routing_action_workflow_routing_action_supersedes_idToworkflow_routing_action    workflow_routing_action[] @relation("workflow_routing_action_supersedes_idToworkflow_routing_action")
+
+  @@index([actioned_by], map: "idx_wra_actioned_by")
+  @@index([created_at], map: "idx_wra_created_at")
+  @@index([entity_type, entity_id], map: "idx_wra_entity")
+  @@index([process_instance_id], map: "idx_wra_process_instance_id")
+  @@index([status], map: "idx_wra_status")
+  @@schema("public")
 }
 
 enum ScopeLevel {

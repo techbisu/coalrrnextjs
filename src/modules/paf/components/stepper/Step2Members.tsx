@@ -51,7 +51,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
   // Fetch existing members on mount
   useEffect(() => {
     if (pafId) {
-      fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
+      fetch(`/api/paf/family/${pafId}`)
         .then((res) => {
           if (!res.ok) return null
           return res.json()
@@ -94,7 +94,7 @@ export function Step2Members({ pafId, proposalId, onNext }: { pafId: string; pro
   const onSubmit = async (data: Step2Input) => {
     setIsSaving(true)
     try {
-      const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}`, {
+      const res = await fetch(`/api/paf/family/${pafId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ step2: data }),

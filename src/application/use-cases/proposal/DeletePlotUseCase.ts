@@ -2,8 +2,9 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES, isDraftingState, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
 import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 
 export interface DeletePlotRequest {
   proposalId: string;
@@ -26,11 +27,10 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
         return Fail('Proposal not found');
       }
 
-      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, (proposal as any).acq_mode_id ?? 1);
-      const isDbEditable = await workflowStateService.allowsEdit(wfCode, proposal.current_stage_cd || proposal.overall_status);
-      const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || (proposal as any).is_limit_breached === true;
-      const isDrafting = (isDbEditable || isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && (!proposal.plots_locked || isLimitBreached);
-      if (!isDrafting) {
+      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+      const state = await resolveCurrentState(request.proposalId);
+      const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+      if (!isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 
@@ -44,6 +44,26 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
         user_id: request.userId,
         remarks: `Deleted plot ${request.plotNo}`
       });
+
+      // Dispatch SECTION_COMPLETED for live workspace badges
+      const { EventBus } = await import('@/core/notifications/EventBus');
+      const { CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config');
+      const { nowEpoch } = await import('@/shared/utils/epoch');
+
+      const remainingPlots = await this.proposalRepo.getPlotsByProposalId(request.proposalId).catch(() => []);
+      await EventBus.publish({
+        event_name: 'SECTION_COMPLETED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: request.proposalId,
+        user_id: request.userId,
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: request.proposalId,
+          section_key: 'PLOT_SCHEDULE',
+          is_complete: Array.isArray(remainingPlots) && remainingPlots.length > 0,
+          completed_at: Number(nowEpoch()),
+        },
+      }).catch((e) => console.warn('[DeletePlotUseCase] EventBus.publish warning:', e));
 
       // Sync checklist context
       await jobDispatcher.dispatch('syncChecklistContext', {

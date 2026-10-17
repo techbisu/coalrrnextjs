@@ -119,7 +119,7 @@ export function Step1Identification({
   // Fetch initial data if pafId exists (Finding #5, #9, #16)
   useEffect(() => {
     if (pafId) {
-      fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
+      fetch(`/api/paf/family/${pafId}`)
         .then((res) => {
           if (!res.ok) return null
           return res.json()
@@ -166,7 +166,7 @@ export function Step1Identification({
       const step1Payload = { ...data }
       if (step1Payload.pan?.includes('•') || step1Payload.pan?.includes('*')) delete (step1Payload as any).pan
       if (step1Payload.aadhaar?.includes('•') || step1Payload.aadhaar?.includes('*')) delete (step1Payload as any).aadhaar
-      await fetch(`/api/paf/family/${encodeURIComponent(pafId)}`, {
+      await fetch(`/api/paf/family/${pafId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ step1: step1Payload }),

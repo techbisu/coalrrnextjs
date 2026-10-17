@@ -92,8 +92,8 @@ export class AcqLandScheduleFactAdapter implements IFactSourceAdapter {
       acq_mode: acqModeId,
       acq_mode_id: acqModeId,
       acqModeId: acqModeId,
-      stage: proposal.current_stage_cd,
-      current_stage_cd: proposal.current_stage_cd,
+      stage: proposal.overall_status,
+      current_stage_cd: proposal.overall_status,
 
       // Legacy fallback context facts (will be overridden by FactResolver if entity_flags exist)
       requires_board_approval: reqBoard,

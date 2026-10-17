@@ -18,6 +18,7 @@ export type WorkflowPendingActionType =
   | 'CHECKLIST'
   | 'GENERATED_DOCUMENT'
   | 'ACTION'
+  | 'SECTION'
   | 'MILESTONE';
 
 export type PendingActionClassification =

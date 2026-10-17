@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export async function seedWorkflowActionHistory(db: PrismaClient) {
   console.log('🌱 Seeding workflow_action_history...')
@@ -7,13 +8,13 @@ export async function seedWorkflowActionHistory(db: PrismaClient) {
   if (!proposal) return
 
   const existing = await (db as any).workflow_action_history.findFirst({
-    where: { entity_type: 'LAND_SCHEDULE', entity_id: proposal.proposal_id }
+    where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: proposal.proposal_id }
   })
 
   if (!existing) {
     await (db as any).workflow_action_history.create({
       data: {
-        entity_type: 'LAND_SCHEDULE',
+        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: proposal.proposal_id,
         workflow_code: 'LAND_SCHEDULE',
         action: 'submit_to_unit',

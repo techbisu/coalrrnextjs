@@ -122,7 +122,9 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'PROJECT_BASELINE_LOCKED',
       'PROJECT_LOCKED',
 
-      // Workflow & Docs
+      // Workflow & Sections
+      'WORKFLOW_ROUTE_CHANGED',
+      'SECTION_COMPLETED',
       'WORKFLOW_UPDATED',
       'DOCUMENT_REVIEWED',
       'DOCUMENT_REVISION_REQUESTED',
@@ -135,6 +137,8 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'MASTER_DATA_UPDATED',
       'SETTINGS_CHANGED',
       'USER_LOGIN_OTP',
+      'USER_LOGIN_OTP_EMAIL_FALLBACK',
+      'USER_ROLE_ASSIGNED',
       'GENERIC_OTP_REQUESTED',
       'ADMIN_ROLE_CREATED',
       'ADMIN_ROLE_UPDATED',
@@ -334,19 +338,20 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         },
       ]
 
-      vi.mocked(db.$queryRaw).mockResolvedValue(fakeEvents as any)
+      const mockRepo: any = {
+        claimPendingBatch: vi.fn().mockResolvedValue(fakeEvents),
+        markProcessed: vi.fn().mockResolvedValue(undefined),
+      }
       const dispatchMock = vi.fn().mockImplementation((jobName: string, payload: any) => {
         return processDomainEventHandler(payload)
       })
 
-      const poller = new OutboxPoller()
+      const poller = new OutboxPoller(mockRepo)
       const delivered = await poller.poll(dispatchMock, 10)
 
       expect(delivered).toBe(2)
       expect(dispatchMock).toHaveBeenCalledTimes(2)
-
-      // Verify that status was updated to PROCESSED
-      expect(db.$executeRaw).toHaveBeenCalled()
+      expect(mockRepo.markProcessed).toHaveBeenCalledTimes(2)
     })
 
     it('handles dispatch failure by recording retry attempt', async () => {
@@ -364,14 +369,17 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         },
       ]
 
-      vi.mocked(db.$queryRaw).mockResolvedValue(fakeFailedEvent as any)
+      const mockRepo: any = {
+        claimPendingBatch: vi.fn().mockResolvedValue(fakeFailedEvent),
+        markProcessed: vi.fn().mockResolvedValue(undefined),
+      }
       const dispatchMock = vi.fn().mockRejectedValue(new Error('Dispatch connection timeout'))
 
-      const poller = new OutboxPoller()
+      const poller = new OutboxPoller(mockRepo)
       const delivered = await poller.poll(dispatchMock, 10)
 
       expect(delivered).toBe(0)
-      expect(db.$executeRaw).toHaveBeenCalled()
+      expect(mockRepo.markProcessed).toHaveBeenCalled()
     })
   })
 })

@@ -1640,6 +1640,22 @@ export async function seedTranslations(db: PrismaClient) {
     }
   },
   "paf_census": {
+    "validation.paf_code_checksum": {
+      "en": "Possible transcription error — please re-check the PAF number",
+      "hi": "प्रतिलेखन त्रुटि हो सकती है - कृपया पीएएफ संख्या पुनः जांचें"
+    },
+    "validation.paf_code_format": {
+      "en": "PAF number must be a 16-digit code",
+      "hi": "पीएएफ संख्या 16 अंकों का कोड होना चाहिए"
+    },
+    "validation.paf_code_unsupported_format": {
+      "en": "Legacy PAF format is no longer supported",
+      "hi": "पुराना पीएएफ प्रारूप अब समर्थित नहीं है"
+    },
+    "validation.duplicate_paf_id_in_batch": {
+      "en": "Duplicate PAF ID found within upload batch",
+      "hi": "अपलोड बैच में डुप्लिकेट पीएएफ संख्या पाई गई"
+    },
     "messages.submitted_success": {
       "en": "Submitted Success",
       "hi": "प्रस्तुत सफल"

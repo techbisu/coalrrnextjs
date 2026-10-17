@@ -81,6 +81,25 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
       }
     }
 
+    if (request.share_reg_id) {
+      const share = await db.share_register.findUnique({
+        where: { share_reg_id: request.share_reg_id }
+      });
+      if (share) {
+        if (!['CONFIRMED', 'PAID'].includes(share.share_status)) {
+          return Result.ok({ eligible: false, reason: 'nomination.share_not_confirmed' });
+        }
+        if (share.schedule_id) {
+          const plot = await db.plot_schedule.findUnique({
+            where: { schedule_id: typeof share.schedule_id === 'bigint' ? share.schedule_id : BigInt(share.schedule_id) }
+          });
+          if (plot && plot.poss_status !== 'TAKEN') {
+            return Result.ok({ eligible: false, reason: 'nomination.possession_not_taken' });
+          }
+        }
+      }
+    }
+
     return Result.ok({ eligible: true });
   }
 }

@@ -6,6 +6,7 @@ import { PriorPurchaseResolutionService } from '@/application/services/PriorPurc
 import { db } from '@/lib/db';
 import { plotRepository } from '@/infrastructure/di/modules/land.di';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 
 export async function PATCH(
   request: NextRequest,
@@ -35,7 +36,7 @@ export async function PATCH(
       // Resolve proposal
       const proposal = await db.acq_proposal.findFirst({
         where: { OR: [{ proposal_id: id }, { proposal_no: id }] },
-        select: { proposal_id: true, current_stage_cd: true }
+        select: { proposal_id: true, overall_status: true }
       });
 
       if (!proposal) {
@@ -44,13 +45,18 @@ export async function PATCH(
 
       // Amendment A6: Allowed ONLY when workflow_state = 'CrossCollieryVerification' (or Drafting for audited correction)
       const allowedStages = ['CrossCollieryVerification', 'CROSS_COLLIERY_VERIFICATION', 'Drafting', 'DRAFT', 'INITIATION', 'PREPARATION'];
-      const currentStage = (proposal.current_stage_cd || '').toUpperCase();
-      const isAllowedStage = allowedStages.some(s => currentStage.includes(s.toUpperCase()));
+      let currentStage = proposal.overall_status || '';
+      try {
+        currentStage = await resolveCurrentState(proposal.proposal_id);
+      } catch {
+        // Fall back to proposal.overall_status
+      }
+      const isAllowedStage = allowedStages.some(s => currentStage.toUpperCase().includes(s.toUpperCase()));
 
       if (!isAllowedStage) {
         return NextResponse.json(
           {
-            error: `Prior purchase tagging is not allowed in stage '${proposal.current_stage_cd}'. Allowed only during CrossCollieryVerification or Drafting.`
+            error: `Prior purchase tagging is not allowed in stage '${currentStage}'. Allowed only during CrossCollieryVerification or Drafting.`
           },
           { status: 403 }
         );

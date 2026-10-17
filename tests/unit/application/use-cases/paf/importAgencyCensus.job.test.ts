@@ -560,5 +560,27 @@ Rajesh Kumar,${VALID_HEAD_PAN},LANDOWNER,M,SBI,1234567890,SBIN0001234,"[{""membe
         })
       )
     })
+
+    it('flags validation.duplicate_paf_id_in_batch when two rows supply identical paf_id', async () => {
+      const validCode = '4101847293051640'
+      const result = await importAgencyCensusJob(
+        {
+          proposalId: VALID_PROPOSAL_ID,
+          projCd: 'TEST',
+          uploadedBy: 'officer-1',
+          rows: [
+            { family_head_name: 'Person One', pan: VALID_HEAD_PAN, category: 'LANDOWNER', paf_id: validCode },
+            { family_head_name: 'Person Two', pan: VALID_HEAD_PAN_2, category: 'LANDOWNER', paf_id: validCode },
+          ],
+        },
+        deps
+      )
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.errors).toHaveLength(1)
+        expect(result.value.errors[0].error).toBe('validation.duplicate_paf_id_in_batch')
+      }
+    })
   })
 })
