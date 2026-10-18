@@ -45,7 +45,6 @@ import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleM
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
 import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
-import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
 

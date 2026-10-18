@@ -5,16 +5,16 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-17T08:06:45.299Z`
+- **Snapshot Timestamp**: `2026-10-18T01:50:16.490Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `57`
 - **Highest Applied Migration**: `20260715110056_add_foreign_keys`
 - **Unexecuted Migration Files Count**: `4` (20260814143000_create_entity_flag, 20260814170000_move_proposal_flags_to_entity_flag, 20260923000054_auth_session_last_activity_at, 20260925140000_add_ecl_approval_columns_to_form_i_claim)
 - **Total Schemas**: `13`
-- **Total Base Tables**: `132`
+- **Total Base Tables**: `133`
 - **Total Views**: `8`
-- **Total Foreign Keys**: `103`
+- **Total Foreign Keys**: `106`
 
 ## Schema Overview
 
@@ -27,13 +27,13 @@
 | `disbursement` | 8 | 0 | 8 | Payment orders, lines, permanent Form-D ledger, and workflow freezes |
 | `edx` | 1 | 0 | 1 | External data exchange with state revenue, forest departments, and lawyers |
 | `employment` | 5 | 0 | 5 | Nominee pooling, statutory employment applications, and atomic appointment sequences |
-| `master` | 37 | 2 | 39 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
+| `master` | 38 | 2 | 40 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
 | `paf` | 4 | 2 | 6 | Project Affected Family (PAF) census, family structures, asset records, and cards |
 | `payroll` | 3 | 1 | 4 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 3 | 0 | 3 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
 | `public` | 51 | 3 | 54 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
 | `rnr` | 3 | 0 | 3 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **132** | **8** | **140** | Complete Database Topology |
+| **Total (13 Schemas)** | **133** | **8** | **141** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
@@ -64,7 +64,7 @@
 - `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: empty (0) | check: [chk_fcp_title]
 - `claims.grievance` | PK: id | FKs: none | model: grievance | rows: empty (0) | check: [chk_grv_capa, chk_grv_resolution]
 - `claims.notification_publication` | PK: none | FKs: none | model: notification_publication | rows: empty (0) | check: [chk_pub_type]
-- `claims.share_register` | PK: share_reg_id | FKs: none | model: share_register | rows: empty (0) | check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
+- `claims.share_register` | PK: share_reg_id | FKs: khatian_share_id -> master.khatian_share.share_id | model: share_register | rows: empty (0) | unique: [uq_share_register_proposal_slice]; check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
 
 ### Schema: `disbursement` (8 tables, 0 views)
 
@@ -89,7 +89,7 @@
 - `employment.nominee_pool` | PK: pool_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd | model: employment_nominee_pool | rows: empty (0) | unique: [uq_nominee_pool_pan_project]; check: [chk_pool_status, chk_threshold_met]
 - `employment.nominee_pool_contribution` | PK: id | FKs: share_reg_id -> claims.share_register.share_reg_id, pool_id -> employment.nominee_pool.pool_id | model: employment_nominee_pool_contribution | rows: empty (0) | triggers: [trg_pool_progress]; unique: [uq_contribution_pool_share]; check: [chk_contribution_status]
 
-### Schema: `master` (37 tables, 2 views)
+### Schema: `master` (38 tables, 2 views)
 
 - `master.acqu_mode` | PK: acq_mode_id | FKs: none | model: acqu_mode | rows: config (9) | -
 - `master.app_modules` | PK: module_code | FKs: none | model: app_modules | rows: config (13) | -
@@ -104,8 +104,9 @@
 - `master.external_exchange_type` | PK: exchange_type | FKs: none | model: external_exchange_type | rows: config (24) | -
 - `master.external_party` | PK: party_id | FKs: none | model: external_party | rows: config (17) | unique: [external_party_party_code_key]
 - `master.gis_plot` | PK: gis_plot_id | FKs: none | model: gis_plot | rows: empty (0) | unique: [uq_gis_plot]
-- `master.khatian` | PK: khatian_id | FKs: plot_id -> master.land_plot.plot_id | model: khatian | rows: empty (0) | -
-- `master.khatian_share` | PK: share_id | FKs: khatian_id -> master.khatian.khatian_id, owner_id -> master.land_owner.owner_id | model: khatian_share | rows: empty (0) | check: [chk_khatian_share_status]
+- `master.khatian` | PK: khatian_id | FKs: none | model: khatian | rows: empty (0) | -
+- `master.khatian_plot` | PK: khatian_plot_id | FKs: khatian_id -> master.khatian.khatian_id, plot_id -> master.land_plot.plot_id | model: khatian_plot | rows: empty (0) | unique: [uq_khatian_plot]; check: [khatian_plot_plot_share_acres_check]
+- `master.khatian_share` | PK: share_id | FKs: khatian_id -> master.khatian.khatian_id, khatian_plot_id -> master.khatian_plot.khatian_plot_id, owner_id -> master.land_owner.owner_id | model: khatian_share | rows: empty (0) | check: [chk_khatian_share_status]
 - `master.land_owner` | PK: owner_id | FKs: none | model: land_owner | rows: empty (0) | unique: [land_owner_owner_code_key, land_owner_pan_hash_key]
 - `master.land_plot` | PK: plot_id | FKs: none | model: land_plot | rows: empty (0) | unique: [uq_land_plot]; check: [chk_land_plot_area]
 - `master.landclass` | PK: landc_id | FKs: none | model: landclass | rows: config (688) | -
@@ -243,6 +244,7 @@
 | `acquisition.plot_schedule.proposal_id` | `acquisition.acq_proposal.proposal_id` | `fk_schedule_proposal` | COMPLIANT |
 | `audit.activity_log.application_log_id` | `audit.application_log.id` | `fk_activity_application_log` | VIOLATION: FK column 'application_log_id' does not match target PK 'id' |
 | `claims.form_i_claim_plot.form_i_claim_id` | `claims.form_i_claim.id` | `fk_form_i_claim_plot_claim` | VIOLATION: FK column 'form_i_claim_id' does not match target PK 'id' |
+| `claims.share_register.khatian_share_id` | `master.khatian_share.share_id` | `share_register_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
 | `disbursement.annuity_installment.order_id` | `disbursement.order.order_id` | `annuity_installment_order_id_fkey` | COMPLIANT |
 | `disbursement.annuity_installment.schedule_id` | `disbursement.annuity_schedule.schedule_id` | `annuity_installment_schedule_id_fkey` | COMPLIANT |
 | `disbursement.form_d_ledger.order_id` | `disbursement.order.order_id` | `form_d_ledger_order_id_fkey` | COMPLIANT |
@@ -261,9 +263,11 @@
 | `master.area.state_lgd` | `master.state.state_lgd` | `fk_area_state` | COMPLIANT |
 | `master.checklist_requirement_rule.module_code` | `master.app_modules.module_code` | `fk_chklist_module` | COMPLIANT |
 | `master.comp_rate_config.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `comp_rate_config_acq_mode_id_fkey` | COMPLIANT |
+| `master.khatian_plot.khatian_id` | `master.khatian.khatian_id` | `khatian_plot_khatian_id_fkey` | COMPLIANT |
+| `master.khatian_plot.plot_id` | `master.land_plot.plot_id` | `khatian_plot_plot_id_fkey` | COMPLIANT |
 | `master.khatian_share.khatian_id` | `master.khatian.khatian_id` | `khatian_share_khatian_id_fkey` | COMPLIANT |
+| `master.khatian_share.khatian_plot_id` | `master.khatian_plot.khatian_plot_id` | `khatian_share_khatian_plot_id_fkey` | COMPLIANT |
 | `master.khatian_share.owner_id` | `master.land_owner.owner_id` | `khatian_share_owner_id_fkey` | COMPLIANT |
-| `master.khatian.plot_id` | `master.land_plot.plot_id` | `khatian_plot_id_fkey` | COMPLIANT |
 | `master.mine.area_cd` | `master.area.area_cd` | `fk_mine_area` | COMPLIANT |
 | `master.mutation_share.khatian_share_id` | `master.khatian_share.share_id` | `mutation_share_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
 | `master.mutation_share.mutation_id` | `master.mutation.mutation_id` | `mutation_share_mutation_id_fkey` | COMPLIANT |
@@ -334,7 +338,7 @@
 | `rnr.payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `payroll_acq_mode_id_fkey` | COMPLIANT |
 | `rnr.payroll.proposal_id` | `acquisition.acq_proposal.proposal_id` | `payroll_proposal_id_fkey` | COMPLIANT |
 
-- **FK Audit Summary**: 103 total FKs | 78 Compliant | 5 Approved Whitelist Exceptions | 20 Violations
+- **FK Audit Summary**: 106 total FKs | 80 Compliant | 5 Approved Whitelist Exceptions | 21 Violations
 
 ## Appendix B: Anomaly Appendix
 
@@ -345,7 +349,7 @@ None detected. Zero table name collisions exist across all 13 schemas.
 - `public._prisma_migrations` (rows: 57) — unmapped base table (e.g. migration registry, internal sequence, or manual migration)
 
 ### 3. Models Without Tables (Prisma-Only Phantoms)
-- `master.khatian_plot (model: khatian_plot)` — phantom model without physical table
+None detected. Zero phantom Prisma models exist (100% of models map to physical tables).
 
 ### 4. Epoch vs. Timestamptz Mismatches
 None detected. Zero cross-family mismatches between Prisma BigInt and DB timestamptz across all columns.
@@ -355,6 +359,7 @@ In accordance with PRD §19.2 and the Justified Complexity Register (J8), citize
 These columns are NEVER foreign-keyed in the database catalog; identity verification and cross-project anti-duplication are enforced via indexed query lookups and application-layer cryptographic guards.
 
 - `citizen.account.pan_hash` (character) — unconstrained hashed identity column
+- `claims.share_register.pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.annuity_schedule.current_payee_pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.entitlement_ledger.payee_pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.form_d_ledger.payee_pan_hash` (character) — unconstrained hashed identity column
@@ -369,4 +374,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 24fbf1b43a05b8cf36cac80ce8f5254f4629fcef15a8143de4043a295efd646f -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 4d2d4e8f732dda59e762793bc49f61a0f745c1e484541ec3e93a75cd250f7366 -->

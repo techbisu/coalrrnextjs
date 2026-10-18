@@ -4,12 +4,6 @@ import { addPlotsToProposalUseCase, acqProposalRepository } from '@/infrastructu
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { withRequestContext } from '@/app/api/_server';
-<<<<<<< HEAD
-=======
-import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
-import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
->>>>>>> biswajit
 
 export async function GET(
   request: NextRequest,

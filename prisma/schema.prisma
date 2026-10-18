@@ -2566,13 +2566,26 @@ model employment_nominee_pool {
 
 model land_owner {
   owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pan_hash          String                    @unique @db.Char(64)
-  pan_last4         String                    @db.VarChar(4)
+  pan_hash          String?                   @unique(map: "uq_land_owner_pan_hash_active", where: raw("(pan_hash IS NOT NULL)")) @db.Char(64)
+  pan_last4         String?                   @db.VarChar(4)
   full_name         String                    @db.VarChar(200)
   owner_type        String                    @default("PERSON") @db.VarChar(12)
   owner_code        String?                   @unique @db.VarChar(30)
   entry_by          String                    @db.VarChar(64)
   entry_ts          BigInt                    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+  nationality       String?                   @default("Indian") @db.VarChar(50)
+  religion          String?                   @db.VarChar(50)
+  caste_category    String?                   @db.VarChar(50)
+  occupation        String?                   @db.VarChar(100)
+  present_address   String?
+  permanent_address String?
+  state_lgd         BigInt?
+  district_lgd      BigInt?
+  block_lgd         BigInt?
+  village_lgd       BigInt?
+  pincode           String?                   @db.VarChar(10)
+  updt_by           String?                   @db.VarChar(64)
+  updt_ts           BigInt?
   nominee_pool      employment_nominee_pool[]
   khatian_share     khatian_share[]
   mutation          mutation[]
@@ -2720,6 +2733,7 @@ model form_i_claim_plot {
   opted_monetary_ts      DateTime?    @db.Timestamp(6)
   entry_ts               DateTime?    @default(now()) @db.Timestamp(6)
   updt_ts                DateTime?    @db.Timestamp(6)
+  khatian_type           String?      @db.VarChar(4)
   form_i_claim           form_i_claim @relation(fields: [form_i_claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_form_i_claim_plot_claim")
 
   @@index([form_i_claim_id], map: "idx_form_i_claim_plot_claim_id")
@@ -2885,7 +2899,6 @@ model khatian {
   khatian_plot  khatian_plot[]
   khatian_share khatian_share[]
 
-  @@index([plot_id, khatian_no], map: "idx_khatian_plot_khatian_no")
   @@schema("master")
 }
 
