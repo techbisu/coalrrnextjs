@@ -96,6 +96,23 @@ Consultative reviews (`REVIEW_REQUEST` and `REVIEW_RESPONSE`) provide formal int
   3. The caller is the original actioner or a supervisor.
   The original routing action is marked `SUPERSEDED`, target tasks are cancelled, and the corrected route is executed linking `supersedes_id`.
 
+### 4.6 Self-Referential Lineage Relations
+
+In `prisma/schema.prisma`, `workflow_routing_action` models its recursive audit lineage through two canonical self-referential relations:
+1. **`parent_action` / `child_return_actions`** (keyed by `parent_return_id -> routing_action_id`):
+   - Establishes the relationship between an original return or consultation request and its downstream response.
+   - For consultative reviews (BR-33), a `REVIEW_RESPONSE` points to its originating `REVIEW_REQUEST` via `parent_action`.
+   - For supervisor returns, remediation actions link to the original rejection hop.
+2. **`superseded_by` / `superseding_actions`** (keyed by `supersedes_id -> routing_action_id`):
+   - Establishes the safe re-execution lineage (BR-30).
+   - When a routing action is voided and replaced before tasks are completed, the newly spawned corrective action links back to the original action via `superseded_by`, marking the predecessor as superseded in timeline projections.
+
+### 4.7 Client Serialization & BigInt Sanitization Contract
+
+Database columns `actioned_by` (`BigInt` user ID) and `actioned_ts` (`BigInt` epoch seconds) are 64-bit integers in PostgreSQL:
+- **Automatic Sanitization**: Before any `workflow_routing_action` payload (including nested `parent_action` and `superseded_by` objects) is returned across the HTTP boundary from `RoutingActionService` / API routes, BigInt values are converted to standard JavaScript `Number`s via `sanitizeRoutingAction`.
+- **Wire Contract**: This ensures compliance with Next.js JSON serialization boundaries (preventing `TypeError: Do not know how to serialize a BigInt`) and guarantees client-side consumers receive safe, serializable numeric timestamps and IDs without browser V8 runtime type errors.
+
 ---
 
 ## 5. SectionRegistry & Derived Completion Policies (BR-34)

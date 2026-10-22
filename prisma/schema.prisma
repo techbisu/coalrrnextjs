@@ -3043,11 +3043,11 @@ model workflow_routing_action {
   supersedes_id                                                                                   String?                   @db.Uuid
   parent_return_id                                                                                String?                   @db.Uuid
   created_at                                                                                      DateTime                  @default(now()) @db.Timestamptz(6)
-  workflow_routing_action_workflow_routing_action_parent_return_idToworkflow_routing_action       workflow_routing_action?  @relation("workflow_routing_action_parent_return_idToworkflow_routing_action", fields: [parent_return_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
-  other_workflow_routing_action_workflow_routing_action_parent_return_idToworkflow_routing_action workflow_routing_action[] @relation("workflow_routing_action_parent_return_idToworkflow_routing_action")
+  parent_action                                                                                   workflow_routing_action?  @relation("workflow_routing_action_parent_return", fields: [parent_return_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
+  child_return_actions                                                                            workflow_routing_action[] @relation("workflow_routing_action_parent_return")
   process_instance                                                                                process_instance          @relation(fields: [process_instance_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  workflow_routing_action_workflow_routing_action_supersedes_idToworkflow_routing_action          workflow_routing_action?  @relation("workflow_routing_action_supersedes_idToworkflow_routing_action", fields: [supersedes_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
-  other_workflow_routing_action_workflow_routing_action_supersedes_idToworkflow_routing_action    workflow_routing_action[] @relation("workflow_routing_action_supersedes_idToworkflow_routing_action")
+  superseded_by                                                                                   workflow_routing_action?  @relation("workflow_routing_action_supersedes", fields: [supersedes_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
+  superseding_actions                                                                             workflow_routing_action[] @relation("workflow_routing_action_supersedes")
 
   @@index([actioned_by], map: "idx_wra_actioned_by")
   @@index([created_at], map: "idx_wra_created_at")

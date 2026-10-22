@@ -203,6 +203,36 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     };
   }
 
+  async findByProposalAndState(proposalId: string, state: string): Promise<RnrPayrollData | null> {
+    try {
+      const pRows = await db.$queryRaw<any[]>`
+        SELECT 
+          p.*,
+          pr.proj_nm AS "projectName"
+        FROM rnr.payroll p
+        LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
+        WHERE p.proposal_id = ${proposalId}::uuid AND p.state = ${state}
+        ORDER BY p.entry_ts DESC
+        LIMIT 1
+      `;
+      if (pRows && pRows.length > 0) {
+        return this.mapPayrollRow(pRows[0]);
+      }
+    } catch {
+      // Fallback to Prisma payroll
+    }
+
+    const p = await db.payroll.findFirst({
+      where: {
+        proposal_id: proposalId,
+        state,
+      },
+    });
+    if (!p) return null;
+
+    return this.mapPayrollRow(p);
+  }
+
   async count(): Promise<number> {
     try {
       const res = await db.$queryRaw<[{ count: bigint | number }]>`SELECT count(*)::int AS count FROM rnr.payroll`;

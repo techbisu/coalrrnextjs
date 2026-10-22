@@ -60,6 +60,30 @@ export interface RoutingActionResult {
   routeSnapshot?: Record<string, unknown>
 }
 
+function sanitizeRoutingAction(action: any): any {
+  if (!action) return null;
+  const sanitized = {
+    ...action,
+    actioned_by: action.actioned_by != null ? Number(action.actioned_by) : null,
+    actioned_ts: action.actioned_ts != null ? Number(action.actioned_ts) : null,
+  };
+  if (sanitized.parent_action) {
+    sanitized.parent_action = {
+      ...sanitized.parent_action,
+      actioned_by: sanitized.parent_action.actioned_by != null ? Number(sanitized.parent_action.actioned_by) : null,
+      actioned_ts: sanitized.parent_action.actioned_ts != null ? Number(sanitized.parent_action.actioned_ts) : null,
+    };
+  }
+  if (sanitized.superseded_by) {
+    sanitized.superseded_by = {
+      ...sanitized.superseded_by,
+      actioned_by: sanitized.superseded_by.actioned_by != null ? Number(sanitized.superseded_by.actioned_by) : null,
+      actioned_ts: sanitized.superseded_by.actioned_ts != null ? Number(sanitized.superseded_by.actioned_ts) : null,
+    };
+  }
+  return sanitized;
+}
+
 export class RoutingActionService {
   private transitionRouter = new TransitionRouter()
   private taskEngine = new TaskWorkflowEngine()
@@ -153,7 +177,7 @@ export class RoutingActionService {
         const routingActionId = randomUUID()
         const locationProjection = `${instance.current_phase} (Out for review with ${targetReviewer ? `User #${targetReviewer}` : 'Reviewer'})`
 
-        await (db as any).workflow_routing_action.create({
+        await db.workflow_routing_action.create({
           data: {
             routing_action_id: routingActionId,
             process_instance_id: instance.id,
@@ -253,7 +277,7 @@ export class RoutingActionService {
         const routingActionId = randomUUID()
         const locationProjection = `${instance.current_phase} (Review Completed)`
 
-        await (db as any).workflow_routing_action.create({
+        await db.workflow_routing_action.create({
           data: {
             routing_action_id: routingActionId,
             process_instance_id: instance.id,
@@ -414,13 +438,54 @@ export class RoutingActionService {
             const meta = (task.metadata_json as any) || {}
             const sectionKey = meta.section_key || (task.task_type === 'SECTION' ? task.task_label : null)
             if (sectionKey && entityData) {
-              const isComplete = SectionRegistry.isComplete(sectionKey, entityData)
+              const isComplete = SectionRegistry.isComplete(entityData, sectionKey)
               if (!isComplete) {
-                const summary = SectionRegistry.summary(sectionKey, entityData)
+                const summary = SectionRegistry.summary(entityData, sectionKey)
                 guardFailures.push(`Section ${sectionKey} incomplete: ${summary}`)
               }
             } else {
               guardFailures.push(`Pending task: ${task.task_label}`)
+            }
+          }
+        }
+
+        // Mandatory section pre-conditions for Land Acquisition proposals
+        if (
+          entityType === 'acq_land_schedule' ||
+          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+        ) {
+          const proposal = await db.acq_proposal.findUnique({
+            where: { proposal_id: entityId },
+            include: { plot_schedule: true },
+          }).catch(() => null)
+
+          if (proposal) {
+            const rawSubmissions = await db.checklist_submission.findMany({
+              where: { checkable_id: entityId },
+              include: {
+                checklist_requirement_rule: {
+                  select: { chk_code: true },
+                },
+              },
+            }).catch(() => [])
+
+            const checklistSubmissions = rawSubmissions.map((s) => ({
+              checklist_code: s.checklist_requirement_rule?.chk_code || s.chk_id,
+              status: s.status,
+            }))
+
+            const entityForRegistry = {
+              ...proposal,
+              plotsCount: proposal.plot_schedule.length,
+              plots: proposal.plot_schedule,
+              checklist_submissions: checklistSubmissions,
+            }
+
+            const gate = SectionRegistry.evaluateProposalGate(entityForRegistry, proposal.acq_mode_id)
+            if (!gate.canForward) {
+              for (const name of gate.incompleteSectionNames) {
+                guardFailures.push(`Mandatory section incomplete: ${name}`)
+              }
             }
           }
         }
@@ -505,7 +570,7 @@ export class RoutingActionService {
       const routingActionId = randomUUID()
       const locationProjection = `${targetStateOrPhase}`
 
-      await (db as any).workflow_routing_action.create({
+      await db.workflow_routing_action.create({
         data: {
           routing_action_id: routingActionId,
           process_instance_id: instance.id,
@@ -605,7 +670,7 @@ export class RoutingActionService {
     }
   ): Promise<Result<RoutingActionResult, { message: string; statusCode: number }>> {
     try {
-      const originalAction = await (db as any).workflow_routing_action.findUnique({
+      const originalAction = await db.workflow_routing_action.findUnique({
         where: { routing_action_id: actionId },
         include: { process_instance: true },
       })
@@ -636,13 +701,16 @@ export class RoutingActionService {
       }
 
       // Pre-condition 1: Zero tasks completed in target phase
-      const completedTasksInTarget = await db.workflow_task.count({
-        where: {
-          process_instance_id: originalAction.process_instance_id,
-          phase_code: originalAction.to_state || originalAction.to_group,
-          status: 'COMPLETED',
-        },
-      })
+      const targetPhase = originalAction.to_state || originalAction.to_group
+      const completedTasksInTarget = targetPhase
+        ? await db.workflow_task.count({
+            where: {
+              process_instance_id: originalAction.process_instance_id,
+              phase_code: targetPhase,
+              status: 'COMPLETED',
+            },
+          })
+        : 0
 
       if (completedTasksInTarget > 0) {
         return Fail({
@@ -652,26 +720,29 @@ export class RoutingActionService {
       }
 
       // Mark original action SUPERSEDED
-      await (db as any).workflow_routing_action.update({
+      await db.workflow_routing_action.update({
         where: { routing_action_id: actionId },
         data: { status: 'SUPERSEDED' },
       })
 
       // Cancel spawned tasks in the target phase
-      await db.workflow_task.updateMany({
-        where: {
-          process_instance_id: originalAction.process_instance_id,
-          phase_code: originalAction.to_state || originalAction.to_group,
-          status: 'PENDING',
-        },
-        data: { status: 'CANCELLED' },
-      })
+      if (targetPhase) {
+        await db.workflow_task.updateMany({
+          where: {
+            process_instance_id: originalAction.process_instance_id,
+            phase_code: targetPhase,
+            status: 'PENDING',
+          },
+          data: { status: 'CANCELLED' },
+        })
+      }
 
       // Revert process_instance current_phase to from_group / from_state
-      if (originalAction.from_group || originalAction.from_state) {
+      const revertPhase = originalAction.from_group || originalAction.from_state
+      if (revertPhase) {
         await db.process_instance.update({
           where: { id: originalAction.process_instance_id },
-          data: { current_phase: originalAction.from_group || originalAction.from_state },
+          data: { current_phase: revertPhase },
         })
       }
 
@@ -706,7 +777,7 @@ export class RoutingActionService {
    */
   async getRoutingActionById(id: string): Promise<any> {
     try {
-      const action = await (db as any).workflow_routing_action.findUnique({
+      const action = await db.workflow_routing_action.findUnique({
         where: { routing_action_id: id },
         include: {
           process_instance: true,
@@ -723,9 +794,7 @@ export class RoutingActionService {
       })
 
       return {
-        ...action,
-        actioned_by: action.actioned_by ? Number(action.actioned_by) : null,
-        actioned_ts: action.actioned_ts ? Number(action.actioned_ts) : null,
+        ...sanitizeRoutingAction(action),
         attachments,
       }
     } catch {
@@ -738,7 +807,7 @@ export class RoutingActionService {
    */
   async getRoutingHistory(entityType: string, entityId: string): Promise<any[]> {
     try {
-      const actions = await (db as any).workflow_routing_action.findMany({
+      const actions = await db.workflow_routing_action.findMany({
         where: { entity_type: entityType, entity_id: entityId },
         include: {
           parent_action: true,
@@ -815,8 +884,9 @@ export class RoutingActionService {
         completedTaskCounts.set(key, (completedTaskCounts.get(key) || 0) + 1)
       }
 
-      return actions.map((a: any) => {
-        const actorId = a.actioned_by ? Number(a.actioned_by) : null
+      return actions.map((rawAction: any) => {
+        const a = sanitizeRoutingAction(rawAction)
+        const actorId = a.actioned_by
         const actor = actorId ? userMap.get(actorId) : null
         const targetPhase = a.to_state || a.to_group
         const key = `${a.process_instance_id}:${targetPhase}`
@@ -825,8 +895,6 @@ export class RoutingActionService {
 
         return {
           ...a,
-          actioned_by: actorId,
-          actioned_ts: a.actioned_ts ? Number(a.actioned_ts) : null,
           actor: actor ? { id: actor.user_id, name: actor.name, email: actor.email, designation: actor.designation } : null,
           attachments: attachmentMap.get(a.routing_action_id) || [],
           canReExecute,

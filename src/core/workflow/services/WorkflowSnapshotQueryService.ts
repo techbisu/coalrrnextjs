@@ -12,6 +12,7 @@ import type {
   WorkflowPendingAction,
   WorkflowPendingActionType,
   WorkflowTransitionOption,
+  WorkflowTransitionGuards,
   WorkflowActionItem,
 } from '../types/snapshot.types';
 
@@ -563,10 +564,45 @@ export class WorkflowSnapshotQueryService {
     }
 
     // MACRO-PHASE FORWARDING: Only allowed when ALL blocking tasks in the current phase are done
-    if (currentPhaseBlockingCount === 0 && !isTerminal) {       const currentGroup = allGroups.find(g => g.group_code === currentPhase);
+    if (currentPhaseBlockingCount === 0 && !isTerminal) {
+       const currentGroup = allGroups.find(g => g.group_code === currentPhase);
        const nextPhase = currentGroup?.required_for_transition || null;
        if (nextPhase && nextPhase !== 'NONE') {
          const nextStageRole = resolveRoleForPhase(nextPhase);
+
+         // Evaluate proposal gate for LAND_SCHEDULE entities
+         let forwardGuards: WorkflowTransitionGuards | undefined
+         if (entityData) {
+           const rawSubmissions = await db.checklist_submission.findMany({
+             where: { checkable_id: entityId },
+             include: {
+               checklist_requirement_rule: {
+                 select: { chk_code: true },
+               },
+             },
+           }).catch(() => [])
+
+           const checklistSubmissions = rawSubmissions.map((s) => ({
+             checklist_code: s.checklist_requirement_rule?.chk_code || s.chk_id,
+             status: s.status,
+           }))
+
+           const entityForRegistry = {
+             ...entityData,
+             plotsCount: entityData.plot_schedule?.length ?? 0,
+             plots: entityData.plot_schedule ?? [],
+             checklist_submissions: checklistSubmissions,
+           }
+
+           const gate = SectionRegistry.evaluateProposalGate(entityForRegistry, entityData.acq_mode_id)
+           forwardGuards = {
+             canExecute: gate.canForward && currentPhaseBlockingCount === 0,
+             blockingReasons: gate.incompleteSectionNames.map((name) => ({
+               code: 'INCOMPLETE_SECTION',
+               label: name,
+             })),
+           }
+         }
 
          // Include recipient config so the UI shows a user picker for assigning the next stage's tasks
          availableTransitions.push({
@@ -593,6 +629,7 @@ export class WorkflowSnapshotQueryService {
               allowed: true,
               required: false,
             },
+            guards: forwardGuards,
          });
        }
     }

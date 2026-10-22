@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { ACQ_LAND_SCHEDULE, ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { proposalConfig } from '@/core/config/proposal.config'
 
 export interface SyncChecklistContextPayload {
   entityId: string // proposal_id
@@ -153,7 +154,7 @@ export const syncChecklistContextHandler = async (payload: SyncChecklistContextP
               proj_cd: proposal.proj_cd,
               overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
             },
-            acq_status: { not: 'CANCELLED' }
+            acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           _sum: {
             to_be_acquired_area: true

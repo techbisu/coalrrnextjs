@@ -332,7 +332,10 @@ Uses Zod schemas (`src/shared/schemas/` per `validation.md`). Shared between cli
 - **`src/lib/utils.ts`** — `cn()` for Tailwind class merging.
 - **`src/shared/utils/plot.utils.ts` — canonical plot-number SSoT.** `getDisplayPlotNo()` (strip LGD prefix, attach LR/RS/CS tag), `formatPlotHumanReadable()` (`LR 42/12` from components), `generatePlotNo()` (composite key builder), `autoSetOptionalPlotFields()`. Never re-implement plot formatting locally (e.g. trim-only copies in resolvers).
 - **`src/shared/utils/file-tags.ts` — canonical file tags parser SSoT.** `safeParseTags()` safely normalizes polymorphic PostgreSQL `file_record.tags` (JSON string arrays, comma-delimited strings, maps, or arrays) into `string[] | null`. Eliminates unhandled `SyntaxError` exceptions in repositories, server actions, and dossier downloads.
-- **`src/shared/utils/`** — other shared helpers (e.g. `debounce`, `epoch`).
+- **`src/shared/utils/epoch.ts` — canonical epoch & timestamp SSoT.**
+  - `nowEpoch()`: Canonical epoch-SECONDS writer for all `*_ts` BigInt audit columns (`date_part('epoch', now())`). NEVER write `BigInt(Date.now())` (which stores epoch milliseconds and corrupts data by a factor of 1000x; banned by ESLint `no-restricted-syntax`).
+  - `parseTimestamp()` (alias `toEpochMs()`): Canonical polymorphic timestamp parser. Safely normalizes any database timestamp representation (`BigInt`, `Date`, epoch milliseconds, epoch seconds, or string) into numeric milliseconds since Unix epoch (or `null` if nullish/invalid). MANDATORY utility for normalizing timestamps across API routes, serializers, and client UI components to prevent V8 `TypeError: Cannot convert a BigInt value to a number` exceptions when handling raw database records.
+- **`src/shared/utils/`** — other shared helpers (e.g. `debounce`).
 
 ---
 

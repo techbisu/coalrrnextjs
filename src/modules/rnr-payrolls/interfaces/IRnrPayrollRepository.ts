@@ -1,4 +1,4 @@
-﻿export interface RnrPayrollData {
+export interface RnrPayrollData {
   id: string;
   project_id: string;
   projectName?: string;
@@ -55,6 +55,7 @@ export interface RnrPayrollLineData {
 export interface IRnrPayrollRepository {
   findAll(): Promise<RnrPayrollData[]>;
   findById(id: string): Promise<RnrPayrollData | null>;
+  findByProposalAndState?(proposalId: string, state: string): Promise<RnrPayrollData | null>;
   count(): Promise<number>;
   findBuilderData(proposalId: string): Promise<any[]>;
   create(data: {

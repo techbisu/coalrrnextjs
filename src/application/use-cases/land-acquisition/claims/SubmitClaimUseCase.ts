@@ -8,6 +8,7 @@ import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getPlotTypeCode, extractPlotType } from '@/shared/utils/plot.utils'
 import { ClaimTallyService } from '@/domain/services/claims/ClaimTallyService'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
@@ -148,7 +149,42 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         }
       }
 
-      // Note: A citizen may submit multiple Form-I claims across distinct shares, khatians, or land parcels
+// R-2 Gate: Share Register Lock Verification for Register-First statutory modes (CBA / RFCTLARR)
+      for (const pe of plotEntries) {
+        const plotNo = pe.plot_no || pe.plot_id
+        const plotSchedule = await db.plot_schedule.findFirst({
+          where: {
+            del_ts: null,
+            OR: [
+              { plot_no: String(plotNo) },
+              ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
+            ],
+          },
+          include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+        })
+
+        if (plotSchedule) {
+          const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
+          if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
+            const lockedShare = await db.share_register.findFirst({
+              where: {
+                proposal_id: plotSchedule.proposal_id,
+                register_locked_ts: { not: null },
+              },
+            })
+
+            if (!lockedShare) {
+              return Fail('claims.share_register_not_locked')
+            }
+          }
+        }
+      }
+
+      // Prevent duplicate claim by same land loser on same plot
+      if (primaryPlotId) {
+        const existing = await this.claimRepository.findByCitizenAndPlot(citizen_id_hash, primaryPlotId)
+        if (existing) return Fail('A Form-I claim already exists for this citizen on this plot')
+      }
 
       const pan_number_enc = pan_no ? IdentityCryptoService.encrypt(pan_no) : null
       const epic_no_enc = epic_no ? IdentityCryptoService.encrypt(epic_no) : null
@@ -400,43 +436,80 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       })
 
       // Link or create claims.share_register entry (M3 statutory bridge)
-      try {
-        if (matchedShareReg) {
-          await db.share_register.update({
-            where: { share_reg_id: matchedShareReg.share_reg_id },
-            data: {
-              share_status: matchedShareReg.share_status === 'UNCLAIMED' ? 'CLAIMED' : matchedShareReg.share_status,
-              claim_id: claim.id,
-              claim_source: 'CITIZEN',
-              owner_id: resolvedOwnerId || matchedShareReg.owner_id,
-              updt_by: req.entry_by || 'system',
+      if (matchedShareReg) {
+        await db.share_register.update({
+          where: { share_reg_id: matchedShareReg.share_reg_id },
+          data: {
+            share_status: 'CLAIMED',
+            claim_id: claim.id,
+            claim_source: 'CITIZEN',
+            owner_id: resolvedOwnerId || matchedShareReg.owner_id,
+            updt_by: req.entry_by || 'system',
+          },
+        })
+      } else {
+        for (const pe of plotEntries) {
+          const plotNo = pe.plot_no || pe.plot_id
+          const plotSchedule = await db.plot_schedule.findFirst({
+            where: {
+              del_ts: null,
+              OR: [
+                { plot_no: String(plotNo) },
+                ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
+              ],
             },
-          })
-        } else if (plotSchedule) {
-          const newShareRegId = `SRG-${randomUUID().slice(0, 8).toUpperCase()}`
-          await db.share_register.create({
-            data: {
-              share_reg_id: newShareRegId,
-              proposal_id: plotSchedule.proposal_id,
-              schedule_id: plotSchedule.schedule_id,
-              acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
-              plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
-              owner_id: resolvedOwnerId,
-              owner_type: 'CITIZEN',
-              share_status: 'CLAIMED',
-              claim_id: claim.id,
-              claim_source: 'CITIZEN',
-              entry_by: req.entry_by || 'system',
-            },
+            include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
           })
 
-          await db.form_i_claim.update({
-            where: { id: claim.id },
-            data: { share_reg_id: newShareRegId },
-          })
+          if (plotSchedule) {
+            const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
+
+            // Check if there is an existing unclaimed share register entry for this plot
+            const existingShare = await db.share_register.findFirst({
+              where: {
+                schedule_id: plotSchedule.schedule_id,
+                OR: [
+                  ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
+                  { share_status: 'UNCLAIMED' },
+                ],
+              },
+            })
+
+            if (existingShare) {
+              await db.share_register.update({
+                where: { share_reg_id: existingShare.share_reg_id },
+                data: {
+                  share_status: 'CLAIMED',
+                  claim_id: claim.id,
+                  claim_source: 'CITIZEN',
+                  owner_id: resolvedOwnerId || existingShare.owner_id,
+                  updt_by: req.entry_by || 'system',
+                },
+              })
+            } else {
+              // Direct Purchase or new claim-first share: create register entry
+              if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
+                return Fail("No unclaimed share register entry found for plot '" + plotNo + "' in proposal " + plotSchedule.proposal_id)
+              }
+
+              await db.share_register.create({
+                data: {
+                  share_reg_id: "SRG-" + randomUUID().slice(0, 8).toUpperCase(),
+                  proposal_id: plotSchedule.proposal_id,
+                  schedule_id: plotSchedule.schedule_id,
+                  acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
+                  plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
+                  owner_id: resolvedOwnerId,
+                  owner_type: 'CITIZEN',
+                  share_status: 'CLAIMED',
+                  claim_id: claim.id,
+                  claim_source: 'CITIZEN',
+                  entry_by: req.entry_by || 'system',
+                },
+              })
+            }
+          }
         }
-      } catch (err: any) {
-        console.warn('[SubmitClaimUseCase] Warning on share_register linkage:', err?.message)
       }
 
       return Ok({

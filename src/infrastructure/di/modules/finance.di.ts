@@ -1,4 +1,4 @@
-﻿import { PrismaLedgerEntryRepository } from '@/infrastructure/persistence/repositories/PrismaLedgerEntryRepository'
+import { PrismaLedgerEntryRepository } from '@/infrastructure/persistence/repositories/PrismaLedgerEntryRepository'
 import { PrismaRnrPayrollRepository } from '@/infrastructure/persistence/repositories/PrismaRnrPayrollRepository'
 import { PrismaPayrollsRepository } from '@/infrastructure/persistence/repositories/PrismaPayrollsRepository'
 
@@ -55,9 +55,9 @@ const globalForFinanceDI = globalThis as unknown as {
   getEligibleSharesUseCase: GetEligibleSharesUseCase | undefined
 }
 
-const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
-const rnrPayrollRepository = globalForFinanceDI.rnrPayrollRepository ?? new PrismaRnrPayrollRepository()
-const payrollsRepository = globalForFinanceDI.payrollsRepository ?? new PrismaPayrollsRepository()
+export const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
+export const rnrPayrollRepository = globalForFinanceDI.rnrPayrollRepository ?? new PrismaRnrPayrollRepository()
+export const payrollsRepository = globalForFinanceDI.payrollsRepository ?? new PrismaPayrollsRepository()
 
 export const listLedgerEntriesUseCase = globalForFinanceDI.listLedgerEntriesUseCase ?? new ListLedgerEntriesUseCase(ledgerEntryRepository)
 export const appendLedgerEntryUseCase = globalForFinanceDI.appendLedgerEntryUseCase ?? new AppendLedgerEntryUseCase(ledgerEntryRepository)

@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { proposalConfig } from '@/core/config/proposal.config';
 
 export interface AnnexurePlotItem {
   schedule_id: string;
@@ -171,7 +172,7 @@ export class PriorPurchaseResolutionService {
       where: {
         proposal_id: proposalId,
         del_ts: null,
-        acq_status: { notIn: ['CANCELLED', 'WITHDRAWN'] }
+        acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
       },
       orderBy: { plot_no: 'asc' }
     });

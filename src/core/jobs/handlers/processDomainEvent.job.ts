@@ -1,11 +1,9 @@
-import { nowEpoch } from '@/shared/utils/epoch';
 import { processNotificationEvent } from './processNotificationEvent.job'
 import { invalidateContextualDocumentsHandler } from './invalidateContextualDocuments.job'
 import { onDisbursementCompletedReaction } from './onDisbursementCompleted.reaction'
 import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reaction'
 import { Result } from '@/core/result/Result'
 import { Audit } from '@/core/audit/services/AuditService'
-import { db } from '@/lib/db'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface DomainEventHandlerResult {
@@ -29,6 +27,61 @@ const createAuditHandler = (defaultAction: string): DomainEventHandler => {
   }
 }
 
+const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  await Audit.logCustomAction({
+    activity: `Domain event processed: CENSUS_LOCKED for family ${payload.entity_id || payload.paf_id || ''}`,
+    userId: String(payload.user_id || 'system'),
+  }).catch(() => {})
+
+  const proposalId = String(payload.data?.proposal_id || payload.proposal_id || '')
+  const pafId = String(payload.entity_id || payload.data?.paf_id || payload.paf_id || '')
+
+  if (proposalId && pafId) {
+    try {
+      const { rnrPayrollRepository, generateVulnerabilityLinesUseCase } = await import('@/infrastructure/di/modules/finance.di')
+      const activePayroll = await rnrPayrollRepository.findByProposalAndState?.(proposalId, 'Drafting').catch(() => null)
+
+      if (activePayroll) {
+        await generateVulnerabilityLinesUseCase.execute({
+          payroll_id: activePayroll.id,
+          paf_id: pafId,
+        }).catch(() => {})
+      }
+    } catch (err: any) {
+      console.warn('[handleCensusLockedReaction] Error priming R&R payroll:', err?.message)
+    }
+  }
+
+  return { handled: true, action: 'CENSUS_LOCKED_RNR_PRIMED' }
+}
+
+const handlePoolThresholdMetReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  await Audit.logCustomAction({
+    activity: `Domain event processed: POOL_THRESHOLD_MET for pool ${payload.entity_id || payload.pool_id || ''}`,
+    userId: String(payload.user_id || 'system'),
+  }).catch(() => {})
+
+  // Safety-net synchronization of pool flags
+  try {
+    const { poolThresholdCheckJob } = await import('./poolThresholdCheck.job')
+    await poolThresholdCheckJob(payload).catch(() => {})
+  } catch {}
+
+  // Dispatch notification to Colliery Manager
+  try {
+    await processNotificationEvent({
+      recipient_role: 'colliery_manager',
+      channel: 'IN_APP',
+      title: 'Nominee Pool Threshold Met',
+      message: `Nominee pool ${payload.entity_id || payload.pool_id || ''} reached 2.0 acres. Ready for nomination.`,
+      entity_id: payload.entity_id || payload.pool_id,
+      module: 'employment',
+    } as any).catch(() => {})
+  } catch {}
+
+  return { handled: true, action: 'POOL_THRESHOLD_MET_DISPATCHED' }
+}
+
 export const domainEventRegistry: Record<string, DomainEventHandler> = {
   // Acquisition & Milestones
   ACQUISITION_NOTIFIED: async (payload: any) => {
@@ -39,24 +92,9 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
       const triggerEvent = payload.data?.trigger_event || 'CBA_SEC_9'
       await satelliteFreezeService.captureFreezeSnapshot(proposalId, triggerEvent, actor).catch(() => {})
 
-      const existingPub = await db.$queryRaw<any[]>`
-        SELECT publication_id FROM claims.notification_publication
-        WHERE proposal_id = ${proposalId}::uuid AND publication_type = 'CLAIM_INTAKE'
-        LIMIT 1;
-      `.catch(() => [] as any[])
-
-      if (!existingPub || existingPub.length === 0) {
-        const nowTs = nowEpoch()
-        const expiresTs = nowEpoch() + BigInt(21 * 24 * 60 * 60)
-        const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
-        await db.$executeRaw`
-          INSERT INTO claims.notification_publication (
-            publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
-          ) VALUES (
-            'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}, ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef}
-          );
-        `.catch(() => {})
-      }
+      const { claimRepository } = await import('@/infrastructure/di/modules/land.di')
+      const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
+      await claimRepository.ensureClaimIntakePublication?.(proposalId, gazetteRef).catch(() => {})
 
       const { processInstanceService } = await import('@/core/workflow/services/ProcessInstanceService')
       const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
@@ -86,15 +124,14 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
     const proposalId = String(payload.data?.proposal_id || payload.entity_id || '')
     const actor = String(payload.user_id || 'system')
     try {
-      await db.manual_milestone.create({
-        data: {
-          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-          entity_id: proposalId,
-          milestone_code: 'POSSESSION_TAKEN',
-          status: 'COMPLETED',
-          completed_at: new Date(),
-          completed_by: actor,
-        } as any,
+      const { manualMilestoneService } = await import('@/core/workflow/services/ManualMilestoneService')
+      await manualMilestoneService.recordMilestone({
+        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entity_id: proposalId,
+        milestone_type: 'POSSESSION_TAKEN',
+        milestone_date: new Date(),
+        outcome: 'COMPLETED',
+        user_id: actor,
       })
     } catch {}
     return { handled: true, action: 'POSSESSION_MILESTONE_SYNCED' }
@@ -144,16 +181,16 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   DISBURSEMENT_TRIBUNAL_TRANSFORMED: createAuditHandler('DISBURSEMENT_TRIBUNAL_TRANSFORMED'),
 
   // PAF & R&R
-  PafCensusLockedEvent: createAuditHandler('PAF_CENSUS_LOCKED'),
-  CENSUS_LOCKED: createAuditHandler('CENSUS_LOCKED'),
-  PAF_CENSUS_LOCKED: createAuditHandler('PAF_CENSUS_LOCKED'),
+  PafCensusLockedEvent: handleCensusLockedReaction,
+  CENSUS_LOCKED: handleCensusLockedReaction,
+  PAF_CENSUS_LOCKED: handleCensusLockedReaction,
   PafRegistered: createAuditHandler('PAF_REGISTERED'),
   PafSubmitted: createAuditHandler('PAF_SUBMITTED'),
   PafVerified: createAuditHandler('PAF_VERIFIED'),
-  PafLocked: createAuditHandler('PAF_LOCKED'),
+  PafLocked: handleCensusLockedReaction,
 
   // Nominee Pool & Employment
-  POOL_THRESHOLD_MET: createAuditHandler('POOL_THRESHOLD_MET'),
+  POOL_THRESHOLD_MET: handlePoolThresholdMetReaction,
   EMPLOYMENT_APPOINTED: createAuditHandler('EMPLOYMENT_APPOINTED'),
   employmentAppointed: createAuditHandler('EMPLOYMENT_APPOINTED'),
 

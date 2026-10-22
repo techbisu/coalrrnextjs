@@ -4,6 +4,7 @@ import { ok, notFound, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { SectionRegistry } from '@/core/workflow/sections/SectionRegistry'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
+import { proposalConfig } from '@/core/config/proposal.config'
 
 export async function GET(
   _req: NextRequest,
@@ -20,7 +21,7 @@ export async function GET(
       where: { proposal_id: id },
       include: {
         plot_schedule: {
-          where: { acq_status: { not: 'CANCELLED' } },
+          where: { acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] } },
           select: {
             schedule_id: true,
             to_be_acquired_area: true,
@@ -73,46 +74,13 @@ export async function GET(
       ...proposal,
       plotsCount,
       plots: proposal.plot_schedule,
-      plots_updated_at: proposal.updt_ts,
+      plots_updated_at: proposal.updt_ts ? Number(proposal.updt_ts) : null,
       checklist_submissions: checklistSubmissions,
       allowsEdit,
       allowsPlotEdit,
     }
 
-    const sectionKeys = [
-      'PLOT_SCHEDULE',
-      'CALCULATION_SHEET',
-      'RATES',
-      'ADJACENT_MINES',
-    ]
-
-    // If Mode has a specific checklist (e.g. CL-1 for Mode 1)
-    const modeNum = Number(proposal.acq_mode_id)
-    const checklistCode = modeNum === 1 ? 'CL-1' : (modeNum === 2 ? 'CL-2' : 'CL-4')
-    sectionKeys.push(`CL_CHECKLIST:${checklistCode}`)
-
-    const sections = sectionKeys.map((key) => {
-      const evaluator = SectionRegistry.get(key)
-      const isComplete = evaluator ? evaluator.isComplete(entity) : false
-      const summary = evaluator ? evaluator.summary(entity) : ''
-      const errors = evaluator?.errors ? evaluator.errors(entity) : (isComplete ? [] : [`Section ${key} incomplete`])
-      const lastModifiedAt = evaluator?.lastModifiedAt ? evaluator.lastModifiedAt(entity) : null
-      const label = evaluator?.label || key
-
-      return {
-        key,
-        label,
-        isComplete,
-        summary,
-        errors,
-        lastModifiedAt,
-        isEditable: allowsEdit,
-      }
-    })
-
-    const incomplete = sections.filter((s) => !s.isComplete)
-    const incompleteSectionNames = incomplete.map((s) => s.label)
-    const canForward = incomplete.length === 0
+    const gateResult = SectionRegistry.evaluateProposalGate(entity, proposal.acq_mode_id)
 
     return ok({
       data: {
@@ -120,10 +88,10 @@ export async function GET(
         allowsPlotEdit,
         plotsCount,
         totalAcres,
-        sections,
+        sections: gateResult.sections,
         gate: {
-          canForward,
-          incompleteSectionNames,
+          canForward: gateResult.canForward,
+          incompleteSectionNames: gateResult.incompleteSectionNames,
         },
       },
     })

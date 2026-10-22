@@ -6,6 +6,7 @@ import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/reposi
 import { NotFoundException } from '@/core/errors'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
+import { proposalConfig } from '@/core/config/proposal.config'
 
 export interface GetProposalDetailsRequest {
   proposalId: string
@@ -107,7 +108,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       }
 
       // Deduct Annexure B (Purchased / Dropped) plots from total acquired acreage calculation
-      if (tag !== 'B' && it.acq_status !== 'CANCELLED') {
+      if (tag !== 'B' && !proposalConfig.inactivePlotStatuses.includes(it.acq_status as any)) {
         totalArea += Number(it.to_be_acquired_area) || 0;
       }
 
@@ -164,7 +165,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         land_types_breakdown: Array.from(breakdownMap.values()),
         area_acres: Number(it.to_be_acquired_area || 0).toString(),
         annexure_tag: tag,
-        is_active: it.acq_status !== 'CANCELLED'
+        is_active: !proposalConfig.inactivePlotStatuses.includes(it.acq_status as any)
       };
     });
 

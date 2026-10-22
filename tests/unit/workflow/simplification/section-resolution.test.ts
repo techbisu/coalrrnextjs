@@ -199,5 +199,90 @@ describe('Simplification Invariant: Dynamic Section Resolution', () => {
       expect(results.ADJACENT_MINES.isComplete).toBe(false);
       expect(results.ADJACENT_MINES.summary).toBe('Adjacent mines not tagged');
     });
+    it('handles BigInt, number, string, and Date in SectionRegistry.lastModifiedAt without throwing', () => {
+      // BigInt seconds (from database *_ts columns)
+      const entityBigInt = { updt_ts: BigInt(1729560000) };
+      const resBigInt = SectionRegistry.lastModifiedAt(entityBigInt, 'PLOT_SCHEDULE');
+      expect(typeof resBigInt).toBe('number');
+      expect(resBigInt).toBe(1729560000000);
+
+      // Number ms
+      const nowMs = 1729560000000;
+      const entityNum = { updt_ts: nowMs };
+      const resNum = SectionRegistry.lastModifiedAt(entityNum, 'PLOT_SCHEDULE');
+      expect(resNum).toBe(nowMs);
+
+      // Date object
+      const dateObj = new Date('2026-10-22T04:00:00.000Z');
+      const entityDate = { cost_sheet_submitted_at: dateObj };
+      const resDate = SectionRegistry.lastModifiedAt(entityDate, 'CALCULATION_SHEET');
+      expect(resDate).toBe(dateObj.getTime());
+
+      // String ISO
+      const isoStr = '2026-10-22T04:00:00.000Z';
+      const entityStr = { rates_updt_ts: isoStr };
+      const resStr = SectionRegistry.lastModifiedAt(entityStr, 'RATES');
+      expect(resStr).toBe(new Date(isoStr).getTime());
+
+      // Dynamic Checklist with BigInt
+      const entityChecklist = {
+        checklist_submissions: [
+          { checklist_code: 'CL-1', status: 'SUBMITTED', updt_ts: BigInt(1729560000) },
+        ],
+      };
+      const resCl = SectionRegistry.lastModifiedAt(entityChecklist, 'CL_CHECKLIST:CL-1');
+      expect(resCl).toBe(1729560000000);
+
+      // Null entity / empty timestamp returns null without throwing
+      expect(SectionRegistry.lastModifiedAt(null, 'PLOT_SCHEDULE')).toBeNull();
+      expect(SectionRegistry.lastModifiedAt({}, 'PLOT_SCHEDULE')).toBeNull();
+    });
+
+    it('evaluateProposalGate lists incomplete mandatory sections and blocks forward gate (User Incident Reproduction)', () => {
+      // User scenario: Plots are added, but Cost Calculation Sheet, Land Rates, and CL-4 are incomplete
+      const proposal = {
+        proposal_id: 'prop-incident-1',
+        acq_mode_id: 4, // Mode 4 -> CL-4
+        plots: [{ plot_id: 'plot-1', area_to_be_acquired: 12.5 }],
+        plotsCount: 1,
+        // Calculation sheet missing
+        cost_sheet_submitted: false,
+        cost_sheet_submitted_at: null,
+        // Land rates missing
+        rate_tenancy_with_emp: 0,
+        rate_govt_land: 0,
+        rate_forest_land: 0,
+        // Adjacent mines tagged
+        adjacent_not_applicable: true,
+        // Checklist CL-4 incomplete
+        checklist_submissions: [],
+      };
+
+      const gateResult = SectionRegistry.evaluateProposalGate(proposal, proposal.acq_mode_id);
+
+      expect(gateResult.canForward).toBe(false);
+      expect(gateResult.incompleteSectionNames).toEqual([
+        'Cost Calculation Sheet',
+        'Land Rates',
+        'Checklist CL-4',
+      ]);
+
+      // Now complete the mandatory sections
+      const finalizedProposal = {
+        ...proposal,
+        cost_sheet_submitted: true,
+        cost_sheet_submitted_at: new Date(),
+        rate_tenancy_with_emp: 1000000,
+        rate_govt_land: 500000,
+        rate_forest_land: 300000,
+        checklist_submissions: [
+          { checklist_code: 'CL-4', status: 'SUBMITTED' },
+        ],
+      };
+
+      const clearedGateResult = SectionRegistry.evaluateProposalGate(finalizedProposal, finalizedProposal.acq_mode_id);
+      expect(clearedGateResult.canForward).toBe(true);
+      expect(clearedGateResult.incompleteSectionNames).toHaveLength(0);
+    });
   });
 });

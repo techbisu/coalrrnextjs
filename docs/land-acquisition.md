@@ -272,6 +272,18 @@ Plot schedule additions, edits, deletions, per-acre valuation rate updates, and 
 - **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt seconds (`nowEpoch()`, ADR DEC-7).
 - **Database Catalog Baseline**: 13 schemas, 133 base tables, 8 views, 95 foreign keys (verified in CI via `schema-memory-fresh.test.ts`).
 
+### Baseline Active Proposals & Production Status (Post-M76)
+
+Following Migration `M76_m1_m2_production_data_cleanup.sql`, all active proposals are harmonized to the canonical `Drafting` phase (`overall_status = 'Drafting'` and `process_instance.current_phase = 'Drafting'`) with sanitized statutory purpose justifications:
+
+| Proposal ID | Proposal Number | Project Code & Name | Mode | Status / Phase | Sanitized Statutory Justification |
+|---|---|---|---|---|---|
+| `b9ce31ac-0d8c-40ad-95de-bd849f918aa2` | `ECL/4301/4301/0001/ACQ/0001` | `19430143010001` (Kenda Area) | RFCTLARR Act 2013 | `Drafting` | Acquisition of agricultural land parcels for Kenda Area colliery infrastructure and overburden dump under RFCTLARR Act 2013. |
+| `4507c604-5534-45f5-a2e1-1b00edd387a6` | `ECL/4601/4624/0001/ACQ/0001` | `20460146240001` (Mugma OCP Phase-I) | Direct Purchase | `Drafting` | Acquisition of tenancy and private land parcels for Mugma Colliery expansion and haul-road connectivity under direct purchase negotiation. |
+| `62598e98-c723-436a-8b23-d149d24112a8` | `ECL/4101/4103/0001/ACQ/0001` | `19410141030001` (CBA Colliery) | CBA Act 1957 | `Drafting` | for the Mining operation (Statutory CBA mining expansion). |
+
+All placeholder UI instructional text (e.g. *"Techno-Economic Parameters"*, *"Enter proposed..."*) has been permanently replaced with authentic statutory justifications. Baseline project parameters for Mugma OCP (`20460146240001`) have also been calibrated to `total_emp_sanctioned = 140`, `land_budget = ₹4.20 Crore`, and `rr_budget = ₹1.80 Crore`.
+
 ## Annexure A/B/C Classification & Golden Invariant (M53 / Binding Specification §3)
 
 ### Core Classification Definitions

@@ -65,6 +65,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     const headerViews = parseInt(viewsMatch![1], 10)
     const headerFks = parseInt(fksMatch![1], 10)
 
+
     expect(headerTables).toBe(133)
     expect(headerViews).toBe(8)
     expect(headerFks).toBe(106)
@@ -183,7 +184,7 @@ describe('Agent Memory System — Cryptographic Freshness & Live DB Invariants',
         `SELECT count(*)::bigint AS c FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema')`
       )
       const liveTables = Number(tableCountRes[0].c)
-      expect(liveTables).toBe(132)
+expect(liveTables).toBe(133)
 
       // Live Views count
       const viewCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(
@@ -197,7 +198,7 @@ describe('Agent Memory System — Cryptographic Freshness & Live DB Invariants',
         `SELECT count(*)::bigint AS c FROM pg_constraint WHERE contype='f'`
       )
       const liveFks = Number(fkCountRes[0].c)
-      expect(liveFks).toBe(100)
+      expect(liveFks).toBe(106)
 
       // Live Applied Migrations count
       const migCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(
