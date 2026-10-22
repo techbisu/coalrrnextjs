@@ -301,7 +301,8 @@ describe('Wave 1: M3 Claims Share Register Contract Gate Suite (R-1, R-2, R-7)',
         }),
         update: mockShareUpdate,
       }
-      ;(db as any).land_owner = {
+      ;(db as any).account = { findFirst: vi.fn().mockResolvedValue(null) };
+      (db as any).land_owner = {
         upsert: vi.fn().mockResolvedValue({ owner_id: 'own-ramesh' }),
         findUnique: vi.fn().mockResolvedValue({ owner_id: 'own-ramesh' }),
       }

@@ -36,3 +36,16 @@ vi.mock('next/headers', () => ({
 // Mock environment variables
 process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test'
 // process.env.NODE_ENV = 'test'
+
+// Mock Background Job Dispatcher to prevent unhandled live DB & notification errors in unit tests
+vi.mock('@/core/jobs/services/JobDispatcherService', () => {
+  const mockDispatch = vi.fn().mockResolvedValue({ success: true })
+  class MockJobDispatcherService {
+    dispatch = mockDispatch
+  }
+  return {
+    JobDispatcherService: MockJobDispatcherService,
+    jobDispatcher: new MockJobDispatcherService(),
+    jobHandlers: {},
+  }
+})
