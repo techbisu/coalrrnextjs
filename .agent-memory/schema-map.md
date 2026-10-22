@@ -5,7 +5,7 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-22T15:10:50.855Z`
+- **Snapshot Timestamp**: `2026-10-22T15:42:34.623Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `57`
@@ -374,4 +374,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 0ba403ccd8f24deb2c09482227746fdf1eb03ec472cf5b435f86d4b7a62d930e -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 9ae2df7518455d559c50dde04b3004c735be976588813c367c152a7089206ece -->
