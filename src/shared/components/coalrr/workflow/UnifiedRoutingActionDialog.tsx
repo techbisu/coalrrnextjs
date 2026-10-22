@@ -155,7 +155,7 @@ export function UnifiedRoutingActionDialog({
   // Gate summary checks
   const sections = sectionData?.data?.sections || []
   const incompleteSections = sections.filter((s: any) => !s.isComplete)
-  const isGateBlocked = incompleteSections.length > 0 && !isReviewOnly
+  const isGateBlocked = actionType === 'FORWARD' && incompleteSections.length > 0 && !isReviewOnly
 
   // Justification Validation
   const trimmedJustification = justification.trim()

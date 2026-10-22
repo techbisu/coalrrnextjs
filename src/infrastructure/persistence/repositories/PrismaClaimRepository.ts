@@ -4,6 +4,7 @@ import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRe
 import { createHash, randomUUID } from "crypto";
 import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
 import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
+import { nowEpoch } from "@/shared/utils/epoch";
 
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
@@ -731,6 +732,30 @@ export class PrismaClaimRepository implements IClaimRepository {
         allPlotsApproved: unapprovedCount === 0,
       };
     });
+  }
+
+  async ensureClaimIntakePublication(proposalId: string, gazetteRef?: string | null): Promise<void> {
+    try {
+      const existingPub = await db.$queryRaw<any[]>`
+        SELECT publication_id FROM claims.notification_publication
+        WHERE proposal_id = ${proposalId}::uuid AND publication_type = 'CLAIM_INTAKE'
+        LIMIT 1;
+      `.catch(() => [] as any[])
+
+      if (!existingPub || existingPub.length === 0) {
+        const nowTs = nowEpoch()
+        const expiresTs = nowEpoch() + BigInt(21 * 24 * 60 * 60)
+        await db.$executeRaw`
+          INSERT INTO claims.notification_publication (
+            publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
+          ) VALUES (
+            'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}, ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef ?? null}
+          );
+        `.catch(() => {})
+      }
+    } catch (e) {
+      console.warn("ensureClaimIntakePublication error:", e)
+    }
   }
 }
 

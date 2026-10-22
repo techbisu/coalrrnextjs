@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-25)
+## Ratified Architectural Decisions (DEC-1 through DEC-29)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -499,24 +499,24 @@
 ---
 
 ### DEC-24: Inter-Module Data Availability Contract Audit & Fail-Closed Guard Governance
-- **Date**: 2026-10-15
+- **Date**: 2026-10-22
 - **Status**: **RATIFIED & BINDING**
 - **Context**:
   A comprehensive code-truth audit (`docs/contract-implementation-audit.md`) evaluated all 14 statutory handoff contracts across M1 through M10 to determine whether each contract is actively enforced in code, what failure modes exist, what PRD claims are DOCS-ONLY, and whether deprecated artifacts are misleading system logic.
   The audit measured:
-  - **9 VERIFIED contracts** (60.0%): C1 (in code), C2b, C3, C5, C6, C8, C9, C10, C15 (claimant promotion).
-  - **3 PARTIAL contracts** (20.0%): C1 (untested in Vitest), C4 (`AddPayrollLineUseCase` omits `claim.state === 'PaymentEligible'`), C7 (`AddRnrPayrollLineUseCase` omits `census_state = 'LOCKED'`).
-  - **2 DOCS-ONLY contracts** (13.3%): C2a (`share-register/route.ts` omits `overall_status` check), C2c (`SubmitClaimUseCase` omits `register_locked_ts` check).
-  - **1 MISSING contract** (6.7%): M3 $\to$ M6 Form-I claimant auto-promotion was active in code (`onClaimPaymentEligible.reaction.ts`) but absent from the master matrix.
-  - **1 CRITICAL WRONG DATA finding**: `ProposalChecklistResolver.ts:72-75` still referenced dropped column `current_stage_cd`, always returning `'Drafting'` to the checklist rule evaluator.
+  - **9 VERIFIED contracts** (56.25%): C3, C5, C6 (sole-writer trigger verified), C8 (convergence join with schedule `@>` containment), C9 (XOR burn + Form-D ledger), C10 (8 gates + appointment under row lock), and C15 (claimant promotion).
+  - **4 PARTIAL contracts** (25.00%): C1 (`CreateProposalUseCase` checks lock, but zero Vitest tests), C2b (`populate` lacks `available_area > 0` and ECL-ACTIVE slice exclusion), C4 (`AddPayrollLineUseCase` omits `claim.state === 'PaymentEligible'`), C7 (`AddRnrPayrollLineUseCase` omits `census_state = 'LOCKED'`), and C11 (Precedence 1 read exists, but write vertical unbuilt).
+  - **2 DOCS-ONLY contracts** (12.50%): C2a (`share-register/route.ts` omits `overall_status` check), C2c (`SubmitClaimUseCase` omits `register_locked_ts` check and suppresses linkage errors).
+  - **1 MISSING contract** (6.25%): M3 $\to$ M6 Form-I claimant auto-promotion was active in code (`onClaimPaymentEligible.reaction.ts`) but absent from the master matrix (now ratified as C15).
+  - **Dead Status & Deprecated Findings**: Dead status `'CANCELLED'` checked against `plot_schedule.acq_status` across 10 files (failing open for `'DROPPED'` plots), and `lockPlotSchedule` only touches `updt_ts`.
 - **Decision**:
   1. **Strict Read-Only Diagnostic Baseline**:
      Ratify the findings, taxonomy, and prioritization in `docs/contract-implementation-audit.md` as the definitive remediation baseline.
   2. **Remediation Stream Ownership**:
-     Fixes belong strictly to owning streams (M2 Proposal Checklist, M3 Claims, M4 Land Payroll, M7 R&R Payroll, Core Framework), not to arbitrary cross-module edits.
+     Fixes belong strictly to owning streams (M2 Proposal Checklist/Compliance, M3 Claims, M4 Land Payroll, M7 R&R Payroll, Core Framework), not to arbitrary cross-module edits.
   3. **Prioritization by Failure Mode Severity**:
      Remediation work is sequenced strictly as:
-     `WRONG DATA` (F-9) $\implies$ `SILENT NO-OP` (F-2, F-3, F-7) $\implies$ `LATE FAILURE` (F-4, F-5) $\implies$ `BYPASS` (F-6) $\implies$ `UNTESTED` (F-1).
+     `SILENT NO-OP` (R-1, R-2, R-3) $\implies$ `LATE FAILURE` (R-4, R-5) $\implies$ `WRONG DATA` (R-6, R-7) $\implies$ `UNTESTED` (R-8) $\implies$ `BYPASS` (R-10).
   4. **Contract C15 Formalization**:
      Formally ratify C15 ($M3 \to M6$: Form-I Claim $\implies$ PAF Family promotion) in `docs/module-data-contracts.md` and `docs/prd.md`.
   5. **Automated CI Contract Guards**:
@@ -585,6 +585,57 @@
   - Over 1,200 lines of redundant fallback, overlay, and defensive code eliminated across repositories, use cases, and API routes.
   - 100% deterministic state machines across CBA, Direct Purchase, and RFCTLARR regimes.
   - Permanent CI guard suite ensures no regressive dual spines or raw state literals can be reintroduced.
+
+---
+
+### DEC-21: Domain Event Handler Decoupling and Elimination of Direct Database Calls in processDomainEvent.job
+- **Date**: 2026-10-22
+- **Status**: **RATIFIED & IMPLEMENTED** (tsc --noEmit clean; 14/14 processDomainEvent tests passing; memory fresh)
+- **Context**:
+  Domain event handlers in `processDomainEvent.job.ts` (`handleCensusLockedReaction`, `ACQUISITION_NOTIFIED`, and `POSSESSION_VERIFIED`) contained inline direct Prisma (`db.*`) queries and raw SQL. This violated the Clean Architecture boundary (`service-layer.md`), caused model name collision (attempting to access non-existent `db.rnr_payroll` instead of `db.payroll`), bypassed repository query abstraction, and created brittle test mocks.
+- **Decision**:
+  1. **Complete Elimination of `db` in `processDomainEvent.job.ts`**: Removed `import { db } from '@/lib/db'` entirely from the job handler.
+  2. **R&R Payroll Lookup via `IRnrPayrollRepository`**: Extended `IRnrPayrollRepository` and `PrismaRnrPayrollRepository` with `findByProposalAndState(proposalId: string, state: string): Promise<RnrPayrollData | null>`. Injected via `rnrPayrollRepository` exported from `finance.di.ts`.
+  3. **Claim Intake Publication Window via `IClaimRepository`**: Extended `IClaimRepository` and `PrismaClaimRepository` with `ensureClaimIntakePublication(proposalId: string, gazetteRef?: string | null): Promise<void>` to encapsulate raw SQL on `claims.notification_publication`. Injected via `claimRepository` from `land.di.ts`.
+  4. **Milestone Recording via `ManualMilestoneService`**: Migrated `POSSESSION_VERIFIED` to invoke `manualMilestoneService.recordMilestone(...)`, properly triggering statutory dependencies, audit actions, and workflow reaction hooks.
+- **Consequences**:
+  - `processDomainEvent.job.ts` is 100% decoupled from direct database drivers and ORM internals.
+  - Zero TypeScript compilation errors (`tsc --noEmit` exits with 0).
+  - All 14 tests in `tests/unit/core/jobs/processDomainEvent.test.ts` pass cleanly.
+
+---
+
+### DEC-29: M1 & M2 Production Data Sanitization & Orphan Purge
+- **Date**: 2026-10-22
+- **Status**: **RATIFIED & COMPLETED** (M76 executed; 10/10 assertions verified; schema memory fresh)
+- **Context**:
+  Historical end-to-end integration walks, test proposal generation, and legacy schema evolution left residual synthetic artifacts and orphaned foreign references across Module 1 (Project Master) and Module 2 (Land Acquisition):
+  1. Orphaned records in `public.checklist_submission`, `acquisition.plot_schedule_history`, `public.entity_flag`, and `public.file_attachment` referencing non-existent project codes (e.g. `204999M9990001`) and deleted test proposals.
+  2. The deprecated `public.workflow_review_task` table persisted with legacy test rows, whereas all review and workflow tracking had migrated to `public.workflow_task` per DEC-16.
+  3. Automated E2E test runs had populated `public.timeline_event` with synthetic walk log entries (`E2E:%`, `Auto-completed:%`) and polluted `public.workflow_task.justification` with automated script text.
+  4. Active proposals had drifted into non-canonical or intermediate step group codes (`DP_PREPARATION`, `RFCTLARR_PREPARATION`, and misspelled `AdministrativeApproved`) in `public.process_instance.current_phase`.
+  5. Mugma Open Cast Project (`20460146240001`) parameter records reflected synthetic test figures (`total_emp_sanctioned`, `land_budget`, `rr_budget`), and proposal `purpose_justification` fields contained copy-pasted UI instructional strings (*"Techno-Economic Parameters"*, *"Enter proposed..."*).
+- **Decision**:
+  1. **Execute Migration M76 (`M76_m1_m2_production_data_cleanup.sql`)**:
+     Enforce an atomic, idempotent database cleanup script under BR-6, BR-9, and DEC-16.
+  2. **Purge Orphaned Foreign References**:
+     Purge all orphaned rows in `public.checklist_submission` (where `checkable_id` not in `master.project`), `acquisition.plot_schedule_history` (where `proposal_id` not in `acquisition.acq_proposal`), `public.entity_flag` (where `entity_id` not in `acquisition.acq_proposal`), and `public.file_attachment` (orphaned project and proposal attachments).
+  3. **Truncate Deprecated Table (`public.workflow_review_task`)**:
+     Truncate `public.workflow_review_task` to ensure zero operational confusion with canonical `public.workflow_task`.
+  4. **Purge Synthetic E2E Walk Logs & Reset Task Remarks**:
+     Delete all `timeline_event` messages prefixed `E2E:%` or `Auto-completed:%`, and reset synthetic `workflow_task.justification` text to `NULL`.
+  5. **Harmonize FSM Active Phases to Canonical 'Drafting'**:
+     Harmonize `public.process_instance.current_phase` to `'Drafting'` for all active proposals (`entity_type = 'acq_land_schedule'`).
+  6. **Sanitize Mugma Project Parameters & Proposal Justifications**:
+     Set `master.project` (`20460146240001`) to realistic baseline targets (`total_emp_sanctioned = 140`, `land_budget = 42,000,000.00`, `rr_budget = 18,000,000.00`). Replace proposal placeholder justifications with authentic statutory descriptions for Direct Purchase (`4507c604-5534-45f5-a2e1-1b00edd387a6`) and RFCTLARR (`b9ce31ac-0d8c-40ad-95de-bd849f918aa2`).
+  7. **Fail-Visible Verification Block**:
+     Verify all 10 invariants inside the migration transaction via `DO $$` assertions, failing visibly with `RAISE EXCEPTION` if any orphan, synthetic trace, non-Drafting active process, or parameter mismatch is detected.
+- **Consequences**:
+  - Module 1 and Module 2 database tables now reflect a pristine, audit-compliant production baseline.
+  - Foreign key referential integrity is restored without orphan leakage.
+  - Active proposals are in an unambiguous, editable `Drafting` state ready for normal operational progression.
+  - UI displays and legal dossier exports reflect authentic statutory justifications and project budgets.
+
 
 
 

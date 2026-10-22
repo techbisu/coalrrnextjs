@@ -2,7 +2,8 @@ import { IProposalRepository, ProposalDTO, PlotScheduleDTO, PlotScheduleLandType
 import { db } from '@/lib/db';
 import { priorPurchaseResolutionService, PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { Proposal, ProposalId, ScheduleCode, ProposalState, Checklist } from '@/domain/entities/proposal';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES, resolveWorkflowCode, DRAFTING_PHASES } from '@/core/config/module-codes.config';
+import { proposalConfig } from '@/core/config/proposal.config';
 import { Area } from '@/domain/value-objects/Area';
 import { UserScopeService } from '@/core/authorization/services/UserScopeService';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
@@ -56,11 +57,6 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
     if (terminalStates.has(phaseCd)) return 'Approved';
 
     // Draft/legacy phases → domain Drafting (user can still edit)
-    const DRAFTING_PHASES = new Set([
-      'Drafting', 'DOCKET_PREP', 'INITIATION',
-      'CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION',
-      'LimitBreached', // Set by domain submit() when project limits are exceeded
-    ]);
     if (DRAFTING_PHASES.has(phaseCd)) return 'Drafting';
 
     // All intermediate workflow phases → domain InApproval
@@ -283,7 +279,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         plot_no: plotId,
         ...(excludeProposalId ? { proposal_id: { not: excludeProposalId } } : {}),
         acq_status: {
-          notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED']
+          notIn: [...proposalConfig.inactivePlotStatuses]
         }
       }
     });
@@ -821,7 +817,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         mouza_lgd: BigInt(mouzaLgd),
         ...(excludeProposalId ? { proposal_id: { not: excludeProposalId } } : {}),
         acq_status: {
-          notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED']
+          notIn: [...proposalConfig.inactivePlotStatuses]
         }
       }
     });
@@ -873,7 +869,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
               mouza_lgd: BigInt(plot.mouza_lgd),
               proposal_id: { not: proposalId },
               del_ts: null,
-              acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'DROPPED'] }
+              acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
             },
             _sum: { to_be_acquired_area: true }
           });
@@ -979,7 +975,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           mouza_lgd: BigInt(plotData.mouza_lgd),
           proposal_id: { not: proposalId },
           del_ts: null,
-          acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'DROPPED'] }
+          acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         _sum: { to_be_acquired_area: true }
       });
@@ -1056,7 +1052,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
         plot_schedule: {
           where: {
             del_ts: null,
-            acq_status: { notIn: ['CANCELLED', 'PURCHASED'] }
+            acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
           },
           include: {
             mouza: true,

@@ -399,14 +399,14 @@
   2. **Zero Ad-Hoc Joins**: Downstream entry use cases (e.g., `CreateProposalUseCase`, `share-register/route.ts`, `get_eligible_shares`, `check_unlock_gate`, `check_convergence`, `CheckApplicationGatesUseCase`, `PriorPurchaseResolutionService`) must evaluate the exact load-bearing columns and FSM/ledger statuses defined in the contract matrix. Fabricating ad-hoc table joins or bypassing upstream administrative locks is strictly forbidden.
   3. **Mandatory Handoff Governance**: Any newly introduced cross-module data handoff or schema integration requires authoring a corresponding verified contract row in `docs/module-data-contracts.md` with explicit writer, trigger, mode exceptions, and code citations before the consuming feature may merge.
   4. **Unbroken Lifecycle Chain**: The platform enforces an unbroken cradle-to-grave lifecycle chain: Project Baseline Locked ($M1$) $\rightarrow$ Acquisition Notified ($M2$) $\rightarrow$ Share Register Pre-Locked ($M3$) $\rightarrow$ Compensation Award Published ($M4$) $\rightarrow$ Physical Possession Locked / `poss_status = 'TAKEN'` ($M5$) $\rightarrow$ PAF Census Locked ($M6$) $\rightarrow$ R&R Award Approved ($M7$) $\rightarrow$ Convergence & Form-D Ledger Sealed ($M8$) $\rightarrow$ Nominee Pool Threshold Met ($\ge 2.0000$ ac) ($M9$) $\rightarrow$ Employment Appointed & Quota Allocated ($M10$) $\rightarrow$ Land Mutation & Prior Purchase Recirculation ($M10 \rightarrow M2$).
-- **Verification Status**: **AUDITED & RATIFIED** (Empirically audited 2026-10-15 across 15 contracts: 9 VERIFIED, 3 PARTIAL, 2 DOCS-ONLY, 1 MISSING; complete findings, obituary list, and prioritized backlog recorded in `docs/contract-implementation-audit.md`)
+- **Verification Status**: **AUDITED & RATIFIED** (Empirically audited 2026-10-22 across 16 contract boundaries: 9 VERIFIED, 4 PARTIAL, 2 DOCS-ONLY, 1 MISSING; complete findings, sole-writer census, obituary list, and prioritized backlog recorded in `docs/contract-implementation-audit.md`)
 - **Code & Catalog Evidence**:
   - Master Reference Matrix: `docs/module-data-contracts.md` (Rows C1 through C15)
-  - Canonical Implementation Audit: `docs/contract-implementation-audit.md`
+  - Canonical Implementation Audit: `docs/contract-implementation-audit.md` (2026-10-22)
   - Canonical PRD References: `docs/prd.md` (§5–§14)
   - Upstream Gates & Stored Procedures: `CreateProposalUseCase.ts`, `ManualMilestoneService.ts`, `share-register/route.ts`, `SubmitClaimUseCase.ts`, `AddPayrollLineUseCase.ts`, `PrismaPossessionRepository.ts` (`check_unlock_gate`), `LockPafCensusUseCase.ts`, `AddRnrPayrollLineUseCase.ts`, `PrismaDisbursementRepository.ts` (`check_convergence`), `ExecuteDisbursementPaymentUseCase.ts`, `CheckApplicationGatesUseCase.ts`, `appoint_nominee` (`M46`/`M73`), `PriorPurchaseResolutionService.ts`, `onClaimPaymentEligible.reaction.ts`
 - **Enforcement Layer**: Clean Architecture Application Use Cases + PostgreSQL Triggers/Stored Procedures + Permanent Append-Only Ledgers
-- **Last Verified**: 2026-10-15
+- **Last Verified**: 2026-10-22
 
 ---
 

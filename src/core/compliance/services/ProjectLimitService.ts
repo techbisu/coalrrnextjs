@@ -3,6 +3,7 @@ import { Project } from '@/domain/entities/project/Project'
 import { Proposal } from '@/domain/entities/proposal'
 import { db } from '@/lib/db'
 import { buildLandCategoryMap } from '@/core/compliance/utils/landCategoryMap'
+import { proposalConfig } from '@/core/config/proposal.config'
 
 export interface LimitCheckResult {
   isLimitBreached: boolean
@@ -45,7 +46,7 @@ export class ProjectLimitService {
             proposal_id: { not: proposal.id },
             overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
           },
-          acq_status: { notIn: ['CANCELLED', 'DROPPED'] }
+          acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         _sum: {
           to_be_acquired_area: true
@@ -228,7 +229,7 @@ export class ProjectLimitService {
             proposal_id: { not: prop.proposal_id },
             overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
           },
-          acq_status: { not: 'CANCELLED' }
+          acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         _sum: { to_be_acquired_area: true }
       });
@@ -389,7 +390,7 @@ export class ProjectLimitService {
             proj_cd: projectId,
             overall_status: { notIn: ['CANCELLED', 'REJECTED'] }
           },
-          acq_status: { notIn: ['CANCELLED', 'DROPPED'] }
+          acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         _sum: { to_be_acquired_area: true }
       });

@@ -30,7 +30,7 @@ import {
 import { AreaSelect, MineSelect, UserSelect } from '@/shared/components/coalrr/selects'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 export interface EnhancedTransitionPayload {
   name: string
@@ -133,8 +133,40 @@ export function WorkflowActionCommandCenter({
   const isReturn = transition.reason?.required ?? (transition.name.toLowerCase().includes('return') || transition.name.toLowerCase().includes('reject'))
   const isIntraStage = transition.name === 'forward_for_signature' || transition.name.includes('handover')
   const isRecipientRequired = Boolean(transition.recipient?.required || transition.recipient?.selectionType || isIntraStage)
-  const canExecute = transition.guards?.canExecute ?? true
-  const blockingReasons = transition.guards?.blockingReasons || []
+
+  // Fetch live section status to enforce gate invariants for forward transitions
+  const { data: sectionData } = useQuery<{ data: any }>({
+    queryKey: ['proposal-section-status', proposalId],
+    queryFn: async () => {
+      const res = await fetch(`/api/proposals/${proposalId}/sections`)
+      if (!res.ok) throw new Error('Failed to fetch sections')
+      return res.json()
+    },
+    enabled: open && !isReturn && !!proposalId,
+    staleTime: 10 * 1000,
+  })
+
+  const gate = sectionData?.data?.gate
+  const sectionBlockingReasons: Array<{ code: string; label: string; targetType?: string; targetCode?: string }> =
+    !isReturn && gate && !gate.canForward
+      ? gate.incompleteSectionNames.map((name: string) => ({
+          code: 'INCOMPLETE_SECTION',
+          label: `Mandatory section incomplete: ${name}`,
+        }))
+      : []
+
+  const transitionBlockingReasons = (transition.guards?.blockingReasons || []) as Array<{
+    code: string
+    label: string
+    targetType?: string
+    targetCode?: string
+  }>
+  const combinedBlockingReasons = [...transitionBlockingReasons, ...sectionBlockingReasons]
+  const blockingReasons = combinedBlockingReasons.filter(
+    (item, index, self) => index === self.findIndex((b) => b.label === item.label)
+  )
+
+  const canExecute = (transition.guards?.canExecute ?? true) && sectionBlockingReasons.length === 0
 
   // Cascading reset handlers for strict state hygiene
   const handleAreaChange = (val: string | string[]) => {

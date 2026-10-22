@@ -317,6 +317,28 @@ function PendingActionBanner({
   const pendingActions = snapshot?.currentAssignment?.pendingActions || []
   const availableTransitions = snapshot?.availableTransitions || []
 
+  // 1. Fetch live SectionRegistry evaluation (shares cached query with SectionStatusCards)
+  const { data: sectionData } = useQuery<{ data: any }>({
+    queryKey: ['proposal-section-status', schedule.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/proposals/${schedule.id}/sections`)
+      if (!res.ok) throw new Error('Failed to fetch proposal sections')
+      return res.json()
+    },
+    staleTime: 10 * 1000,
+  })
+
+  const gate = sectionData?.data?.gate
+  const forwardTransition = availableTransitions.find(
+    (tr: WorkflowTransitionOption) => !tr.name.toLowerCase().includes('return') && !tr.name.toLowerCase().includes('reject')
+  )
+  const forwardGuards = forwardTransition?.guards
+
+  const incompleteSectionNames: string[] =
+    gate?.incompleteSectionNames ??
+    (forwardGuards?.blockingReasons?.map((b: any) => b.label) || [])
+  const hasIncompleteSections = gate ? !gate.canForward : (forwardGuards ? !forwardGuards.canExecute : false)
+
   const actionableByMe = pendingActions.filter((p: any) => p.classification === 'ACTIONABLE_BY_ME' && p.status !== 'COMPLETED')
   const waitingOnOthers = pendingActions.filter((p: any) => p.classification === 'WAITING_ON_ASSIGNEE' && p.status !== 'COMPLETED')
   const incompletePendingCount = pendingActions.filter((p: any) => p.status !== 'COMPLETED').length
@@ -384,7 +406,30 @@ function PendingActionBanner({
     <SectionCard title={t('pending_actions.title')} icon={ShieldCheck} description={t('pending_actions.description')}>
       <div className="space-y-4">
         {/* Status Summary Banner */}
-        {isAllPendingWorkCompleted ? (
+        {isAllPendingWorkCompleted && hasIncompleteSections ? (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-foreground dark:bg-amber-950/20 dark:border-amber-500/30 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+              <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                {t(
+                  'pending_actions.tasks_complete_sections_blocked_title',
+                  'Stage Tasks Completed (100%) — Action Blocked: Mandatory Sections Incomplete'
+                )}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t(
+                'pending_actions.tasks_complete_sections_blocked_desc',
+                'Desk checklist tasks are signed off, but substantive statutory sections must be finalized before forwarding. Complete the required sections below to enable forward transition:'
+              )}
+            </p>
+            <ul className="list-disc pl-5 font-semibold text-xs text-amber-700 dark:text-amber-400 space-y-0.5">
+              {incompleteSectionNames.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        ) : isAllPendingWorkCompleted && !hasIncompleteSections ? (
           <div className="p-3.5 rounded-xl bg-success-soft border border-success text-success-soft-foreground900 dark:bg-success-soft/30 dark:border-success space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-success-soft-foreground dark:text-success-soft-foreground">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
@@ -436,26 +481,47 @@ function PendingActionBanner({
               {availableTransitions.map((transitionOption: WorkflowTransitionOption) => {
                 const isReturn = transitionOption.name.toLowerCase().includes('return') || transitionOption.name.toLowerCase().includes('reject');
 
+                const isForwardBlockedByTasks = !isAllPendingWorkCompleted;
+                const isForwardBlockedBySections = hasIncompleteSections;
+                const isForwardDisabled = isForwardBlockedByTasks || isForwardBlockedBySections;
+                const isReturnDisabled = !isAllPendingWorkCompleted;
+                const isDisabled = isReturn ? isReturnDisabled : isForwardDisabled;
+
                 const btn = (
                   <Button
                     key={transitionOption.transitionId || transitionOption.name}
                     size="sm"
-                    disabled={!isAllPendingWorkCompleted}
+                    disabled={isDisabled}
                     className={cn(
                       'w-full justify-between h-9 px-3.5 text-xs font-semibold shadow-xs transition-all',
                     isReturn
                       ? 'border border-destructive bg-card text-destructive hover:bg-destructive-soft dark:bg-transparent dark:hover:bg-destructive-soft/30'
                       : 'bg-brand hover:bg-brand/90 text-white',
-                      !isAllPendingWorkCompleted && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
+                      isDisabled && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
                     )}
-                    onClick={() => isAllPendingWorkCompleted && onSelectTransition && onSelectTransition(transitionOption)}
+                    onClick={() => !isDisabled && onSelectTransition && onSelectTransition(transitionOption)}
                   >
                     <span>{transitionOption.label || transitionOption.name}</span>
                     <ChevronRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 );
 
-                if (!isAllPendingWorkCompleted) {
+                if (isDisabled) {
+                  const tooltipTitle = !isReturn
+                    ? isForwardBlockedBySections
+                      ? t('forward_gate_blocked', 'Stage Forward Gate Blocked')
+                      : lockTitle
+                    : lockTitle;
+
+                  const tooltipDesc = !isReturn
+                    ? isForwardBlockedBySections
+                      ? t('pending_actions.forward_blocked_by_sections_tooltip', {
+                          sections: incompleteSectionNames.join(', '),
+                          defaultValue: `Cannot forward: Complete mandatory section(s) first: ${incompleteSectionNames.join(', ')}`,
+                        })
+                      : lockDesc
+                    : lockDesc;
+
                   return (
                     <TooltipProvider key={transitionOption.transitionId || transitionOption.name} delayDuration={150}>
                       <Tooltip>
@@ -465,10 +531,10 @@ function PendingActionBanner({
                         <TooltipContent side="top" sideOffset={6} className="text-xs max-w-xs font-medium bg-foreground text-background border border-border shadow-2xl p-3 rounded-lg">
                           <div className="flex items-center gap-1.5 font-bold text-warning">
                             <Lock className="w-3.5 h-3.5 text-warning" />
-                            {lockTitle}
+                            {tooltipTitle}
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            {lockDesc}
+                            {tooltipDesc}
                           </p>
                         </TooltipContent>
                       </Tooltip>

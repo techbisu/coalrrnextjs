@@ -18,6 +18,7 @@ export interface IClaimRepository {
     scrutinyRemarks?: string,
     legalSearchingDocId?: string
   ): Promise<CertifyPlotsResult>
+  ensureClaimIntakePublication?(proposalId: string, gazetteRef?: string | null): Promise<void>
 }
 
 

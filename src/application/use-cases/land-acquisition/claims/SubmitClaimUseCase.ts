@@ -7,6 +7,7 @@ import { db } from '@/lib/db'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getPlotTypeCode, extractPlotType } from '@/shared/utils/plot.utils'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
 export interface SubmitClaimDTO {
   // Auth & Identity
@@ -141,6 +142,37 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
           const maxPlotArea = Number(plot.area_acres)
           if (ownShare > 0 && maxPlotArea > 0 && ownShare > maxPlotArea) {
             return Fail(`Own share (${ownShare} acres) exceeds plot acquired area (${maxPlotArea} acres)`)
+          }
+        }
+      }
+
+      // R-2 Gate: Share Register Lock Verification for Register-First statutory modes (CBA / RFCTLARR)
+      for (const pe of plotEntries) {
+        const plotNo = pe.plot_no || pe.plot_id
+        const plotSchedule = await db.plot_schedule.findFirst({
+          where: {
+            del_ts: null,
+            OR: [
+              { plot_no: String(plotNo) },
+              ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
+            ],
+          },
+          include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+        })
+
+        if (plotSchedule) {
+          const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
+          if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
+            const lockedShare = await db.share_register.findFirst({
+              where: {
+                proposal_id: plotSchedule.proposal_id,
+                register_locked_ts: { not: null },
+              },
+            })
+
+            if (!lockedShare) {
+              return Fail('claims.share_register_not_locked')
+            }
           }
         }
       }
@@ -304,64 +336,67 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       })
 
       // Link or create claims.share_register entry (M3 statutory bridge)
-      try {
-        for (const pe of plotEntries) {
-          const plotNo = pe.plot_no || pe.plot_id
-          const plotSchedule = await db.plot_schedule.findFirst({
+      for (const pe of plotEntries) {
+        const plotNo = pe.plot_no || pe.plot_id
+        const plotSchedule = await db.plot_schedule.findFirst({
+          where: {
+            del_ts: null,
+            OR: [
+              { plot_no: String(plotNo) },
+              ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
+            ],
+          },
+          include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+        })
+
+        if (plotSchedule) {
+          const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
+
+          // Check if there is an existing unclaimed share register entry for this plot
+          const existingShare = await db.share_register.findFirst({
             where: {
+              schedule_id: plotSchedule.schedule_id,
               OR: [
-                { plot_no: String(plotNo) },
-                ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
+                ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
+                { share_status: 'UNCLAIMED' },
               ],
             },
-            include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
           })
 
-          if (plotSchedule) {
-            // Check if there is an existing unclaimed share register entry for this plot
-            const existingShare = await db.share_register.findFirst({
-              where: {
-                schedule_id: plotSchedule.schedule_id,
-                OR: [
-                  ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
-                  { share_status: 'UNCLAIMED' },
-                ],
+          if (existingShare) {
+            await db.share_register.update({
+              where: { share_reg_id: existingShare.share_reg_id },
+              data: {
+                share_status: 'CLAIMED',
+                claim_id: claim.id,
+                claim_source: 'CITIZEN',
+                owner_id: resolvedOwnerId || existingShare.owner_id,
+                updt_by: req.entry_by || 'system',
               },
             })
-
-            if (existingShare) {
-              await db.share_register.update({
-                where: { share_reg_id: existingShare.share_reg_id },
-                data: {
-                  share_status: 'CLAIMED',
-                  claim_id: claim.id,
-                  claim_source: 'CITIZEN',
-                  owner_id: resolvedOwnerId || existingShare.owner_id,
-                  updt_by: req.entry_by || 'system',
-                },
-              })
-            } else {
-              // Direct Purchase or new claim-first share: create register entry in same transaction
-              await db.share_register.create({
-                data: {
-                  share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
-                  proposal_id: plotSchedule.proposal_id,
-                  schedule_id: plotSchedule.schedule_id,
-                  acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
-                  plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
-                  owner_id: resolvedOwnerId,
-                  owner_type: 'CITIZEN',
-                  share_status: 'CLAIMED',
-                  claim_id: claim.id,
-                  claim_source: 'CITIZEN',
-                  entry_by: req.entry_by || 'system',
-                },
-              })
+          } else {
+            // Direct Purchase or new claim-first share: create register entry
+            if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
+              return Fail(`No unclaimed share register entry found for plot '${plotNo}' in proposal ${plotSchedule.proposal_id}`)
             }
+
+            await db.share_register.create({
+              data: {
+                share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
+                proposal_id: plotSchedule.proposal_id,
+                schedule_id: plotSchedule.schedule_id,
+                acq_mode_id: plotSchedule.acq_proposal.acq_mode_id,
+                plot_id: plotSchedule.plot_id || BigInt(plotSchedule.schedule_id),
+                owner_id: resolvedOwnerId,
+                owner_type: 'CITIZEN',
+                share_status: 'CLAIMED',
+                claim_id: claim.id,
+                claim_source: 'CITIZEN',
+                entry_by: req.entry_by || 'system',
+              },
+            })
           }
         }
-      } catch (err: any) {
-        console.warn('[SubmitClaimUseCase] Warning on share_register linkage:', err?.message)
       }
 
       return Ok({

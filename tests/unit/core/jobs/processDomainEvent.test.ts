@@ -55,8 +55,23 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: 'milestone-123' }),
     },
+    milestone_definition: {
+      findFirst: vi.fn().mockResolvedValue({
+        milestone_code: 'POSSESSION_TAKEN',
+        name: 'Possession Taken',
+        is_active: true,
+        milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
+      }),
+    },
     acq_proposal: {
       findUnique: vi.fn().mockResolvedValue(null),
+    },
+    employment_nominee_pool: {
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    rnr_payroll: {
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   },
 }))
@@ -291,6 +306,39 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         expect(result.value.action).toBe('DOCUMENTS_VOIDED_AND_CHECKLIST_SYNCED')
       }
       expect(invalidateContextualDocumentsHandler).toHaveBeenCalled()
+    })
+
+    it('executes CENSUS_LOCKED and primes drafting R&R payroll lines', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'CENSUS_LOCKED',
+        entity_id: '4101847293051647',
+        user_id: 'surveyor-1',
+        data: {
+          proposal_id: 'prop-001',
+          paf_id: '4101847293051647',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.action).toBe('CENSUS_LOCKED_RNR_PRIMED')
+      }
+    })
+
+    it('executes POOL_THRESHOLD_MET and synchronizes pool status with notification', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'POOL_THRESHOLD_MET',
+        entity_id: 'pool-001',
+        user_id: 'nominee-1',
+        data: {
+          pool_id: 'pool-001',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.action).toBe('POOL_THRESHOLD_MET_DISPATCHED')
+      }
     })
 
     it('executes purely informational events cleanly via typed audit logger', async () => {

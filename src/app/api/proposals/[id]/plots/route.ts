@@ -8,6 +8,7 @@ import { withRequestContext } from '@/app/api/_server';
 import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
+import { proposalConfig } from '@/core/config/proposal.config';
 
 export async function GET(
   request: NextRequest,
@@ -23,7 +24,7 @@ export async function GET(
         where: {
           proposal_id: proposalId,
           del_ts: null,
-          acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED'] }
+          acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
         },
         select: {
           schedule_id: true,

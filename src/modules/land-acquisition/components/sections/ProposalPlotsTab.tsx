@@ -43,7 +43,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+import { isDraftingState } from '@/core/config/module-codes.config'
 import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
@@ -51,7 +51,7 @@ import { ProposalCostSheetSection } from '@/modules/proposal/components/Proposal
 // Normalize raw db state (e.g. DRAFTING -> Drafting, SUBMITTED -> UnitSubmitted)
 function getNormalizedState(stateStr: string) {
   if (!stateStr) return 'Drafting'
-  if (workflowStateService.allowsEditSync(stateStr)) return 'Drafting'
+  if (isDraftingState(stateStr)) return 'Drafting'
   if (stateStr === 'SUBMITTED') return 'UnitSubmitted'
   return stateStr
 }
@@ -144,7 +144,7 @@ export function ProposalPlotsTab({
   const t = useAppTranslation('land_acquisition')
   const state = schedule.state || schedule.overall_status || ''
   const normalizedState = getNormalizedState(state)
-  const isEditable = workflowStateService.allowsEditSync(state)
+  const isEditable = isDraftingState(state)
   const isLocked = !isEditable
 
   // Permission logic

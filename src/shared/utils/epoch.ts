@@ -19,3 +19,41 @@ export function nowEpoch(): bigint {
   const ms = Date.now()
   return BigInt(Math.floor(ms / 1000))
 }
+
+/**
+ * Safely parses any timestamp representation (BigInt, number, string, or Date)
+ * into milliseconds since Unix epoch (number), or null if nullish/invalid.
+ * Handles both seconds-based and milliseconds-based numeric/BigInt inputs.
+ */
+export function parseTimestamp(ts: unknown): number | null {
+  if (ts == null || ts === '') return null
+  if (typeof ts === 'bigint') {
+    const n = Number(ts)
+    if (isNaN(n)) return null
+    if (n === 0) return 0
+    return n > 1e11 ? n : n * 1000
+  }
+  if (typeof ts === 'number') {
+    if (isNaN(ts)) return null
+    if (ts === 0) return 0
+    return ts > 1e11 ? ts : ts * 1000
+  }
+  if (ts instanceof Date) {
+    const t = ts.getTime()
+    return isNaN(t) ? null : t
+  }
+  if (typeof ts === 'string') {
+    const trimmed = ts.trim()
+    if (!trimmed) return null
+    const n = Number(trimmed)
+    if (!isNaN(n)) {
+      if (n === 0) return 0
+      return n > 1e11 ? n : n * 1000
+    }
+    const d = new Date(trimmed).getTime()
+    return isNaN(d) ? null : d
+  }
+  return null
+}
+
+export const toEpochMs = parseTimestamp

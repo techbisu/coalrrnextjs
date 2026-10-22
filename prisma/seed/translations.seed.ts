@@ -100,6 +100,30 @@ export async function seedTranslations(db: PrismaClient) {
         title: { en: 'Proposal Share Register (M3 Statutory Bridge)', hi: 'प्रस्ताव शेयर रजिस्टर (M3 वैधानिक ब्रिज)' },
         description: { en: 'Connects Land Acquisition plot schedules to Citizen Form-I claims, Compensation Payroll, and Nominee Pooling.', hi: 'भूमि अधिग्रहण प्लॉट अनुसूचियों को नागरिक फॉर्म-I दावों, मुआवज़ा पेरोल और नामांकित पूलिंग से जोड़ता है।' },
         tab_share_register: { en: 'Share Register & RoR', hi: 'शेयर रजिस्टर एवं आरओआर' },
+        proposal_not_statutorily_notified: {
+          en: 'Proposal is not statutorily notified. Share register cannot be populated.',
+          hi: 'प्रस्ताव वैधानिक रूप से अधिसूचित नहीं है। शेयर रजिस्टर पॉप्युलेट नहीं किया जा सकता।',
+        },
+        share_register_not_locked: {
+          en: 'Share register is not locked for this proposal. Citizen claim submission window is not open.',
+          hi: 'इस प्रस्ताव के लिए शेयर रजिस्टर लॉक नहीं है। नागरिक दावा प्रस्तुत करने की विंडो खुली नहीं है।',
+        },
+      },
+      rnr_payroll: {
+        paf_census_not_locked: {
+          en: 'PAF family census is not locked. R&R payroll line cannot be created.',
+          hi: 'पीएएफ परिवार जनगणना लॉक नहीं है। आरएंडआर पेरोल लाइन नहीं बनाई जा सकती।',
+        },
+        paf_pan_not_verified: {
+          en: 'PAF family PAN is not verified. R&R payroll line cannot be created.',
+          hi: 'पीएएफ परिवार पैन सत्यापित नहीं है। आरएंडआर पेरोल लाइन नहीं बनाई जा सकती।',
+        },
+      },
+      compensation_payroll: {
+        claim_not_payment_eligible: {
+          en: 'Claim is not in PaymentEligible state. Compensation line cannot be created.',
+          hi: 'दावा PaymentEligible स्थिति में नहीं है। मुआवज़ा लाइन नहीं बनाई जा सकती।',
+        },
       },
       // Shared checklist workspace UI (src/core/checklist/components/*)
       checklist_ui: {
@@ -371,6 +395,26 @@ export async function seedTranslations(db: PrismaClient) {
         description: { en: 'State transition actions for your active role', hi: 'आपकी सक्रिय भूमिका हेतु स्थिति संक्रमण कार्रवाइयाँ' },
         all_done_title: { en: 'All Stage Tasks Completed (100%)', hi: 'सभी चरण कार्य पूर्ण (100%)' },
         all_done_desc: { en: 'Prerequisites met. Select a transition action below to advance or return the proposal.', hi: 'पूर्व-आवश्यकताएँ पूरी हुईं। प्रस्ताव आगे बढ़ाने या वापस भेजने हेतु नीचे से कोई संक्रमण कार्रवाई चुनें।' },
+        tasks_complete_sections_blocked_title: {
+          en: 'Stage Tasks Completed (100%) — Action Blocked: Mandatory Sections Incomplete',
+          hi: 'चरण कार्य पूर्ण (100%) — कार्रवाई अवरुद्ध: अनिवार्य अनुभाग अपूर्ण'
+        },
+        tasks_complete_sections_blocked_desc: {
+          en: 'Desk checklist tasks are signed off, but substantive statutory sections must be finalized before forwarding. Complete the required sections below to enable forward transition:',
+          hi: 'डेस्क चेकलिस्ट कार्य हस्ताक्षरित हैं, लेकिन आगे भेजने से पहले महत्वपूर्ण वैधानिक अनुभागों को अंतिम रूप दिया जाना चाहिए। आगे की कार्रवाई सक्षम करने हेतु नीचे दिए गए आवश्यक अनुभाग पूर्ण करें:'
+        },
+        forward_blocked_by_sections_tooltip: {
+          en: 'Cannot forward: Complete mandatory section(s) first: {sections}',
+          hi: 'आगे नहीं भेज सकते: पहले अनिवार्य अनुभाग पूर्ण करें: {sections}'
+        },
+        forward_blocked_by_tasks_tooltip: {
+          en: 'Cannot forward: Complete all pending stage tasks first.',
+          hi: 'आगे नहीं भेज सकते: पहले सभी लंबित चरण कार्य पूर्ण करें।'
+        },
+        return_blocked_by_tasks_tooltip: {
+          en: 'Cannot return: Complete or clear pending tasks first.',
+          hi: 'वापस नहीं भेज सकते: पहले लंबित कार्य पूर्ण या स्पष्ट करें।'
+        },
         my_done_title: { en: 'Your Stage Actions Completed', hi: 'आपकी चरण कार्रवाइयाँ पूर्ण' },
         my_done_desc: { en: 'Your signatures & prerequisites are complete. Proposal is awaiting {role}.', hi: 'आपके हस्ताक्षर एवं पूर्व-आवश्यकताएँ पूरी हुईं। प्रस्ताव {role} की प्रतीक्षा में है।' },
         incomplete_title: { en: 'Pending Tasks Incomplete ({count} Remaining)', hi: 'लंबित कार्य अपूर्ण ({count} शेष)' },

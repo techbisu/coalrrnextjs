@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { routingActionService } from '@/core/workflow/services/RoutingActionService';
+import { db } from '@/lib/db';
 import { z } from 'zod';
 
 /**
@@ -163,5 +165,75 @@ describe('Simplification Invariant: Routing Actions & Justification Gate (BR-29)
 
       expect(reviewResponse.parent_return_id).toBe('wra-req-101');
     });
+    it('executes getRoutingHistory query cleanly with parent_action and superseded_by relations and serializable BigInts', async () => {
+      const mockAction = {
+        routing_action_id: 'wra-hist-1',
+        process_instance_id: 'proc-1',
+        entity_type: 'acq_proposal',
+        entity_id: 'prop-1',
+        action_type: 'FORWARD',
+        from_group: 'Drafting',
+        from_state: 'Drafting',
+        to_group: 'UnitOffice',
+        to_state: 'UnitSubmitted',
+        mode: 'AUTO',
+        justification: 'Forwarding proposal for verification',
+        recommendation: null,
+        actioned_by: BigInt(101),
+        actioned_role: 'Surveyor',
+        actioned_ts: BigInt(1729560000),
+        route_snapshot: {},
+        status: 'EXECUTED',
+        supersedes_id: null,
+        parent_return_id: null,
+        created_at: new Date('2026-10-22T04:00:00.000Z'),
+        parent_action: {
+          routing_action_id: 'wra-parent-0',
+          actioned_by: BigInt(100),
+          actioned_ts: BigInt(1729550000),
+        },
+        superseded_by: null,
+      };
+
+      const findManySpy = vi.spyOn(db.workflow_routing_action, 'findMany').mockResolvedValue([mockAction as any]);
+      const userSpy = vi.spyOn(db.user, 'findMany').mockResolvedValue([
+        { user_id: 101, name: 'Test User', email: 'test@example.com', designation: 'Surveyor' } as any,
+      ]);
+      const taskSpy = vi.spyOn(db.workflow_task, 'findMany').mockResolvedValue([]);
+      const fileSpy = vi.spyOn(db.file_attachment, 'findMany').mockResolvedValue([]);
+
+      const history = await routingActionService.getRoutingHistory('acq_proposal', 'prop-1');
+
+      expect(findManySpy).toHaveBeenCalledWith({
+        where: { entity_type: 'acq_proposal', entity_id: 'prop-1' },
+        include: {
+          parent_action: true,
+          superseded_by: true,
+        },
+        orderBy: { created_at: 'desc' },
+      });
+
+      expect(history).toHaveLength(1);
+      const first = history[0];
+      expect(typeof first.actioned_by).toBe('number');
+      expect(first.actioned_by).toBe(101);
+      expect(typeof first.actioned_ts).toBe('number');
+      expect(first.actioned_ts).toBe(1729560000);
+
+      // Verify nested parent_action BigInts are also converted to Number
+      expect(typeof first.parent_action.actioned_by).toBe('number');
+      expect(first.parent_action.actioned_by).toBe(100);
+      expect(typeof first.parent_action.actioned_ts).toBe('number');
+      expect(first.parent_action.actioned_ts).toBe(1729550000);
+
+      // Invariant: JSON serialization must succeed cleanly without throwing TypeError: Do not know how to serialize a BigInt
+      expect(() => JSON.stringify(history)).not.toThrow();
+
+      findManySpy.mockRestore();
+      userSpy.mockRestore();
+      taskSpy.mockRestore();
+      fileSpy.mockRestore();
+    });
+
   });
 });

@@ -5,6 +5,8 @@ import { getCurrentUser } from '@/lib/auth'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { randomUUID } from 'crypto'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 
 /**
  * GET /api/claims/share-register
@@ -251,15 +253,53 @@ export async function POST(req: NextRequest) {
 
       const proposal = await db.acq_proposal.findUnique({
         where: { proposal_id },
-        select: { proposal_id: true, acq_mode_id: true },
+        select: { proposal_id: true, acq_mode_id: true, overall_status: true },
       })
       if (!proposal) return badRequest('Proposal not found')
+
+      // R-1: Proposal Notification Gate (Contract C1 M2 -> M3)
+      // Share register can only be populated once proposal is statutorily notified / deed executed
+      const STATUTORY_POPULATE_STATES_BY_MODE: Record<number, string[]> = {
+        [ACQ_MODE_ID.CBA]: [
+          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED,
+          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PENDING,
+          WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PUBLISHED,
+          WORKFLOW_STATES.LAND_SCHEDULE_CBA.MUTATION_PENDING,
+          WORKFLOW_STATES.LAND_SCHEDULE_CBA.PUBLISHED,
+        ],
+        [ACQ_MODE_ID.RFCTLARR]: [
+          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED,
+          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.MUTATION_PENDING,
+          WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.PUBLISHED,
+        ],
+        [ACQ_MODE_ID.DIRECT_PURCHASE]: [
+          WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED,
+          WORKFLOW_STATES.LAND_SCHEDULE_DP.COMPENSATION_PENDING,
+          WORKFLOW_STATES.LAND_SCHEDULE_DP.MUTATION_PENDING,
+          WORKFLOW_STATES.LAND_SCHEDULE_DP.PUBLISHED,
+        ],
+      }
+
+      const modeId = Number(proposal.acq_mode_id)
+      const allowedStates = STATUTORY_POPULATE_STATES_BY_MODE[modeId]
+      if (allowedStates && (!proposal.overall_status || !allowedStates.includes(proposal.overall_status))) {
+        return badRequest(
+          `Proposal status '${proposal.overall_status || 'UNKNOWN'}' is not statutorily notified for acquisition mode ${modeId}. Allowed states: ${allowedStates.join(', ')}`,
+          {
+            code: 'claims.proposal_not_statutorily_notified',
+            current_status: proposal.overall_status,
+            allowed_states: allowedStates,
+          }
+        )
+      }
 
       const schedules = await db.plot_schedule.findMany({
         where: {
           proposal_id,
           del_ts: null,
           acq_status: { notIn: ['DROPPED'] },
+          available_area: { gt: 0 },
+          to_be_acquired_area: { gt: 0 },
           NOT: {
             annexure_state: 'B',
           },
@@ -286,12 +326,29 @@ export async function POST(req: NextRequest) {
           // Check if there are khatians for this plot
           const khatians = await db.khatian.findMany({
             where: { plot_id: plotId },
-            include: { khatian_share: true },
+            include: {
+              khatian_share: {
+                include: {
+                  land_owner: true,
+                },
+              },
+            },
           })
 
           if (khatians.length > 0 && khatians.some((k) => k.khatian_share.length > 0)) {
             for (const khat of khatians) {
               for (const sh of khat.khatian_share) {
+                // R-7: Exclude ECL-owned or already mutated shares from citizen claim register
+                const isEclOwner =
+                  (sh.land_owner?.owner_code && sh.land_owner.owner_code.toUpperCase().startsWith('ECL')) ||
+                  sh.land_owner?.owner_type === 'COMPANY' ||
+                  sh.land_owner?.owner_type === 'ENTITY'
+                const isMutatedToEcl = sh.status === 'MUTATED_TO_ECL'
+
+                if (isEclOwner || isMutatedToEcl) {
+                  continue
+                }
+
                 await db.share_register.create({
                   data: {
                     share_reg_id: `SRG-${randomUUID().slice(0, 8).toUpperCase()}`,
