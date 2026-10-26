@@ -4,6 +4,8 @@ import { DeleteFileUseCase } from '@/modules/file-management/application/use-cas
 import { GetFilePreviewUseCase } from '@/modules/file-management/application/use-cases/GetFilePreviewUseCase'
 import { LinkFileUseCase } from '@/modules/file-management/application/use-cases/LinkFileUseCase'
 import { DownloadFileUseCase } from '@/modules/file-management/application/use-cases/DownloadFileUseCase'
+import { PrepareFileDownloadUseCase } from '@/modules/file-management/application/use-cases/PrepareFileDownloadUseCase'
+import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
 import { S3StorageProvider } from '@/modules/file-management/storage/S3StorageProvider'
 import { localStorageProvider } from '@/modules/file-management/storage/LocalStorageProvider'
 import { ClamAVScanner } from '@/modules/file-management/security/ClamAVScanner'
@@ -15,6 +17,7 @@ const globalForFileDI = globalThis as unknown as {
   getFilePreviewUseCase: GetFilePreviewUseCase | undefined
   linkFileUseCase: LinkFileUseCase | undefined
   downloadFileUseCase: DownloadFileUseCase | undefined
+  prepareFileDownloadUseCase: PrepareFileDownloadUseCase | undefined
 }
 
 export const fileRepository = new PrismaFileRepository()
@@ -26,6 +29,7 @@ export const deleteFileUseCase = globalForFileDI.deleteFileUseCase ?? new Delete
 export const getFilePreviewUseCase = globalForFileDI.getFilePreviewUseCase ?? new GetFilePreviewUseCase(fileRepository, storageProvider)
 export const linkFileUseCase = globalForFileDI.linkFileUseCase ?? new LinkFileUseCase(fileRepository)
 export const downloadFileUseCase = globalForFileDI.downloadFileUseCase ?? new DownloadFileUseCase(fileRepository, storageProvider)
+export const prepareFileDownloadUseCase = globalForFileDI.prepareFileDownloadUseCase ?? new PrepareFileDownloadUseCase(downloadFileUseCase, new PrismaDocumentInstanceRepository())
 
 if (process.env.NODE_ENV !== 'production') {
   globalForFileDI.uploadFileUseCase = uploadFileUseCase
@@ -33,5 +37,6 @@ if (process.env.NODE_ENV !== 'production') {
   globalForFileDI.getFilePreviewUseCase = getFilePreviewUseCase
   globalForFileDI.linkFileUseCase = linkFileUseCase
   globalForFileDI.downloadFileUseCase = downloadFileUseCase
+  globalForFileDI.prepareFileDownloadUseCase = prepareFileDownloadUseCase
 }
 

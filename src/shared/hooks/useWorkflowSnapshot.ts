@@ -45,6 +45,28 @@ export function useWorkflowSnapshot(
       queryClient.invalidateQueries({
         queryKey: ['workflow-snapshot', moduleCode, entityType, entityId],
       });
+      // Invalidate dynamic section status & routing history
+      queryClient.invalidateQueries({
+        queryKey: ['proposal-section-status', entityId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['workflow-routing-history', entityType, entityId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['proposal-cost-sheet', entityId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['proposal-detail', entityId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['proposals', entityId, 'limits'],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['schedule', entityId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['schedules', entityId],
+      });
     });
 
     eventSource.onerror = (err) => {

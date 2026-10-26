@@ -98,13 +98,6 @@ function scrollToEl(el: HTMLElement | null): void {
   el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
 }
 
-const fetchPlots = async (filter?: any): Promise<any[]> => {
-  const r = await fetch('/api/plots')
-  if (!r.ok) throw new Error('Failed to load plots')
-  const data = await r.json()
-  return data
-}
-
 export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
   const router = useRouter()
@@ -228,7 +221,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             </TabsContent>
 
             <TabsContent value="plots" className="mt-4">
-              <PlotsTab schedule={schedule} onChanged={handleProcessUpdated} costSheetFirst={promoteCostSheet} />
+              <ProposalPlotsTab schedule={schedule} onChanged={handleProcessUpdated} costSheetFirst={promoteCostSheet} />
             </TabsContent>
 
             <TabsContent value="milestones" className="mt-4">
@@ -552,163 +545,6 @@ function PendingActionBanner({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  )
-}
-
-// Normalize raw db state (e.g. DRAFTING -> Drafting, SUBMITTED -> UnitSubmitted)
-function getNormalizedState(stateStr: string) {
-  if (!stateStr) return 'Drafting'
-  if (stateStr === 'DRAFT' || stateStr === 'DRAFTING') return 'Drafting'
-  if (stateStr === 'SUBMITTED') return 'UnitSubmitted'
-  return stateStr
-}
-
-// ─── Tab 1: Plots & Annexures ────────────────────────────────────────────
-function PlotsTab({
-  schedule, onChanged, costSheetFirst,
-}: {
-  schedule: ScheduleDetail
-  onChanged: () => void
-  costSheetFirst?: boolean
-}) {
-  return <ProposalPlotsTab schedule={schedule} onChanged={onChanged} costSheetFirst={costSheetFirst} />
-}
-
-function AddPlotDialog({
-  open, onOpenChange, schedule_id, existingPlotIds, onAdded,
-}: {
-  open: boolean
-  onOpenChange: (b: boolean) => void
-  schedule_id: string
-  existingPlotIds: string[]
-  onAdded: () => void
-}) {
-  const { data: plots, isLoading } = useQuery({
-    queryKey: ['plots'],
-    queryFn: fetchPlots,
-    enabled: open,
-  })
-
-  const availablePlots = React.useMemo(
-    () => (plots ?? []).filter((p) => !existingPlotIds.includes(p.id)),
-    [plots, existingPlotIds],
-  )
-
-  const [plot_id, setPlotId] = React.useState('')
-  const [tag, setTag] = React.useState<'A' | 'B' | 'C'>('A')
-
-  React.useEffect(() => {
-    if (!open) { setPlotId(''); setTag('A') }
-  }, [open])
-
-  const add = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/schedules/${schedule_id}/items`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plot_id, annexure_tag: tag }),
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error ?? 'Failed to add plot')
-      return data as { plot_number: string; total_area_acres: string }
-    },
-    onSuccess: (data) => {
-      toast.success(`Plot ${data.plot_number} added`, {
-        description: `Schedule total now ${formatNumber(data.total_area_acres, 4)} acres`,
-      })
-      setPlotId('')
-      setTag('A')
-      onOpenChange(false)
-      onAdded()
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Add Plot to Schedule</DialogTitle>
-          <DialogDescription>
-            Select an available plot and assign it to an annexure class. Plot must not already be
-            active in another schedule.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <Field label="Available Plot">
-            {isLoading ? (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3 w-3 animate-spin" /> Loading plots…
-              </div>
-            ) : availablePlots.length === 0 ? (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>No plots available</AlertTitle>
-                <AlertDescription>
-                  All plots in the registry are already attached to this schedule.
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <select
-                value={plot_id}
-                onChange={(e) => setPlotId(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-              >
-                <option value="">Select a plot…</option>
-                {availablePlots.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.plot_number} · {p.mouza} · {p.land_type} · {formatNumber(p.area_acres, 4)} ac
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-
-          <Field label="Annexure Tag">
-            <div className="grid grid-cols-3 gap-2">
-              {(['A', 'B', 'C'] as const).map((t) => {
-                const meta = ANNEXURE_META[t]
-                const selected = tag === t
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTag(t)}
-                    className={`rounded-md border px-3 py-2 text-left transition ${
-                      selected ? meta.color + ' ring-2 ring-offset-1 ring-brand-ring' : 'border-border bg-card hover:border-warning'
-                    }`}
-                  >
-                    <div className="font-mono text-xs font-bold">Annexure {meta.label}</div>
-                    <div className="text-xs opacity-80">{meta.desc}</div>
-                  </button>
-                )
-              })}
-            </div>
-          </Field>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button
-            onClick={() => add.mutate()}
-            disabled={!plot_id || add.isPending}
-            className="bg-brand hover:bg-brand/90"
-          >
-            {add.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Add Plot
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 // ─── Tab 2: CL-1 Checklist ───────────────────────────────────────────────
 function ChecklistTab({

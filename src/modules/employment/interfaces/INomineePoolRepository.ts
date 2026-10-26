@@ -22,12 +22,12 @@ export interface CreatePoolInput {
 }
 
 export interface AddContributionInput {
-  pool_id: string
-  share_reg_id: string          // mandatory FK to claims.share_register
-  form_i_claim_id?: string      // optional — absent for INTERNAL path
-  share_acres: Decimal
-  source: string
-  entry_by: string
+  pool_id: string;
+  share_reg_id: string;          // mandatory FK to claims.share_register
+  form_i_claim_id?: string;      // optional — absent for INTERNAL path
+  share_acres: Decimal;
+  source: string;
+  entry_by: string;
 }
 
 export interface NominateEmploymentInput {
@@ -55,6 +55,35 @@ export interface FormDNominationInput {
   actorId?: string;
 }
 
+export interface CreateNomineePoolContributionInput {
+  share_reg_id: string;
+  share_acres: Decimal;
+  owner_id?: string;
+  plot_id?: string;
+  form_i_claim_id?: string;
+}
+
+export interface CreateNomineePoolParams {
+  pool_id?: string;
+  proj_cd: string;
+  nominee_name: string;
+  nominee_pan_hash: string;
+  nominee_pan_last4?: string;
+  relationship_with_landloser: string;
+  owner_id?: string;
+  pooled_acreage: Decimal;
+  threshold_met: boolean;
+  apply_button_unlocked: boolean;
+  status: string;
+  entry_by: string;
+  contributions: CreateNomineePoolContributionInput[];
+}
+
+export interface PaginatedNomineePoolsResult {
+  pools: any[];
+  total: number;
+}
+
 export interface INomineePoolRepository {
   findAllPools(): Promise<any[]>;
   findPoolById(id: string): Promise<any | null>;
@@ -70,4 +99,18 @@ export interface INomineePoolRepository {
   saveNominationFormD(data: FormDNominationInput): Promise<any>;
   updateSignedFormADocId(poolId: string, signedFormADocId: string, actorId?: string): Promise<void>;
   getNominationFormDOverview(userFilter?: { userId?: string; userEmail?: string; userAadhaarHash?: string; isCitizen?: boolean }): Promise<any>;
+
+  // Wave 3 Aggregation & Verification Methods
+  createNomineePoolWithContributions(params: CreateNomineePoolParams, tx?: any): Promise<any>;
+  findActiveContributionByShare(shareRegId: string, tx?: any): Promise<any | null>;
+  verifyPool(poolId: string, actorId: string, remarks?: string, tx?: any): Promise<any>;
+  findPoolsPaginated(query: { page: number; limit: number; status?: string; proj_cd?: string; search?: string }): Promise<PaginatedNomineePoolsResult>;
+  findPoolDetail(poolId: string): Promise<any | null>;
+
+  // Eligibility Verification Methods (BR-1, BR-2, Land & Possession Guards)
+  hasAppointedApplication(nomineePanHash: string): Promise<boolean>;
+  hasJobConsumed(nomineePanHash: string): Promise<boolean>;
+  isMonetaryExhausted(params: { nomineePanHash?: string; shareRegId?: string }): Promise<boolean>;
+  hasMonetaryInLieuOpted(claimId: string): Promise<boolean>;
+  getShareAndPlotStatus(shareRegId: string): Promise<{ shareStatus: string; possStatus?: string | null } | null>;
 }

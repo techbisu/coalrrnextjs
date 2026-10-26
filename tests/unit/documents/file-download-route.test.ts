@@ -8,16 +8,28 @@ vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn(),
 }));
 
-vi.mock('@/infrastructure/di/Container', () => ({
-  downloadFileUseCase: {
+const { mockDownloadFileUseCase, mockDocumentInstanceRepository } = vi.hoisted(() => ({
+  mockDownloadFileUseCase: {
     execute: vi.fn(),
   },
-  Container: {
-    documentInstanceRepository: {
-      findByFileId: vi.fn().mockResolvedValue(null),
-    },
+  mockDocumentInstanceRepository: {
+    findByFileId: vi.fn().mockResolvedValue(null),
   },
 }));
+
+vi.mock('@/infrastructure/di/Container', async () => {
+  const { PrepareFileDownloadUseCase } = await import('@/modules/file-management/application/use-cases/PrepareFileDownloadUseCase');
+  return {
+    downloadFileUseCase: mockDownloadFileUseCase,
+    prepareFileDownloadUseCase: new PrepareFileDownloadUseCase(
+      mockDownloadFileUseCase as any,
+      mockDocumentInstanceRepository as any
+    ),
+    Container: {
+      documentInstanceRepository: mockDocumentInstanceRepository,
+    },
+  };
+});
 
 vi.mock('@/lib/engines', () => ({
   PdfService: {

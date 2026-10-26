@@ -1,0 +1,203 @@
+import { IUseCase } from '@/core/interfaces/UseCase.interface'
+import { Result, Ok, Fail } from '@/core/result/Result'
+import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
+import { DocumentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { ResolverRegistry } from '../ResolverRegistry'
+import { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
+import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
+
+export interface SignDocumentRequest {
+  instanceId: string
+  targetPerm: string
+  signatureText: string
+  moduleCode?: string
+  entityType?: string
+  user: {
+    id: string | number
+    name?: string
+    email?: string | null
+    designation?: string
+    roles?: string[]
+    permissions?: string[]
+  }
+}
+
+export interface SignDocumentResponse {
+  success: boolean
+  status: string
+  signatures: any[]
+}
+
+export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDocumentResponse> {
+  constructor(
+    private readonly instanceRepository: IDocumentInstanceRepository,
+    private readonly sigRequirementResolver: DocumentSignatureRequirementResolver,
+    private readonly resolverRegistry: ResolverRegistry,
+    private readonly jobDispatcher: JobDispatcherService
+  ) {}
+
+  async execute(request: SignDocumentRequest): Promise<Result<SignDocumentResponse>> {
+    try {
+      const { instanceId, targetPerm, signatureText, moduleCode, entityType, user } = request
+
+      if (!instanceId || !targetPerm || !signatureText) {
+        return Fail('instanceId, sig_permission (or role), and signatureText are required')
+      }
+
+      const instance = await this.instanceRepository.findById(instanceId)
+      if (!instance) {
+        return Fail('Document instance not found')
+      }
+
+      // 1. Resolve current workflow state for the entity
+      const currentState = await this.resolveCurrentWorkflowState(
+        moduleCode || MODULE_CODES.LAND_SCHEDULE,
+        entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        instance.application_id || ''
+      )
+
+      // 2. Resolve signature rules from authoritative document_template_signature table
+      const sigReq = await this.sigRequirementResolver.resolve(
+        instance.template_code,
+        instance.signature_data_json,
+        currentState
+      )
+
+      if (!sigReq.hasSignatureRules) {
+        return Fail('No signature rules configured for this document template')
+      }
+
+      const sortedRules = [...sigReq.allRules].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
+      const existingSigs = Array.isArray(instance.signature_data_json) ? (instance.signature_data_json as any[]) : []
+
+      const targetRuleNorm = targetPerm.includes('.')
+        ? targetPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+        : targetPerm.replace(/[-_]/g, '').toLowerCase()
+
+      // 3. Validate that the requested signature is configured on the template
+      const isValidRule = sigReq.allRules.some((rule) => {
+        const ruleNorm = rule.sig_permission.includes('.')
+          ? rule.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+          : rule.sig_permission.replace(/[-_]/g, '').toLowerCase()
+        return rule.sig_permission === targetPerm || ruleNorm === targetRuleNorm
+      })
+
+      if (!isValidRule) {
+        return Fail(`Signature '${targetPerm}' is not configured for this document template`)
+      }
+
+      // 4. Sequential Step Validation — enforce display_order ordering
+      const targetRuleIndex = sortedRules.findIndex((r) => {
+        const rNorm = r.sig_permission.includes('.')
+          ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+          : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
+        return r.sig_permission === targetPerm || rNorm === targetRuleNorm
+      })
+
+      if (targetRuleIndex > 0) {
+        for (let k = 0; k < targetRuleIndex; k++) {
+          const prev = sortedRules[k]
+          const prevNorm = prev.sig_permission.includes('.')
+            ? prev.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+            : prev.sig_permission.replace(/[-_]/g, '').toLowerCase()
+          const isPrevSigned = existingSigs.some((s) => {
+            const sPerm = s.sig_permission || s.role || ''
+            const sNorm = sPerm.includes('.')
+              ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+              : sPerm.replace(/[-_]/g, '').toLowerCase()
+            return sPerm === prev.sig_permission || sNorm === prevNorm
+          })
+          if (prev.is_required && !isPrevSigned) {
+            return Fail(`Sequential error: Step ${k + 1} (${prev.sig_permission}) must be signed before step ${targetRuleIndex + 1}`)
+          }
+        }
+      }
+
+      const userName = user.name || user.email || 'Authorized Signee'
+      const designation = user.designation || (user.roles?.[0] ? user.roles[0].replace(/_/g, ' ') : 'Officer')
+      const signedAtIso = new Date().toISOString()
+      const dateStr = new Date(signedAtIso).toLocaleDateString('en-IN')
+      const formattedSignatureText = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${userName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
+
+      let signedPayloadHash: string | undefined = undefined
+      try {
+        const resolver = this.resolverRegistry.getResolver(instance.template_code)
+        const resolvedData = await resolver.resolve(instance.application_id!, {
+          form_data: (instance.form_data as any) || {},
+          context_id: instance.context_id || undefined,
+        })
+        signedPayloadHash = DocumentFingerprintService.computeResolverPayloadHash(resolvedData)
+      } catch (hashErr) {
+        console.warn('[SignDocumentUseCase] Could not compute signedPayloadHash on sign:', hashErr)
+      }
+
+      const updatedSigs = [
+        ...existingSigs.filter((s: any) => {
+          const sPerm = s.sig_permission || s.role || ''
+          const sNorm = sPerm.includes('.')
+            ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+            : sPerm.replace(/[-_]/g, '').toLowerCase()
+          return sPerm !== targetPerm && sNorm !== targetRuleNorm
+        }),
+        {
+          role: targetPerm,
+          sig_permission: targetPerm,
+          signatureText: formattedSignatureText,
+          signedAt: signedAtIso,
+          userId: user.id,
+          userName,
+          userDesignation: designation,
+          signedPayloadHash,
+        },
+      ]
+
+      await this.instanceRepository.update(instanceId, {
+        signature_data_json: updatedSigs,
+        status: 'QUEUED',
+      } as any)
+
+      // 5. Dispatch background generation job & complete signature task
+      try {
+        await this.jobDispatcher.dispatch('generateDocument', { instanceId })
+
+        if (instance.application_id) {
+          const { Container } = await import('@/infrastructure/di/Container')
+          await Container.workflowTaskService.completeSignatureTaskForEntity({
+            entityId: instance.application_id,
+            templateCode: instance.template_code,
+            userId: Number(user.id),
+            userName,
+          })
+        }
+      } catch (dispatchErr: any) {
+        console.error(`[SignDocumentUseCase] Dispatch failed for ${instanceId}:`, dispatchErr)
+        await this.instanceRepository.update(instanceId, { status: 'DRAFT' } as any)
+        throw dispatchErr
+      }
+
+      return Ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
+    } catch (error: any) {
+      console.error('[SignDocumentUseCase] Error executing sign use case:', error)
+      return Fail(error.message || 'Failed to apply signature to document')
+    }
+  }
+
+  private async resolveCurrentWorkflowState(
+    moduleCode: string,
+    entityType: string,
+    applicationId: string
+  ): Promise<string> {
+    try {
+      const status = await workflowTargetResolverRegistry.resolveStatus(
+        moduleCode,
+        entityType,
+        applicationId
+      )
+      return status?.currentStateCode || 'Drafting'
+    } catch {
+      return 'Drafting'
+    }
+  }
+}

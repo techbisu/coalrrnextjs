@@ -16,15 +16,27 @@ import {
 } from '@/shared/components/ui/form'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
-import { Info, AlertTriangle, Loader2 } from 'lucide-react'
+import { Badge } from '@/shared/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/shared/components/ui/dialog'
+import { Info, Loader2, CheckCircle2, Copy, Check, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
+import { PafCardFormatter } from '@/modules/paf/services/PafCardFormatter'
 
 export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?: string }) {
   const t = useTranslations('paf_census')
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [summaryData, setSummaryData] = useState<any>(null)
+  const [successDialogOpen, setSuccessDialogOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const form = useForm<Step5Input>({
     resolver: zodResolver(Step5Schema),
@@ -51,27 +63,34 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
     }
   }, [pafId])
 
-  const onSubmit = async (data: Step5Input) => {
+  const onSubmit = async () => {
     setIsSubmitting(true)
     try {
       const res = await fetch(`/api/paf/family/${pafId}/submit`, {
         method: 'POST',
       })
-      
+
       const result = await res.json()
-      
+
       if (!res.ok) {
         toast.error(result.error || t('errors.submit_failed', { defaultMessage: 'Failed to submit census' }))
         return
       }
-      
+
+      setSuccessDialogOpen(true)
       toast.success(t('messages.submit_success', { defaultMessage: 'Census submitted successfully' }))
-      router.push('/paf-census')
-    } catch (error) {
+    } catch {
       toast.error(t('errors.submit_failed', { defaultMessage: 'Failed to submit census' }))
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const handleCopyId = () => {
+    navigator.clipboard.writeText(pafId)
+    setCopied(true)
+    toast.success(t('messages.id_copied', { defaultMessage: 'PAF ID copied to clipboard' }))
+    setTimeout(() => setCopied(false), 2000)
   }
 
   if (!summaryData) {
@@ -88,6 +107,33 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
 
   return (
     <div className="space-y-6">
+      {/* Prominent PAF ID Header Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-primary/5 border border-primary/20 rounded-lg gap-3">
+        <div>
+          <span className="text-xs uppercase font-semibold text-muted-foreground tracking-wider">
+            {t('step5.paf_id_label', { defaultMessage: '16-Digit Verhoeff PAF ID (BR-36)' })}
+          </span>
+          <div className="text-2xl font-mono font-bold tracking-wider text-primary mt-0.5">
+            {PafCardFormatter.formatDisplay(pafId)}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopyId}
+            className="text-xs gap-1.5"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? 'Copied' : 'Copy ID'}
+          </Button>
+          <Badge variant="outline" className="font-medium bg-background">
+            {summaryData.census_state || 'INTAKE'}
+          </Badge>
+        </div>
+      </div>
+
       <div>
         <h2 className="text-xl font-semibold">{t('step5.title', { defaultMessage: 'Review & Submit' })}</h2>
         <p className="text-sm text-muted-foreground">
@@ -98,7 +144,9 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Family Identification & PAN */}
         <div className="p-4 border rounded-lg bg-card">
-          <h3 className="font-semibold mb-4 border-b pb-2">{t('step5.review.family_id', { defaultMessage: 'Family Identification' })}</h3>
+          <h3 className="font-semibold mb-4 border-b pb-2">
+            {t('step5.review.family_id', { defaultMessage: 'Family Identification' })}
+          </h3>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t('step5.review.head_name', { defaultMessage: 'Head Name' })}</dt>
@@ -131,9 +179,11 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
           </dl>
         </div>
 
-        {/* Socio-Economic Data (The 4 Fields) */}
+        {/* Socio-Economic Data */}
         <div className="p-4 border rounded-lg bg-card">
-          <h3 className="font-semibold mb-4 border-b pb-2">{t('step4.title', { defaultMessage: 'Socio-Economic Data' })}</h3>
+          <h3 className="font-semibold mb-4 border-b pb-2">
+            {t('step4.title', { defaultMessage: 'Socio-Economic Data' })}
+          </h3>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t('fields.income_source', { defaultMessage: 'Income Source' })}</dt>
@@ -162,7 +212,9 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
 
         {/* Census & Asset Counts */}
         <div className="p-4 border rounded-lg bg-card md:col-span-2">
-          <h3 className="font-semibold mb-4 border-b pb-2">{t('step5.review.census_det', { defaultMessage: 'Census Inventory Details' })}</h3>
+          <h3 className="font-semibold mb-4 border-b pb-2">
+            {t('step5.review.census_det', { defaultMessage: 'Census Inventory Details' })}
+          </h3>
           <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <div className="flex justify-between sm:flex-col sm:gap-1">
               <dt className="text-muted-foreground">{t('step5.review.total_members', { defaultMessage: 'Total Members' })}</dt>
@@ -228,6 +280,66 @@ export function Step5Review({ pafId, proposalId }: { pafId: string; proposalId?:
           )}
         </form>
       </Form>
+
+      {/* Confirmation Modal */}
+      <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-soft text-success mb-2">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg">
+              {t('dialog.success_title', { defaultMessage: 'PAF Census Submitted Successfully' })}
+            </DialogTitle>
+            <DialogDescription className="text-center text-sm">
+              {t('dialog.success_desc', { defaultMessage: 'The Project Affected Family census has been registered and assigned a unique 16-digit Verhoeff ID.' })}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="p-4 rounded-lg bg-muted border space-y-2 text-center my-2">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {t('dialog.paf_id_label', { defaultMessage: 'Allocated PAF ID' })}
+            </span>
+            <div className="text-2xl font-mono font-bold tracking-wider text-primary">
+              {PafCardFormatter.formatDisplay(pafId)}
+            </div>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyId}
+                className="text-xs gap-1.5"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? 'Copied' : 'Copy ID'}
+              </Button>
+              <Badge variant="outline" className="text-xs font-semibold">
+                SUBMITTED
+              </Badge>
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-col sm:flex-row gap-2 mt-2">
+            <Button
+              variant="outline"
+              onClick={() => router.push('/paf-census')}
+              className="w-full sm:w-auto text-xs"
+            >
+              {t('actions.back_to_list', { defaultMessage: 'Return to Census List' })}
+            </Button>
+            {proposalId && (
+              <Button
+                onClick={() => router.push(`/paf-census/${proposalId}/families/${pafId}`)}
+                className="w-full sm:w-auto text-xs gap-1 bg-brand hover:bg-brand/90"
+              >
+                {t('actions.view_detail', { defaultMessage: 'View Family Details' })}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

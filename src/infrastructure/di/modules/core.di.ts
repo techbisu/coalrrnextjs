@@ -8,6 +8,8 @@ import { CheckNominationEligibilityUseCase } from '@/application/use-cases/emplo
 import { RevokeContributionUseCase } from '@/application/use-cases/employment/RevokeContributionUseCase'
 import { InternalNominateUseCase } from '@/application/use-cases/employment/InternalNominateUseCase'
 import { NominateEmploymentUseCase } from '@/application/use-cases/employment/NominateEmploymentUseCase'
+import { CreateNomineePoolUseCase } from '@/application/use-cases/employment/CreateNomineePoolUseCase'
+import { VerifyNomineePoolUseCase } from '@/application/use-cases/employment/VerifyNomineePoolUseCase'
 
 import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentTemplateRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
@@ -70,6 +72,8 @@ const globalForCoreDI = globalThis as unknown as {
   revokeContributionUseCase: RevokeContributionUseCase | undefined
   internalNominateUseCase: InternalNominateUseCase | undefined
   nominateEmploymentUseCase: NominateEmploymentUseCase | undefined
+  createNomineePoolUseCase: CreateNomineePoolUseCase | undefined
+  verifyNomineePoolUseCase: VerifyNomineePoolUseCase | undefined
   documentTemplateRepository: PrismaDocumentTemplateRepository | undefined
   documentInstanceRepository: PrismaDocumentInstanceRepository | undefined
   jobDispatcher: import('@/core/jobs/services/JobDispatcherService').JobDispatcherService | undefined
@@ -127,6 +131,8 @@ export const checkNominationEligibilityUseCase = globalForCoreDI.checkNomination
 export const revokeContributionUseCase = globalForCoreDI.revokeContributionUseCase ?? new RevokeContributionUseCase(nomineePoolRepository)
 export const internalNominateUseCase = globalForCoreDI.internalNominateUseCase ?? new InternalNominateUseCase(nomineePoolRepository)
 export const nominateEmploymentUseCase = globalForCoreDI.nominateEmploymentUseCase ?? new NominateEmploymentUseCase(nomineePoolRepository)
+export const createNomineePoolUseCase = globalForCoreDI.createNomineePoolUseCase ?? new CreateNomineePoolUseCase(nomineePoolRepository)
+export const verifyNomineePoolUseCase = globalForCoreDI.verifyNomineePoolUseCase ?? new VerifyNomineePoolUseCase(nomineePoolRepository)
 
 export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
 export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry)
@@ -204,6 +210,8 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.revokeContributionUseCase = revokeContributionUseCase
   globalForCoreDI.internalNominateUseCase = internalNominateUseCase
   globalForCoreDI.nominateEmploymentUseCase = nominateEmploymentUseCase
+  globalForCoreDI.createNomineePoolUseCase = createNomineePoolUseCase
+  globalForCoreDI.verifyNomineePoolUseCase = verifyNomineePoolUseCase
   globalForCoreDI.documentTemplateRepository = documentTemplateRepositoryExport
   globalForCoreDI.documentInstanceRepository = documentInstanceRepositoryExport
   globalForCoreDI.jobDispatcher = jobDispatcher

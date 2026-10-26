@@ -12,6 +12,16 @@ vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn(),
 }));
 
+vi.mock('@/core/workflow/services/resolveCurrentState', () => ({
+  resolveCurrentState: vi.fn().mockResolvedValue('Drafting'),
+}));
+
+vi.mock('@/core/workflow/services/WorkflowStateService', () => ({
+  workflowStateService: {
+    allowsEdit: vi.fn().mockResolvedValue(true),
+  },
+}));
+
 vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
   LandAcqWorkflowService: vi.fn().mockImplementation(() => ({
     onCostCalcSubmitted: mockOnCostCalcSubmitted,
@@ -65,7 +75,11 @@ describe('PATCH /api/proposals/[id]/cost-sheet — Actor ID Attribution & Safe S
     const res = await PATCH(req, { params: Promise.resolve({ id: 'prop-cs-1' }) });
     expect(res.status).toBe(200);
 
-    expect(mockOnCostCalcSubmitted).toHaveBeenCalledWith('prop-cs-1', 42);
+    expect(mockOnCostCalcSubmitted).toHaveBeenCalledWith(
+      'prop-cs-1',
+      42,
+      expect.objectContaining({ isPrivileged: true })
+    );
   });
 
   it('skips onCostCalcSubmitted and logs warning when auth.user.id is non-numeric', async () => {

@@ -13,6 +13,8 @@ import { GetDocumentInstancesUseCase } from '@/modules/document-engine/applicati
 import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { claimRepository } from '@/infrastructure/di/modules/land.di'
 
+import { SignDocumentUseCase } from '@/modules/document-engine/application/use-cases/SignDocumentUseCase'
+
 const globalForDocEngineDI = globalThis as unknown as {
   startDocumentWorkspaceUseCase: StartDocumentWorkspaceUseCase | undefined
   saveDocumentFormUseCase: SaveDocumentFormUseCase | undefined
@@ -20,6 +22,7 @@ const globalForDocEngineDI = globalThis as unknown as {
   generateDocumentInstanceUseCase: GenerateDocumentInstanceUseCase | undefined
   reviewDocumentInstanceUseCase: ReviewDocumentInstanceUseCase | undefined
   getDocumentInstancesUseCase: GetDocumentInstancesUseCase | undefined
+  signDocumentUseCase: SignDocumentUseCase | undefined
 }
 
 export const documentInstanceRepository = new PrismaDocumentInstanceRepository()
@@ -59,6 +62,13 @@ export const getDocumentInstancesUseCase = globalForDocEngineDI.getDocumentInsta
   claimRepository
 )
 
+export const signDocumentUseCase = globalForDocEngineDI.signDocumentUseCase ?? new SignDocumentUseCase(
+  documentInstanceRepository,
+  documentSignatureRequirementResolver,
+  resolverRegistry,
+  jobDispatcher
+)
+
 if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.startDocumentWorkspaceUseCase = startDocumentWorkspaceUseCase
   globalForDocEngineDI.saveDocumentFormUseCase = saveDocumentFormUseCase
@@ -66,5 +76,6 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.generateDocumentInstanceUseCase = generateDocumentInstanceUseCase
   globalForDocEngineDI.reviewDocumentInstanceUseCase = reviewDocumentInstanceUseCase
   globalForDocEngineDI.getDocumentInstancesUseCase = getDocumentInstancesUseCase
+  globalForDocEngineDI.signDocumentUseCase = signDocumentUseCase
 }
 

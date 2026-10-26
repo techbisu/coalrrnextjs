@@ -74,6 +74,9 @@ export function UpdateRatesDialog({
       queryClient.invalidateQueries({ queryKey: ['proposal', schedule.id] })
       queryClient.invalidateQueries({ queryKey: ['schedules', schedule.id] })
       queryClient.invalidateQueries({ queryKey: ['schedule', schedule.id] })
+      queryClient.invalidateQueries({ queryKey: ['proposal-section-status', schedule.id] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-snapshot'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-routing-history'] })
       router.refresh()
     } catch (error: any) {
       toast.error(error.message || 'An error occurred')

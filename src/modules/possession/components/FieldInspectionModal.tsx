@@ -25,6 +25,7 @@ import {
   TableCell,
 } from '@/shared/components/ui/table'
 import { toast } from 'sonner'
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import {
   MapPin,
   Crosshair,
@@ -78,22 +79,17 @@ export function FieldInspectionModal({
   possessionId,
   onSaved,
 }: FieldInspectionModalProps) {
+  const t = useAppTranslation('possession')
   const qc = useQueryClient()
 
-  // 1. Coordinates State
-  const [coords, setCoords] = useState<CoordinateRow[]>([
-    { pillar_name: 'P-1', lat: 23.7121, lon: 86.9534, accuracy_m: 3.5, remarks: 'Corner boundary stone' },
-    { pillar_name: 'P-2', lat: 23.7125, lon: 86.9542, accuracy_m: 4.0, remarks: 'East demarcated peg' },
-    { pillar_name: 'P-3', lat: 23.7138, lon: 86.9539, accuracy_m: 3.8, remarks: 'North corner' },
-  ])
+  // 1. Coordinates State - Clean initial state without fabricated points
+  const [coords, setCoords] = useState<CoordinateRow[]>([])
 
-  // 2. Photos State
-  const [photos, setPhotos] = useState<PhotoItem[]>([
-    { file_id: 'PHOTO-BOUND-01', caption: 'North Boundary Pillar marker', preview_name: 'pillar_north.jpg' },
-  ])
+  // 2. Photos State - Clean initial state without fabricated evidence
+  const [photos, setPhotos] = useState<PhotoItem[]>([])
   const [newCaption, setNewCaption] = useState('')
 
-  // 3. Structures State
+  // 3. Structures State - Initialized from PAF census only
   const [structures, setStructures] = useState<StructureItem[]>([])
   const [incompleteReason, setIncompleteReason] = useState('')
   const [followUpDate, setFollowUpDate] = useState('')
@@ -135,11 +131,8 @@ export function FieldInspectionModal({
         }))
       )
     } else {
-      // Default placeholder if none in PAF
-      setStructures([
-        { id: 'STR-001', structure_type: 'RESIDENTIAL', paf_family_name: 'R. Mahato', paf_code: 'PAF-001', structure: 'Kutcha House', status: 'DEMOLISHED' },
-        { id: 'STR-002', structure_type: 'CATTLE_SHED', paf_family_name: 'R. Mahato', paf_code: 'PAF-001', structure: 'Cattle Shed', status: 'DEMOLISHED' },
-      ])
+      // Empty if none in PAF - never inject fabricated structure records
+      setStructures([])
     }
   }, [pafData])
 
@@ -320,17 +313,27 @@ export function FieldInspectionModal({
         }))
 
       if (validGps.length === 0) {
-        throw new Error('At least one coordinate point is required')
+        throw new Error(t('possession.error.at_least_one_coord', 'At least one valid boundary coordinate is required'))
       }
 
-      const scheduleIds = (plotData?.data || []).map((p) => p.schedule_id)
-      const fallbackScheduleIds = scheduleIds.length > 0 ? scheduleIds : [1]
+      const scheduleIds = (plotData?.data || [])
+        .map((p) => p.schedule_id)
+        .filter((id): id is number => typeof id === 'number' && !isNaN(id))
+
+      if (scheduleIds.length === 0) {
+        throw new Error(
+          t(
+            'possession.error.no_plot_schedule',
+            'No land schedule plots found for this proposal. Please ensure schedule plots are configured before recording field inspection.'
+          )
+        )
+      }
 
       const payload = {
         action: 'web_field_capture',
         possession_id: possessionId || undefined,
         proposal_id: proposalId,
-        schedule_ids: fallbackScheduleIds,
+        schedule_ids: scheduleIds,
         gps_trace: validGps,
         photo_file_ids: photos.map((p) => p.file_id),
         structure_check: structures.map((s) => ({
@@ -454,68 +457,81 @@ export function FieldInspectionModal({
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs">
-                  {coords.map((row, i) => (
-                    <TableRow key={i}>
-                      <TableCell className="p-2">
-                        <Input
-                          value={row.pillar_name}
-                          onChange={(e) => handleUpdateRow(i, 'pillar_name', e.target.value)}
-                          placeholder="P-1"
-                          className="h-7 text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="p-2">
-                        <Input
-                          type="number"
-                          step="0.000001"
-                          value={row.lat}
-                          onChange={(e) => handleUpdateRow(i, 'lat', e.target.value === '' ? '' : parseFloat(e.target.value))}
-                          placeholder="23.712100"
-                          className="h-7 text-xs font-mono"
-                        />
-                      </TableCell>
-                      <TableCell className="p-2">
-                        <Input
-                          type="number"
-                          step="0.000001"
-                          value={row.lon}
-                          onChange={(e) => handleUpdateRow(i, 'lon', e.target.value === '' ? '' : parseFloat(e.target.value))}
-                          placeholder="86.953400"
-                          className="h-7 text-xs font-mono"
-                        />
-                      </TableCell>
-                      <TableCell className="p-2">
-                        <Input
-                          type="number"
-                          step="0.1"
-                          value={row.accuracy_m}
-                          onChange={(e) => handleUpdateRow(i, 'accuracy_m', e.target.value === '' ? '' : parseFloat(e.target.value))}
-                          placeholder="3.5"
-                          className="h-7 text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="p-2">
-                        <Input
-                          value={row.remarks}
-                          onChange={(e) => handleUpdateRow(i, 'remarks', e.target.value)}
-                          placeholder="Pillar marker / peg description"
-                          className="h-7 text-xs"
-                        />
-                      </TableCell>
-                      <TableCell className="p-2 text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveRow(i)}
-                          disabled={coords.length <= 1}
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                  {coords.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <MapPin className="h-6 w-6 text-muted-foreground/50 mb-1" />
+                          <p className="font-medium">{t('possession.no_coords_title', 'No boundary coordinates recorded')}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {t('possession.no_coords_desc', 'Add points manually, import KML / GeoJSON, or detect current GPS location.')}
+                          </p>
+                        </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    coords.map((row, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="p-2">
+                          <Input
+                            value={row.pillar_name}
+                            onChange={(e) => handleUpdateRow(i, 'pillar_name', e.target.value)}
+                            placeholder="P-1"
+                            className="h-7 text-xs"
+                          />
+                        </TableCell>
+                        <TableCell className="p-2">
+                          <Input
+                            type="number"
+                            step="0.000001"
+                            value={row.lat}
+                            onChange={(e) => handleUpdateRow(i, 'lat', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            placeholder="23.712100"
+                            className="h-7 text-xs font-mono"
+                          />
+                        </TableCell>
+                        <TableCell className="p-2">
+                          <Input
+                            type="number"
+                            step="0.000001"
+                            value={row.lon}
+                            onChange={(e) => handleUpdateRow(i, 'lon', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            placeholder="86.953400"
+                            className="h-7 text-xs font-mono"
+                          />
+                        </TableCell>
+                        <TableCell className="p-2">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            value={row.accuracy_m}
+                            onChange={(e) => handleUpdateRow(i, 'accuracy_m', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            placeholder="3.5"
+                            className="h-7 text-xs"
+                          />
+                        </TableCell>
+                        <TableCell className="p-2">
+                          <Input
+                            value={row.remarks}
+                            onChange={(e) => handleUpdateRow(i, 'remarks', e.target.value)}
+                            placeholder="Pillar marker / peg description"
+                            className="h-7 text-xs"
+                          />
+                        </TableCell>
+                        <TableCell className="p-2 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRemoveRow(i)}
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </div>
@@ -557,28 +573,38 @@ export function FieldInspectionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {photos.map((p) => (
-                <div key={p.file_id} className="rounded-md border p-2 flex items-center justify-between text-xs bg-muted/20">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <Camera className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <div className="truncate">
-                      <p className="font-medium truncate">{p.caption}</p>
-                      <p className="text-[10px] text-muted-foreground">{p.preview_name}</p>
+            {photos.length === 0 ? (
+              <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+                <Camera className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
+                <p className="font-medium">{t('possession.no_photos_title', 'No boundary photos attached')}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('possession.no_photos_desc', 'Attach geotagged field photos of pillars and boundary demarcation.')}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {photos.map((p) => (
+                  <div key={p.file_id} className="rounded-md border p-2 flex items-center justify-between text-xs bg-muted/20">
+                    <div className="flex items-center gap-2 overflow-hidden">
+                      <Camera className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="truncate">
+                        <p className="font-medium truncate">{p.caption}</p>
+                        <p className="text-[10px] text-muted-foreground">{p.preview_name}</p>
+                      </div>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleRemovePhoto(p.file_id)}
+                      className="h-6 w-6 text-destructive hover:text-destructive shrink-0"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleRemovePhoto(p.file_id)}
-                    className="h-6 w-6 text-destructive hover:text-destructive shrink-0"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* SECTION 3: PAF STRUCTURE INSPECTION */}
@@ -595,6 +621,14 @@ export function FieldInspectionModal({
             {structuresLoading ? (
               <div className="flex items-center justify-center p-4">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : structures.length === 0 ? (
+              <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+                <Building className="h-5 w-5 mx-auto mb-1 text-muted-foreground/50" />
+                <p className="font-medium">{t('possession.no_structures_title', 'No PAF census structures mapped to this proposal')}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('possession.no_structures_desc', 'If dwellings or assets exist on ground, ensure PAF census records are uploaded and linked.')}
+                </p>
               </div>
             ) : (
               <div className="rounded-md border overflow-x-auto">
