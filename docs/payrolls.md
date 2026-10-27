@@ -56,9 +56,10 @@ The Land Compensation Payroll Module manages the end-to-end statutory lifecycle 
 
 ---
 
-## 2. Statutory Calculation Rules
+## 2. Statutory Calculation Rules & Award Generation
 
-Calculations are executed with arbitrary precision using `decimal.js` and `MoneyValue` (`apply-math-precision` rule):
+### 2.1 Mode-Specific Mathematical Formulations
+Calculations are executed with arbitrary precision using `decimal.js` and `MoneyValue` (mandated by the `apply-math-precision` rule):
 
 | Acquisition Mode | Statutory Basis | Land Value Formula | Solatium Rate | Escalation Rate |
 |---|---|---|---|---|
@@ -73,13 +74,75 @@ Calculations are executed with arbitrary precision using `decimal.js` and `Money
 > - **Inclusive Interpretation**: The negotiated rate under S.14(1) is deemed full and final consideration (0% solatium, 0% escalation).
 > The application currently implements the **Additive Interpretation** pending final administrative/statutory sign-off.
 
-Every payee line produces an immutable `rate_snapshot` (JSONB) capturing statutory coefficients, base rates, multiplier, acres, and timestamp for legal audit defense.
+### 2.2 Numerical Precision, Escalation Math & Banker's Rounding (`HALF_EVEN`)
+1. **Multiplication Factor (MF)**:
+   - Scoped strictly to **RFCTLARR 2013** based on statutory distance from urban limits (ranging from $1.00$ to $2.00$).
+   - For CBA Act and Direct Purchase, MF is statutorily bypassed ($1.00$).
+2. **Escalation / Additional Interest Calculation (12% p.a.)**:
+   - Calculated strictly on the **Land Base Value** only (excluding asset valuations and solatium).
+   - Accrues from the date of statutory notification (Section 19 for RFCTLARR 2013; Section 9 Gazette notification for CBA Act 1957) up to the date of award determination:
+     $$\text{Escalation Amount} = \text{Land Base} \times 0.12 \times \text{Years}$$
+   - Fractional years and elapsed calendar days are computed with exact precision using integer day math without floating-point degradation.
+3. **Banker's Rounding (`HALF_EVEN`)**:
+   - To eliminate cumulative truncation bias across massive colliery compensation rolls, all currency amounts, solatium calculations, and line item awards are rounded to 2 decimal places using Banker's Rounding (`roundToBankers(amount, 2)` / IEEE 754-2008 `HALF_EVEN`).
+   - Rounding half to nearest even integer ensures zero-bias valuation reconciliation ($₹0.00$ discrepancy between batch sum and line schedule sums).
+
+### 2.3 Immutable Rate Snapshot Specification
+Every payee line item captures an immutable `rate_snapshot` (JSONB) at the moment of addition (`AddPayrollLineUseCase`), safeguarding legal and audit defensibility against future rate table revisions:
+```json
+{
+  "rate_id": "cba-rates-2026-v1",
+  "base_rate": "1500000.00",
+  "circle_rate": "1500000.00",
+  "multiplication_factor": "1.00",
+  "solatium_percentage": 30,
+  "escalation_percentage": 12,
+  "escalation_years": 1.5,
+  "notification_date": "2025-01-15",
+  "award_date": "2026-07-15",
+  "land_base_value": "375000.00",
+  "assets_value": "45000.00",
+  "solatium_amount": "126000.00",
+  "escalation_amount": "67500.00",
+  "total_award": "613500.00",
+  "captured_at": 1784534400
+}
+```
+
+### 2.4 Form-XXII Award Document Generation via `DocxGeneratorEngine`
+Form-XXII is the statutory land acquisition award determination document mandated by statute. The engine automates the generation of compliant DOCX/PDF award documents:
+1. **Core Engine Integration**:
+   - Leverages `DocxGeneratorEngine` (`src/lib/engines/docx/generator.ts`) backed by `docxtemplater` and `pizzip`.
+   - Uses the official template `src/lib/engines/docx/templates/Form-XXII-Template.docx`.
+   - Dynamic data projection is driven by `FormXXIIResolver` (`src/modules/document-engine/application/resolvers/FormXXIIResolver.ts`).
+2. **Data Resolution & Domain Harmonization**:
+   - Resolves project-level approved ceilings (`master.project`: tenancy, govt, forest areas, land & R&R budget ceilings, sanctioned employment quota).
+   - Injects proposal plot schedule extents (`acquisition.plot_schedule`), mouza identifiers, khatian details, land classification, and verified landowner share allocations from `claims.share_register`.
+   - Incorporates statutory valuation breakdown (land base, structural assets, tree/well valuations from EDX valuation certificates), 30%/100% solatium, and 12% p.a. escalation.
+   - Formats currency figures in INR format (`formatINR`) and embeds statutory certification text for Competent Authority sign-off.
+
+### 2.5 Permanent Award Number Allocation (`AWD/<PROJ>/<YYYY>/<SEQ:5>`) & CMD Sanction Gate
+1. **Statutory Award Sequence Format**:
+   - The permanent award identifier is formatted as:
+     $$\text{AWD}/\langle\text{PROJ}\rangle/\langle\text{YYYY}\rangle/\langle\text{SEQ:5}\rangle$$
+     *(e.g., `AWD/NK/2026/00042`)*.
+   - Incorporating the 4-digit calendar year (`<YYYY>`) and a 5-digit zero-padded sequence (`<SEQ:5>`) eliminates cross-year collisions and provides capacity for up to 99,999 statutory awards per project per calendar year.
+2. **Atomic Allocation (`payroll.award_sequence`)**:
+   - Mapped to database sequence table `payroll.award_sequence`.
+   - Allocated atomically via stored procedure `payroll.allocate_award_no(p_project_id)` under row lock to prevent race conditions during concurrent batch publications.
+3. **CMD Sanction Gate (`PublishAwardUseCase.ts`)**:
+   - Award publication is the definitive statutory CMD sanction act.
+   - A permanent award number can **only** be allocated when the payroll batch is in the `CmdSanction` workflow state. Publication attempts from unsanctioned drafts or intermediate review states fail closed.
+   - Upon publication, the payroll transitions to `AwardPublished`, records publication metadata (website URL, newspaper references, village pasting sign-offs), and emits `COMPENSATION_AWARD_PUBLISHED` on `EventBus`.
+
+### 2.6 Statutory 60-Day Claim & Objection Notice Period
+- Publication of the award triggers the statutory 60-day public claim & objection window tracked in `public.deadline_tracker` (`createClaimWindowDeadline`).
+- Payees have 60 calendar days to submit verified bank account mandates and title claims before automatic tribunal deposit routing is activated.
+- The `compensationWindowSweep` background job (`src/core/jobs/handlers/compensationWindowSweep.job.ts`) sweeps expired windows, closes the deadline tracker, and routes unclaimed lines to `disbursement.tribunal_deposit`.
 
 > [!IMPORTANT]
-> **SQL/TypeScript parity (Migration M38 & Schema Normalization)**: `payroll.calculate_award` (single-homed in `payroll.*`; legacy `public.*` duplicate dropped) re-aligns the CBA **standard** branch to 30% on (Land + Assets) — M35 had it land-only, contradicting this table, the M32 comp-rate config, and `CompensationCalculationService`. The Multiplication Factor is likewise scoped to **RFCTLARR only** in the TypeScript engine (CBA/Direct Purchase ignore it by statute).
-
-> [!NOTE]
-> **Award Number Format Deviation**: The statutory award number format deliberately uses `AWD/<PROJ>/<YYYY>/<SEQ:5>` (e.g., `AWD/NK/2026/00042`). The addition of the 4-digit year `<YYYY>` and the expansion to a 5-digit sequence `<SEQ:5>` prevents cross-year ambiguity, provides a higher volume limit for sequence space, and makes the statutory identifiers easier to audit chronologically, improving over the initial specification of `AWD/<PROJ>/<SEQ:4>`.
+> **SQL/TypeScript Parity (Migration M38 & Schema Normalization)**:
+> `payroll.calculate_award` (single-homed in `payroll.*`; legacy `public.*` duplicate dropped) re-aligns the CBA **standard** branch to 30% on (Land + Assets) — M35 had it land-only, contradicting the statutory table, the M32 comp-rate config, and `CompensationCalculationService`. The Multiplication Factor is likewise scoped to **RFCTLARR only** in the TypeScript engine (CBA/Direct Purchase ignore it by statute).
 
 ---
 

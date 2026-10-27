@@ -617,3 +617,82 @@
   - Tests: `tests/unit/workflow/simplification/section-resolution.test.ts`
 - **Enforcement Layer**: SectionRegistry Pure Evaluator Functions + Forward Transition Boundary Gates
 - **Last Verified**: 2026-10-17
+
+---
+
+### BR-42 (Statutory Invariant BR-37): Statutory Compensation Calculation Engine, CBA/RFCTLARR Award Precision & Banker's Rounding (HALF_EVEN)
+- **Category**: Financial Calculation / Statutory Compensation / Mathematical Precision (M4)
+- **Rule Statement**:
+  1. **Mode-Specific Compensation Formulations**:
+     - **RFCTLARR 2013**: Land Base Value $= \text{Circle Rate} \times \text{Multiplication Factor} \times \text{Acres}$. Solatium $= 100\%$ on $(\text{Land Base} + \text{Valuation Assets})$. Escalation $= 12\%$ per annum on Land Base only, from Section 19 notification date up to award date.
+     - **CBA Act 1957 (Standard)**: Land Base Value $= \text{Market Value at S.9 Date} \times \text{Acres}$. Solatium $= 30\%$ on $(\text{Land Base} + \text{Valuation Assets})$. Escalation $= 12\%$ per annum on Land Base only, from Section 9 Gazette publication date up to award date.
+     - **CBA Act 1957 (Section 14(1) Agreed)**: Land Base Value $= \text{Agreed Rate} \times \text{Acres}$. Implements Additive Interpretation (30% solatium and 12% p.a. escalation on agreed base) pending final statutory determination.
+     - **Direct Purchase (Mode 6)**: Negotiated Rate $\times$ Acres. 0% solatium, 0% escalation.
+  2. **Multiplication Factor Scope**:
+     Multiplication factor ($1.00$ to $2.00$) applies strictly and exclusively to RFCTLARR 2013. Bypassed ($1.00$) for CBA and Direct Purchase by statute.
+  3. **Escalation Precision**:
+     Escalation is calculated strictly on Land Base Value. Accrues at $0.12 \times \text{Years}$ from statutory notification date, computed using exact calendar day math without floating-point degradation.
+  4. **Banker's Rounding (`HALF_EVEN`)**:
+     All currency amounts, intermediate values, and line item awards are computed with arbitrary precision via `decimal.js` and rounded to 2 decimal places using Banker's Rounding (`roundToBankers(amount, 2)` / IEEE 754-2008 `HALF_EVEN`). Truncation bias is strictly eliminated to maintain exact $₹0.00$ valuation reconciliation.
+  5. **Immutable Rate Snapshot**:
+     Every compensation line item persists a complete JSONB `rate_snapshot` capturing base rates, circle rates, solatium percentage, escalation years, and timestamp for perpetual audit defense.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/payrolls/compensation-math.test.ts`)
+- **Code & Catalog Evidence**:
+  - Calculation Service: `src/modules/payrolls/services/CompensationCalculationService.ts`
+  - Formatter / Rounder: `src/lib/utils/formatters.ts` (`roundToBankers`, `formatINR`)
+  - SQL Routine: `payroll.calculate_award` (M38 parity)
+  - Unit Tests: `tests/unit/payrolls/compensation-math.test.ts`
+- **Enforcement Layer**: Pure Domain Service (`decimal.js`) + Banker's Rounding SSoT + PostgreSQL Stored Routine
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-43 (Statutory Invariant BR-38): Statutory 4-Way Convergence Gate Verification Join before Payment Allocation
+- **Category**: Statutory Disbursement / Inter-Module Boundary / Convergence Gate (M8 / C8)
+- **Rule Statement**:
+  1. **Mandatory 4-Way Convergence Invariant**:
+     No compensation payment order, disbursement batch, or RTGS transmission file may be generated or released unless all 4 statutory tracks have converged for every payee line:
+     $$\text{Convergence} \iff \text{AwardPublished} \land \text{PaymentEligible} \land (\text{Possession TAKEN} \lor \text{Mode 6 DP Bypass}) \land \text{PAF Census LOCKED}$$
+  2. **The Four Statutory Pillars**:
+     - **Pillar 1 (Award Published)**: `payroll.compensation_payroll.state = 'AwardPublished'` (or `status = 'AWARD_GENERATED'`). CMD sanction must be complete and 21-day statutory notice cleared.
+     - **Pillar 2 (Claim Payment-Eligible)**: `claims.form_i_claim.claim_state = 'PaymentEligible'` (or `TribunalDeposited` for disputed claims). Title scrutiny, khatian shares, and PAN verification confirmed.
+     - **Pillar 3 (Possession Taken or DP Bypass)**:
+       - *CBA (Mode 1) & RFCTLARR (Mode 2)*: Physical possession must be proven on the specific schedules (`poss_status = 'TAKEN'` or `'SIGNED_LOCKED'`) verified via per-payee schedule containment (`@>`).
+       - *Direct Purchase (Mode 6)*: Physical possession pre-payment is statutorily bypassed per BR-4; registered private sale deed (`deed_reg_no IS NOT NULL`) legally permits consideration payout.
+     - **Pillar 4 (PAF Census Locked)**: `paf.paf_family.census_state = 'LOCKED'` with `pan_verified = true` and zero unresolved flagged assets.
+  3. **Fail-Closed Diagnostics**:
+     Evaluation via `ConvergenceGate.evaluate()` returns `ConvergenceDiagnosis` with `missing_pillars` (`AWARD_NOT_PUBLISHED`, `CLAIM_NOT_PAYMENT_ELIGIBLE`, `POSSESSION_NOT_TAKEN`, `CENSUS_NOT_LOCKED`). `ConvergenceGate.assertConverged()` aborts fail-closed on any unsatisfied pillar.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/integration/contracts/c8-convergence-join.test.ts` & `tests/unit/disbursement/convergence-gate.test.ts`)
+- **Code & Catalog Evidence**:
+  - Gate: `src/modules/disbursement/services/ConvergenceGate.ts`
+  - Engine: `src/modules/disbursement/services/ConvergenceService.ts`
+  - Repository: `src/infrastructure/persistence/repositories/PrismaConvergenceRepository.ts`
+  - SQL Procedure: `disbursement.check_convergence`
+- **Enforcement Layer**: ConvergenceGate Boundary Validator + Stored Procedure + Ambient Transaction Manager (DEC-17)
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-44 (Financial Invariant BR-39): Form-D Append-Only Financial Ledger Immutability & Cryptographic Idempotency Key ($C9$)
+- **Category**: Financial Audit / Ledger Immutability / Double-Pay Prevention (M8 / C9)
+- **Rule Statement**:
+  1. **Append-Only Immutability**:
+     `disbursement.form_d_ledger` is strictly append-only. UPDATE and DELETE privileges are permanently revoked at the PostgreSQL database grant level. Financial corrections require append-only reversal entries with negative amounts and `REV:` prefixed keys.
+  2. **Authoritative SHA-256 Idempotency Key**:
+     Every financial ledger transaction MUST compute a cryptographic SHA-256 idempotency key:
+     $$\text{IdempotencyKey} = \text{SHA-256}(\text{batchId} : \text{lineId} : \text{claimId} : \text{amount.toFixed(2)} : \text{ifsc})$$
+     Backed by PostgreSQL unique constraint `UNIQUE (idempotency_key)`. Duplicate release requests return the existing ledger record idempotently (`already_existed = true`), guaranteeing zero duplicate payments.
+  3. **Batch Lifecycle Progression**:
+     Batches progress strictly through $\text{DRAFT} \to \text{RELEASED} \to \text{SETTLED}$.
+     - *Release* (`releaseDisbursementBatchUseCase`): Authorizes batch release, sets Form-D records to `RELEASED`, generates bank transmission file, and records whole-batch SHA-256 `batch_hash`.
+     - *Settle* (`settleDisbursementBatchUseCase`): Enforces bank UTR reference recording, sets Form-D records and batch to `SETTLED`, and automatically promotes linked `claims.form_i_claim` to `Paid` status.
+  4. **RFC 4180 Banking File Export**:
+     Bank transmission files conform strictly to RFC 4180 CSV specifications with a 7-column layout (Line Seq, Beneficiary Name, Account Number, IFSC, Banker's rounded Amount, Transaction Reference, Narration) and a whole-batch SHA-256 checksum for banking portal validation.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/disbursement/FormDLedgerService.test.ts` & `tests/unit/disbursement/BankBatchFileGenerator.test.ts`)
+- **Code & Catalog Evidence**:
+  - Service: `src/modules/disbursement/services/FormDLedgerService.ts`
+  - Generator: `src/modules/disbursement/services/BankBatchFileGenerator.ts`
+  - Use Cases: `src/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase.ts`, `SettleDisbursementBatchUseCase.ts`
+  - Database Table: `disbursement.form_d_ledger` (`form_d_ledger_idempotency_key_key`)
+- **Enforcement Layer**: PostgreSQL Schema Unique Constraints + Cryptographic SHA-256 Hasher + SettleDisbursementBatchUseCase Atomic Transaction
+- **Last Verified**: 2026-10-27

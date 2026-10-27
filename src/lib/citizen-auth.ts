@@ -220,15 +220,20 @@ export async function bindCitizenAccount(opts: {
     const h = await headers()
     const consentText = opts.consentText || 'I confirm that the provided name, PAN, DOB and mobile details are accurate and belong to me as per official records.'
 
-    await db.$executeRawUnsafe(
-      `INSERT INTO citizen.consent (id, citizen_id, purpose, consent_text, ip_address, user_agent, granted_at)
-       VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, now())`,
-      account.id,
-      'KYC_AND_CLAIM_SUBMISSION',
-      consentText,
-      ipAddress ?? null,
-      h.get('user-agent') ?? null
-    ).catch(() => {})
+    // Record DPDP Act citizen consent using Prisma client
+    try {
+      await db.consent.create({
+        data: {
+          citizen_id: account.id,
+          purpose: 'KYC_AND_CLAIM_SUBMISSION',
+          consent_text: consentText,
+          ip_address: ipAddress ?? undefined,
+          user_agent: h.get('user-agent') ?? undefined,
+        },
+      })
+    } catch (e) {
+      // Log error if needed, but continue silently as before
+    }
 
     await Audit.logCustomAction({
       activity: 'Citizen KYC binding & Consent (PAN + verified mobile)',

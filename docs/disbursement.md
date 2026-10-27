@@ -14,23 +14,88 @@ Finance officers assemble **ONE payment order per person** (PAN-keyed for citize
 
 ## 2. Core Principles & Business Invariants
 
-### 2.1 The Per-Payee Convergence Guard
-Each payment order is evaluated **independently**:
-- A land-only payee is **never blocked** by an unrelated family's R&R dispute.
-- The guard (`disbursement.check_convergence(order_id)`) checks only the lines belonging to the specific order:
-  - **Land Lines**: M4 payroll in `AwardPublished` status, 21-day public window cleared, and M5 possession proven (`SIGNED_LOCKED`) strictly on the specific schedules in `order_line.plots` (Finding B.1 per-payee schedule-ID isolation via `@>`).
-  - **Direct Purchase (Mode 6)**: For Direct Purchase proposals (`acq_mode_id = 6`), verifies `deed_reg_no IS NOT NULL` on `acq_proposal` instead of requiring physical possession pre-payment.
-  - **R&R Lines**: M7 R&R payroll in `RnRAwardApproved` status and PAF census `LOCKED`.
-  - **Disputed Lines**: Disputed claims are **transformed** into tribunal deposits, not blocked.
-  - **Fail-Closed Fallbacks (Finding B.2)**: If any upstream table or query is unavailable, the guard returns `FALSE` with explicit failure codes (`PAYROLL_UNAVAILABLE`, `POSSESSION_UNAVAILABLE`, `RNR_PAYROLL_UNAVAILABLE`).
+### 2.1 Statutory 4-Way Convergence Gate (`ConvergenceGate.ts` & `ConvergenceService.ts`)
+Disbursement and payment batch allocation are strictly protected by the **Statutory 4-Way Convergence Join** (Contract C8, BR-4, BR-5). Public compensation funds cannot be disbursed until all four independent statutory acquisition tracks converge:
 
-> **M39 & M44 Fixes**: The convergence guard is source-module-aware, enforces fail-closed safety, verifies per-payee plot schedule isolation via `@>`, and supports Mode 6 deed verification.
+$$\text{Convergence} \iff \text{AwardPublished} \land \text{PaymentEligible} \land (\text{Possession TAKEN} \lor \text{Mode 6 DP Bypass}) \land \text{PAF Census LOCKED}$$
 
-### 2.2 Form-D Permanent Immutable Ledger
-- **Append-Only by DB Design**: `REVOKE UPDATE, DELETE` on `disbursement.form_d_ledger` — enforced at the PostgreSQL grant level, not application code. Corrections require append-only reversal entries with negative amounts and `REV:` idempotency keys.
-- **Double-Pay Backstop**: `UNIQUE(idempotency_key)` makes duplicate payment for the same payroll line impossible at the PostgreSQL level.
-- **SHA-256 Hash Chain**: Every row computes a cryptographic hash of its contents concatenated with the previous row's hash. Tampering with any historical entry invalidates the entire subsequent chain.
-- **Per-Proposal Scoping (M40)**: The hash chain is scoped per-proposal. Entries from different proposals maintain independent chains, preventing cross-proposal chain links under concurrent inserts.
+The four statutory pillars enforced by `ConvergenceGate` and `ConvergenceService` (`src/modules/disbursement/services/`):
+1. **Pillar 1 — Published Award (M4 Land Compensation)**:
+   - `payroll.compensation_payroll.state = 'AwardPublished'` (or `status = 'AWARD_GENERATED'`).
+   - Verifies that the compensation batch has received definitive CMD sanction and that the statutory 21-day public notice window has elapsed.
+2. **Pillar 2 — Payment-Eligible Claim (M3 Claims & Title Scrutiny)**:
+   - `claims.form_i_claim.claim_state = 'PaymentEligible'`.
+   - Confirms that title scrutiny, khatian ownership shares, and identity verification (PAN verification) have been fully vetted by Revenue Authority and Legal Cell.
+   - For disputed claims, claims are transformed into `TribunalDeposited` (Pillar 2 holds for court deposit).
+3. **Pillar 3 — Possession Taken or Direct Purchase Bypass (M5 Possession)**:
+   - **CBA Act 1957 (Mode 1) & RFCTLARR 2013 (Mode 2)**: Physical possession must be proven on the specific plot schedules (`poss_status = 'TAKEN'` or `'SIGNED_LOCKED'` with Form-IV joint sign-off). Schedules are checked via per-payee array containment (`@>`).
+   - **Direct Purchase (Mode 6 Bypass)**: For Direct Purchase proposals (`acq_mode_id = 6` or `is_direct_purchase = true`), physical possession prior to payment is statutorily bypassed per BR-4. The execution and registration of the consensual private sale deed (`deed_reg_no IS NOT NULL` on `acq_proposal`) legally authorizes consideration payout.
+4. **Pillar 4 — PAF Census Locked (M6 PAF Census)**:
+   - `paf.paf_family.census_state = 'LOCKED'`.
+   - Verifies that the displaced family census survey is administratively locked, identity is verified (`pan_verified = true`), and no unresolved flagged assets remain.
+
+**Diagnostics & Fail-Closed Gate**:
+- `ConvergenceGate.evaluate(candidate)` evaluates the candidate item and returns a `ConvergenceDiagnosis` detailing `is_converged: boolean` and enumeration of `missing_pillars`:
+  - `AWARD_NOT_PUBLISHED`
+  - `CLAIM_NOT_PAYMENT_ELIGIBLE`
+  - `POSSESSION_NOT_TAKEN`
+  - `CENSUS_NOT_LOCKED`
+- `ConvergenceGate.assertConverged(candidate, lineOrClaimId)` throws a `ConvergenceError` fail-closed if any pillar is missing, preventing unconverged lines from being attached to disbursement orders or payment batches.
+
+### 2.2 Form-D Permanent Append-Only Ledger (`FormDLedgerService.ts`)
+The Form-D Ledger is the statutory, permanent, immutable financial register mandated by statutory land acquisition rules for coal mining operations:
+- **Append-Only Immutability by Database Design**:
+  - `REVOKE UPDATE, DELETE ON disbursement.form_d_ledger` — enforced at the PostgreSQL database permission grant level, not merely in application logic.
+  - Amendments or adjustments require append-only reversal entries with negative values and `REV:` prefixed idempotency keys.
+- **Cryptographic SHA-256 Idempotency Key ($C9$)**:
+  - Every financial transaction MUST compute an authoritative cryptographic SHA-256 idempotency key:
+    $$\text{IdempotencyKey} = \text{SHA-256}(\text{batchId} : \text{lineId} : \text{claimId} : \text{amount.toFixed(2)} : \text{ifsc})$$
+  - The database enforces `CONSTRAINT form_d_ledger_idempotency_key_key UNIQUE (idempotency_key)`.
+  - Duplicate payment requests or accidental retries return the existing transaction record idempotently (`already_existed = true`), rendering double payments arithmetically and structurally impossible.
+- **Per-Proposal Scoped Hash Chain**:
+  - Every ledger row computes a cryptographic SHA-256 `row_hash` over its payload concatenated with the `previous_hash` of the preceding transaction within the same proposal:
+    $$\text{row\_hash} = \text{SHA-256}(\text{previous\_hash} \,\|\, \text{payload})$$
+  - Scoping the hash chain per-proposal isolates concurrency and prevents cross-proposal race conditions during high-volume concurrent colliery disbursements.
+  - The integrity verification endpoint (`GET /api/ledger/verify?proposal_id=...`) walks the proposal chain and flags any broken or tampered ledger entries.
+
+### 2.3 Disbursement Batch Lifecycle & RTGS Bank Transmission
+Disbursement batches follow a strict 3-stage lifecycle:
+$$\text{DRAFT} \longrightarrow \text{RELEASED} \longrightarrow \text{SETTLED}$$
+
+1. **DRAFT Stage**:
+   - Payment orders and lines are assembled and vetted against the 4-way convergence gate.
+   - Finance Manager approval transitions the order to `FINANCE_APPROVED`.
+2. **RELEASED Stage (`POST /api/disbursement/batches/[id]/release`)**:
+   - Executed via `ReleaseDisbursementBatchUseCase`. Requires permission `disbursement.release`.
+   - Atomically records transactions in `disbursement.form_d_ledger` in `RELEASED` status under cryptographic idempotency keys.
+   - Generates the RFC 4180 bank transmission file and computes the authoritative `batch_hash`.
+   - Transitions batch status to `RELEASED`.
+3. **SETTLED Stage (`POST /api/disbursement/batches/[id]/settle`)**:
+   - Executed via `SettleDisbursementBatchUseCase`. Requires permission `disbursement.settle`.
+   - Captures official bank RTGS/NEFT UTR confirmation references (batch-level or line-level).
+   - Transitions Form-D ledger records to `SETTLED` status with `rtgs_utr_reference`.
+   - Transitions the batch to `SETTLED` (`rtgs_status = 'SETTLED'`).
+   - Automatically promotes all linked `claims.form_i_claim` to **`Paid`** status in the same database transaction.
+   - Publishes `DISBURSEMENT_SETTLED` on `EventBus`.
+
+### 2.4 RFC 4180 Bank Transmission File Generation (`BankBatchFileGenerator.ts`)
+The `BankBatchFileGenerator` compiles released payment lines into standard banking transmission files conforming to RTGS / NEFT / PFMS specifications and RFC 4180 CSV compliance:
+- **Statutory 7-Column Layout**:
+  1. `Line Seq`: 1-based sequential line number.
+  2. `Beneficiary Name`: Landowner or institutional payee legal name.
+  3. `Account Number`: Plaintext bank account number (decrypted server-side via `DisbursementSecurityService` AES-256-GCM).
+  4. `IFSC Code`: Normalized 11-character alphanumeric IFSC.
+  5. `Amount`: Banker's rounded to 2 decimal places (`roundToBankers(amount, 2)`).
+  6. `Transaction Reference`: Unique transaction reference (`TXN-<batchId>-<lineSeq>`).
+  7. `Narration`: Statutory audit narration (e.g., `CMP/AWD/<OrderNo>`).
+- **Cryptographic Batch Checksum (`batch_hash`)**:
+  - The generator computes a whole-file SHA-256 cryptographic checksum across the entire CSV transmission stream.
+  - The bank transmission officer validates this checksum against the colliery bank portal upload to ensure zero byte-level corruption or man-in-the-middle manipulation.
+
+### 2.5 Claim Settlement & Promotion to `Paid`
+When a disbursement batch is settled (`settleDisbursementBatchUseCase`):
+- All linked Form-I claims (`claims.form_i_claim`) referencing settled payroll lines are atomically updated to `claim_state = 'Paid'`.
+- The transition from `PaymentEligible` to `Paid` seals the claim lifecycle, releases the claim from active tracking queues, and logs audit events linking the payment voucher, UTR reference, and payee PAN hash.
 
 ### 2.3 The XOR Burn (Finding E.1 & E.2 Statutory Rights Protection)
 - When a landowner accepts monetary compensation in lieu of employment (Form-I Field 15), the system invokes `disbursement.exhaust_for_monetary()`.

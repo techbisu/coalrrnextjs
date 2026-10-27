@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-30)
+## Ratified Architectural Decisions (DEC-1 through DEC-34)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -680,6 +680,101 @@
   - Foreign key referential integrity is restored without orphan leakage.
   - Active proposals are in an unambiguous, editable `Drafting` state ready for normal operational progression.
   - UI displays and legal dossier exports reflect authentic statutory justifications and project budgets.
+
+---
+
+### DEC-31 (ADR DEC-11 Ratification): 16-Digit CSPRNG Verhoeff PAF ID Structure (4 Area, 11 Random, 1 Checksum Digit, String Representation)
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Superseding interim hex format and legacy slash format; ratified in `src/domain/value-objects/PafId.ts`, `src/lib/utils/verhoeff.ts`, and `src/shared/schemas/paf-code.schema.ts`; BR-36)
+- **Context**:
+  Project Affected Family (PAF) identification historically suffered from format fragmentation: legacy slash formats (`PAF/<PROJ_CD>/<SEQ>`) created sequence table lock contention and required fragile `decodeURIComponent` workarounds in Next.js dynamic routing paths (`[...pafId]`). An interim 16-hex format (`XXXX-AAAA-XXXX-XXXX`) lacked check-digit error detection and failed to align with standard Indian civil registry conventions (Aadhaar / PAN formats).
+- **Decision**:
+  1. **Canonical `4-11-1` 16-Digit Numeric Structure**:
+     Every PAF ID across the platform consists of exactly 16 decimal digits:
+     - **Digits 1–4**: `area_cd`, zero-padded 4-digit ECL Area Code (e.g. `'4101'`).
+     - **Digits 5–15**: 11 CSPRNG decimal digits generated via `crypto.randomInt(0, 10)` ($10^{11}$ entropy space per area).
+     - **Digit 16**: Verhoeff check digit computed over digits 1–15 using Dihedral group $D_5$ permutations, detecting 100% of single-digit substitutions and adjacent transpositions.
+  2. **Single Stored Form (SSoT)**:
+     Stored strictly as a pure 16-character numeric string (`'4101847293051647'`) in `paf.paf_family.paf_id`, API parameters, query strings, and QR codes.
+  3. **Render-Only Aadhaar Spacing**:
+     Display grouping `'4101 8472 9305 1647'` (4-4-4-4 spacing) is produced exclusively by presentation layer `PafCardFormatter.formatDisplay()`. Hyphens or spaces are never written to database tables.
+  4. **Strict String-Type Invariant**:
+     `paf_id` must remain typed strictly as `string`. Casting to JavaScript `number` via `Number()` or `parseInt()` is forbidden due to IEEE-754 53-bit integer overflow ($10^{16} > 2^{53} - 1$).
+  5. **Atomic Retry Allocation**:
+     `PrismaPafFamilyRepository.allocatePafId()` validates non-existence, and `create()` implements atomic 3-attempt retry on PK collisions.
+- **Consequences**:
+  - Eliminates URL decoding bugs and allows clean Next.js App Router folders (`[pafId]`).
+  - Guarantees zero ID collisions across colliery areas with instantaneous client and server check-digit validation.
+
+---
+
+### DEC-32 (ADR DEC-12 Ratification): Form-XXII Award Document Generation & Templating via DocxGeneratorEngine
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/lib/engines/docx/generator.ts`, `src/modules/document-engine/application/resolvers/FormXXIIResolver.ts`, and `src/application/use-cases/payrolls/PublishAwardUseCase.ts`)
+- **Context**:
+  Form-XXII represents the official statutory land acquisition award determination document under the Coal Bearing Areas (Acquisition and Development) Act 1957 and RFCTLARR Act 2013. Producing legally enforceable, court-admissible award documents requires dynamic document generation with precise table formatting, multi-party signature blocks, and exact valuation breakdowns.
+- **Decision**:
+  1. **Template-Driven Generation via `DocxGeneratorEngine`**:
+     All Form-XXII documents are generated from `src/lib/engines/docx/templates/Form-XXII-Template.docx` using `DocxGeneratorEngine` (`src/lib/engines/docx/generator.ts`) backed by `docxtemplater` and `pizzip`.
+  2. **Domain Data Resolution (`FormXXIIResolver`)**:
+     Data projection is encapsulated in `FormXXIIResolver`, integrating:
+     - Project ceilings from `master.project` (tenancy, govt, forest areas, financial budgets, sanctioned employment).
+     - Proposal plot schedules from `acquisition.plot_schedule` (mouza, khatian, plot numbers, land classification).
+     - Claimant share schedules and verified ownership proportions from `claims.share_register`.
+     - Statutory compensation breakdowns: base land value, structural/timber/crop valuations from EDX valuation certificates, solatium (30% CBA / 100% RFCTLARR), and 12% p.a. escalation.
+  3. **Permanent Award Sequence Naming (`AWD/<PROJ>/<YYYY>/<SEQ:5>`)**:
+     Permanent award numbers are allocated atomically via stored procedure `payroll.allocate_award_no(p_project_id)` from sequence table `payroll.award_sequence`. The 5-digit zero-padded sequence and 4-digit calendar year eliminate multi-year ambiguity.
+  4. **CMD Sanction Execution Gate**:
+     Permanent award allocation and document generation are gated strictly on `CmdSanction` state in `PublishAwardUseCase`. Intermediate drafts cannot mint award numbers or publish statutory Form-XXII notices.
+- **Consequences**:
+  - Consistent, tamper-evident DOCX/PDF award documentation generated on demand.
+  - Zero divergence between database financial totals and generated legal document schedules.
+
+---
+
+### DEC-33 (ADR DEC-13 Ratification): Statutory 4-Way Convergence Verification Join before Batch Allocation
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/ConvergenceGate.ts`, `ConvergenceService.ts`, and `PrismaConvergenceRepository.ts`; Contract C8, BR-4, BR-5)
+- **Context**:
+  Premature disbursement of public funds before legal title, physical possession, and census locks are achieved creates catastrophic statutory liability, risk of unlawful mining, and financial loss. Conversely, blocking an entire colliery payroll because an unrelated family has an R&R dispute stalls coal production.
+- **Decision**:
+  1. **Statutory 4-Way Convergence Invariant**:
+     No compensation payment line or disbursement batch may be created, released, or paid unless all 4 statutory pillars are verified:
+     $$\text{Convergence} \iff \text{AwardPublished} \land \text{PaymentEligible} \land (\text{Possession TAKEN} \lor \text{Mode 6 DP Bypass}) \land \text{PAF Census LOCKED}$$
+  2. **Pillar Definitions**:
+     - *Pillar 1 (Award)*: `payroll.compensation_payroll.state = 'AwardPublished'` (or `AWARD_GENERATED`).
+     - *Pillar 2 (Claim)*: `claims.form_i_claim.claim_state = 'PaymentEligible'` (or `TribunalDeposited` for court escrow).
+     - *Pillar 3 (Possession)*: `possession_status = 'TAKEN'` or `'SIGNED_LOCKED'` for CBA (Mode 1) and RFCTLARR (Mode 2) via per-payee schedule containment (`@>`). For Direct Purchase (Mode 6), physical possession is statutorily bypassed per BR-4 upon verified deed registration (`deed_reg_no IS NOT NULL`).
+     - *Pillar 4 (PAF Census)*: `paf.paf_family.census_state = 'LOCKED'`.
+  3. **Fail-Closed Diagnostics (`ConvergenceGate`)**:
+     `ConvergenceGate.assertConverged()` validates candidate items and throws `ConvergenceError` fail-closed with detailed `missing_pillars` enumeration (`AWARD_NOT_PUBLISHED`, `CLAIM_NOT_PAYMENT_ELIGIBLE`, `POSSESSION_NOT_TAKEN`, `CENSUS_NOT_LOCKED`).
+- **Consequences**:
+  - Guarantees 100% legal compliance before public funds leave CIL/ECL accounts.
+  - Per-payee isolation ensures undisputed landowners receive prompt compensation without being blocked by unrelated disputes.
+
+---
+
+### DEC-34 (ADR DEC-14 Ratification): Form-D Append-Only Ledger & Cryptographic Idempotency Key ($C9$)
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/FormDLedgerService.ts`, `BankBatchFileGenerator.ts`, and `SettleDisbursementBatchUseCase.ts`; Contract C9, BR-3, BR-6)
+- **Context**:
+  Financial transactions in statutory land acquisition require strict double-pay prevention, immutable auditability, and tamper-evident bank transmission records. Retrying network requests, accidental double-clicks, or parallel batch releases must never result in duplicate financial debits.
+- **Decision**:
+  1. **Database-Level Immutability**:
+     `REVOKE UPDATE, DELETE ON disbursement.form_d_ledger` enforced at the PostgreSQL database grant level. Financial records are permanent and append-only. Adjustments require negative-value reversal entries with `REV:` prefixed keys.
+  2. **Authoritative SHA-256 Idempotency Key**:
+     Every ledger transaction computes a cryptographic idempotency key:
+     $$\text{IdempotencyKey} = \text{SHA-256}(\text{batchId} : \text{lineId} : \text{claimId} : \text{amount.toFixed(2)} : \text{ifsc})$$
+     Backed by database constraint `CONSTRAINT form_d_ledger_idempotency_key_key UNIQUE (idempotency_key)`. Duplicate release requests return the existing ledger entry idempotently (`already_existed = true`).
+  3. **3-Stage Batch Lifecycle**:
+     `DRAFT` $\to$ `RELEASED` $\to$ `SETTLED`.
+     - *Release* (`releaseDisbursementBatchUseCase`): Authorizes release, generates Form-D ledger records in `RELEASED` status, and compiles bank transmission file.
+     - *Settle* (`settleDisbursementBatchUseCase`): Captures bank UTR references, updates ledger and batch states to `SETTLED`, and automatically promotes linked `claims.form_i_claim` to `Paid` status in the same database transaction.
+  4. **RFC 4180 Bank Batch Transmission & Whole-Batch Hash**:
+     `BankBatchFileGenerator` compiles released payment lines into standard RFC 4180 CSV format (7-column layout: Line Seq, Beneficiary Name, Account Number, IFSC, Banker's rounded Amount, Transaction Reference, Narration) and computes a whole-batch SHA-256 `batch_hash` for banking portal validation.
+- **Consequences**:
+  - Mathematical impossibility of duplicate disbursements across all colliery projects.
+  - End-to-end cryptographic traceability from award publication to bank settlement.
 
 
 
