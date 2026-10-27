@@ -34,6 +34,8 @@ export const CompensationPayrollStateEnum = z.enum([
   'DirectorConsent',
   'CmdSanction',
   'AwardPublished',
+  'AWARD_GENERATED',
+  'PUBLISHED',
   'Rejected',
 ]);
 
@@ -138,6 +140,27 @@ export const PublishAwardSchema = z.object({
 });
 
 export type PublishAwardInput = z.infer<typeof PublishAwardSchema>;
+
+export const CalculateProposalCompensationSchema = z.object({
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  multiplication_factor: z.union([z.number(), z.string()]).optional(),
+  is_s14_agreed: z.boolean().default(false),
+  created_by: z.string().optional(),
+});
+
+export type CalculateProposalCompensationInput = z.input<typeof CalculateProposalCompensationSchema>;
+
+export const GenerateFormXXIIAwardSchema = z.object({
+  proposal_id: z.string().uuid('validation.invalid_uuid').optional(),
+  payroll_id: z.string().optional(),
+  published_by: z.string().optional(),
+  comments: z.string().optional(),
+  website_url: z.string().url('validation.invalid_url').optional().nullable(),
+  newspaper_references: z.array(z.string()).default([]),
+  village_pasting_confirmed: z.boolean().default(false),
+});
+
+export type GenerateFormXXIIAwardInput = z.input<typeof GenerateFormXXIIAwardSchema>;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

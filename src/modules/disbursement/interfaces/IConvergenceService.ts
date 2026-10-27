@@ -1,0 +1,54 @@
+/**
+ * 4-Way Convergence Service Interface (Module 8 / C8 / BR-4 / BR-5).
+ *
+ * Statutory 4-Way Convergence Formula (C8):
+ * Convergence <=> AwardPublished /\ PaymentEligible /\ Possession TAKEN (or DP bypass) /\ Census LOCKED
+ */
+
+export interface ConvergenceDetails {
+  award_published: boolean
+  payment_eligible: boolean
+  possession_taken: boolean
+  census_locked: boolean
+  is_direct_purchase_bypass: boolean
+}
+
+export interface ConvergenceDiagnosis {
+  is_converged: boolean
+  missing_pillars: string[]
+  details: ConvergenceDetails
+}
+
+export interface ConvergenceCandidateInput {
+  claim_id?: string | null
+  payroll_line_id?: string | null
+  payroll_id?: string | null
+  proposal_id?: string | null
+  paf_id?: string | null
+  acq_mode_id?: number | bigint | null
+  // Pre-resolved pillar states for testing or candidate evaluation
+  award_state?: string | null
+  claim_state?: string | null
+  possession_status?: string | null
+  census_state?: string | null
+  is_direct_purchase?: boolean | null
+}
+
+export interface ConvergenceBatchResult {
+  all_converged: boolean
+  total_lines: number
+  converged_count: number
+  unconverged_count: number
+  results: Record<string, ConvergenceDiagnosis>
+}
+
+export interface IConvergenceService {
+  evaluateCandidate(candidate: ConvergenceCandidateInput): ConvergenceDiagnosis
+  checkClaim(claimId: string): Promise<ConvergenceDiagnosis>
+  checkLine(payrollLineId: string): Promise<ConvergenceDiagnosis>
+  validateBatch(input: {
+    proposal_id?: string
+    lines?: ConvergenceCandidateInput[]
+    claim_ids?: string[]
+  }): Promise<ConvergenceBatchResult>
+}

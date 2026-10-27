@@ -26,6 +26,9 @@ import { DeletePayrollLineUseCase } from '@/application/use-cases/payrolls/Delet
 import { SignAntiDuplicationCertUseCase } from '@/application/use-cases/payrolls/SignAntiDuplicationCertUseCase'
 import { PublishAwardUseCase } from '@/application/use-cases/payrolls/PublishAwardUseCase'
 import { GetEligibleSharesUseCase } from '@/application/use-cases/payrolls/GetEligibleSharesUseCase'
+import { CalculateProposalCompensationUseCase } from '@/application/use-cases/payrolls/CalculateProposalCompensationUseCase'
+import { GenerateFormXXIIAwardUseCase } from '@/application/use-cases/payrolls/GenerateFormXXIIAwardUseCase'
+import { uploadFileUseCase } from './file.di'
 
 const globalForFinanceDI = globalThis as unknown as {
   ledgerEntryRepository: PrismaLedgerEntryRepository | undefined
@@ -53,6 +56,8 @@ const globalForFinanceDI = globalThis as unknown as {
   signAntiDuplicationCertUseCase: SignAntiDuplicationCertUseCase | undefined
   publishAwardUseCase: PublishAwardUseCase | undefined
   getEligibleSharesUseCase: GetEligibleSharesUseCase | undefined
+  calculateProposalCompensationUseCase: CalculateProposalCompensationUseCase | undefined
+  generateFormXXIIAwardUseCase: GenerateFormXXIIAwardUseCase | undefined
 }
 
 export const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
@@ -83,6 +88,8 @@ export const deletePayrollLineUseCase = globalForFinanceDI.deletePayrollLineUseC
 export const signAntiDuplicationCertUseCase = globalForFinanceDI.signAntiDuplicationCertUseCase ?? new SignAntiDuplicationCertUseCase(payrollsRepository)
 export const publishAwardUseCase = globalForFinanceDI.publishAwardUseCase ?? new PublishAwardUseCase(payrollsRepository)
 export const getEligibleSharesUseCase = globalForFinanceDI.getEligibleSharesUseCase ?? new GetEligibleSharesUseCase(payrollsRepository)
+export const calculateProposalCompensationUseCase = globalForFinanceDI.calculateProposalCompensationUseCase ?? new CalculateProposalCompensationUseCase(payrollsRepository)
+export const generateFormXXIIAwardUseCase = globalForFinanceDI.generateFormXXIIAwardUseCase ?? new GenerateFormXXIIAwardUseCase(payrollsRepository, uploadFileUseCase, calculateProposalCompensationUseCase)
 
 if (process.env.NODE_ENV !== 'production') {
   globalForFinanceDI.ledgerEntryRepository = ledgerEntryRepository
@@ -110,4 +117,6 @@ if (process.env.NODE_ENV !== 'production') {
   globalForFinanceDI.signAntiDuplicationCertUseCase = signAntiDuplicationCertUseCase
   globalForFinanceDI.publishAwardUseCase = publishAwardUseCase
   globalForFinanceDI.getEligibleSharesUseCase = getEligibleSharesUseCase
+  globalForFinanceDI.calculateProposalCompensationUseCase = calculateProposalCompensationUseCase
+  globalForFinanceDI.generateFormXXIIAwardUseCase = generateFormXXIIAwardUseCase
 }

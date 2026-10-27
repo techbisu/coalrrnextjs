@@ -108,3 +108,34 @@ export function maskPan(panLast4?: string | null, fullPan?: string | null): stri
   }
   return '***-****-****'
 }
+
+
+/**
+ * Banker's rounding (Round Half to Even) to specified decimal places.
+ * Complies with IEEE 754 financial precision and statutory compensation calculations.
+ */
+export function roundToBankers(value: string | number | { toString(): string } | null | undefined, decimals = 2): string {
+  if (value == null) return Number(0).toFixed(decimals)
+  try {
+    const str = typeof value === 'object' && 'toString' in value ? value.toString() : String(value)
+    const n = parseFloat(str)
+    if (isNaN(n)) return Number(0).toFixed(decimals)
+    
+    const factor = Math.pow(10, decimals)
+    const shifted = n * factor
+    const integerPart = Math.floor(shifted)
+    const fractionalPart = shifted - integerPart
+    
+    const epsilon = 1e-9
+    let roundedInteger: number
+    if (Math.abs(fractionalPart - 0.5) < epsilon) {
+      roundedInteger = integerPart % 2 === 0 ? integerPart : integerPart + 1
+    } else {
+      roundedInteger = Math.round(shifted)
+    }
+    
+    return (roundedInteger / factor).toFixed(decimals)
+  } catch {
+    return Number(0).toFixed(decimals)
+  }
+}

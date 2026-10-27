@@ -5,7 +5,7 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-26T14:17:54.291Z`
+- **Snapshot Timestamp**: `2026-10-27T05:01:03.098Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `57`
@@ -48,7 +48,7 @@
 
 ### Schema: `audit` (3 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14730) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14735) | -
 - `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (4794) | -
 - `audit.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 
@@ -374,4 +374,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: c0dfb16133c2039989c0c8bc18ead6c8e2f4b9babe2e9cc5b3e6c78522d597e9 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: fe494ed7e5d6b26b087ac1c69462e8797a1470149ecd74130ffa2b23253759d0 -->

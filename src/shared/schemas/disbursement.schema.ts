@@ -33,6 +33,8 @@ export const DisbursementOrderStatusEnum = z.enum([
   disbursementConfig.orderStatuses.DRAFT,
   disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED,
   disbursementConfig.orderStatuses.FINANCE_APPROVED,
+  disbursementConfig.orderStatuses.RELEASED,
+  disbursementConfig.orderStatuses.SETTLED,
   disbursementConfig.orderStatuses.EXECUTED,
   disbursementConfig.orderStatuses.RECONCILED,
   disbursementConfig.orderStatuses.FAILED_EXECUTION,
@@ -185,3 +187,89 @@ export const ReverseLedgerEntrySchema = z.object({
 }).strict()
 
 export type ReverseLedgerEntryInput = z.infer<typeof ReverseLedgerEntrySchema>
+
+// ─── 4-Way Convergence & Batch Creation Schemas ──────────────────────────────
+
+export const ConvergenceCandidateSchema = z.object({
+  claim_id: z.string().optional().nullable(),
+  payroll_line_id: z.string().optional().nullable(),
+  payroll_id: z.string().optional().nullable(),
+  proposal_id: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
+  paf_id: z.string().optional().nullable(),
+  acq_mode_id: z.number().optional().nullable(),
+  award_state: z.string().optional().nullable(),
+  claim_state: z.string().optional().nullable(),
+  possession_status: z.string().optional().nullable(),
+  census_state: z.string().optional().nullable(),
+  is_direct_purchase: z.boolean().optional().nullable(),
+}).strict()
+
+export type ConvergenceCandidateInputSchema = z.infer<typeof ConvergenceCandidateSchema>
+
+export const ValidateConvergenceBatchSchema = z.object({
+  proposal_id: z.string().uuid('validation.disbursement.invalid_uuid').optional(),
+  lines: z.array(ConvergenceCandidateSchema).optional(),
+  claim_ids: z.array(z.string().min(1, 'validation.required')).optional(),
+}).strict()
+
+export type ValidateConvergenceBatchInput = z.infer<typeof ValidateConvergenceBatchSchema>
+
+export const CreateDisbursementBatchLineSchema = AddOrderLineSchema.extend({
+  award_state: z.string().optional().nullable(),
+  claim_state: z.string().optional().nullable(),
+  possession_status: z.string().optional().nullable(),
+  census_state: z.string().optional().nullable(),
+  is_direct_purchase: z.boolean().optional().nullable(),
+  acq_mode_id: z.number().optional().nullable(),
+})
+
+export type CreateDisbursementBatchLineInput = z.infer<typeof CreateDisbursementBatchLineSchema>
+
+export const CreateDisbursementBatchSchema = z.object({
+  proposal_id: z.string().uuid('validation.disbursement.invalid_uuid'),
+  order_type: DisbursementOrderTypeEnum,
+  payee_type: DisbursementPayeeTypeEnum,
+  payee_citizen: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
+  owner_id: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
+  payee_pan_hash: z.string().length(64, 'validation.disbursement.invalid_pan_hash').optional().nullable(),
+  payee_pan_last4: z.string().length(4, 'validation.disbursement.invalid_pan_last4').optional().nullable(),
+  court_id: z.string().uuid('validation.disbursement.invalid_uuid').optional().nullable(),
+  total_amount: z.union([z.number(), z.string()]).refine((v) => {
+    const n = Number(v)
+    return !isNaN(n) && n >= disbursementConfig.limits.minAmount
+  }, 'validation.disbursement.min_amount'),
+  amount_land: z.union([z.number(), z.string()]).optional().nullable(),
+  amount_rnr: z.union([z.number(), z.string()]).optional().nullable(),
+  lines: z.array(CreateDisbursementBatchLineSchema).min(1, 'validation.disbursement.batch_empty').max(
+    disbursementConfig.limits.maxOrderLinesPerOrder,
+    'validation.disbursement.max_order_lines_exceeded'
+  ),
+}).strict()
+
+export type CreateDisbursementBatchInput = z.infer<typeof CreateDisbursementBatchSchema>
+
+// ─── Wave 3: Form-D Release & Settlement Schemas ─────────────────────────────
+
+export const ReleaseDisbursementBatchSchema = z.object({
+  batch_id: z.string().uuid('validation.disbursement.invalid_uuid'),
+  remarks: z.string().max(500, 'validation.disbursement.remarks_too_long').optional(),
+}).strict()
+
+export type ReleaseDisbursementBatchInput = z.infer<typeof ReleaseDisbursementBatchSchema>
+
+export const SettleLineRecordSchema = z.object({
+  line_id: z.string().min(1, 'validation.required'),
+  utr_reference: z.string().min(3, 'validation.disbursement.invalid_rtgs_urn'),
+  claim_id: z.string().optional().nullable(),
+}).strict()
+
+export type SettleLineRecordInput = z.infer<typeof SettleLineRecordSchema>
+
+export const SettleDisbursementBatchSchema = z.object({
+  batch_id: z.string().uuid('validation.disbursement.invalid_uuid'),
+  batch_utr: z.string().optional().nullable(),
+  utr_records: z.array(SettleLineRecordSchema).optional().nullable(),
+  remarks: z.string().max(500, 'validation.disbursement.remarks_too_long').optional(),
+}).strict()
+
+export type SettleDisbursementBatchInput = z.infer<typeof SettleDisbursementBatchSchema>
