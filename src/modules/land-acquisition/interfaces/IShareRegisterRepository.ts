@@ -8,6 +8,7 @@ export interface ShareRegisterEntryDTO {
   plot_id: bigint
   khatian_id?: string | null
   khatian_share_id?: string | null
+  share_id?: string | null
   owner_id?: string | null
   owner_type?: string
   dept_code?: string | null
@@ -36,6 +37,7 @@ export interface IShareRegisterRepository {
     plotId: bigint
     khatianId?: string | null
     khatianShareId?: string | null
+    shareId?: string | null
     ownerId?: string | null
     ownerType?: string
     deptCode?: string | null
@@ -54,6 +56,7 @@ export interface IShareRegisterRepository {
     plot_id: bigint
     khatian_id?: string | null
     khatian_share_id?: string | null
+  share_id?: string | null
     owner_id?: string | null
     owner_type?: string
     share_status?: string

@@ -223,8 +223,8 @@ export class EmploymentLedgerTemporalService {
 
     if (!app) return null
 
-    const formIX = await this.getFormIXStatus(app.project_id)
-    const formX = await this.getFormXStatus(app.project_id)
+    const formIX = await this.getFormIXStatus(app.proj_cd)
+    const formX = await this.getFormXStatus(app.proj_cd)
 
     const isAppointed = app.state === 'APPOINTED'
     let quotaPosition: string | null = null
@@ -238,7 +238,7 @@ export class EmploymentLedgerTemporalService {
     return {
       application_id: app.application_id,
       application_code: app.application_code,
-      proj_cd: app.project_id,
+      proj_cd: app.proj_cd,
       form_ix: formIX,
       form_x: formX,
       is_appointed: isAppointed,

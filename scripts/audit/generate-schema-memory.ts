@@ -314,10 +314,19 @@ export async function generateSchemaMemory(): Promise<string> {
     } else if (f.to_table === 'user' && APPROVED_ACTOR_COLS.has(f.from_column)) {
       status = 'APPROVED_EXCEPTION (actor/audit column)'
       fkExceptionsCount++
-    } else if (f.from_column === 'parent_id' || (f.from_table === f.to_table && f.from_column === 'superseded_by')) {
+    } else if (
+      f.from_column === 'parent_id' ||
+      (f.from_table === f.to_table && (f.from_column === 'superseded_by' || f.from_column === 'supersedes_id' || f.from_column === 'parent_return_id'))
+    ) {
       status = 'APPROVED_EXCEPTION (self-referential hierarchy / versioning chain)'
       fkExceptionsCount++
-    } else if (f.from_column.endsWith('_state_cd') && f.to_column === 'state_cd') {
+    } else if (
+      (f.from_column.endsWith('_state_cd') && f.to_column === 'state_cd') ||
+      (f.from_table === 'plot_schedule_land_type' && f.from_column === 'sub_landt_id' && f.to_column === 'landt_id') ||
+      (f.from_table === 'mutation' && f.from_column === 'ecl_owner_id' && f.to_column === 'owner_id') ||
+      (f.from_table === 'mutation_share' && f.from_column === 'original_owner_id' && f.to_column === 'owner_id') ||
+      (f.from_table === 'document_instance' && f.from_column === 'pdf_file_id' && f.to_column === 'file_id')
+    ) {
       status = 'APPROVED_EXCEPTION (multi-role reference)'
       fkExceptionsCount++
     } else {

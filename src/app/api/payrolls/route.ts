@@ -1,7 +1,7 @@
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { getPayrollsUseCase, createPayrollUseCase } from '@/infrastructure/di/Container'
+import { payrollQueryService, createPayrollUseCase } from '@/infrastructure/di/Container'
 import { CreatePayrollSchema } from '@/shared/schemas/compensation-payroll.schema'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
@@ -11,7 +11,7 @@ export async function GET() {
     if (!auth.success) return auth.response
 
     // A6: announced behavior change — scoped users see only their org's payrolls.
-    const result = await getPayrollsUseCase.execute({ scope: auth.user.scope })
+    const result = await payrollQueryService.getPayrolls({ scope: auth.user.scope })
 
     if (result.isFailure) {
       return serverError('Failed to load payrolls', result.error)

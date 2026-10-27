@@ -123,10 +123,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'form-i-wizard',
-    label: 'Form-I Claim Wizard',
+    label: 'Claims Registry',
     module: 'M03',
     icon: 'FileText',
-    description: 'Landowner claim submission and document verification',
+    description: 'Landowner claim registry, inquiry records, and verification',
     portals: ['public', 'ecl'],
     requiredPermission: 'claim.view',
     section: 'modules',

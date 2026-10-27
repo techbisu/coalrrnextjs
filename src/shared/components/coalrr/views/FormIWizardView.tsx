@@ -133,6 +133,7 @@ export interface FormIWizardViewProps {
   initialClaim?: Claim | null;
   onBack?: () => void;
   onClaimSubmitted?: (claim: Claim) => void;
+  allowApply?: boolean;
 }
 
 function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
@@ -162,16 +163,18 @@ export function FormIWizardView({
   initialClaim = null,
   onBack,
   onClaimSubmitted,
+  allowApply,
 }: FormIWizardViewProps = {}) {
   const t = useAppTranslation("form_i_claim");
   const { user } = useAuth();
   const { hasRole, hasAnyRole } = useRole();
   const isCitizen = user?.tenant_id === "public" || hasRole("citizen");
   const isAdmin = hasAnyRole(["admin", "Super Administrator", "Super Admin"]);
+  const canApply = allowApply !== undefined ? allowApply : isCitizen;
 
   const [mode, setMode] = React.useState<
     "list" | "wizard" | "view" | "ecl_view"
-  >(initialMode);
+  >(initialMode === "wizard" && !canApply ? "list" : initialMode);
   const [activeTab, setActiveTab] = React.useState("form_i");
 
   const [viewingClaim, setViewingClaim] = React.useState<Claim | null>(initialClaim);
@@ -180,6 +183,12 @@ export function FormIWizardView({
   );
   const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
   const [submittedSuccessClaim, setSubmittedSuccessClaim] = React.useState<Claim | null>(null);
+
+  React.useEffect(() => {
+    if (!canApply && mode === "wizard" && !editingClaim) {
+      setMode("list");
+    }
+  }, [canApply, mode, editingClaim]);
 
   // Filter & Search states for Form 1 Claims Card
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -728,19 +737,21 @@ export function FormIWizardView({
                     )}
                   </div>
 
-                  {/* Action Button: New Form-I Claim */}
-                  <div className="flex items-center gap-2 self-end">
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEditingClaim(null);
-                        setMode("wizard");
-                      }}
-                      className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> {t("registry.new_claim", "New Form-I Claim")}
-                    </Button>
-                  </div>
+                  {/* Action Button: New Form-I Claim (Citizen Portal only) */}
+                  {canApply && (
+                    <div className="flex items-center gap-2 self-end">
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setEditingClaim(null);
+                          setMode("wizard");
+                        }}
+                        className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 shadow-2xs cursor-pointer px-3"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> {t("registry.new_claim", "New Form-I Claim")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Compact Batch Action Bar (Officer/Admin only) */}
@@ -980,29 +991,29 @@ export function FormIWizardView({
                           const isSignedSubmitted = !!r.signed_form_i_doc_id;
                           return (
                             <div className="flex items-center justify-center gap-1 flex-wrap">
-                              {!isSignedSubmitted && (
-                                <>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => {
-                                      setEditingClaim(r);
-                                      setMode("wizard");
-                                    }}
-                                    className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 shadow-2xs font-semibold"
-                                  >
-                                    <Pencil className="h-3 w-3" /> Edit
-                                  </Button>
+                              {canApply && !isSignedSubmitted && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingClaim(r);
+                                    setMode("wizard");
+                                  }}
+                                  className="h-7 px-2 gap-1 text-[11px] border-amber-600 text-amber-700 hover:bg-amber-50 shadow-2xs font-semibold"
+                                >
+                                  <Pencil className="h-3 w-3" /> Edit
+                                </Button>
+                              )}
 
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setUploadingClaim(r)}
-                                    className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 shadow-2xs font-semibold"
-                                  >
-                                    <UploadCloud className="h-3 w-3" /> Upload
-                                  </Button>
-                                </>
+                              {!isSignedSubmitted && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setUploadingClaim(r)}
+                                  className="h-7 px-2 gap-1 text-[11px] border-emerald-600 text-emerald-700 hover:bg-emerald-50 shadow-2xs font-semibold"
+                                >
+                                  <UploadCloud className="h-3 w-3" /> Upload
+                                </Button>
                               )}
 
                               <Button
@@ -1426,10 +1437,10 @@ export function FormIWizardView({
               setMode("list");
             }
           }}
-          onEdit={() => {
+          onEdit={canApply ? () => {
             setEditingClaim(viewingClaim);
             setMode("wizard");
-          }}
+          } : undefined}
         />
       )}
 
@@ -1443,10 +1454,10 @@ export function FormIWizardView({
               setMode("list");
             }
           }}
-          onEdit={() => {
+          onEdit={canApply ? () => {
             setEditingClaim(viewingClaim);
             setMode("wizard");
-          }}
+          } : undefined}
           onOpenForm2={(claimId) => {
             setWorkspaceTemplateCode("FORM_II");
             setWorkspaceClaimId(claimId);

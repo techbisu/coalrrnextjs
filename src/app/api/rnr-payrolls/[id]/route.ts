@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import {
   Container,
-  getRnrPayrollUseCase,
+  rnrPayrollQueryService,
   updateRnrPayrollStateUseCase,
   deleteRnrPayrollUseCase,
 } from '@/infrastructure/di/Container'
@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     const { id } = await params
     
-    const result = await getRnrPayrollUseCase.execute({ id })
+    const result = await rnrPayrollQueryService.getById(id)
     
     if (result.isSuccess) {
       return ok(result.value)

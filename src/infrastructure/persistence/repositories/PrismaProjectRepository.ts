@@ -701,19 +701,19 @@ export class PrismaProjectRepository implements IProjectRepository {
     const empAgg = new Map<string, { completedCount: number; activeCount: number }>()
     try {
       const empGrouped = await db.application.groupBy({
-        by: ['project_id', 'state'],
-        where: { project_id: { in: projCds } },
+        by: ['proj_cd', 'state'],
+        where: { proj_cd: { in: projCds } },
         _count: { _all: true },
       })
       for (const row of empGrouped) {
-        const cur = empAgg.get(row.project_id) ?? { completedCount: 0, activeCount: 0 }
+        const cur = empAgg.get(row.proj_cd) ?? { completedCount: 0, activeCount: 0 }
         const count = row._count?._all ?? 0
         if (row.state === 'APPOINTED') {
           cur.completedCount += count
         } else if (row.state !== 'REJECTED') {
           cur.activeCount += count
         }
-        empAgg.set(row.project_id, cur)
+        empAgg.set(row.proj_cd, cur)
       }
     } catch (e) {
       console.warn('[PrismaProjectRepository] Failed to group applications, falling back to project table values:', e)

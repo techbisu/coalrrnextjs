@@ -23,6 +23,8 @@ describe('ApplyEmploymentUseCase', () => {
     const mockApp = {
       application_id: 'app-1',
       application_code: 'APP-101',
+      pool_id: 'pool-1',
+      proj_cd: 'PRJ001',
       nominee_pool_id: 'pool-1',
       project_id: 'PRJ001',
       nominee_pan_hash: 'pan-hash-1',

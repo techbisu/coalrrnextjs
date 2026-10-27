@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdjacentMinesUseCase, updateMineAdjacencyUseCase } from '@/infrastructure/di/Container';
+import { orgQueryService, updateMineAdjacencyUseCase } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ mineCd: string }> }) {
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ mine
     
     const { mineCd } = await params;
     
-    const result = await getAdjacentMinesUseCase.execute(mineCd);
+    const result = await orgQueryService.getAdjacentMines(mineCd);
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 });
     
     return NextResponse.json(result.value);

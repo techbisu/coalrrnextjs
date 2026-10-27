@@ -539,7 +539,7 @@ const PROBES: MigrationProbe[] = [
       )
       const sr = await countRows(
         c,
-        `SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'claims' AND table_name = 'share_register' AND column_name = 'khatian_share_id'`
+        `SELECT count(*) AS n FROM information_schema.columns WHERE table_schema = 'claims' AND table_name = 'share_register' AND column_name IN ('khatian_share_id', 'share_id')`
       )
       const applied = kp >= 1 && sr >= 1
       return {

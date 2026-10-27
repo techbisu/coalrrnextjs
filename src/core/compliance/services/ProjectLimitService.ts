@@ -407,7 +407,7 @@ export class ProjectLimitService {
       // 3. Appointed HR applications count
       const appointedAppsCount = await db.application.count({
         where: {
-          project_id: projectId,
+          proj_cd: projectId,
           state: 'APPOINTED'
         }
       }).catch(() => 0);

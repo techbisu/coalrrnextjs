@@ -44,7 +44,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       const contributions = pool?.nominee_pool_contribution ?? []
       const projectClient = db.project
       const project = await projectClient.findUnique({
-        where: { projCd: app.project_id },
+        where: { projCd: app.proj_cd },
       })
 
       const gates: GateResult[] = []
@@ -169,7 +169,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       const totalSanctioned = Number(project?.totalEmpSanctioned ?? 50)
       const consumedCount = await db.entitlement_ledger.count({
         where: {
-          proj_cd: app.project_id,
+          proj_cd: app.proj_cd,
           delta_type: 'JOB_CONSUMED',
         },
       })
@@ -202,7 +202,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
                WHERE ps.schedule_id   = sr.schedule_id
                  AND ps.poss_status  != 'TAKEN'
              ) LIMIT 1`,
-          app.nominee_pool_id
+          app.pool_id
         )
         if (unpossessed.length > 0) {
           gate8Passed = false

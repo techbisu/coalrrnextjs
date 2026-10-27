@@ -11,6 +11,10 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
     if (!app) return null
     return {
       ...app,
+      pool_id: app.pool_id,
+      proj_cd: app.proj_cd,
+      nominee_pool_id: app.pool_id,
+      project_id: app.proj_cd,
       entry_ts: app.entry_ts ? Number(app.entry_ts) : undefined,
       updt_ts: app.updt_ts ? Number(app.updt_ts) : undefined,
     }
@@ -18,11 +22,15 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
 
   async findByPoolId(poolId: string): Promise<ApplicationDTO | null> {
     const app = await db.application.findFirst({
-      where: { nominee_pool_id: poolId },
+      where: { pool_id: poolId },
     })
     if (!app) return null
     return {
       ...app,
+      pool_id: app.pool_id,
+      proj_cd: app.proj_cd,
+      nominee_pool_id: app.pool_id,
+      project_id: app.proj_cd,
       entry_ts: app.entry_ts ? Number(app.entry_ts) : undefined,
       updt_ts: app.updt_ts ? Number(app.updt_ts) : undefined,
     }
@@ -104,8 +112,8 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
       data: {
         application_id: randomUUID(),
         application_code: applicationCode,
-        nominee_pool_id: pool.pool_id,
-        project_id: projectId,
+        pool_id: pool.pool_id,
+        proj_cd: projectId,
         nominee_pan_hash: pool.nominee_pan_hash,
         nominee_name: pool.nominee_name,
         state: employmentConfig.appStates.POOLING,
@@ -115,6 +123,10 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
 
     return {
       ...application,
+      pool_id: application.pool_id,
+      proj_cd: application.proj_cd,
+      nominee_pool_id: application.pool_id,
+      project_id: application.proj_cd,
       entry_ts: application.entry_ts ? Number(application.entry_ts) : undefined,
       updt_ts: application.updt_ts ? Number(application.updt_ts) : undefined,
     }

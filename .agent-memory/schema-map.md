@@ -5,14 +5,14 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-27T05:01:03.098Z`
+- **Snapshot Timestamp**: `2026-10-27T10:28:32.812Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 15.15,`
-- **Applied Migrations Count**: `57`
-- **Highest Applied Migration**: `20260715110056_add_foreign_keys`
-- **Unexecuted Migration Files Count**: `4` (20260814143000_create_entity_flag, 20260814170000_move_proposal_flags_to_entity_flag, 20260923000054_auth_session_last_activity_at, 20260925140000_add_ecl_approval_columns_to_form_i_claim)
+- **Applied Migrations Count**: `58`
+- **Highest Applied Migration**: `20260814170000_move_proposal_flags_to_entity_flag`
+- **Unexecuted Migration Files Count**: `3` (20260814143000_create_entity_flag, 20260923000054_auth_session_last_activity_at, 20260925140000_add_ecl_approval_columns_to_form_i_claim)
 - **Total Schemas**: `13`
-- **Total Base Tables**: `133`
+- **Total Base Tables**: `130`
 - **Total Views**: `8`
 - **Total Foreign Keys**: `106`
 
@@ -24,16 +24,16 @@
 | `audit` | 3 | 0 | 3 | Comprehensive immutable system audit trails, application logs, and activity events |
 | `citizen` | 3 | 0 | 3 | Citizen public portal authentication, accounts, sessions, and digital consent records |
 | `claims` | 5 | 0 | 5 | Citizen Form-I land claims, plot holdings, grievances, and statutory notifications |
-| `disbursement` | 8 | 0 | 8 | Payment orders, lines, permanent Form-D ledger, and workflow freezes |
+| `disbursement` | 7 | 0 | 7 | Payment orders, lines, permanent Form-D ledger, and workflow freezes |
 | `edx` | 1 | 0 | 1 | External data exchange with state revenue, forest departments, and lawyers |
-| `employment` | 5 | 0 | 5 | Nominee pooling, statutory employment applications, and atomic appointment sequences |
-| `master` | 38 | 2 | 40 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
+| `employment` | 3 | 0 | 3 | Nominee pooling, statutory employment applications, and atomic appointment sequences |
+| `master` | 39 | 2 | 41 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
 | `paf` | 4 | 2 | 6 | Project Affected Family (PAF) census, family structures, asset records, and cards |
-| `payroll` | 3 | 1 | 4 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
+| `payroll` | 2 | 1 | 3 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 3 | 0 | 3 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
 | `public` | 51 | 3 | 54 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
 | `rnr` | 3 | 0 | 3 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **133** | **8** | **141** | Complete Database Topology |
+| **Total (13 Schemas)** | **130** | **8** | **138** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
@@ -48,7 +48,7 @@
 
 ### Schema: `audit` (3 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14735) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14761) | -
 - `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (4794) | -
 - `audit.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 
@@ -64,9 +64,9 @@
 - `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: empty (0) | check: [chk_fcp_title]
 - `claims.grievance` | PK: id | FKs: none | model: grievance | rows: empty (0) | check: [chk_grv_capa, chk_grv_resolution]
 - `claims.notification_publication` | PK: none | FKs: none | model: notification_publication | rows: empty (0) | check: [chk_pub_type]
-- `claims.share_register` | PK: share_reg_id | FKs: khatian_share_id -> master.khatian_share.share_id | model: share_register | rows: empty (0) | unique: [uq_share_register_proposal_slice]; check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
+- `claims.share_register` | PK: share_reg_id | FKs: share_id -> master.khatian_share.share_id | model: share_register | rows: empty (0) | unique: [uq_share_register_proposal_slice]; check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
 
-### Schema: `disbursement` (8 tables, 0 views)
+### Schema: `disbursement` (7 tables, 0 views)
 
 - `disbursement.annuity_installment` | PK: installment_id | FKs: order_id -> disbursement.order.order_id, schedule_id -> disbursement.annuity_schedule.schedule_id | model: annuity_installment | rows: empty (0) | unique: [uq_ai]
 - `disbursement.annuity_schedule` | PK: schedule_id | FKs: none | model: annuity_schedule | rows: empty (0) | -
@@ -74,22 +74,19 @@
 - `disbursement.form_d_ledger` | PK: id | FKs: order_id -> disbursement.order.order_id | model: form_d_ledger | rows: empty (0) | triggers: [trg_ledger_hash]
 - `disbursement.order` | PK: order_id | FKs: court_id -> master.court_account.court_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: order | rows: empty (0) | unique: [order_order_no_key]; check: [chk_do_bank, chk_do_court, chk_do_payee...]
 - `disbursement.order_line` | PK: line_id | FKs: share_reg_id -> claims.share_register.share_reg_id, order_id -> disbursement.order.order_id | model: order_line | rows: empty (0) | unique: [uq_dol_once]; check: [chk_dol_source]
-- `disbursement.order_sequence` | PK: project_id | FKs: none | model: order_sequence | rows: empty (0) | -
 - `disbursement.workflow_freeze` | PK: freeze_id | FKs: none | model: workflow_freeze | rows: empty (0) | check: [chk_freeze_status]
 
 ### Schema: `edx` (1 tables, 0 views)
 
 - `edx.exchange` | PK: exchange_id | FKs: exchange_type -> master.external_exchange_type.exchange_type, party_id -> master.external_party.party_id | model: exchange | rows: business (1) | check: [chk_edx_status]
 
-### Schema: `employment` (5 tables, 0 views)
+### Schema: `employment` (3 tables, 0 views)
 
-- `employment.application` | PK: application_id | FKs: nominee_pool_id -> employment.nominee_pool.pool_id, project_id -> master.project.proj_cd | model: application | rows: empty (0) | unique: [application_application_code_key, application_job_serial_code_key, application_job_serial_no_key...]; check: [chk_app_gender, chk_app_state]
-- `employment.application_sequence` | PK: project_id | FKs: none | model: application_sequence | rows: empty (0) | -
-- `employment.job_serial_sequence` | PK: project_id | FKs: none | model: job_serial_sequence | rows: empty (0) | -
+- `employment.application` | PK: application_id | FKs: pool_id -> employment.nominee_pool.pool_id, proj_cd -> master.project.proj_cd | model: application | rows: empty (0) | unique: [application_application_code_key, application_job_serial_code_key, application_job_serial_no_key...]; check: [chk_app_gender, chk_app_state]
 - `employment.nominee_pool` | PK: pool_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd | model: employment_nominee_pool | rows: empty (0) | unique: [uq_nominee_pool_pan_project]; check: [chk_pool_status, chk_threshold_met]
 - `employment.nominee_pool_contribution` | PK: id | FKs: share_reg_id -> claims.share_register.share_reg_id, pool_id -> employment.nominee_pool.pool_id | model: employment_nominee_pool_contribution | rows: empty (0) | triggers: [trg_pool_progress]; unique: [uq_contribution_pool_share]; check: [chk_contribution_status]
 
-### Schema: `master` (38 tables, 2 views)
+### Schema: `master` (39 tables, 2 views)
 
 - `master.acqu_mode` | PK: acq_mode_id | FKs: none | model: acqu_mode | rows: config (9) | -
 - `master.app_modules` | PK: module_code | FKs: none | model: app_modules | rows: config (13) | -
@@ -101,20 +98,21 @@
 - `master.comp_rate_config` | PK: rate_id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id | model: comp_rate_config | rows: config (6) | unique: [uq_rate]; check: [chk_rate_applies, chk_rate_type]
 - `master.court_account` | PK: court_id | FKs: none | model: court_account | rows: empty (0) | -
 - `master.district` | PK: district_lgd | FKs: none | model: district | rows: config (12) | -
+- `master.entity_sequence` | PK: entity_type, scope_id | FKs: none | model: entity_sequence | rows: empty (0) | -
 - `master.external_exchange_type` | PK: exchange_type | FKs: none | model: external_exchange_type | rows: config (24) | -
 - `master.external_party` | PK: party_id | FKs: none | model: external_party | rows: config (17) | unique: [external_party_party_code_key]
 - `master.gis_plot` | PK: gis_plot_id | FKs: none | model: gis_plot | rows: empty (0) | unique: [uq_gis_plot]
 - `master.khatian` | PK: khatian_id | FKs: none | model: khatian | rows: empty (0) | -
 - `master.khatian_plot` | PK: khatian_plot_id | FKs: khatian_id -> master.khatian.khatian_id, plot_id -> master.land_plot.plot_id | model: khatian_plot | rows: empty (0) | unique: [uq_khatian_plot]; check: [khatian_plot_plot_share_acres_check]
 - `master.khatian_share` | PK: share_id | FKs: khatian_id -> master.khatian.khatian_id, khatian_plot_id -> master.khatian_plot.khatian_plot_id, owner_id -> master.land_owner.owner_id | model: khatian_share | rows: empty (0) | check: [chk_khatian_share_status]
-- `master.land_owner` | PK: owner_id | FKs: none | model: land_owner | rows: empty (0) | unique: [land_owner_owner_code_key, land_owner_pan_hash_key]
+- `master.land_owner` | PK: owner_id | FKs: none | model: land_owner | rows: empty (0) | unique: [land_owner_owner_code_key]
 - `master.land_plot` | PK: plot_id | FKs: none | model: land_plot | rows: empty (0) | unique: [uq_land_plot]; check: [chk_land_plot_area]
 - `master.landclass` | PK: landc_id | FKs: none | model: landclass | rows: config (688) | -
 - `master.landtype` | PK: landt_id | FKs: none | model: landtype | rows: config (16) | -
 - `master.mine` | PK: mine_cd | FKs: area_cd -> master.area.area_cd | model: mine | rows: config (199) | triggers: [trg_sync_mine_adjacency]
 - `master.mouza` | PK: mouza_lgd | FKs: none | model: mouza | rows: config (9732) | -
 - `master.mutation` | PK: mutation_id | FKs: ecl_owner_id -> master.land_owner.owner_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: mutation | rows: empty (0) | check: [chk_mutation_status, chk_mutation_type]
-- `master.mutation_share` | PK: mutation_share_id | FKs: khatian_share_id -> master.khatian_share.share_id, mutation_id -> master.mutation.mutation_id, original_owner_id -> master.land_owner.owner_id | model: mutation_share | rows: empty (0) | -
+- `master.mutation_share` | PK: mutation_share_id | FKs: share_id -> master.khatian_share.share_id, mutation_id -> master.mutation.mutation_id, original_owner_id -> master.land_owner.owner_id | model: mutation_share | rows: empty (0) | -
 - `master.owner_type` | PK: owner_type_id | FKs: none | model: owner_type | rows: config (9) | -
 - `master.plot_gis_mapping` | PK: mapping_id | FKs: gis_plot_id -> master.gis_plot.gis_plot_id, plot_id -> master.land_plot.plot_id | model: plot_gis_mapping | rows: empty (0) | unique: [uq_plot_gis_mapping]; check: [chk_pgm_fraction]
 - `master.plot_purchase_status` | PK: purchase_status_id | FKs: gis_plot_id -> master.gis_plot.gis_plot_id, plot_id -> master.land_plot.plot_id | model: plot_purchase_status | rows: empty (0) | check: [chk_pps_area, chk_pps_basis]
@@ -145,9 +143,8 @@
 - `paf.asset` [VIEW] | model: NO-MODEL | read-only database view
 - `paf.family` [VIEW] | model: NO-MODEL | read-only database view
 
-### Schema: `payroll` (3 tables, 1 views)
+### Schema: `payroll` (2 tables, 1 views)
 
-- `payroll.award_sequence` | PK: project_id | FKs: none | model: payroll_award_sequence | rows: empty (0) | -
 - `payroll.compensation_payroll` | PK: id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: compensation_payroll | rows: empty (0) | -
 - `payroll.compensation_payroll_line` | PK: id | FKs: claim_id -> claims.form_i_claim.id, payroll_id -> payroll.compensation_payroll.id | model: compensation_payroll_line | rows: empty (0) | -
 
@@ -162,12 +159,12 @@
 
 ### Schema: `public` (51 tables, 3 views)
 
-- `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (57) | -
+- `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (58) | -
 - `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: business (1) | -
-- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (380) | -
+- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (381) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
 - `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: empty (0) | -
-- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
+- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (3) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
 - `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (2) | -
 - `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (82) | -
@@ -238,13 +235,13 @@
 | `acquisition.mode_fork_reaction.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `mode_fork_reaction_acq_mode_id_fkey` | COMPLIANT |
 | `acquisition.plot_schedule_land_type.landt_id` | `master.landtype.landt_id` | `plot_schedule_land_type_landt_id_fkey` | COMPLIANT |
 | `acquisition.plot_schedule_land_type.schedule_id` | `acquisition.plot_schedule.schedule_id` | `fk_slt_schedule` | COMPLIANT |
-| `acquisition.plot_schedule_land_type.sub_landt_id` | `master.landtype.landt_id` | `plot_schedule_land_type_sub_landt_id_fkey` | VIOLATION: FK column 'sub_landt_id' does not match target PK 'landt_id' |
+| `acquisition.plot_schedule_land_type.sub_landt_id` | `master.landtype.landt_id` | `plot_schedule_land_type_sub_landt_id_fkey` | APPROVED_EXCEPTION (multi-role reference) |
 | `acquisition.plot_schedule.mouza_lgd` | `master.mouza.mouza_lgd` | `fk_schedule_mouza` | COMPLIANT |
 | `acquisition.plot_schedule.plot_id` | `master.land_plot.plot_id` | `plot_schedule_plot_id_fkey` | COMPLIANT |
 | `acquisition.plot_schedule.proposal_id` | `acquisition.acq_proposal.proposal_id` | `fk_schedule_proposal` | COMPLIANT |
 | `audit.activity_log.application_log_id` | `audit.application_log.id` | `fk_activity_application_log` | VIOLATION: FK column 'application_log_id' does not match target PK 'id' |
 | `claims.form_i_claim_plot.form_i_claim_id` | `claims.form_i_claim.id` | `fk_form_i_claim_plot_claim` | VIOLATION: FK column 'form_i_claim_id' does not match target PK 'id' |
-| `claims.share_register.khatian_share_id` | `master.khatian_share.share_id` | `share_register_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
+| `claims.share_register.share_id` | `master.khatian_share.share_id` | `share_register_khatian_share_id_fkey` | COMPLIANT |
 | `disbursement.annuity_installment.order_id` | `disbursement.order.order_id` | `annuity_installment_order_id_fkey` | COMPLIANT |
 | `disbursement.annuity_installment.schedule_id` | `disbursement.annuity_schedule.schedule_id` | `annuity_installment_schedule_id_fkey` | COMPLIANT |
 | `disbursement.form_d_ledger.order_id` | `disbursement.order.order_id` | `form_d_ledger_order_id_fkey` | COMPLIANT |
@@ -254,8 +251,8 @@
 | `disbursement.order.proposal_id` | `acquisition.acq_proposal.proposal_id` | `order_proposal_id_fkey` | COMPLIANT |
 | `edx.exchange.exchange_type` | `master.external_exchange_type.exchange_type` | `exchange_exchange_type_fkey` | COMPLIANT |
 | `edx.exchange.party_id` | `master.external_party.party_id` | `exchange_party_id_fkey` | COMPLIANT |
-| `employment.application.nominee_pool_id` | `employment.nominee_pool.pool_id` | `application_nominee_pool_id_fkey` | VIOLATION: FK column 'nominee_pool_id' does not match target PK 'pool_id' |
-| `employment.application.project_id` | `master.project.proj_cd` | `application_project_id_fkey` | VIOLATION: FK column 'project_id' does not match target PK 'proj_cd' |
+| `employment.application.pool_id` | `employment.nominee_pool.pool_id` | `fk_application_nominee_pool` | COMPLIANT |
+| `employment.application.proj_cd` | `master.project.proj_cd` | `fk_application_project` | COMPLIANT |
 | `employment.nominee_pool_contribution.pool_id` | `employment.nominee_pool.pool_id` | `nominee_pool_contribution_pool_id_fkey` | COMPLIANT |
 | `employment.nominee_pool_contribution.share_reg_id` | `claims.share_register.share_reg_id` | `fk_contribution_share_reg` | COMPLIANT |
 | `employment.nominee_pool.owner_id` | `master.land_owner.owner_id` | `fk_nominee_pool_owner` | COMPLIANT |
@@ -269,10 +266,10 @@
 | `master.khatian_share.khatian_plot_id` | `master.khatian_plot.khatian_plot_id` | `khatian_share_khatian_plot_id_fkey` | COMPLIANT |
 | `master.khatian_share.owner_id` | `master.land_owner.owner_id` | `khatian_share_owner_id_fkey` | COMPLIANT |
 | `master.mine.area_cd` | `master.area.area_cd` | `fk_mine_area` | COMPLIANT |
-| `master.mutation_share.khatian_share_id` | `master.khatian_share.share_id` | `mutation_share_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
 | `master.mutation_share.mutation_id` | `master.mutation.mutation_id` | `mutation_share_mutation_id_fkey` | COMPLIANT |
-| `master.mutation_share.original_owner_id` | `master.land_owner.owner_id` | `mutation_share_original_owner_id_fkey` | VIOLATION: FK column 'original_owner_id' does not match target PK 'owner_id' |
-| `master.mutation.ecl_owner_id` | `master.land_owner.owner_id` | `mutation_ecl_owner_id_fkey` | VIOLATION: FK column 'ecl_owner_id' does not match target PK 'owner_id' |
+| `master.mutation_share.original_owner_id` | `master.land_owner.owner_id` | `mutation_share_original_owner_id_fkey` | APPROVED_EXCEPTION (multi-role reference) |
+| `master.mutation_share.share_id` | `master.khatian_share.share_id` | `mutation_share_khatian_share_id_fkey` | COMPLIANT |
+| `master.mutation.ecl_owner_id` | `master.land_owner.owner_id` | `mutation_ecl_owner_id_fkey` | APPROVED_EXCEPTION (multi-role reference) |
 | `master.mutation.proposal_id` | `acquisition.acq_proposal.proposal_id` | `mutation_proposal_id_fkey` | COMPLIANT |
 | `master.plot_gis_mapping.gis_plot_id` | `master.gis_plot.gis_plot_id` | `plot_gis_mapping_gis_plot_id_fkey` | COMPLIANT |
 | `master.plot_gis_mapping.plot_id` | `master.land_plot.plot_id` | `plot_gis_mapping_plot_id_fkey` | COMPLIANT |
@@ -305,7 +302,7 @@
 | `public.auth_reset_token.user_id` | `public.user.user_id` | `fk_reset_token_user` | COMPLIANT |
 | `public.auth_session.user_id` | `public.user.user_id` | `auth_session_user_id_fkey` | COMPLIANT |
 | `public.checklist_submission.chk_id` | `master.checklist_requirement_rule.chk_id` | `checklist_submission_chk_id_fkey` | COMPLIANT |
-| `public.document_instance.pdf_file_id` | `public.file_record.file_id` | `document_instance_pdf_file_id_fkey` | VIOLATION: FK column 'pdf_file_id' does not match target PK 'file_id' |
+| `public.document_instance.pdf_file_id` | `public.file_record.file_id` | `document_instance_pdf_file_id_fkey` | APPROVED_EXCEPTION (multi-role reference) |
 | `public.document_instance.template_code` | `public.document_template.template_code` | `document_instance_template_code_fkey` | COMPLIANT |
 | `public.document_template_field.template_code` | `public.document_template.template_code` | `document_template_field_template_code_fkey` | COMPLIANT |
 | `public.document_template_signature.template_code` | `public.document_template.template_code` | `document_template_signature_template_code_fkey` | COMPLIANT |
@@ -331,14 +328,14 @@
 | `public.user_org_scope.user_id` | `public.user.user_id` | `user_org_scope_user_id_fkey` | COMPLIANT |
 | `public.user.tenant_id` | `master.tenant.tenant_id` | `fk_user_tenant` | COMPLIANT |
 | `public.workflow_action_history.user_id` | `public.user.user_id` | `fk_wah_user` | COMPLIANT |
-| `public.workflow_routing_action.parent_return_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_parent_return_id_fkey` | VIOLATION: FK column 'parent_return_id' does not match target PK 'routing_action_id' |
+| `public.workflow_routing_action.parent_return_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_parent_return_id_fkey` | APPROVED_EXCEPTION (self-referential hierarchy / versioning chain) |
 | `public.workflow_routing_action.process_instance_id` | `public.process_instance.id` | `workflow_routing_action_process_instance_id_fkey` | VIOLATION: FK column 'process_instance_id' does not match target PK 'id' |
-| `public.workflow_routing_action.supersedes_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_supersedes_id_fkey` | VIOLATION: FK column 'supersedes_id' does not match target PK 'routing_action_id' |
+| `public.workflow_routing_action.supersedes_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_supersedes_id_fkey` | APPROVED_EXCEPTION (self-referential hierarchy / versioning chain) |
 | `rnr.payroll_line.asset_type_id` | `master.asset_type.asset_type_id` | `payroll_line_asset_type_id_fkey` | COMPLIANT |
 | `rnr.payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `payroll_acq_mode_id_fkey` | COMPLIANT |
 | `rnr.payroll.proposal_id` | `acquisition.acq_proposal.proposal_id` | `payroll_proposal_id_fkey` | COMPLIANT |
 
-- **FK Audit Summary**: 106 total FKs | 80 Compliant | 5 Approved Whitelist Exceptions | 21 Violations
+- **FK Audit Summary**: 106 total FKs | 84 Compliant | 11 Approved Whitelist Exceptions | 11 Violations
 
 ## Appendix B: Anomaly Appendix
 
@@ -346,7 +343,7 @@
 None detected. Zero table name collisions exist across all 13 schemas.
 
 ### 2. Tables Without Prisma Models (DB-Only)
-- `public._prisma_migrations` (rows: 57) — unmapped base table (e.g. migration registry, internal sequence, or manual migration)
+- `public._prisma_migrations` (rows: 58) — unmapped base table (e.g. migration registry, internal sequence, or manual migration)
 
 ### 3. Models Without Tables (Prisma-Only Phantoms)
 None detected. Zero phantom Prisma models exist (100% of models map to physical tables).
@@ -372,6 +369,7 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `paf.paf_family_member.pan_hash` (character) — unconstrained hashed identity column
 - `payroll.compensation_payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
+- `public.employment_application.nominee_pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: fe494ed7e5d6b26b087ac1c69462e8797a1470149ecd74130ffa2b23253759d0 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: c1136294ae6b15ca313be91ed5cb61adf57ce57187d8cf9e0c77b06e1ce75fab -->

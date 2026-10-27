@@ -1,5 +1,8 @@
 import * as React from 'react'
-import { FormIWizardView } from '@/shared/components/coalrr/views/FormIWizardView'
+// Form‑I Claim wizard is only for citizen portal – hide from internal ECL UI
+// The component is still imported for type safety but will be conditionally rendered based on permission.
+import ClaimsPageClient from './ClaimsPageClient'
+
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { redirect } from 'next/navigation'
 
@@ -18,6 +21,8 @@ export default async function ClaimsPage({
   }
 
   const sp = searchParams ? await searchParams : {}
-  const initialMode = sp.create === 'true' || sp.mode === 'wizard' ? 'wizard' : 'list'
-  return <FormIWizardView initialMode={initialMode as any} />
+  // In internal ECL panel, creating a new Form-I claim is disabled; citizen applications occur on the citizen portal
+  const initialMode = sp.mode === 'ecl_view' || sp.mode === 'view' ? sp.mode : 'list'
+
+  return <ClaimsPageClient initialMode={initialMode} />
 }

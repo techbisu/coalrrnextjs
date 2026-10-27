@@ -30,6 +30,7 @@ import { LockPlotScheduleUseCase } from '@/application/use-cases/proposal/LockPl
 import { UpdatePlotScheduleStatusUseCase } from '@/application/use-cases/proposal/UpdatePlotScheduleStatusUseCase'
 import { plotRepository } from './land.di'
 import { ProposalDocumentPackageService } from '@/modules/proposal/services/ProposalDocumentPackageService'
+import { PlotQueryService } from '@/application/services/PlotQueryService'
 
 const globalForProposalDI = globalThis as unknown as {
   getProposalsUseCase: GetProposalsUseCase | undefined
@@ -50,6 +51,7 @@ const globalForProposalDI = globalThis as unknown as {
   lockPlotScheduleUseCase: LockPlotScheduleUseCase | undefined
   updatePlotScheduleStatusUseCase: UpdatePlotScheduleStatusUseCase | undefined
   proposalDocumentPackageService: ProposalDocumentPackageService | undefined
+  plotQueryService: PlotQueryService | undefined
 }
 
 export const acqProposalRepository = new PrismaAcqProposalRepository()
@@ -194,6 +196,10 @@ export const proposalDocumentPackageService =
   globalForProposalDI.proposalDocumentPackageService ??
   new ProposalDocumentPackageService()
 
+export const plotQueryService =
+  globalForProposalDI.plotQueryService ??
+  new PlotQueryService(plotRepository, acqProposalRepository)
+
 if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.getProposalsUseCase = getProposalsUseCase
   globalForProposalDI.createProposalUseCase = createProposalUseCase
@@ -213,4 +219,5 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.lockPlotScheduleUseCase = lockPlotScheduleUseCase
   globalForProposalDI.updatePlotScheduleStatusUseCase = updatePlotScheduleStatusUseCase
   globalForProposalDI.proposalDocumentPackageService = proposalDocumentPackageService
+  globalForProposalDI.plotQueryService = plotQueryService
 }

@@ -14,6 +14,7 @@ import { VerifyNomineePoolUseCase } from '@/application/use-cases/employment/Ver
 import { PrismaDocumentTemplateRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentTemplateRepository'
 import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
 import { fileRepository, uploadFileUseCase, storageProvider } from './file.di'
+import { citizenRepository } from './auth.di'
 
 import { PrismaNotificationStorage } from '@/infrastructure/persistence/repositories/PrismaNotificationStorage'
 import { PrismaOutboxRepository } from '@/infrastructure/persistence/repositories/PrismaOutboxRepository'
@@ -199,6 +200,7 @@ export const Container = {
   workflowStateRepository,
   documentSignatureRequirementResolver,
   outboxRepository,
+  citizenRepository,
 }
 
 if (process.env.NODE_ENV !== 'production') {

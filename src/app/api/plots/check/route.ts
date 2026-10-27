@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { acqProposalRepository } from '@/infrastructure/di/Container';
+import { plotQueryService } from '@/infrastructure/di/Container';
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,13 +30,20 @@ export async function GET(req: NextRequest) {
       return authResult.response;
     }
 
-    const exists = await acqProposalRepository.checkDuplicatePlots(
-      [plotNo],
-      mouzaLgdNumber,
-      excludeProposalId
-    );
+    const result = await plotQueryService.checkDuplicatePlots({
+      plotNos: [plotNo],
+      mouzaLgd: mouzaLgdNumber,
+      excludeProposalId,
+    });
 
-    return NextResponse.json({ exists });
+    if (result.isFailure) {
+      return NextResponse.json(
+        { exists: false, error: result.error },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({ exists: result.value });
   } catch (error) {
     console.error('Error checking duplicate plot:', error);
     return NextResponse.json(

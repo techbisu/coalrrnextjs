@@ -3,7 +3,7 @@
 import { ok, badRequest, serverError, readJson } from '../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { Container, getRnrPayrollsUseCase, createRnrPayrollUseCase } from '@/infrastructure/di/Container'
+import { Container, rnrPayrollQueryService, createRnrPayrollUseCase } from '@/infrastructure/di/Container'
 import { CreateRnrPayrollSchema } from '@/shared/schemas/rnr-payroll.schema'
 
 export async function GET() {
@@ -11,7 +11,7 @@ export async function GET() {
     const auth = await authorizeApi(['rnr.view', 'payroll.view', 'project.view'])
     if (!auth.success) return auth.response
 
-    const result = await getRnrPayrollsUseCase.execute()
+    const result = await rnrPayrollQueryService.getAll()
     
     if (result.isSuccess) {
       return ok(result.value)

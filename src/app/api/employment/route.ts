@@ -39,7 +39,7 @@ export async function GET(_req: NextRequest) {
       : []
     const claimMap = new Map(claimRows.map((c) => [c.id, c]))
 
-    const projectIds = [...new Set(apps.map((a) => a.project_id))]
+    const projectIds = [...new Set(apps.map((a) => a.proj_cd))]
     const projectClient = db.project
     const projects = await projectClient.findMany({ where: { projCd: { in: projectIds } } })
     const projectMap = new Map<string, any>(projects.map((p: any) => [p.projCd, p]))
@@ -58,15 +58,16 @@ export async function GET(_req: NextRequest) {
       const shares = contributions.map((c) => c.share_acres.toString())
       const liveThreshold = thresholdCalc.calculate(shares)
 
-      const pFormIX = formIXMap.get(a.project_id)
-      const pFormX = formXMap.get(a.project_id)
+      const pFormIX = formIXMap.get(a.proj_cd)
+      const pFormX = formXMap.get(a.proj_cd)
 
       return {
         id: a.application_id,
         application_id: a.application_id,
         application_code: a.application_code,
-        project_id: a.project_id,
-        projectName: projectMap.get(a.project_id)?.projNm || a.project_id,
+        proj_cd: a.proj_cd,
+        project_id: a.proj_cd,
+        projectName: projectMap.get(a.proj_cd)?.projNm || a.proj_cd,
         nominee_name: a.nominee_name || a.nominee_pool?.nominee_name || 'Nominee',
         nominee_gender: a.nominee_gender,
         nominee_category: a.nominee_category,

@@ -95,7 +95,7 @@ export class PopulateShareRegisterUseCase implements IUseCase<PopulateShareRegis
                 const existing = await tx.share_register.findFirst({
                   where: {
                     proposal_id: proposalId,
-                    khatian_share_id: share.share_id,
+                    share_id: share.share_id,
                   },
                 })
 

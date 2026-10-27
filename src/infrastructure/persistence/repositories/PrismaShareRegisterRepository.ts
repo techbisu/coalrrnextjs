@@ -56,7 +56,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
     return client.share_register.findFirst({
       where: {
         proposal_id: proposalId,
-        khatian_share_id: khatianShareId,
+        share_id: khatianShareId,
       },
       include: {
         khatian_share: {
@@ -99,7 +99,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
         acq_mode_id: data.acqModeId,
         plot_id: data.plotId,
         khatian_id: data.khatianId || null,
-        khatian_share_id: data.khatianShareId || null,
+        share_id: (data as any).shareId || data.khatianShareId || null,
         owner_id: data.ownerId || null,
         owner_type: data.ownerType || 'CITIZEN',
         dept_code: data.deptCode || null,
@@ -122,6 +122,7 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
     plot_id: bigint
     khatian_id?: string | null
     khatian_share_id?: string | null
+    share_id?: string | null
     owner_id?: string | null
     owner_type?: string
     share_status?: string
@@ -130,10 +131,14 @@ export class PrismaShareRegisterRepository implements IShareRegisterRepository {
   }>, tx?: TxClient): Promise<number> {
     const client = this.getDb(tx)
     const epoch = nowEpoch()
-    const mapped = entries.map((e) => ({
-      ...e,
-      entry_ts: epoch,
-    }))
+    const mapped = entries.map((e) => {
+      const { khatian_share_id, ...rest } = e as any
+      return {
+        ...rest,
+        share_id: (e as any).share_id ?? khatian_share_id ?? null,
+        entry_ts: epoch,
+      }
+    })
 
     const result = await client.share_register.createMany({
       data: mapped,

@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GetPayrollsUseCase } from '@/application/use-cases/payrolls/GetPayrollsUseCase';
-import { GetPayrollByIdUseCase } from '@/application/use-cases/payrolls/GetPayrollByIdUseCase';
+import { PayrollQueryService } from '@/application/services/PayrollQueryService';
 import { IPayrollsRepository, PayrollHeader } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
 
-describe('GetPayrollsUseCase & GetPayrollByIdUseCase Review Tasks Tests', () => {
+describe('PayrollQueryService Review Tasks & Query Tests', () => {
   let mockRepo: IPayrollsRepository;
 
   const samplePayroll: PayrollHeader = {
@@ -58,16 +57,30 @@ describe('GetPayrollsUseCase & GetPayrollByIdUseCase Review Tasks Tests', () => 
       updatePayrollTotals: vi.fn(),
       updatePayrollState: vi.fn(),
       deletePayrollLine: vi.fn(),
-      findEligibleShares: vi.fn(),
+      findEligibleShares: vi.fn().mockResolvedValue([
+        {
+          share_reg_id: 'sr-1',
+          owner_name: 'Test Landowner',
+          own_share_acres: '2.5000',
+          plot_no: '101',
+          khatian_no: '12',
+          mouza_lgd: 123456,
+          pan_hash: 'hash1',
+          pan_last4: '1234',
+          owner_id: 'own-1',
+          share_status: 'REGISTERED',
+          is_awarded: false,
+        },
+      ]),
       checkDoubleAward: vi.fn(),
       allocateAwardNo: vi.fn(),
       findRateConfig: vi.fn(),
     } as unknown as IPayrollsRepository;
   });
 
-  it('GetPayrollsUseCase correctly groups review tasks by entity_id and assigns review_task_id to id', async () => {
-    const useCase = new GetPayrollsUseCase(mockRepo);
-    const result = await useCase.execute();
+  it('PayrollQueryService.getPayrolls correctly groups review tasks by entity_id and assigns review_task_id to id', async () => {
+    const service = new PayrollQueryService(mockRepo);
+    const result = await service.getPayrolls();
 
     expect(result.isSuccess).toBe(true);
     expect(mockRepo.findReviewTasksForType).toHaveBeenCalledWith(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL);
@@ -81,9 +94,9 @@ describe('GetPayrollsUseCase & GetPayrollByIdUseCase Review Tasks Tests', () => 
     expect(payrolls[0].reviewTasks[0].status).toBe('approved');
   });
 
-  it('GetPayrollByIdUseCase correctly maps review tasks with review_task_id as id', async () => {
-    const useCase = new GetPayrollByIdUseCase(mockRepo);
-    const result = await useCase.execute('pay-101');
+  it('PayrollQueryService.getPayrollById correctly maps review tasks with review_task_id as id', async () => {
+    const service = new PayrollQueryService(mockRepo);
+    const result = await service.getPayrollById('pay-101');
 
     expect(result.isSuccess).toBe(true);
     expect(mockRepo.findReviewTasksForType).toHaveBeenCalledWith(CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, 'pay-101');
@@ -93,5 +106,14 @@ describe('GetPayrollsUseCase & GetPayrollByIdUseCase Review Tasks Tests', () => 
     expect(payroll.reviewTasks).toHaveLength(1);
     expect(payroll.reviewTasks[0].id).toBe('task-uuid-1');
     expect(payroll.reviewTasks[0].role).toBe('gm_planning');
+  });
+
+  it('PayrollQueryService.getEligibleShares returns eligible shares', async () => {
+    const service = new PayrollQueryService(mockRepo);
+    const result = await service.getEligibleShares('prop-1');
+
+    expect(result.isSuccess).toBe(true);
+    expect(result.value!).toHaveLength(1);
+    expect(result.value![0].owner_name).toBe('Test Landowner');
   });
 });
