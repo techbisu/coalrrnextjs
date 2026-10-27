@@ -5,64 +5,66 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-12T08:47:12.942Z`
+- **Snapshot Timestamp**: `2026-10-22T16:27:48.124Z`
 - **Database Name**: `coalrrnextjs`
-- **Database Version**: `PostgreSQL 16.9,`
+- **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `57`
 - **Highest Applied Migration**: `20260715110056_add_foreign_keys`
 - **Unexecuted Migration Files Count**: `4` (20260814143000_create_entity_flag, 20260814170000_move_proposal_flags_to_entity_flag, 20260923000054_auth_session_last_activity_at, 20260925140000_add_ecl_approval_columns_to_form_i_claim)
 - **Total Schemas**: `13`
 - **Total Base Tables**: `133`
-- **Total Views**: `9`
-- **Total Foreign Keys**: `101`
+- **Total Views**: `8`
+- **Total Foreign Keys**: `106`
 
 ## Schema Overview
 
 | Schema | Base Tables | Views | Total Objects | Description / Domain |
 |---|---|---|---|---|
-| `acquisition` | 5 | 0 | 5 | Land acquisition proposals, plot schedules, land classifications, and boundary geofences |
-| `audit` | 2 | 0 | 2 | Comprehensive immutable system audit trails, application logs, and activity events |
+| `acquisition` | 6 | 0 | 6 | Land acquisition proposals, plot schedules, land classifications, and boundary geofences |
+| `audit` | 3 | 0 | 3 | Comprehensive immutable system audit trails, application logs, and activity events |
 | `citizen` | 3 | 0 | 3 | Citizen public portal authentication, accounts, sessions, and digital consent records |
 | `claims` | 5 | 0 | 5 | Citizen Form-I land claims, plot holdings, grievances, and statutory notifications |
 | `disbursement` | 8 | 0 | 8 | Payment orders, lines, permanent Form-D ledger, and workflow freezes |
 | `edx` | 1 | 0 | 1 | External data exchange with state revenue, forest departments, and lawyers |
 | `employment` | 5 | 0 | 5 | Nominee pooling, statutory employment applications, and atomic appointment sequences |
-| `master` | 37 | 2 | 39 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
-| `paf` | 5 | 3 | 8 | Project Affected Family (PAF) census, family structures, asset records, and cards |
+| `master` | 38 | 2 | 40 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
+| `paf` | 4 | 2 | 6 | Project Affected Family (PAF) census, family structures, asset records, and cards |
 | `payroll` | 3 | 1 | 4 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 3 | 0 | 3 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
-| `public` | 53 | 3 | 56 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
+| `public` | 51 | 3 | 54 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
 | `rnr` | 3 | 0 | 3 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **133** | **9** | **142** | Complete Database Topology |
+| **Total (13 Schemas)** | **133** | **8** | **141** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
-### Schema: `acquisition` (5 tables, 0 views)
+### Schema: `acquisition` (6 tables, 0 views)
 
-- `acquisition.acq_proposal` | PK: proposal_id | FKs: area_cd -> master.area.area_cd, mine_cd -> master.mine.mine_cd, acq_mode_id -> master.acqu_mode.acq_mode_id, proj_cd -> master.project.proj_cd | model: acq_proposal | rows: business (9) | unique: [acq_proposal_no_uq]; check: [chk_pr_limit_needs_cmd_approval]
+- `acquisition.acq_proposal` | PK: proposal_id | FKs: area_cd -> master.area.area_cd, mine_cd -> master.mine.mine_cd, acq_mode_id -> master.acqu_mode.acq_mode_id, proj_cd -> master.project.proj_cd | model: acq_proposal | rows: business (3) | unique: [acq_proposal_no_uq]; check: [chk_pr_limit_needs_cmd_approval]
 - `acquisition.mode_fork_reaction` | PK: acq_mode_id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id | model: mode_fork_reaction | rows: business (6) | -
-- `acquisition.plot_schedule` | PK: schedule_id | FKs: mouza_lgd -> master.mouza.mouza_lgd, proposal_id -> acquisition.acq_proposal.proposal_id, plot_id -> master.land_plot.plot_id | model: plot_schedule | rows: business (2) | generated: [available_area, annexure_state]; triggers: [trg_plot_schedule_audit]; unique: [plot_schedule_uq]; check: [chk_acq_status, chk_poss_status, chk_previously_purchased_area_range]
-- `acquisition.plot_schedule_history` | PK: history_id | FKs: none | model: plot_schedule_history | rows: business (10) | -
-- `acquisition.plot_schedule_land_type` | PK: schedule_land_type_id | FKs: schedule_id -> acquisition.plot_schedule.schedule_id, landt_id -> master.landtype.landt_id, sub_landt_id -> master.landtype.landt_id | model: plot_schedule_land_type | rows: config (2) | unique: [plot_schedule_land_type_uq]; check: [chk_slt_area]
+- `acquisition.plot_schedule` | PK: schedule_id | FKs: mouza_lgd -> master.mouza.mouza_lgd, proposal_id -> acquisition.acq_proposal.proposal_id, plot_id -> master.land_plot.plot_id | model: plot_schedule | rows: business (7) | generated: [available_area, annexure_state]; triggers: [trg_plot_schedule_audit]; unique: [plot_schedule_uq]; check: [chk_acq_status, chk_poss_status, chk_previously_purchased_area_range]
+- `acquisition.plot_schedule_history` | PK: history_id | FKs: none | model: plot_schedule_history | rows: business (7) | -
+- `acquisition.plot_schedule_land_type` | PK: schedule_land_type_id | FKs: schedule_id -> acquisition.plot_schedule.schedule_id, landt_id -> master.landtype.landt_id, sub_landt_id -> master.landtype.landt_id | model: plot_schedule_land_type | rows: config (10) | unique: [plot_schedule_land_type_uq]; check: [chk_slt_area]
+- `acquisition.proposal_snapshot` | PK: id | FKs: none | model: proposal_snapshot | rows: empty (0) | unique: [proposal_snapshot_proposal_id_version_key]
 
-### Schema: `audit` (2 tables, 0 views)
+### Schema: `audit` (3 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (12712) | -
-- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (3704) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (13168) | -
+- `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (3905) | -
+- `audit.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 
 ### Schema: `citizen` (3 tables, 0 views)
 
-- `citizen.account` | PK: id | FKs: none | model: account | rows: business (5) | unique: [account_pan_hash_key]; check: [chk_ca_kyc, chk_ca_pan_hash_format, chk_ca_status]
-- `citizen.consent` | PK: id | FKs: none | model: consent | rows: business (4) | -
-- `citizen.session` | PK: id | FKs: none | model: session | rows: business (22) | -
+- `citizen.account` | PK: id | FKs: none | model: account | rows: business (4) | unique: [account_pan_hash_key]; check: [chk_ca_kyc, chk_ca_pan_hash_format, chk_ca_status]
+- `citizen.consent` | PK: id | FKs: none | model: consent | rows: business (3) | -
+- `citizen.session` | PK: id | FKs: none | model: session | rows: business (17) | -
 
 ### Schema: `claims` (5 tables, 0 views)
 
-- `claims.form_i_claim` | PK: id | FKs: none | model: form_i_claim | rows: business (2) | check: [chk_fic_intake, chk_fic_ownership, chk_fic_payee...]
-- `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: business (3) | check: [chk_fcp_title]
+- `claims.form_i_claim` | PK: id | FKs: none | model: form_i_claim | rows: empty (0) | check: [chk_fic_intake, chk_fic_ownership, chk_fic_payee...]
+- `claims.form_i_claim_plot` | PK: id | FKs: form_i_claim_id -> claims.form_i_claim.id | model: form_i_claim_plot | rows: empty (0) | check: [chk_fcp_title]
 - `claims.grievance` | PK: id | FKs: none | model: grievance | rows: empty (0) | check: [chk_grv_capa, chk_grv_resolution]
 - `claims.notification_publication` | PK: none | FKs: none | model: notification_publication | rows: empty (0) | check: [chk_pub_type]
-- `claims.share_register` | PK: share_reg_id | FKs: none | model: share_register | rows: empty (0) | check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
+- `claims.share_register` | PK: share_reg_id | FKs: khatian_share_id -> master.khatian_share.share_id | model: share_register | rows: empty (0) | unique: [uq_share_register_proposal_slice]; check: [chk_sr_citizen, chk_sr_owner_type, chk_sr_share_status]
 
 ### Schema: `disbursement` (8 tables, 0 views)
 
@@ -87,7 +89,7 @@
 - `employment.nominee_pool` | PK: pool_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd | model: employment_nominee_pool | rows: empty (0) | unique: [uq_nominee_pool_pan_project]; check: [chk_pool_status, chk_threshold_met]
 - `employment.nominee_pool_contribution` | PK: id | FKs: share_reg_id -> claims.share_register.share_reg_id, pool_id -> employment.nominee_pool.pool_id | model: employment_nominee_pool_contribution | rows: empty (0) | triggers: [trg_pool_progress]; unique: [uq_contribution_pool_share]; check: [chk_contribution_status]
 
-### Schema: `master` (37 tables, 2 views)
+### Schema: `master` (38 tables, 2 views)
 
 - `master.acqu_mode` | PK: acq_mode_id | FKs: none | model: acqu_mode | rows: config (9) | -
 - `master.app_modules` | PK: module_code | FKs: none | model: app_modules | rows: config (13) | -
@@ -102,9 +104,10 @@
 - `master.external_exchange_type` | PK: exchange_type | FKs: none | model: external_exchange_type | rows: config (24) | -
 - `master.external_party` | PK: party_id | FKs: none | model: external_party | rows: config (17) | unique: [external_party_party_code_key]
 - `master.gis_plot` | PK: gis_plot_id | FKs: none | model: gis_plot | rows: empty (0) | unique: [uq_gis_plot]
-- `master.khatian` | PK: khatian_id | FKs: plot_id -> master.land_plot.plot_id | model: khatian | rows: empty (0) | -
-- `master.khatian_share` | PK: share_id | FKs: khatian_id -> master.khatian.khatian_id, owner_id -> master.land_owner.owner_id | model: khatian_share | rows: empty (0) | check: [chk_khatian_share_status]
-- `master.land_owner` | PK: owner_id | FKs: none | model: land_owner | rows: config (1) | unique: [land_owner_owner_code_key]
+- `master.khatian` | PK: khatian_id | FKs: none | model: khatian | rows: empty (0) | -
+- `master.khatian_plot` | PK: khatian_plot_id | FKs: khatian_id -> master.khatian.khatian_id, plot_id -> master.land_plot.plot_id | model: khatian_plot | rows: empty (0) | unique: [uq_khatian_plot]; check: [khatian_plot_plot_share_acres_check]
+- `master.khatian_share` | PK: share_id | FKs: khatian_id -> master.khatian.khatian_id, khatian_plot_id -> master.khatian_plot.khatian_plot_id, owner_id -> master.land_owner.owner_id | model: khatian_share | rows: empty (0) | check: [chk_khatian_share_status]
+- `master.land_owner` | PK: owner_id | FKs: none | model: land_owner | rows: empty (0) | unique: [land_owner_owner_code_key, land_owner_pan_hash_key]
 - `master.land_plot` | PK: plot_id | FKs: none | model: land_plot | rows: empty (0) | unique: [uq_land_plot]; check: [chk_land_plot_area]
 - `master.landclass` | PK: landc_id | FKs: none | model: landclass | rows: config (688) | -
 - `master.landtype` | PK: landt_id | FKs: none | model: landtype | rows: config (16) | -
@@ -116,10 +119,10 @@
 - `master.plot_gis_mapping` | PK: mapping_id | FKs: gis_plot_id -> master.gis_plot.gis_plot_id, plot_id -> master.land_plot.plot_id | model: plot_gis_mapping | rows: empty (0) | unique: [uq_plot_gis_mapping]; check: [chk_pgm_fraction]
 - `master.plot_purchase_status` | PK: purchase_status_id | FKs: gis_plot_id -> master.gis_plot.gis_plot_id, plot_id -> master.land_plot.plot_id | model: plot_purchase_status | rows: empty (0) | check: [chk_pps_area, chk_pps_basis]
 - `master.present_land_use` | PK: id | FKs: none | model: present_land_use | rows: config (16) | -
-- `master.proj_aprv` | PK: aprv_cd | FKs: proj_cd -> master.project.proj_cd | model: ProjAprv | rows: config (4) | check: [chk_proj_aprv_aprv_level, chk_proj_aprv_aprv_type]
-- `master.proj_aprv_location` | PK: aprv_location_code | FKs: aprv_cd -> master.proj_aprv.aprv_cd | model: ProjAprvLocation | rows: config (8) | -
-- `master.project` | PK: proj_cd | FKs: tenant_id -> master.tenant.tenant_id, gis_plot_id -> master.gis_plot.gis_plot_id | model: Project | rows: config (2) | check: [chk_project_status]
-- `master.project_mine` | PK: proj_cd, mine_cd | FKs: mine_cd -> master.mine.mine_cd, proj_cd -> master.project.proj_cd | model: project_mine | rows: config (2) | -
+- `master.proj_aprv` | PK: aprv_cd | FKs: proj_cd -> master.project.proj_cd | model: ProjAprv | rows: config (5) | check: [chk_proj_aprv_aprv_level, chk_proj_aprv_aprv_type]
+- `master.proj_aprv_location` | PK: aprv_location_code | FKs: aprv_cd -> master.proj_aprv.aprv_cd | model: ProjAprvLocation | rows: config (16) | -
+- `master.project` | PK: proj_cd | FKs: tenant_id -> master.tenant.tenant_id, gis_plot_id -> master.gis_plot.gis_plot_id | model: Project | rows: config (3) | check: [chk_project_status]
+- `master.project_mine` | PK: proj_cd, mine_cd | FKs: mine_cd -> master.mine.mine_cd, proj_cd -> master.project.proj_cd | model: project_mine | rows: config (4) | -
 - `master.ps` | PK: ps_lgd | FKs: none | model: ps | rows: config (161) | -
 - `master.satellite_freeze` | PK: freeze_id | FKs: none | model: satellite_freeze | rows: empty (0) | unique: [uq_satellite]; check: [chk_sf_event]
 - `master.sor_rate` | PK: rate_id | FKs: asset_type_id -> master.asset_type.asset_type_id | model: sor_rate | rows: empty (0) | -
@@ -131,22 +134,20 @@
 - `master.mine_master` [VIEW] | model: NO-MODEL | read-only database view
 - `master.project_quota_status` [VIEW] | model: NO-MODEL | read-only database view
 
-### Schema: `paf` (5 tables, 3 views)
+### Schema: `paf` (4 tables, 2 views)
 
 - `paf.paf_asset` | PK: asset_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_asset.asset_id | model: paf_asset | rows: empty (0) | -
 - `paf.paf_card` | PK: card_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_card.card_id | model: paf_card | rows: empty (0) | unique: [paf_card_card_no_key]; check: [chk_paf_card_status, chk_paf_card_type]
 - `paf.paf_family` | PK: paf_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd, proposal_id -> acquisition.acq_proposal.proposal_id, superseded_by -> paf.paf_family.paf_id | model: paf_family | rows: empty (0) | check: [chk_paf_dep]
 - `paf.paf_family_member` | PK: member_id | FKs: owner_id -> master.land_owner.owner_id, paf_id -> paf.paf_family.paf_id | model: paf_family_member | rows: empty (0) | unique: [uq_paf_member]
-- `paf.paf_id_sequence` | PK: proj_cd | FKs: proj_cd -> master.project.proj_cd | model: paf_id_sequence | rows: empty (0) | check: [chk_paf_id_sequence_last_seq]
 
 **Views in `paf`**:
 - `paf.asset` [VIEW] | model: NO-MODEL | read-only database view
 - `paf.family` [VIEW] | model: NO-MODEL | read-only database view
-- `paf.id_sequence` [VIEW] | model: NO-MODEL | read-only database view
 
 ### Schema: `payroll` (3 tables, 1 views)
 
-- `payroll.award_sequence` | PK: project_id | FKs: none | model: payroll_award_sequence | rows: business (1) | -
+- `payroll.award_sequence` | PK: project_id | FKs: none | model: payroll_award_sequence | rows: empty (0) | -
 - `payroll.compensation_payroll` | PK: id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: compensation_payroll | rows: empty (0) | -
 - `payroll.compensation_payroll_line` | PK: id | FKs: claim_id -> claims.form_i_claim.id, payroll_id -> payroll.compensation_payroll.id | model: compensation_payroll_line | rows: empty (0) | -
 
@@ -159,61 +160,59 @@
 - `possession.record` | PK: possession_id | FKs: proposal_id -> acquisition.acq_proposal.proposal_id, superseded_by -> possession.record.possession_id | model: record | rows: empty (0) | triggers: [trg_possession_locked]; check: [chk_poss_collector, chk_poss_geofence, chk_poss_lock...]
 - `possession.sync_outbox` | PK: sync_id | FKs: device_id -> possession.mobile_device.device_id | model: sync_outbox | rows: empty (0) | -
 
-### Schema: `public` (53 tables, 3 views)
+### Schema: `public` (51 tables, 3 views)
 
 - `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (57) | -
-- `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: empty (0) | -
-- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (368) | -
+- `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: business (1) | -
+- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (378) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
-- `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: business (1) | -
-- `public.captcha_audit_log` | PK: id | FKs: none | model: captcha_audit_log | rows: config (245) | -
+- `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: empty (0) | -
 - `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
-- `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (1) | -
-- `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (39) | -
+- `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (2) | -
+- `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (65) | -
 - `public.deadline_tracker` | PK: id | FKs: none | model: deadline_tracker | rows: empty (0) | -
 - `public.document` | PK: id | FKs: none | model: document | rows: empty (0) | -
-- `public.document_instance` | PK: document_instance_id | FKs: pdf_file_id -> public.file_record.file_id, template_code -> public.document_template.template_code | model: document_instance | rows: business (10) | -
+- `public.document_instance` | PK: document_instance_id | FKs: pdf_file_id -> public.file_record.file_id, template_code -> public.document_template.template_code | model: document_instance | rows: business (11) | -
 - `public.document_template` | PK: id | FKs: none | model: document_template | rows: config (33) | -
 - `public.document_template_field` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_field | rows: config (25) | -
 - `public.document_template_signature` | PK: id | FKs: template_code -> public.document_template.template_code | model: document_template_signature | rows: config (34) | -
-- `public.entity_flag` | PK: id | FKs: none | model: entity_flag | rows: business (98) | -
+- `public.entity_flag` | PK: id | FKs: none | model: entity_flag | rows: business (28) | -
 - `public.event_registry` | PK: id | FKs: none | model: event_registry | rows: business (10) | -
-- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (258) | -
-- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (248) | -
-- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (248) | -
+- `public.file_attachment` | PK: file_attachment_id | FKs: file_id -> public.file_record.file_id | model: file_attachment | rows: business (221) | -
+- `public.file_record` | PK: file_id | FKs: none | model: file_record | rows: business (245) | -
+- `public.file_version` | PK: file_version_id | FKs: file_id -> public.file_record.file_id | model: file_version | rows: business (245) | -
 - `public.language` | PK: language_id | FKs: none | model: language | rows: config (4) | -
 - `public.manual_milestone` | PK: id | FKs: none | model: manual_milestone | rows: empty (0) | -
 - `public.milestone_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: milestone_definition | rows: config (60) | unique: [milestone_definition_module_code_milestone_code_key]
 - `public.milestone_dependency` | PK: id | FKs: milestone_id -> public.milestone_definition.id, required_milestone_id -> public.milestone_definition.id | model: milestone_dependency | rows: business (44) | unique: [milestone_dependency_milestone_id_required_milestone_id_key]
 - `public.model_has_permission` | PK: permission_id, model_type, model_id | FKs: permission_id -> public.permission.permission_id | model: model_has_permission | rows: empty (0) | -
 - `public.model_has_role` | PK: role_id, model_type, model_id | FKs: role_id -> public.role.role_id | model: model_has_role | rows: config (32) | -
-- `public.notification_log` | PK: id | FKs: none | model: notification_log | rows: business (1308) | -
+- `public.notification_log` | PK: id | FKs: none | model: notification_log | rows: business (1407) | -
 - `public.notification_preference` | PK: id | FKs: none | model: notification_preference | rows: business (1) | -
 - `public.notification_rule` | PK: id | FKs: event_id -> public.event_registry.id, template_id -> public.notification_template.id | model: notification_rule | rows: config (9) | -
 - `public.notification_template` | PK: id | FKs: none | model: notification_template | rows: config (6) | -
-- `public.otp_session` | PK: id | FKs: user_id -> public.user.user_id | model: otp_session | rows: business (429) | -
-- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (2174) | -
+- `public.otp_session` | PK: id | FKs: user_id -> public.user.user_id | model: otp_session | rows: business (423) | -
+- `public.outbox_events` | PK: id | FKs: none | model: outbox_events | rows: business (2173) | -
 - `public.permission` | PK: permission_id | FKs: none | model: permission | rows: config (212) | -
 - `public.process_definition` | PK: id | FKs: module_code -> master.app_modules.module_code | model: process_definition | rows: config (7) | unique: [process_definition_process_code_key]
-- `public.process_instance` | PK: id | FKs: process_definition_id -> public.process_definition.id | model: process_instance | rows: business (1) | unique: [process_instance_entity_type_entity_id_key]
-- `public.process_step_definition` | PK: id | FKs: group_id -> public.process_step_group.id | model: process_step_definition | rows: config (92) | unique: [uq_process_step_def]
-- `public.process_step_group` | PK: id | FKs: none | model: process_step_group | rows: config (80) | unique: [uq_process_step_group]
+- `public.process_instance` | PK: id | FKs: process_definition_id -> public.process_definition.id | model: process_instance | rows: business (3) | unique: [process_instance_entity_type_entity_id_key]
+- `public.process_step_definition` | PK: id | FKs: group_id -> public.process_step_group.id | model: process_step_definition | rows: config (92) | unique: [uq_process_step_def]; check: [chk_psd_completion_source]
+- `public.process_step_group` | PK: id | FKs: none | model: process_step_group | rows: config (84) | unique: [uq_process_step_group]
 - `public.process_step_tracking` | PK: id | FKs: completed_by -> public.user.user_id | model: process_step_tracking | rows: empty (0) | unique: [uq_process_step_tracking]
-- `public.proposal_snapshot` | PK: id | FKs: none | model: proposal_snapshot | rows: empty (0) | unique: [proposal_snapshot_proposal_id_version_key]
 - `public.role` | PK: role_id | FKs: none | model: role | rows: config (20) | -
 - `public.role_has_permission` | PK: role_id, permission_id | FKs: permission_id -> public.permission.permission_id, role_id -> public.role.role_id | model: role_has_permission | rows: config (1068) | -
-- `public.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 - `public.sys_config` | PK: id | FKs: none | model: sys_config | rows: config (4) | -
-- `public.timeline_event` | PK: id | FKs: none | model: timeline_event | rows: business (17) | -
-- `public.translation` | PK: translation_id | FKs: language_id -> public.language.language_id | model: translation | rows: config (3138) | -
+- `public.timeline_event` | PK: id | FKs: none | model: timeline_event | rows: business (4) | -
+- `public.translation` | PK: translation_id | FKs: language_id -> public.language.language_id | model: translation | rows: config (4133) | -
 - `public.user` | PK: user_id | FKs: tenant_id -> master.tenant.tenant_id | model: user | rows: business (31) | -
 - `public.user_org_scope` | PK: id | FKs: area_cd -> master.area.area_cd, mine_cd -> master.mine.mine_cd, user_id -> public.user.user_id | model: user_org_scope | rows: business (44) | triggers: [trg_val_mine_area]; check: [chk_scope_consistency]
 - `public.workflow_action_history` | PK: wah_id | FKs: user_id -> public.user.user_id | model: workflow_action_history | rows: business (1) | -
 - `public.workflow_review_task` | PK: review_task_id | FKs: none | model: workflow_review_task | rows: empty (0) | -
-- `public.workflow_states` | PK: state_id | FKs: none | model: workflow_states | rows: config (101) | unique: [uq_workflow_state]
-- `public.workflow_task` | PK: workflow_task_id | FKs: none | model: workflow_task | rows: business (17) | -
-- `public.workflow_transitions` | PK: transition_id | FKs: none | model: workflow_transitions | rows: config (125) | -
+- `public.workflow_routing_action` | PK: routing_action_id | FKs: parent_return_id -> public.workflow_routing_action.routing_action_id, process_instance_id -> public.process_instance.id, supersedes_id -> public.workflow_routing_action.routing_action_id | model: workflow_routing_action | rows: empty (0) | check: [chk_wra_action_type, chk_wra_mode, chk_wra_status]
+- `public.workflow_states` | PK: state_id | FKs: none | model: workflow_states | rows: config (104) | unique: [uq_workflow_state]
+- `public.workflow_task` | PK: workflow_task_id | FKs: none | model: workflow_task | rows: business (29) | -
+- `public.workflow_transitions` | PK: transition_id | FKs: none | model: workflow_transitions | rows: config (180) | -
 
 **Views in `public`**:
 - `public.employment_application` [VIEW] | model: NO-MODEL | read-only database view
@@ -245,6 +244,7 @@
 | `acquisition.plot_schedule.proposal_id` | `acquisition.acq_proposal.proposal_id` | `fk_schedule_proposal` | COMPLIANT |
 | `audit.activity_log.application_log_id` | `audit.application_log.id` | `fk_activity_application_log` | VIOLATION: FK column 'application_log_id' does not match target PK 'id' |
 | `claims.form_i_claim_plot.form_i_claim_id` | `claims.form_i_claim.id` | `fk_form_i_claim_plot_claim` | VIOLATION: FK column 'form_i_claim_id' does not match target PK 'id' |
+| `claims.share_register.khatian_share_id` | `master.khatian_share.share_id` | `share_register_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
 | `disbursement.annuity_installment.order_id` | `disbursement.order.order_id` | `annuity_installment_order_id_fkey` | COMPLIANT |
 | `disbursement.annuity_installment.schedule_id` | `disbursement.annuity_schedule.schedule_id` | `annuity_installment_schedule_id_fkey` | COMPLIANT |
 | `disbursement.form_d_ledger.order_id` | `disbursement.order.order_id` | `form_d_ledger_order_id_fkey` | COMPLIANT |
@@ -263,9 +263,11 @@
 | `master.area.state_lgd` | `master.state.state_lgd` | `fk_area_state` | COMPLIANT |
 | `master.checklist_requirement_rule.module_code` | `master.app_modules.module_code` | `fk_chklist_module` | COMPLIANT |
 | `master.comp_rate_config.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `comp_rate_config_acq_mode_id_fkey` | COMPLIANT |
+| `master.khatian_plot.khatian_id` | `master.khatian.khatian_id` | `khatian_plot_khatian_id_fkey` | COMPLIANT |
+| `master.khatian_plot.plot_id` | `master.land_plot.plot_id` | `khatian_plot_plot_id_fkey` | COMPLIANT |
 | `master.khatian_share.khatian_id` | `master.khatian.khatian_id` | `khatian_share_khatian_id_fkey` | COMPLIANT |
+| `master.khatian_share.khatian_plot_id` | `master.khatian_plot.khatian_plot_id` | `khatian_share_khatian_plot_id_fkey` | COMPLIANT |
 | `master.khatian_share.owner_id` | `master.land_owner.owner_id` | `khatian_share_owner_id_fkey` | COMPLIANT |
-| `master.khatian.plot_id` | `master.land_plot.plot_id` | `khatian_plot_id_fkey` | COMPLIANT |
 | `master.mine.area_cd` | `master.area.area_cd` | `fk_mine_area` | COMPLIANT |
 | `master.mutation_share.khatian_share_id` | `master.khatian_share.share_id` | `mutation_share_khatian_share_id_fkey` | VIOLATION: FK column 'khatian_share_id' does not match target PK 'share_id' |
 | `master.mutation_share.mutation_id` | `master.mutation.mutation_id` | `mutation_share_mutation_id_fkey` | COMPLIANT |
@@ -293,7 +295,6 @@
 | `paf.paf_family.proj_cd` | `master.project.proj_cd` | `fk_paf_family_project` | COMPLIANT |
 | `paf.paf_family.proposal_id` | `acquisition.acq_proposal.proposal_id` | `fk_paf_family_proposal` | COMPLIANT |
 | `paf.paf_family.superseded_by` | `paf.paf_family.paf_id` | `paf_family_superseded_by_fkey` | APPROVED_EXCEPTION (self-referential hierarchy / versioning chain) |
-| `paf.paf_id_sequence.proj_cd` | `master.project.proj_cd` | `fk_paf_id_sequence_project` | COMPLIANT |
 | `payroll.compensation_payroll_line.claim_id` | `claims.form_i_claim.id` | `compensation_payroll_line_claim_id_fkey` | VIOLATION: FK column 'claim_id' does not match target PK 'id' |
 | `payroll.compensation_payroll_line.payroll_id` | `payroll.compensation_payroll.id` | `compensation_payroll_line_payroll_id_fkey` | VIOLATION: FK column 'payroll_id' does not match target PK 'id' |
 | `payroll.compensation_payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `compensation_payroll_acq_mode_id_fkey` | COMPLIANT |
@@ -330,11 +331,14 @@
 | `public.user_org_scope.user_id` | `public.user.user_id` | `user_org_scope_user_id_fkey` | COMPLIANT |
 | `public.user.tenant_id` | `master.tenant.tenant_id` | `fk_user_tenant` | COMPLIANT |
 | `public.workflow_action_history.user_id` | `public.user.user_id` | `fk_wah_user` | COMPLIANT |
+| `public.workflow_routing_action.parent_return_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_parent_return_id_fkey` | VIOLATION: FK column 'parent_return_id' does not match target PK 'routing_action_id' |
+| `public.workflow_routing_action.process_instance_id` | `public.process_instance.id` | `workflow_routing_action_process_instance_id_fkey` | VIOLATION: FK column 'process_instance_id' does not match target PK 'id' |
+| `public.workflow_routing_action.supersedes_id` | `public.workflow_routing_action.routing_action_id` | `workflow_routing_action_supersedes_id_fkey` | VIOLATION: FK column 'supersedes_id' does not match target PK 'routing_action_id' |
 | `rnr.payroll_line.asset_type_id` | `master.asset_type.asset_type_id` | `payroll_line_asset_type_id_fkey` | COMPLIANT |
 | `rnr.payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `payroll_acq_mode_id_fkey` | COMPLIANT |
 | `rnr.payroll.proposal_id` | `acquisition.acq_proposal.proposal_id` | `payroll_proposal_id_fkey` | COMPLIANT |
 
-- **FK Audit Summary**: 101 total FKs | 79 Compliant | 5 Approved Whitelist Exceptions | 17 Violations
+- **FK Audit Summary**: 106 total FKs | 80 Compliant | 5 Approved Whitelist Exceptions | 21 Violations
 
 ## Appendix B: Anomaly Appendix
 
@@ -355,6 +359,7 @@ In accordance with PRD §19.2 and the Justified Complexity Register (J8), citize
 These columns are NEVER foreign-keyed in the database catalog; identity verification and cross-project anti-duplication are enforced via indexed query lookups and application-layer cryptographic guards.
 
 - `citizen.account.pan_hash` (character) — unconstrained hashed identity column
+- `claims.share_register.pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.annuity_schedule.current_payee_pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.entitlement_ledger.payee_pan_hash` (character) — unconstrained hashed identity column
 - `disbursement.form_d_ledger.payee_pan_hash` (character) — unconstrained hashed identity column
@@ -369,4 +374,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.bank_account.pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 93922abf84cefd40f6c18baefc3bb3daf20a7c7323e56d3a92f7083ffec96344 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 4d8598c91d09fe61c63d32029489d8e2c148e02a20a00ef1c209ad27adfb4105 -->

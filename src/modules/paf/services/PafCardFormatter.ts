@@ -1,4 +1,3 @@
-import crypto from 'crypto'
 import { pafCardConfig } from '@/core/config/paf-card.config'
 
 export interface FormattedPafCardData {
@@ -29,20 +28,23 @@ export interface FormattedPafCardData {
 
 export class PafCardFormatter {
   /**
-   * Generates a 16-character grouped security identifier (e.g. D763-6419-E9FD-ADC9)
-   * derived deterministically from card number or card ID.
+   * Formats a 16-digit stored PAF ID string into 4-4-4-4 Aadhaar display spacing (DEC-11).
+   * e.g. '4101847293051647' -> '4101 8472 9305 1647'
+   * Spacing is render-only: never stored in DB or URLs.
    */
-  static deriveSecurityIdentifier(cardNoOrId: string): string {
-    const trimmed = (cardNoOrId || '').trim().toUpperCase()
-    if (/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(trimmed)) {
-      return trimmed
+  static formatDisplay(rawPafId: string): string {
+    const cleaned = (rawPafId || '').replace(/[\s-]/g, '')
+    if (cleaned.length === 16) {
+      return `${cleaned.slice(0, 4)} ${cleaned.slice(4, 8)} ${cleaned.slice(8, 12)} ${cleaned.slice(12, 16)}`
     }
-    const hash = crypto.createHash('sha256').update(trimmed).digest('hex').toUpperCase()
-    const part1 = hash.slice(0, 4)
-    const part2 = hash.slice(4, 8)
-    const part3 = hash.slice(8, 12)
-    const part4 = hash.slice(12, 16)
-    return `${part1}-${part2}-${part3}-${part4}`
+    return rawPafId
+  }
+
+  /**
+   * Renders the front security identifier in 4-4-4-4 spaced form.
+   */
+  static deriveSecurityIdentifier(pafIdOrCardNo: string): string {
+    return this.formatDisplay(pafIdOrCardNo)
   }
 
   /**
@@ -120,10 +122,8 @@ export class PafCardFormatter {
     const addressStr = addressParts.length > 0 ? addressParts.join(', ') : 'ECL Mining Area'
     const fullAddress = pin ? `Address: ${addressStr} PIN: ${pin}` : `Address: ${addressStr}`
 
-    // 6. Security Identifier (uses card-style pafId directly, or derives deterministically)
-    const securityIdentifier = this.deriveSecurityIdentifier(
-      pafId && /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(pafId) ? pafId : cardNo
-    )
+    // 6. Security Identifier: 4-4-4-4 spaced 16-digit PAF identifier (DEC-11)
+    const securityIdentifier = this.formatDisplay(pafId)
 
     // 7. QR Code Value
     // Encodes a verifiable digital payload linking to COALRR card verification

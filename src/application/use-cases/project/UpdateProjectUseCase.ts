@@ -8,6 +8,7 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
 import { NotFoundException } from '@/core/errors'
 import { ProjectAlreadyLockedException } from '@/domain'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export interface UpdateProjectRequest {
   id: string
@@ -93,9 +94,10 @@ export class UpdateProjectUseCase implements IUseCase<UpdateProjectRequest, Upda
 
     // 4. Publish events
     const domainEvents = project.clearDomainEvents()
-    for (const event of domainEvents) { await EventBus.publish({
+    for (const event of domainEvents) {
+      await EventBus.publish({
         event_name: event.event_type,
-        module: 'project-master',
+        module: MODULE_CODES.PROJECT,
         user_id: request.user_id,
         entity_id: event.aggregateId,
         data: event.payload,

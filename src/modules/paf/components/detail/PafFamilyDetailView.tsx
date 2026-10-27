@@ -67,7 +67,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   const { data: family, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['paf-family-detail', pafId],
     queryFn: async () => {
-      const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
+      const res = await fetch(`/api/paf/family/${pafId}`)
       if (!res.ok) {
         throw new Error('Failed to load family details')
       }
@@ -94,7 +94,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   const handleWorkflowAction = async (transitionName: string) => {
     try {
       if (transitionName === 'SUBMIT') {
-        const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}/submit`, {
+        const res = await fetch(`/api/paf/family/${pafId}/submit`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ comments: 'Submitted for Field Survey' }),
@@ -106,7 +106,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         toast.success(t('messages.submitted_success', { defaultMessage: 'Submitted for field survey successfully.' }))
         refetch()
       } else if (transitionName === 'VERIFY_PAN') {
-        const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}/verify`, {
+        const res = await fetch(`/api/paf/family/${pafId}/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pan_verified: true, comments: 'Officer verified PAN and identity' }),
@@ -118,7 +118,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         toast.success(t('messages.pan_verified_success', { defaultMessage: 'PAN and identity verified successfully.' }))
         refetch()
       } else if (transitionName === 'LOCK_CENSUS') {
-        const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}/lock`, {
+        const res = await fetch(`/api/paf/family/${pafId}/lock`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ comments: 'Final census lock approved by Area Officer' }),
@@ -138,7 +138,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   // 3. Asset Justification Submission
   const saveJustificationMutation = useMutation({
     mutationFn: async ({ assetId, text }: { assetId: string; text: string }) => {
-      const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}/assets/${assetId}`, {
+      const res = await fetch(`/api/paf/family/${pafId}/assets/${assetId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ justification: text }),
@@ -237,7 +237,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
 
           {family.census_state !== 'LOCKED' && (
             <Button variant="outline" size="sm" asChild className="gap-1.5">
-              <Link href={`/paf-census/${proposalId}/new?pafId=${encodeURIComponent(pafId)}`}>
+              <Link href={`/paf-census/${proposalId}/new?pafId=${pafId}`}>
                 <Edit className="w-3.5 h-3.5" /> {t('actions.edit_census', { defaultMessage: 'Edit Census' })}
               </Link>
             </Button>

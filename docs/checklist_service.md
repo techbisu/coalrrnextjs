@@ -66,6 +66,8 @@ The Checklist Service interacts directly with the **Workflow Engine** to gate st
 
 2. **Dynamic Rule Evaluation (`GetChecklistStatusUseCase.ts`)**:
    Evaluates `show_if` rules against the context map on every render to ensure only relevant statutory requirements are presented to the user.
+   - **Real Workflow State:** Preserves the entity's genuine workflow state in `current_stage_cd`, `current_state`, `workflowState`, and `currentStateCode` (e.g., `'Drafting'`), ensuring state-based condition rules (`show_if: { current_stage_cd: 'Drafting' }`) evaluate correctly.
+   - **Statutory Stage Context:** Exposes dedicated keys for legal/statutory stage progression: `statutory_stage`, `statutory_stage_cd`, `current_statutory_stage`, `statutory_stage_order`, and `current_statutory_stage_order` (e.g., `'INIT'`, `'SECTION_4'`, `'SECTION_7'`).
    
 3. **Virtual Context Cloning (`context_source`)**:
    If a requirement rule configures `input_schema.context_source = "adjacent_mine_cds"`, the engine dynamically reads the array from the entity's context and spawns cloned virtual rules for each target (e.g., `Form-VII (Mine A)`, `Form-VII (Mine B)`). These virtual rules carry a `contextId` which is securely passed to the Document Engine.
@@ -207,4 +209,38 @@ The Checklist Service integrates directly with the unified [`FactResolver`](file
    - [`src/core/flags/adapters/AcqLandScheduleFactAdapter.ts`](file:///d:/coalrrnextjs/src/core/flags/adapters/AcqLandScheduleFactAdapter.ts)
    - [`src/core/checklist/usecases/GetChecklistStatusUseCase.ts`](file:///d:/coalrrnextjs/src/core/checklist/usecases/GetChecklistStatusUseCase.ts)
    - [`tests/unit/core/checklist/ChecklistConditionContextIntegration.test.ts`](file:///d:/coalrrnextjs/tests/unit/core/checklist/ChecklistConditionContextIntegration.test.ts)
+
+---
+
+## Statutory Stage Categorization & Progressive Unlocking
+
+To align with statutory acts (such as CBA Act 1957, Direct Purchase, and RFCTLARR 2013), checklist requirements are categorized into statutory stages and unlocked sequentially:
+
+### 1. Statutory Stages by Acquisition Mode
+- **CBA Act (`acq_mode_id = 1`)**:
+  - `INIT` (Order 1): Initiation Checklist & Preliminary Boundary Records
+  - `SECTION_4` (Order 2): Section 4 Notification Checklist (Draft Notification, Form-IV, Form-XXII)
+  - `SECTION_7` (Order 3): Section 7 Objection Enquiry Report Checklist
+  - `SECTION_9` (Order 4): Section 9 Declaration Checklist
+  - `SECTION_11` (Order 5): Section 11 Vesting Order Checklist
+- **Direct Purchase (`acq_mode_id = 2`)**:
+  - `INIT` (Order 1): Initiation & Title Checklist
+  - `NEGOTIATION` (Order 2): Price Negotiation Checklist
+  - `DEED_EXECUTION` (Order 3): Sale Deed Execution Checklist
+  - `MUTATION` (Order 4): Land Mutation & Handover Checklist
+- **RFCTLARR (`acq_mode_id = 3` or `6`)**:
+  - `INIT` (Order 1): Initiation Checklist
+  - `STATE_LA` (Order 2): State LA & Cost Deposit Checklist
+  - `SEC_19` (Order 3): Section 19 Declaration Checklist
+  - `MUTATION` (Order 4): Award & Mutation Checklist
+
+### 2. Sequential Unlocking Architecture
+- The backend (`GetChecklistStatusUseCase`) maps the active proposal workflow state to its statutory stage order.
+- **Rule Progressive Unlocking**:
+  - Rules for future stages (`order > currentStageOrder`) are hidden until prerequisite stages complete.
+  - Active stage (`order === currentStageOrder`) is unlocked for review/generation (`CURRENT`).
+  - Completed historical stages (`order < currentStageOrder`) are marked as `COMPLETED` and locked in read-only mode (`isReadOnly: true`).
+- **UI Architecture (`GenericChecklistWorkspace` & `StageSectionCard`)**:
+  - Replaces internal workflow step tabs with Grouped Stage Sections.
+  - Unlocked stages render as expandable cards with progress badges (`Completed` vs `Current Stage`), with the active stage expanded by default.
 

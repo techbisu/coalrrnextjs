@@ -4,6 +4,7 @@ import { IPayrollsRepository, PayrollLine } from '@/modules/payrolls/interfaces/
 import { CompensationCalculationService } from '@/modules/payrolls/services/CompensationCalculationService';
 import { AddPayrollLineSchema, AddPayrollLineInput } from '@/shared/schemas/compensation-payroll.schema';
 import { Audit } from '@/core/audit/services/AuditService';
+import { db } from '@/lib/db';
 import Decimal from 'decimal.js';
 import crypto from 'crypto';
 
@@ -42,6 +43,32 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
         }
       }
 
+      // R-5 Gate: Claim State Verification (Contract C4 M3 -> M4)
+      // If the compensation line is derived from a Form-I claim, the claim must be in 'PaymentEligible' state
+      const targetClaimId = input.claim_id || (input.share_reg_id ? (await db.share_register.findUnique({ where: { share_reg_id: input.share_reg_id }, select: { claim_id: true } }))?.claim_id : null);
+
+      if (targetClaimId) {
+        const claim = await db.form_i_claim.findFirst({
+          where: {
+            OR: [
+              { id: targetClaimId },
+              { claim_code: targetClaimId },
+            ],
+          },
+          select: { id: true, status: true, claim_code: true },
+        });
+
+        if (!claim) {
+          return Fail(`Claim '${targetClaimId}' not found`);
+        }
+
+        if (claim.status !== 'PaymentEligible') {
+          return Fail(
+            `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${targetClaimId}' to compensation payroll — claim status is '${claim.status}', expected 'PaymentEligible'`
+          );
+        }
+      }
+
       // M4 Guard: PAY-ALREADY-PURCHASED — Refuse compensation for plots already purchased/vested by ECL (Annexure B)
       if (input.plot_no && this.repo.findPlotSchedule) {
         const plotSchedule = await this.repo.findPlotSchedule(input.plot_no, payroll.proposal_id ?? undefined);
@@ -57,6 +84,16 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
             return Fail(
               `PAY-ALREADY-PURCHASED: Cannot compensate plot ${input.plot_no} — plot is fully purchased/vested by ECL (Annexure B)`
             );
+          }
+
+          // Partial plot Annexure C check: available_area arithmetic
+          if (plotSchedule.available_area !== undefined && plotSchedule.available_area !== null) {
+            const avail = Number(plotSchedule.available_area);
+            if (Number(input.own_share_acres) > avail) {
+              return Fail(
+                `PAY-EXCEEDS-AVAILABLE-AREA: Cannot compensate ${input.own_share_acres} acres on plot ${input.plot_no} — available unpurchased area is ${avail} acres`
+              );
+            }
           }
         }
       }

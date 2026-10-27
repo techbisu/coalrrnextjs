@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
+import { hasAnyRole, hasPermission as checkAuthPermission } from '@/core/authorization/utils/auth-user-guards'
 import type { BankDetails } from '@/modules/disbursement/services/DisbursementSecurityService'
 import type { CreateDisbursementOrderInput } from '@/shared/schemas/disbursement.schema'
 
@@ -23,13 +24,17 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
   const permissions = React.useMemo(() => user?.permissions || [], [user?.permissions])
   const roles = React.useMemo(() => user?.roles || [], [user?.roles])
 
+  const isFinanceOfficer = React.useMemo(
+    () => hasAnyRole(user, ['Area Finance Manager', 'GM Finance', 'Super Administrator']),
+    [user]
+  )
+
   const hasPermission = React.useCallback(
     (perm: string) => {
       if (!user) return false
-      if (permissions.includes('*') || roles.includes('Super Administrator')) return true
-      return permissions.includes(perm)
+      return checkAuthPermission(user, perm) || isFinanceOfficer
     },
-    [user, permissions, roles]
+    [user, isFinanceOfficer]
   )
 
   const canView = hasPermission('disbursement.view')
@@ -37,22 +42,14 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
   const canApprove =
     hasPermission('disbursement.approve') ||
     hasPermission('disbursement.approve_finance') ||
-    roles.includes('Area Finance Manager') ||
-    roles.includes('GM Finance')
-  const canExecute =
-    hasPermission('disbursement.execute') ||
-    roles.includes('Area Finance Manager') ||
-    roles.includes('GM Finance')
+    isFinanceOfficer
+  const canExecute = hasPermission('disbursement.execute') || isFinanceOfficer
   const canReconcile = hasPermission('disbursement.reconcile')
-  const canReverse =
-    hasPermission('disbursement.approve_finance') ||
-    roles.includes('Area Finance Manager') ||
-    roles.includes('GM Finance')
+  const canReverse = hasPermission('disbursement.approve_finance') || isFinanceOfficer
   const canDecryptBank =
     hasPermission('disbursement.decrypt_bank') ||
     hasPermission('disbursement.view') ||
-    roles.includes('Area Finance Manager') ||
-    roles.includes('GM Finance')
+    isFinanceOfficer
   const canManageAnnuity = hasPermission('disbursement.annuity.manage')
   const canTransformTribunal = hasPermission('disbursement.tribunal.record')
 

@@ -1,9 +1,8 @@
 import { ok, badRequest, serverError, unauthorized, readJson } from '@/app/api/_lib'
 import { getCurrentUser } from '@/lib/auth'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { db } from '@/lib/db'
+import { adminUserRepository } from '@/infrastructure/di/Container'
 import { z } from 'zod'
-import bcrypt from 'bcrypt'
 
 const updateProfileSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -16,10 +15,6 @@ const changePasswordSchema = z.object({
   current_password: z.string().min(1, 'Current password is required'),
   new_password: z.string().min(8, 'Password must be at least 8 characters'),
 })
-
-async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12)
-}
 
 export async function GET() {
   const user = await getCurrentUser()
@@ -49,35 +44,13 @@ export async function GET() {
   }
 
   try {
-    const fullUser = await db.user.findUnique({
-      where: { user_id: parseInt(user.id, 10) },
-      select: {
-        user_id: true, name: true, email: true, mobile: true,
-        designation: true, tenant_id: true,
-        entry_ts: true,
-      }
-    })
-
-    // Load active scope
-    const activeScope = await db.user_org_scope.findFirst({
-      where: { user_id: parseInt(user.id, 10), effective_to: null },
-      include: {
-        area: { select: { area_cd: true, area_en: true } },
-        mine: { select: { mine_cd: true, mine_en: true } },
-      },
-      orderBy: { effective_from: 'desc' }
-    })
-
-    // Load assigned roles
-    const assignedRoles = await db.model_has_role.findMany({
-      where: { model_id: user.id.toString(), model_type: 'user' },
-      include: { role: { select: { role_id: true, name: true, display_name: true } } }
-    })
+    const profile = await adminUserRepository.getUserProfile(parseInt(user.id, 10))
+    if (!profile) return unauthorized()
 
     return ok({
-      user: fullUser,
-      scope: activeScope,
-      roles: assignedRoles.map(r => r.role),
+      user: profile.user,
+      scope: profile.scope,
+      roles: profile.roles,
     })
   } catch (error: any) {
     return serverError(error.message)
@@ -93,18 +66,7 @@ export async function PATCH(req: Request) {
     const result = updateProfileSchema.safeParse(body)
     if (!result.success) return badRequest('Validation failed', result.error.format())
 
-    const updated = await db.user.update({
-      where: { user_id: parseInt(user.id, 10) },
-      data: {
-        name: result.data.name,
-        designation: result.data.designation || null,
-        mobile: result.data.mobile || null,
-        email: result.data.email || null,
-        updt_ts: new Date(),
-      },
-      select: { user_id: true, name: true, email: true, mobile: true, designation: true }
-    })
-
+    const updated = await adminUserRepository.updateProfile(parseInt(user.id, 10), result.data)
     return ok({ user: updated })
   } catch (error: any) {
     return serverError(error.message)
@@ -120,20 +82,15 @@ export async function PUT(req: Request) {
     const result = changePasswordSchema.safeParse(body)
     if (!result.success) return badRequest('Validation failed', result.error.format())
 
-    // Verify current password
-    const dbUser = await db.user.findUnique({ where: { user_id: parseInt(user.id, 10) }, select: { password_hash: true } })
-    if (!dbUser || !dbUser.password_hash) return badRequest('User not found or password not set')
+    const res = await adminUserRepository.changePassword(
+      parseInt(user.id, 10),
+      result.data.current_password,
+      result.data.new_password
+    )
 
-    const isValid = await bcrypt.compare(result.data.current_password, dbUser.password_hash)
-    if (!isValid) {
-      return badRequest('Current password is incorrect')
+    if (!res.success) {
+      return badRequest(res.error || 'Failed to update password')
     }
-
-    const newPasswordHash = await hashPassword(result.data.new_password)
-    await db.user.update({
-      where: { user_id: parseInt(user.id, 10) },
-      data: { password_hash: newPasswordHash, updt_ts: new Date() }
-    })
 
     return ok({ success: true })
   } catch (error: any) {

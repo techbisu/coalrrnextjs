@@ -2,7 +2,6 @@ import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { syncRolesSchema } from '@/authorization/validators'
 import { roleService } from '@/infrastructure/di/Container'
-import { db } from '@/lib/db'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
@@ -10,11 +9,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   try {
     const { id } = await params
-    const userRoles = await db.model_has_role.findMany({
-      where: { model_id: id, model_type: 'user' },
-      include: { role: true },
-    })
-    return ok(userRoles.map((ur) => ur.role))
+    const roles = await roleService.getUserRoles(id)
+    return ok(roles)
   } catch (error: any) {
     return serverError(error.message)
   }
@@ -33,14 +29,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     const { roleIds } = result.data
-    const roles = await db.role.findMany({
-      where: { role_id: { in: roleIds } },
-    })
-
-    await roleService.syncUserRoles(
-      id,
-      roles.map((r) => r.name)
-    )
+    await roleService.setUserRoles(id, roleIds)
 
     return ok({ success: true })
   } catch (error: any) {

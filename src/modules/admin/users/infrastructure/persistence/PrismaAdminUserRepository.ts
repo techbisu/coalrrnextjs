@@ -1,6 +1,7 @@
 import { IAdminUserRepository } from '../../domain/repositories/IAdminUserRepository'
 import { AdminUser, AdminUserProps } from '../../domain/entities/AdminUser'
 import { db } from '@/lib/db'
+import bcrypt from 'bcrypt'
 
 export class PrismaAdminUserRepository implements IAdminUserRepository {
   private mapToDomain(record: any): AdminUser {
@@ -200,5 +201,197 @@ export class PrismaAdminUserRepository implements IAdminUserRepository {
     const numericId = typeof id === 'string' ? parseInt(id, 10) : id;
     if (isNaN(numericId)) throw new Error('Invalid user ID');
     await db.user.delete({ where: { user_id: numericId } })
+  }
+
+  async getUserDetails(idOrIdentifier: string): Promise<any | null> {
+    let user: any = null
+    const numId = Number(idOrIdentifier)
+
+    if (!isNaN(numId)) {
+      user = await db.user.findUnique({
+        where: { user_id: numId },
+        select: {
+          user_id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          designation: true,
+          tenant_id: true,
+          user_org_scopes: {
+            include: {
+              area: { select: { area_en: true } },
+              mine: { select: { mine_en: true } },
+            },
+          },
+        },
+      })
+    } else {
+      user = await db.user.findFirst({
+        where: {
+          OR: [
+            { email: idOrIdentifier },
+            { name: idOrIdentifier },
+          ],
+        },
+        select: {
+          user_id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          designation: true,
+          tenant_id: true,
+          user_org_scopes: {
+            include: {
+              area: { select: { area_en: true } },
+              mine: { select: { mine_en: true } },
+            },
+          },
+        },
+      })
+    }
+
+    if (!user) return null
+
+    const userId = user.user_id ?? user.id
+
+    const scopeRecords = await db.user_org_scope.findMany({
+      where: { user_id: userId },
+      orderBy: { created_at: 'desc' },
+      include: {
+        area: { select: { area_en: true, area_cd: true } },
+        mine: { select: { mine_en: true, mine_cd: true } },
+      },
+    }).catch(() => [])
+
+    const activeScope = scopeRecords.find((s: any) => !s.effective_to) || scopeRecords[0]
+
+    let areaName: string | undefined = undefined
+    let collieryName: string | undefined = undefined
+
+    if (activeScope) {
+      if (activeScope.area?.area_en) {
+        areaName = activeScope.area.area_en
+      } else if (activeScope.area_cd) {
+        const areaDbRow = await db.area.findFirst({
+          where: { OR: [{ area_cd: activeScope.area_cd }, { area_en: { equals: activeScope.area_cd, mode: 'insensitive' } }] },
+          select: { area_en: true },
+        }).catch(() => null)
+        areaName = areaDbRow?.area_en || activeScope.area_cd
+      }
+
+      if (activeScope.scope_level === 'UNIT') {
+        if (activeScope.mine?.mine_en) {
+          collieryName = activeScope.mine.mine_en
+        } else if (activeScope.mine_cd) {
+          const mineDbRow = await db.mine.findFirst({
+            where: { OR: [{ mine_cd: activeScope.mine_cd }, { mine_en: { equals: activeScope.mine_cd, mode: 'insensitive' } }] },
+            select: { mine_en: true },
+          }).catch(() => null)
+          collieryName = mineDbRow?.mine_en || activeScope.mine_cd
+        }
+
+        if (collieryName && collieryName === areaName) {
+          collieryName = undefined
+        }
+      } else if (activeScope.scope_level === 'HQ') {
+        areaName = 'HQ / Corporate'
+        collieryName = undefined
+      } else if (activeScope.scope_level === 'AREA') {
+        collieryName = undefined
+      }
+    }
+
+    const userRoleRows = await db.model_has_role.findMany({
+      where: { model_id: userId.toString(), model_type: 'user' },
+      include: { role: { select: { name: true, display_name: true } } },
+    }).catch(() => [])
+
+    const roleName = userRoleRows[0]?.role?.display_name || userRoleRows[0]?.role?.name || undefined
+
+    return {
+      id: userId,
+      name: user.name,
+      email: user.email || undefined,
+      mobile: user.mobile || undefined,
+      designation: user.designation || undefined,
+      role_name: roleName,
+      tenant_id: user.tenant_id || undefined,
+      scope_level: activeScope?.scope_level || undefined,
+      area_name: areaName,
+      colliery_name: collieryName,
+    }
+  }
+
+  async getUserProfile(userId: number): Promise<{ user: any; scope: any; roles: any[] } | null> {
+    const fullUser = await db.user.findUnique({
+      where: { user_id: userId },
+      select: {
+        user_id: true,
+        name: true,
+        email: true,
+        mobile: true,
+        designation: true,
+        tenant_id: true,
+        entry_ts: true,
+      }
+    })
+    if (!fullUser) return null
+
+    const activeScope = await db.user_org_scope.findFirst({
+      where: { user_id: userId, effective_to: null },
+      include: {
+        area: { select: { area_cd: true, area_en: true } },
+        mine: { select: { mine_cd: true, mine_en: true } },
+      },
+      orderBy: { effective_from: 'desc' }
+    })
+
+    const assignedRoles = await db.model_has_role.findMany({
+      where: { model_id: userId.toString(), model_type: 'user' },
+      include: { role: { select: { role_id: true, name: true, display_name: true } } }
+    })
+
+    return {
+      user: fullUser,
+      scope: activeScope,
+      roles: assignedRoles.map(r => r.role),
+    }
+  }
+
+  async updateProfile(userId: number, data: { name: string; designation?: string | null; mobile?: string | null; email?: string | null }): Promise<any> {
+    return db.user.update({
+      where: { user_id: userId },
+      data: {
+        name: data.name,
+        designation: data.designation || null,
+        mobile: data.mobile || null,
+        email: data.email || null,
+        updt_ts: new Date(),
+      },
+      select: { user_id: true, name: true, email: true, mobile: true, designation: true }
+    })
+  }
+
+  async changePassword(userId: number, currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> {
+    const dbUser = await db.user.findUnique({
+      where: { user_id: userId },
+      select: { password_hash: true }
+    })
+    if (!dbUser || !dbUser.password_hash) {
+      return { success: false, error: 'User not found or password not set' }
+    }
+
+    const isValid = await bcrypt.compare(currentPassword, dbUser.password_hash)
+    if (!isValid) {
+      return { success: false, error: 'Current password is incorrect' }
+    }
+
+    const newPasswordHash = await bcrypt.hash(newPassword, 12)
+    await db.user.update({
+      where: { user_id: userId },
+      data: { password_hash: newPasswordHash, updt_ts: new Date() }
+    })
+
+    return { success: true }
   }
 }

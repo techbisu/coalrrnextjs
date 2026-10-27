@@ -37,8 +37,16 @@ export async function GET(req: NextRequest) {
         const claimIds = claims.map((c: any) => c.id)
         const rawDbClaims = await db.form_i_claim.findMany({
           where: { id: { in: claimIds } },
-          select: { id: true, citizen_id: true, owner_id: true, entry_by: true, meta: true, citizen_id_hash: true, bank_name: true, bank_branch: true, bank_account_number: true, bank_ifsc: true },
+          select: { id: true, citizen_id: true, owner_id: true, entry_by: true, meta: true, citizen_id_hash: true, bank_name: true, bank_branch: true, bank_account_number: true, bank_ifsc: true, photo_doc_id: true },
         })
+        const photoFiles = await db.file_attachment.findMany({
+          where: {
+            entity_id: { in: claimIds },
+            module: 'LAND_LOSER_PHOTO',
+          },
+          select: { entity_id: true, file_id: true },
+        })
+        const photoMap = new Map(photoFiles.map((pf) => [pf.entity_id, pf.file_id]))
         const rawMap = new Map(rawDbClaims.map((r: any) => [r.id, r]))
         claims = claims.map((c: any) => {
           const raw = rawMap.get(c.id)
@@ -49,6 +57,7 @@ export async function GET(req: NextRequest) {
             entry_by: raw?.entry_by || c.entry_by || null,
             meta: raw?.meta || c.meta || null,
             citizen_id_hash: raw?.citizen_id_hash || c.citizen_id_hash || null,
+            photo_doc_id: c.photo_doc_id || raw?.photo_doc_id || photoMap.get(c.id) || null,
             bank_name: raw?.bank_name || c.bank_name || null,
             bank_branch: raw?.bank_branch || c.bank_branch || null,
             bank_account_number: raw?.bank_account_number || c.bank_account_number || null,

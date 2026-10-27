@@ -5,6 +5,8 @@ import { IUseCase, Result, Fail, Ok } from '@/core'
 import { PrismaAcqProposalRepository } from '@/infrastructure/persistence/repositories/PrismaAcqProposalRepository'
 import { NotFoundException } from '@/core/errors'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
+import { proposalConfig } from '@/core/config/proposal.config'
 
 export interface GetProposalDetailsRequest {
   proposalId: string
@@ -106,7 +108,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
       }
 
       // Deduct Annexure B (Purchased / Dropped) plots from total acquired acreage calculation
-      if (tag !== 'B' && it.acq_status !== 'CANCELLED') {
+      if (tag !== 'B' && !proposalConfig.inactivePlotStatuses.includes(it.acq_status as any)) {
         totalArea += Number(it.to_be_acquired_area) || 0;
       }
 
@@ -163,7 +165,7 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         land_types_breakdown: Array.from(breakdownMap.values()),
         area_acres: Number(it.to_be_acquired_area || 0).toString(),
         annexure_tag: tag,
-        is_active: it.acq_status !== 'CANCELLED'
+        is_active: !proposalConfig.inactivePlotStatuses.includes(it.acq_status as any)
       };
     });
 
@@ -187,11 +189,8 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
           ))
         : [],
       acq_mode_id: Number(data.acq_mode_id),
-      // Live workflow phase is the authoritative status for the detail header:
-      // the repository overlays process_instance.current_phase onto
-      // current_stage_cd (overall_status only changes at terminal, which left
-      // the badge stuck on 'Drafting' through the whole lifecycle).
-      state: (data as any).current_stage_cd || data.overall_status,
+      // Live workflow state is resolved through canonical Single Spine (BR-30)
+      state: await resolveCurrentState(request.proposalId).catch(() => data.overall_status || 'Drafting'),
       overall_status: data.overall_status || 'Drafting',
       proposal_title: data.proposal_no,
       description: data.purpose_justification || '',

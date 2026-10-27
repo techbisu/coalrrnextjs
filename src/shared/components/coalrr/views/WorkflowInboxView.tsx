@@ -41,6 +41,8 @@ import {
   ReviewDecisionDialog,
   ChecklistActionDrawer,
 } from '@/shared/components/coalrr'
+import { ReviewAdvisoryTaskCard } from '@/shared/components/coalrr/workflow/ReviewAdvisoryTaskCard'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 interface WorkflowInboxResponse {
   ok: boolean
@@ -188,8 +190,21 @@ export function WorkflowInboxView() {
     const entityType = task.process_instance?.entity_type
     const entityId = task.process_instance?.entity_id
 
+    let canonicalType: string | null = null
+    if (entityType) {
+      try {
+        canonicalType = normalizeCheckableEntityType(entityType)
+      } catch {
+        canonicalType = entityType
+      }
+    }
+
     // 1. Compensation & R&R Payrolls
-    if ((entityType === 'compensation_payroll' || entityType === 'rnr_payroll') && entityId) {
+    if (
+      (canonicalType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL ||
+        canonicalType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) &&
+      entityId
+    ) {
       selectPayroll(entityId)
       setView('payroll-builder')
       router.push(routes.payroll.details(entityId))
@@ -197,13 +212,13 @@ export function WorkflowInboxView() {
     }
 
     // 2. Claims (Form-I / Form-A)
-    if (entityType === 'form_i_claim' && entityId) {
+    if (canonicalType === CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM && entityId) {
       router.push(routes.claim.details(entityId))
       return
     }
 
     // 3. Possession
-    if (entityType === 'possession_record' || entityType === 'possession') {
+    if (canonicalType === CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD) {
       if (proposalId) {
         router.push(routes.possession.details(proposalId))
         return
@@ -217,13 +232,17 @@ export function WorkflowInboxView() {
     }
 
     // 4. Employment & Nominations
-    if ((entityType === 'employment_application' || entityType === 'nominee_pool') && entityId) {
+    if (
+      (canonicalType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION ||
+        canonicalType === CHECKABLE_ENTITY_TYPES.NOMINEE_POOL) &&
+      entityId
+    ) {
       router.push(routes.employment.details(entityId))
       return
     }
 
     // 5. Land Schedule
-    if (entityType === 'acq_land_schedule' && entityId) {
+    if (canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE && entityId) {
       selectSchedule(entityId)
       if (proposalId) {
         router.push(routes.proposal.details(proposalId))
@@ -575,6 +594,18 @@ export function WorkflowInboxView() {
         ) : (
           <div className="divide-y divide-border/60">
             {tasks.map((task) => {
+              if (task.task_type === 'REVIEW' || task.task_type === 'REVIEW-ADVISORY') {
+                return (
+                  <div key={task.workflow_task_id} className="p-3 border-b last:border-b-0">
+                    <ReviewAdvisoryTaskCard
+                      task={task}
+                      onTaskResponded={() => refetch()}
+                      onNavigateProposal={(id) => router.push(`/proposals/${id}`)}
+                    />
+                  </div>
+                )
+              }
+
               const isBlocking = task.is_blocking
               const proposalNo = task.proposal?.proposal_no || task.process_instance?.entity_id
               const projectName = task.proposal?.project_name

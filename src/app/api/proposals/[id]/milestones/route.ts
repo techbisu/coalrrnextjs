@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { db } from '@/lib/db';
 import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService';
 import { registerMilestoneHook } from '@/core/workflow/interfaces/IWorkflowMilestoneHook';
 import { landAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService';
 import { withRequestContext } from '@/app/api/_server';
 
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
+
 // Composition boundary: the land-acq module registers its milestone hook so
 // core's ManualMilestoneService can auto-complete matching workflow tasks
 // without importing domain services (dependency arrow points inward).
 // Map semantics make re-registration idempotent.
+registerMilestoneHook(CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, {
+  onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
+    landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
+});
 registerMilestoneHook('proposal', {
   onMilestoneRecorded: (entityId, milestoneCode, actorUserId) =>
     landAcqWorkflowService.onMilestoneRecorded(entityId, milestoneCode, actorUserId),
@@ -26,29 +31,12 @@ export async function GET(
     const { id } = await params;
 
     try {
-      const milestones = await db.manual_milestone.findMany({
-        where: { entity_type: 'proposal', entity_id: id },
-        orderBy: { sent_at: 'desc' }
-      });
+      const result = await manualMilestoneService.getMilestones(CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, id);
+      if (!result.isSuccess) {
+        return NextResponse.json({ error: 'Failed to fetch milestones', message: result.error }, { status: 500 });
+      }
 
-      const formattedMilestones = milestones.map(m => ({
-        id: m.id,
-        milestone_type: m.milestone_type,
-        authority: m.authority_name,
-        reference_no: m.reference_no,
-        milestone_date: m.sent_at
-          ? m.sent_at.toISOString()
-          : (m.received_at
-            ? m.received_at.toISOString()
-            : new Date(Number(m.entry_ts || 0) * 1000).toISOString()),
-        outcome: m.outcome,
-        remarks: m.remarks,
-        document_id: m.document_id,
-        entry_ts: m.entry_ts.toISOString(),
-        entry_by: m.entry_by || 'system'
-      }));
-
-      return NextResponse.json(formattedMilestones, { status: 200 });
+      return NextResponse.json(result.value, { status: 200 });
     } catch (error: any) {
       console.error('Error fetching milestones:', error);
       return NextResponse.json({ error: 'Internal server error', message: error.message }, { status: 500 });
@@ -71,7 +59,7 @@ export async function POST(
 
       // ── DB-driven dependency validation via ManualMilestoneService ────────
       const result = await manualMilestoneService.recordMilestone({
-        entity_type: 'proposal',
+        entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entity_id: id,
         milestone_type: milestone_type || 'GENERAL_MILESTONE',
         authority,

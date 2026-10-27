@@ -4,7 +4,7 @@
 import { ok, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { claimRepository } from '@/infrastructure/di/Container'
+import { claimRepository, shareRegisterRepository } from '@/infrastructure/di/Container'
 
 export async function GET() {
   try {
@@ -32,24 +32,53 @@ export async function GET() {
         citizen_id: citizen.id,
       }),
       citizen.owner_id
-        ? db.$queryRaw<{ share_reg_id: string; schedule_id: string; plot_id: string; share_status: string; acq_mode_id: string }[]>`
-            SELECT share_reg_id, schedule_id::text AS schedule_id, plot_id::text AS plot_id,
-                   share_status, acq_mode_id::text AS acq_mode_id
-            FROM claims.share_register WHERE owner_id = ${citizen.owner_id}::uuid
-          `
+        ? shareRegisterRepository.findByOwnerId(citizen.owner_id)
         : Promise.resolve([]),
     ])
+
+    const claimIds = claims.map((c) => c.id).filter(Boolean)
+    const photoMap = new Map<string, string>()
+    if (claimIds.length > 0) {
+      try {
+        const photoFiles = await db.file_attachment.findMany({
+          where: {
+            entity_id: { in: claimIds },
+            module: 'LAND_LOSER_PHOTO',
+          },
+          select: { entity_id: true, file_id: true },
+        })
+        photoFiles.forEach((pf) => {
+          if (pf.entity_id && pf.file_id) photoMap.set(pf.entity_id, pf.file_id)
+        })
+      } catch {}
+    }
 
     const capabilities = {
       land_owner_id: citizen.owner_id,
       kyc_status: citizen.kyc_status,
-      claims: claims.map((c) => ({
-        id: c.id,
-        claim_code: c.claim_code,
-        status: c.state,
-        state: c.state,
-        submitted_at: c.submitted_at,
-        transparency_window_ends_at: c.transparency_window_ends_at,
+      claims: claims.map((c) => {
+        const submittedAt = c.submitted_at ? new Date(c.submitted_at) : (c.entry_ts ? new Date(c.entry_ts) : null)
+        const twEndsDate = c.transparency_window_ends_at
+          ? new Date(c.transparency_window_ends_at)
+          : (submittedAt ? new Date(submittedAt.getTime() + 21 * 86400000) : null)
+        const twEnds = twEndsDate ? twEndsDate.getTime() : null
+        const daysRemaining = twEnds ? Math.ceil((twEnds - Date.now()) / 86400000) : null
+
+        return {
+          id: c.id,
+          claim_code: c.claim_code,
+          claimant_name: citizen.full_name || 'Citizen',
+          father_husband_name: c.father_husband_name || citizen.father_husband_name || '',
+          pan_number_masked: citizen.pan_last4 ? `•••• ${citizen.pan_last4}` : '',
+          pan_number: citizen.pan_number || null,
+          photo_doc_id: c.photo_doc_id || photoMap.get(c.id) || null,
+          gender: c.gender || citizen.gender || null,
+          status: c.state,
+          state: c.state,
+          submitted_at: c.submitted_at,
+          transparency_window_ends_at: twEndsDate ? twEndsDate.toISOString() : null,
+          daysRemaining,
+          signed_form_i_doc_id: (c as any).signed_form_i_doc_id || null,
         form_v_eligible: (c as any).form_v_eligible ?? null,
         ecl_approval_status: (c as any).ecl_approval_status ?? null,
         bank_name: c.bank_name || null,
@@ -67,7 +96,8 @@ export async function GET() {
           opted_monetary: p.opted_monetary_in_lieu,
           title_approval_status: p.title_approval_status,
         })),
-      })),
+      }
+    }),
       share_register_entries: shareEntries.map((s) => ({
         share_reg_id: s.share_reg_id,
         schedule_id: s.schedule_id,

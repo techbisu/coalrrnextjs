@@ -41,7 +41,11 @@ export async function createUserAction(data: any): Promise<{ data?: any, error?:
   try {
     await authorize('admin.users.create')
     const currentUser = await getCurrentUser()
-    const validData = userSchema.parse(data)
+    const parsed = userSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await createAdminUserUseCase.execute({
       tenantId: validData.tenant_id,
@@ -65,7 +69,11 @@ export async function updateUserAction(id: string, data: any): Promise<{ data?: 
   try {
     await authorize('admin.users.update')
     const currentUser = await getCurrentUser()
-    const validData = updateUserSchema.parse(data)
+    const parsed = updateUserSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await updateAdminUserUseCase.execute({
       id,

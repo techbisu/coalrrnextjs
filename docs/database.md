@@ -280,8 +280,33 @@ The database is divided into 13 PostgreSQL schemas according to domain boundarie
 | `paf` | Project Affected Families (PAF) census | `paf_family`, `paf_member` |
 | `payroll` | Land compensation payroll & award publish | `compensation_payroll`, `compensation_payroll_line` |
 | `possession` | Land possession certificates & evidence | `possession_record`, `possession_plot` |
-| `public` | Shared cross-cutting framework entities | `workflow_task`, `outbox_events`, `document_instance` |
+| `public` | Shared cross-cutting framework entities | `workflow_states`, `workflow_transitions`, `workflow_task`, `outbox_events`, `document_instance` |
 | `rnr` | Rehabilitation & Resettlement awards & payroll | `rnr_payroll`, `rnr_payroll_line` |
+
+### Workflow State Machine Catalog & Capability Columns (M70, M71, DEC-21)
+The PostgreSQL catalog houses the Single Source of Truth for all workflow state transitions across the platform:
+- **`public.workflow_states` (101 rows)**: Explicitly defines state codes for all 9 workflow machines (`LAND_SCHEDULE_CBA`, `LAND_SCHEDULE_DP`, `LAND_SCHEDULE_RFCTLARR`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APP`, `PAF_CENSUS`, `POSSESSION`, `RNR_PAYROLL`, `DISBURSEMENT`).
+  - **M70 Capability Columns**: Added `allows_edit BOOLEAN NOT NULL DEFAULT false`, `is_initial BOOLEAN NOT NULL DEFAULT false`, and `phase_category VARCHAR(40) NOT NULL DEFAULT 'OPERATIONAL'` to enforce edit gating dynamically in the database without hardcoded string arrays.
+- **`public.workflow_transitions` (165 rows)**: Directed acyclic graphs detailing legal transitions between states, required roles (`required_role`), and statutory permissions (`required_permission`). Seeded and completed in migration `M71_seed_missing_module_transitions.sql`.
+
+### Production Data Sanitization & Orphan Purge (M76, DEC-16, DEC-29)
+Migration `M76_m1_m2_production_data_cleanup.sql` establishes a clean, consistent production baseline across Module 1 (Project Master) and Module 2 (Land Acquisition & FSM Engine):
+- **Orphan Reference Purge**:
+  - `public.checklist_submission`: Purged orphaned submissions referencing non-existent project codes (e.g. test project `204999M9990001`).
+  - `acquisition.plot_schedule_history`: Purged plot history rows referencing deleted test proposals.
+  - `public.entity_flag`: Removed entity flags linked to deleted proposals (`entity_type = 'acq_land_schedule'`).
+  - `public.file_attachment`: Purged orphaned file attachments referencing deleted projects and proposals.
+- **Legacy Table Truncation (DEC-16)**:
+  - `public.workflow_review_task`: Fully truncated deprecated legacy review task table, permanently superseded by canonical `public.workflow_task` per DEC-16.
+- **Synthetic Test Artifact Reset**:
+  - `public.timeline_event`: Purged synthetic E2E walk messages (`E2E:%` and `Auto-completed:%`).
+  - `public.workflow_task`: Reset synthetic test remarks and automated completion justifications.
+- **FSM Phase Harmonization**:
+  - `public.process_instance`: Aligned all active proposal instances (`entity_type = 'acq_land_schedule'`) to canonical `current_phase = 'Drafting'`, correcting legacy non-canonical step codes (`DP_PREPARATION`, `RFCTLARR_PREPARATION`, and misspelled `AdministrativeApproved`).
+- **Project Master & Proposal Parameter Sanitization**:
+  - `master.project`: Sanitized Mugma Open Cast Project (Phase-I) (`proj_cd = '20460146240001'`) parameters from test values to realistic baseline targets: `total_emp_sanctioned = 140`, `land_budget = ₹4,20,00,000.00` (₹4.20 Cr), and `rr_budget = ₹1,80,00,000.00` (₹1.80 Cr).
+  - `acquisition.acq_proposal`: Replaced mock/instruction placeholder strings in `purpose_justification` with authentic statutory legal texts for active proposals.
+- **In-File Assertions**: Includes 10 post-flight assertions guaranteeing zero orphans, zero review tasks, zero synthetic walk traces, 100% Drafting phase alignment, and exact parameter compliance.
 
 ### Agent Memory Protocol & Schema Sync
 - Single Source of Truth: `.agent-memory/schema-map.md`

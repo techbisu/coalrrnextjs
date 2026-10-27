@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
@@ -28,7 +28,8 @@ export async function GET(
     const auth = await authorizeApi('proposal.view')
     if (!auth.success) return auth.response
 
-    if (entityType !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+    const canonicalEntity = normalizeCheckableEntityType(entityType)
+    if (canonicalEntity !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
       return NextResponse.json(
         { error: `route-preview supports entity_type '${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}' only` },
         { status: 400 }

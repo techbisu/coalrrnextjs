@@ -14,7 +14,7 @@ The PAF Census Register module replaces the legacy flat `paf_census_record` with
   - `public.bank_account` (Universal PAN-keyed bank account entity shared across M3, M4, M6, M7, M8; stores AES-256-GCM encrypted account number `account_number_enc`, masked display `account_number_mask`, origin `source`, and scan reference `verification_file_id`)
 - **Foreign Keys:** `owner_id` on `paf.paf_family` and `paf.paf_family_member` links to `master.land_owner(owner_id)` with `ON DELETE SET NULL`.
 - **Database Remediation Migrations:** `db/migrations/M46_paf_phase1_remediation.sql` (Phase 1 normalization), `db/migrations/M62_paf_family_fk_remediation.sql` (adds `fk_paf_family_proposal` / `fk_paf_family_project` FKs), `db/migrations/M68_drop_paf_id_sequence.sql` (drops obsolete `paf.paf_id_sequence` table and `paf.id_sequence` view).
-- **Concurrency & Identity:** PAF IDs are minted via high-entropy digital card sample codes (`XXXX-AAAA-XXXX-XXXX`) with embedded area code and collision-checked against `paf.paf_family`.
+- **Concurrency & Identity:** PAF IDs are 16-digit numeric strings (`4101847293051647`) with embedded 4-digit `area_cd`, 11 CSPRNG decimal digits, and a final Verhoeff check digit (DEC-11, BR-36). Collision-checked dynamically against `paf.paf_family`.
 - **Compatibility Views:** Canonical DDD views (`paf.family`, `paf.family_member`, `paf.asset`, `paf.card`) map transparently to physical `paf.paf_*` tables.
 
 ## Security & PAN / PII Handling
@@ -87,7 +87,7 @@ The module defines the following permissions:
   - **Supersession Chain**: Any existing active card is marked `REPLACED` and linked via `superseded_by` to the new card UUID.
   - **Standard Numbering**: Unique format `PAF-CARD-${projCd}-${cleanPaf}-${version}-${randomSuffix}` bounded to 60 characters.
   - **Digital Card UI & Physical ISO CR-80 Specification (`PafDigitalCard`):**
-    - Front: Deep blue header banner with ECL emblem, trilingual company title (English, Bengali, Hindi), `PAF CARD` label, passport photo frame, holder details (Name, C/o father/husband, DOB, Gender, Address with Village/Mouza, District, State, PIN), live scannable QR code, and 16-character spaced security identifier (e.g. `D763-6419-E9FD-ADC9`).
+    - Front: Deep blue header banner with ECL emblem, trilingual company title (English, Bengali, Hindi), `PAF CARD` label, passport photo frame, holder details (Name, C/o father/husband, DOB, Gender, Address with Village/Mouza, District, State, PIN), live scannable QR code, and 16-digit Aadhaar-spaced security identifier (e.g. `4101 8472 9305 1647`).
     - Back: Matching blue header, issuing authority, Hindi & English loss reporting instructions and statutory penalty notices, R&R entitlement usage statement, consent date/time stamp, and ECL disclaimer.
   - **Configurable Theming & Policy Rules (`paf-card.config.ts`):** Zero hardcoding. Branding titles, subsidiary notices, logo URLs (`/logo.svg`), watermark URLs, brand colors, bilingual instructions, and A4 print guidelines are fully driven by central configuration.
   - **A4 Printable Docket Sheet (`PafCardPrintSheet`):** Formatted for standard A4 paper (210mm × 297mm) with dashed cutting guides (`✂`), folding line, registration markers, and comprehensive printing/lamination guidelines (100% scale, 250–300 GSM photo paper).
@@ -102,8 +102,8 @@ The module defines the following permissions:
   - Dispatches `CLAIM_PAYMENT_ELIGIBLE` event for background event-driven reaction.
 
 ## Phase 4: API & Security Corrections
-- **Route URL Decoding (Findings #11, #30):**
-  - Dynamic routes under `/api/paf/family/[id]/*` (`route.ts`, `verify/route.ts`, `assets/route.ts`, `assets/[assetId]/route.ts`, `lock/route.ts`, `members/route.ts`, `submit/route.ts`) decode the `id` parameter via `decodeURIComponent((await params).id)` to properly handle PAF IDs containing slashes (e.g., `PAF/ECL/0001` urlencoded as `PAF%2FECL%2F0001`).
+- **Strict 16-Digit Route Parameter Validation (DEC-11, BR-36; Obituary of URL-Slash Workarounds):**
+  - Slashed PAF IDs (`PAF/<PROJ_CD>/<SEQ>`) and all `decodeURIComponent` URL workarounds have been permanently excised. All `/api/paf/family/[id]/*` routes strictly validate the 16-digit numeric format and Verhoeff check digit via `PafCodeSchema.safeParse()`, rejecting invalid check digits with HTTP 400 (`validation.paf_code_checksum`) and legacy formats with HTTP 400 (`validation.paf_code_unsupported_format`).
 - **HTTP 308 Redirects on Mutation Routes (Finding #22):**
   - Replaced HTTP 301 with HTTP 308 (Permanent Redirect) on alias endpoints `src/app/api/paf/route.ts` (POST) and `src/app/api/paf/[id]/route.ts` (PATCH, DELETE). This prevents HTTP method and body mutation during redirects.
 - **PII Minimization & Hash Sanitization (Finding #24):**
@@ -158,13 +158,32 @@ The module defines the following permissions:
 - **EDX Exchange Tracking:**
   - Upon job completion, updates or records `edx.exchange` with `exchange_type = 'AGENCY_CENSUS'`, setting status to `RECORDED`, updating timestamp, and capturing outcome summary metrics (`totalRows`, `createdCount`, `mergedCount`, `updatedCount`, `skippedCount`, `errorCount`, `errors`, `fileId`).
 
-### 75. Unique Card-Sample-Code PAF ID with Embedded Area Code
-- **Card Code Identification Paradigm:**
-  - Migrated from legacy `PAF/<PROJ_CD>/<SEQ>` format to the physical digital card's sample code structure: `XXXX-AAAA-XXXX-XXXX` (e.g. `D763-4101-E9FD-ADC9`).
-  - **Embedded Area Code (`AAAA`):** Segment 2 of the 16-character identifier directly embeds the proposal's 4-digit Area Code (`area_cd`, e.g. `4101` for Bankola Area), ensuring geographical traceability across all PAF registers and identity cards.
-  - **Cryptographic Uniqueness & Decoupling:** Carries 48 bits of entropy across 3 hex segments ($16^{12} = 2.8 \times 10^{14}$ unique combinations per area code). Collision-checked dynamically against `paf.paf_family`.
-  - **Database Constraint Independence:** Decoupled from `paf.paf_id_sequence` and `proj_cd` primary keys, preventing `fk_paf_id_sequence_project` constraint violations when project codes are not present in request bodies.
-  - **Direct Card Alignment:** `PafCardFormatter` directly outputs the card-style `paf_id` as the front security identifier, creating a 1:1 match between system records and the printed card footer.
+### 75. 16-Digit Aadhaar-Style Numeric PAF Identifier (DEC-11, BR-36)
+- **Identifier Specification:**
+  - Standardized on an Aadhaar-style 16-digit numeric string embedding the 4-digit ECL Area Code, 11 CSPRNG body digits, and a final Verhoeff check digit.
+  - **Structure (`4-11-1`):**
+    - `Digits 1–4`: `area_cd`, zero-padded to 4 digits (e.g. `'4101'` for Bankola Area).
+    - `Digits 5–15`: 11 cryptographically secure pseudorandom decimal digits generated via `crypto.randomInt(0, 10)`. Provides $10^{11} = 100\text{ billion}$ combinations per area code.
+    - `Digit 16`: Verhoeff check digit over digits 1–15, calculated using Dihedral group $D_5$ permutation arithmetic (`src/lib/utils/verhoeff.ts`). Detects 100% of single-digit substitutions and adjacent transpositions.
+  - **Stored Form (The ONE True Form):**
+    - Always stored, transferred, queried, and verified as a pure 16-digit numeric string (e.g. `'4101847293051647'`).
+    - Spacing or hyphens are NEVER stored in the database, API URLs, timeline events, or QR payloads.
+  - **Display Form (Aadhaar Spacing):**
+    - Renders as `4101 8472 9305 1647` (4-4-4-4 Aadhaar spacing) exclusively at presentation layer via `PafCardFormatter.formatDisplay()`.
+  - **Single Source of Truth & Validation Contract:**
+    - `PafId.generate(areaCd)`: Sole generator, fails loud with `'PAF_ID_AREA_REQUIRED'` if `areaCd` is missing or invalid.
+    - `PafCodeSchema`: Canonical Zod schema exported from `@/shared/schemas/paf-code.schema`. Used across all API route handlers and form validations.
+    - `PafId.areaOf(pafId)`: Extracts the 4-digit area prefix for grouping/analytics only; identity matching remains strictly full-string equality.
+  - **Multi-Layer Uniqueness Guarantees:**
+    - **Layer 1 (Entropy):** 11 CSPRNG decimal digits provide $10^{11} = 100\text{ billion}$ combinations per area code, making pre-generation collision probability mathematically negligible.
+    - **Layer 2 (Pre-Allocation Check):** `PrismaPafFamilyRepository.allocatePafId` queries `db.paf_family.findUnique({ where: { paf_id } })` with retry backoff to verify the candidate does not exist in the database.
+    - **Layer 3 (Atomic Insert Collision Retry):** `PrismaPafFamilyRepository.create` wraps record creation in a 3-attempt retry loop that detects primary key collisions (`paf_family_pkey` / `P2002` on `paf_id`), re-allocates a fresh candidate via `allocatePafId`, and retries insertion. It cleanly distinguishes `paf_id` collisions from PAN uniqueness conflicts (`duplicate_pan_in_proposal`).
+    - **Layer 4 (In-Batch Deduplication):** `importAgencyCensus.job.ts` maintains a batch-scoped `seenPafIdsInBatch = new Set<string>()`. It rejects client-supplied duplicate `paf_id` values with `validation.duplicate_paf_id_in_batch` (seeded trilingually) and guarantees newly allocated IDs are mutually unique across multi-row uploads.
+  - **Obituary of Legacy Formats & Slash URL Workarounds:**
+    - The interim §75 hexadecimal card-sample format (`XXXX-AAAA-XXXX-XXXX`) is fully superseded and decommissioned.
+    - The legacy slash format (`PAF/<PROJ_CD>/<SEQ>`) is permanently removed.
+    - The entire class of URL-slash encoding bugs, `decodeURIComponent` hacks, and Next.js catch-all route redirects (`[...pafId]`) are eliminated.
+
 ### 76. Data Flow & Architectural Layering
 
 ```
@@ -184,15 +203,17 @@ paf.paf_family + paf.paf_card (PostgreSQL)
 - **Configuration:**
   - `src/core/config/paf-card.config.ts`: Central Single Source of Truth for branding, trilingual titles (English, Hindi, Bengali), subsidiary notices, watermarks, logo paths, color tokens, and A4 print guidelines.
 - **Domain Value Objects & Formatting:**
-  - `src/domain/value-objects/PafId.ts`: Area-traceable sample-code format `XXXX-AAAA-XXXX-XXXX` with 48-bit hex entropy and embedded 4-digit `area_cd`.
-  - `src/modules/paf/services/PafCardFormatter.ts`: Transforms raw PAF domain aggregate data into structured `PafDigitalCardModel` with QR verification payload.
+  - `src/domain/value-objects/PafId.ts`: 16-digit Aadhaar-style numeric format embedding 4-digit area_cd, 11 CSPRNG digits, and Verhoeff check digit (DEC-11, BR-36).
+  - `src/lib/utils/verhoeff.ts`: Canonical Dihedral group D_5 Verhoeff check digit generator and validator.
+  - `src/modules/paf/services/PafCardFormatter.ts`: Transforms raw PAF domain aggregate data into structured `PafDigitalCardModel` with QR verification payload and 4-4-4-4 display spacing.
 - **UI Components:**
   - `src/modules/paf/components/card/PafDigitalCard.tsx`: ISO CR-80 physical card dimensions (85.6mm × 53.98mm) rendering front, back, QR code, and spaced 16-character security identifier.
   - `src/modules/paf/components/card/PafCardPrintSheet.tsx`: A4 printable docket sheet with front and back card layouts, dashed cutting lines (`✂`), folding registration guide, and statutory printing/lamination instructions.
   - `src/modules/paf/components/detail/PafFamilyDetailView.tsx`: Integrated PAF Card preview widget with modal triggers for live preview and A4 print download.
 - **API & Persistence:**
   - `src/app/api/paf/family/[id]/card/route.ts`: Secure REST route (`paf.view`) for fetching active card or auto-generating identity cards.
-  - `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts`: Fully cleaned up; removed legacy comments, stubs, and obsolete sequence queries; uses type-safe Prisma calls.
+  - `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts`: Type-safe Prisma repository with atomic insert collision retry loop for `paf_id` PK collisions and dynamic pre-allocation lookahead.
+  - `src/core/jobs/handlers/importAgencyCensus.job.ts`: Background bulk census import handler with in-batch `seenPafIdsInBatch` tracking and Verhoeff validation.
 - **Database Migrations:**
   - `db/migrations/M68_drop_paf_id_sequence.sql`: Dropped obsolete `paf.paf_id_sequence` and `paf.id_sequence` view.
 
@@ -205,6 +226,7 @@ paf.paf_family + paf.paf_card (PostgreSQL)
 
 ### i18n & Localization
 - Fully seeded `paf_census` and `pages` namespaces in both English (`en`) and Hindi (`hi`) in `prisma/seed/translations.seed.ts`.
+- Added `validation.duplicate_paf_id_in_batch` in English and Hindi for in-batch deduplication feedback.
 - Translated all wizard steps, stepper headers, submit labels, return prompts, modal titles, guards, and action buttons.
 - Eliminated all hardcoded English strings in `PafStepperForm.tsx` and `Step5Review.tsx`.
 
@@ -222,12 +244,30 @@ paf.paf_family + paf.paf_card (PostgreSQL)
 - Redirected legacy placeholder routes `/paf/[proposalId]` and `/paf/[proposalId]/families` to `/paf-census?proposal_id=...`.
 - Replaced non-standard `text-destructive600` and other custom tokens with standard design tokens (`text-destructive`, `border-destructive/20`, `bg-destructive/5`).
 
-## Testing
+## Verification & Testing (78/78 Passing Tests)
 
 ```bash
-npx vitest run tests/unit/domain/value-objects/PanNumber.test.ts
-npx vitest run tests/unit/application/use-cases/paf/
+# 1. Cryptographic Verhoeff Dihedral D5 Check Digit Tests
+npx vitest run tests/unit/utils/verhoeff.test.ts
+
+# 2. PAF ID Domain Value Object Tests
+npx vitest run tests/unit/domain/PafId.test.ts
+
+# 3. 10,000 Property Invariant Iterations
+npx vitest run tests/unit/domain/PafId-property.test.ts
+
+# 4. Digital PAF Card Layout & QR Code Tests
 npx vitest run tests/unit/paf/paf-digital-card.test.ts
-npx vitest run tests/unit/application/use-cases/land-acquisition/claims/TransitionClaimStateUseCase.test.ts
-npx tsc --noEmit
+
+# 5. Bulk Agency Census Ingestion & In-Batch Deduplication Tests
+npx vitest run tests/unit/application/use-cases/paf/importAgencyCensus.job.test.ts
+
+# 6. API Route Security & RBAC Guards
+npx vitest run tests/unit/application/use-cases/paf/PafApiAndSecurity.test.ts
+
+# 7. Format Guarantees, Atomic Retry, and Static AST Grep Invariants
+npx vitest run tests/unit/paf/paf-format-guarantee.test.ts
+
+# Full PAF Suite Execution:
+npx vitest run tests/unit/utils/verhoeff.test.ts tests/unit/domain/PafId.test.ts tests/unit/domain/PafId-property.test.ts tests/unit/paf/paf-digital-card.test.ts tests/unit/application/use-cases/paf/importAgencyCensus.job.test.ts tests/unit/application/use-cases/paf/PafApiAndSecurity.test.ts tests/unit/paf/paf-format-guarantee.test.ts
 ```

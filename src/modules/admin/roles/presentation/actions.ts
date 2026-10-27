@@ -20,7 +20,11 @@ export async function createRoleAction(data: { name: string, display_name: strin
   try {
     await authorize('admin.roles.create')
     const user = await getCurrentUser()
-    const validData = roleSchema.parse(data)
+    const parsed = roleSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await createAdminRoleUseCase.execute(validData, { user: user! })
     if (result.isSuccess) {
@@ -37,7 +41,11 @@ export async function updateRoleAction(id: string, data: { name?: string, displa
   try {
     await authorize('admin.roles.update')
     const user = await getCurrentUser()
-    const validData = updateRoleSchema.parse(data)
+    const parsed = updateRoleSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await updateAdminRoleUseCase.execute({ id, ...validData }, { user: user! })
     if (result.isSuccess) {
@@ -72,7 +80,11 @@ export async function createPermissionAction(data: { name: string, display_name:
   try {
     await authorize('admin.permissions.create')
     const user = await getCurrentUser()
-    const validData = permissionSchema.parse(data)
+    const parsed = permissionSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await createAdminPermissionUseCase.execute(validData, { user: user! })
     if (result.isSuccess) {
@@ -89,7 +101,11 @@ export async function updatePermissionAction(id: string, data: { name?: string, 
   try {
     await authorize('admin.permissions.update')
     const user = await getCurrentUser()
-    const validData = updatePermissionSchema.parse(data)
+    const parsed = updatePermissionSchema.safeParse(data)
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0]?.message || 'Validation failed' }
+    }
+    const validData = parsed.data
 
     const result = await updateAdminPermissionUseCase.execute({ id, ...validData }, { user: user! })
     if (result.isSuccess) {

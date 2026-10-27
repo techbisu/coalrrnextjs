@@ -5,7 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { Can } from '@/authorization/components/Can'
 import {
-  SectionCard, DataTable, StateBadge, SmartChecklist, ApprovalPanel, StatusTimeline, WorkflowActionCommandCenter, PartialAreaInputDialog, ProcessActionCenter, UnifiedWorkflowTimeline, WorkflowTimelineFeed, WorkflowActionBar
+  SectionCard, DataTable, StateBadge, SmartChecklist, ApprovalPanel, StatusTimeline, WorkflowActionCommandCenter, PartialAreaInputDialog, ProcessActionCenter, UnifiedWorkflowTimeline, WorkflowTimelineFeed, WorkflowActionBar,
+  SectionStatusCards, UnifiedRoutingActionDialog
 } from '@/shared/components/coalrr'
 import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config'
@@ -114,6 +115,8 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
   const [chosenTab, setChosenTab] = React.useState<'checklist' | 'plots' | 'milestones' | null>(null)
   const [selectedTransition, setSelectedTransition] = React.useState<WorkflowTransitionOption | null>(null)
   const [isDialogOpen, setIsDialogOpen] = React.useState(false)
+  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = React.useState(false)
+  const [routingActionType, setRoutingActionType] = React.useState<'FORWARD' | 'RETURN' | 'ESCALATE' | 'REVIEW_REQUEST'>('FORWARD')
 
   const actorRole = mapUserRole(user?.roles?.[0])
 
@@ -124,7 +127,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
     actorRole
   )
 
-  const modeId = (schedule as any).acq_mode_id ? Number((schedule as any).acq_mode_id) : undefined
+  const modeId = schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined
   const workflowCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId)
   const { data: dbStatesData, isLoading: statesLoading } = useQuery({
     queryKey: ['workflow-states', workflowCode],
@@ -200,6 +203,19 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             }}
           />
 
+          <SectionStatusCards
+            proposalId={schedule.id}
+            currentState={currentStateCode}
+            onNavigateTab={(tab) => {
+              if (tab === 'plots' || tab === 'cost-sheet') chooseTab('plots')
+              else if (tab === 'checklist') chooseTab('checklist')
+            }}
+            onTriggerForward={() => {
+              setRoutingActionType('FORWARD')
+              setIsRoutingDialogOpen(true)
+            }}
+          />
+
           <Tabs value={activeTab} onValueChange={(val: any) => chooseTab(val)} className="w-full">
             <TabsList className="w-fit flex-wrap">
               <TabsTrigger value="checklist"><FileText className="mr-2 h-3.5 w-3.5" /> {t('tabs.checklist')}</TabsTrigger>
@@ -231,7 +247,9 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
             onActionTriggered={handleProcessUpdated}
             onSelectTransition={(t) => {
               setSelectedTransition(t)
-              setIsDialogOpen(true)
+              const action = (t.name?.toLowerCase().includes('return') || t.name?.toLowerCase().includes('reject')) ? 'RETURN' : 'FORWARD'
+              setRoutingActionType(action)
+              setIsRoutingDialogOpen(true)
             }}
           />
           <ProposalMetaBreakdownCard schedule={schedule} />
@@ -246,6 +264,15 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         moduleCode={MODULE_CODES.LAND_SCHEDULE}
         entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         transition={selectedTransition as any}
+      />
+
+      <UnifiedRoutingActionDialog
+        open={isRoutingDialogOpen}
+        onOpenChange={setIsRoutingDialogOpen}
+        entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+        entityId={schedule.id}
+        defaultAction={routingActionType}
+        onSuccess={handleProcessUpdated}
       />
 
       {/* Mobile: compact jump bar to the sidebar action panel — navigation only;
@@ -289,6 +316,28 @@ function PendingActionBanner({
   const t = useAppTranslation('land_acquisition')
   const pendingActions = snapshot?.currentAssignment?.pendingActions || []
   const availableTransitions = snapshot?.availableTransitions || []
+
+  // 1. Fetch live SectionRegistry evaluation (shares cached query with SectionStatusCards)
+  const { data: sectionData } = useQuery<{ data: any }>({
+    queryKey: ['proposal-section-status', schedule.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/proposals/${schedule.id}/sections`)
+      if (!res.ok) throw new Error('Failed to fetch proposal sections')
+      return res.json()
+    },
+    staleTime: 10 * 1000,
+  })
+
+  const gate = sectionData?.data?.gate
+  const forwardTransition = availableTransitions.find(
+    (tr: WorkflowTransitionOption) => !tr.name.toLowerCase().includes('return') && !tr.name.toLowerCase().includes('reject')
+  )
+  const forwardGuards = forwardTransition?.guards
+
+  const incompleteSectionNames: string[] =
+    gate?.incompleteSectionNames ??
+    (forwardGuards?.blockingReasons?.map((b: any) => b.label) || [])
+  const hasIncompleteSections = gate ? !gate.canForward : (forwardGuards ? !forwardGuards.canExecute : false)
 
   const actionableByMe = pendingActions.filter((p: any) => p.classification === 'ACTIONABLE_BY_ME' && p.status !== 'COMPLETED')
   const waitingOnOthers = pendingActions.filter((p: any) => p.classification === 'WAITING_ON_ASSIGNEE' && p.status !== 'COMPLETED')
@@ -357,7 +406,30 @@ function PendingActionBanner({
     <SectionCard title={t('pending_actions.title')} icon={ShieldCheck} description={t('pending_actions.description')}>
       <div className="space-y-4">
         {/* Status Summary Banner */}
-        {isAllPendingWorkCompleted ? (
+        {isAllPendingWorkCompleted && hasIncompleteSections ? (
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-foreground dark:bg-amber-950/20 dark:border-amber-500/30 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+              <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                {t(
+                  'pending_actions.tasks_complete_sections_blocked_title',
+                  'Stage Tasks Completed (100%) — Action Blocked: Mandatory Sections Incomplete'
+                )}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t(
+                'pending_actions.tasks_complete_sections_blocked_desc',
+                'Desk checklist tasks are signed off, but substantive statutory sections must be finalized before forwarding. Complete the required sections below to enable forward transition:'
+              )}
+            </p>
+            <ul className="list-disc pl-5 font-semibold text-xs text-amber-700 dark:text-amber-400 space-y-0.5">
+              {incompleteSectionNames.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        ) : isAllPendingWorkCompleted && !hasIncompleteSections ? (
           <div className="p-3.5 rounded-xl bg-success-soft border border-success text-success-soft-foreground900 dark:bg-success-soft/30 dark:border-success space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-success-soft-foreground dark:text-success-soft-foreground">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
@@ -409,26 +481,47 @@ function PendingActionBanner({
               {availableTransitions.map((transitionOption: WorkflowTransitionOption) => {
                 const isReturn = transitionOption.name.toLowerCase().includes('return') || transitionOption.name.toLowerCase().includes('reject');
 
+                const isForwardBlockedByTasks = !isAllPendingWorkCompleted;
+                const isForwardBlockedBySections = hasIncompleteSections;
+                const isForwardDisabled = isForwardBlockedByTasks || isForwardBlockedBySections;
+                const isReturnDisabled = !isAllPendingWorkCompleted;
+                const isDisabled = isReturn ? isReturnDisabled : isForwardDisabled;
+
                 const btn = (
                   <Button
                     key={transitionOption.transitionId || transitionOption.name}
                     size="sm"
-                    disabled={!isAllPendingWorkCompleted}
+                    disabled={isDisabled}
                     className={cn(
                       'w-full justify-between h-9 px-3.5 text-xs font-semibold shadow-xs transition-all',
                     isReturn
                       ? 'border border-destructive bg-card text-destructive hover:bg-destructive-soft dark:bg-transparent dark:hover:bg-destructive-soft/30'
                       : 'bg-brand hover:bg-brand/90 text-white',
-                      !isAllPendingWorkCompleted && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
+                      isDisabled && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
                     )}
-                    onClick={() => isAllPendingWorkCompleted && onSelectTransition && onSelectTransition(transitionOption)}
+                    onClick={() => !isDisabled && onSelectTransition && onSelectTransition(transitionOption)}
                   >
                     <span>{transitionOption.label || transitionOption.name}</span>
                     <ChevronRight className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 );
 
-                if (!isAllPendingWorkCompleted) {
+                if (isDisabled) {
+                  const tooltipTitle = !isReturn
+                    ? isForwardBlockedBySections
+                      ? t('forward_gate_blocked', 'Stage Forward Gate Blocked')
+                      : lockTitle
+                    : lockTitle;
+
+                  const tooltipDesc = !isReturn
+                    ? isForwardBlockedBySections
+                      ? t('pending_actions.forward_blocked_by_sections_tooltip', {
+                          sections: incompleteSectionNames.join(', '),
+                          defaultValue: `Cannot forward: Complete mandatory section(s) first: ${incompleteSectionNames.join(', ')}`,
+                        })
+                      : lockDesc
+                    : lockDesc;
+
                   return (
                     <TooltipProvider key={transitionOption.transitionId || transitionOption.name} delayDuration={150}>
                       <Tooltip>
@@ -438,10 +531,10 @@ function PendingActionBanner({
                         <TooltipContent side="top" sideOffset={6} className="text-xs max-w-xs font-medium bg-foreground text-background border border-border shadow-2xl p-3 rounded-lg">
                           <div className="flex items-center gap-1.5 font-bold text-warning">
                             <Lock className="w-3.5 h-3.5 text-warning" />
-                            {lockTitle}
+                            {tooltipTitle}
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                            {lockDesc}
+                            {tooltipDesc}
                           </p>
                         </TooltipContent>
                       </Tooltip>
@@ -704,11 +797,15 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
 function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
   const qc = useQueryClient()
   const t = useAppTranslation('land_acquisition')
+  const modeId = schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined
+  const workflowCode = modeId ? resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId) : MODULE_CODES.LAND_SCHEDULE
+
   // DB-driven definitions (milestone_definition table) via the definitions API —
   // no hardcoded milestone lists in the client.
   const { definitions: milestoneDefinitions, isLoading: definitionsLoading } = useMilestoneDefinitions(
-    MODULE_CODES.LAND_SCHEDULE,
-    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+    workflowCode,
+    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+    modeId
   )
   const { data: milestones, isLoading } = useQuery<Milestone[]>({
     queryKey: ['proposals', schedule.id, 'milestones'],
@@ -779,11 +876,13 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
 
   const isDirectPurchase = schedule.acq_mode_id === ACQ_MODE_ID.DIRECT_PURCHASE
 
-  const modeMilestoneDefinitions = milestoneDefinitions.filter(d =>
-    d.id === 'OTHER_MILESTONE' || (isDirectPurchase
-      ? !d.id.startsWith('SECTION_')
-      : !['SALE_DEED_REGISTRATION', 'STAMP_DUTY_CLEARANCE', 'VALUATION_APPROVAL', 'POSSESSION_HANDOVER', 'BOARD_SANCTION', 'MUTATION_COMPLETED'].includes(d.id))
-  )
+  const modeMilestoneDefinitions = React.useMemo(() => {
+    if (!milestoneDefinitions || milestoneDefinitions.length === 0) return []
+    const matching = milestoneDefinitions.filter(d => 
+      !d.module_code || d.module_code === workflowCode || d.id === 'OTHER_MILESTONE'
+    )
+    return matching.length > 0 ? matching : milestoneDefinitions
+  }, [milestoneDefinitions, workflowCode])
 
   return (
     <div className="space-y-4">

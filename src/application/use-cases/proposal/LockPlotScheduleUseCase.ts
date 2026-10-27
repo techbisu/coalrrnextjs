@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { IProposalRepository } from '@/domain/entities/proposal/IProposalRepository'
-import { isDraftingState } from '@/core/config/module-codes.config'
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
 
 export interface LockPlotScheduleRequest {
   proposalId: string
@@ -12,6 +12,10 @@ export interface LockPlotScheduleError {
   message: string
 }
 
+/**
+ * @deprecated Phase 2 Mutability Purge (M73/DEC-4): Plot locking is governed strictly by workflow state transitions.
+ * Advancing the proposal past Drafting locks the plot schedule canonically.
+ */
 export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest, { plots_locked: boolean }, LockPlotScheduleError> {
   constructor(private readonly proposalRepo: IProposalRepository) {}
 
@@ -22,7 +26,7 @@ export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest
       return Result.fail({ code: 'NOT_FOUND', message: 'Proposal not found' })
     }
 
-    const isDrafting = isDraftingState(proposal.overall_status) || isDraftingState((proposal as any).current_stage_cd)
+    const isDrafting = workflowStateService.allowsEditSync(proposal.overall_status)
 
     if (!isDrafting) {
       return Result.fail({

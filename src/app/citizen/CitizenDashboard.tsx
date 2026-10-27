@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
@@ -28,6 +29,7 @@ import type { Claim } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { fetchClaims } from '@/shared/components/coalrr/claims/ClaimTypes'
 import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusBadge'
 import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
+import { FormISubmissionSuccessDialog } from '@/shared/components/coalrr/claims/FormISubmissionSuccessDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
@@ -35,11 +37,42 @@ function formatNumber(value: string | number | undefined | null, decimals = 2): 
   return isNaN(num) ? '0.00' : num.toFixed(decimals)
 }
 
+function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
+  const [hasError, setHasError] = useState(false)
+  const initial = (name?.[0] || 'U').toUpperCase()
+
+  if (!photoDocId || hasError) {
+    return (
+      <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+        {initial}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={`/api/files/${photoDocId}/download`}
+      alt={name || 'Applicant'}
+      className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
+      onError={() => setHasError(true)}
+    />
+  )
+}
+
 interface CapabilityClaim {
   id: string
   claim_code: string
   state: string
   submitted_at: string | null
+  transparency_window_ends_at?: string | null
+  daysRemaining?: number | null
+  photo_doc_id?: string | null
+  gender?: string | null
+  claimant_name?: string
+  father_husband_name?: string
+  pan_number?: string | null
+  pan_number_masked?: string | null
+  signed_form_i_doc_id?: string | null
   form_v_eligible: boolean
   ecl_approval_status: string | null
   bank_name?: string | null
@@ -73,15 +106,24 @@ const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: Rea
   PAID:          { label: 'Paid',             color: 'bg-purple-50 text-purple-700 border-purple-200',     icon: <Star className="h-3.5 w-3.5" /> },
 }
 
+export type FormIClaimDTO = Claim
+
+export interface CitizenDashboardProps {
+  fullName: string
+  panLast4: string
+  kycStatus: string
+  initialClaims?: FormIClaimDTO[]
+  initialKycStatus?: string
+}
+
 export function CitizenDashboard({
   fullName,
   panLast4,
   kycStatus,
-}: {
-  fullName: string
-  panLast4: string
-  kycStatus: string
-}) {
+  initialClaims,
+  initialKycStatus,
+}: CitizenDashboardProps) {
+  const currentKycStatus = initialKycStatus || kycStatus
   const t = useAppTranslation('citizen')
   const router = useRouter()
   const [caps, setCaps] = useState<Capabilities | null>(null)
@@ -93,13 +135,15 @@ export function CitizenDashboard({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [uploadingClaim, setUploadingClaim] = useState<Claim | null>(null)
+  const [submittedSuccessClaim, setSubmittedSuccessClaim] = useState<Claim | null>(null)
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
   const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
-    queryKey: ['claims'],
+    queryKey: ['citizen-claims'],
     queryFn: fetchClaims,
+    initialData: initialClaims,
   })
 
   const loadCaps = () => {
@@ -120,7 +164,7 @@ export function CitizenDashboard({
 
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
-  const isKycVerified = kycStatus === 'VERIFIED'
+  const isKycVerified = currentKycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
 
   const claimsList: Claim[] = React.useMemo(() => {
@@ -131,13 +175,23 @@ export function CitizenDashboard({
       list = caps!.claims.map((c: any) => ({
         id: c.id,
         claim_code: c.claim_code,
-        claimant_name: fullName || 'Citizen',
+        claimant_name: c.claimant_name || fullName || 'Citizen',
         father_husband_name: c.father_husband_name || '',
-        pan_number_masked: panLast4 ? `•••• ${panLast4}` : '',
+        pan_number_masked: c.pan_number_masked || (panLast4 ? `•••• ${panLast4}` : ''),
+        pan_number: c.pan_number || null,
+        photo_doc_id: c.photo_doc_id || null,
+        gender: c.gender || null,
         state: c.state,
         submitted_at: c.submitted_at,
-        transparency_window_ends_at: c.transparency_window_ends_at || null,
-        daysRemaining: c.daysRemaining ?? null,
+        transparency_window_ends_at: c.transparency_window_ends_at || (c.submitted_at ? new Date(new Date(c.submitted_at).getTime() + 21 * 86400000).toISOString() : null),
+        daysRemaining: c.daysRemaining !== null && c.daysRemaining !== undefined
+          ? c.daysRemaining
+          : (c.transparency_window_ends_at
+              ? Math.ceil((new Date(c.transparency_window_ends_at).getTime() - Date.now()) / 86400000)
+              : (c.submitted_at
+                  ? Math.ceil((new Date(c.submitted_at).getTime() + 21 * 86400000 - Date.now()) / 86400000)
+                  : null)),
+        signed_form_i_doc_id: c.signed_form_i_doc_id || null,
         ecl_approval_status: c.ecl_approval_status,
         plots: c.plots || [],
         plot_count: c.plots?.length || 1,
@@ -244,6 +298,14 @@ export function CitizenDashboard({
               loadCaps()
               refetchClaims()
             }}
+            onClaimSubmitted={(newClaim) => {
+              setFormIMode(null)
+              setSelectedClaim(null)
+              loadCaps()
+              refetchClaims()
+              router.refresh()
+              setSubmittedSuccessClaim(newClaim)
+            }}
           />
         </main>
       </div>
@@ -258,7 +320,7 @@ export function CitizenDashboard({
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 overflow-hidden shrink-0">
-              <img src="/logo.svg" alt="COALRR" className="h-full w-full object-contain" />
+              <Image src="/logo.svg" alt="COALRR" width={36} height={36} priority unoptimized className="h-full w-full object-contain" />
             </div>
             <div>
               <p className="text-sm font-semibold leading-tight">{fullName || 'Citizen'}</p>
@@ -289,7 +351,7 @@ export function CitizenDashboard({
               : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'
           )}>
             <ShieldCheck className="h-4 w-4" />
-            {t('status.kyc', 'KYC')}: <span className="font-bold">{kycStatus}</span>
+            {t('status.kyc', 'KYC')}: <span className="font-bold">{currentKycStatus}</span>
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
             <Landmark className="h-4 w-4 text-muted-foreground" />
@@ -650,20 +712,10 @@ export function CitizenDashboard({
                           sortable: true,
                           render: (r: Claim) => (
                             <div className="flex items-center gap-2.5">
-                              {r.photo_doc_id ? (
-                                <img
-                                  src={`/api/files/${r.photo_doc_id}/download`}
-                                  alt={r.claimant_name || 'Applicant'}
-                                  className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
-                                  onError={(e) => {
-                                    (e.target as HTMLElement).style.display = 'none'
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
-                                  {(r.claimant_name?.[0] || fullName?.[0] || 'U').toUpperCase()}
-                                </div>
-                              )}
+                              <LandLoserAvatar
+                                photoDocId={r.photo_doc_id}
+                                name={r.claimant_name || fullName}
+                              />
                               <div className="space-y-0.5 min-w-0">
                                 <div className="font-bold text-xs text-foreground flex items-center gap-1.5 flex-wrap">
                                   <span>{r.claimant_name || fullName}</span>
@@ -752,9 +804,14 @@ export function CitizenDashboard({
                           header: t('table.sla', '21-day SLA'),
                           align: 'right',
                           render: (r: Claim) => {
-                            if (!r.transparency_window_ends_at)
+                            const twEnds = r.transparency_window_ends_at
+                              ? new Date(r.transparency_window_ends_at).getTime()
+                              : (r.submitted_at ? new Date(r.submitted_at).getTime() + 21 * 86400000 : (r.entry_ts ? new Date(r.entry_ts).getTime() + 21 * 86400000 : null))
+                            if (!twEnds)
                               return <span className="text-[10px] text-muted-foreground">—</span>
-                            const days = r.daysRemaining ?? 0
+                            const days = r.daysRemaining !== null && r.daysRemaining !== undefined
+                              ? r.daysRemaining
+                              : Math.ceil((twEnds - Date.now()) / 86400000)
                             return (
                               <Badge
                                 variant="outline"
@@ -912,6 +969,16 @@ export function CitizenDashboard({
         </div>
       </footer>
 
+      {/* Form-I Submission Success Dialog */}
+      <FormISubmissionSuccessDialog
+        claim={submittedSuccessClaim}
+        onClose={() => setSubmittedSuccessClaim(null)}
+        onProceedToUpload={(claim) => {
+          setSubmittedSuccessClaim(null)
+          setUploadingClaim(claim)
+        }}
+      />
+
       {/* Upload Workspace Dialog */}
       <Dialog
         open={!!uploadingClaim}
@@ -925,6 +992,7 @@ export function CitizenDashboard({
                 setUploadingClaim(null)
                 loadCaps()
                 refetchClaims()
+                router.refresh()
               }}
             />
           )}

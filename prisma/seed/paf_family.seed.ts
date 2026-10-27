@@ -1,6 +1,7 @@
 import { nowEpoch } from '@/shared/utils/epoch';
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { PanNumber } from '../../src/domain/value-objects/PanNumber'
+import { PafId } from '../../src/domain/value-objects/PafId'
 
 export async function seedPafFamily(db: PrismaClient) {
   console.log('🌱 Seeding paf_family records...')
@@ -41,8 +42,7 @@ export async function seedPafFamily(db: PrismaClient) {
     })
 
     if (!existing) {
-      const seq = i + 1
-      const pafId = `PAF/ECL/${String(seq).padStart(4, '0')}`
+      const pafId = PafId.generate('4101')
       await db.paf_family.create({
         data: {
           paf_id: pafId,

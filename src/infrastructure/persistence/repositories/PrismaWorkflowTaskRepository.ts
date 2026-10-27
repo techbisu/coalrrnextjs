@@ -9,6 +9,7 @@ import {
   WorkflowTaskProcessInstanceSummary,
   WorkflowTaskProposalSummary,
 } from '@/domain/repositories/IWorkflowTaskRepository'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 export class PrismaWorkflowTaskRepository implements IWorkflowTaskRepository {
   async findTasks(filter: InboxFilterDto): Promise<PaginatedWorkflowTasksDto> {
@@ -133,12 +134,22 @@ export class PrismaWorkflowTaskRepository implements IWorkflowTaskRepository {
     const proposalEntityIds = Array.from(
       new Set(
         instances
-          .filter((inst) =>
-            inst.entity_type === 'acq_proposal' ||
-            inst.entity_type === 'proposal' ||
-            inst.entity_type === 'acq_land_schedule' ||
-            inst.entity_type === 'compensation_payroll'
-          )
+          .filter((inst) => {
+            try {
+              const canonical = normalizeCheckableEntityType(inst.entity_type)
+              return (
+                canonical === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
+                canonical === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+              )
+            } catch {
+              return (
+                inst.entity_type === 'acq_proposal' ||
+                inst.entity_type === 'proposal' ||
+                inst.entity_type === 'acq_land_schedule' ||
+                inst.entity_type === 'compensation_payroll'
+              )
+            }
+          })
           .map((inst) => inst.entity_id)
       )
     )

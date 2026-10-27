@@ -31,6 +31,7 @@ import {
 } from '@/core/config/paf.config'
 import { PanNumber, hashAadhaar } from '@/domain/value-objects/PanNumber'
 import { AssetId } from '@/domain/value-objects/PafId'
+import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
 import { MergeCensusIntoPafUseCase } from '@/application/use-cases/paf/MergeCensusIntoPafUseCase'
 import { GeneratePafCardUseCase } from '@/application/use-cases/paf/GeneratePafCardUseCase'
 import { randomUUID } from 'crypto'
@@ -63,6 +64,7 @@ export interface AgencyCensusAssetInput {
 }
 
 export interface AgencyCensusFamilyInput {
+  paf_id?: string | null
   family_head_name: string
   pan: string
   aadhaar?: string | null
@@ -302,6 +304,7 @@ export async function importAgencyCensusJob(
   const pafIds: string[] = []
 
   const seenPanHashesInBatch = new Set<string>()
+  const seenPafIdsInBatch = new Set<string>()
   const validCategories = new Set<string>(PAF_CATEGORIES)
   const validRelations = new Set<string>(PAF_MEMBER_RELATIONS)
   const validAssetClasses = new Set<string>(PAF_ASSET_CLASSES)
@@ -329,6 +332,30 @@ export async function importAgencyCensusJob(
       continue
     }
     const { pan_hash, pan_last4 } = panRes.value.toStorable()
+
+    // 2b. If row specifies a family identifier, validate format, Verhoeff checksum, and in-batch uniqueness
+    const rawRowPafId = String((row as any).paf_id ?? (row as any).pafId ?? '').trim()
+    if (rawRowPafId) {
+      const pafIdParse = PafCodeSchema.safeParse(rawRowPafId)
+      if (!pafIdParse.success) {
+        errors.push({
+          row: rowNum,
+          error: pafIdParse.error.issues[0]?.message || 'validation.paf_code_checksum',
+          headPan: pan_last4,
+        })
+        continue
+      }
+      const canonicalPafId = pafIdParse.data
+      if (seenPafIdsInBatch.has(canonicalPafId)) {
+        errors.push({
+          row: rowNum,
+          error: 'validation.duplicate_paf_id_in_batch',
+          headPan: pan_last4,
+        })
+        continue
+      }
+      seenPafIdsInBatch.add(canonicalPafId)
+    }
 
     // 3. Category Validation
     const category = (row.category ?? '').trim().toUpperCase()
@@ -638,7 +665,16 @@ export async function importAgencyCensusJob(
       errors.push({ row: rowNum, error: allocRes.error, headPan: pan_last4 })
       continue
     }
-    const newPafId = allocRes.value
+    let newPafId = allocRes.value
+    let retryAlloc = 0
+    while (seenPafIdsInBatch.has(newPafId) && retryAlloc < 5) {
+      const nextAlloc = await repo.allocatePafId(proposalId)
+      if (nextAlloc.isSuccess) {
+        newPafId = nextAlloc.value
+      }
+      retryAlloc++
+    }
+    seenPafIdsInBatch.add(newPafId)
 
     let aadhaarHashable: { aadhaar_hash: string; aadhaar_last4: string } | null = null
     if (row.aadhaar && row.aadhaar.trim()) {

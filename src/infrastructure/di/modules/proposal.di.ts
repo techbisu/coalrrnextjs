@@ -25,6 +25,7 @@ import { DeletePlotUseCase } from '@/application/use-cases/proposal/DeletePlotUs
 import { ApproveBoardDeviationUseCase } from '@/application/use-cases/proposal/ApproveBoardDeviationUseCase'
 import { GetMouzaAbstractUseCase } from '@/application/use-cases/proposal/GetMouzaAbstractUseCase'
 import { UpdateProposalCostSheetUseCase } from '@/application/use-cases/proposal/UpdateProposalCostSheetUseCase'
+import { UpdateProposalRatesUseCase } from '@/application/use-cases/proposal/UpdateProposalRatesUseCase'
 import { LockPlotScheduleUseCase } from '@/application/use-cases/proposal/LockPlotScheduleUseCase'
 import { UpdatePlotScheduleStatusUseCase } from '@/application/use-cases/proposal/UpdatePlotScheduleStatusUseCase'
 import { plotRepository } from './land.di'
@@ -36,6 +37,7 @@ const globalForProposalDI = globalThis as unknown as {
   getProposalDetailsUseCase: GetProposalDetailsUseCase | undefined
   getMouzaAbstractUseCase: GetMouzaAbstractUseCase | undefined
   updateProposalCostSheetUseCase: UpdateProposalCostSheetUseCase | undefined
+  updateProposalRatesUseCase: UpdateProposalRatesUseCase | undefined
   submitProposalUseCase: SubmitProposalUseCase | undefined
   updateProposalUseCase: UpdateProposalUseCase | undefined
   updateChecklistItemUseCase: UpdateChecklistItemUseCase | undefined
@@ -76,17 +78,17 @@ workflowTargetResolverRegistry.registerResolver({
   resolveEntityStatus: async (_moduleCode, _entityType, entityId) => {
     const schedule = await db.acq_proposal.findUnique({
       where: { proposal_id: entityId },
-      select: { current_stage_cd: true, overall_status: true, proposal_no: true, acq_mode_id: true },
+      select: { overall_status: true, proposal_no: true, acq_mode_id: true },
     })
     if (!schedule) return null
     // Prefer the active process instance's phase (mode-scoped, e.g. DP_PREPARATION)
     // over the machine stage: signature rules are keyed by process phase codes,
-    // while current_stage_cd lives in the Drafting/Submitted namespace.
+    // while overall_status lives in the Drafting/Submitted namespace.
     const activeInstance = await db.process_instance.findFirst({
       where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId, status: 'ACTIVE' },
     })
     return {
-      currentStateCode: activeInstance?.current_phase || schedule.current_stage_cd || schedule.overall_status || 'Drafting',
+      currentStateCode: activeInstance?.current_phase || schedule.overall_status || 'Drafting',
       workflowCode: resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined),
       title: schedule.proposal_no || `Proposal:${entityId}`,
     }
@@ -176,6 +178,10 @@ export const updateProposalCostSheetUseCase =
   globalForProposalDI.updateProposalCostSheetUseCase ??
   new UpdateProposalCostSheetUseCase(acqProposalRepository)
 
+export const updateProposalRatesUseCase =
+  globalForProposalDI.updateProposalRatesUseCase ??
+  new UpdateProposalRatesUseCase(acqProposalRepository)
+
 export const lockPlotScheduleUseCase =
   globalForProposalDI.lockPlotScheduleUseCase ??
   new LockPlotScheduleUseCase(acqProposalRepository)
@@ -194,6 +200,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForProposalDI.getProposalDetailsUseCase = getProposalDetailsUseCase
   globalForProposalDI.getMouzaAbstractUseCase = getMouzaAbstractUseCase
   globalForProposalDI.updateProposalCostSheetUseCase = updateProposalCostSheetUseCase
+  globalForProposalDI.updateProposalRatesUseCase = updateProposalRatesUseCase
   globalForProposalDI.submitProposalUseCase = submitProposalUseCase
   globalForProposalDI.updateProposalUseCase = updateProposalUseCase
   globalForProposalDI.updateChecklistItemUseCase = updateChecklistItemUseCase

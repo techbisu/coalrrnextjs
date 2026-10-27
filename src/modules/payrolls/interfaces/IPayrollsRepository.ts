@@ -120,5 +120,6 @@ export interface IPayrollsRepository {
     acq_status?: string;
     previously_purchased_area?: number;
     total_ror_area?: number;
+    available_area?: number;
   } | null>;
 }

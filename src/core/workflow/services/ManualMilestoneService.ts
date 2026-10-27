@@ -9,7 +9,7 @@ import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getMilestoneHook } from '../interfaces/IWorkflowMilestoneHook'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, resolveWorkflowCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { EventBus } from '@/core/notifications/EventBus'
 
 export interface RecordMilestoneDTO {
@@ -31,6 +31,8 @@ export class ManualMilestoneService {
    */
   async recordMilestone(data: RecordMilestoneDTO): Promise<Result<any>> {
     try {
+      const canonicalType = normalizeCheckableEntityType(data.entity_type)
+
       // ── DB-driven dependency check ──────────────────────────────────────
       // Find the milestone definition matching this milestone_type
       const milestoneDef = await db.milestone_definition.findFirst({
@@ -50,7 +52,7 @@ export class ManualMilestoneService {
 
         if (requiredDeps.length > 0) {
           // Fetch completed milestones for this entity
-          const existingHistory = await this.getHistory(data.entity_type, data.entity_id)
+          const existingHistory = await this.getHistory(canonicalType, data.entity_id)
           const existingTypes = new Set(
             existingHistory.isSuccess
               ? existingHistory.value.map((m: any) => m.milestone_type)
@@ -85,7 +87,7 @@ export class ManualMilestoneService {
       // ── Persist ─────────────────────────────────────────────────────────
       const milestone = await db.manual_milestone.create({
         data: {
-          entity_type: data.entity_type,
+          entity_type: canonicalType,
           entity_id: data.entity_id,
           milestone_type: data.milestone_type,
           authority_name: data.authority,
@@ -107,7 +109,7 @@ export class ManualMilestoneService {
       // Dispatch event to WorkflowReactionService (decoupled)
       const { workflowReactionService } = await import('./WorkflowReactionService')
       workflowReactionService.handleEvent('milestone_recorded', {
-        entityType: data.entity_type,
+        entityType: canonicalType,
         entityId: data.entity_id,
         data: {
           milestone_code: data.milestone_type,
@@ -136,7 +138,7 @@ export class ManualMilestoneService {
       // Dependency-inverted: the domain module registers its hook at the composition
       // boundary — core never imports domain services directly.
       try {
-        const hook = getMilestoneHook(data.entity_type)
+        const hook = getMilestoneHook(canonicalType) || getMilestoneHook(data.entity_type)
         if (hook) {
           const actorId = parseInt(String(data.user_id), 10)
           if (Number.isFinite(actorId) && actorId > 0) {
@@ -158,8 +160,10 @@ export class ManualMilestoneService {
 
   async getHistory(entityType: string, entityId: string): Promise<Result<any[]>> {
     try {
+      const canonicalType = normalizeCheckableEntityType(entityType)
+      const targetTypes = Array.from(new Set([canonicalType, entityType]))
       const records = await db.manual_milestone.findMany({
-        where: { entity_type: entityType, entity_id: entityId },
+        where: { entity_type: { in: targetTypes }, entity_id: entityId },
         orderBy: { sent_at: 'asc' }
       })
       return Ok(records)
@@ -173,23 +177,56 @@ export class ManualMilestoneService {
    * Load milestone definitions for a module from the DB.
    * Returns ordered list with dependency info for UI rendering.
    */
-  async getDefinitionsForModule(moduleCode: string, entityType?: string): Promise<Result<any[]>> {
+  async getDefinitionsForModule(
+    moduleCode: string,
+    entityType?: string,
+    acqModeId?: number | string
+  ): Promise<Result<any[]>> {
     try {
-      // Allow mode-specific module_code (e.g. 'LAND_SCHEDULE_CBA_ACT', 'LAND_SCHEDULE_1') with fallback to base ('LAND_SCHEDULE')
-      const targetCodes = [moduleCode]
-      if (moduleCode.includes('_')) {
-        const parts = moduleCode.split('_')
-        const baseCode = parts[0]
-        if (baseCode && !targetCodes.includes(baseCode)) {
-          targetCodes.push(baseCode)
+      let resolvedCode = moduleCode
+
+      // If an explicit acq_mode_id is provided, resolve directly to canonical WORKFLOW_CODES constant
+      if (acqModeId) {
+        resolvedCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, acqModeId)
+      } else if (moduleCode.startsWith('LAND_SCHEDULE_') && !Object.values(WORKFLOW_CODES).includes(moduleCode as any)) {
+        const suffix = moduleCode.replace(/^LAND_SCHEDULE_/, '')
+        try {
+          resolvedCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, suffix)
+        } catch {
+          // Keep as-is
+        }
+      }
+
+      const targetCodes = new Set<string>([resolvedCode])
+
+      // Only when base generic 'LAND_SCHEDULE' is requested without a specific acquisition mode,
+      // include all mode-wise machines as a fallback union
+      if (resolvedCode === MODULE_CODES.LAND_SCHEDULE || resolvedCode === 'LAND_SCHEDULE' || resolvedCode === 'LAND') {
+        targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_CBA)
+        targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_DP)
+        targetCodes.add(WORKFLOW_CODES.LAND_SCHEDULE_RFCTLARR)
+      }
+
+      // In M2 land acquisition, proposal and land schedule represent the same domain entity
+      let entityFilter: any = undefined
+      if (entityType) {
+        try {
+          const canonical = normalizeCheckableEntityType(entityType)
+          if (canonical === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+            entityFilter = { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'acq_proposal'] }
+          } else {
+            entityFilter = { in: Array.from(new Set([canonical, entityType])) }
+          }
+        } catch {
+          entityFilter = entityType
         }
       }
 
       const defs = await db.milestone_definition.findMany({
         where: {
-          module_code: { in: targetCodes },
+          module_code: { in: Array.from(targetCodes) },
           is_active: true,
-          ...(entityType ? { entity_type: entityType } : {})
+          ...(entityFilter ? { entity_type: entityFilter } : {})
         },
         include: {
           milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
@@ -210,13 +247,106 @@ export class ManualMilestoneService {
         module_code: d.module_code,
         entity_type: d.entity_type,
         requires: d.milestone_dependency_milestone_dependency_milestone_idTomilestone_definition
-          .filter((dep: any) => dep.is_required)
+          .filter((dep: any) => dep.is_required && dep.milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition)
           .map((dep: any) => dep.milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition.milestone_code),
       }))
 
       return Ok(mapped)
     } catch (e: any) {
       console.error('ManualMilestoneService.getDefinitionsForModule error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  async getMilestones(entityType: string, entityId: string): Promise<Result<any[]>> {
+    try {
+      const entityFilter = (entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || entityType === 'proposal' || entityType === 'acq_proposal')
+        ? { in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'proposal', 'acq_proposal'] }
+        : entityType
+
+      const milestones = await db.manual_milestone.findMany({
+        where: { entity_type: entityFilter, entity_id: entityId },
+        orderBy: { sent_at: 'desc' }
+      })
+
+      const formattedMilestones = milestones.map(m => ({
+        id: m.id,
+        milestone_type: m.milestone_type,
+        authority: m.authority_name,
+        reference_no: m.reference_no,
+        milestone_date: m.sent_at
+          ? m.sent_at.toISOString()
+          : (m.received_at
+            ? m.received_at.toISOString()
+            : new Date(Number(m.entry_ts || 0) * 1000).toISOString()),
+        outcome: m.outcome,
+        remarks: m.remarks,
+        document_id: m.document_id,
+        entry_ts: m.entry_ts.toISOString(),
+        entry_by: m.entry_by || 'system'
+      }))
+
+      return Ok(formattedMilestones)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.getMilestones error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  async updateMilestone(entityId: string, milestoneId: string, data: {
+    milestone_type?: string;
+    authority?: string;
+    reference_no?: string;
+    outcome?: string;
+    remarks?: string;
+    document_id?: string;
+  }): Promise<Result<any>> {
+    try {
+      const existing = await db.manual_milestone.findUnique({
+        where: { id: milestoneId }
+      })
+
+      if (!existing || existing.entity_id !== entityId) {
+        return Fail('Milestone not found')
+      }
+
+      const updated = await db.manual_milestone.update({
+        where: { id: milestoneId },
+        data: {
+          milestone_type: data.milestone_type || existing.milestone_type,
+          authority_name: data.authority !== undefined ? data.authority : existing.authority_name,
+          reference_no: data.reference_no !== undefined ? data.reference_no : existing.reference_no,
+          outcome: data.outcome || existing.outcome,
+          remarks: data.remarks !== undefined ? data.remarks : existing.remarks,
+          document_id: data.document_id !== undefined ? data.document_id : existing.document_id,
+          updt_ts: new Date()
+        }
+      })
+
+      return Ok(updated)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.updateMilestone error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  async deleteMilestone(entityId: string, milestoneId: string): Promise<Result<boolean>> {
+    try {
+      const existing = await db.manual_milestone.findUnique({
+        where: { id: milestoneId }
+      })
+
+      if (!existing || existing.entity_id !== entityId) {
+        return Fail('Milestone not found')
+      }
+
+      await db.manual_milestone.delete({
+        where: { id: milestoneId }
+      })
+
+      return Ok(true)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.deleteMilestone error:', e)
       return Fail(e.message)
     }
   }

@@ -57,7 +57,6 @@ describe('M2 Lock Points: 3-Layer Enforcement (Domain & Use-Cases)', () => {
         purpose_justification: 'Test',
         is_within_pr_limit: true,
         requires_board_approval: false,
-        current_stage_cd: 'Drafting',
         overall_status: 'Drafting',
         entry_by: 'test-user-id',
       }),
@@ -271,7 +270,7 @@ describe('M2 Lock Points: 3-Layer Enforcement (Domain & Use-Cases)', () => {
 
       expect(result.isFailure).toBe(true)
       const errMsg = typeof result.error === 'string' ? result.error : result.error?.message
-      expect(errMsg).toBe('Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.')
+      expect(errMsg).toBe('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
       expect(mockRepo.updateProposalCostSheet).not.toHaveBeenCalled()
     })
 
@@ -428,7 +427,6 @@ describe('M2 Lock Points: Layer 1 API Route Guards (409 Conflict)', () => {
       purpose_justification: 'Test',
       is_within_pr_limit: true,
       requires_board_approval: false,
-      current_stage_cd: 'UnitSubmitted',
       overall_status: 'UnitSubmitted',
       entry_by: 'test-user-id',
     })
@@ -450,6 +448,6 @@ describe('M2 Lock Points: Layer 1 API Route Guards (409 Conflict)', () => {
     const response = await PUT(req as any, { params: Promise.resolve({ id: 'prop-123' }) })
     expect(response.status).toBe(409)
     const json = await response.json()
-    expect(json.error).toBe('Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.')
+    expect(json.error).toBe('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
   })
 })

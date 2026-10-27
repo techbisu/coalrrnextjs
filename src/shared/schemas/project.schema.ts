@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 
+export const MAX_EMPLOYMENT_QUOTA = 2147483647; // PostgreSQL int4 maximum capacity
+
 export const ProjectSchema = z.object({
   proj_cd: z.string().max(50, 'validation.max_length').optional().default(''),
   ecl_proj_cd: z.string().max(50, 'validation.max_length').optional().default(''),
@@ -38,8 +40,18 @@ export const ProjectSchema = z.object({
   total_land_limit_acres: z.coerce.number().nonnegative('validation.positive_number').optional(),
   land_budget: z.coerce.number().nonnegative('validation.positive_number').default(0),
   rr_budget: z.coerce.number().nonnegative('validation.positive_number').default(0),
-  total_employment_quota: z.coerce.number().int().nonnegative('validation.positive_number').optional(),
-  sanctioned_employment_count: z.coerce.number().int().nonnegative('validation.positive_number').default(0),
+  total_employment_quota: z.coerce
+    .number()
+    .int('validation.integer')
+    .nonnegative('validation.positive_number')
+    .max(MAX_EMPLOYMENT_QUOTA, 'validation.project.employment_quota_max_limit')
+    .optional(),
+  sanctioned_employment_count: z.coerce
+    .number()
+    .int('validation.integer')
+    .nonnegative('validation.positive_number')
+    .max(MAX_EMPLOYMENT_QUOTA, 'validation.project.employment_quota_max_limit')
+    .default(0),
   pr_doc_id: z.string().nullable().optional(),
   boundary: z.string().optional(),
 }).refine(data => data.proj_nm || data.name, {
@@ -49,5 +61,11 @@ export const ProjectSchema = z.object({
 
 export const CreateProjectSchema = ProjectSchema
 
+export const ProjectBoundarySchema = z.object({
+  boundary: z.string().min(1, 'Boundary cannot be empty'),
+});
+export type ProjectBoundaryInput = z.infer<typeof ProjectBoundarySchema>;
+
 export type ProjectInput = z.input<typeof ProjectSchema>;
 export type ProjectOutput = z.output<typeof ProjectSchema>;
+

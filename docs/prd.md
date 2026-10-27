@@ -84,8 +84,8 @@ The **fork** occurs at acquisition notification (S-9/S-19/Deed execution), spawn
 | 10 | Configuration consistency & DB purge | Step groups anchored to FSM states, zero synonym milestones, AST condition evaluation, zero dead legacy rows (BR-26) |
 
 > [!NOTE]
-> **Catalog Verification Baseline (M59 / Phase 2 Remediation)**:
-> The PostgreSQL database catalog comprises exactly **13 schemas, 133 base tables, 8 views, and 95 foreign keys** (93 fully compliant with PK/FK naming identity, 2 approved self-referential exceptions, 0 violations). The legacy table `master.checklist` (226 rows) has been permanently dropped and purged in favor of the dynamic process platform (`master.checklist_requirement_rule` and `public.process_step_definition`).
+> **Catalog Verification Baseline (M59 / Phase 2 Remediation & DEC-13 Baseline)**:
+> The PostgreSQL database catalog comprises exactly **13 schemas, 131 base tables, 8 views, and 100 foreign keys** (post-M68 dropping `paf.paf_id_sequence` and M62/M63 FK identity alignment, verified in `.agent-memory/schema-map.md`). The legacy table `master.checklist` (226 rows) has been permanently dropped and purged in favor of the dynamic process platform (`master.checklist_requirement_rule` and `public.process_step_definition`).
 
 ---
 
@@ -184,7 +184,7 @@ The system defines 20 canonical statutory roles configured in `prisma/seed/role.
 
 ### 4.2 Schema Architecture
 
-The database catalog is partitioned across 13 PostgreSQL schemas containing 133 base tables, 8 views, and 95 foreign keys:
+The database catalog is partitioned across 13 PostgreSQL schemas containing 131 base tables, 8 views, and 100 foreign keys (post-M68 / DEC-13 baseline, `.agent-memory/schema-map.md`):
 
 | Schema | Purpose | Key Tables |
 |---|---|---|
@@ -262,6 +262,17 @@ Draft → Form-XXII Submitted → Form-XXII Approved → Baseline Locked (irreve
 | `EMPLOYMENT_NOTICE_PUB` | Employment website notice | 21 days |
 | `COLLECTOR_SIGNATURE` | Collector signature on Form-IV | 5 days |
 | `PWD_RATE_CHART_UPLOAD` | PWD rate chart | 5 days |
+
+### 5.6 (M1.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M1 (Project Master) establishes the immovable baseline parameters—total approved acreage, land budget, and employment quota—under which all acquisition operations take place. It is "done enough" for downstream consumption when administrative approvals (Form-XXII) are completed and the baseline is formally locked. The single load-bearing status is `master.project.status = 1` (`locked_at IS NOT NULL`). Downstream modules (specifically M2 Proposal creation) can only initialize and submit proposals against a locked project baseline.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Create proposal under project | `master.project.status` (and `locked_at`) | `status = 1` (`locked_at IS NOT NULL`) | `BaselineLockUseCase` (`PROJECT_BASELINE_LOCKED` event) | none | VERIFIED — `CreateProposalUseCase.ts:61-63`, `Project.ts:434-436`, `BaselineLockUseCase.ts:107-108` |
+| 2 | Validate proposal area against baseline limit | `master.project.totalApprovedArea` (and budget, quota) | Cumulative proposal acres $\le$ `totalApprovedArea` | `BaselineLockUseCase` / `ApproveBoardDeviationUseCase` (EDX `BOARD_DEVIATION`) | Limit breach requires Board approval via `BoardEscalation` | VERIFIED — `SubmitProposalUseCase.ts:50-56`, `ProjectLimitService.ts:23-80` |
+
+*Explanation*: A project baseline must be locked before any acquisition proposal can be initiated against it, guaranteeing that all proposals, compensation budgets, and employment promises are bounded by sanctioned Project Feasibility Report (PFR) ceilings.
 
 ---
 
@@ -449,6 +460,18 @@ Milestone definitions are strictly partitioned by canonical workflow machine cod
 | `MUTATION_APPLICATION` | Mutation | 60 days |
 | `AGENCY_CENSUS` | Independent census dataset | 60 days |
 
+### 6.10 (M2.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M2 (Land Acquisition Proposal) produces the definitive acquisition schedule and shepherds proposals through statutory notifications (CBA Section 4/7/9/11, RFCTLARR Section 11/19, or Direct Purchase deed execution). It is "done enough" for downstream claim intake (M3) and PAF census (M6) when the statutory acquisition notification fork event (`ACQUISITION_NOTIFIED`) fires. The single load-bearing statuses are the macro workflow notification states (`GazetteS9Published` for CBA, `Sec19Published` for RFCTLARR, `DeedExecuted` for DP), alongside plot schedule validity (`acq_status NOT IN ('DROPPED')` and `annexure_state != 'B'`). Plots classified under Annexure B ($P \ge T$) or marked DROPPED are permanently barred from downstream claims and awards.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Proposal past statutory notification fork | `acquisition.acq_proposal.overall_status` (or `manual_milestone`) | CBA: `GazetteS9Published`<br>RFCTLARR: `Sec19Published`<br>DP: `DeedExecuted` | Macro FSM Transition / `ManualMilestoneService.ts:121-134`; emits `ACQUISITION_NOTIFIED` | CBA: S.9 Gazette.<br>RFCTLARR: S.19 Notice.<br>DP: Registered Deed.<br>Govt: Transfer Order. | VERIFIED — `ManualMilestoneService.ts:122-133`, `processDomainEvent.job.ts:34-75` |
+| 2 | Schedule plots eligible for share register population | `acquisition.plot_schedule.acq_status`, `annexure_state`, `available_area` | `acq_status NOT IN ('DROPPED')` $\wedge$ `annexure_state != 'B'` $\wedge$ `available_area > 0` | Plot Schedule creation / `PrismaAcqProposalRepository.savePlots` / SOP Attestation | Register-first (CBA/RF): RoR pre-population.<br>Claim-first (DP/Govt): born `CLAIMED` on submit. | VERIFIED — `src/app/api/claims/share-register/route.ts:258-266`, `plot-usability-gate-matrix.md:37`, BR-31 |
+| 3 | Statutory escalation anchors & plot capacity for awards | `acquisition.plot_schedule.available_area` joined with `acq_proposal` dates | `annexure_state != 'B'` $\wedge$ `acq_status != 'DROPPED'`; `gazette_s9_dt` / `s19_notified_dt` NOT NULL | Stored generated column `(T - P)` + proposal notification date recording | CBA: 30% solatium, 12% p.a. from S.9.<br>RFCTLARR: 100% solatium, 12% p.a. from S.19.<br>DP: 0% solatium/escalation. | VERIFIED — `AddPayrollLineUseCase.ts:46-72` (`PAY-ALREADY-PURCHASED`, `PAY-EXCEEDS-AVAILABLE-AREA`), `M42_compensation_payroll_m4_remediation.sql:180-192` |
+
+*Explanation*: The statutory notification fork event is the load-bearing gate that spawns the Land Track (claims/payroll) and R&R Track (census/payroll) in parallel. Annexure B plots ($P \ge T$) and DROPPED plots represent already-vested ECL property and are strictly walled off from share register creation and compensation awards.
+
 ---
 
 ## 7. Module M3 — Citizen Claims
@@ -522,6 +545,18 @@ When grievance resolution type = DISPUTED:
 | `master.mutation` | The mutation EVENT (SINGLE_OWNER/BULK/PARTIAL) |
 | `master.mutation_share` | Which shares moved to which ECL khatian |
 
+### 7.9 (M3.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M3 (Citizen Claims) produces the verified citizen share register connecting land plots to identified beneficiaries, encrypted bank details, and statutory employment choices. It is "done enough" for compensation payroll (M4) when the share register is locked (register-first modes) and individual claims achieve title clearance and pass the 21-day statutory notice window. The load-bearing status is `claims.form_i_claim.state = 'PaymentEligible'`, alongside `claims.share_register.share_status IN ('CLAIMED', 'CONFIRMED')` and `claims.share_register.register_locked_ts IS NOT NULL`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Share register locked before claim window / award | `claims.share_register.register_locked_ts` | `register_locked_ts IS NOT NULL` (register-first modes) | Surveyor / Land Officer via `POST /api/claims/share-register?action=lock` | Register-first modes mandate locked register. DP/Govt materialize directly on claim submission. | VERIFIED — `src/app/api/claims/share-register/route.ts:430-456` |
+| 2 | Share register status eligible for payroll award | `claims.share_register.share_status` and `claims.form_i_claim_plot.opted_monetary_in_lieu` | CBA/RFCTLARR: `share_status IN ('UNCLAIMED', 'CLAIMED', 'CONFIRMED')`<br>DP: `share_status = 'CLAIMED'` | Share Register population / `SubmitClaimUseCase.ts:333-360` | CBA/RFCTLARR allow awarding unclaimed shares into court escrow; DP requires verified seller claim. | VERIFIED — `AddPayrollLineUseCase.ts:35-43` (`PAY-ALREADY-AWARDED`), `PrismaPayrollsRepository.ts:302-343`, `M42_compensation_payroll_m4_remediation.sql:194-230` |
+| 3 | Claim statutory payment eligibility | `claims.form_i_claim.state` | `state = 'PaymentEligible'` (or `Paid`, `TribunalDeposited`) | Legal Scrutiny + 21-day public notice window expiration + 0 grievances | Disputed claims transform to `TribunalDeposited` (court escrow) rather than blocking acquisition. | VERIFIED — `M44_disbursement_p0_remediation.sql:124-144`, `CheckConvergenceUseCase.ts` |
+
+*Explanation*: Locking the share register prevents post-intake tampering, while `PaymentEligible` guarantees that claimant identity, bank details, and legal title are verified and unencumbered before disbursement convergence.
+
 ---
 
 ## 8. Module M4 — Land Compensation Payroll
@@ -567,6 +602,17 @@ Drafting → UnitSubmitted → AreaVetting → HqVetting → DirectorConsent
 - **Statutory Outputs:** Official export route (`/api/payrolls/[id]/export`) generates formal Statutory Award Schedules (`?doc=award-schedule`) and Form-XI Public Notices (`?doc=form-xi`) with print-optimized styling and direct binary PDF streaming (`&format=pdf` via `pdf-lib`).
 - **Bilingual Localization:** Fully localized across 276 keys in `payroll_builder` namespace (English + Hindi), alongside navigation and metadata.
 
+### 8.7 (M4.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M4 (Land Compensation Payroll) computes and approves statutory compensation awards (land value, solatium, and escalation) per claimant share. It is "done enough" for downstream physical possession dispatch (M5) and payment disbursement (M8) when the payroll batch achieves apex sanction and publishes statutory awards. The single load-bearing status is `payroll.compensation.state = 'AwardPublished'`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Statutory compensation award published | `payroll.compensation.state` (or `public.compensation_payroll.state`) | `state = 'AwardPublished'` | `PublishAwardUseCase` (`POST /api/payrolls/[id]/publish`) | Mode-specific calculation: CBA 30% solatium, RFCTLARR 100% solatium, DP negotiated lump sum. | VERIFIED — `PrismaPossessionRepository.ts:108-141`, `M45_possession_immutability_and_gate_remediation.sql:250-254`, `M44_disbursement_p0_remediation.sql:102-107` |
+| 2 | Statutory 21-day public notice window clearance | `claims.notification_publication.is_window_clear` | `is_window_clear = TRUE` (where `publication_type = 'FORM_III'`) | Background sweep job `compensationWindowSweep.job.ts` (BR-8) | Mandatory for statutory CBA and RFCTLARR regimes; bypassed in consensual Direct Purchase. | VERIFIED — `M45_possession_immutability_and_gate_remediation.sql:256-274`, `M44_disbursement_p0_remediation.sql:120-145` |
+
+*Explanation*: Publication of Form-XI / statutory award schedule establishes the legal quantum of compensation and starts the 21-day notice window required before taking possession or executing payments.
+
 ---
 
 ## 9. Module M5 — Physical Possession
@@ -609,6 +655,17 @@ Prove ECL has physical control of land before payment.
 
 `SIGNED_LOCKED` → `plot_schedule.poss_status = 'TAKEN'` + `pg_notify('possession_verified')`
 
+### 9.7 (M5.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M5 (Physical Possession) provides verifiable legal and geographic proof that Eastern Coalfields Limited has taken physical custody of the acquired land. It is "done enough" for payment convergence (M8) and nominee pooling (M9) when the dual-signed Form-IV certificate transitions to `SIGNED_LOCKED`. The single load-bearing status is `acquisition.plot_schedule.poss_status = 'TAKEN'`, written **EXCLUSIVELY** by PostgreSQL trigger `possession.on_possession_locked()` upon `possession.record.status = 'SIGNED_LOCKED'`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Physical possession taken (The Master Unlock) | `acquisition.plot_schedule.poss_status` | `poss_status = 'TAKEN'` | PostgreSQL Trigger `possession.on_possession_locked()` (**SOLE LEGITIMATE WRITER**) | Direct Purchase requires Colliery Manager + Seller receipt (no Collector). Annexure B plots carry `'N/A'`. | VERIFIED — `M45_possession_immutability_and_gate_remediation.sql:57-93`, `docs/m2-plot-usability-matrix.md:61-73`, BR-31, `plot-usability-gate-matrix.test.ts` |
+| 2 | Possession handover record locked & immutable | `possession.record.status` | `status = 'SIGNED_LOCKED'` | `LockPossessionUseCase` (Dual sign: Colliery Manager + District Collector) | Direct Purchase checks registered deed (`deed_reg_no IS NOT NULL`) for payment release. | VERIFIED — `M45_possession_immutability_and_gate_remediation.sql:58-62`, `M44_disbursement_p0_remediation.sql:155-225` |
+
+*Explanation*: `poss_status = 'TAKEN'` is the load-bearing unlock for the entire downstream financial and employment pipeline. Before it, claims may be filed and awards calculated, but NO compensation money may be released (BR-4) and NO land may be contributed toward employment pools (BR-31).
+
 ---
 
 ## 10. Module M6 — PAF Census
@@ -638,12 +695,18 @@ When census survey encounters a PAN that already has a PAF (from Form-I), it **m
 | 4: Socio-economic | CL-3 questionnaire, vulnerability flags |
 | 5: Review | Summary, submit |
 
-### 10.5 PAF Card
+### 10.5 PAF Card & 16-Digit Identity Code (DEC-11, BR-36)
 
-| Version | Generated At | Content |
+| Version | Generated At | Content & Formatting |
 |---|---|---|
-| Identity | Form-I promotion | Name, PAN, category, project |
-| Full | Census lock | + Members, assets, QR code |
+| Identity | Form-I promotion | Name, PAN, category, project, 16-digit Aadhaar-style PAF ID |
+| Full | Census lock | + Members, assets, QR code, 16-digit spaced security identifier |
+
+- **PAF Identifier Specification (DEC-11):**
+  - **Structure (`4-11-1`)**: Digits 1–4: `area_cd` (zero-padded 4-digit ECL Area Code), Digits 5–15: 11 CSPRNG decimal digits, Digit 16: Verhoeff check digit computed over digits 1–15.
+  - **Stored Form**: Pure 16-digit numeric string (`'4101847293051647'`) — the ONE true form in DB, URLs, timeline events, and QR codes.
+  - **Display Form**: `'4101 8472 9305 1647'` (4-4-4-4 Aadhaar spacing) rendered strictly via `PafCardFormatter.formatDisplay()`.
+  - **Validation & Route Contract**: Validated at system boundary via `PafCodeSchema` (Zod), detecting 100% of single substitutions and adjacent transpositions. Legacy slash formats (`PAF/<PROJ>/<SEQ>`) and all `decodeURIComponent` URL workarounds are permanently decommissioned.
 
 ### 10.6 Census Lock Prerequisites
 
@@ -655,6 +718,17 @@ When census survey encounters a PAN that already has a PAF (from Form-I), it **m
 ### 10.7 Agency Import
 
 EDX `AGENCY_CENSUS` exchange returns dataset. Bulk import validates, deduplicates, creates PAFs with source='AGENCY_IMPORT'. Area verification required before lock.
+
+### 10.8 (M6.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M6 (PAF Census) registers and verifies every family residing on or dependent on the acquired land, compiling socio-economic profiles and asset inventories (houses, trees, wells). It is "done enough" for R&R payroll (M7) when the family census achieves final administrative lock with verified identity and unencumbered asset valuations. The single load-bearing status is `paf.paf_family.census_state = 'LOCKED'` with `paf.paf_family.pan_verified = TRUE`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | PAF family census locked & identity verified | `paf.paf_family.census_state` and `pan_verified` | `census_state = 'LOCKED'` $\wedge$ `pan_verified = TRUE` $\wedge$ `superseded_by IS NULL` | `LockPafCensusUseCase` (`POST /api/paf/family/[id]/lock`); emits `PafCensusLockedEvent` | All families displaced require locked census. Unresolved FLAGGED assets block lock. | VERIFIED — `LockPafCensusUseCase.ts:53-73`, `PrismaRnrPayrollRepository.ts:234-245`, `M37_rnr_asset_payroll.sql:648-650` |
+| 2 | Finalized PAF Card generated | `paf.paf_card.status` | `status = 'ACTIVE'` (Card Version: `FULL`) | `GeneratePafCardUseCase` (invoked inside `LockPafCensusUseCase`) | Identity card issued on claim; Full Card with QR issued on census lock. | VERIFIED — `LockPafCensusUseCase.ts:75-82`, `paf_card` schema model |
+
+*Explanation*: R&R compensation and vulnerability packages cannot be calculated on in-flight or unverified census surveys; the family head must have a verified PAN and the census record must be locked with finalized asset valuations.
 
 ---
 
@@ -695,6 +769,17 @@ M7 NEVER waits for M4. Zero references to M4 tables/states.
 ### 11.6 UNIQUE Constraint
 
 UNIQUE(paf_asset_id) = one asset, one payment, ever.
+
+### 11.7 (M7.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M7 (R&R Asset Payroll) computes statutory rehabilitation, shifting, vulnerability, and asset compensation packages for Project Affected Families. Operating on an independent track with zero dependencies on land compensation (M4), M7's package is "done enough" for disbursement (M8) when the R&R payroll line achieves final administrative and financial award approval. The single load-bearing status is `rnr.rnr_award_payroll.state = 'RnRAwardApproved'`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | R&R award approved for disbursement convergence | `rnr.rnr_award_payroll.state` | `state = 'RnRAwardApproved'` | `ApproveRnrAwardPayrollUseCase` (`POST /api/rnr/payroll/[id]/approve`) | Applies uniformly across all modes displacing PAFs. Unaffected by land mode. | VERIFIED — `M44_disbursement_m8_remediation.sql:240-250`, `PrismaDisbursementRepository.ts:240-270` |
+| 2 | Statutory one-line-per-asset idempotency guarantee | `rnr.rnr_payroll_line.paf_asset_id` | `UNIQUE(paf_asset_id)` enforced in DB | `GenerateRnrPayrollLinesUseCase` | Individual asset lines strictly 1:1; shifting and vulnerability lines have `paf_asset_id IS NULL`. | VERIFIED — `schema.prisma:rnr_payroll_line`, `M37_rnr_asset_payroll.sql:280-310` |
+
+*Explanation*: Disbursement cannot bundle or pay R&R compensation on in-flight, unvetted, or unapproved R&R payroll sheets; the award state must be `RnRAwardApproved` before `check_convergence` unlocks the payment order.
 
 ---
 
@@ -748,6 +833,18 @@ On payment completion + `monetary_in_liue = true`:
 - Possession unfreeze (tribunal)
 - Citizen notification
 
+### 12.7 (M8.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M8 (Disbursement & Permanent Ledger) executes multi-party financial settlement across banking rails and seals every transaction into the append-only Form-D statutory ledger. It is "done enough" for downstream nomination pooling (M9) and CBA Section 11 vesting when the disbursement order achieves bank-reconciled execution and the monetary XOR gate is definitively resolved. The single load-bearing status is `disbursement.disbursement_order.status IN ('EXECUTED', 'RECONCILED')` with corresponding sealed Form-D ledger records.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Payment order bank execution for pool contribution & vesting | `disbursement.disbursement_order.status` | `status IN ('EXECUTED', 'RECONCILED')` | `ExecuteDisbursementPaymentUseCase` (`POST /api/disbursement/order/[id]/execute`) | Direct Purchase (Mode 6) requires executed payment before possession can be taken. | VERIFIED — `ExecuteDisbursementPaymentUseCase.ts:73-106`, `M45_possession_m5_remediation.sql:280-305` |
+| 2 | Permanent Form-D ledger row written (idempotency key sealed) | `disbursement.disbursement_ledger.idempotency_key` | `NOT NULL` $\wedge$ `entry_type = 'DISBURSEMENT'` | `ExecuteDisbursementPaymentUseCase` via `IDisbursementLedgerRepository` | Hash-chained ledger row written atomically inside payment transaction. | VERIFIED — `ExecuteDisbursementPaymentUseCase.ts:85-92`, `disbursement_ledger` model |
+| 3 | Monetary in-lieu XOR exhaustion registered | `claims.share_register.share_status` and `employment.entitlement_ledger` | If `opted_monetary_in_lieu = TRUE`: `share_status = 'EXHAUSTED_MONETARY'` $\wedge$ `event_type = 'AREA_EXHAUSTED_MONETARY'` in ledger | `ExecuteDisbursementPaymentUseCase` (`exhaust_for_monetary` branch) | Only triggered if claimant opted for monetary compensation in lieu of employment in Form-I claim. | VERIFIED — `ExecuteDisbursementPaymentUseCase.ts:98-106`, `M44_disbursement_m8_remediation.sql:120-145` |
+
+*Explanation*: Land losers cannot contribute uncompensated or unpaid land parcels to an employment pool; money must have physically moved or been reconciled, and any claimant opting for cash-in-lieu must be permanently burned from the employment ledger.
+
 ---
 
 ## 13. Module M9 — Nominee Pool
@@ -794,6 +891,17 @@ Contributions in `employment.nominee_pool_contribution` enforce physical foreign
 
 *(Note: There is no direct physical foreign key constraint to `claims.form_i_claim`. Any claim linkage is via scalar `form_i_claim_id` or resolved via `claims.share_register`. Prisma cannot provide a relation `form_i_claim` on `employment_nominee_pool_contribution`. Canonical read (Option i, 2026-10-01): `include: { share_register: true }` + one batched `form_i_claim.findMany({ where: { id: { in: ids } } })` keyed by `form_i_claim_id ?? share_register.claim_id`; `npx tsc --noEmit` clean.)*
 
+### 13.7 (M9.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M9 (Nominee Pool) aggregates confirmed, paid, and non-exhausted land shares from displaced families until the statutory threshold ($\ge 2.0000$ acres) is achieved for an employment appointment. It is "done enough" for employment application processing (M10) when the pool accumulates sufficient acreage and is locked in threshold-met state. The single load-bearing status is `employment.nominee_pool.status = 'THRESHOLD_MET'` with `pooled_acreage >= 2.0000`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Nominee pool statutory acreage threshold achieved | `employment.nominee_pool.status` and `pooled_acreage` | `status = 'THRESHOLD_MET'` $\wedge$ `pooled_acreage >= 2.0000` | DB Trigger `trg_pool_progress` / `chk_threshold_met` on `nominee_pool` | Direct purchase / CBA / RFCTLARR all require 2.0000 acres per job quota under Coal India R&R Policy. | VERIFIED — `CheckApplicationGatesUseCase.ts:51-78`, `schema.prisma:nominee_pool` |
+| 2 | Pool contributions fully active and unrevoked | `employment.nominee_pool_contribution.status` | `status = 'ACTIVE'` (all contributing rows) | `AddNomineePoolContributionUseCase` | Revoked or burned contributions (`REVOKED`, `EXHAUSTED_MONETARY`) invalidate threshold. | VERIFIED — `CheckApplicationGatesUseCase.ts:79-98`, `schema.prisma:nominee_pool_contribution` |
+
+*Explanation*: Employment cannot be processed or offered to a candidate whose family pool is still forming or below 2.0000 acres; the database trigger enforces mathematical sufficiency and locks pool status to `THRESHOLD_MET`.
+
 ---
 
 ## 14. Module M10 — Employment Verification
@@ -833,6 +941,18 @@ Permanent, never reused. Displayed as "15 of 50".
 ### 14.5 Form-IX and Form-X
 
 Temporal queries against entitlement_ledger (not stored snapshots).
+
+### 14.6 (M10.9) Data Availability Contract (what downstream modules may rely on)
+
+Module M10 (Employment Verification) validates statutory eligibility, conducts mandatory 21-day public website objection windows and female counselling, and allocates permanent job serials from the project employment quota. It is "done enough" for mutation loop closure (M2/M3) and statutory HR appointment when the application achieves formal appointment and ledger burning. The single load-bearing status is `employment.application.status = 'APPOINTED'` with `quota_serial_no IS NOT NULL`.
+
+| # | What downstream needs | Source table.column | Required value(s) | Set by (writer / trigger / use-case) | Mode exceptions | Grade + Evidence |
+|---|---|---|---|---|---|---|
+| 1 | Employment appointment completed & job serial assigned | `employment.application.status` and `quota_serial_no` | `status = 'APPOINTED'` $\wedge$ `quota_serial_no IS NOT NULL` | `AppointNomineeUseCase` (invokes stored procedure `appoint_nominee` inside `master.project FOR UPDATE`) | Apex Director / HQ Personnel approval. Fail-closed against all 8 statutory gates. | VERIFIED — `CheckApplicationGatesUseCase.ts:180-215`, `M46_employment_m10_remediation.sql:120-185` |
+| 2 | Permanent ledger consumption registered (BR-1 / BR-2) | `employment.entitlement_ledger.event_type` | `JOB_CONSUMED` (for nominee PAN) $\wedge$ `AREA_CONSUMED` (for pooled acreage) | Stored procedure `appoint_nominee` | Permanent ledger write prevents double-job issuance per PAN across all ECL projects. | VERIFIED — `M46_employment_m10_remediation.sql:190-230`, `entitlement_ledger` model |
+| 3 | Mutation of acquired land parcels to ECL ownership (Loop Closure) | `master.khatian_share.status` and `acquisition.plot_schedule.previously_purchased_area` | `khatian_share.status = 'MUTATED_TO_ECL'` $\wedge$ `plot_schedule.previously_purchased_area += mutated_area` | `PriorPurchaseResolutionService` reading `mutation_share` in `APPLIED`/`PROCESSED` and `khatian_share.status = 'ACTIVE'` (ECL) | Completes cradle-to-grave loop: mutated land feeds Annexure-B $P$ calculation in future proposals. | PARTIAL (DESIGNED LOOP) — `PriorPurchaseResolutionService.ts:86-114`, `PriorPurchaseResolutionService.ts:145-182` |
+
+*Explanation*: Job appointment permanently burns the candidate's PAN from ever receiving another mining job (BR-1) and burns the pooled acreage (BR-2); once finalized, land mutation completes the cycle by recording the parcel as ECL-owned prior purchase in future acquisition proposals.
 
 ---
 
@@ -993,7 +1113,7 @@ All external actors interact via paper. The system compiles dossiers, tracks SLA
 
 | Requirement | Target |
 |---|---|
-| Database | 133 base tables and 8 views across 13 schemas (95 foreign keys) |
+| Database | 131 base tables and 8 views across 13 schemas (100 foreign keys; post-M68 / DEC-13 baseline) |
 | Master data volume | 10,000+ mouzas |
 | Peak transactions | 5000/hour |
 | Background jobs | BullMQ Redis-backed |
@@ -1286,13 +1406,15 @@ All permissions in the COALRR platform are registered under the canonical `'web'
 ### Appendix D: Database Schema Overview
 
 ```
-13 schemas, 133 base tables, 8 views, 95 foreign keys
+13 schemas, 131 base tables, 8 views, 100 foreign keys (post-M68 / DEC-13 baseline)
 Schemas: acquisition, audit, citizen, claims, disbursement, edx,
          employment, master, paf, payroll, possession, public, rnr
 ```
 
+*(Supersession Note: The initial Phase 3 audit reported 133 base tables and 95 foreign keys. Subsequent schema hygiene, migration M68, and DEC-13 consolidation finalized the active PostgreSQL catalog at 131 physical base tables, 8 views, and 100 foreign keys with zero phantom models per `.agent-memory/schema-map.md`.)*
+
 #### Remediation & Verification Highlights (Phases 0–3, Migration M59)
-1. **Catalog Counts Verified**: Exactly 133 base tables, 8 views, and 95 foreign keys (93 compliant with FK/PK name identity, 2 approved self-referential exceptions, 0 violations).
+1. **Catalog Counts Verified**: Exactly 131 base tables, 8 views, and 100 foreign keys (98 compliant with FK/PK name identity, 2 approved self-referential exceptions, 0 violations).
 2. **Legacy Table Purge**: Legacy static table `master.checklist` (226 rows) permanently dropped with zero orphan dependencies, superseded by `master.checklist_requirement_rule` and `public.process_step_definition`.
 3. **M59 Consistency Schema Fields**:
    - `public.process_step_group.workflow_state_code VARCHAR(80)`: Mandatory link anchoring micro step groups to canonical FSM macro states (zero NULLs on active groups).
@@ -1301,6 +1423,28 @@ Schemas: acquisition, audit, citizen, claims, disbursement, edx,
    - `public.process_definition.config_json.context_fields`: Array of declared fact keys required for rule evaluation (`acq_mode_id`, `workflow_code`, etc.).
    - Standard AST grammar on `master.checklist_requirement_rule.show_if` (`field`, `op`, `value`).
    - Milestone definition partitioning: 23 CBA, 8 RFCTLARR, 5 DP milestones in `public.milestone_definition(module_code)` with zero generic `LAND_SCHEDULE` records and 5 synonyms permanently deleted.
+
+### Appendix E: Inter-Module Status Contract Master Matrix
+
+The complete, verified cradle-to-grave Data Availability Contract matrix tracing all inter-module handoffs (H1 through H13 / C1 through C14) from project baseline to mutation loop closure, complete with mode exceptions, code citations, and the PRD vs. Code Delta Register, is published in:
+👉 [`docs/module-data-contracts.md`](./module-data-contracts.md)
+
+| Contract # | From Module | To Module | Consuming Entry Point | Load-Bearing Status / Invariant | Grade |
+|---|---|---|---|---|---|
+| C1 | M1 Project Master | M2 Land Acquisition | `CreateProposalUseCase` | `master.project.status = 1` (`locked_at IS NOT NULL`) | VERIFIED |
+| C2 | M2 Land Acquisition | M3 Citizen Claims | `share-register/route.ts` | CBA: `GazetteS9Published`; RF: `Sec19Published`; DP: `DeedExecuted` | VERIFIED |
+| C3 | M2 Land Acquisition | M3 Citizen Claims | `share-register/route.ts` | `plot_schedule.acq_status NOT IN ('DROPPED')` $\wedge$ `annexure_state != 'B'` | VERIFIED |
+| C4 | M2 Land Acquisition | M4 Compensation Payroll | `AddPayrollLineUseCase` | `annexure_state != 'B'` $\wedge$ `acq_status NOT IN ('DROPPED')` $\wedge$ $P < T$ | VERIFIED |
+| C5 | M3 Citizen Claims | M4 Compensation Payroll | `payroll.get_eligible_shares` | `share_register.share_status IN ('VERIFIED', 'CONFIRMED', 'UNCLAIMED')` | VERIFIED |
+| C6 | M4 Compensation Payroll | M5 Possession Management | `possession.check_unlock_gate` | `payroll.compensation_payroll.state = 'AwardPublished'` $\wedge$ 21d notice clear | VERIFIED |
+| C7 | M5 Possession Management | M8 Disbursement / M9 Nomination | `possession.record.status = 'SIGNED_LOCKED'` | `plot_schedule.poss_status = 'TAKEN'` (trigger written) | VERIFIED |
+| C8 | M6 PAF Census | M7 R&R Asset Payroll | `PrismaRnrPayrollRepository` | `paf.paf_family.census_state = 'LOCKED'` $\wedge$ `pan_verified = TRUE` | VERIFIED |
+| C9 | M4+M5+M7 Convergence | M8 Disbursement | `disbursement.check_convergence` | Land: AwardPublished $\wedge$ PaymentEligible $\wedge$ TAKEN; R&R: RnRAwardApproved $\wedge$ LOCKED | VERIFIED |
+| C10 | M8 Disbursement | M9 Nominee Pool | `ExecuteDisbursementPaymentUseCase` | `disbursement_order.status IN ('EXECUTED', 'RECONCILED')` $\wedge$ Form-D sealed | VERIFIED |
+| C11 | M8 Disbursement | M9 Nominee Pool | `ExecuteDisbursementPaymentUseCase` | XOR: `opted_monetary_in_lieu = TRUE` $\Rightarrow$ `EXHAUSTED_MONETARY` in ledger | VERIFIED |
+| C12 | M9 Nominee Pool | M10 Employment | `CheckApplicationGatesUseCase` | `nominee_pool.status = 'THRESHOLD_MET'` ($\ge 2.0000$ ac) $\wedge$ contributions ACTIVE | VERIFIED |
+| C13 | M10 Employment | Cross-Module HR / Board | `appoint_nominee` (SP) | `application.status = 'APPOINTED'` $\wedge$ `JOB_CONSUMED` / `AREA_CONSUMED` | VERIFIED |
+| C14 | M10 Employment + Mutation | M2 Land Acquisition | `PriorPurchaseResolutionService` | `khatian_share.status = 'ACTIVE'` (ECL) $\Rightarrow$ feeds Annexure-B $P$ in future proposals | PARTIAL (DESIGNED LOOP) |
 
 ---
 

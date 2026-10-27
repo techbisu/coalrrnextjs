@@ -28,12 +28,12 @@ export async function POST(request: NextRequest) {
 
     // 3. Execute UseCase
     const result = await createProposalUseCase.execute({
-      project_id: pData.proj_cd,
+      project_id: pData.proj_cd || pData.project_id || '',
       acq_mode_id: Number(pData.acq_mode_id),
-      proposal_title: pData.purpose_justification || pData.proposal_no || 'Acquisition Proposal',
-      description: pData.purpose_justification || '',
-      area_office: pData.area_cd,
-      colliery_code: pData.mine_cd || pData.area_cd,
+      proposal_title: pData.purpose_justification || pData.proposal_no || pData.proposal_title || 'Acquisition Proposal',
+      description: pData.description || pData.purpose_justification || '',
+      area_office: pData.area_cd || pData.area_office || '',
+      colliery_code: pData.mine_cd || pData.colliery_code || pData.area_cd || '',
       notification_date: pData.proposal_dt ? new Date(pData.proposal_dt) : new Date(),
       proposal_no: pData.proposal_no,
       proposal_type: pData.proposal_type,

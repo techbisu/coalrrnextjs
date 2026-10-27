@@ -10,6 +10,7 @@ import { randomUUID, createHash } from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export async function GET() {
   try {
@@ -194,7 +195,7 @@ export async function GET() {
     const signedAttachments = poolIds.length > 0
       ? await db.file_attachment.findMany({
           where: {
-            entity_type: 'NOMINEE_POOL',
+            entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
             entity_id: { in: poolIds },
           },
         })
@@ -385,7 +386,7 @@ export async function PATCH(req: NextRequest) {
 
     const existing = await db.file_attachment.findFirst({
       where: {
-        entity_type: 'NOMINEE_POOL',
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
         entity_id: body.pool_id,
       },
     })
@@ -403,7 +404,7 @@ export async function PATCH(req: NextRequest) {
       await db.file_attachment.create({
         data: {
           file_attachment_id: randomUUID(),
-          entity_type: 'NOMINEE_POOL',
+          entity_type: CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
           entity_id: body.pool_id,
           file_id: body.signed_form_a_doc_id,
           entry_ts: new Date(),

@@ -2,7 +2,6 @@ import { ok, badRequest, serverError, notFound, readJson } from '@/app/api/_lib'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { roleSchema } from '@/authorization/validators'
 import { roleService } from '@/infrastructure/di/Container'
-import { db } from '@/lib/db'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi('role.manage')
@@ -10,14 +9,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   try {
     const { id } = await params
-    const role = await db.role.findUnique({
-      where: { role_id: id },
-      include: {
-        role_has_permission: {
-          include: { permission: true },
-        },
-      },
-    })
+    const role = await roleService.getById(id)
     if (!role) return notFound('role not found')
     return ok(role)
   } catch (error: any) {

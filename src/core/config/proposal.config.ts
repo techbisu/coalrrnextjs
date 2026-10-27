@@ -77,5 +77,25 @@ export const proposalConfig = {
       autoSetOptPlotType: '3', // CS
       copyPlotNumber: false
     }
-  ]
+  ],
+
+  /**
+   * Statutory plot schedule lifecycle statuses matching PostgreSQL CHECK constraint `chk_acq_status`:
+   * ('PROPOSED', 'VERIFIED', 'APPROVED', 'NOTIFIED', 'CLOSED', 'DROPPED')
+   */
+  plotScheduleStatuses: {
+    PROPOSED: 'PROPOSED',
+    VERIFIED: 'VERIFIED',
+    APPROVED: 'APPROVED',
+    NOTIFIED: 'NOTIFIED',
+    CLOSED: 'CLOSED',
+    DROPPED: 'DROPPED',
+  } as const,
+
+  /**
+   * Terminal or inactive plot schedule statuses that must be excluded from active acquisition
+   * aggregation, capacity limits, duplicate checks, and abstract calculations.
+   */
+  inactivePlotStatuses: ['DROPPED', 'CLOSED'] as const,
 } as const
+

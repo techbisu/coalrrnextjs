@@ -2,7 +2,11 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository, PlotScheduleDTO, PlotScheduleLandTypeDTO, DuplicatePlotException } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES, isDraftingState } from '@/core/config/module-codes.config';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
+import { EventBus } from '@/core/notifications/EventBus';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export interface AddPlotsRequest {
   proposalId: string;
@@ -27,8 +31,10 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
         return Fail('Proposal not found');
       }
 
-      const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !proposal.plots_locked;
-      if (!isDrafting) {
+      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+      const state = await resolveCurrentState(request.proposalId);
+      const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+      if (!isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 
@@ -114,6 +120,21 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
       } catch (e) {
         console.error('[AddPlotsToProposalUseCase] Failed to call onPlotAdded hook:', e);
       }
+
+      // Dispatch SECTION_COMPLETED for live workspace badges
+      await EventBus.publish({
+        event_name: 'SECTION_COMPLETED',
+        module: MODULE_CODES.LAND_SCHEDULE,
+        entity_id: request.proposalId,
+        user_id: request.userId,
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: request.proposalId,
+          section_key: 'PLOT_SCHEDULE',
+          is_complete: true,
+          completed_at: Number(nowEpoch()),
+        },
+      }).catch((e) => console.warn('[AddPlotsToProposalUseCase] EventBus.publish warning:', e))
 
       // Sync checklist context
       await jobDispatcher.dispatch('syncChecklistContext', {

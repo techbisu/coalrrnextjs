@@ -145,11 +145,13 @@ describe('Phase 4: API & Security Corrections', () => {
     })
   })
 
-  describe('Findings #11, #30: Route URL Decoding for Slashed PAF IDs', () => {
-    it('decodes encoded URL parameter in GET /api/paf/family/[id]', async () => {
+  describe('DEC-11, BR-36: Strict 16-Digit PAF ID Route Parameter Validation', () => {
+    const VALID_PAF_ID = '4101847293051640'
+
+    it('resolves valid 16-digit numeric PAF ID in GET /api/paf/family/[id]', async () => {
       vi.mocked(getPafFamilyUseCase.execute).mockResolvedValue(
         Ok({
-          paf_id: 'PAF/ECL/0001',
+          paf_id: VALID_PAF_ID,
           family_head_name: 'Test Head',
           pan_last4: '1234',
           assets: [],
@@ -157,85 +159,111 @@ describe('Phase 4: API & Security Corrections', () => {
         } as any)
       )
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001')
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}`)
       const res = await getFamilyById(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(200)
-      expect(getPafFamilyUseCase.execute).toHaveBeenCalledWith({ paf_id: 'PAF/ECL/0001' })
+      expect(getPafFamilyUseCase.execute).toHaveBeenCalledWith({ paf_id: VALID_PAF_ID })
     })
 
-    it('decodes encoded URL parameter in POST /api/paf/family/[id]/verify', async () => {
+    it('rejects checksum failure with HTTP 400 and validation.paf_code_checksum', async () => {
+      const corruptedId = '4101847293051649' // bad check digit
+      const req = new Request(`http://localhost/api/paf/family/${corruptedId}`)
+      const res = await getFamilyById(req, {
+        params: Promise.resolve({ id: corruptedId }),
+      })
+
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBe('validation.paf_code_checksum')
+    })
+
+    it('rejects legacy format with HTTP 400 and validation.paf_code_unsupported_format', async () => {
+      const legacyId = 'PAF%2FECL%2F0001'
+      const req = new Request(`http://localhost/api/paf/family/${legacyId}`)
+      const res = await getFamilyById(req, {
+        params: Promise.resolve({ id: legacyId }),
+      })
+
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBe('validation.paf_code_unsupported_format')
+    })
+
+    it('processes clean numeric ID in POST /api/paf/family/[id]/verify', async () => {
       vi.mocked(verifyPafUseCase.execute).mockResolvedValue(Ok(undefined as any))
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001/verify', {
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}/verify`, {
         method: 'POST',
         body: JSON.stringify({ pan_verified: true, comments: 'Verified' }),
       })
       const res = await postVerify(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(200)
       expect(verifyPafUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ paf_id: 'PAF/ECL/0001' })
+        expect.objectContaining({ paf_id: VALID_PAF_ID })
       )
     })
 
-    it('decodes encoded URL parameter in POST /api/paf/family/[id]/assets', async () => {
+    it('processes clean numeric ID in POST /api/paf/family/[id]/assets', async () => {
       vi.mocked(addPafAssetUseCase.execute).mockResolvedValue(Ok({ asset_id: 'a1' } as any))
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001/assets', {
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}/assets`, {
         method: 'POST',
         body: JSON.stringify({ asset_class: 'STRUCTURE', asset_type: 'RESIDENTIAL', quantity: 1, unit: 'SQFT' }),
       })
       const res = await postAssets(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(201)
       expect(addPafAssetUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ paf_id: 'PAF/ECL/0001' })
+        expect.objectContaining({ paf_id: VALID_PAF_ID })
       )
     })
 
-    it('decodes encoded URL parameter in POST /api/paf/family/[id]/lock', async () => {
+    it('processes clean numeric ID in POST /api/paf/family/[id]/lock', async () => {
       vi.mocked(lockPafCensusUseCase.execute).mockResolvedValue(Ok(undefined as any))
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001/lock', {
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}/lock`, {
         method: 'POST',
         body: JSON.stringify({ comments: 'Locking' }),
       })
       const res = await postLock(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(200)
       expect(lockPafCensusUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ paf_id: 'PAF/ECL/0001' })
+        expect.objectContaining({ paf_id: VALID_PAF_ID })
       )
     })
 
-    it('decodes encoded URL parameter in DELETE /api/paf/family/[id]', async () => {
+    it('processes clean numeric ID in DELETE /api/paf/family/[id]', async () => {
       vi.mocked(removePafFamilyUseCase.execute).mockResolvedValue(Ok(undefined as any))
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001', {
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}`, {
         method: 'DELETE',
         body: JSON.stringify({ reason: 'Duplicate' }),
       })
       const res = await deleteFamilyById(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(200)
       expect(removePafFamilyUseCase.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ paf_id: 'PAF/ECL/0001' })
+        expect.objectContaining({ paf_id: VALID_PAF_ID })
       )
     })
   })
 
   describe('Finding #22: HTTP 308 Permanent Redirect on Mutation Endpoints', () => {
+    const VALID_PAF_ID = '4101847293051640'
+
     it('uses 308 for POST on /api/paf', async () => {
       const req = new Request('http://localhost/api/paf', { method: 'POST' })
       const res = await postPafAlias(req)
@@ -244,32 +272,34 @@ describe('Phase 4: API & Security Corrections', () => {
       expect(res.headers.get('location')).toBe('http://localhost/api/paf/family')
     })
 
-    it('uses 308 for PATCH on /api/paf/[id]', async () => {
-      const req = new Request('http://localhost/api/paf/PAF%2FECL%2F0001', { method: 'PATCH' })
+    it('uses 308 for PATCH on /api/paf/[id] with valid 16-digit ID', async () => {
+      const req = new Request(`http://localhost/api/paf/${VALID_PAF_ID}`, { method: 'PATCH' })
       const res = await patchPafIdAlias(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(308)
-      expect(res.headers.get('location')).toContain('/api/paf/family/PAF%2FECL%2F0001')
+      expect(res.headers.get('location')).toContain(`/api/paf/family/${VALID_PAF_ID}`)
     })
 
-    it('uses 308 for DELETE on /api/paf/[id]', async () => {
-      const req = new Request('http://localhost/api/paf/PAF%2FECL%2F0001', { method: 'DELETE' })
+    it('uses 308 for DELETE on /api/paf/[id] with valid 16-digit ID', async () => {
+      const req = new Request(`http://localhost/api/paf/${VALID_PAF_ID}`, { method: 'DELETE' })
       const res = await deletePafIdAlias(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       expect(res.status).toBe(308)
-      expect(res.headers.get('location')).toContain('/api/paf/family/PAF%2FECL%2F0001')
+      expect(res.headers.get('location')).toContain(`/api/paf/family/${VALID_PAF_ID}`)
     })
   })
 
   describe('Finding #24: Sanitize pan_hash and aadhaar_hash from GET API responses', () => {
+    const VALID_PAF_ID = '4101847293051640'
+
     it('strips pan_hash and aadhaar_hash from GET /api/paf/family/[id]', async () => {
       vi.mocked(getPafFamilyUseCase.execute).mockResolvedValue(
         Ok({
-          paf_id: 'PAF/ECL/0001',
+          paf_id: VALID_PAF_ID,
           family_head_name: 'Test Head',
           pan_hash: 'secret_pan_hash_value',
           pan_last4: '1234',
@@ -280,9 +310,9 @@ describe('Phase 4: API & Security Corrections', () => {
         } as any)
       )
 
-      const req = new Request('http://localhost/api/paf/family/PAF%2FECL%2F0001')
+      const req = new Request(`http://localhost/api/paf/family/${VALID_PAF_ID}`)
       const res = await getFamilyById(req, {
-        params: Promise.resolve({ id: 'PAF%2FECL%2F0001' }),
+        params: Promise.resolve({ id: VALID_PAF_ID }),
       })
 
       const json = await res.json()

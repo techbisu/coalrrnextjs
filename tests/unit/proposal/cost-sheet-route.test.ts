@@ -36,7 +36,6 @@ describe('PATCH /api/proposals/[id]/cost-sheet — Actor ID Attribution & Safe S
       purpose_justification: 'Test',
       is_within_pr_limit: true,
       requires_board_approval: false,
-      current_stage_cd: 'Drafting',
       entry_by: 'user-1',
     } as any);
 

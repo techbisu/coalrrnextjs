@@ -3,14 +3,16 @@ import { db } from '@/lib/db';
 import { isPrivileged } from '@/core/authorization/privilege';
 import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards';
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService';
-import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance } from './WorkflowTransitionAuthority';
+import { SectionRegistry } from '../sections/SectionRegistry';
 import type {
   WorkflowSnapshot,
   WorkflowAssignmentNode,
   WorkflowPendingAction,
   WorkflowPendingActionType,
   WorkflowTransitionOption,
+  WorkflowTransitionGuards,
   WorkflowActionItem,
 } from '../types/snapshot.types';
 
@@ -30,11 +32,14 @@ export class WorkflowSnapshotQueryService {
       allowRepair?: boolean;
     }
   ): Promise<WorkflowSnapshot> {
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
+
     if (options?.allowRepair) {
       const { workflowRepairService } = await import('./WorkflowRepairService');
       await workflowRepairService.repairWorkflow({
-        moduleCode,
-        entityType,
+        moduleCode: canonicalModule,
+        entityType: canonicalEntityType,
         entityId,
         userId: context.userId,
         role: context.role,
@@ -42,12 +47,16 @@ export class WorkflowSnapshotQueryService {
     }
 
     const instance = await db.process_instance.findFirst({
-      where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+      where: {
+        entity_type: { in: [canonicalEntityType, entityType] },
+        entity_id: entityId,
+        status: 'ACTIVE',
+      },
     });
 
     if (!instance) {
       // Return domain-aware fallback snapshot instead of throwing an error for non-task workflow entities
-      return this.buildEntityFallbackSnapshot(moduleCode, entityType, entityId, context);
+      return this.buildEntityFallbackSnapshot(canonicalModule, canonicalEntityType, entityId, context);
     }
 
     // 1. Fetch Timeline Events
@@ -106,6 +115,32 @@ export class WorkflowSnapshotQueryService {
     const currentPhase = instance.current_phase;
     const currentPhaseName = phaseNames[currentPhase] || currentPhase.replace(/_/g, ' ');
 
+    // ── Dynamic Section Task Status Resolution (Phase 3) ──
+    let entityData: any = null;
+    if (canonicalModule === MODULE_CODES.LAND_SCHEDULE || canonicalEntityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+      try {
+        entityData = await db.acq_proposal.findUnique({
+          where: { proposal_id: entityId },
+          include: { plot_schedule: true },
+        });
+      } catch {}
+    }
+
+    const dynamicCompletedSectionTasks = new Set<string>();
+    tasks.forEach(t => {
+      const meta = (t.metadata_json as any) || {};
+      const sectionKey =
+        meta.section_key ||
+        (t.task_type === 'SECTION' ? t.task_label : null) ||
+        (meta.action_code === 'PLOT_ADDED' ? 'PLOT_SCHEDULE' :
+         meta.action_code === 'COST_CALC_SUBMITTED' ? 'CALCULATION_SHEET' :
+         meta.action_code === 'ADJACENT_MINES_SELECTED' ? 'ADJACENT_MINES' : null);
+
+      if (sectionKey && entityData && SectionRegistry.isComplete(entityData, sectionKey)) {
+        dynamicCompletedSectionTasks.add(t.workflow_task_id);
+      }
+    });
+
     // Map tasks to PendingActions — only include CURRENT phase tasks
     // Viewer's real role candidates (session roles + resolved context role) —
     // used for task classification and transition gating below.
@@ -121,7 +156,7 @@ export class WorkflowSnapshotQueryService {
     };
 
     const allCurrentPhasePending: WorkflowPendingAction[] = tasks
-      .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase)
+      .filter(t => t.status === 'PENDING' && t.phase_code === currentPhase && !dynamicCompletedSectionTasks.has(t.workflow_task_id))
       // Filter out orphan ad-hoc tasks without sig_permission (created by intra_phase_forward)
       .filter(t => {
         if (t.task_type !== 'SIGNATURE' && t.task_type !== 'DOCUMENT_SIGNATURE') return true;
@@ -277,12 +312,14 @@ export class WorkflowSnapshotQueryService {
       };
 
       const completedKeys = new Set(
-        phaseTasks.filter(t => t.status === 'COMPLETED').map(getTaskSemanticKey)
+        phaseTasks
+          .filter(t => t.status === 'COMPLETED' || dynamicCompletedSectionTasks.has(t.workflow_task_id))
+          .map(getTaskSemanticKey)
       );
 
       // A pending task is considered a stale duplicate only if an identical task has already been completed in this phase
       const hasGenuinePending = phaseTasks.some(
-        t => t.status === 'PENDING' && !completedKeys.has(getTaskSemanticKey(t))
+        t => t.status === 'PENDING' && !dynamicCompletedSectionTasks.has(t.workflow_task_id) && !completedKeys.has(getTaskSemanticKey(t))
       );
 
       const phaseStatus: 'COMPLETED' | 'CURRENT' | 'WAITING' = isCurrentPhase 
@@ -359,7 +396,7 @@ export class WorkflowSnapshotQueryService {
       // If the phase is WAITING, also include genuine pending tasks (with PENDING / WAITING_ON_ASSIGNEE status).
       const nonCurrentPending: WorkflowPendingAction[] = phaseTasks
         .filter(t => {
-          if (t.status === 'COMPLETED') return true;
+          if (t.status === 'COMPLETED' || dynamicCompletedSectionTasks.has(t.workflow_task_id)) return true;
           if (t.status === 'PENDING' && phaseStatus === 'WAITING') {
             return !completedKeys.has(getTaskSemanticKey(t));
           }
@@ -367,10 +404,11 @@ export class WorkflowSnapshotQueryService {
         })
         .map(t => {
           const meta = (t.metadata_json as any) || {};
-          const isPending = t.status === 'PENDING';
+          const isDynamicallyComplete = dynamicCompletedSectionTasks.has(t.workflow_task_id);
+          const isPending = t.status === 'PENDING' && !isDynamicallyComplete;
           return {
             id: t.workflow_task_id,
-            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : t.task_type) as WorkflowPendingActionType,
+            type: (t.task_type === 'SIGNATURE' ? 'DOCUMENT_SIGNATURE' : (t.task_type === 'SECTION' ? 'SECTION' : t.task_type)) as WorkflowPendingActionType,
             code: t.task_type,
             label: t.task_label || t.task_type,
             status: isPending ? ('PENDING' as const) : ('COMPLETED' as const),
@@ -526,10 +564,45 @@ export class WorkflowSnapshotQueryService {
     }
 
     // MACRO-PHASE FORWARDING: Only allowed when ALL blocking tasks in the current phase are done
-    if (currentPhaseBlockingCount === 0 && !isTerminal) {       const currentGroup = allGroups.find(g => g.group_code === currentPhase);
+    if (currentPhaseBlockingCount === 0 && !isTerminal) {
+       const currentGroup = allGroups.find(g => g.group_code === currentPhase);
        const nextPhase = currentGroup?.required_for_transition || null;
        if (nextPhase && nextPhase !== 'NONE') {
          const nextStageRole = resolveRoleForPhase(nextPhase);
+
+         // Evaluate proposal gate for LAND_SCHEDULE entities
+         let forwardGuards: WorkflowTransitionGuards | undefined
+         if (entityData) {
+           const rawSubmissions = await db.checklist_submission.findMany({
+             where: { checkable_id: entityId },
+             include: {
+               checklist_requirement_rule: {
+                 select: { chk_code: true },
+               },
+             },
+           }).catch(() => [])
+
+           const checklistSubmissions = rawSubmissions.map((s) => ({
+             checklist_code: s.checklist_requirement_rule?.chk_code || s.chk_id,
+             status: s.status,
+           }))
+
+           const entityForRegistry = {
+             ...entityData,
+             plotsCount: entityData.plot_schedule?.length ?? 0,
+             plots: entityData.plot_schedule ?? [],
+             checklist_submissions: checklistSubmissions,
+           }
+
+           const gate = SectionRegistry.evaluateProposalGate(entityForRegistry, entityData.acq_mode_id)
+           forwardGuards = {
+             canExecute: gate.canForward && currentPhaseBlockingCount === 0,
+             blockingReasons: gate.incompleteSectionNames.map((name) => ({
+               code: 'INCOMPLETE_SECTION',
+               label: name,
+             })),
+           }
+         }
 
          // Include recipient config so the UI shows a user picker for assigning the next stage's tasks
          availableTransitions.push({
@@ -556,6 +629,7 @@ export class WorkflowSnapshotQueryService {
               allowed: true,
               required: false,
             },
+            guards: forwardGuards,
          });
        }
     }
@@ -724,16 +798,19 @@ export class WorkflowSnapshotQueryService {
       'Cancelled',
     ]) as ReadonlySet<string>;
 
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
+
     // 1. Resolve domain state based on entityType / moduleCode
-    if (moduleCode === 'LAND_SCHEDULE' || entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || entityType === 'acq_land_schedule') {
+    if (canonicalModule === MODULE_CODES.LAND_SCHEDULE || canonicalEntityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
       try {
         const proposal = await db.acq_proposal.findUnique({
           where: { proposal_id: entityId },
-          select: { proposal_id: true, current_stage_cd: true, overall_status: true }
+          select: { proposal_id: true, overall_status: true }
         }).catch(() => null);
 
         if (proposal) {
-          stateCode = proposal.current_stage_cd || 'INITIATION';
+          stateCode = proposal.overall_status || 'INITIATION';
           const fallbackPhaseNames: Record<string, string> = {
             INITIATION: 'Proposal Initiation & Drafting',
             CBA_PREPARATION: 'Preparation',
@@ -756,7 +833,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch acq_proposal', err);
       }
-    } else if (moduleCode === 'POSSESSION' || entityType === 'possession_record') {
+    } else if (canonicalModule === MODULE_CODES.POSSESSION || canonicalEntityType === CHECKABLE_ENTITY_TYPES.POSSESSION_RECORD) {
       try {
         const record = await (db as any).record.findFirst({
           where: {
@@ -786,7 +863,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch possession record', err);
       }
-    } else if (moduleCode === 'RNR_PAYROLL' || entityType === 'rnr_payroll') {
+    } else if (canonicalModule === MODULE_CODES.RNR_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
       try {
         const pr = await (db as any).payroll.findFirst({
           where: {
@@ -807,7 +884,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch R&R payroll', err);
       }
-    } else if (moduleCode === 'COMPENSATION_PAYROLL' || entityType === 'compensation_payroll') {
+    } else if (canonicalModule === MODULE_CODES.COMPENSATION_PAYROLL || canonicalEntityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
       try {
         const cp = await (db as any).compensation_payroll.findFirst({
           where: {
@@ -828,7 +905,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch compensation payroll', err);
       }
-    } else if (moduleCode === 'EMPLOYMENT_APP' || entityType === 'employment_application') {
+    } else if (canonicalModule === MODULE_CODES.EMPLOYMENT_APP || canonicalEntityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
       try {
         const ea = await (db as any).employment_application.findFirst({
           where: {
@@ -846,7 +923,7 @@ export class WorkflowSnapshotQueryService {
       } catch (err) {
         console.warn('[WorkflowSnapshot] Fallback: failed to fetch employment application', err);
       }
-    } else if (moduleCode === 'PROJECT' || entityType === 'project') {
+    } else if (canonicalModule === MODULE_CODES.PROJECT || canonicalEntityType === CHECKABLE_ENTITY_TYPES.PROJECT) {
       try {
         const proj = await db.project.findFirst({
           where: { projCd: entityId }

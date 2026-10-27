@@ -10,6 +10,8 @@ import { formatNumber } from '@/lib/utils/formatters'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ScheduleDetail } from '../../types'
 
+import { UpdateRatesDialog } from '../UpdateRatesDialog'
+
 // One-accent rule: land categories share the brand hue at descending opacity
 // steps instead of decorative status colours (status tokens = status only).
 const CATEGORY_RAMP = ['bg-brand', 'bg-brand/70', 'bg-brand/45', 'bg-brand/25', 'bg-brand/15'] as const
@@ -42,10 +44,10 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
     }))
     .sort((a, b) => b.acres - a.acres)
 
-  const rateTenancyWithEmp = Number((schedule as any).rate_tenancy_with_emp || 0)
-  const rateTenancyNoEmp = Number((schedule as any).rate_tenancy_no_emp || 0)
-  const rateGovt = Number((schedule as any).rate_govt_land || 0)
-  const rateForest = Number((schedule as any).rate_forest_land || 0)
+  const rateTenancyWithEmp = Number(schedule.rate_tenancy_with_emp || 0)
+  const rateTenancyNoEmp = Number(schedule.rate_tenancy_no_emp || 0)
+  const rateGovt = Number(schedule.rate_govt_land || 0)
+  const rateForest = Number(schedule.rate_forest_land || 0)
 
   const rateRows: Array<{ labelKey: string; value: number }> = [
     { labelKey: 'rates.tenancy_with_emp', value: rateTenancyWithEmp },
@@ -158,8 +160,16 @@ export function ProposalMetaBreakdownCard({ schedule }: ProposalMetaBreakdownCar
 
         {/* Per-Acre Rate of Land Valuation Section — neutral rows, no fabricated figures */}
         <div className="space-y-2 border-t border-border/60 pt-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <div className="flex items-center justify-between text-xs font-semibold text-foreground">
             <span>{t('meta_card.valuation_title')}</span>
+            <UpdateRatesDialog schedule={schedule}>
+              <button
+                type="button"
+                className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-wider text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"
+              >
+                {t('meta_card.edit')}
+              </button>
+            </UpdateRatesDialog>
           </div>
 
           <div className="grid grid-cols-1 gap-1.5 text-xs">

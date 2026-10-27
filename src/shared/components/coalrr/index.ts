@@ -24,8 +24,8 @@ export { ApprovalPanel } from './ApprovalPanel'
 export { PartialAreaInputDialog } from './PartialAreaInputDialog'
 export type { PartialAreaInputDialogProps } from './PartialAreaInputDialog'
 
-export { ManualMilestonePanel } from './ManualMilestonePanel'
-export type { Milestone, ManualMilestonePanelProps } from './ManualMilestonePanel'
+export { ManualMilestonePanel, useMilestoneDefinitions } from './ManualMilestonePanel'
+export type { Milestone, ManualMilestonePanelProps, MilestoneDefinition } from './ManualMilestonePanel'
 
 export { LimitCheckPanel } from './LimitCheckPanel'
 export type { LimitDetails, LimitCheckPanelProps } from './LimitCheckPanel'
@@ -104,5 +104,19 @@ export type { ChecklistActionDrawerProps } from './ChecklistActionDrawer'
 export { DownloadDossierButton } from './dossier/DownloadDossierButton'
 export type { DownloadDossierButtonProps } from './dossier/DownloadDossierButton'
 
+export { UnifiedRoutingActionDialog } from './workflow/UnifiedRoutingActionDialog'
+export type { UnifiedRoutingActionDialogProps } from './workflow/UnifiedRoutingActionDialog'
 
+export { RoutingHistoryDrawer } from './workflow/RoutingHistoryDrawer'
+export type { RoutingHistoryDrawerProps } from './workflow/RoutingHistoryDrawer'
 
+export { ReExecuteRouteDialog } from './workflow/ReExecuteRouteDialog'
+export type { ReExecuteRouteDialogProps } from './workflow/ReExecuteRouteDialog'
+
+export { ReviewAdvisoryTaskCard } from './workflow/ReviewAdvisoryTaskCard'
+export type { ReviewAdvisoryTaskCardProps } from './workflow/ReviewAdvisoryTaskCard'
+
+export { SectionStatusCards } from '@/modules/land-acquisition/components/sections/SectionStatusCards'
+export type { SectionStatusCardsProps } from '@/modules/land-acquisition/components/sections/SectionStatusCards'
+
+export { WorkflowConfigViewer } from './workflow/WorkflowConfigViewer'

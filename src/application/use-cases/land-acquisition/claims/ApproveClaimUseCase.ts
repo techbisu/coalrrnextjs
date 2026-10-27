@@ -4,10 +4,15 @@ import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { EventBus } from '@/core/notifications/EventBus'
 import crypto, { randomUUID } from 'crypto'
+import { nowEpoch } from '@/shared/utils/epoch'
+import type { ITransactionManager } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+import type { MaterializeClaimUseCase } from './MaterializeClaimUseCase'
 
 export interface ApproveClaimRequest {
   claim_id: string
   approved_by?: string
+  heir_verified?: boolean
 }
 
 export interface ApproveClaimResponse {
@@ -21,6 +26,11 @@ export interface ApproveClaimResponse {
 }
 
 export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, ApproveClaimResponse> {
+  constructor(
+    private readonly transactionManager: ITransactionManager = new PrismaTransactionManager(),
+    private readonly materializeClaimUseCase?: MaterializeClaimUseCase
+  ) {}
+
   async execute(request: ApproveClaimRequest): Promise<Result<ApproveClaimResponse>> {
     try {
       const claimId = request.claim_id
@@ -38,17 +48,52 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         return Fail('Claim not found')
       }
 
-      // 2. Check title approval status of associated plots
+      const approver = request.approved_by || 'ECL_LEGAL_LAWYER'
+      const epochSeconds = nowEpoch()
       const plots = claim.form_i_claim_plot || []
-      const unapprovedPlots = plots.filter((p) => p.title_approval_status !== 'APPROVED')
-      if (unapprovedPlots.length > 0) {
-        return Fail(`Cannot approve claim: ${unapprovedPlots.length} plot(s) are not yet title-approved.`)
+
+      // 2. Heir Scrutiny: Enforce BLRO heir auth check for inherited claims
+      if (claim.ownership_source === 'INHERITED') {
+        const hasHeirDoc = !!(
+          claim.magistrate_affidavit_doc_id ||
+          claim.title_deed_doc_id ||
+          claim.dispute_doc_id ||
+          request.heir_verified
+        )
+        if (!hasHeirDoc) {
+          return Fail(
+            'Cannot clear title for inherited claim: missing legal heir succession certificate or BL&LRO genealogical authorization'
+          )
+        }
       }
 
-      const approver = request.approved_by || 'ECL_LEGAL_LAWYER'
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000))
+      // 3. Case B: Direct Purchase / Claim-First (no pre-populated share_reg_id)
+      const hasPrepopulatedShareReg = Boolean(
+        claim.share_reg_id || plots.some((p) => Boolean(p.share_reg_id))
+      )
 
-      // 3. Resolve PAN, pan_hash, and pan_last4
+      if (!hasPrepopulatedShareReg && this.materializeClaimUseCase) {
+        const matResult = await this.materializeClaimUseCase.execute({
+          claim_id: claim.id,
+          actor: approver,
+        })
+
+        if (matResult.isFailure) {
+          return Fail(matResult.error)
+        }
+
+        return Ok({
+          success: true,
+          claim_id: claim.id,
+          claim_code: claim.claim_code,
+          owner_id: matResult.value.owner_id,
+          ecl_approval_status: 'APPROVED',
+          bank_account_created: true,
+          land_owner_created: true,
+        })
+      }
+
+      // 4. Resolve PAN, pan_hash, and pan_last4
       let plainPan = ''
       let panHash = ''
 
@@ -114,54 +159,225 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         ? plainPan.slice(-4).toUpperCase()
         : (panHash.length >= 4 ? panHash.slice(-4).toUpperCase() : 'XXXX')
 
-      // 4. Update claims.form_i_claim with APPROVED status
-      await db.form_i_claim.update({
-        where: { id: claim.id },
-        data: {
-          ecl_approval_status: 'APPROVED',
-          ecl_approved_at: new Date(),
-          ecl_approved_by: approver,
-          state: 'APPROVED',
-          status: 'APPROVED',
-          updt_ts: new Date(),
-          updt_by: approver,
-        },
-      })
+      // 5. Execute Atomic Title Scrutiny Transition in Transaction
+      const execResult = await this.transactionManager.runInTransaction(async (tx) => {
+        // Resolve primary share register entry
+        let primaryShareRegId = claim.share_reg_id || plots.find((p) => p.share_reg_id)?.share_reg_id || ''
+        let shareReg: any = null
 
-      // 5. Delegate synchronization to SyncVerifiedLandOwnerUseCase / LandOwnerRepository
-      const { syncVerifiedLandOwnerUseCase } = await import('@/infrastructure/di/modules/land.di')
-      const syncResult = await syncVerifiedLandOwnerUseCase.execute({
-        claimId: claim.id,
-        actor: approver,
-      })
+        if (primaryShareRegId) {
+          shareReg = await tx.share_register.findUnique({
+            where: { share_reg_id: primaryShareRegId },
+          })
+        }
 
-      if (syncResult.isFailure) {
-        return Fail(syncResult.error)
-      }
+        if (!shareReg) {
+          shareReg = await tx.share_register.findFirst({
+            where: { claim_id: claim.id },
+          })
+          if (shareReg) primaryShareRegId = shareReg.share_reg_id
+        }
 
-      const resolvedOwnerId = syncResult.value.owner_id
-      const landOwnerCreated = true
-      const bankAccountCreated = true
+        let resolvedOwnerId = claim.owner_id || shareReg?.owner_id || ''
 
+        // First-write-wins PAN backfill on master.land_owner
+        if (shareReg?.owner_id) {
+          const recordedOwner = await tx.land_owner.findUnique({
+            where: { owner_id: shareReg.owner_id },
+          })
 
-      // 8. Update claims.share_register if linked
-      await db.share_register.updateMany({
-        where: {
-          OR: [
-            { claim_id: claim.id },
-            ...(claim.share_reg_id ? [{ share_reg_id: claim.share_reg_id }] : []),
-          ],
-        },
-        data: {
+          if (recordedOwner) {
+            // Guard against PAN collisions on verified land owners
+            if (recordedOwner.pan_hash && recordedOwner.pan_hash !== panHash) {
+              throw new Error(
+                `Identity Conflict: Recorded owner (${recordedOwner.owner_id}) already bound to verified PAN ending in ` +
+                `${recordedOwner.pan_last4 || recordedOwner.pan_hash.slice(-4)}. Cannot overwrite with claimant PAN ending in ${panLast4}.`
+              )
+            }
+
+            // Atomic backfill on existing recorded owner
+            await tx.land_owner.update({
+              where: { owner_id: recordedOwner.owner_id },
+              data: {
+                pan_hash: panHash,
+                pan_last4: panLast4,
+                full_name: (!recordedOwner.full_name || recordedOwner.full_name === 'Land Owner')
+                  ? (claim.claimant_name || recordedOwner.full_name)
+                  : recordedOwner.full_name,
+                nationality: claim.nationality || recordedOwner.nationality || 'Indian',
+                religion: claim.religion ?? recordedOwner.religion,
+                caste_category: claim.caste_category ?? recordedOwner.caste_category,
+                occupation: claim.occupation ?? recordedOwner.occupation,
+                present_address: claim.present_address ?? recordedOwner.present_address,
+                permanent_address: claim.permanent_address ?? recordedOwner.permanent_address,
+                pincode: claim.pincode ?? recordedOwner.pincode,
+                updt_by: approver,
+                updt_ts: epochSeconds,
+              },
+            })
+            resolvedOwnerId = recordedOwner.owner_id
+          }
+        }
+
+        if (!resolvedOwnerId) {
+          // Find or create land_owner with claimant pan_hash
+          let ownerRecord = await tx.land_owner.findFirst({
+            where: { pan_hash: panHash },
+          })
+
+          if (!ownerRecord) {
+            const newOwnerId = randomUUID()
+            const ownerCode = `LO-${panLast4}-${newOwnerId.slice(0, 8).toUpperCase()}`
+            ownerRecord = await tx.land_owner.create({
+              data: {
+                owner_id: newOwnerId,
+                pan_hash: panHash,
+                pan_last4: panLast4,
+                full_name: claim.claimant_name || 'Land Owner',
+                owner_type: 'PERSON',
+                owner_code: ownerCode,
+                nationality: claim.nationality || 'Indian',
+                entry_by: approver,
+                entry_ts: epochSeconds,
+              },
+            })
+          }
+          resolvedOwnerId = ownerRecord.owner_id
+        }
+
+        // Update claims.share_register
+        if (shareReg) {
+          await tx.share_register.update({
+            where: { share_reg_id: shareReg.share_reg_id },
+            data: {
+              pan_hash: panHash,
+              owner_id: resolvedOwnerId,
+              share_status: 'CLAIMED',
+              updt_by: approver,
+              updt_ts: epochSeconds,
+            },
+          })
+        }
+
+        // Update citizen.account.owner_id
+        if (citizenAcc) {
+          await tx.account.update({
+            where: { id: citizenAcc.id },
+            data: {
+              owner_id: resolvedOwnerId,
+              updt_ts: epochSeconds,
+              updt_by: approver,
+            },
+          })
+        } else if (panHash) {
+          await tx.account.updateMany({
+            where: { pan_hash: panHash },
+            data: {
+              owner_id: resolvedOwnerId,
+              updt_ts: epochSeconds,
+              updt_by: approver,
+            },
+          })
+        }
+
+        // Update claims.form_i_claim to TitleCleared state
+        await tx.form_i_claim.update({
+          where: { id: claim.id },
+          data: {
+            state: 'TitleCleared',
+            status: 'APPROVED',
+            ecl_approval_status: 'APPROVED',
+            ecl_approved_at: new Date(),
+            ecl_approved_by: approver,
+            owner_id: resolvedOwnerId,
+            ...(primaryShareRegId ? { share_reg_id: primaryShareRegId } : {}),
+            updt_ts: new Date(),
+            updt_by: approver,
+          },
+        })
+
+        // Update claims.form_i_claim_plot title statuses to CLEAR
+        for (const p of plots) {
+          await tx.form_i_claim_plot.update({
+            where: { id: p.id },
+            data: {
+              title_approval_status: 'CLEAR',
+              title_verified_by: approver,
+              title_verified_ts: new Date(),
+              updt_ts: new Date(),
+            },
+          })
+        }
+
+        // Upsert public.bank_account if provided
+        const rawAccNo = (claim.bank_account_number || '').trim()
+        if (rawAccNo && claim.bank_ifsc) {
+          const maskAcc = rawAccNo.length > 4 ? `XXXX-XXXX-${rawAccNo.slice(-4)}` : `XXXX-${rawAccNo}`
+          const encToken = IdentityCryptoService.encrypt(rawAccNo) || rawAccNo
+          const accEncBuffer = Buffer.from(encToken, 'utf-8')
+
+          const existingBank = await tx.bank_account.findFirst({
+            where: {
+              pan_hash: panHash,
+              account_number_mask: maskAcc,
+            },
+          })
+
+          if (!existingBank) {
+            await tx.bank_account.create({
+              data: {
+                pan_hash: panHash,
+                pan_last4: panLast4,
+                account_number_enc: accEncBuffer,
+                account_number_mask: maskAcc,
+                account_holder_name: (claim.claimant_name || 'Land Owner').slice(0, 255),
+                ifsc_code: claim.bank_ifsc.slice(0, 11),
+                bank_name: claim.bank_name || null,
+                branch_name: claim.bank_branch || null,
+                account_type: 'SAVINGS',
+                source: 'CLAIM_VERIFIED',
+                is_verified: true,
+                verified_ts: epochSeconds,
+                verified_by: approver,
+              },
+            })
+          } else {
+            await tx.bank_account.update({
+              where: { account_id: existingBank.account_id },
+              data: {
+                is_verified: true,
+                verified_ts: epochSeconds,
+                verified_by: approver,
+                bank_name: claim.bank_name || existingBank.bank_name,
+                branch_name: claim.bank_branch || existingBank.branch_name,
+              },
+            })
+          }
+        }
+
+        return {
           owner_id: resolvedOwnerId,
-          share_status: 'CLAIMED',
-          updt_ts: nowEpoch,
-          updt_by: approver,
-        },
-      }).catch(() => {})
+          share_reg_id: primaryShareRegId,
+        }
+      })
 
-      // 9. Publish domain event
+      // 6. Publish domain outbox events
       try {
+        if (execResult.share_reg_id) {
+          await EventBus.publish({
+            event_name: 'REGISTER_PAN_LINKED',
+            module: 'land-acquisition',
+            entity_id: execResult.share_reg_id,
+            user_id: approver,
+            data: {
+              share_reg_id: execResult.share_reg_id,
+              owner_id: execResult.owner_id,
+              pan_hash: panHash,
+              claim_id: claim.id,
+            },
+          })
+        }
+
         await EventBus.publish({
           event_name: 'CLAIM_APPROVED',
           module: 'land-acquisition',
@@ -170,7 +386,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           data: {
             claim_id: claim.id,
             claim_code: claim.claim_code,
-            owner_id: resolvedOwnerId,
+            owner_id: execResult.owner_id,
             citizen_id: claim.citizen_id,
             pan_hash: panHash,
           },
@@ -183,10 +399,10 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         success: true,
         claim_id: claim.id,
         claim_code: claim.claim_code,
-        owner_id: resolvedOwnerId,
+        owner_id: execResult.owner_id,
         ecl_approval_status: 'APPROVED',
-        bank_account_created: bankAccountCreated,
-        land_owner_created: landOwnerCreated,
+        bank_account_created: true,
+        land_owner_created: true,
       })
     } catch (error: any) {
       console.error('[ApproveClaimUseCase] Error approving claim:', error)

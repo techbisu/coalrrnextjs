@@ -318,17 +318,20 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
     })
 
     it('verifies matcher pattern excludes static patterns', () => {
-      const matcherRegex = new RegExp(`^${config.matcher[0]}$`)
-      expect(matcherRegex.test('/_next/static/css/main.css')).toBe(false)
-      expect(matcherRegex.test('/_next/image')).toBe(false)
-      expect(matcherRegex.test('/favicon.ico')).toBe(false)
-      expect(matcherRegex.test('/logo.svg')).toBe(false)
-      expect(matcherRegex.test('/image.png')).toBe(false)
+      const apiMatcher = new RegExp(`^${config.matcher[0].replace(':path*', '.*')}$`)
+      const pageMatcher = new RegExp(`^${config.matcher[1]}$`)
+      const matches = (path: string) => apiMatcher.test(path) || pageMatcher.test(path)
+
+      expect(matches('/_next/static/css/main.css')).toBe(false)
+      expect(matches('/_next/image')).toBe(false)
+      expect(matches('/favicon.ico')).toBe(false)
+      expect(matches('/logo.svg')).toBe(false)
+      expect(matches('/image.png')).toBe(false)
 
       // Application paths should match
-      expect(matcherRegex.test('/dashboard')).toBe(true)
-      expect(matcherRegex.test('/api/proposals')).toBe(true)
-      expect(matcherRegex.test('/api/auth/login')).toBe(true)
+      expect(matches('/dashboard')).toBe(true)
+      expect(matches('/api/proposals')).toBe(true)
+      expect(matches('/api/auth/login')).toBe(true)
     })
   })
 })

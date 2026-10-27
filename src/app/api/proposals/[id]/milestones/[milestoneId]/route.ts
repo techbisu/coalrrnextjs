@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { db } from '@/lib/db';
+import { manualMilestoneService } from '@/core/workflow/services/ManualMilestoneService';
 import { MILESTONE_ALLOWED_ROLES } from '@/core/config/milestone.config';
 import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards';
 
@@ -19,31 +19,26 @@ export async function PATCH(
   const { id, milestoneId } = await params;
   
   try {
-    const existing = await db.manual_milestone.findUnique({
-      where: { id: milestoneId }
-    });
-
-    if (!existing || existing.entity_id !== id) {
-      return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
-    }
-
     const body = await request.json();
     const { milestone_type, authority, reference_no, outcome, remarks, document_id } = body;
 
-    const updated = await db.manual_milestone.update({
-      where: { id: milestoneId },
-      data: {
-        milestone_type: milestone_type || existing.milestone_type,
-        authority_name: authority !== undefined ? authority : existing.authority_name,
-        reference_no: reference_no !== undefined ? reference_no : existing.reference_no,
-        outcome: outcome || existing.outcome,
-        remarks: remarks !== undefined ? remarks : existing.remarks,
-        document_id: document_id !== undefined ? document_id : existing.document_id,
-        updt_ts: new Date()
-      }
+    const result = await manualMilestoneService.updateMilestone(id, milestoneId, {
+      milestone_type,
+      authority,
+      reference_no,
+      outcome,
+      remarks,
+      document_id,
     });
 
-    return NextResponse.json(updated, { status: 200 });
+    if (!result.isSuccess) {
+      if (result.error === 'Milestone not found') {
+        return NextResponse.json({ error: 'Not Found', message: result.error }, { status: 404 });
+      }
+      return NextResponse.json({ error: 'Failed to update milestone', message: result.error }, { status: 500 });
+    }
+
+    return NextResponse.json(result.value, { status: 200 });
   } catch (error: any) {
     console.error('Error updating milestone:', error);
     return NextResponse.json({ error: 'Failed to update milestone', message: error.message }, { status: 500 });
@@ -65,17 +60,14 @@ export async function DELETE(
   const { id, milestoneId } = await params;
 
   try {
-    const existing = await db.manual_milestone.findUnique({
-      where: { id: milestoneId }
-    });
+    const result = await manualMilestoneService.deleteMilestone(id, milestoneId);
 
-    if (!existing || existing.entity_id !== id) {
-      return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
+    if (!result.isSuccess) {
+      if (result.error === 'Milestone not found') {
+        return NextResponse.json({ error: 'Not Found', message: result.error }, { status: 404 });
+      }
+      return NextResponse.json({ error: 'Failed to delete milestone', message: result.error }, { status: 500 });
     }
-
-    await db.manual_milestone.delete({
-      where: { id: milestoneId }
-    });
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {

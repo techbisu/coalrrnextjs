@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { db } from '@/lib/db'
 import { employmentConfig } from '@/core/config/employment.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface GateResult {
   gate_no: number
@@ -93,7 +94,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       // ── Gate 4: 21-Day Publication Window Cleared ──
       const activeFreezes = await db.workflow_freeze.findMany({
         where: {
-          entity_type: 'employment_application',
+          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
           entity_id: applicationId,
           status: 'ACTIVE',
         },
@@ -198,8 +199,8 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
              AND pc.status  = 'ACTIVE'
              AND EXISTS (
                SELECT 1 FROM acquisition.plot_schedule ps
-               WHERE ps.plot_no      = sr.plot_no
-                 AND ps.poss_status != 'TAKEN'
+               WHERE ps.schedule_id   = sr.schedule_id
+                 AND ps.poss_status  != 'TAKEN'
              ) LIMIT 1`,
           app.nominee_pool_id
         )
@@ -207,9 +208,10 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
           gate8Passed = false
           gate8Msg = 'Patta plot contribution has not completed physical possession (status != TAKEN)'
         }
-      } catch {
-        // If possession tables don't exist yet, default to passed
-        gate8Passed = true
+      } catch (err: any) {
+        // Fail loud per BR-21: possession check error must not silently auto-pass
+        gate8Passed = false
+        gate8Msg = `Failed to verify land possession status: ${err?.message || 'Database error'}`
       }
 
       gates.push({

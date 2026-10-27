@@ -14,6 +14,7 @@ This module is responsible for the infrastructure layer of the application. It e
 | `infrastructure/persistence/repositories/PrismaMineRepository.ts` | Handles database operations for PrismaMine. |
 | `infrastructure/persistence/repositories/PrismaNomineePoolRepository.ts` | Handles database operations for PrismaNomineePool. |
 | `infrastructure/persistence/repositories/PrismaNotificationStorage.ts` | Provides functionality related to PrismaNotificationStorage. |
+| `infrastructure/persistence/repositories/PrismaOutboxRepository.ts` | Implements IOutboxRepository with atomic transactions and SKIP LOCKED batch claiming (DEC-22). |
 | `infrastructure/persistence/repositories/PrismaPafRepository.ts` | Handles database operations for PrismaPaf. |
 | `infrastructure/persistence/repositories/PrismaPayrollsRepository.ts` | Handles database operations for PrismaPayrolls. |
 | `infrastructure/persistence/repositories/PrismaPermissionRepository.ts` | Handles database operations for PrismaPermission. |

@@ -2,7 +2,9 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository, PlotScheduleDTO, PlotScheduleLandTypeDTO } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES, isDraftingState } from '@/core/config/module-codes.config';
+import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config';
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
+import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 
 export interface UpdatePlotRequest {
   proposalId: string;
@@ -27,8 +29,10 @@ export class UpdatePlotUseCase implements IUseCase<UpdatePlotRequest, UpdatePlot
         return Fail('Proposal not found');
       }
 
-      const isDrafting = (isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd)) && !proposal.plots_locked;
-      if (!isDrafting) {
+      const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
+      const state = await resolveCurrentState(request.proposalId);
+      const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+      if (!isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 

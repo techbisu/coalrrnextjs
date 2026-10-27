@@ -14,6 +14,7 @@
  */
 
 import { db } from '@/lib/db'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 /**
  * Resolve the canonical workflow machine code governing an entity instance.
@@ -30,7 +31,12 @@ export async function resolveWorkflowCodeForInstance(
   entityId: string,
   definitionModuleCode: string,
 ): Promise<string> {
-  if (entityType === 'acq_land_schedule') {
+  let canonicalType = entityType
+  try {
+    canonicalType = normalizeCheckableEntityType(entityType)
+  } catch {}
+
+  if (canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
     const proposal = await db.acq_proposal.findUnique({
       where: { proposal_id: entityId },
       select: { workflow_code: true },

@@ -22,7 +22,6 @@ export interface ProposalDTO {
   other_costs_est?: number;
   grand_total_cost_est?: number;
   revenue_plan_doc_id?: string;
-  current_stage_cd: string;
   overall_status: string;
   tot_acq_area?: number;
   tot_aprv_area?: number;
@@ -139,11 +138,22 @@ export interface IProposalRepository {
   getProposalDetailsWithPlots(proposalId: string): Promise<any>;
   getMouzaAbstract(proposalId: string): Promise<MouzaAbstractResultDTO | null>;
   updateProposalCostSheet(proposalId: string, costData: ProposalCostSheetData): Promise<ProposalDTO>;
+  updateProposalRates(proposalId: string, rates: {
+    rate_tenancy_land_with_emp?: number;
+    rate_tenancy_land_no_emp?: number;
+    rate_govt_land?: number;
+    rate_forest_land?: number;
+  }): Promise<ProposalDTO>;
 
   addPlots(proposalId: string, plots: PlotScheduleDTO[], landTypes: PlotScheduleLandTypeDTO[]): Promise<void>;
   updatePlot(proposalId: string, plotNo: string, plotData: PlotScheduleDTO, landTypesData: PlotScheduleLandTypeDTO[]): Promise<void>;
   deletePlot(proposalId: string, plotNo: string): Promise<void>;
-  getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; current_stage_cd?: string; plots_locked: boolean; plot_count: number } | null>;
+  getProposalLockInfo(proposalId: string): Promise<{ proposal_id: string; overall_status: string; plots_locked: boolean; plot_count: number } | null>;
   lockPlotSchedule(proposalId: string): Promise<void>;
   checkPlotModificationAllowed(proposalId: string): Promise<{ allowed: boolean; reason?: 'NOT_FOUND' | 'LOCKED' | 'NOT_DRAFTING' }>;
+  getPlotsSummary(proposalId: string): Promise<any[]>;
+  getPlotDetails(scheduleId: bigint, proposalId: string): Promise<any | null>;
+  getMouzaDetails(mouzaLgd: bigint): Promise<any | null>;
+  getProposalStateLgd(proposalId: string): Promise<string | null>;
+  getPlotScheduleById(scheduleId: bigint): Promise<{ schedule_id: bigint; plot_no: string; proposal_id: string } | null>;
 }

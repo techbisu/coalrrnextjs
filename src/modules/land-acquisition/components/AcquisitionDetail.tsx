@@ -13,6 +13,7 @@ import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { ScheduleDetail } from '../types'
 import { AcquisitionDetailTabs } from './AcquisitionDetailTabs'
 import { ProposalHeaderBar } from './sections/ProposalHeaderBar'
+import { ProposalHeaderSection } from './sections/ProposalHeaderSection'
 import { ProposalKpiStrip } from './sections/ProposalKpiStrip'
 
 export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
@@ -58,6 +59,9 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
     <div className="space-y-6">
       {/* Hero Header & Collapsible Metadata */}
       <ProposalHeaderBar schedule={schedule} />
+
+      {/* Surface 6.1: Proposal Workspace Header (Canonical StateBadge, Holder Strip, Review-Out, SLA) */}
+      <ProposalHeaderSection schedule={schedule} />
 
       {/* KPI strip: gross RoR, net Annexure-C acres + invariant, plots, cost, quota */}
       <ProposalKpiStrip schedule={schedule} />

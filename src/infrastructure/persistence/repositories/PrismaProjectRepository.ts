@@ -5,6 +5,7 @@ import { Project, IProjectRepository, IProjectQueryOptions } from '@/domain'
 import { IPaginatedResult, IQueryOptions } from '@/core/interfaces'
 import Decimal from 'decimal.js'
 import { PROJECT_CONFIG } from '@/core/config/project.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 
 export class PrismaProjectRepository implements IProjectRepository {
@@ -440,7 +441,7 @@ export class PrismaProjectRepository implements IProjectRepository {
       data: fileIds.map(fileId => ({
         file_attachment_id: randomUUID(),
         file_id: fileId,
-        entity_type: 'project-master',
+        entity_type: CHECKABLE_ENTITY_TYPES.PROJECT,
         entity_id: projectId,
         module: 'PR_DOC', // distinguishing from CLEARANCE_DGMS etc.
         attached_by: userId,
@@ -758,7 +759,10 @@ export class PrismaProjectRepository implements IProjectRepository {
 
     // 5. Documents for THIS page's projects only
     const fileAttachments = await db.file_attachment.findMany({
-      where: { entity_type: 'project-master', entity_id: { in: projCds } },
+      where: {
+        entity_type: { in: [CHECKABLE_ENTITY_TYPES.PROJECT, 'project-master', 'project_master'] },
+        entity_id: { in: projCds }
+      },
       include: {
         file_record: {
           include: {

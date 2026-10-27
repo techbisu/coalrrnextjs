@@ -55,8 +55,23 @@ vi.mock('@/lib/db', () => ({
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: 'milestone-123' }),
     },
+    milestone_definition: {
+      findFirst: vi.fn().mockResolvedValue({
+        milestone_code: 'POSSESSION_TAKEN',
+        name: 'Possession Taken',
+        is_active: true,
+        milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: [],
+      }),
+    },
     acq_proposal: {
       findUnique: vi.fn().mockResolvedValue(null),
+    },
+    employment_nominee_pool: {
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    rnr_payroll: {
+      findFirst: vi.fn().mockResolvedValue(null),
     },
   },
 }))
@@ -122,7 +137,9 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'PROJECT_BASELINE_LOCKED',
       'PROJECT_LOCKED',
 
-      // Workflow & Docs
+      // Workflow & Sections
+      'WORKFLOW_ROUTE_CHANGED',
+      'SECTION_COMPLETED',
       'WORKFLOW_UPDATED',
       'DOCUMENT_REVIEWED',
       'DOCUMENT_REVISION_REQUESTED',
@@ -135,6 +152,8 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'MASTER_DATA_UPDATED',
       'SETTINGS_CHANGED',
       'USER_LOGIN_OTP',
+      'USER_LOGIN_OTP_EMAIL_FALLBACK',
+      'USER_ROLE_ASSIGNED',
       'GENERIC_OTP_REQUESTED',
       'ADMIN_ROLE_CREATED',
       'ADMIN_ROLE_UPDATED',
@@ -289,6 +308,39 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       expect(invalidateContextualDocumentsHandler).toHaveBeenCalled()
     })
 
+    it('executes CENSUS_LOCKED and primes drafting R&R payroll lines', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'CENSUS_LOCKED',
+        entity_id: '4101847293051647',
+        user_id: 'surveyor-1',
+        data: {
+          proposal_id: 'prop-001',
+          paf_id: '4101847293051647',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.action).toBe('CENSUS_LOCKED_RNR_PRIMED')
+      }
+    })
+
+    it('executes POOL_THRESHOLD_MET and synchronizes pool status with notification', async () => {
+      const result = await processDomainEventHandler({
+        event_name: 'POOL_THRESHOLD_MET',
+        entity_id: 'pool-001',
+        user_id: 'nominee-1',
+        data: {
+          pool_id: 'pool-001',
+        },
+      })
+
+      expect(result.isSuccess).toBe(true)
+      if (result.isSuccess) {
+        expect(result.value.action).toBe('POOL_THRESHOLD_MET_DISPATCHED')
+      }
+    })
+
     it('executes purely informational events cleanly via typed audit logger', async () => {
       const result = await processDomainEventHandler({
         event_name: 'MASTER_DATA_UPDATED',
@@ -334,19 +386,20 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         },
       ]
 
-      vi.mocked(db.$queryRaw).mockResolvedValue(fakeEvents as any)
+      const mockRepo: any = {
+        claimPendingBatch: vi.fn().mockResolvedValue(fakeEvents),
+        markProcessed: vi.fn().mockResolvedValue(undefined),
+      }
       const dispatchMock = vi.fn().mockImplementation((jobName: string, payload: any) => {
         return processDomainEventHandler(payload)
       })
 
-      const poller = new OutboxPoller()
+      const poller = new OutboxPoller(mockRepo)
       const delivered = await poller.poll(dispatchMock, 10)
 
       expect(delivered).toBe(2)
       expect(dispatchMock).toHaveBeenCalledTimes(2)
-
-      // Verify that status was updated to PROCESSED
-      expect(db.$executeRaw).toHaveBeenCalled()
+      expect(mockRepo.markProcessed).toHaveBeenCalledTimes(2)
     })
 
     it('handles dispatch failure by recording retry attempt', async () => {
@@ -364,14 +417,17 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
         },
       ]
 
-      vi.mocked(db.$queryRaw).mockResolvedValue(fakeFailedEvent as any)
+      const mockRepo: any = {
+        claimPendingBatch: vi.fn().mockResolvedValue(fakeFailedEvent),
+        markProcessed: vi.fn().mockResolvedValue(undefined),
+      }
       const dispatchMock = vi.fn().mockRejectedValue(new Error('Dispatch connection timeout'))
 
-      const poller = new OutboxPoller()
+      const poller = new OutboxPoller(mockRepo)
       const delivered = await poller.poll(dispatchMock, 10)
 
       expect(delivered).toBe(0)
-      expect(db.$executeRaw).toHaveBeenCalled()
+      expect(mockRepo.markProcessed).toHaveBeenCalled()
     })
   })
 })

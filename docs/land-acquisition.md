@@ -16,6 +16,7 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 - **High-Speed 2-Step Wizard**:
   - **Step 1: Mode & Basic Parameters**: Workflow Type (Standard vs Draft PR Stage 1.4), Target Mining Project (`<ProjectSelect lockedOnly />`), Primary Acquisition Mode (`STANDARD_ACQ_MODES`: Direct Purchase, CBA Act, RFCTLARR Act), Proposal Reference No, and Notification/Proposal Date.
   - **Step 2: Techno-Economic Rates & Justification**: Per-acre compensation rates (Tenancy with emp, Tenancy without emp, Govt land, Forest land) + Form-XXII Item 8 inevitable justification.
+- **Auto-Selected Proposal Date**: The "Notification / Proposal Date" field automatically pre-selects the current date (`format(new Date(), 'yyyy-MM-dd')`) upon form initialization and whenever the modal opens, eliminating manual date picking while preserving calendar picker adjustment capability.
 - **Redundancy Cleanup**: Primary Acquisition Mode options render strictly `STANDARD_ACQ_MODES` (Direct Purchase, CBA Act, RFCTLARR Act). The "Draft Project Expansion / Checklist 1.4" option is removed from the primary mode picker because Draft PR Stage is already selected at the top level as `DRAFT_PR_CHECKLIST_1_4`.
 - **UI Conditional Hiding**: When "Draft PR Stage (Checklist 1.4)" is selected, the Primary Acquisition Mode picker is automatically hidden.
 - **Dynamic Master Mapping**: Primary Acquisition Mode maps directly to `master.acqu_mode.acq_mode_id` (`1` = CBA, `2` = RFCTLARR, `6` = Direct Purchase).
@@ -37,6 +38,8 @@ Manages the full lifecycle of Land Acquisition Proposals (LAPs) under CIL collie
 | PATCH | `/api/proposals/[id]/plots/[plot_no]/status` | `proposal.edit` | Update acquisition status and net area balances (returns 409 Conflict if locked/not Drafting) |
 | DELETE | `/api/proposals/[id]/plots/[plot_no]` | `acquisition.edit` | Delete a plot (returns 409 Conflict if locked/not Drafting) |
 | PUT | `/api/proposals/[id]/cost-sheet` | `proposal.edit` | Update calculation cost sheet (returns 409 Conflict if locked/not Drafting) |
+| GET | `/api/proposals/[id]/rates` | `proposal.view` | Fetch per-acre valuation rates |
+| PATCH | `/api/proposals/[id]/rates` | `proposal.edit` | Update per-acre valuation rates (allowed in Drafting or LimitBreached) |
 | POST | `/api/proposals/[id]/plots/[plot_no]/prior-purchase` | `proposal.edit` | Attest prior purchase; derives Annexure A/B/C and marks plot DROPPED if P >= T |
 | GET | `/api/proposals/[id]/limits` | `proposal.view` | Project limit compliance check |
 | GET | `/api/proposals/[id]/milestones` | `proposal.view` | Fetch proposal milestones |
@@ -94,17 +97,33 @@ The proposal workspace page is structured into focused, single-responsibility ch
 - **Single File Record Rule**: Regenerating a form (Form-VII, Form-XXII) for a `document_instance` automatically deletes the previous file record and physical file (`deleteFileUseCase`) before saving the new buffer.
 - Prevents file record duplication and orphaned storage files.
 
-## Proposal Lifecycle — 2-Level Hierarchical State/Phase Architecture
+## Proposal Lifecycle — Single-Writer State Spine Architecture (M2 Release)
 
-COALRR enforces a **2-Level Hierarchical State/Phase Architecture** that bridges high-level statutory compliance with granular desk-level operations:
-1. **Macro Level (`public.workflow_states`)**: Tracks statutory progress via `acquisition.acq_proposal.overall_status` (widened to `VARCHAR(50)` in Migration M59 to prevent runtime truncation). There are 101 canonical states across the 9 state machines.
-2. **Micro Level (`public.process_step_group`)**: Defines operational step groups anchored via foreign key `workflow_state_code` to `workflow_states.state_code` ($N \text{ groups} : 1 \text{ state}$).
-3. **Dual-Tier Progression**: `TaskWorkflowEngine` advances `current_phase` across micro step groups. It advances macro `overall_status` only upon last-group exhaustion for the given state.
-4. **Dual Authority Model**: Macro FSM transitions strictly require statutory `required_permission` configured on `public.workflow_transitions` (e.g. `proposal.submit`, `proposal.approve`, `proposal.escalate`). Micro step-group hops require desk-tier role permissions plus zero pending blocking tasks (`is_blocking: true`).
+Following the M2 Workflow Simplification-by-Deletion, the proposal lifecycle operates strictly on a **Single-Writer State Machine Spine**:
+1. **Single Operational State (`public.process_instance.current_phase`)**: Reflects the active workflow phase, written exclusively by `TaskWorkflowEngine`. Granular stage column `current_stage_cd` has been dropped in Migration M72.
+2. **Synchronized Macro Status (`acquisition.acq_proposal.overall_status`)**: Updated atomically by `TaskWorkflowEngine` during phase transitions to reflect coarse domain states (`Drafting`, `LimitBreached`, `InApproval`, `Approved`, `Published`, `Rejected`).
+3. **Dynamic Mutability (`workflowStateService.allowsEdit`)**: Capability is queried on-demand from `public.workflow_states.allows_edit`. Legacy entity flag `plots_locked` has been dropped in Migration M73.
+4. **Canonical Workflow Namespaces**: Every proposal resolves its canonical machine via `resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, acqModeId)` to one of `LAND_SCHEDULE_CBA` (mode 1), `LAND_SCHEDULE_RFCTLARR` (mode 2), or `LAND_SCHEDULE_DP` (modes 3–6). Initial state is `Drafting` across all modes.
 
-**Canonical workflow-code namespace:** every LAND_SCHEDULE proposal's `workflow_code` is one of `LAND_SCHEDULE_CBA` (mode 1, 23 states), `LAND_SCHEDULE_RFCTLARR` (mode 2, 17 states), or `LAND_SCHEDULE_DP` (modes 3–6, 19 states). Mode resolution is owned solely by `resolveWorkflowCode()` in `src/core/config/module-codes.config.ts` and fails loud on unseeded modes. Initial state is `Drafting` across all three modes.
+### Unified Forward / Return & Review Dialog UX
+- **`<UnifiedRoutingActionDialog />`**: Unified modal for all forward transitions, supervisor returns, and escalation paths.
+  - Dynamically queries `TransitionRouter` to compute eligible desks, scoped assignees, and suggestions.
+  - Enforces mandatory minimum 20-character justification (BR-29) and optional recommendation directives.
+  - Evaluates blocking task clearance, mandatory checklist rules, and `SectionRegistry` readiness.
+- **`<SectionStatusCards />`**: Interactive status banner displayed directly in the proposal workspace showing real-time completeness across Plot Schedule, Valuation Rates, Compliance Checklist, and Documents. Forwarding is blocked with descriptive errors if any mandatory section is incomplete.
+- **Review-Only Advisory Consultation Flow (BR-33)**:
+  - Officers can route proposals for legal, finance, or survey consultation using action `REVIEW_REQUEST`.
+  - Review-only actions do NOT advance the state machine or alter `allows_edit`.
+  - Spawns a non-blocking advisory task rendered via `<ReviewAdvisoryTaskCard />`.
+  - Reviewers respond via `REVIEW_RESPONSE`, satisfying the consultation without mutating the macro phase.
+- **`<ReExecuteRouteDialog />`**: Supports atomic re-execution to correct misrouted actions before downstream tasks commence (BR-30).
 
-All three acquisition modes use the `LAND_SCHEDULE` process definition. Phase routing is DB-driven via `process_step_group.required_for_transition`, and the **initial phase per mode is DB-driven via `master.acqu_mode.initial_phase_cd`** (seeded by `db/migrations/M33_initial_phase_flags.sql`). Terminal phases are determined solely by `workflow_states.is_terminal` (cached via `ConfigCacheService.getTerminalStates()`).
+### `LimitBreached` Self-Remediation Path
+When a proposal exceeds project land limits or budget ceilings during plot schedule generation or rate valuation:
+1. `ProjectLimitService` flags the breach, and the proposal transitions into macro state `LimitBreached`.
+2. Unlike static lock patterns, `public.workflow_states` explicitly sets `allows_edit = true` for `LimitBreached`.
+3. Unit and Area officers retain permission to add/remove plots, update per-acre rates, or adjust mouzas to bring the proposal back within approved project bounds.
+4. Once metrics are remediated, the proposal forwards back to `Drafting` or `UnitSubmitted` without administrative database intervention.
 
 ### CBA (A&D) Act 1957 — `acq_mode_id = 1` (`LAND_SCHEDULE_CBA`, 23 States)
 
@@ -213,20 +232,30 @@ Land classification is driven dynamically by `master.landtype_master` hierarchy 
 
 ## 3-Layer Lock Points Enforcement (See `docs/m2.md` §6 for Full Details)
 
-Plot schedule additions, edits, deletions, status transitions, and calculation cost sheet modifications are strictly restricted to the `Drafting` state (`overall_status === 'Drafting' && !flags.plots_locked`).
+Plot schedule additions, edits, deletions, per-acre valuation rate updates, and calculation cost sheet modifications are strictly restricted to editable drafting states (`allows_edit = true` via `WorkflowStateService` or `overall_status === 'Drafting'`) and the `LimitBreached` state:
 
 1. **Layer 1: API Route Guards (HTTP 409 Conflict)**:
-   - `POST/PUT/DELETE /api/proposals/[id]/plots...` and `PUT /api/proposals/[id]/cost-sheet` immediately return `409 Conflict` with `{ error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' }` or `{ error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' }`.
+   - `POST/PUT/DELETE /api/proposals/[id]/plots...`, `PUT /api/proposals/[id]/cost-sheet`, and `PATCH /api/proposals/[id]/rates` verify that the proposal is in an editable drafting state or `LimitBreached`.
+   - If forwarded past drafting (e.g. `UnitSubmitted` onward) and not in `LimitBreached`, endpoints immediately return `409 Conflict` with `{ error: 'Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.' }` or `{ error: 'Calculation sheet is locked. Cost calculations can only be edited during the Drafting state.' }`.
 2. **Layer 2: Domain Layer & Use Case Enforcement (Result<T, E> Fail)**:
-   - `AddPlotsToProposalUseCase`, `UpdatePlotUseCase`, `DeletePlotUseCase`, and `UpdateProposalCostSheetUseCase` return typed `Fail` results without throwing uncaught exceptions.
+   - `AddPlotsToProposalUseCase`, `UpdatePlotUseCase`, `DeletePlotUseCase`, `UpdateProposalCostSheetUseCase`, and `UpdateProposalRatesUseCase` evaluate:
+     ```typescript
+     const isLimitBreached = proposal.overall_status === 'LimitBreached' || proposal.current_stage_cd === 'LimitBreached' || proposal.is_limit_breached === true;
+     const isDbEditable = await workflowStateService.allowsEdit(wfCode, proposal.current_stage_cd || proposal.overall_status);
+     const isEditable = (isDbEditable || isDraftingState(proposal.overall_status) || isDraftingState(proposal.current_stage_cd) || isLimitBreached) && (!proposal.plots_locked || isLimitBreached);
+     ```
+   - If `!isEditable`, use cases return typed `Fail` results without throwing uncaught exceptions.
 3. **Layer 3: UI Presentation & Tooltips**:
-   - `PlotScheduleManager.tsx` renders a disabled "Add Plot" button with tooltip *"Plot schedule is locked after forward from Drafting."* when `!isDrafting`. Inline table actions are disabled/hidden.
-   - `ProposalCostSheetSection.tsx` numerical inputs are disabled and read-only once forwarded past Drafting (`UnitSubmitted` onward).
-4. **Plot `DROPPED` Status**:
+   - `PlotScheduleManager.tsx` renders a disabled "Add Plot" button with tooltip *"Plot schedule is locked after forward from Drafting."* when `!isDrafting && !isLimitBreached`. Inline table actions are disabled/hidden.
+   - `ProposalCostSheetSection.tsx` and rate inputs are disabled and read-only once forwarded past Drafting (`UnitSubmitted` onward), unless in `LimitBreached`.
+4. **`LimitBreached` Self-Remediation Mutability**:
+   - When a proposal exceeds project boundary limits (area or budget), its status shifts to `LimitBreached`.
+   - Proposals in `LimitBreached` explicitly retain mutability (`allows_edit = true`) for plot additions, plot trimming, plot deletions, and per-acre rate adjustments (`PATCH /api/proposals/[id]/rates`) so that colliery officers can self-remediate the breach and bring the proposal back within baseline thresholds.
+5. **Plot `DROPPED` Status**:
    - When prior purchases $P \ge T$ (or `annexure_state === 'B'`), `acq_status` transitions to `'DROPPED'`, `to_be_acquired_area = 0.00`, and `possession_status = 'N/A'`.
    - `ProjectLimitService` filters out `DROPPED` plots (`acq_status: { notIn: ['CANCELLED', 'DROPPED'] }`), consuming 0 acres and ₹0 budget.
    - Downstream M4 compensation payroll `AddPayrollLineUseCase` blocks award lines on `DROPPED` plots via the `PAY-ALREADY-PURCHASED` guard.
-5. **Automated Test Coverage**:
+6. **Automated Test Coverage**:
    - `tests/unit/proposal/plot-locks.test.ts` (API 409 + UseCase failures), `tests/unit/modules/land-acquisition/AnnexureClassification.test.ts` (A, B, C derivation), and `tests/unit/payrolls/AddPayrollLineUseCase.test.ts` (`PAY-ALREADY-PURCHASED` on `DROPPED` plots).
 
 ---
@@ -242,6 +271,18 @@ Plot schedule additions, edits, deletions, status transitions, and calculation c
 - `public.file_record` & `public.file_attachment` — central File Manager polymorphic file linking (`public.file_attachment` with `entity_type = 'workflow_action_history'` or `'acq_proposal'`).
 - **Audit Field Standard**: `entry_by` & `updt_by` store ONLY authenticated User ID (`String(auth.user.id)`). `entry_ts` & `updt_ts` store Epoch BigInt seconds (`nowEpoch()`, ADR DEC-7).
 - **Database Catalog Baseline**: 13 schemas, 133 base tables, 8 views, 95 foreign keys (verified in CI via `schema-memory-fresh.test.ts`).
+
+### Baseline Active Proposals & Production Status (Post-M76)
+
+Following Migration `M76_m1_m2_production_data_cleanup.sql`, all active proposals are harmonized to the canonical `Drafting` phase (`overall_status = 'Drafting'` and `process_instance.current_phase = 'Drafting'`) with sanitized statutory purpose justifications:
+
+| Proposal ID | Proposal Number | Project Code & Name | Mode | Status / Phase | Sanitized Statutory Justification |
+|---|---|---|---|---|---|
+| `b9ce31ac-0d8c-40ad-95de-bd849f918aa2` | `ECL/4301/4301/0001/ACQ/0001` | `19430143010001` (Kenda Area) | RFCTLARR Act 2013 | `Drafting` | Acquisition of agricultural land parcels for Kenda Area colliery infrastructure and overburden dump under RFCTLARR Act 2013. |
+| `4507c604-5534-45f5-a2e1-1b00edd387a6` | `ECL/4601/4624/0001/ACQ/0001` | `20460146240001` (Mugma OCP Phase-I) | Direct Purchase | `Drafting` | Acquisition of tenancy and private land parcels for Mugma Colliery expansion and haul-road connectivity under direct purchase negotiation. |
+| `62598e98-c723-436a-8b23-d149d24112a8` | `ECL/4101/4103/0001/ACQ/0001` | `19410141030001` (CBA Colliery) | CBA Act 1957 | `Drafting` | for the Mining operation (Statutory CBA mining expansion). |
+
+All placeholder UI instructional text (e.g. *"Techno-Economic Parameters"*, *"Enter proposed..."*) has been permanently replaced with authentic statutory justifications. Baseline project parameters for Mugma OCP (`20460146240001`) have also been calibrated to `total_emp_sanctioned = 140`, `land_budget = ₹4.20 Crore`, and `rr_budget = ₹1.80 Crore`.
 
 ## Annexure A/B/C Classification & Golden Invariant (M53 / Binding Specification §3)
 

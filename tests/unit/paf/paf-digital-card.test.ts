@@ -36,23 +36,24 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
   })
 
   describe('PafCardFormatter.deriveSecurityIdentifier', () => {
-    it('should derive a deterministic 16-char grouped security code', () => {
-      const code1 = PafCardFormatter.deriveSecurityIdentifier('PAF-CARD-RAJ-0001-F-ABCD')
-      const code2 = PafCardFormatter.deriveSecurityIdentifier('PAF-CARD-RAJ-0001-F-ABCD')
+    it('should derive a deterministic 16-digit 4-4-4-4 formatted security code', () => {
+      const code1 = PafCardFormatter.deriveSecurityIdentifier('4101847293051647')
+      const code2 = PafCardFormatter.deriveSecurityIdentifier('4101847293051647')
       expect(code1).toBe(code2)
-      expect(code1).toMatch(/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/)
+      expect(code1).toBe('4101 8472 9305 1647')
+      expect(code1).toMatch(/^\d{4} \d{4} \d{4} \d{4}$/)
     })
 
     it('should produce distinct codes for different card numbers', () => {
-      const codeA = PafCardFormatter.deriveSecurityIdentifier('CARD-001')
-      const codeB = PafCardFormatter.deriveSecurityIdentifier('CARD-002')
+      const codeA = PafCardFormatter.deriveSecurityIdentifier('4101847293051647')
+      const codeB = PafCardFormatter.deriveSecurityIdentifier('4101847293051654')
       expect(codeA).not.toBe(codeB)
     })
   })
 
   describe('PafCardFormatter.formatCard', () => {
     const mockFamily = {
-      paf_id: 'PAF/RAJ/0001',
+      paf_id: '4101847293051647',
       proposal_id: 'prop-123',
       proj_cd: 'RAJMAHAL',
       family_head_name: 'Achintya Kumar Dey',
@@ -76,7 +77,7 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
       card_no: 'PAF-CARD-RAJ-0001-F-D763',
       card_type: 'ORIGINAL',
       card_status: 'ACTIVE',
-      qr_code_data: JSON.stringify({ paf_id: 'PAF/RAJ/0001', sig: 'abc' }),
+      qr_code_data: JSON.stringify({ paf_id: '4101847293051647', sig: 'abc' }),
     }
 
     it('should format all front card details matching reference card specs', () => {
@@ -87,7 +88,7 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
       expect(formatted.dobFormatted).toBe('DOB: 9 Aug, 1958')
       expect(formatted.gender).toBe('Gender: Male')
       expect(formatted.fullAddress).toBe('Address: CHORA, Paschim Bardhaman, West Bengal PIN: 713322')
-      expect(formatted.securityIdentifier).toMatch(/^[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/)
+      expect(formatted.securityIdentifier).toBe('4101 8472 9305 1647')
       expect(formatted.cardNo).toBe('PAF-CARD-RAJ-0001-F-D763')
     })
 
@@ -118,23 +119,24 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
 
     it('should directly preserve sample-card-style PAF ID with embedded area code as securityIdentifier', () => {
       const cardStyleFamily = {
-        paf_id: 'D763-4101-E9FD-ADC9',
+        paf_id: '4101847293051647',
         family_head_name: 'Achintya Kumar Dey',
       }
       const formatted = PafCardFormatter.formatCard(cardStyleFamily)
-      expect(formatted.securityIdentifier).toBe('D763-4101-E9FD-ADC9')
+      expect(formatted.securityIdentifier).toBe('4101 8472 9305 1647')
     })
   })
 
-  describe('Card-Style PAF ID Generation with Embedded Area Code', () => {
-    it('should generate valid card-style ID embedding area code (XXXX-AAAA-XXXX-XXXX)', async () => {
+  describe('16-Digit PAF ID Generation with Embedded Area Code (DEC-11, BR-36)', () => {
+    it('should generate valid 16-digit numeric ID embedding area code (4-11-1)', async () => {
       const { PafId } = await import('@/domain/value-objects/PafId')
       const pafId = PafId.generate('4101')
-      expect(pafId.value).toMatch(/^[A-Z0-9]{4}-4101-[A-Z0-9]{4}-[A-Z0-9]{4}$/)
-      expect(pafId.isCardFormat).toBe(true)
-      expect(pafId.areaCd).toBe('4101')
+      expect(pafId).toMatch(/^\d{16}$/)
+      expect(pafId.startsWith('4101')).toBe(true)
+      expect(PafId.validate(pafId)).toBe(true)
+      expect(PafId.areaOf(pafId)).toBe('4101')
 
-      const parsed = PafId.create(pafId.value)
+      const parsed = PafId.create(pafId)
       expect(parsed.isSuccess).toBe(true)
     })
 
@@ -142,7 +144,7 @@ describe('PAF Digital Card — Formatter & Configuration', () => {
       const { PafId } = await import('@/domain/value-objects/PafId')
       const generatedSet = new Set<string>()
       for (let i = 0; i < 100; i++) {
-        const id = PafId.generate('4101').value
+        const id = PafId.generate('4101')
         expect(generatedSet.has(id)).toBe(false)
         generatedSet.add(id)
       }

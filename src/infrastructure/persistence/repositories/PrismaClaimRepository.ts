@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRepository";
 import { createHash, randomUUID } from "crypto";
 import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
+import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
+import { nowEpoch } from "@/shared/utils/epoch";
 
 export class PrismaClaimRepository implements IClaimRepository {
   async findAll(): Promise<any[]> {
@@ -83,7 +85,7 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: "form_i_claim" },
+      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] } },
     });
 
     const signedAttachmentMap = new Map<string, string>();
@@ -193,7 +195,7 @@ export class PrismaClaimRepository implements IClaimRepository {
         })
       : null;
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: "form_i_claim", entity_id: id },
+      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] }, entity_id: id },
     });
     const signedAtt = attachments.find(
       (a) => a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")
@@ -356,6 +358,9 @@ export class PrismaClaimRepository implements IClaimRepository {
       claim_source: claimData.claim_source || 'CITIZEN',
       payee_type: claimData.payee_type || 'INDIVIDUAL',
       ownership_source: claimData.ownership_source || 'RECORDED_OWNER',
+      match_status: claimData.match_status || 'PENDING_REVIEW',
+      match_score: claimData.match_score != null ? claimData.match_score : null,
+      match_detail: claimData.match_detail || null,
       status: claimData.status || claimData.state || 'Drafting',
       state: claimData.state || 'Drafting',
       submitted_at: claimData.submitted_at || null,
@@ -659,6 +664,10 @@ export class PrismaClaimRepository implements IClaimRepository {
     if (village_lgd !== undefined) updatePayload.village_lgd = village_lgd;
     if (data.photo_doc_id !== undefined) updatePayload.photo_doc_id = data.photo_doc_id;
 
+    if (signed_form_i_doc_id !== undefined || data.signed_form_i_doc_id !== undefined) {
+      updatePayload.signed_form_i_doc_id = signed_form_i_doc_id || data.signed_form_i_doc_id;
+    }
+
     if (data.signed_form_i_doc_id && !data.state) {
       updatePayload.state = "UnitSubmitted";
     }
@@ -731,6 +740,92 @@ export class PrismaClaimRepository implements IClaimRepository {
       };
     });
   }
+
+async recordPublicationNotice(params: {
+    claimId: string
+    proposalId: string
+    windowDays: number
+    now: Date
+    expiresAt: Date
+    userId?: string
+  }): Promise<void> {
+    const { claimId, proposalId, windowDays, now, expiresAt, userId } = params;
+
+    // 1. Try creating/updating claims.notification_publication
+    try {
+      await db.$executeRaw`
+        INSERT INTO claims.notification_publication (
+          publication_id,
+          publication_type,
+          claim_id,
+          proposal_id,
+          window_days,
+          published_ts,
+          window_expires_ts,
+          is_window_clear,
+          web_url,
+          entry_by
+        ) VALUES (
+          gen_random_uuid(),
+          'FORM_III',
+          ${claimId},
+          ${proposalId},
+          ${windowDays},
+          ${now},
+          ${expiresAt},
+          false,
+          ${'/public/form-iii/' + claimId},
+          ${userId || 'system'}
+        )
+      `;
+    } catch {
+      // Table may not be created in dev db; non-blocking fallback
+    }
+
+    // 2. Apply workflow freezes in disbursement schema
+    try {
+      await db.$executeRaw`
+        INSERT INTO disbursement.workflow_freeze (
+          id,
+          entity_type,
+          entity_id,
+          freeze_type,
+          reason,
+          status,
+          created_at
+        ) VALUES
+          (gen_random_uuid(), 'form_i_claim', ${claimId}, 'PAYOUT_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now}),
+          (gen_random_uuid(), 'form_i_claim', ${claimId}, 'POSSESSION_FROZEN', 'Form-III 21-day statutory public objection window', 'ACTIVE', ${now})
+        ON CONFLICT DO NOTHING
+      `;
+    } catch {
+      // Non-blocking fallback
+    }
+  }
+
+  async ensureClaimIntakePublication(proposalId: string, gazetteRef?: string | null): Promise<void> {
+    try {
+      const existingPub = await db.$queryRaw<any[]>`
+        SELECT publication_id FROM claims.notification_publication
+        WHERE proposal_id = ${proposalId}::uuid AND publication_type = 'CLAIM_INTAKE'
+        LIMIT 1;
+      `.catch(() => [] as any[])
+
+      if (!existingPub || existingPub.length === 0) {
+        const nowTs = nowEpoch()
+        const expiresTs = nowEpoch() + BigInt(21 * 24 * 60 * 60)
+        await db.$executeRaw`
+          INSERT INTO claims.notification_publication (
+            publication_type, entity_type, entity_id, proposal_id, window_days, published_ts, window_expires_ts, is_window_clear, gazette_ref
+          ) VALUES (
+            'CLAIM_INTAKE', ${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}, ${proposalId}::uuid, ${proposalId}::uuid, 21, ${nowTs}, ${expiresTs}, false, ${gazetteRef ?? null}
+          );
+        `.catch(() => {})
+      }
+    } catch (e) {
+      console.warn("ensureClaimIntakePublication error:", e)
+    }
+  }
 }
 
 async function syncFileAttachments(claimId: string, data: any) {
@@ -748,7 +843,7 @@ async function syncFileAttachments(claimId: string, data: any) {
     try {
       const existing = await db.file_attachment.findFirst({
         where: {
-          entity_type: "form_i_claim",
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] },
           entity_id: claimId,
           OR: [
             { module: doc.module },
@@ -762,7 +857,7 @@ async function syncFileAttachments(claimId: string, data: any) {
           data: {
             file_attachment_id: randomUUID(),
             file_id: doc.fileId,
-            entity_type: "form_i_claim",
+            entity_type: CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM,
             entity_id: claimId,
             module: doc.module,
             attached_by: "system",

@@ -58,6 +58,7 @@ export function PafCardPrintSheet({ cardData, className = '' }: PafCardPrintShee
         <div className="border-b-2 border-blue-900 pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
+              {/* Preserve raw <img> for window.print() CSS page media printing */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.svg" alt="ECL Emblem" className="w-12 h-14 object-contain" />
               <div>

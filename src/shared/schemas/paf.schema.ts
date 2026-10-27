@@ -11,6 +11,8 @@
 import { z } from 'zod'
 import { PAF_CATEGORIES, PAF_MEMBER_RELATIONS, PAF_ASSET_CLASSES, PAF_SC_ST_OBC_CATEGORIES } from '@/core/config/paf.config'
 
+export { PafCodeSchema, type PafCode } from './paf-code.schema'
+
 // ============================================================
 // PAN SCHEMA (Part C spec — server-side ONLY transform/hash)
 // ============================================================

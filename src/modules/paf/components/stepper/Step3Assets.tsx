@@ -80,7 +80,7 @@ export function Step3Assets({
 
   useEffect(() => {
     if (pafId) {
-      fetch(`/api/paf/family/${encodeURIComponent(pafId)}`)
+      fetch(`/api/paf/family/${pafId}`)
         .then((res) => {
           if (!res.ok) return null
           return res.json()
@@ -110,7 +110,7 @@ export function Step3Assets({
   const onSubmit = async (data: Step3Input) => {
     setIsSaving(true)
     try {
-      const res = await fetch(`/api/paf/family/${encodeURIComponent(pafId)}`, {
+      const res = await fetch(`/api/paf/family/${pafId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ step3: data }),

@@ -5,9 +5,17 @@ import { InternalNominateSchema } from '@/shared/schemas/nominee-pool.schema';
 import { db } from '@/lib/db';
 import { Decimal } from 'decimal.js';
 import { employmentConfig } from '@/core/config/employment.config';
+import { CheckNominationEligibilityUseCase } from './CheckNominationEligibilityUseCase';
 
 export class InternalNominateUseCase implements IUseCase<any, any> {
-  constructor(private readonly poolRepository: INomineePoolRepository) {}
+  private readonly eligibilityChecker: CheckNominationEligibilityUseCase;
+
+  constructor(
+    private readonly poolRepository: INomineePoolRepository,
+    eligibilityChecker?: CheckNominationEligibilityUseCase
+  ) {
+    this.eligibilityChecker = eligibilityChecker ?? new CheckNominationEligibilityUseCase(this.poolRepository);
+  }
 
   async execute(request: any): Promise<Result<any>> {
     const parsed = InternalNominateSchema.safeParse(request);
@@ -15,6 +23,17 @@ export class InternalNominateUseCase implements IUseCase<any, any> {
       return Result.fail(parsed.error.issues[0].message);
     }
     const data = parsed.data;
+
+    const eligibility = await this.eligibilityChecker.execute({
+      nominee_pan_hash: data.nominee_pan_hash,
+      share_reg_id: data.share_reg_id,
+    });
+    if (!eligibility.isSuccess) {
+      return Result.fail(eligibility.error);
+    }
+    if (!eligibility.value.eligible) {
+      return Result.fail(eligibility.value.reason || 'nomination.not_eligible');
+    }
 
     // INTERNAL path: resolve share acres from form_i_claim_plot (RoR reference).
     // No Form-I exists for this path — form_i_claim_id will be NULL.

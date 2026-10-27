@@ -7,6 +7,7 @@ import {
   Tag, Info, Scale, ShieldCheck
 } from 'lucide-react'
 import { useAuth } from '@/authorization/providers/AuthProvider'
+import { hasRole, hasAnyRole } from '@/core/authorization/utils/auth-user-guards'
 import { DataTable } from '@/shared/components/coalrr'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -43,6 +44,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
+import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
 import { isDraftingState } from '@/core/config/module-codes.config'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'
@@ -141,22 +143,22 @@ export function ProposalPlotsTab({
   const qc = useQueryClient()
   const { user } = useAuth()
   const t = useAppTranslation('land_acquisition')
-  const rawStatus = (schedule as any).overall_status || schedule.state || ''
-  const normalizedState = getNormalizedState(rawStatus)
-  const isDrafting = (isDraftingState(rawStatus) || isDraftingState(schedule.state)) && !schedule.plots_locked
-  const isLocked = schedule.plots_locked
+  const state = schedule.state || schedule.overall_status || ''
+  const normalizedState = getNormalizedState(state)
+  const isEditable = isDraftingState(state)
+  const isLocked = !isEditable
 
   // Permission logic
   const hasGrievances = (schedule as any).grievances?.some((g: any) => !g.resolution)
-  const isAGM = user?.roles.includes('area_gm')
-  const canEdit = isDrafting || (hasGrievances && isAGM)
+  const isAGM = user ? hasRole(user, 'area_gm') : false
+  const canEdit = isEditable || (hasGrievances && isAGM)
 
   // Amendment A6: Prior purchase tagging allowed during CrossCollieryVerification or Drafting
-  const canTagPriorPurchase = isDrafting ||
+  const canTagPriorPurchase = isEditable ||
     normalizedState === 'CrossCollieryVerification' ||
     normalizedState === 'UnitSubmitted' ||
     Boolean(schedule.adjacent_colliery) ||
-    Boolean(user?.roles?.some(r => r.includes('adjacent') || r.includes('surveyor') || r.includes('admin')))
+    hasAnyRole(user, ['adjacent', 'adjacent_colliery', 'surveyor', 'admin', 'Super Administrator'])
 
   const [editPlotId, setEditPlotId] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<'ALL' | 'A' | 'B' | 'C'>('ALL')
@@ -591,7 +593,7 @@ export function ProposalPlotsTab({
       {/* Cost sheet first while its submission is the pending stage task */}
       {costSheetFirst && (
         <div id="cost-sheet-anchor" className="scroll-mt-24">
-          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isDrafting} />
+          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} />
         </div>
       )}
 
@@ -606,7 +608,7 @@ export function ProposalPlotsTab({
               <Layers className="h-4 w-4 text-info dark:text-info" /> {t('plots.section_title')}
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
-              {isDrafting && !isLocked
+              {isEditable
                 ? t('plots.subtitle_editable', {
                     count: schedule.items.length,
                     gross: formatNumber(summary.gross_ror_area, 4),
@@ -623,7 +625,7 @@ export function ProposalPlotsTab({
           <div className="flex items-center gap-2">
             <PlotScheduleManager
               proposalId={schedule.id}
-              isDrafting={isDrafting && !isLocked}
+              isDrafting={isEditable}
               projectStateLgd={schedule.project_state_lgd}
               projectMouzas={schedule.projectMouzas}
               editPlotId={editPlotId}
@@ -673,7 +675,7 @@ export function ProposalPlotsTab({
       {/* ─── Cost sheet after the table when it is not the pending task ──── */}
       {!costSheetFirst && (
         <div id="cost-sheet-anchor" className="scroll-mt-24">
-          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isDrafting} />
+          <ProposalCostSheetSection proposalId={schedule.id} readOnly={!isEditable} />
         </div>
       )}
 

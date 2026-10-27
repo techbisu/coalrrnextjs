@@ -5,9 +5,17 @@ import { db } from '@/lib/db';
 import { AddContributionSchema } from '@/shared/schemas/nominee-pool.schema';
 import { Decimal } from 'decimal.js';
 import { employmentConfig } from '@/core/config/employment.config';
+import { CheckNominationEligibilityUseCase } from './CheckNominationEligibilityUseCase';
 
 export class SubmitFormAUseCase implements IUseCase<any, any> {
-  constructor(private readonly poolRepository: INomineePoolRepository) {}
+  private readonly eligibilityChecker: CheckNominationEligibilityUseCase;
+
+  constructor(
+    private readonly poolRepository: INomineePoolRepository,
+    eligibilityChecker?: CheckNominationEligibilityUseCase
+  ) {
+    this.eligibilityChecker = eligibilityChecker ?? new CheckNominationEligibilityUseCase(this.poolRepository);
+  }
 
   async execute(request: any): Promise<Result<any>> {
     const parsed = AddContributionSchema.safeParse(request);
@@ -15,6 +23,18 @@ export class SubmitFormAUseCase implements IUseCase<any, any> {
       return Result.fail(parsed.error.issues[0].message);
     }
     const data = parsed.data;
+
+    const eligibility = await this.eligibilityChecker.execute({
+      nominee_pan_hash: data.nominee_pan_hash,
+      claim_id: data.form_i_claim_id,
+      share_reg_id: data.share_reg_id,
+    });
+    if (!eligibility.isSuccess) {
+      return Result.fail(eligibility.error);
+    }
+    if (!eligibility.value.eligible) {
+      return Result.fail(eligibility.value.reason || 'nomination.not_eligible');
+    }
 
     // PORTAL path: verify share register entry exists for this share_reg_id.
     // Typed delegate — model is present in schema.prisma; Field 15 drives the BR-2 XOR guard below.

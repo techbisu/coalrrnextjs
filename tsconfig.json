@@ -24,6 +24,7 @@
       }
     ],
     "paths": {
+      "server-only": ["./src/core/jobs/server-only-shim.js"],
       "@/*": ["./src/*"],
       "@/components/ui/*": ["./src/shared/components/ui/*"],
       "@/hooks/*": ["./src/shared/hooks/*"],

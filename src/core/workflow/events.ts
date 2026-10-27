@@ -15,6 +15,10 @@
 export const WorkflowEventCatalog = Object.freeze({
   /** A workflow transition succeeded (new state recorded). */
   WORKFLOW_TRANSITIONED: "workflow.transitioned",
+  /** A workflow routing action was executed; notifies SSE and inbox. */
+  WORKFLOW_ROUTE_CHANGED: "WORKFLOW_ROUTE_CHANGED",
+  /** A workspace domain section was completed or changed status. */
+  SECTION_COMPLETED: "SECTION_COMPLETED",
   /** A document was vaulted (uploaded + virus-scanned + linked to a record). */
   DOCUMENT_VAULTED: "document.vaulted",
   /** A checklist item's completion status changed. */
@@ -24,6 +28,11 @@ export const WorkflowEventCatalog = Object.freeze({
   /** A parallel-review task was decided; the orchestrator checks completion. */
   PARALLEL_REVIEW_COMPLETED: "workflow.parallel-review-completed",
 } as const);
+
+export type {
+  WorkflowRouteChangedPayload,
+  SectionCompletedPayload,
+} from '@/core/events'
 
 export type WorkflowEventName =
   (typeof WorkflowEventCatalog)[keyof typeof WorkflowEventCatalog];

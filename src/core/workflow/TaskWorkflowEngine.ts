@@ -15,12 +15,17 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, isDraftingState } from '@/core/config/module-codes.config'
+import { nowEpoch } from '@/shared/utils/epoch'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
 import { evaluateConditionNode } from '@/core/rules'
 import { resolveActorPermissionNames, resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance, resolveTargetFsmState } from './services/WorkflowTransitionAuthority'
+import { SectionRegistry } from './sections/SectionRegistry'
+import { isPrivileged, hasRole, hasPermission } from '@/core/authorization/utils/auth-user-guards'
+
+const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
 
 // ─── Step definition type (matches Prisma process_step_definition) ─────────
 interface StepDefinition {
@@ -33,6 +38,9 @@ interface StepDefinition {
   is_mandatory: boolean
   task_type: string
   metadata_json: Record<string, unknown> | null
+  completion_source?: string
+  completion_key?: string | null
+  section_key?: string | null
 }
 
 // ─── Process definition type (matches Prisma process_definition) ───────────
@@ -91,6 +99,12 @@ export interface CompleteTaskPayload {
   completedBy: number | string
   justification?: string
   metadataJson?: Record<string, unknown>
+  user?: {
+    id: string | number
+    roles?: string[]
+    permissions?: string[]
+  }
+  isPrivileged?: boolean
 }
 
 export class TaskWorkflowEngine {
@@ -297,6 +311,42 @@ export class TaskWorkflowEngine {
         : (payload.completedBy && !isNaN(Number(payload.completedBy)) ? Number(payload.completedBy) : null)
       const updtByStr = typeof payload.completedBy === 'string' && payload.completedBy ? payload.completedBy : undefined
 
+      // 0. Assignment Pin Verification: Ensure actor authorization before claim
+      const preTask = await db.workflow_task.findUnique({
+        where: { workflow_task_id: payload.taskId },
+      })
+      if (!preTask) return Ok(undefined)
+      if (preTask.status !== 'PENDING') return Ok(undefined)
+
+      const completedByStr = String(payload.completedBy)
+      const isDirectAssignee =
+        preTask.assigned_user_id !== null &&
+        preTask.assigned_user_id !== undefined &&
+        String(preTask.assigned_user_id) === completedByStr
+
+      let isAuthorized = isDirectAssignee
+      let isOverride = false
+
+      if (!isAuthorized) {
+        if (payload.user) {
+          if (isPrivileged(payload.user) || hasPermission(payload.user, '*')) {
+            isAuthorized = true
+            isOverride = true
+          } else if (preTask.assigned_role && hasRole(payload.user, preTask.assigned_role)) {
+            isAuthorized = true
+          }
+        } else if (payload.isPrivileged) {
+          isAuthorized = true
+          isOverride = true
+        }
+      }
+
+      if (!isAuthorized && preTask.assigned_user_id !== null && preTask.assigned_user_id !== undefined) {
+        return Fail(
+          `Forbidden: Task '${preTask.task_label}' is assigned to user ${preTask.assigned_user_id} (${preTask.assigned_role || 'No desk'}). Current actor ${payload.completedBy} is not authorized.`
+        )
+      }
+
       // 1. ATOMIC CLAIM: transition PENDING → COMPLETED. count = 0 means the
       //    task was already completed (or vanished) — idempotent no-op, and
       //    critically, NO second timeline event is ever written.
@@ -322,16 +372,23 @@ export class TaskWorkflowEngine {
       })
       if (!task) return Ok(undefined)
 
-      // 2. Write a timeline_event row
+      // 2. Write a timeline_event row (with TIMELINE_OVERRIDE if privileged override)
       await timelineService.recordEvent({
         processInstanceId: task.process_instance_id,
-        eventType: 'TASK_COMPLETED',
+        eventType: isOverride ? 'TIMELINE_OVERRIDE' : 'TASK_COMPLETED',
         eventCategory: task.task_type,
         taskId: task.workflow_task_id,
         actorUserId: payload.completedBy,
         actorRole: task.assigned_role ?? undefined,
-        message: payload.justification,
-        metadataJson: { task_label: task.task_label, phase_code: task.phase_code },
+        message: isOverride
+          ? `Privileged override: ${payload.justification || 'Administrative completion'}`
+          : payload.justification,
+        metadataJson: {
+          task_label: task.task_label,
+          phase_code: task.phase_code,
+          override: isOverride,
+          originalAssignee: task.assigned_user_id,
+        },
       })
 
       // Publish to outbox for SSE real-time refresh
@@ -356,6 +413,52 @@ export class TaskWorkflowEngine {
     } catch (e: any) {
       console.error('[TaskWorkflowEngine] completeTask error:', e)
       return Fail(e.message ?? 'Failed to complete task')
+    }
+  }
+
+  /**
+   * Completes any pending tasks waiting for a domain event hook.
+   * Matches on task_type = 'EVENT' or metadata event_name / action_code / milestone_code.
+   */
+  async completeEventTask(
+    processInstanceId: string,
+    eventName: string,
+    completedBy: number | string,
+    metadata?: Record<string, unknown>
+  ): Promise<Result<{ completedCount: number }>> {
+    try {
+      const matchingTasks = await db.workflow_task.findMany({
+        where: {
+          process_instance_id: processInstanceId,
+          status: 'PENDING',
+        },
+      })
+
+      let completedCount = 0
+      for (const task of matchingTasks) {
+        const meta = (task.metadata_json as any) || {}
+        const matches =
+          task.task_type === 'EVENT' ||
+          meta.event_name === eventName ||
+          meta.action_code === eventName ||
+          meta.milestone_code === eventName
+
+        if (matches) {
+          const res = await this.completeTask({
+            taskId: task.workflow_task_id,
+            completedBy,
+            justification: `Domain event hook: ${eventName}`,
+            metadataJson: metadata,
+          })
+          if (res.isSuccess) {
+            completedCount++
+          }
+        }
+      }
+      return Ok({ completedCount })
+    } catch (e: any) {
+      console.error('[TaskWorkflowEngine] completeEventTask error:', e)
+      return Fail(e.message ?? 'Failed to complete event task')
     }
   }
 
@@ -467,10 +570,66 @@ export class TaskWorkflowEngine {
             phase_code: instance.current_phase,
           },
         })
+
         if (blockingCount > 0) {
-          return Fail(
-            `Cannot advance to "${payload.targetPhase}": ${blockingCount} blocking task(s) are still PENDING.`
-          )
+          const blockingTasks = await db.workflow_task.findMany({
+            where: {
+              process_instance_id: payload.instanceId,
+              is_blocking: true,
+              status: 'PENDING',
+              phase_code: instance.current_phase,
+            },
+          })
+
+          // Dynamic section resolution: check if tasks are SECTION-backed
+          let entityData: any = null
+          if (
+            instance.entity_type === 'acq_land_schedule' ||
+            instance.entity_type === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+          ) {
+            try {
+              entityData = await db.acq_proposal.findUnique({
+                where: { proposal_id: instance.entity_id },
+                include: { plot_schedule: true },
+              })
+            } catch {}
+          }
+
+          const blockedItems: string[] = []
+          const completedItems: string[] = []
+          let genuineBlockingCount = 0
+
+          for (const task of blockingTasks) {
+            const meta = (task.metadata_json as any) || {}
+            const sectionKey =
+              meta.section_key ||
+              (task.task_type === 'SECTION' ? task.task_label : null) ||
+              (meta.action_code === 'PLOT_ADDED' ? 'PLOT_SCHEDULE' :
+               meta.action_code === 'COST_CALC_SUBMITTED' ? 'CALCULATION_SHEET' :
+               meta.action_code === 'ADJACENT_MINES_SELECTED' ? 'ADJACENT_MINES' : null)
+
+            if (sectionKey && entityData) {
+              const isComp = SectionRegistry.isComplete(entityData, sectionKey)
+              const summary = SectionRegistry.summary(entityData, sectionKey)
+              if (isComp) {
+                completedItems.push(`${sectionKey} ${summary}`)
+              } else {
+                genuineBlockingCount++
+                blockedItems.push(`${sectionKey} not submitted`)
+              }
+            } else {
+              genuineBlockingCount++
+              blockedItems.push(task.task_label || task.task_type)
+            }
+          }
+
+          if (genuineBlockingCount > 0) {
+            const blockedStr = blockedItems.length > 0 ? `Blocked: ${blockedItems.join('; ')}` : `${genuineBlockingCount} blocking task(s) are still PENDING`
+            const compStr = completedItems.length > 0 ? `; ${completedItems.join('; ')}` : ''
+            return Fail(
+              `Cannot advance to "${payload.targetPhase}": ${blockedStr}${compStr}.`
+            )
+          }
         }
       }
 
@@ -486,14 +645,74 @@ export class TaskWorkflowEngine {
 
       const fromPhase = instance.current_phase
 
-      // 3. Advance the phase
+      // ── Resolve Macro Status for Single-Writer Invariant ──
+      const isLandSchedule =
+        instance.entity_type === 'acq_land_schedule' ||
+        instance.entity_type === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+
+      let overallStatusUpdate: string | null = null
+      let isRunComplete = false
+
+      if (isLandSchedule && instance.entity_id) {
+        let machineCode = 'LAND_SCHEDULE_CBA'
+        try {
+          machineCode = await resolveWorkflowCodeForInstance(
+            instance.entity_type,
+            instance.entity_id,
+            instance.process_definition?.module_code ?? MODULE_CODES.LAND_SCHEDULE
+          )
+        } catch {}
+
+        let canonicalFsmState = await resolveTargetFsmState(machineCode, payload.targetPhase)
+        if (canonicalFsmState.startsWith('__unresolved__')) {
+          const direct = await db.workflow_states.findFirst({
+            where: { state_code: payload.targetPhase, is_active: true },
+            select: { state_code: true },
+          })
+          if (direct) {
+            canonicalFsmState = direct.state_code
+          }
+        }
+
+        if (!canonicalFsmState.startsWith('__unresolved__')) {
+          if (canonicalFsmState === 'Published') {
+            overallStatusUpdate = 'APPROVED'
+            isRunComplete = true
+          } else if (canonicalFsmState === 'Rejected') {
+            overallStatusUpdate = 'REJECTED'
+            isRunComplete = true
+          } else if (canonicalFsmState === 'Cancelled') {
+            overallStatusUpdate = 'CANCELLED'
+            isRunComplete = true
+          } else if (isDraftingState(canonicalFsmState)) {
+            overallStatusUpdate = 'Drafting'
+          } else {
+            overallStatusUpdate = canonicalFsmState
+          }
+        }
+      }
+
+      // 3. Single-Writer Execution: Advance micro hop (current_phase) and macro hop (overall_status)
       await db.process_instance.update({
         where: { id: payload.instanceId },
         data: {
           current_phase: payload.targetPhase,
+          ...(isRunComplete ? { status: 'COMPLETED', completed_at: new Date() } : {}),
           updt_ts: new Date(),
         },
       })
+
+      if (isLandSchedule && instance.entity_id && overallStatusUpdate) {
+        await db.acq_proposal.update({
+          where: { proposal_id: instance.entity_id },
+          data: {
+            overall_status: overallStatusUpdate,
+            updt_ts: nowEpoch(),
+          },
+        }).catch((err) => {
+          console.warn('[TaskWorkflowEngine] proposal overall_status sync warning:', err?.message)
+        })
+      }
 
       // 4. Record the phase-transition timeline event
       await timelineService.recordEvent({

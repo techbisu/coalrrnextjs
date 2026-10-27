@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { WorkflowRepairSchema } from '@/shared/schemas/step-tracking.schema';
 import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService';
+import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 
 /**
  * POST /api/workflow/repair — Explicit repair endpoint for workflow state healing.
@@ -27,8 +28,8 @@ export async function POST(req: NextRequest) {
     const userId = authUser.id && !isNaN(Number(authUser.id)) ? Number(authUser.id) : undefined;
 
     const result = await workflowRepairService.repairWorkflow({
-      moduleCode,
-      entityType,
+      moduleCode: normalizeModuleCode(moduleCode),
+      entityType: normalizeCheckableEntityType(entityType),
       entityId,
       userId,
       role: authUser.roles?.[0],

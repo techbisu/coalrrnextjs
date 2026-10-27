@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { workflowSnapshotQueryService } from '@/core/workflow/services/WorkflowSnapshotQueryService';
+import { normalizeModuleCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 
 export async function GET(
   req: NextRequest,
@@ -15,6 +16,9 @@ export async function GET(
         { status: 400 }
       );
     }
+
+    const canonicalModule = normalizeModuleCode(moduleCode);
+    const canonicalEntityType = normalizeCheckableEntityType(entityType);
 
     const authUser = await getCurrentUser();
 
@@ -52,8 +56,8 @@ export async function GET(
     const userCollieryName = authUser?.scope?.mine_name || authUser?.scope?.mine_cd || undefined;
 
     const snapshot = await workflowSnapshotQueryService.getSnapshot(
-      moduleCode,
-      entityType,
+      canonicalModule,
+      canonicalEntityType,
       entityId,
       {
         userId: numericUserId,
