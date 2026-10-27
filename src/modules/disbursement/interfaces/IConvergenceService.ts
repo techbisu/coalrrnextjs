@@ -11,6 +11,7 @@ export interface ConvergenceDetails {
   possession_taken: boolean
   census_locked: boolean
   is_direct_purchase_bypass: boolean
+  encroachment_free?: boolean
 }
 
 export interface ConvergenceDiagnosis {
@@ -25,6 +26,7 @@ export interface ConvergenceCandidateInput {
   payroll_id?: string | null
   proposal_id?: string | null
   paf_id?: string | null
+  plot_id?: string | null
   acq_mode_id?: number | bigint | null
   // Pre-resolved pillar states for testing or candidate evaluation
   award_state?: string | null
@@ -32,6 +34,10 @@ export interface ConvergenceCandidateInput {
   possession_status?: string | null
   census_state?: string | null
   is_direct_purchase?: boolean | null
+  has_active_encroachments?: boolean | null
+  encroachment_count?: number | null
+  active_encroachments?: string[] | null
+  encroachments?: Array<{ eviction_status: string; [key: string]: any }> | null
 }
 
 export interface ConvergenceBatchResult {

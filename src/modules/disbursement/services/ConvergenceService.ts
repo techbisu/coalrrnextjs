@@ -6,8 +6,10 @@
  *
  * - Pillar 1 (Award): payroll.compensation_payroll.state = 'AwardPublished' (or status = 'AWARD_GENERATED')
  * - Pillar 2 (Claim): claims.form_i_claim.claim_state = 'PaymentEligible'
- * - Pillar 3 (Possession):
- *     - For CBA Act (Mode 1) and RFCTLARR (Mode 2): poss_status = 'TAKEN'
+ * - Pillar 3 (Possession & Encroachment Clear):
+ *     - For CBA Act (Mode 1) and RFCTLARR (Mode 2): poss_status = 'TAKEN' AND no active encroachments on plot
+ *     - If active encroachments exist (DETECTED, PP_ACT_NOTICE_1_SERVED, EVICTION_ORDERED, POLICE_REQUISITIONED),
+ *       Pillar 3 fails closed with ENCROACHMENT_ACTIVE_BLOCKER
  *     - For Direct Purchase (Mode 6): Physical possession bypassed per BR-4 (private deed execution allows payout)
  * - Pillar 4 (PAF Census): paf.paf_family.census_state = 'LOCKED'
  */
@@ -19,12 +21,16 @@ import {
   IConvergenceService,
 } from '../interfaces/IConvergenceService'
 import { IConvergenceRepository } from '../interfaces/IConvergenceRepository'
+import { IEncroachmentRepository } from '@/modules/possession/interfaces/IEncroachmentRepository'
+import { isActiveEncroachmentStatus } from '@/shared/schemas/encroachment.schema'
 
 export const CONVERGENCE_PILLARS = {
   AWARD_NOT_PUBLISHED: 'AWARD_NOT_PUBLISHED',
   CLAIM_NOT_PAYMENT_ELIGIBLE: 'CLAIM_NOT_PAYMENT_ELIGIBLE',
   POSSESSION_NOT_TAKEN: 'POSSESSION_NOT_TAKEN',
   CENSUS_NOT_LOCKED: 'CENSUS_NOT_LOCKED',
+  ENCROACHMENT_ACTIVE_BLOCKER: 'ENCROACHMENT_ACTIVE_BLOCKER',
+  POSSESSION_COMPROMISED_BY_ENCROACHMENT: 'POSSESSION_COMPROMISED_BY_ENCROACHMENT',
 } as const
 
 const PUBLISHED_AWARD_STATES = new Set([
@@ -41,7 +47,10 @@ const PAYMENT_ELIGIBLE_CLAIM_STATES = new Set([
 ])
 
 export class ConvergenceService implements IConvergenceService {
-  constructor(private readonly repository?: IConvergenceRepository) {}
+  constructor(
+    private readonly repository?: IConvergenceRepository,
+    private readonly encroachmentRepo?: IEncroachmentRepository
+  ) {}
 
   /**
    * Pure deterministic evaluator for candidate data.
@@ -60,18 +69,47 @@ export class ConvergenceService implements IConvergenceService {
     const claimState = candidate.claim_state?.trim() || ''
     const paymentEligible = PAYMENT_ELIGIBLE_CLAIM_STATES.has(claimState)
 
-    // Pillar 3: Possession Taken (or Direct Purchase Bypass)
+    // Active Encroachment Resolution
+    let hasActiveEncroachments = false
+    if (candidate.has_active_encroachments !== undefined && candidate.has_active_encroachments !== null) {
+      hasActiveEncroachments = Boolean(candidate.has_active_encroachments)
+    } else if (candidate.encroachment_count !== undefined && candidate.encroachment_count !== null) {
+      hasActiveEncroachments = candidate.encroachment_count > 0
+    } else if (candidate.active_encroachments && candidate.active_encroachments.length > 0) {
+      hasActiveEncroachments = true
+    } else if (candidate.encroachments && candidate.encroachments.length > 0) {
+      hasActiveEncroachments = candidate.encroachments.some((e) =>
+        isActiveEncroachmentStatus(e.eviction_status)
+      )
+    }
+
+    // Pillar 3: Possession Taken & Free of Encroachment (or Direct Purchase Bypass)
     let possessionTaken = false
     let isDirectPurchaseBypass = false
+    let encroachmentFree = true
 
     if (isDirectPurchase) {
       // Statutory BR-4: Private sale deed execution allows payout prior to physical handover
+      // Direct Purchase Mode 6 bypasses physical possession and encroachment blockers per statutory direct sale rules
       isDirectPurchaseBypass = true
       possessionTaken = true
+      encroachmentFree = true
     } else {
       isDirectPurchaseBypass = false
       const possStatus = candidate.possession_status?.trim() || ''
-      possessionTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
+      const isStatusTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
+
+      if (isStatusTaken && hasActiveEncroachments) {
+        // Physical possession recorded but compromised by active encroachments -> Pillar 3 fails!
+        possessionTaken = false
+        encroachmentFree = false
+      } else if (isStatusTaken) {
+        possessionTaken = true
+        encroachmentFree = true
+      } else {
+        possessionTaken = false
+        encroachmentFree = !hasActiveEncroachments
+      }
     }
 
     // Pillar 4: PAF Census Locked
@@ -86,8 +124,15 @@ export class ConvergenceService implements IConvergenceService {
     if (!paymentEligible) {
       missingPillars.push(CONVERGENCE_PILLARS.CLAIM_NOT_PAYMENT_ELIGIBLE)
     }
-    if (!possessionTaken) {
-      missingPillars.push(CONVERGENCE_PILLARS.POSSESSION_NOT_TAKEN)
+    if (!isDirectPurchase) {
+      if (hasActiveEncroachments) {
+        missingPillars.push(CONVERGENCE_PILLARS.ENCROACHMENT_ACTIVE_BLOCKER)
+      }
+      const possStatus = candidate.possession_status?.trim() || ''
+      const isStatusTaken = possStatus === 'TAKEN' || possStatus === 'SIGNED_LOCKED'
+      if (!isStatusTaken) {
+        missingPillars.push(CONVERGENCE_PILLARS.POSSESSION_NOT_TAKEN)
+      }
     }
     if (!censusLocked) {
       missingPillars.push(CONVERGENCE_PILLARS.CENSUS_NOT_LOCKED)
@@ -105,8 +150,44 @@ export class ConvergenceService implements IConvergenceService {
         possession_taken: possessionTaken,
         census_locked: censusLocked,
         is_direct_purchase_bypass: isDirectPurchaseBypass,
+        encroachment_free: encroachmentFree,
       },
     }
+  }
+
+  private async enrichCandidateWithEncroachments(
+    candidate: ConvergenceCandidateInput
+  ): Promise<ConvergenceCandidateInput> {
+    if (!this.encroachmentRepo) {
+      return candidate
+    }
+
+    if (candidate.has_active_encroachments !== undefined && candidate.has_active_encroachments !== null) {
+      return candidate
+    }
+
+    if (candidate.plot_id) {
+      const active = await this.encroachmentRepo.findActiveByPlotIds([candidate.plot_id])
+      return {
+        ...candidate,
+        has_active_encroachments: active.length > 0,
+        encroachment_count: active.length,
+        active_encroachments: active.map((a) => a.encroachment_id),
+      }
+    }
+
+    if (candidate.proposal_id) {
+      const records = await this.encroachmentRepo.findByProposalId(candidate.proposal_id)
+      const active = records.filter((r) => isActiveEncroachmentStatus(r.eviction_status))
+      return {
+        ...candidate,
+        has_active_encroachments: active.length > 0,
+        encroachment_count: active.length,
+        active_encroachments: active.map((a) => a.encroachment_id),
+      }
+    }
+
+    return candidate
   }
 
   async checkClaim(claimId: string): Promise<ConvergenceDiagnosis> {
@@ -130,11 +211,13 @@ export class ConvergenceService implements IConvergenceService {
           possession_taken: false,
           census_locked: false,
           is_direct_purchase_bypass: false,
+          encroachment_free: true,
         },
       }
     }
 
-    return this.evaluateCandidate(candidate)
+    const enriched = await this.enrichCandidateWithEncroachments(candidate)
+    return this.evaluateCandidate(enriched)
   }
 
   async checkLine(payrollLineId: string): Promise<ConvergenceDiagnosis> {
@@ -158,11 +241,13 @@ export class ConvergenceService implements IConvergenceService {
           possession_taken: false,
           census_locked: false,
           is_direct_purchase_bypass: false,
+          encroachment_free: true,
         },
       }
     }
 
-    return this.evaluateCandidate(candidate)
+    const enriched = await this.enrichCandidateWithEncroachments(candidate)
+    return this.evaluateCandidate(enriched)
   }
 
   async validateBatch(input: {
@@ -176,9 +261,10 @@ export class ConvergenceService implements IConvergenceService {
 
     // 1. Process candidate lines provided directly in payload
     if (input.lines && input.lines.length > 0) {
-      for (const line of input.lines) {
+      for (const rawLine of input.lines) {
         totalLines++
-        const key = line.payroll_line_id || line.claim_id || `line_${totalLines}`
+        const key = rawLine.payroll_line_id || rawLine.claim_id || `line_${totalLines}`
+        const line = await this.enrichCandidateWithEncroachments(rawLine)
         const diagnosis = this.evaluateCandidate(line)
         results[key] = diagnosis
         if (diagnosis.is_converged) {
@@ -202,9 +288,10 @@ export class ConvergenceService implements IConvergenceService {
     // 3. Fallback: if proposal_id provided without specific lines or claims
     if (totalLines === 0 && input.proposal_id && this.repository) {
       const candidates = await this.repository.getProposalClaimsConvergenceData(input.proposal_id)
-      for (const candidate of candidates) {
+      for (const rawCandidate of candidates) {
         totalLines++
-        const key = candidate.claim_id || candidate.payroll_line_id || `proposal_item_${totalLines}`
+        const key = rawCandidate.claim_id || rawCandidate.payroll_line_id || `proposal_item_${totalLines}`
+        const candidate = await this.enrichCandidateWithEncroachments(rawCandidate)
         const diagnosis = this.evaluateCandidate(candidate)
         results[key] = diagnosis
         if (diagnosis.is_converged) {

@@ -1,4 +1,5 @@
 import { PrismaPossessionRepository } from '@/infrastructure/persistence/repositories/PrismaPossessionRepository';
+import { PrismaEncroachmentRepository } from '@/infrastructure/persistence/repositories/PrismaEncroachmentRepository';
 import { CheckUnlockGateUseCase } from '@/application/use-cases/possession/CheckUnlockGateUseCase';
 import { DispatchPossessionUseCase } from '@/application/use-cases/possession/DispatchPossessionUseCase';
 import { SyncPossessionOfflineCaptureUseCase } from '@/application/use-cases/possession/SyncPossessionOfflineCaptureUseCase';
@@ -8,9 +9,13 @@ import { RecordWebFieldInspectionUseCase } from '@/application/use-cases/possess
 import { RecordCollectorPaperSignUseCase } from '@/application/use-cases/possession/RecordCollectorPaperSignUseCase';
 import { VerifyGeotagUseCase } from '@/application/use-cases/possession/VerifyGeotagUseCase';
 import { SupersedePossessionRecordUseCase } from '@/application/use-cases/possession/SupersedePossessionRecordUseCase';
+import { RecordEncroachmentUseCase } from '@/application/use-cases/possession/RecordEncroachmentUseCase';
+import { IssueEvictionNoticeUseCase } from '@/application/use-cases/possession/IssueEvictionNoticeUseCase';
+import { ResolveEncroachmentUseCase } from '@/application/use-cases/possession/ResolveEncroachmentUseCase';
 import { transactionManager } from './transaction.di';
 
 const possessionRepository = new PrismaPossessionRepository();
+const encroachmentRepository = new PrismaEncroachmentRepository();
 
 export const checkUnlockGateUseCase = new CheckUnlockGateUseCase(possessionRepository);
 export const dispatchPossessionUseCase = new DispatchPossessionUseCase(possessionRepository);
@@ -22,4 +27,8 @@ export const recordCollectorPaperSignUseCase = new RecordCollectorPaperSignUseCa
 export const verifyGeotagUseCase = new VerifyGeotagUseCase(possessionRepository);
 export const supersedePossessionRecordUseCase = new SupersedePossessionRecordUseCase(possessionRepository, transactionManager);
 
-export { possessionRepository };
+export const recordEncroachmentUseCase = new RecordEncroachmentUseCase(encroachmentRepository, possessionRepository);
+export const issueEvictionNoticeUseCase = new IssueEvictionNoticeUseCase(encroachmentRepository);
+export const resolveEncroachmentUseCase = new ResolveEncroachmentUseCase(encroachmentRepository);
+
+export { possessionRepository, encroachmentRepository };

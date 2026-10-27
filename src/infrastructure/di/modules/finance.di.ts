@@ -1,6 +1,7 @@
 import { PrismaLedgerEntryRepository } from '@/infrastructure/persistence/repositories/PrismaLedgerEntryRepository'
 import { PrismaRnrPayrollRepository } from '@/infrastructure/persistence/repositories/PrismaRnrPayrollRepository'
 import { PrismaPayrollsRepository } from '@/infrastructure/persistence/repositories/PrismaPayrollsRepository'
+import { InMemoryColonyPlotRepository } from '@/infrastructure/persistence/repositories/InMemoryColonyPlotRepository'
 
 import { ListLedgerEntriesUseCase } from '@/application/use-cases/ledger/ListLedgerEntriesUseCase'
 import { AppendLedgerEntryUseCase } from '@/application/use-cases/ledger/AppendLedgerEntryUseCase'
@@ -13,6 +14,8 @@ import { UpdateRnrPayrollLineUseCase } from '@/application/use-cases/rnr-payroll
 import { DeleteRnrPayrollLineUseCase } from '@/application/use-cases/rnr-payrolls/DeleteRnrPayrollLineUseCase'
 import { GenerateVulnerabilityLinesUseCase } from '@/application/use-cases/rnr-payrolls/GenerateVulnerabilityLinesUseCase'
 import { PublishRnrAwardUseCase } from '@/application/use-cases/rnr-payrolls/PublishRnrAwardUseCase'
+import { AllotColonyPlotUseCase } from '@/application/use-cases/rnr-payrolls/AllotColonyPlotUseCase'
+import { PopulateRnrPayrollLinesUseCase } from '@/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase'
 
 import { CreatePayrollUseCase } from '@/application/use-cases/payrolls/CreatePayrollUseCase'
 import { UpdatePayrollFactorUseCase } from '@/application/use-cases/payrolls/UpdatePayrollFactorUseCase'
@@ -31,6 +34,7 @@ const globalForFinanceDI = globalThis as unknown as {
   ledgerEntryRepository: PrismaLedgerEntryRepository | undefined
   rnrPayrollRepository: PrismaRnrPayrollRepository | undefined
   payrollsRepository: PrismaPayrollsRepository | undefined
+  colonyPlotRepository: InMemoryColonyPlotRepository | undefined
   listLedgerEntriesUseCase: ListLedgerEntriesUseCase | undefined
   appendLedgerEntryUseCase: AppendLedgerEntryUseCase | undefined
   rnrPayrollQueryService: RnrPayrollQueryService | undefined
@@ -43,6 +47,8 @@ const globalForFinanceDI = globalThis as unknown as {
   deleteRnrPayrollLineUseCase: DeleteRnrPayrollLineUseCase | undefined
   generateVulnerabilityLinesUseCase: GenerateVulnerabilityLinesUseCase | undefined
   publishRnrAwardUseCase: PublishRnrAwardUseCase | undefined
+  allotColonyPlotUseCase: AllotColonyPlotUseCase | undefined
+  populateRnrPayrollLinesUseCase: PopulateRnrPayrollLinesUseCase | undefined
   createPayrollUseCase: CreatePayrollUseCase | undefined
   updatePayrollFactorUseCase: UpdatePayrollFactorUseCase | undefined
   addPayrollLineUseCase: AddPayrollLineUseCase | undefined
@@ -56,6 +62,7 @@ const globalForFinanceDI = globalThis as unknown as {
 export const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
 export const rnrPayrollRepository = globalForFinanceDI.rnrPayrollRepository ?? new PrismaRnrPayrollRepository()
 export const payrollsRepository = globalForFinanceDI.payrollsRepository ?? new PrismaPayrollsRepository()
+export const colonyPlotRepository = globalForFinanceDI.colonyPlotRepository ?? new InMemoryColonyPlotRepository()
 
 export const listLedgerEntriesUseCase = globalForFinanceDI.listLedgerEntriesUseCase ?? new ListLedgerEntriesUseCase(ledgerEntryRepository)
 export const appendLedgerEntryUseCase = globalForFinanceDI.appendLedgerEntryUseCase ?? new AppendLedgerEntryUseCase(ledgerEntryRepository)
@@ -71,6 +78,8 @@ export const updateRnrPayrollLineUseCase = globalForFinanceDI.updateRnrPayrollLi
 export const deleteRnrPayrollLineUseCase = globalForFinanceDI.deleteRnrPayrollLineUseCase ?? new DeleteRnrPayrollLineUseCase(rnrPayrollRepository)
 export const generateVulnerabilityLinesUseCase = globalForFinanceDI.generateVulnerabilityLinesUseCase ?? new GenerateVulnerabilityLinesUseCase(rnrPayrollRepository)
 export const publishRnrAwardUseCase = globalForFinanceDI.publishRnrAwardUseCase ?? new PublishRnrAwardUseCase(rnrPayrollRepository)
+export const allotColonyPlotUseCase = globalForFinanceDI.allotColonyPlotUseCase ?? new AllotColonyPlotUseCase(colonyPlotRepository)
+export const populateRnrPayrollLinesUseCase = globalForFinanceDI.populateRnrPayrollLinesUseCase ?? new PopulateRnrPayrollLinesUseCase(rnrPayrollRepository)
 
 export const createPayrollUseCase = globalForFinanceDI.createPayrollUseCase ?? new CreatePayrollUseCase(payrollsRepository)
 export const updatePayrollFactorUseCase = globalForFinanceDI.updatePayrollFactorUseCase ?? new UpdatePayrollFactorUseCase(payrollsRepository)
@@ -85,6 +94,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForFinanceDI.ledgerEntryRepository = ledgerEntryRepository
   globalForFinanceDI.rnrPayrollRepository = rnrPayrollRepository
   globalForFinanceDI.payrollsRepository = payrollsRepository
+  globalForFinanceDI.colonyPlotRepository = colonyPlotRepository
   globalForFinanceDI.listLedgerEntriesUseCase = listLedgerEntriesUseCase
   globalForFinanceDI.appendLedgerEntryUseCase = appendLedgerEntryUseCase
   globalForFinanceDI.rnrPayrollQueryService = rnrPayrollQueryService
@@ -97,6 +107,8 @@ if (process.env.NODE_ENV !== 'production') {
   globalForFinanceDI.deleteRnrPayrollLineUseCase = deleteRnrPayrollLineUseCase
   globalForFinanceDI.generateVulnerabilityLinesUseCase = generateVulnerabilityLinesUseCase
   globalForFinanceDI.publishRnrAwardUseCase = publishRnrAwardUseCase
+  globalForFinanceDI.allotColonyPlotUseCase = allotColonyPlotUseCase
+  globalForFinanceDI.populateRnrPayrollLinesUseCase = populateRnrPayrollLinesUseCase
   globalForFinanceDI.createPayrollUseCase = createPayrollUseCase
   globalForFinanceDI.updatePayrollFactorUseCase = updatePayrollFactorUseCase
   globalForFinanceDI.addPayrollLineUseCase = addPayrollLineUseCase

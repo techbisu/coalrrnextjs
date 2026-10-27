@@ -8,10 +8,25 @@ The Physical Possession Module (Module 5) manages the statutory transition from 
 ## 2. Statutory Scope & Mandate
 Physical possession is governed by the statutory framework of:
 - **Coal Bearing Areas (Acquisition and Development) Act 1957** (Mode 1 — CBA): Section 10/11 vesting and statutory handover to the central government/colliery management.
-- **Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act 2013 (RFCTLARR)** (Mode 2 — RFCTLARR): Section 38 statutory possession sequence post-award settlement.
+- **Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act 2013 (RFCTLARR)** (Mode 2 — RFCTLARR): Section 16 & Section 38 statutory possession sequence post-award settlement.
 - **ECL Direct Purchase Guidelines** (Mode 6 — DP): Handover following registered sale deed execution, M8 disbursement order paid/reconciled, and seller handover acknowledgment.
 - **Government/Revenue Transfer** (Modes 3 & 4 — Govt Transfer / Lease): Conveyance/lease deed executed; Form-II verified if proposal contains patta-holder claims.
 - **Forest Diversion** (Mode 5 — Forest): MoEFCC Stage-II Forest Clearance (`FCA_STAGE_II`) approval recorded in `edx.exchange` with `outcome_code = 'APPROVED'` as per the Forest (Conservation) Act 1980.
+
+---
+
+### 2.1 Physical vs. Symbolic Possession Handover
+
+The possession module distinguishes between two distinct legal modalities of land handover:
+
+1. **Physical Possession Handover (Statutory Vesting under CBA Sec 10 & RFCTLARR Sec 16)**:
+   - **Legal Mandate**: Under Section 10 of the CBA Act 1957 and Section 16 of the RFCTLARR Act 2013, physical possession requires actual, on-ground taking over of the land free from all encumbrances and structures.
+   - **Prerequisites**: Full boundary pillar chaining, WGS84 GPS coordinate capture, verification that all PAF dwelling structures have been demolished or vacated (`STANDING = 0`), and zero active encroachments on the parcel.
+   - **Execution**: Formally certified via on-ground joint inspection culminating in the execution of the statutory **Form-IV** certificate signed by the colliery Mine Manager and District Collector/Revenue Authority.
+
+2. **Symbolic Possession Handover (Mode 6 — Direct Purchase)**:
+   - **Legal Mandate**: Under private bilateral negotiation (Direct Purchase / Mode 6), statutory transfer of title is legally consummated upon execution and registration of the private sale deed in the sub-registrar office (`deed_reg_no IS NOT NULL`).
+   - **Sequence Inversion**: While CBA and RFCTLARR mandate physical possession prior to or at payment convergence, Direct Purchase permits consideration payout upon deed execution. Subsequent physical handover is acknowledged by the seller or executed on-ground without imposing statutory vesting preconditions or requiring revenue magistrate physical eviction proceedings.
 
 ---
 
@@ -24,6 +39,38 @@ In compliance with statutory process boundaries, form responsibilities are clean
 | **FORM-II** (13-Point Land Use Certificate) | **M3 — Citizen Claims** | `TitleCleared` (post lawyer scrutiny) | **Verify only**: M5 ensures a certified, signed Form-II document instance exists in M3 before allowing surveyor dispatch. M5 **never** generates Form-II. |
 | **FORM-III** (Possession Public Notice) | **M3 — Citizen Claims** | `Published` (post AGM approval) | **Verify only**: M5 verifies that the mandatory 21-day public notice window has expired and 0 active grievances/disputes remain. M5 **never** generates Form-III. |
 | **FORM-IV** (Handing cum Taking Possession Certificate) | **M5 — Physical Possession** | `SIGNED_LOCKED` (field verification complete) | **Generate & Dual-Sign**: M5's **sole** generated statutory deliverable. Generated on ₹10 stamp paper, digitally signed by the Mine Manager, and physically executed by the District Collector/Revenue Authority with scanned paper return. |
+
+---
+
+### 3.1 Form-IV Joint Inspection Certificate Generation Engine
+
+Statutory Form-IV certificate generation is powered by the document engine integration via `DocxGeneratorEngine` and `FormIVPossessionResolver` (`src/modules/document-engine/application/resolvers/FormIVPossessionResolver.ts`):
+1. **Statutory Stamp Paper Standard**: Form-IV certificates are formatted for printing and legal attestation on ₹10 non-judicial stamp paper.
+2. **Dual Signatory Authority**: Embeds dual formal signature blocks:
+   - **Mine Manager / Project Officer** (CIL/ECL Colliery Authority).
+   - **Competent Authority & District Collector / Sub-Divisional Magistrate** (Revenue Authority).
+3. **Automated Data Resolution**:
+   - Proposal metadata: Gazette notification citations, village/mouza, police station, mine project and area.
+   - Plot Schedule Table (`PLOT_SCHEDULE_TABLE`): RoR area, possessed area, classification (Rayati/Govt/Forest).
+   - Demarcation Pillars Table (`DEMARCATION_PILLARS_TABLE`): Pillar IDs, sequence, WGS84 latitude/longitude, inter-pillar geodesic distance in meters, and integrity status.
+   - Geodesic Verification Summary: Total perimeter traverse distance and perimeter closure error ($le 0.50\text{ m}$).
+4. **Use Case Integration**: Orchestrated via `GenerateFormIvCertificateUseCase` (`src/application/use-cases/possession/GenerateFormIvCertificateUseCase.ts`), which validates that boundary coordinates and plot schedules exist before compiling the tamper-evident certificate.
+
+---
+
+### 3.1 Form-IV Joint Inspection Certificate Generation Engine
+
+Statutory Form-IV certificate generation is powered by the document engine integration via `DocxGeneratorEngine` and `FormIVPossessionResolver` (`src/modules/document-engine/application/resolvers/FormIVPossessionResolver.ts`):
+1. **Statutory Stamp Paper Standard**: Form-IV certificates are formatted for printing and legal attestation on ₹10 non-judicial stamp paper.
+2. **Dual Signatory Authority**: Embeds dual formal signature blocks:
+   - **Mine Manager / Project Officer** (CIL/ECL Colliery Authority).
+   - **Competent Authority & District Collector / Sub-Divisional Magistrate** (Revenue Authority).
+3. **Automated Data Resolution**:
+   - Proposal metadata: Gazette notification citations, village/mouza, police station, mine project and area.
+   - Plot Schedule Table (`PLOT_SCHEDULE_TABLE`): RoR area, possessed area, classification (Rayati/Govt/Forest).
+   - Demarcation Pillars Table (`DEMARCATION_PILLARS_TABLE`): Pillar IDs, sequence, WGS84 latitude/longitude, inter-pillar geodesic distance in meters, and integrity status.
+   - Geodesic Verification Summary: Total perimeter traverse distance and perimeter closure error ($le 0.50\text{ m}$).
+4. **Use Case Integration**: Orchestrated via `GenerateFormIvCertificateUseCase` (`src/application/use-cases/possession/GenerateFormIvCertificateUseCase.ts`), which validates that boundary coordinates and plot schedules exist before compiling the tamper-evident certificate.
 
 ---
 
@@ -153,6 +200,10 @@ Each acquisition mode has a distinct set of statutory prerequisites before field
 | **Direct Purchase (6)** | Sale deed registered (`deed_reg_no IS NOT NULL`) | `DEED_NOT_EXECUTED` |
 | | Disbursement recorded in `disbursement.order` (`status IN ('PAID','EXECUTED','RECONCILED')`) | `DISBURSEMENT_NOT_RECORDED` |
 
+> [!NOTE]
+> **Schema Qualification Fix (M78) & Repository Fallback**:
+> Stored procedure `possession.check_unlock_gate` was updated in migration `M78_fix_possession_unlock_gate_schema_refs.sql` to explicitly reference `payroll.compensation_payroll`, `claims.form_i_claim`, `claims.grievance`, and `disbursement.order` (resolving legacy `public.*` schema references). Additionally, `PrismaPossessionRepository.checkUnlockGate()` implements `evaluateUnlockGateFallback(proposalId)` to query Prisma models directly if the stored procedure encounters SQLSTATE `42P01` or database routine drift.
+
 ---
 
 ### 5.4 GPS Geofence Validation (`possession.validate_geofence`)
@@ -222,7 +273,24 @@ The Module 5 overhaul introduces a **Web-First Field Inspection Architecture** w
 
 ---
 
-### 5.8 Domain Use Cases Architecture (8 Core Use Cases)
+### 5.8 Boundary Demarcation Pillar Chaining & WGS84 Geodesic Verification Engine (`BoundaryDemarcationService`)
+
+Boundary demarcations are validated using high-precision geodesy implemented in `BoundaryDemarcationService` (`src/domain/services/possession/BoundaryDemarcationService.ts`):
+1. **WGS84 Spherical Geodesic Standard**: Uses Earth mean radius $R = 6,371,000\text{ m}$ for great-circle Haversine calculations:
+   $a = \sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1) \cos(\phi_2) \sin^2\left(\frac{\Delta \lambda}{2}\right)$
+   $d = 2 R \cdot \text{atan2}(\sqrt{a}, \sqrt{1 - a})$
+2. **Positional Accuracy Threshold**: Every demarcation GPS coordinate must satisfy an accuracy threshold of $\le 3.0\text{ m}$ (`MAX_ACCURACY_THRESHOLD_METERS = 3.0`). Points exceeding $3.0\text{ m}$ positional uncertainty fail verification.
+3. **Traverse Sequence & Perimeter Closure Tolerance**:
+   - Boundary demarcations require a minimum of 3 non-collinear pillars ($P_1, P_2, \dots, P_n$) enclosing a 2D boundary polygon.
+   - Pillar traverse sequence: $P_1 \to P_2 \to \dots \to P_n \to P_1$.
+   - **Perimeter Closure Error**: The great-circle distance between the final traverse pillar $P_n$ and the initial origin pillar $P_1$ must satisfy:
+     $\Delta_{\text{closure}} = d(P_n, P_1) \le 0.50\text{ m} \quad (\text{`MAX_CLOSURE_ERROR_METERS = 0.5`})$
+   - Demarcations with $\Delta_{\text{closure}} > 0.50\text{ m}$ are rejected fail-closed with `CLOSURE_ERROR_EXCEEDS_TOLERANCE`.
+4. **Pillar Structural Integrity**: Each pillar records physical integrity status (`INSTALLED_INTACT`, `DAMAGED`, `DISPLACED`, `MISSING`). Any compromised pillar halts certification.
+
+---
+
+### 5.9 Domain Use Cases Architecture
 
 Module 5 business logic is encapsulated in Clean Architecture Use Cases residing in `src/application/use-cases/possession/`:
 
@@ -487,3 +555,35 @@ d:\coalrrnextjs\
 - **Type Safety**: `npx tsc --noEmit` exits with **0 errors**.
 - **Migration Execution**: Run `db/migrations/M43_possession_workflow_transitions.sql` then `db/migrations/M45_possession_immutability_and_gate_remediation.sql` against PostgreSQL, then sync with `npx prisma db pull && npx prisma generate`.
 
+
+---
+
+## 12. Wave 3: Encroachment Management & Convergence Hardening
+
+### 12.1 Statutory Encroachment Lifecycle under Public Premises Act 1971 / CBA Sec 10
+Encroachments detected on acquired colliery plots undergo formal administrative and legal proceedings governed under the Public Premises (Eviction of Unauthorised Occupants) Act 1971 and CBA Act Section 10:
+$\text{DETECTED} \longrightarrow \text{PP_ACT_NOTICE_1_SERVED} \longrightarrow \text{EVICTION_ORDERED} \longrightarrow \text{POLICE_REQUISITIONED} \longrightarrow \text{DEMOLISHED_VACATED} \longrightarrow \text{CLOSED}$
+
+1. **`DETECTED`**: Surveyor or field inspection identifies unauthorized occupant. Records occupant name, encroached acreage (4-decimal precision), structure type (`COMMERCIAL`, `RESIDENTIAL`, `AGRICULTURAL`, `INDUSTRIAL`, `OTHER`), GPS coordinates, and photographic evidence.
+2. **`PP_ACT_NOTICE_1_SERVED`**: Estate Officer serves statutory show-cause notice under Section 4(1) of the Public Premises Act 1971 with formal notice reference number, hearing date, and served timestamp.
+3. **`EVICTION_ORDERED`**: Following quasi-judicial hearing, Estate Officer issues formal eviction order under Section 5(1) specifying compliance deadline.
+4. **`POLICE_REQUISITIONED`**: Requisition sent to District Superintendent of Police / local police station for law-enforcement assistance and security cover during eviction.
+5. **`DEMOLISHED_VACATED`**: Demolition squad executes clearance, unauthorized structures demolished or premises voluntarily vacated. Real site photographs recorded.
+6. **`CLOSED`**: Competent authority signs off on full plot restoration to unencumbered colliery possession.
+
+- **Active vs Resolved Classifications**:
+  - **Active Statuses** (Blockers): `DETECTED`, `PP_ACT_NOTICE_1_SERVED`, `EVICTION_ORDERED`, `POLICE_REQUISITIONED`.
+  - **Resolved Statuses**: `DEMOLISHED_VACATED`, `CLOSED`.
+
+### 12.2 Pillar 3 Convergence Gate Hardening
+The statutory 4-Way Convergence Gate (`ConvergenceGate` / `ConvergenceService`) checks whether candidate plots have active encroachments (`DETECTED`, `PP_ACT_NOTICE_1_SERVED`, `EVICTION_ORDERED`, `POLICE_REQUISITIONED`).
+- If physical possession is recorded (`TAKEN` or `SIGNED_LOCKED`) but active encroachments exist on the plot:
+  - **Pillar 3 fails closed**.
+  - `missing_pillars` includes `ENCROACHMENT_ACTIVE_BLOCKER`.
+  - Payout / batch release is strictly blocked.
+- Direct Purchase (Mode 6) bypasses physical possession and encroachment blockers per statutory private sale deed rules.
+
+### 12.3 Unit Testing & Verification
+- [`tests/unit/possession/encroachment-management.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/encroachment-management.test.ts) — 7 tests (100% pass)
+- [`tests/unit/possession/convergence-encroachment-gate.test.ts`](file:///d:/coalrrnextjs/tests/unit/possession/convergence-encroachment-gate.test.ts) — 5 tests (100% pass)
+- Raw SQL migration script: [`scripts/migrations/create_possession_encroachment.sql`](file:///d:/coalrrnextjs/scripts/migrations/create_possession_encroachment.sql)

@@ -6,6 +6,7 @@ import { FormAResolver } from './resolvers/FormAResolver'
 import { FormXXIIResolver } from './resolvers/FormXXIIResolver'
 import { FormVIIResolver } from './resolvers/FormVIIResolver'
 import { FormXVIResolver } from './resolvers/FormXVIResolver'
+import { FormIVPossessionResolver } from './resolvers/FormIVPossessionResolver'
 import { IDocumentQueryService } from './queries/IDocumentQueryService'
 
 export class ResolverRegistry {
@@ -28,6 +29,9 @@ export class ResolverRegistry {
       this.resolvers.set('FORM_VII', new FormVIIResolver())
       this.resolvers.set('FORM_XVI', new FormXVIResolver())
     }
+    const formIvResolver = new FormIVPossessionResolver()
+    this.resolvers.set('FORM_IV', formIvResolver)
+    this.resolvers.set('FORM_IV_POSSESSION', formIvResolver)
     // Add other resolvers here
   }
 

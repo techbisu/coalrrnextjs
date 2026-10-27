@@ -42,18 +42,31 @@ sequenceDiagram
 
 ## 🔍 Detailed Component & Layer Mapping
 
-### 1. 🖥️ Frontend (UI Layer)
-- **Page Component**: [`src/app/(dashboard)/claims/page.tsx`](file:///d:/COALRR/coalrrnextjs/src/app/(dashboard)/claims/page.tsx)
-  - Next.js App Router dashboard route.
-  - Fetches existing claims (`GET /api/claims`) and available plot schedules (`GET /api/plots`).
-  - Renders [`FormIWizardView`](file:///d:/COALRR/coalrrnextjs/src/shared/components/coalrr/views/FormIWizardView.tsx).
+### 1. 🖥️ Frontend (UI Layer & Portal Boundary)
 
-- **Wizard Component**: [`FormIWizardView.tsx`](file:///d:/COALRR/coalrrnextjs/src/shared/components/coalrr/views/FormIWizardView.tsx)
-  - Wraps [`WizardShell`](file:///d:/COALRR/coalrrnextjs/src/shared/components/coalrr/WizardShell.tsx) with a 5-step user journey:
+The Form-I lifecycle enforces a strict architectural boundary between citizen applicants and internal ECL officers:
+
+- **Citizen Public Portal** ([`src/app/citizen/CitizenDashboard.tsx`](file:///d:/coalrrnextjs/src/app/citizen/CitizenDashboard.tsx)):
+  - Dedicated portal for authenticated land losers and citizens (`isCitizen = true`).
+  - Provides the exclusive intake surface for **filing new Form-I claims** (`canApply = true`).
+  - Launches the 5-step [`FormIWizardView`](file:///d:/coalrrnextjs/src/shared/components/coalrr/views/FormIWizardView.tsx) in `mode="wizard"`.
+
+- **Internal ECL Administration Panel** ([`src/app/(dashboard)/claims/page.tsx`](file:///d:/coalrrnextjs/src/app/(dashboard)/claims/page.tsx) + [`ClaimsPageClient.tsx`](file:///d:/coalrrnextjs/src/app/(dashboard)/claims/ClaimsPageClient.tsx)):
+  - Dedicated management workspace for ECL officers with `claim.view` permission.
+  - Enforces `allowApply={false}` and `canApply = false`: the **"New Form-I Claim"** apply button and wizard intake form are **strictly hidden and inaccessible** in the internal dashboard.
+  - Serves as the administrative **Claims Registry**:
+    - **Tab 1: Form-1 Claims Registry**: Search, filter by status/project, scrutiny, view/review details, and batch statutory PDF/ZIP export.
+    - **Tab 2: Form 2 Inquiry Registry**: Batch inquiry generation for approved Form-1 claims.
+    - **Tab 3: Form 3 Allotment Registry**: R&R allotment records.
+    - **Header Bridge**: Direct link to the Proposal Share Register (`/claims/share-register`).
+
+- **Wizard Component**: [`FormIWizardView.tsx`](file:///d:/coalrrnextjs/src/shared/components/coalrr/views/FormIWizardView.tsx)
+  - Accepts `allowApply?: boolean` (defaults to `isCitizen`).
+  - Wraps [`WizardShell`](file:///d:/coalrrnextjs/src/shared/components/coalrr/WizardShell.tsx) with a 5-step user journey:
     1. **Identity Step**: Aadhaar 12-digit input ➔ Mobile OTP verification simulation.
     2. **Plot Selection Step**: Selects plot schedule loaded from `acquisition.plot_schedule`.
     3. **Share & Bank Step**: Input land share in acres (`own_share_acres`), opt monetary compensation switch (`opted_monetary_in_lieu_of_employment`), and RTGS Bank details.
-    4. **Documents Step**: Uploads First-Class Magistrate Affidavit, Parcha/Title deeds, and Bank passbook via [`DocumentUploader`](file:///d:/COALRR/coalrrnextjs/src/shared/components/coalrr/DocumentUploader.tsx).
+    4. **Documents Step**: Uploads First-Class Magistrate Affidavit, Parcha/Title deeds, and Bank passbook via [`DocumentUploader`](file:///d:/coalrrnextjs/src/shared/components/coalrr/DocumentUploader.tsx).
     5. **Review & Submit Step**: Summary review ➔ Triggers `POST /api/claims`.
 
 ---

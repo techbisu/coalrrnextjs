@@ -70,4 +70,18 @@ export const rnrConfig = {
 
   /** Stage immediately preceding statutory publication (M7-5 gate). */
   publishPreconditionState: payrollStates.CMD_SANCTION,
+
+  /**
+   * Statutory Entitlements (CIL R&R Policy 2012 & RFCTLARR Act 2013 Schedule II).
+   */
+  entitlements: {
+    HOUSE_CASH_IN_LIEU_RURAL: 300000,
+    HOUSE_CASH_IN_LIEU_URBAN: 500000,
+    HOUSE_PLOT_AREA_RURAL_SQM: 100,
+    HOUSE_PLOT_AREA_URBAN_SQM: 50,
+    SHIFTING_ALLOWANCE: 50000,
+    SUBSISTENCE_ALLOWANCE: 36000, // ₹3,000/mo x 12 months
+    CATTLE_SHED_ARTISAN_GRANT: 25000,
+    VULNERABILITY_GRANT: 50000,
+  },
 } as const

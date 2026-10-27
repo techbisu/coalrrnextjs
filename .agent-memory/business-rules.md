@@ -696,3 +696,77 @@
   - Database Table: `disbursement.form_d_ledger` (`form_d_ledger_idempotency_key_key`)
 - **Enforcement Layer**: PostgreSQL Schema Unique Constraints + Cryptographic SHA-256 Hasher + SettleDisbursementBatchUseCase Atomic Transaction
 - **Last Verified**: 2026-10-27
+
+---
+
+### BR-45: Boundary Demarcation Perimeter Closure Tolerance (≤ 0.50 m) & GPS Positional Accuracy (≤ 3.0 m)
+- **Category**: Physical Possession / Geodetic Boundary Invariant
+- **Rule Statement**:
+  1. **Traverse Sequence & Minimum Pillars**:
+     Boundary demarcation requires a closed traverse of at least 3 non-collinear pillars ($P_1, P_2, \dots, P_n$) enclosing the acquired land parcel.
+  2. **GPS Positional Accuracy**:
+     Every boundary demarcation GPS coordinate must satisfy an accuracy threshold of $\le 3.0\text{ m}$ (`MAX_ACCURACY_THRESHOLD_METERS = 3.0`). Any pillar exceeding $3.0\text{ m}$ positional uncertainty halts certification.
+  3. **Strict Perimeter Closure Error**:
+     Calculated using the great-circle Haversine formula on the WGS84 ellipsoid ($R = 6,371,000\text{ m}$). The perimeter closure error (geodesic distance between the final pillar $P_n$ and the origin pillar $P_1$) must satisfy:
+     $$\Delta_{\text{closure}} = d(P_n, P_1) \le 0.50\text{ m} \quad (\text{`MAX_CLOSURE_ERROR_METERS = 0.5`})$$
+     Demarcations with closure error $> 0.50\text{ m}$ are rejected fail-closed with `CLOSURE_ERROR_EXCEEDS_TOLERANCE`.
+  4. **Pillar Structural Integrity**:
+     All demarcation pillars must be in `INSTALLED_INTACT` condition. Pillars marked `DAMAGED`, `DISPLACED`, or `MISSING` immediately halt statutory Form-IV generation.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/possession/boundary-demarcation.test.ts` & `tests/unit/possession/generate-form-iv.test.ts`)
+- **Code & Catalog Evidence**:
+  - Domain Service: `src/domain/services/possession/BoundaryDemarcationService.ts`
+  - Resolver: `src/modules/document-engine/application/resolvers/FormIVPossessionResolver.ts`
+  - Use Case: `src/application/use-cases/possession/GenerateFormIvCertificateUseCase.ts`
+  - Database Table: `possession.record` (`pillars`, `gps_trace`, `geofence_valid`)
+- **Enforcement Layer**: Pure Domain Service (`BoundaryDemarcationService`) + Form-IV Resolver + Use Case Boundary Gate
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-46: Displaced Family Homestead Loss Invariant & 1-Plot-per-Displaced-PAF Resettlement Colony Allotment Invariant
+- **Category**: Statutory R&R / Entitlement Invariant
+- **Rule Statement**:
+  1. **Displaced Family Classification**:
+     A Project Affected Family (PAF) is classified as **Displaced** strictly upon the loss of their residential dwelling / homestead structure. Families losing only agricultural or tenancy land are classified as **Affected** and are statutorily barred from housing packages and shifting allowances.
+  2. **Statutory Housing Entitlement Scale**:
+     Displaced families receive:
+     - Developed Resettlement Colony House Plot: $100\text{ m}^2$ in rural areas, $50\text{ m}^2$ in urban areas, OR
+     - Cash-in-Lieu of House: ₹3,00,000 in rural areas, ₹5,00,000 in urban areas.
+  3. **Statutory Allowances**:
+     - Transportation / Shifting Allowance: Flat ₹50,000 per displaced family.
+     - Subsistence Allowance: Flat ₹36,000 (₹3,000/month for 12 months) per displaced family.
+     - Cattle Shed / Artisan Grant: ₹25,000 for families owning livestock, dairy, cattle shed, or artisan equipment.
+     - Additional Vulnerability Grant: ₹50,000 for SC, ST, BPL, female-headed, or disabled families.
+  4. **Strict 1-Plot-per-Displaced-PAF Colony Allotment Invariant**:
+     Exactly one developed resettlement colony plot (`rnr.colony_plot`) may be allotted per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `FAMILY_ALREADY_ALLOTTED`.
+  5. **Banker's Rounding (`HALF_EVEN`)**:
+     All cash entitlements materialize into `rnr.payroll_line` computed via arbitrary-precision `decimal.js` with Banker's Rounding (`ROUND_HALF_EVEN`) to exactly 2 decimal places.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/rnr-payrolls/rnr-entitlement-calculation.test.ts`, `colony-plot-allotment.test.ts`, `populate-rnr-payroll-lines.test.ts`)
+- **Code & Catalog Evidence**:
+  - Domain Service: `src/domain/services/rnr/RnrEntitlementCalculationService.ts`
+  - Use Cases: `src/application/use-cases/rnr-payrolls/AllotColonyPlotUseCase.ts`, `PopulateRnrPayrollLinesUseCase.ts`
+  - Database Table: `rnr.colony_plot` (`uq_colony_plot_allotment`), `rnr.payroll_line`
+- **Enforcement Layer**: Domain Entitlement Engine + Use Case Verification Gate + Database Unique Constraints
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-47: Encroachment Zero-Tolerance Blocker on Pillar 3 Physical Possession in 4-Way Convergence Join
+- **Category**: Statutory Disbursement / Convergence Gate Invariant
+- **Rule Statement**:
+  1. **Zero-Tolerance Active Encroachment Invariant**:
+     Any candidate plot carrying an active encroachment under the Public Premises (Eviction of Unauthorised Occupants) Act 1971 / CBA Act Section 10 immediately fails Pillar 3 (Physical Possession) in the statutory 4-Way Convergence Gate Join with error code `ENCROACHMENT_ACTIVE_BLOCKER`:
+     $$\text{Active Encroachment} \implies \text{Pillar 3 FAILS} \implies \text{Convergence BLOCKED}$$
+  2. **Active vs Resolved Encroachment Statuses**:
+     - **Active Statuses** (Statutory Blockers): `DETECTED`, `PP_ACT_NOTICE_1_SERVED`, `EVICTION_ORDERED`, `POLICE_REQUISITIONED`.
+     - **Resolved Statuses** (Clear Possession): `DEMOLISHED_VACATED`, `CLOSED`.
+  3. **Direct Purchase (Mode 6) Bypass**:
+     In accordance with statutory private land conveyance, Direct Purchase bypasses physical possession and encroachment blockers upon verified registered sale deed execution (`deed_reg_no IS NOT NULL`).
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/possession/convergence-encroachment-gate.test.ts` & `tests/unit/possession/encroachment-management.test.ts`)
+- **Code & Catalog Evidence**:
+  - Gate: `src/modules/disbursement/services/ConvergenceGate.ts`
+  - Join Engine: `src/modules/disbursement/services/ConvergenceService.ts`
+  - Repository: `src/infrastructure/persistence/repositories/PrismaEncroachmentRepository.ts`
+  - Use Cases: `RecordEncroachmentUseCase.ts`, `IssueEvictionNoticeUseCase.ts`, `ResolveEncroachmentUseCase.ts`
+- **Enforcement Layer**: ConvergenceGate Boundary Join + Encroachment Repository + Public Premises Eviction State Machine
+- **Last Verified**: 2026-10-27

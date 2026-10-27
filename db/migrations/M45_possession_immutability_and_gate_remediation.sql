@@ -246,12 +246,28 @@ BEGIN
   FROM acquisition.acq_proposal ap
   WHERE ap.proposal_id = p_proposal_id;
 
-  -- 2. Check if M4 award is published (works for both public.compensation_payroll and payroll.compensation view):
-  SELECT EXISTS (
-    SELECT 1 FROM public.compensation_payroll pc
-    WHERE pc.proposal_id = p_proposal_id
-      AND pc.state = 'AwardPublished'
-  ) INTO v_award;
+  -- 2. Check if M4 award is published (works for both payroll.compensation_payroll and payroll.compensation view):
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'payroll' AND table_name = 'compensation_payroll') THEN
+    SELECT EXISTS (
+      SELECT 1 FROM payroll.compensation_payroll pc
+      WHERE pc.proposal_id = p_proposal_id
+        AND pc.state = 'AwardPublished'
+    ) INTO v_award;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'payroll' AND table_name = 'compensation') THEN
+    SELECT EXISTS (
+      SELECT 1 FROM payroll.compensation pc
+      WHERE pc.proposal_id = p_proposal_id
+        AND pc.state = 'AwardPublished'
+    ) INTO v_award;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'compensation_payroll') THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.compensation_payroll pc
+      WHERE pc.proposal_id = p_proposal_id
+        AND pc.state = 'AwardPublished'
+    ) INTO v_award;
+  ELSE
+    v_award := FALSE;
+  END IF;
 
   -- 3. Check 21-day public notice window:
   IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'claims' AND table_name = 'notification_publication') THEN
@@ -261,6 +277,13 @@ BEGIN
         AND np.is_window_clear = FALSE
         AND np.publication_type = ''FORM_III''
     )' INTO v_window USING p_proposal_id;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'claims' AND table_name = 'form_i_claim') THEN
+    SELECT NOT EXISTS (
+      SELECT 1 FROM claims.form_i_claim fic
+      WHERE fic.proposal_id = p_proposal_id
+        AND fic.transparency_window_ends_at IS NOT NULL
+        AND fic.transparency_window_ends_at > now()
+    ) INTO v_window;
   ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'form_i_claim') THEN
     SELECT NOT EXISTS (
       SELECT 1 FROM public.form_i_claim fic
@@ -277,9 +300,8 @@ BEGIN
     EXECUTE 'SELECT COUNT(*)::INT FROM claims.grievance cg
       WHERE cg.capa_status IN (''OPEN'', ''IN_REVIEW'')
         AND (
-          cg.claim_id IN (SELECT id FROM public.form_i_claim WHERE plot_id IN (
-            SELECT plot_id::text FROM acquisition.plot_schedule WHERE proposal_id = $1
-          ))
+          cg.claim_id IN (SELECT id FROM claims.form_i_claim WHERE proposal_id = $1)
+          OR cg.related_id = $1::text
         )' INTO v_grv_count USING p_proposal_id;
   ELSIF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'grievance') THEN
     SELECT COUNT(*)::INT INTO v_grv_count
