@@ -432,21 +432,31 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           Boolean(rule.input_schema?.template_code || rule.input_schema?.templateCode || rule.input_schema?.document_code);
 
         // Gap 3.3: Contextual cloning for MULTI_TARGET
-        let virtualRules = [ { rule, contextId: undefined, suffix: '' } ];
+        const genuineChkId = (rule as any).chk_id || rule.id;
+        let virtualRules: Array<{ rule: any; contextId?: string; suffix: string; virtualKey?: string }> = [
+          { rule, contextId: undefined, suffix: '', virtualKey: genuineChkId }
+        ];
         
         if (isGeneratedDocument && rule.input_schema?.context_source === 'adjacent_mine_cds') {
           const cds = context.cross_colliery_cds || context.adjacent_mine_cds || [];
           if (Array.isArray(cds) && cds.length > 0) {
             virtualRules = cds.map(cd => ({
-              rule: { ...rule, id: `${rule.id}_${cd}`, chk_id: `${(rule as any).chk_id || rule.id}_${cd}` },
+              rule: { ...rule, id: genuineChkId, chk_id: genuineChkId },
               contextId: cd,
-              suffix: ` (Mine: ${cd})`
+              suffix: ` (Mine: ${cd})`,
+              virtualKey: `${genuineChkId}_${cd}`
             }));
           }
         }
 
-        for (const { rule: vRule, contextId, suffix } of virtualRules) {
-          let vSubmission = submissionsByReqId.get((vRule as any).chk_id || vRule.id) || submission;
+        for (const { rule: vRule, contextId, suffix, virtualKey } of virtualRules) {
+          let vSubmission = contextId
+            ? submissions.find(s => {
+                const sChkId = (s as any).chk_id || (s as any).requirement_id;
+                const rCtx = (s as any).respondent_context;
+                return sChkId === genuineChkId && ((rCtx as any)?.contextId === contextId || (rCtx as any)?.context_id === contextId);
+              })
+            : (submissionsByReqId.get(genuineChkId) || submission);
           let vIsSatisfied = vSubmission?.status === 'SUBMITTED' || vSubmission?.status === 'AUTO_SATISFIED' || vSubmission?.status === 'APPROVED';
           let generatedDocInfo: any = undefined;
 
@@ -493,7 +503,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           })();
 
             const itemDTO = {
-              ruleId: (vRule as any).chk_id || vRule.id,
+              ruleId: genuineChkId,
+              virtualKey: virtualKey || genuineChkId,
               chkCode: vRule.chk_code,
               label: (vRule.title || vRule.label || vRule.chk_name || vRule.chk_code || 'Checklist Item') + suffix,
               description: vRule.description || '',
