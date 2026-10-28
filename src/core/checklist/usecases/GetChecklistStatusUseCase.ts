@@ -367,7 +367,8 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       const submissionsByReqId = new Map(submissions.map(s => [(s as any).chk_id || (s as any).requirement_id, s]));
 
       const items: any[] = [];
-      let isComplete = true;
+      let currentStageMandatoryUnsatisfied = 0;
+      let cumulativeMandatoryUnsatisfied = 0;
 
       for (const rule of rules) {
         // Determine statutory stage for this rule
@@ -472,8 +473,12 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           }
 
           // checklist_requirement_rule uses is_mandatory (schema.prisma); some rules may carry is_required
-          if ((vRule.is_required || vRule.is_mandatory) && !vIsSatisfied) {
-            isComplete = false;
+          const isMandatory = Boolean(vRule.is_required || vRule.is_mandatory);
+          if (isMandatory && !vIsSatisfied) {
+            cumulativeMandatoryUnsatisfied++;
+            if (ruleTargetStageCode === currentStatutoryStage.code || ruleStage.order === currentStageOrder) {
+              currentStageMandatoryUnsatisfied++;
+            }
           }
 
           // Compute satisfaction reason
@@ -518,10 +523,14 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         }
       }
 
+      const isCurrentStageComplete = currentStageMandatoryUnsatisfied === 0;
+      const isCumulativeComplete = cumulativeMandatoryUnsatisfied === 0;
       const visibleStages = Array.from(visibleStageMap.values());
 
       return Result.ok({
-        isComplete,
+        isComplete: isCurrentStageComplete, // Backward compatibility
+        isCurrentStageComplete,
+        isCumulativeComplete,
         currentStage: {
           code: currentStatutoryStage.code,
           label: currentStatutoryStage.label,
