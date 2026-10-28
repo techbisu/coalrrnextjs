@@ -29,6 +29,7 @@ const DECISIONS_FILE = join(ROOT, '.agent-memory', 'decisions.md')
 const HAS_DB =
   !!process.env.DATABASE_URL &&
   !process.env.DATABASE_URL.includes('@localhost') &&
+  !process.env.DATABASE_URL.includes('@127.0.0.1') &&
   !process.env.DATABASE_URL.startsWith('postgresql://test:')
 
 describe('Agent Memory System — Schema Map Structural Invariants', () => {

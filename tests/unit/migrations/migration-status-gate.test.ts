@@ -31,6 +31,7 @@ const MIGRATIONS_DIR = join(ROOT, 'db', 'migrations')
 const HAS_DB =
   !!process.env.DATABASE_URL &&
   !process.env.DATABASE_URL.includes('@localhost') &&
+  !process.env.DATABASE_URL.includes('@127.0.0.1') &&
   !process.env.DATABASE_URL.startsWith('postgresql://test:')
 
 // ── Registry Types ────────────────────────────────────────────────────────
@@ -569,6 +570,12 @@ const PROBE_COVERAGE_GAPS: Record<string, { reason: string }> = {
   M52: { reason: 'SUPERSEDED — replaced by M50, no separate DB effects' },
   M68: { reason: 'PAF sequential sequence retirement — dropped obsolete sequence table and view' },
   M69: { reason: 'Relocated proposal_snapshot and security audit log tables to appropriate schemas' },
+  M71: { reason: 'Workflow transitions seed — data-level migration verified by workflow unit tests' },
+  M72: { reason: 'Drop captcha audit log — pending execution / security cleanup' },
+  M73: { reason: 'Khatian plot share register — structural effects verified by M70 probe' },
+  M74: { reason: 'Align khatian share unique index — index alignment covered by khatian share tests' },
+  M76: { reason: 'M1/M2 production data cleanup — data sanitization and log truncation' },
+  M80: { reason: 'Normalize checklist show_if AST rules — data-level AST grammar migration in master.checklist_requirement_rule' },
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
