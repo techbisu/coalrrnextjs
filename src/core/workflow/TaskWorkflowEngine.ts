@@ -20,6 +20,7 @@ import { nowEpoch } from '@/shared/utils/epoch'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
 import { edxOutcomeGuard } from './guards/EdxOutcomeGuard'
+import { checklistFullySatisfiedGuard } from './guards/ChecklistFullySatisfiedGuard'
 import { evaluateConditionNode } from '@/core/rules'
 import { resolveActorPermissionNames, resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance, resolveTargetFsmState } from './services/WorkflowTransitionAuthority'
 import { SectionRegistry } from './sections/SectionRegistry'
@@ -514,18 +515,19 @@ export class TaskWorkflowEngine {
                   { to_state: await resolveTargetFsmState(machineCode, payload.targetPhase) },
                 ],
               },
-              select: { transition_name: true, to_state: true, required_role: true },
+              select: { transition_name: true, to_state: true, required_role: true, required_permission: true },
             })
           : null
         if (fsmTransition) {
-          const required_permission = fsmTransition.required_role
+          const required_permission = fsmTransition.required_permission || fsmTransition.required_role
           if (!required_permission) {
             return Fail(
               `Transition '${fsmTransition.transition_name}' (${machineCode}: ${fromState} → ${fsmTransition.to_state}) has no required_permission configured (BR-26 clause 2). Transition blocked.`
             )
           }
           const actorPerms = await resolveActorPermissionNames(payload.actorUserId)
-          if (!actorPerms.has(required_permission)) {
+          const hasPerm = actorPerms.has('*') || actorPerms.has(required_permission) || (fsmTransition.required_permission && actorPerms.has(fsmTransition.required_permission)) || (fsmTransition.required_role && actorPerms.has(`tier.${fsmTransition.required_role}`))
+          if (!hasPerm) {
             return Fail(
               `Forbidden: transition '${fsmTransition.transition_name}' requires permission '${required_permission}'. Assignment does not grant authority (assignment ≠ authority).`
             )
@@ -641,6 +643,16 @@ export class TaskWorkflowEngine {
       )
       if (!edxCheck.isSuccess) {
         return Fail(`Cannot advance: ${edxCheck.error}`)
+      }
+
+      const checklistCheck = await checklistFullySatisfiedGuard.checkPhaseChecklistRequirement(
+        instance.entity_type,
+        instance.entity_id,
+        instance.current_phase,
+        payload.targetPhase
+      )
+      if (!checklistCheck.isSuccess) {
+        return Fail(`Cannot advance: ${checklistCheck.error}`)
       }
 
       const fromPhase = instance.current_phase
