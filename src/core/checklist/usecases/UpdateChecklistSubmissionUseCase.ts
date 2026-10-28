@@ -55,9 +55,6 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
       });
       if (sealGate.isFailure) return Result.fail(String(sealGate.error));
 
-      let targetType = req.checkableType;
-      let targetId = req.checkableId;
-
       // Determine if we need to sync to parent (Bidirectional Inheritance)
       const rules = await this.repo.findRulesByModule(req.moduleCode);
       const rule = rules.find(r => r.id === chkId || (r as any).chk_id === chkId || r.chk_code === chkId);
@@ -79,31 +76,20 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           }
         : undefined;
 
-      if (rule.sync_to_parent) {
-        const syncConfig = rule.sync_to_parent as any;
-        if (syncConfig.parent_type) {
-          const resolver = this.registry.getResolver(req.moduleCode);
-          const context = await resolver.resolve(req.checkableId);
-          if (context.parentId) {
-            targetType = syncConfig.parent_type;
-            targetId = context.parentId;
-          }
-        }
-      }
-
+      // 1. Always persist the child submission first
       const submission = await this.repo.upsertSubmission({
         chk_id: targetChkId,
         requirement_id: targetChkId,
-        checkable_type: targetType,
-        checkable_id: targetId,
+        checkable_type: req.checkableType,
+        checkable_id: req.checkableId,
         status: 'SUBMITTED',
         document_id: req.documentId,
         user_input: req.userInput,
         respondent_context,
-        entry_by: req.userId
+        entry_by: req.userId,
       });
 
-      // a. Publish CHECKLIST_ITEM_SUBMITTED via EventBus.publish
+      // a. Publish CHECKLIST_ITEM_SUBMITTED for child entity
       await EventBus.publish({
         event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
         module: req.moduleCode,
@@ -119,6 +105,47 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           respondent_context,
         },
       });
+
+      // 2. Dual persistence to parent if sync_to_parent is configured
+      if (rule.sync_to_parent) {
+        const syncConfig = rule.sync_to_parent as any;
+        if (syncConfig.parent_type) {
+          const resolver = this.registry.getResolver(req.moduleCode);
+          const context = await resolver.resolve(req.checkableId);
+          if (context?.parentId) {
+            await this.repo.upsertSubmission({
+              chk_id: targetChkId,
+              requirement_id: targetChkId,
+              checkable_type: syncConfig.parent_type,
+              checkable_id: context.parentId,
+              status: 'SUBMITTED',
+              document_id: req.documentId,
+              user_input: req.userInput,
+              respondent_context,
+              entry_by: req.userId,
+            });
+
+            await EventBus.publish({
+              event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
+              module: syncConfig.parent_module || 'project',
+              entity_id: context.parentId,
+              user_id: req.userId,
+              data: {
+                chk_id: targetChkId,
+                checkable_type: syncConfig.parent_type,
+                checkable_id: context.parentId,
+                status: 'SUBMITTED',
+                document_id: req.documentId,
+                context_id: rawContextId,
+                respondent_context,
+                is_inherited: true,
+                source_checkable_type: req.checkableType,
+                source_checkable_id: req.checkableId,
+              },
+            });
+          }
+        }
+      }
 
       // b. Evaluate internal stage satisfaction
       try {
