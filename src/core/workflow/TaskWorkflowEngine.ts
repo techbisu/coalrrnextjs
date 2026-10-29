@@ -25,6 +25,7 @@ import { evaluateConditionNode } from '@/core/rules'
 import { resolveActorPermissionNames, resolveWorkflowCodeForInstance, resolveCurrentFsmStateForInstance, resolveTargetFsmState } from './services/WorkflowTransitionAuthority'
 import { SectionRegistry } from './sections/SectionRegistry'
 import { isPrivileged, hasRole, hasPermission } from '@/core/authorization/utils/auth-user-guards'
+import { checklistTaskSpawnerService } from './services/ChecklistTaskSpawnerService'
 
 const RUN_COMPLETION_TERMINAL_STATES = new Set(['Published', 'Rejected', 'Cancelled'])
 
@@ -133,6 +134,32 @@ export class TaskWorkflowEngine {
     resolvedFacts: Record<string, unknown> = {}
   ): Promise<Result<{ spawned: number }>> {
     try {
+      // 0. Spawn checklist desk tasks in lockstep with phase transition
+      let checklistSpawned = 0
+      try {
+        const instance = await db.process_instance.findUnique({
+          where: { id: instanceId },
+          select: {
+            entity_type: true,
+            entity_id: true,
+            process_definition: { select: { module_code: true } },
+          },
+        })
+        if (instance) {
+          const chkRes = await checklistTaskSpawnerService.spawnTasksForChecklistStage({
+            processInstanceId: instanceId,
+            moduleCode: instance.process_definition?.module_code || processCode,
+            checkableType: instance.entity_type,
+            checkableId: instance.entity_id,
+            phaseCode,
+            stageCode: phaseCode,
+          })
+          checklistSpawned = chkRes.spawned
+        }
+      } catch (chkErr) {
+        console.warn('[TaskWorkflowEngine] Checklist desk task spawning warning:', chkErr)
+      }
+
       // 1. Find the phase group template
       // Support matching by group_code or canonical required_for_transition
       const group = await db.process_step_group.findFirst({
@@ -152,8 +179,8 @@ export class TaskWorkflowEngine {
       })
 
       if (!group) {
-        // No template defined — not an error, just nothing to spawn
-        return Ok({ spawned: 0 })
+        // No template defined — not an error, return checklist spawned count
+        return Ok({ spawned: checklistSpawned })
       }
 
       // 2. Filter by show_if rules against live facts via unified evaluateConditionNode
@@ -163,10 +190,10 @@ export class TaskWorkflowEngine {
       })
 
       if (eligibleSteps.length === 0) {
-        return Ok({ spawned: 0 })
+        return Ok({ spawned: checklistSpawned })
       }
 
-      // IDEMPOTENCY GUARD: if this phase already has tasks, do NOT re-spawn
+      // IDEMPOTENCY GUARD: if this phase already has non-checklist tasks, do NOT re-spawn
       const candidatePhaseCodes = [phaseCode]
       if (group.required_for_transition && !candidatePhaseCodes.includes(group.required_for_transition)) {
         candidatePhaseCodes.push(group.required_for_transition)
@@ -179,10 +206,11 @@ export class TaskWorkflowEngine {
         where: {
           process_instance_id: instanceId,
           phase_code: { in: candidatePhaseCodes },
+          task_type: { not: 'CHECKLIST' },
         },
       })
       if (existingCount > 0) {
-        return Ok({ spawned: 0 })
+        return Ok({ spawned: checklistSpawned })
       }
 
       // 3. Resolve per-role user assignments
@@ -283,7 +311,7 @@ export class TaskWorkflowEngine {
         skipDuplicates: true,
       })
 
-      return Ok({ spawned: eligibleSteps.length })
+      return Ok({ spawned: eligibleSteps.length + checklistSpawned })
     } catch (e: any) {
       console.error('[TaskWorkflowEngine] spawnPhaseTasks error:', e)
       return Fail(e.message ?? 'Failed to spawn phase tasks')
@@ -851,6 +879,27 @@ export class TaskWorkflowEngine {
         }).catch((err) => {
           console.warn('[TaskWorkflowEngine] proposal overall_status sync warning:', err?.message)
         })
+      }
+
+      // Invalidate downstream generated documents and checklist proofs on backward return transitions (D9, K16)
+      try {
+        const machineCode = await resolveWorkflowCodeForInstance(
+          instance.entity_type,
+          instance.entity_id,
+          instance.process_definition?.module_code,
+        )
+        const { workflowReturnInvalidationService } = await import('./services/WorkflowReturnInvalidationService')
+        await workflowReturnInvalidationService.handlePhaseTransition({
+          processInstanceId: payload.instanceId,
+          entityType: instance.entity_type,
+          entityId: instance.entity_id,
+          fromPhase,
+          toPhase: payload.targetPhase,
+          workflowCode: machineCode,
+          actorUserId: payload.actorUserId,
+        })
+      } catch (invalidationErr: any) {
+        console.warn('[TaskWorkflowEngine] Backward invalidation service warning:', invalidationErr?.message)
       }
 
       // 4. Record the phase-transition timeline event

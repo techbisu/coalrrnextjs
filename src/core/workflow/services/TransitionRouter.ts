@@ -106,7 +106,7 @@ async function loadLastForwardIntoActor(
   return { userId: Number(hit.actor_user_id), role: hit.actor_role ?? null }
 }
 
-async function usersForDesk(
+export async function usersForDesk(
   role: string,
   scope: RouteDesk['scope'],
 ): Promise<RouteDesk['assignees']> {
@@ -135,7 +135,7 @@ async function usersForDesk(
 }
 
 /** Roles are Title Case (A8); tier membership is a DB-seeded permission. */
-async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
+export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
   const rows = await db.$queryRawUnsafe<Array<{ tier: string }>>(
     `SELECT p.name AS tier
        FROM public.role r
@@ -154,6 +154,68 @@ async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
 }
 
 export class TransitionRouter {
+  /**
+   * Resolves a single desk route for an explicit role and entity scope.
+   */
+  async resolveDeskForRole(params: {
+    role: string
+    entityId: string
+    entityType?: string
+  }): Promise<RouteDesk> {
+    const { role, entityId } = params
+    const tier = await roleTier(role)
+    let entityScope: EntityScope = { areaCd: null, mineCd: null, crossCollieryCds: [] }
+    try {
+      entityScope = await loadEntityScope(entityId)
+    } catch {
+      // Non-proposal or unresolvable entity scope falls back to empty scope
+    }
+
+    if (tier === 'unit') {
+      const scope = {
+        level: 'UNIT' as const,
+        areaCd: entityScope.areaCd,
+        mineCd: entityScope.mineCd,
+      }
+      const assignees = (scope.areaCd && scope.mineCd) ? await usersForDesk(role, scope) : []
+      return {
+        role,
+        scope,
+        scopeMode: 'SAME_TIER',
+        assignees,
+        vacant: assignees.length === 0,
+      }
+    } else if (tier === 'area') {
+      const scope = {
+        level: 'AREA' as const,
+        areaCd: entityScope.areaCd,
+        mineCd: null,
+      }
+      const assignees = scope.areaCd ? await usersForDesk(role, scope) : []
+      return {
+        role,
+        scope,
+        scopeMode: 'LEVEL_UP',
+        assignees,
+        vacant: assignees.length === 0,
+      }
+    } else {
+      // HQ or unassigned tier: HQ level unscoped
+      const scope = {
+        level: 'HQ' as const,
+        areaCd: null,
+        mineCd: null,
+      }
+      const assignees = await usersForDesk(role, scope)
+      return {
+        role,
+        scope,
+        scopeMode: 'LEVEL_UP',
+        assignees,
+        vacant: assignees.length === 0,
+      }
+    }
+  }
   /**
    * Resolve the route for a transition to `targetStateOrPhase` (state code or
    * group code) on behalf of `actorUserId`. Pure computation — executes nothing.

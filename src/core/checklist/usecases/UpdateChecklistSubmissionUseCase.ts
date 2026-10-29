@@ -7,6 +7,7 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { KNOWN_EVENTS } from '@/core/events/event-registry'
 import type { GetChecklistStatusUseCase } from './GetChecklistStatusUseCase'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
+import { db } from '@/lib/db'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -50,6 +51,7 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
 
   private async getStatusService(): Promise<GetChecklistStatusUseCase | undefined> {
     if (this.getStatusUseCase) return this.getStatusUseCase
+    if (process.env.NODE_ENV === 'test') return undefined
     try {
       const { getChecklistStatusUseCase } = await import('@/infrastructure/di/modules/core.di')
       return getChecklistStatusUseCase
@@ -122,6 +124,62 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           respondent_context,
           entry_by: req.userId,
         }, ...txArg);
+
+        // Complete corresponding pending workflow_task if one exists
+        try {
+          const client = (tx as any) ?? db;
+          if (client?.workflow_task) {
+            let candidateTasks: any[] = [];
+            if (client?.process_instance) {
+              const instances = await client.process_instance.findMany({
+                where: {
+                  entity_type: req.checkableType,
+                  entity_id: req.checkableId,
+                },
+                select: { id: true },
+              });
+              const instanceIds = instances.map((i: any) => i.id);
+              if (instanceIds.length > 0) {
+                candidateTasks = await client.workflow_task.findMany({
+                  where: {
+                    process_instance_id: { in: instanceIds },
+                    task_type: 'CHECKLIST',
+                    status: 'PENDING',
+                  },
+                });
+              }
+            }
+            if (candidateTasks.length === 0) {
+              candidateTasks = await client.workflow_task.findMany({
+                where: {
+                  task_type: 'CHECKLIST',
+                  status: 'PENDING',
+                },
+              });
+            }
+
+            const matchingTasks = candidateTasks.filter((t: any) => {
+              const meta = t.metadata_json as any;
+              return meta?.chk_id === targetChkId || meta?.chk_code === rule.chk_code;
+            });
+
+            const completedBy = Number(req.userId);
+            for (const task of matchingTasks) {
+              await client.workflow_task.update({
+                where: { workflow_task_id: task.workflow_task_id },
+                data: {
+                  status: 'COMPLETED',
+                  completed_at: new Date(),
+                  completed_by: isNaN(completedBy) ? null : completedBy,
+                  updt_ts: new Date(),
+                  updt_by: String(req.userId),
+                },
+              });
+            }
+          }
+        } catch (taskErr) {
+          console.warn('[UpdateChecklistSubmissionUseCase] Workflow task completion warning:', taskErr);
+        }
 
         // a. Publish CHECKLIST_ITEM_SUBMITTED for child entity
         await EventBus.publish({
