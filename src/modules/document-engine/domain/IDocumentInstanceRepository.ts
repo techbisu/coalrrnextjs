@@ -32,6 +32,7 @@ export interface IDocumentInstanceRepository {
   /** Find all instances for an application, ordered by updt_ts desc */
   findManyByApplicationId(applicationId: string): Promise<DocumentInstanceLight[]>
   findManyByTemplateCode(templateCode: string): Promise<document_instance[]>
+  findByTemplatesAndApplication?(templateCodes: string[], applicationId: string): Promise<document_instance | null>
   findByFileId(fileId: string): Promise<document_instance | null>
   create(data: Partial<document_instance> & { template_code: string; application_id: string }): Promise<document_instance>
   update(id: string, data: Partial<document_instance>): Promise<document_instance>
@@ -41,4 +42,6 @@ export interface IDocumentInstanceRepository {
   claimPdfGeneration(instanceId: string): Promise<{ claimed: boolean }>
   setPdfStatus(instanceId: string, pdfStatus: string): Promise<void>
   recordReview(instanceId: string, reviewEntry: ReviewEntry, outboxEvent?: OutboxEventData): Promise<{ reviews: any[] }>
+  voidInstance(instanceId: string, reason: string, actorId: string): Promise<document_instance>
+  deleteDraft(instanceId: string, actorId: string): Promise<void>
 }

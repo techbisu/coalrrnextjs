@@ -60,6 +60,7 @@ import { PrismaHealthCheckRepository } from '@/infrastructure/persistence/reposi
 import { HealthService } from '@/core/health/services/HealthService'
 import { PrismaMasterLookupRepository } from '@/infrastructure/persistence/repositories/PrismaMasterLookupRepository'
 import { transactionManager } from './transaction.di'
+import { sequenceService as coreSequenceService, SequenceService } from '@/core/sequence/SequenceService'
 
 const globalForCoreDI = globalThis as unknown as {
   healthCheckRepository: PrismaHealthCheckRepository | undefined
@@ -85,6 +86,7 @@ const globalForCoreDI = globalThis as unknown as {
   workflowStateRepository: any | undefined
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
   outboxRepository: PrismaOutboxRepository | undefined
+  sequenceService: SequenceService | undefined
 }
 
 export const nomineePoolRepository = new PrismaNomineePoolRepository()
@@ -120,6 +122,7 @@ checklistRegistry.register(MODULE_CODES.RNR_PAYROLL, new RnrPayrollChecklistReso
 
 const checklistRepository = new PrismaChecklistRepository()
 const documentAdapter = new GeneratedDocumentChecklistAdapter(documentInstanceRepository, checklistRepository)
+export const generatedDocumentChecklistAdapter = documentAdapter
 
 // DocumentSignatureRequirementResolver — injected with the template repository, not using global db
 const documentSignatureRequirementResolver = globalForCoreDI.documentSignatureRequirementResolver ?? new DocumentSignatureRequirementResolver(documentTemplateRepository)
@@ -136,7 +139,7 @@ export const createNomineePoolUseCase = globalForCoreDI.createNomineePoolUseCase
 export const verifyNomineePoolUseCase = globalForCoreDI.verifyNomineePoolUseCase ?? new VerifyNomineePoolUseCase(nomineePoolRepository)
 
 export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
-export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry)
+export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry, getChecklistStatusUseCase)
 export const manualMilestoneService = globalForCoreDI.manualMilestoneService ?? new ManualMilestoneService()
 
 export const documentTemplateRepositoryExport = globalForCoreDI.documentTemplateRepository ?? documentTemplateRepository
@@ -161,6 +164,7 @@ export const healthService = globalForCoreDI.healthService ?? new HealthService(
 export const masterLookupRepository = globalForCoreDI.masterLookupRepository ?? new PrismaMasterLookupRepository()
 
 export const jobDispatcher = globalForCoreDI.jobDispatcher ?? coreJobDispatcher
+export const sequenceService = globalForCoreDI.sequenceService ?? coreSequenceService
 export const auditService = Audit
 export const Container = {
   transactionManager,
@@ -168,6 +172,7 @@ export const Container = {
   healthService,
   masterLookupRepository,
   jobDispatcher,
+  sequenceService,
   checklistRegistry,
   getChecklistStatusUseCase,
   updateChecklistSubmissionUseCase,
@@ -217,6 +222,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.documentTemplateRepository = documentTemplateRepositoryExport
   globalForCoreDI.documentInstanceRepository = documentInstanceRepositoryExport
   globalForCoreDI.jobDispatcher = jobDispatcher
+  globalForCoreDI.sequenceService = sequenceService
   globalForCoreDI.checklistRegistry = checklistRegistry
   globalForCoreDI.getChecklistStatusUseCase = getChecklistStatusUseCase
   globalForCoreDI.updateChecklistSubmissionUseCase = updateChecklistSubmissionUseCase

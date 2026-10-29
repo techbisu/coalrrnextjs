@@ -26,12 +26,37 @@ export interface SectionCompletedPayload {
   completed_at: number
 }
 
+export type ChecklistItemSubmittedPayload = {
+  chk_id: string
+  checkable_type: string
+  checkable_id: string
+  status: string
+  document_id?: string
+  user_id?: string
+  module_code?: string
+}
+
+export type ChecklistStageSatisfiedPayload = {
+  stage_code: string
+  checkable_type: string
+  checkable_id: string
+  user_id?: string
+  module_code?: string
+}
+
+export type ChecklistUpdatedPayload = {
+  checkable_type: string
+  checkable_id: string
+  module_code?: string
+  timestamp: number
+}
+
 export type EventDeliveryMode =
   | 'IN_TX_NOTIFY_ONLY'     // Sync in-tx route/change; outbox notifies SSE & audit; correctness NEVER rides event
   | 'REACTION_SUBSCRIBED'   // Worker reaction (e.g. document invalidation, milestone syncing, claim payment eligibility)
   | 'NOTIFICATION_RULE'     // Triggers user-facing SMS/email/push via notification_rule
 
-export interface EventDefinition<TPayload = Record<string, unknown>> {
+export interface EventDefinition<TPayload = any> {
   name: string
   module: string
   category: 'WORKFLOW' | 'DOMAIN' | 'DISBURSEMENT' | 'EMPLOYMENT' | 'PAF' | 'PROPOSAL' | 'PROJECT' | 'ADMIN' | 'FILE'
@@ -67,6 +92,7 @@ export const KNOWN_EVENTS = {
   // Disbursement
   DISBURSEMENT_ORDER_APPROVED: 'DISBURSEMENT_ORDER_APPROVED',
   DISBURSEMENT_COMPLETED: 'DISBURSEMENT_COMPLETED',
+  DISBURSEMENT_SETTLED: 'DISBURSEMENT_SETTLED',
   DISBURSEMENT_TRIBUNAL_TRANSFORMED: 'DISBURSEMENT_TRIBUNAL_TRANSFORMED',
 
   // PAF & R&R
@@ -105,6 +131,8 @@ export const KNOWN_EVENTS = {
   // Documents & Files
   DOCUMENT_REVIEWED: 'DOCUMENT_REVIEWED',
   DOCUMENT_REVISION_REQUESTED: 'DOCUMENT_REVISION_REQUESTED',
+  DOCUMENT_VOIDED: 'DOCUMENT_VOIDED',
+  DOCUMENT_DELETED: 'DOCUMENT_DELETED',
   DOCUMENT_GENERATED: 'DOCUMENT_GENERATED',
   FILE_UPLOADED: 'FILE_UPLOADED',
   FILE_ASSIGNED: 'FILE_ASSIGNED',
@@ -120,6 +148,11 @@ export const KNOWN_EVENTS = {
   ADMIN_ROLE_UPDATED: 'ADMIN_ROLE_UPDATED',
   ADMIN_USER_CREATED: 'ADMIN_USER_CREATED',
   ADMIN_USER_UPDATED: 'ADMIN_USER_UPDATED',
+
+  // Checklist Events (Phase 2)
+  CHECKLIST_ITEM_SUBMITTED: 'CHECKLIST_ITEM_SUBMITTED',
+  CHECKLIST_STAGE_SATISFIED: 'CHECKLIST_STAGE_SATISFIED',
+  CHECKLIST_UPDATED: 'CHECKLIST_UPDATED',
 } as const
 
 export type KnownEventName = (typeof KNOWN_EVENTS)[keyof typeof KNOWN_EVENTS]
@@ -275,6 +308,14 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: true,
     description: 'Fired when disbursement payment executes; triggers XOR revocation and marks claim paid.',
+  },
+  DISBURSEMENT_SETTLED: {
+    name: KNOWN_EVENTS.DISBURSEMENT_SETTLED,
+    module: 'disbursement',
+    category: 'DISBURSEMENT',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when disbursement settlement completes.',
   },
   DISBURSEMENT_TRIBUNAL_TRANSFORMED: {
     name: KNOWN_EVENTS.DISBURSEMENT_TRIBUNAL_TRANSFORMED,
@@ -510,6 +551,22 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     sseBroadcast: false,
     description: 'Fired when reviewer requests document revision.',
   },
+  DOCUMENT_VOIDED: {
+    name: KNOWN_EVENTS.DOCUMENT_VOIDED,
+    module: 'document-engine',
+    category: 'FILE',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: false,
+    description: 'Fired when document instance is voided; resets checklist submission.',
+  },
+  DOCUMENT_DELETED: {
+    name: KNOWN_EVENTS.DOCUMENT_DELETED,
+    module: 'document-engine',
+    category: 'FILE',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: false,
+    description: 'Fired when document draft is deleted; cleans up checklist pointer.',
+  },
   DOCUMENT_GENERATED: {
     name: KNOWN_EVENTS.DOCUMENT_GENERATED,
     module: 'document-engine',
@@ -615,5 +672,34 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: false,
     description: 'Fired when admin user is updated.',
+  },
+
+  // Checklist Events (Phase 2)
+  CHECKLIST_ITEM_SUBMITTED: {
+    name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
+    module: 'checklist',
+    category: 'DOMAIN',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when an individual checklist item submission is recorded',
+    _type: undefined as unknown as ChecklistItemSubmittedPayload,
+  },
+  CHECKLIST_STAGE_SATISFIED: {
+    name: KNOWN_EVENTS.CHECKLIST_STAGE_SATISFIED,
+    module: 'checklist',
+    category: 'WORKFLOW',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when all mandatory checklist items in a stage are satisfied',
+    _type: undefined as unknown as ChecklistStageSatisfiedPayload,
+  },
+  CHECKLIST_UPDATED: {
+    name: KNOWN_EVENTS.CHECKLIST_UPDATED,
+    module: 'checklist',
+    category: 'DOMAIN',
+    delivery: 'IN_TX_NOTIFY_ONLY',
+    sseBroadcast: true,
+    description: 'Broadcasts checklist status refresh to client workspaces',
+    _type: undefined as unknown as ChecklistUpdatedPayload,
   },
 }

@@ -50,6 +50,8 @@ describe('GeneratedDocumentChecklistAdapter — PDF Pipeline Completion Gate (D5
       claimPdfGeneration: vi.fn(),
       setPdfStatus: vi.fn(),
       recordReview: vi.fn(),
+      voidInstance: vi.fn(),
+      deleteDraft: vi.fn(),
     }
 
     mockChecklistRepo = {

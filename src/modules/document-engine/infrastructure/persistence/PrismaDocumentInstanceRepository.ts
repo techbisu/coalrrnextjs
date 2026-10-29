@@ -65,6 +65,15 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
     })
   }
 
+  async findByTemplatesAndApplication(templateCodes: string[], applicationId: string): Promise<document_instance | null> {
+    return db.document_instance.findFirst({
+      where: {
+        template_code: { in: templateCodes },
+        application_id: applicationId,
+      },
+    })
+  }
+
   async findByFileId(fileId: string): Promise<document_instance | null> {
     return db.document_instance.findFirst({
       where: {
@@ -201,6 +210,88 @@ export class PrismaDocumentInstanceRepository implements IDocumentInstanceReposi
       }
 
       return { reviews: updatedReviews }
+    })
+  }
+
+  async voidInstance(instanceId: string, reason: string, actorId: string): Promise<document_instance> {
+    return db.$transaction(async (tx) => {
+      const existing = await tx.document_instance.findUnique({
+        where: { document_instance_id: instanceId }
+      })
+      if (!existing) {
+        throw new Error(`Document instance ${instanceId} not found`)
+      }
+
+      let invalidatedSignatures = existing.signature_data_json
+      if (Array.isArray(invalidatedSignatures)) {
+        invalidatedSignatures = invalidatedSignatures.map((sig: any) => ({
+          ...sig,
+          applied: false,
+          voided_at: new Date().toISOString(),
+          voided_by: actorId,
+          void_reason: reason
+        }))
+      }
+
+      const updated = await tx.document_instance.update({
+        where: { document_instance_id: instanceId },
+        data: {
+          status: 'VOIDED',
+          signature_data_json: invalidatedSignatures as any,
+          updt_by: actorId,
+        }
+      })
+
+      await tx.outbox_events.create({
+        data: {
+          event_name: 'DOCUMENT_VOIDED',
+          module: 'DOCUMENT_ENGINE',
+          payload: {
+            instanceId,
+            templateCode: existing.template_code,
+            applicationId: existing.application_id,
+            action: 'VOIDED',
+            reason,
+            actorId
+          }
+        }
+      })
+
+      return updated
+    })
+  }
+
+  async deleteDraft(instanceId: string, actorId: string): Promise<void> {
+    return db.$transaction(async (tx) => {
+      const existing = await tx.document_instance.findUnique({
+        where: { document_instance_id: instanceId }
+      })
+      if (!existing) {
+        return
+      }
+
+      const status = existing.status?.toUpperCase()
+      if (status !== 'DRAFT' && status !== 'PENDING' && status !== 'QUEUED') {
+        throw new Error(`Cannot delete document instance in status ${existing.status}; only DRAFT/PENDING can be deleted`)
+      }
+
+      await tx.document_instance.delete({
+        where: { document_instance_id: instanceId }
+      })
+
+      await tx.outbox_events.create({
+        data: {
+          event_name: 'DOCUMENT_DELETED',
+          module: 'DOCUMENT_ENGINE',
+          payload: {
+            instanceId,
+            templateCode: existing.template_code,
+            applicationId: existing.application_id,
+            action: 'DELETED',
+            actorId
+          }
+        }
+      })
     })
   }
 }

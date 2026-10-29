@@ -3,6 +3,7 @@ import { IChecklistRepository } from '../interfaces/IChecklistRepository'
 import { ChecklistItemStatus } from '@/shared/components/coalrr/SmartChecklist'
 import { documentSignatureRequirementResolver, DocumentSignatureRequirement } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { isPrivileged } from '@/core/authorization/privilege'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface StepDetail {
   type: 'GENERATE' | 'ADDITIONAL_INFO' | 'REVIEW' | 'SIGN'
@@ -314,6 +315,98 @@ export class GeneratedDocumentChecklistAdapter {
           allCurrentStageSatisfied: sigReq.allCurrentStageSatisfied,
           nextPendingPermission: sigReq.nextPendingRule?.sig_permission,
         } : undefined,
+      }
+    }
+  }
+
+  /**
+   * Bi-directional synchronization: voiding, deleting, or requesting revision on document instances
+   * resets or rejects corresponding checklist submissions (D1).
+   */
+  async syncDocumentLifecycleToChecklist(event: {
+    instanceId: string;
+    templateCode?: string;
+    applicationId: string;
+    action: 'VOIDED' | 'DELETED' | 'REVISION_REQUESTED';
+    reason?: string;
+    checkableType?: string;
+  }): Promise<void> {
+    const { instanceId, templateCode, applicationId, action, reason, checkableType } = event;
+
+    const candidateTypes = checkableType
+      ? [checkableType]
+      : [
+          CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM,
+          CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+          CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+          'project',
+        ];
+
+    const seenSubmissions = new Set<string>();
+
+    for (const cType of candidateTypes) {
+      let submissions: any[] = [];
+      try {
+        submissions = await this.checklistRepository.findSubmissions(cType, applicationId);
+      } catch {
+        continue;
+      }
+
+      for (const sub of submissions) {
+        const subId = sub.checklist_submission_id || `${sub.chk_id}_${sub.checkable_type || cType}_${sub.checkable_id}`;
+        if (seenSubmissions.has(subId)) continue;
+
+        const uInput = (sub.user_input as any) || {};
+        const matchesInstance =
+          uInput.documentInstanceId === instanceId ||
+          sub.document_id === instanceId;
+        const matchesTemplate =
+          Boolean(templateCode) &&
+          (uInput.templateCode === templateCode ||
+           uInput.template_code === templateCode);
+
+        if (matchesInstance || matchesTemplate) {
+          seenSubmissions.add(subId);
+          const chkId = sub.chk_id || sub.requirement_id;
+
+          if (action === 'REVISION_REQUESTED') {
+            await this.checklistRepository.upsertSubmission({
+              chk_id: chkId,
+              requirement_id: chkId,
+              checkable_type: sub.checkable_type || cType,
+              checkable_id: applicationId,
+              status: 'REJECTED',
+              document_id: sub.document_id,
+              user_input: {
+                ...uInput,
+                revisionRequested: true,
+                revisionReason: reason,
+                revisionRequestedAt: new Date().toISOString(),
+              },
+              respondent_context: sub.respondent_context,
+              entry_by: 'system',
+            });
+          } else if (action === 'VOIDED' || action === 'DELETED') {
+            await this.checklistRepository.upsertSubmission({
+              chk_id: chkId,
+              requirement_id: chkId,
+              checkable_type: sub.checkable_type || cType,
+              checkable_id: applicationId,
+              status: 'PENDING',
+              document_id: null as any,
+              user_input: {
+                ...uInput,
+                autoCompleted: false,
+                voidedAt: new Date().toISOString(),
+                voidReason: reason,
+                action,
+              },
+              respondent_context: sub.respondent_context,
+              entry_by: 'system',
+            });
+          }
+        }
       }
     }
   }

@@ -3,7 +3,7 @@ import { IChecklistRepository } from '@/core/checklist/interfaces/IChecklistRepo
 import { v4 as uuidv4 } from 'uuid'
 
 import { ConfigCacheService } from '@/core/config/cache/ConfigCacheService'
-import { CHECKABLE_ENTITY_TYPES, ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, ACQ_LAND_SCHEDULE, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 
 /**
  * UUID shape guard for chk_id (FK → master.checklist_requirement_rule.chk_id, a UUID column).
@@ -21,10 +21,12 @@ export class PrismaChecklistRepository implements IChecklistRepository {
   }
 
   private normalizeTypes(checkableType: string): string[] {
-    if (checkableType === ACQ_LAND_SCHEDULE || checkableType.toLowerCase().includes('schedule') || checkableType.toLowerCase().includes('proposal')) {
-      return [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE]
+    try {
+      const canonical = normalizeCheckableEntityType(checkableType)
+      return [canonical]
+    } catch {
+      return [checkableType]
     }
-    return [checkableType]
   }
 
   /**
@@ -51,7 +53,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     })
   }
 
-  async findSubmission(chkId: string, checkableType: string, checkableId: string) {
+  async findSubmission(chkId: string, checkableType: string, checkableId: string, contextId?: string) {
     // A non-UUID chk_id can never match the uuid FK column — fail soft (null)
     // instead of crashing Prisma hydration with "Error creating UUID".
     if (!isUuid(chkId)) {
@@ -59,13 +61,23 @@ export class PrismaChecklistRepository implements IChecklistRepository {
       return null;
     }
     const types = this.normalizeTypes(checkableType);
-    return db.checklist_submission.findFirst({
+    const submissions = await db.checklist_submission.findMany({
       where: {
         chk_id: chkId,
         checkable_type: { in: types },
         checkable_id: checkableId
-      }
-    })
+      },
+      orderBy: { updt_ts: 'desc' }
+    });
+
+    if (contextId) {
+      return submissions.find(s => {
+        const rc = (s.respondent_context as any) || {};
+        return rc.contextId === contextId || rc.context_id === contextId;
+      }) || null;
+    }
+
+    return submissions[0] ?? null;
   }
 
   async upsertSubmission(data: {
@@ -84,14 +96,25 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     if (!chkId || !isUuid(chkId)) {
       throw new Error(`Invalid chk_id '${chkId}': must be a UUID (master.checklist_requirement_rule.chk_id)`);
     }
-    const existing = await this.findSubmission(chkId, data.checkable_type, data.checkable_id);
+
+    const canonicalType = (() => {
+      try {
+        return normalizeCheckableEntityType(data.checkable_type)
+      } catch {
+        return data.checkable_type
+      }
+    })();
+
+    const contextId = data.respondent_context?.contextId || data.respondent_context?.context_id;
+    const existing = await this.findSubmission(chkId, canonicalType, data.checkable_id, contextId);
     if (existing) {
       return db.checklist_submission.update({
         where: { checklist_submission_id: existing.checklist_submission_id },
         data: {
           status: data.status,
-          document_id: data.document_id ?? existing.document_id,
+          document_id: data.document_id !== undefined ? data.document_id : existing.document_id,
           user_input: data.user_input ?? existing.user_input,
+          respondent_context: data.respondent_context ?? existing.respondent_context,
           updt_by: data.entry_by
         }
       })
@@ -100,7 +123,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
         data: {
           checklist_submission_id: uuidv4(),
           chk_id: chkId,
-          checkable_type: data.checkable_type,
+          checkable_type: canonicalType,
           checkable_id: data.checkable_id,
           status: data.status,
           document_id: data.document_id,

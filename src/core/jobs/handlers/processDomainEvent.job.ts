@@ -82,6 +82,195 @@ const handlePoolThresholdMetReaction: DomainEventHandler = async (payload: any):
   return { handled: true, action: 'POOL_THRESHOLD_MET_DISPATCHED' }
 }
 
+const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  await Audit.logCustomAction({
+    activity: `Domain event processed: PROJECT_LIMIT_REVISED for project ${payload.entity_id || payload.project_id || ''}`,
+    userId: String(payload.user_id || 'system'),
+  }).catch(() => {})
+
+  const projectId = String(payload.entity_id || payload.project_id || payload.data?.project_id || '')
+  if (!projectId) {
+    return { handled: true, action: 'PROJECT_LIMIT_REVISED_SKIPPED_NO_PROJECT_ID' }
+  }
+
+  try {
+    const { db } = await import('@/lib/db')
+    const { projectRepository } = await import('@/infrastructure/di/modules/project.di')
+    const { acqProposalRepository, projectLimitService } = await import('@/infrastructure/di/modules/proposal.di')
+    const { routingActionService } = await import('@/core/workflow/services/RoutingActionService')
+
+    const project = await projectRepository.findById(projectId)
+    if (!project) {
+      return { handled: true, action: 'PROJECT_NOT_FOUND' }
+    }
+
+    const breachedProposals = await db.acq_proposal.findMany({
+      where: {
+        proj_cd: projectId,
+        overall_status: 'LimitBreached',
+      },
+      select: { proposal_id: true },
+    })
+
+    let transitionedCount = 0
+
+    for (const row of breachedProposals) {
+      const proposal = await acqProposalRepository.findById(row.proposal_id)
+      if (!proposal) continue
+
+      const limitCheck = await projectLimitService.checkProposalLimits(project, proposal)
+      if (limitCheck.isSuccess && !limitCheck.value?.isLimitBreached) {
+        proposal.approveBoardDeviation('SYSTEM')
+        await acqProposalRepository.save(proposal).catch(() => {})
+
+        await db.acq_proposal.update({
+          where: { proposal_id: row.proposal_id },
+          data: {
+            overall_status: 'AreaVetting',
+            updt_ts: Math.floor(Date.now() / 1000),
+            updt_by: 'SYSTEM',
+          },
+        }).catch(() => {})
+
+        await routingActionService.executeAction({
+          entityType: 'acq_proposal',
+          entityId: row.proposal_id,
+          action: 'FORWARD',
+          toState: 'AreaVetting',
+          targetPhase: 'AreaVetting',
+          mode: 'AUTO',
+          justification: 'SYSTEM_EVENT: Automated stage progression - Project limit revision resolved breach',
+          user: {
+            id: 'SYSTEM',
+            name: 'System Automation',
+            roles: ['SYSTEM'],
+          },
+        }).catch((err: any) => {
+          console.warn(`[handleProjectLimitRevisedReaction] Routing action warning:`, err?.message)
+        })
+
+        transitionedCount++
+      }
+    }
+
+    return {
+      handled: true,
+      action: 'PROJECT_LIMIT_REVISED_REEVALUATED',
+      details: { transitionedCount, totalBreached: breachedProposals.length },
+    }
+  } catch (err: any) {
+    console.error('[handleProjectLimitRevisedReaction] Error during limit re-evaluation:', err)
+    return { handled: true, action: 'PROJECT_LIMIT_REVISED_ERROR', details: err?.message }
+  }
+}
+
+const handleChecklistItemSubmitted: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  const chkId = String(payload.data?.chk_id || payload.chk_id || '')
+  const checkableType = String(payload.data?.checkable_type || payload.checkable_type || payload.module || '')
+  const checkableId = String(payload.data?.checkable_id || payload.checkable_id || payload.entity_id || '')
+  const userId = String(payload.user_id || 'system')
+
+  try {
+    await Audit.logCustomAction({
+      activity: `Domain event processed: CHECKLIST_ITEM_SUBMITTED for item ${chkId} on ${checkableType}:${checkableId}`,
+      userId,
+    })
+  } catch {}
+
+  return { handled: true, action: 'CHECKLIST_ITEM_SUBMITTED_LOGGED' }
+}
+
+const handleChecklistStageSatisfied: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  const stageCode = String(payload.data?.stage_code || payload.stage_code || '')
+  const checkableType = String(
+    payload.data?.checkable_type ||
+      payload.data?.entity_type ||
+      payload.checkable_type ||
+      payload.entity_type ||
+      payload.module ||
+      ''
+  )
+  const checkableId = String(
+    payload.data?.checkable_id ||
+      payload.data?.entity_id ||
+      payload.checkable_id ||
+      payload.entity_id ||
+      ''
+  )
+  const userId = String(payload.user_id || payload.data?.user_id || 'system')
+
+  try {
+    await Audit.logCustomAction({
+      activity: `Domain event processed: CHECKLIST_STAGE_SATISFIED for stage ${stageCode} on ${checkableType}:${checkableId}`,
+      userId,
+    })
+  } catch {}
+
+  let completionDetails: any = null
+  if (checkableType && checkableId && stageCode) {
+    try {
+      const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
+      const completeRes = await taskWorkflowEngine.completeChecklistTask({
+        entityType: checkableType,
+        entityId: checkableId,
+        stageCode,
+        completedBy: userId,
+      })
+      if (completeRes.isSuccess) {
+        completionDetails = completeRes.value
+      }
+    } catch (err: any) {
+      console.warn('[handleChecklistStageSatisfied] Failed to complete checklist task:', err?.message)
+    }
+  }
+
+  return {
+    handled: true,
+    action: completionDetails?.completed
+      ? 'CHECKLIST_STAGE_SATISFIED_TASK_COMPLETED'
+      : 'CHECKLIST_STAGE_SATISFIED_LOGGED',
+    details: completionDetails,
+  }
+}
+
+const handleDocumentLifecycleSync: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {
+  const data = payload?.payload || payload?.data || payload
+  const eventName = payload?.event_name || payload?.eventName || payload?.data?.event_name || ''
+  const instanceId = String(data.instanceId || data.document_instance_id || payload.entity_id || '')
+  const templateCode = String(data.templateCode || data.template_code || '')
+  const applicationId = String(data.applicationId || data.application_id || payload.entity_id || '')
+  const checkableType = data.checkableType || data.checkable_type || payload.module_code
+  const reason = data.reason || data.comment || ''
+
+  let action: 'VOIDED' | 'DELETED' | 'REVISION_REQUESTED' = 'VOIDED'
+  if (eventName.includes('REVISION') || data.action === 'REVISION_REQUESTED') {
+    action = 'REVISION_REQUESTED'
+  } else if (eventName.includes('DELETED') || data.action === 'DELETED') {
+    action = 'DELETED'
+  }
+
+  await Audit.logCustomAction({
+    activity: `Domain event processed: ${eventName || `DOCUMENT_${action}`} for document instance ${instanceId}`,
+    userId: String(payload.user_id || data.actorId || 'system'),
+  }).catch(() => {})
+
+  try {
+    const { generatedDocumentChecklistAdapter } = await import('@/infrastructure/di/modules/core.di')
+    await generatedDocumentChecklistAdapter.syncDocumentLifecycleToChecklist({
+      instanceId,
+      templateCode,
+      applicationId,
+      action,
+      reason,
+      checkableType,
+    })
+  } catch (err: any) {
+    console.warn(`[handleDocumentLifecycleSync] Error syncing document ${instanceId} lifecycle to checklist:`, err?.message)
+  }
+
+  return { handled: true, action: `DOCUMENT_${action}_SYNCED_TO_CHECKLIST` }
+}
+
 export const domainEventRegistry: Record<string, DomainEventHandler> = {
   // Acquisition & Milestones
   ACQUISITION_NOTIFIED: async (payload: any) => {
@@ -143,11 +332,31 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   // Compensation & Claims
   COMPENSATION_AWARD_PUBLISHED: async (payload: any) => {
     await invalidateContextualDocumentsHandler(payload).catch(() => {})
+    try {
+      await processNotificationEvent({
+        recipient_role: 'area_land_officer',
+        channel: 'IN_APP',
+        title: 'Compensation Award Published - Possession Unlock Advisory',
+        message: `Compensation award published for proposal/payroll ${payload.entity_id || payload.payroll_id || ''}. Statutory notice active; possession handover advisory triggered.`,
+        entity_id: payload.entity_id || payload.payroll_id,
+        module: 'possession',
+      } as any).catch(() => {})
+    } catch {}
     return { handled: true, action: 'AWARD_REACTIONS_COMPLETED' }
   },
 
   AWARD_PUBLISHED: async (payload: any) => {
     await invalidateContextualDocumentsHandler(payload).catch(() => {})
+    try {
+      await processNotificationEvent({
+        recipient_role: 'area_land_officer',
+        channel: 'IN_APP',
+        title: 'Compensation Award Published - Possession Unlock Advisory',
+        message: `Compensation award published for proposal/payroll ${payload.entity_id || payload.payroll_id || ''}. Statutory notice active; possession handover advisory triggered.`,
+        entity_id: payload.entity_id || payload.payroll_id,
+        module: 'possession',
+      } as any).catch(() => {})
+    } catch {}
     return { handled: true, action: 'AWARD_REACTIONS_COMPLETED' }
   },
 
@@ -175,6 +384,10 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   // Disbursement
   DISBURSEMENT_ORDER_APPROVED: createAuditHandler('DISBURSEMENT_ORDER_APPROVED'),
   DISBURSEMENT_COMPLETED: async (payload: any) => {
+    await onDisbursementCompletedReaction(payload).catch(() => {})
+    return { handled: true, action: 'XOR_REVOCATION_AND_CLAIMS_PAID' }
+  },
+  DISBURSEMENT_SETTLED: async (payload: any) => {
     await onDisbursementCompletedReaction(payload).catch(() => {})
     return { handled: true, action: 'XOR_REVOCATION_AND_CLAIMS_PAID' }
   },
@@ -206,7 +419,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   PROPOSAL_REJECTED: createAuditHandler('PROPOSAL_REJECTED'),
   PROPOSAL_CANCELLED: createAuditHandler('PROPOSAL_CANCELLED'),
   PROPOSAL_BOARD_APPROVED: createAuditHandler('PROPOSAL_BOARD_APPROVED'),
-  PROJECT_LIMIT_REVISED: createAuditHandler('PROJECT_LIMIT_REVISED'),
+  PROJECT_LIMIT_REVISED: handleProjectLimitRevisedReaction,
   PROPOSAL_LIMIT_BREACHED: createAuditHandler('PROPOSAL_LIMIT_BREACHED'),
 
   // Project Lifecycle
@@ -240,7 +453,9 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   },
   WORKFLOW_UPDATED: createAuditHandler('WORKFLOW_UPDATED'),
   DOCUMENT_REVIEWED: createAuditHandler('DOCUMENT_REVIEWED'),
-  DOCUMENT_REVISION_REQUESTED: createAuditHandler('DOCUMENT_REVISION_REQUESTED'),
+  DOCUMENT_REVISION_REQUESTED: handleDocumentLifecycleSync,
+  DOCUMENT_VOIDED: handleDocumentLifecycleSync,
+  DOCUMENT_DELETED: handleDocumentLifecycleSync,
   DOCUMENT_GENERATED: createAuditHandler('DOCUMENT_GENERATED'),
   STEP_GROUP_COMPLETED: createAuditHandler('STEP_GROUP_COMPLETED'),
   FILE_UPLOADED: createAuditHandler('FILE_UPLOADED'),
@@ -257,6 +472,11 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   ADMIN_ROLE_UPDATED: createAuditHandler('ADMIN_ROLE_UPDATED'),
   ADMIN_USER_CREATED: createAuditHandler('ADMIN_USER_CREATED'),
   ADMIN_USER_UPDATED: createAuditHandler('ADMIN_USER_UPDATED'),
+
+  // Checklist Events (Phase 2)
+  CHECKLIST_ITEM_SUBMITTED: handleChecklistItemSubmitted,
+  CHECKLIST_STAGE_SATISFIED: handleChecklistStageSatisfied,
+  CHECKLIST_UPDATED: createAuditHandler('CHECKLIST_UPDATED'),
 }
 
 export const processDomainEventHandler = async (
