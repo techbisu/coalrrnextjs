@@ -2,7 +2,6 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
 import { InternalNominateSchema } from '@/shared/schemas/nominee-pool.schema';
-import { db } from '@/lib/db';
 import { Decimal } from 'decimal.js';
 import { employmentConfig } from '@/core/config/employment.config';
 import { CheckNominationEligibilityUseCase } from './CheckNominationEligibilityUseCase';
@@ -38,10 +37,7 @@ export class InternalNominateUseCase implements IUseCase<any, any> {
     // INTERNAL path: resolve share acres from form_i_claim_plot (RoR reference).
     // No Form-I exists for this path — form_i_claim_id will be NULL.
     // Typed delegate — model is present in schema.prisma (share_reg_id → claims.share_register).
-    const sharePlot = await db.form_i_claim_plot.findFirst({
-      where: { id: data.share_reg_id },
-      select: { own_share_acres: true },
-    });
+    const sharePlot = await this.poolRepository.findSharePlotDetails({ share_reg_id: data.share_reg_id });
     if (!sharePlot || sharePlot.own_share_acres == null) {
       return Result.fail('SHARE_NOT_FOUND_IN_REGISTER');
     }

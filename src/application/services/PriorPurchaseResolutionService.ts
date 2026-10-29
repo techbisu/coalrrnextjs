@@ -1,5 +1,6 @@
-import { db } from '@/lib/db';
 import { proposalConfig } from '@/core/config/proposal.config';
+import type { IPlotRepository } from '@/domain/entities/plot/IPlotRepository';
+import { PrismaPlotRepository } from '@/infrastructure/persistence/repositories/PrismaPlotRepository';
 
 export interface AnnexurePlotItem {
   schedule_id: string;
@@ -51,6 +52,10 @@ export interface ReconciliationReport {
 }
 
 export class PriorPurchaseResolutionService {
+  constructor(
+    private readonly plotRepository: IPlotRepository = new PrismaPlotRepository()
+  ) {}
+
   /**
    * Pure derivation function mapping (P, T) to Annexure State.
    * Matches the DB GENERATED ALWAYS AS column in acquisition.plot_schedule.
@@ -86,32 +91,13 @@ export class PriorPurchaseResolutionService {
 
     // ── Precedence 1: Land-records era (master.khatian_share + master.mutation) ──
     try {
-      const landRecordsCheck: any[] = await db.$queryRaw`
-        SELECT
-          COALESCE(SUM(ks.share_acres), 0)::numeric as active_shares,
-          COALESCE((
-            SELECT SUM(ms.mutated_acres)
-            FROM master.mutation_share ms
-            JOIN master.mutation m ON m.mutation_id = ms.mutation_id
-            WHERE ms.share_id = ks.share_id
-              AND m.status IN ('APPLIED', 'PROCESSED')
-          ), 0)::numeric as pending_mutation_acres
-        FROM master.khatian_share ks
-        JOIN master.khatian k     ON k.khatian_id = ks.khatian_id
-        JOIN master.land_owner lo ON lo.owner_id  = ks.owner_id
-        WHERE (${plotIdBigInt}::bigint IS NOT NULL AND k.plot_id = ${plotIdBigInt})
-           OR (${mouzaLgdBigInt}::bigint IS NOT NULL AND k.mouza_lgd = ${mouzaLgdBigInt} AND ${params.plotNo || ''} != '' AND k.khatian_no = ${params.plotNo || ''})
-          AND lo.owner_code LIKE 'ECL%'
-          AND ks.status = 'ACTIVE'
-        GROUP BY ks.share_id;
-      `;
-
-      if (landRecordsCheck && landRecordsCheck.length > 0) {
-        let totalP = 0;
-        for (const row of landRecordsCheck) {
-          totalP += Number(row.active_shares || 0) + Number(row.pending_mutation_acres || 0);
-        }
-        return Number(totalP.toFixed(4));
+      const landRecordsAcres = await this.plotRepository.getLandRecordsPurchasedAcres({
+        plotId: plotIdBigInt,
+        mouzaLgd: mouzaLgdBigInt,
+        plotNo: params.plotNo,
+      });
+      if (landRecordsAcres > 0) {
+        return landRecordsAcres;
       }
     } catch {
       // Land records tables might not be populated; fall through to legacy precedence
@@ -120,13 +106,9 @@ export class PriorPurchaseResolutionService {
     // ── Precedence 2: Attested / Legacy source (master.plot_purchase_status) ──
     try {
       if (plotIdBigInt) {
-        const ppsRows: any[] = await db.$queryRaw`
-          SELECT COALESCE(SUM(acquired_area), 0)::numeric as attested_acres
-          FROM master.plot_purchase_status
-          WHERE plot_id = ${plotIdBigInt};
-        `;
-        if (ppsRows && ppsRows.length > 0 && Number(ppsRows[0].attested_acres) > 0) {
-          return Number(Number(ppsRows[0].attested_acres).toFixed(4));
+        const attested = await this.plotRepository.getAttestedPurchasedAcres(plotIdBigInt);
+        if (attested > 0) {
+          return attested;
         }
       }
     } catch {
@@ -136,21 +118,8 @@ export class PriorPurchaseResolutionService {
     // ── Precedence 3: plot_schedule existing attested value (if any) ──
     if (params.plotNo && mouzaLgdBigInt) {
       try {
-        const sched = await db.plot_schedule.findFirst({
-          where: {
-            plot_no: params.plotNo,
-            mouza_lgd: mouzaLgdBigInt,
-            del_ts: null
-          },
-          select: {
-            previously_purchased_area: true,
-            annexure_b_exhausted_area: true
-          }
-        });
-        if (sched) {
-          const val = Number(sched.previously_purchased_area || sched.annexure_b_exhausted_area || 0);
-          if (val > 0) return Number(val.toFixed(4));
-        }
+        const val = await this.plotRepository.getAttestedPriorPurchaseFromSchedule(params.plotNo, mouzaLgdBigInt);
+        if (val > 0) return val;
       } catch {
         // Ignore
       }
@@ -168,14 +137,10 @@ export class PriorPurchaseResolutionService {
    * Invariant: Total B + Total C === Gross RoR Area.
    */
   async buildAnnexureSummary(proposalId: string): Promise<AnnexureSummaryDTO> {
-    const plots = await db.plot_schedule.findMany({
-      where: {
-        proposal_id: proposalId,
-        del_ts: null,
-        acq_status: { notIn: [...proposalConfig.inactivePlotStatuses] }
-      },
-      orderBy: { plot_no: 'asc' }
-    });
+    const plots = await this.plotRepository.getPlotsForAnnexureSummary(
+      proposalId,
+      proposalConfig.inactivePlotStatuses
+    );
 
     const plotsA: AnnexurePlotItem[] = [];
     const plotsB: AnnexurePlotItem[] = [];
@@ -268,19 +233,7 @@ export class PriorPurchaseResolutionService {
    * Compares stored previously_purchased_area against live resolved values.
    */
   async reconciliationSweep(proposalId?: string): Promise<ReconciliationReport> {
-    const where: any = { del_ts: null };
-    if (proposalId) where.proposal_id = proposalId;
-
-    const plots = await db.plot_schedule.findMany({
-      where,
-      select: {
-        schedule_id: true,
-        plot_no: true,
-        plot_id: true,
-        mouza_lgd: true,
-        previously_purchased_area: true
-      }
-    });
+    const plots = await this.plotRepository.getPlotsForReconciliation(proposalId);
 
     const discrepancies: DiscrepancyReportItem[] = [];
 

@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 import { GetProposalsUseCase, CreateProposalUseCase } from '@/application/use-cases/proposal'
 import { getProposalsUseCase, createProposalUseCase } from '@/infrastructure/di/Container'
-import { CreateProposalSchema } from '@/core/validation/schemas/proposal.schema'
+import { CreateProposalSchema } from '@/shared/schemas/proposal.schema'
 
 export async function GET() {
   try {

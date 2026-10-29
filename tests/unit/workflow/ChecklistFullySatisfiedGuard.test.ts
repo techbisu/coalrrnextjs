@@ -188,3 +188,4 @@ describe('ChecklistFullySatisfiedGuard', () => {
     expect(result.error).toContain('Checklist status evaluation failed: Database connection timeout')
   })
 })
+

@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     await db.form_i_claim.update({
       where: { id: claim.id },
       data: {
-        status: 'Published',
+        state: 'Published',
         updt_ts: now,
       },
     })

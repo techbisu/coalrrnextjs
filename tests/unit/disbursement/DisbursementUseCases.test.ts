@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CreateDisbursementOrderUseCase } from '@/application/use-cases/disbursement/CreateDisbursementOrderUseCase'
 import { CheckConvergenceUseCase } from '@/application/use-cases/disbursement/CheckConvergenceUseCase'
-import { ExecuteDisbursementPaymentUseCase } from '@/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase'
+import { ReleaseDisbursementBatchUseCase } from '@/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase'
+import { SettleDisbursementBatchUseCase } from '@/application/use-cases/disbursement/SettleDisbursementBatchUseCase'
+import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import { TransformToTribunalUseCase } from '@/application/use-cases/disbursement/TransformToTribunalUseCase'
 import { ApproveDisbursementOrderUseCase } from '@/application/use-cases/disbursement/ApproveDisbursementOrderUseCase'
 import { DisbursementSecurityService } from '@/modules/disbursement/services/DisbursementSecurityService'
@@ -88,13 +90,62 @@ class MockDisbursementRepository implements IDisbursementRepository {
     return created
   }
 
-  async updateOrderStatus(orderId: string, status: string): Promise<boolean> {
+  ledgerEntries = new Map<string, FormDLedgerRecordDTO>()
+
+  async updateOrderStatus(
+    orderId: string,
+    status: string,
+    metadata?: Record<string, unknown>
+  ): Promise<boolean> {
     const ord = this.orders.get(orderId)
     if (ord) {
       ord.status = status
+      if (metadata?.rtgs_status) ord.rtgs_status = String(metadata.rtgs_status)
+      if (metadata?.rtgs_urn) ord.rtgs_urn = String(metadata.rtgs_urn)
+      if (metadata?.rtgs_ack_file_id) ord.rtgs_ack_file_id = String(metadata.rtgs_ack_file_id)
       return true
     }
     return false
+  }
+
+  async createFormDLedgerRecord(data: any): Promise<FormDLedgerRecordDTO> {
+    const entry: FormDLedgerRecordDTO = {
+      id: data.id || `led-${this.ledgerEntries.size + 1}`,
+      order_id: data.order_id,
+      proposal_id: data.proposal_id,
+      plot_id: data.plot_id,
+      payee_type: data.payee_type,
+      payee_pan_hash: data.payee_pan_hash,
+      payee_name: data.payee_name,
+      amount_land: data.amount_land,
+      amount_rnr: data.amount_rnr,
+      paid_at: new Date().toISOString(),
+      state: data.state || 'RELEASED',
+      entry_by: data.entry_by,
+      idempotency_key: data.idempotency_key,
+    }
+    this.ledgerEntries.set(entry.id, entry)
+    return entry
+  }
+
+  async findFormDLedgerByBatchId(batchId: string): Promise<FormDLedgerRecordDTO[]> {
+    return Array.from(this.ledgerEntries.values()).filter((e) => e.order_id === batchId)
+  }
+
+  async settleFormDLedgerRecord(
+    _lineId: string,
+    _utr: string,
+    _actor: string
+  ): Promise<boolean> {
+    return true
+  }
+
+  async updateClaimPaymentStatus(
+    _claimId: string,
+    _status: string,
+    _actor: string
+  ): Promise<boolean> {
+    return true
   }
 
   clearedTribunalPossessionFreezes: Array<{ orderId: string; actor: string }> = []
@@ -434,8 +485,8 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
     })
   })
 
-  describe('ExecuteDisbursementPaymentUseCase', () => {
-    it('executes payment after FINANCE_APPROVED and fires EventBus', async () => {
+  describe('ReleaseDisbursementBatchUseCase & SettleDisbursementBatchUseCase', () => {
+    it('releases batch from CONVERGENCE_VERIFIED and settles with UTR reference, firing EventBus', async () => {
       const { EventBus } = await import('@/core/notifications/EventBus')
 
       const createUseCase = new CreateDisbursementOrderUseCase(repo)
@@ -452,6 +503,7 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
             payroll_id: 'm4-pay-1',
             payroll_line_id: 'm4-line-1',
             share_reg_id: 'share-1',
+            claim_id: 'claim-1',
             covers_land: true,
             amount: 250000,
           },
@@ -460,38 +512,56 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
 
       const orderId = (created as any).value.order_id
 
-      // Advance order through workflow: DRAFT → CONVERGENCE_VERIFIED → FINANCE_APPROVED
+      // Order must be CONVERGENCE_VERIFIED before release
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.FINANCE_APPROVED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-TEST-12345',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService)
+      const releaseResult = await releaseUseCase.execute({
+        batch_id: orderId,
         actor: 'finance_officer',
       })
 
-      expect(result.isSuccess).toBe(true)
-      if (result.isSuccess) {
-        expect(result.value.status).toBe(disbursementConfig.orderStatuses.EXECUTED)
-        expect(result.value.rtgs_urn).toBe('UTR-TEST-12345')
+      expect(releaseResult.isSuccess).toBe(true)
+      if (releaseResult.isSuccess) {
+        expect(releaseResult.value.status).toBe(disbursementConfig.orderStatuses.RELEASED)
+        expect(releaseResult.value.batch_hash).toBeDefined()
       }
 
-      // EventBus.publish must have been called
-      expect(EventBus.publish).toHaveBeenCalled()
+      // EventBus.publish must have been called for DISBURSEMENT_RELEASED
+      expect(EventBus.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ event_name: 'DISBURSEMENT_RELEASED' }),
+        undefined
+      )
 
-      // Second attempt must fail (anti-double-pay)
-      const secondAttempt = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-TEST-12345',
+      // Now settle the batch
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const settleResult = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-TEST-12345',
         actor: 'finance_officer',
       })
 
-      expect(secondAttempt.isFailure).toBe(true)
-      expect(secondAttempt.error).toBe('validation.disbursement.order_already_executed')
+      expect(settleResult.isSuccess).toBe(true)
+      if (settleResult.isSuccess) {
+        expect(settleResult.value.status).toBe(disbursementConfig.orderStatuses.SETTLED)
+        expect(settleResult.value.claims_marked_paid).toBe(1)
+      }
+
+      // Strict Idempotency: Second attempt to settle returns existing result without duplicating
+      const secondAttempt = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-TEST-12345',
+        actor: 'finance_officer',
+      })
+
+      expect(secondAttempt.isSuccess).toBe(true)
+      if (secondAttempt.isSuccess) {
+        expect(secondAttempt.value.status).toBe(disbursementConfig.orderStatuses.SETTLED)
+      }
     })
 
-    it('rejects DRAFT order — execution requires convergence or finance approval', async () => {
+    it('rejects DRAFT batch release — requires CONVERGENCE_VERIFIED status', async () => {
       const createUseCase = new CreateDisbursementOrderUseCase(repo)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
@@ -499,22 +569,31 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
         payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
         total_amount: 100000,
         entry_by: 'user-1',
+        lines: [
+          {
+            source_module: disbursementConfig.sourceModules.COMPENSATION_PAYROLL,
+            payroll_id: 'm4-pay-draft',
+            payroll_line_id: 'm4-line-draft',
+            covers_land: true,
+            amount: 100000,
+          },
+        ],
       })
 
       const orderId = (created as any).value.order_id
-      // Order is DRAFT by default — should NOT be executable
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-DRAFT-000',
+      // Order is DRAFT by default — should NOT be releasable
+      const formDLedgerService = new FormDLedgerService(repo)
+      const releaseUseCase = new ReleaseDisbursementBatchUseCase(repo, formDLedgerService)
+      const result = await releaseUseCase.execute({
+        batch_id: orderId,
         actor: 'finance_officer',
       })
 
       expect(result.isFailure).toBe(true)
-      expect(result.error).toBe('validation.disbursement.order_not_ready_for_execution')
+      expect(result.error).toContain('batch_not_converged')
     })
 
-    it('rejects execution from CONVERGENCE_VERIFIED status (strictly requires FINANCE_APPROVED)', async () => {
+    it('rejects settlement from unreleased status (requires RELEASED)', async () => {
       const createUseCase = new CreateDisbursementOrderUseCase(repo)
       const created = await createUseCase.execute({
         proposal_id: sampleProposalId,
@@ -537,25 +616,16 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       const orderId = (created as any).value.order_id
       await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-CONV-999',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const result = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-CONV-999',
         actor: 'finance_officer',
       })
 
-      // Finding A.3: CONVERGENCE_VERIFIED cannot execute directly without FINANCE_APPROVED
       expect(result.isFailure).toBe(true)
-      expect(result.error).toBe('validation.disbursement.order_not_ready_for_execution')
-
-      // Once approved, execution succeeds
-      await repo.approveOrder(orderId, 'finance_lead')
-      const approvedExecResult = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-CONV-999',
-        actor: 'finance_officer',
-      })
-      expect(approvedExecResult.isSuccess).toBe(true)
+      expect(result.error).toBe('validation.disbursement.batch_not_released')
     })
   })
 
@@ -674,13 +744,13 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       })
 
       const orderId = (created as any).value.order_id
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.FINANCE_APPROVED)
+      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-JOB-001',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const result = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-JOB-001',
         actor: 'finance_officer',
       })
 
@@ -716,13 +786,13 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       })
 
       const orderId = (created as any).value.order_id
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.FINANCE_APPROVED)
+      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-MONEY-001',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const result = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-MONEY-001',
         actor: 'finance_officer',
       })
 
@@ -940,14 +1010,14 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       })
 
       const orderId = (created as any).value.order_id
-      // Advance to FINANCE_APPROVED
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED)
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.FINANCE_APPROVED)
+      // Advance to RELEASED
+      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      const result = await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-TRIBUNAL-999',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      const result = await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-TRIBUNAL-999',
         actor: 'finance_officer',
       })
 
@@ -969,12 +1039,13 @@ describe('Disbursement & Permanent Ledger Use Cases (Module 8)', () => {
       })
 
       const orderId = (created as any).value.order_id
-      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.FINANCE_APPROVED)
+      await repo.updateOrderStatus(orderId, disbursementConfig.orderStatuses.RELEASED)
 
-      const executeUseCase = new ExecuteDisbursementPaymentUseCase(repo)
-      await executeUseCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'UTR-REGULAR-123',
+      const formDLedgerService = new FormDLedgerService(repo)
+      const settleUseCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService)
+      await settleUseCase.execute({
+        batch_id: orderId,
+        batch_utr: 'UTR-REGULAR-123',
         actor: 'finance_officer',
       })
 

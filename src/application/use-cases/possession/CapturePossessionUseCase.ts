@@ -6,6 +6,7 @@ import {
   CapturePossessionInput,
 } from '@/shared/schemas/possession.schema';
 import { Audit } from '@/core/audit/services/AuditService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export interface CaptureResult {
   possession_id: string;
@@ -80,7 +81,7 @@ export class CapturePossessionUseCase
 
       // 5. Update or create the possession record
       let record: PossessionRecordEntity;
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000));
+      const epochTs = nowEpoch();
 
       if (possession_id) {
         record = await this.repo.updateRecord(possession_id, {
@@ -94,7 +95,7 @@ export class CapturePossessionUseCase
           incomplete_reason: incomplete_reason || null,
           follow_up_date: follow_up_date ? new Date(follow_up_date) : null,
           taken_by: captured_by,
-          taken_ts: nowEpoch,
+          taken_ts: epochTs,
         });
       } else {
         const generatedId = `POSS-${proposal_id.slice(0, 8)}-${Date.now().toString().slice(-6)}`;
@@ -112,9 +113,9 @@ export class CapturePossessionUseCase
           rejection_reason: rejectionReason,
           incomplete_reason: incomplete_reason || null,
           follow_up_date: follow_up_date ? new Date(follow_up_date) : null,
-          client_ts: nowEpoch,
+          client_ts: epochTs,
           taken_by: captured_by,
-          taken_ts: nowEpoch,
+          taken_ts: epochTs,
           entry_by: captured_by,
         });
       }

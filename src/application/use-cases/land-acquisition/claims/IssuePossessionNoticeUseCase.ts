@@ -1,7 +1,10 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
-import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
+import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
+import { PrismaClaimRepository } from '@/infrastructure/persistence/repositories/PrismaClaimRepository'
+import type { IDocumentInstanceRepository } from '@/modules/document-engine/domain/IDocumentInstanceRepository'
+import { PrismaDocumentInstanceRepository } from '@/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository'
 
 export interface IssuePossessionNoticeDTO {
   claim_id: string
@@ -11,6 +14,11 @@ export interface IssuePossessionNoticeDTO {
 }
 
 export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNoticeDTO, any> {
+  constructor(
+    private readonly claimRepository: IClaimRepository = new PrismaClaimRepository(),
+    private readonly documentInstanceRepository: IDocumentInstanceRepository = new PrismaDocumentInstanceRepository()
+  ) {}
+
   async execute(dto: IssuePossessionNoticeDTO): Promise<Result<any>> {
     try {
       const { claim_id, officer_id = 'system', remarks } = dto
@@ -19,14 +27,7 @@ export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNot
         return Fail('Claim ID is required')
       }
 
-      const claim = await db.form_i_claim.findFirst({
-        where: {
-          OR: [{ id: claim_id }, { claim_code: claim_id }],
-        },
-        include: {
-          form_i_claim_plot: true,
-        },
-      })
+      const claim = await this.claimRepository.findClaimByIdOrCode(claim_id)
 
       if (!claim) {
         return Fail(`Claim ${claim_id} not found`)
@@ -35,36 +36,20 @@ export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNot
       const now = new Date()
 
       // 1. Clear any active workflow freezes in disbursement schema
-      try {
-        await db.$executeRaw`
-          UPDATE disbursement.workflow_freeze
-          SET status = 'CLEARED',
-              cleared_ts = ${now},
-              cleared_reason = ${remarks || 'Form-III 21-day statutory window completed successfully'}
-          WHERE entity_id = ${claim.id} AND status = 'ACTIVE'
-        `
-      } catch {
-        // Non-blocking fallback
-      }
+      await this.claimRepository.clearDisbursementFreezesForClaim(claim.id, remarks, now)
 
       // 2. Advance Form-I Claim state to PaymentEligible
-      await db.form_i_claim.update({
-        where: { id: claim.id },
-        data: {
-          status: 'PaymentEligible',
-          ecl_approval_status: 'APPROVED',
-          updt_ts: now,
-          updt_by: officer_id,
-        },
+      await this.claimRepository.updateClaimState(claim.id, {
+        state: 'PaymentEligible',
+        ecl_approval_status: 'APPROVED',
+        updt_ts: now,
+        updt_by: officer_id,
       })
 
       // 3. Generate Form-XXII (Form 22 Possession Certificate) document instance
-      let form22Doc = await db.document_instance.findFirst({
-        where: {
-          template_code: { in: ['CLAIM_FORM_XXII', 'FORM_XXII'] },
-          application_id: claim.id,
-        },
-      })
+      let form22Doc = this.documentInstanceRepository.findByTemplatesAndApplication
+        ? await this.documentInstanceRepository.findByTemplatesAndApplication(['CLAIM_FORM_XXII', 'FORM_XXII'], claim.id)
+        : await this.documentInstanceRepository.findLatestByTemplateAndApplication('CLAIM_FORM_XXII', claim.id)
 
       const signatureData = [
         {
@@ -77,28 +62,23 @@ export class IssuePossessionNoticeUseCase implements IUseCase<IssuePossessionNot
       ]
 
       if (form22Doc) {
-        form22Doc = await db.document_instance.update({
-          where: { document_instance_id: form22Doc.document_instance_id },
-          data: {
-            status: 'COMPLETED',
-            signature_data_json: signatureData as any,
-            updt_ts: now,
-            updt_by: officer_id,
-          },
+        form22Doc = await this.documentInstanceRepository.update(form22Doc.document_instance_id, {
+          status: 'COMPLETED',
+          signature_data_json: signatureData as any,
+          updt_ts: now,
+          updt_by: officer_id,
         })
       } else {
-        form22Doc = await db.document_instance.create({
-          data: {
-            document_instance_id: randomUUID(),
-            template_code: 'CLAIM_FORM_XXII',
-            application_id: claim.id,
-            context_id: (claim as any).proposal_id || claim.id,
-            context_type: 'form_i_claim',
-            status: 'COMPLETED',
-            signature_data_json: signatureData as any,
-            entry_by: officer_id,
-            updt_by: officer_id,
-          },
+        form22Doc = await this.documentInstanceRepository.create({
+          document_instance_id: randomUUID(),
+          template_code: 'CLAIM_FORM_XXII',
+          application_id: claim.id,
+          context_id: (claim as any).proposal_id || claim.id,
+          context_type: 'form_i_claim',
+          status: 'COMPLETED',
+          signature_data_json: signatureData as any,
+          entry_by: officer_id,
+          updt_by: officer_id,
         })
       }
 

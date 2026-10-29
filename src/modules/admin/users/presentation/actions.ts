@@ -9,7 +9,7 @@ import {
 import { getCurrentUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { authorize } from '@/core/authorization/middleware/authorize'
-import { userSchema, updateUserSchema } from '@/core/validation/schemas/user.schema'
+import { userSchema, updateUserSchema } from '@/shared/schemas/user.schema'
 
 export async function fetchTenantsAction(): Promise<{ data?: any[], error?: string }> {
   try {

@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const updated = await db.form_i_claim.update({
       where: { id },
       data: {
-        state: 'POSSESSION_NOTICED',
+        state: 'PossessionNoticed',
         updt_ts: new Date(),
         updt_by: user?.id || 'system',
       },

@@ -640,7 +640,7 @@ model document_template_signature {
   @@schema("public")
 }
 
-/// @deprecated Unused legacy event registry; runtime events use InProcessEventBus. Scheduled for drop in M53.
+/// Unused legacy event registry; runtime events use InProcessEventBus. Scheduled for drop in M53.
 model event_registry {
   id                String              @id
   event_name        String              @unique
@@ -724,7 +724,6 @@ model form_i_claim {
   claim_source                         String                      @default("CITIZEN") @db.VarChar(10)
   payee_type                           String                      @default("INDIVIDUAL") @db.VarChar(20)
   ownership_source                     String                      @default("RECORDED_OWNER") @db.VarChar(24)
-  status                               String                      @default("Drafting") @db.VarChar(25)
   submitted_at                         DateTime?                   @db.Timestamp(6)
   transparency_window_ends_at          DateTime?                   @db.Timestamp(6)
   form_v_eligible                      Boolean                     @default(false)

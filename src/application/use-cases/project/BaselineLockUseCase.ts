@@ -4,7 +4,6 @@ import { ProjectApproval } from '@/domain/entities/project/ProjectApproval'
 import { ProjectApprovalLocation } from '@/domain/entities/project/ProjectApprovalLocation'
 import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
-import { db } from '@/lib/db'
 
 export interface BaselineLockRequest {
   projectId: string
@@ -60,59 +59,14 @@ export class BaselineLockUseCase implements IUseCase<BaselineLockRequest, void> 
 
     // 2. Perform DB Transaction
     try {
-      await db.$transaction(async (tx) => {
-        // Insert approval
-        const aprvData = approval.toPersistence()
-        await tx.projAprv.create({
-          data: {
-            aprvCd: aprvData.aprvCd,
-            projCd: aprvData.projCd,
-            aprvArea: aprvData.aprvArea,
-            areaAcq: aprvData.areaAcq,
-            empSanc: aprvData.empSanc,
-            aprvDt: aprvData.aprvDt,
-            aprvRefNo: aprvData.aprvRefNo,
-            isActive: aprvData.isActive,
-            aprvDocId: aprvData.aprvDocId,
-            aprvType: aprvData.aprvType,
-            aprvLevel: aprvData.aprvLevel,
-            entryTs: aprvData.entryTs,
-            updtTs: aprvData.updtTs
-          }
+      if (this.projectRepository.saveBaselineLock) {
+        await this.projectRepository.saveBaselineLock(project, approval, locations, {
+          approvedAreaAcres: request.approvedAreaAcres,
+          approvedBudgetINR: request.approvedBudgetINR,
+          approvedJobs: request.approvedJobs,
+          userId: request.userId,
         })
-
-        // Insert locations
-        if (locations.length > 0) {
-          await tx.projAprvLocation.createMany({
-            data: locations.map(loc => {
-              const locData = loc.toPersistence()
-              return {
-                aprvLocationCode: locData.aprvLocationCode,
-                aprvCd: locData.aprvCd,
-                mouzaLgd: locData.mouzaLgd as bigint,
-                approvedArea: locData.approvedArea,
-                landClassBreakup: locData.landClassBreakup ?? undefined,
-                entryTs: locData.entryTs,
-                updtTs: locData.updtTs
-              }
-            })
-          })
-        }
-
-        // Update master.project
-        project.lock(request.userId)
-        await tx.project.update({
-          where: { projCd: project.id },
-          data: {
-            status: 1,
-            lockedAt: new Date(),
-            totalApprovedArea: Number(request.approvedAreaAcres),
-            landBudget: Number(request.approvedBudgetINR),
-            totalEmpSanctioned: request.approvedJobs,
-            updtTs: Math.floor(Date.now() / 1000)
-          }
-        })
-      });
+      }
       await EventBus.publish({
         event_name: 'PROJECT_BASELINE_LOCKED',
         module: MODULE_CODES.PROJECT,

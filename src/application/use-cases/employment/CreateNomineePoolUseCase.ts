@@ -1,8 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { Decimal } from 'decimal.js'
-import { createHash } from 'crypto'
-import { db } from '@/lib/db'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { CreateNomineePoolInput, CreateNomineePoolSchema } from '@/shared/schemas/nominee-pool.schema'
 import { employmentConfig } from '@/core/config/employment.config'
@@ -29,10 +28,12 @@ export class CreateNomineePoolUseCase implements IUseCase<CreateNomineePoolReque
 
       if (data.nominee_pan) {
         const cleanPan = data.nominee_pan.trim().toUpperCase()
-        nomineePanHash = createHash('sha256').update(`PAN:${cleanPan}`).digest('hex')
-        panLast4 = cleanPan.slice(-4)
-        candidateHashes.push(nomineePanHash)
-        candidateHashes.push(createHash('sha256').update(cleanPan).digest('hex'))
+        const canonicalPanHash = IdentityCryptoService.hashPAN(cleanPan)
+        if (canonicalPanHash) {
+          nomineePanHash = canonicalPanHash
+          panLast4 = cleanPan.slice(-4)
+          candidateHashes.push(canonicalPanHash)
+        }
       } else if (nomineePanHash) {
         candidateHashes.push(nomineePanHash)
       }
@@ -68,34 +69,19 @@ export class CreateNomineePoolUseCase implements IUseCase<CreateNomineePoolReque
 
       // ── 3. BR-1 Statutory Lifetime Gate (One Job per PAN) ─────────────────
       // a. Check if PAN has already consumed a job in entitlement_ledger
-      const consumedJob = await db.entitlement_ledger.findFirst({
-        where: {
-          payee_pan_hash: { in: candidateHashes },
-          delta_type: 'JOB_CONSUMED',
-        },
-      })
+      const consumedJob = await this.poolRepository.hasCandidateJobConsumed(candidateHashes)
       if (consumedJob) {
         return Result.fail('employment.pan_already_employed')
       }
 
       // b. Check if PAN has an appointed application in employment.application
-      const appointedApp = await db.application.findFirst({
-        where: {
-          nominee_pan_hash: { in: candidateHashes },
-          state: employmentConfig.appStates.APPOINTED,
-        },
-      })
+      const appointedApp = await this.poolRepository.hasCandidateAppointedApplication(candidateHashes)
       if (appointedApp) {
         return Result.fail('employment.pan_already_employed')
       }
 
       // c. Check if PAN already has an active nominee pool
-      const existingPool = await db.employment_nominee_pool.findFirst({
-        where: {
-          nominee_pan_hash: { in: candidateHashes },
-          status: { in: [employmentConfig.poolStatuses.FORMING, employmentConfig.poolStatuses.THRESHOLD_MET, employmentConfig.poolStatuses.CONSUMED] },
-        },
-      })
+      const existingPool = await this.poolRepository.hasActiveNomineePoolForCandidates(candidateHashes)
       if (existingPool) {
         return Result.fail('employment.duplicate_nominee_pool')
       }
@@ -105,10 +91,8 @@ export class CreateNomineePoolUseCase implements IUseCase<CreateNomineePoolReque
         return Result.fail('employment.nominee_underage')
       }
 
-      const pafMember = await db.paf_family_member.findFirst({
-        where: { pan_hash: { in: candidateHashes } },
-      })
-      if (pafMember && pafMember.age !== null && pafMember.age < 18) {
+      const pafMemberUnderage = await this.poolRepository.isPafMemberUnderage(candidateHashes)
+      if (pafMemberUnderage) {
         return Result.fail('employment.nominee_underage')
       }
 
@@ -122,38 +106,16 @@ export class CreateNomineePoolUseCase implements IUseCase<CreateNomineePoolReque
 
       // ── 5. BR-2 XOR Burn Rule (Monetary In-Lieu Pre-Check) ────────────────
       for (const contrib of data.contributions) {
-        // a. Entitlement ledger monetary exhaustion
-        const monetaryLedger = await db.entitlement_ledger.findFirst({
-          where: {
-            share_reg_id: contrib.share_reg_id,
-            delta_type: 'AREA_EXHAUSTED_MONETARY',
-          },
-        })
-        if (monetaryLedger) {
+        const exhaustedCheck = await this.poolRepository.isShareMonetaryExhausted(contrib.share_reg_id)
+        if (exhaustedCheck.isExhausted) {
+          if (exhaustedCheck.reason === 'OPTED_MONETARY_IN_LIEU') {
+            return Result.fail('employment.monetary_in_lieu_opted')
+          }
           return Result.fail('employment.share_monetary_exhausted')
-        }
-
-        // b. Share register status
-        const shareRecord = await db.share_register.findUnique({
-          where: { share_reg_id: contrib.share_reg_id },
-        })
-        if (shareRecord && shareRecord.share_status === 'EXHAUSTED_MONETARY') {
-          return Result.fail('employment.share_monetary_exhausted')
-        }
-
-        // c. Form-I claim plot opted_monetary_in_lieu
-        const monetaryClaimPlot = await db.form_i_claim_plot.findFirst({
-          where: {
-            share_reg_id: contrib.share_reg_id,
-            opted_monetary_in_lieu: true,
-          },
-        })
-        if (monetaryClaimPlot) {
-          return Result.fail('employment.monetary_in_lieu_opted')
         }
       }
 
-      // ── 6. Atomic Persistence with Transaction ────────────────────────────
+      // ── 6. Atomic Persistence ─────────────────────────────────────────────
       const contributionsData = data.contributions.map((c) => ({
         share_reg_id: c.share_reg_id,
         share_acres: new Decimal(c.share_acres.toString()),
@@ -162,24 +124,19 @@ export class CreateNomineePoolUseCase implements IUseCase<CreateNomineePoolReque
         form_i_claim_id: c.form_i_claim_id,
       }))
 
-      const createdPool = await db.$transaction(async (tx) => {
-        return this.poolRepository.createNomineePoolWithContributions(
-          {
-            proj_cd: data.proj_cd,
-            nominee_name: data.nominee_name,
-            nominee_pan_hash: nomineePanHash!,
-            nominee_pan_last4: panLast4,
-            relationship_with_landloser: data.relationship_with_landloser,
-            owner_id: data.owner_id,
-            pooled_acreage: totalAcres,
-            threshold_met: true,
-            apply_button_unlocked: true,
-            status: employmentConfig.poolStatuses.THRESHOLD_MET,
-            entry_by: request.actor_id,
-            contributions: contributionsData,
-          },
-          tx
-        )
+      const createdPool = await this.poolRepository.createNomineePoolWithContributions({
+        proj_cd: data.proj_cd,
+        nominee_name: data.nominee_name,
+        nominee_pan_hash: nomineePanHash!,
+        nominee_pan_last4: panLast4,
+        relationship_with_landloser: data.relationship_with_landloser,
+        owner_id: data.owner_id,
+        pooled_acreage: totalAcres,
+        threshold_met: true,
+        apply_button_unlocked: true,
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
+        entry_by: request.actor_id,
+        contributions: contributionsData,
       })
 
       return Result.ok(createdPool)

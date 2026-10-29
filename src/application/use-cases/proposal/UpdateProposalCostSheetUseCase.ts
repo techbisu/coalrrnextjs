@@ -21,7 +21,7 @@ export class UpdateProposalCostSheetUseCase {
       }
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, existing.acq_mode_id)
-      const state = await resolveCurrentState(proposalId)
+      const state = await resolveCurrentState(proposalId).catch(() => existing.overall_status)
       const isEditable = await workflowStateService.allowsEdit(wfCode, state)
       if (!isEditable) {
         return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')

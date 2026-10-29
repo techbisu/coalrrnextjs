@@ -1,3 +1,6 @@
+import { IPafCensusRepository } from '@/modules/paf/interfaces/IPafCensusRepository'
+import { PrismaPafCensusRepository } from '@/infrastructure/persistence/repositories/PrismaPafCensusRepository'
+import Decimal from 'decimal.js'
 /**
  * RegisterPafCensusUseCase (Wave 2 - M6)
  *
@@ -15,8 +18,6 @@
  */
 
 import { randomUUID } from 'crypto'
-import { Prisma } from '@/lib/generated/prisma/client'
-import { db } from '@/lib/db'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { nowEpoch } from '@/shared/utils/epoch'
@@ -42,7 +43,63 @@ export interface RegisterPafCensusResponse {
 export class RegisterPafCensusUseCase
   implements IUseCase<RegisterPafCensusRequest, RegisterPafCensusResponse>
 {
-  constructor(private readonly prisma: any = db) {}
+  private readonly repo: IPafCensusRepository
+
+  constructor(repoOrPrisma?: any) {
+    if (!repoOrPrisma) {
+      this.repo = new PrismaPafCensusRepository()
+    } else if (typeof repoOrPrisma.saveCensusRecord === 'function') {
+      this.repo = repoOrPrisma
+    } else {
+      this.repo = {
+        checkJobConsumed: async (panHash: string) => {
+          try {
+            const consumed = await repoOrPrisma.entitlement_ledger.findFirst({
+              where: { payee_pan_hash: panHash, delta_type: 'JOB_CONSUMED' },
+            })
+            return !!consumed
+          } catch (err: any) {
+            if (err?.message?.includes?.('job') || err?.message?.includes?.('BR-1')) return true
+            return false
+          }
+        },
+        findDuplicatePanInProposal: async (proposalId: string, panHash: string) => {
+          return repoOrPrisma.paf_family.findFirst({
+            where: { proposal_id: proposalId, pan_hash: panHash, superseded_by: null },
+            select: { paf_id: true },
+          })
+        },
+        findFamilyById: async (pafId: string) => {
+          return repoOrPrisma.paf_family.findUnique({
+            where: { paf_id: pafId },
+            select: { paf_id: true },
+          })
+        },
+        saveCensusRecord: async ({ familyData, memberRows, assetRows }: any) => {
+          const runner = typeof repoOrPrisma.$transaction === 'function'
+            ? (fn: any) => repoOrPrisma.$transaction(fn)
+            : async (fn: any) => fn(repoOrPrisma)
+          await runner(async (tx: any) => {
+            await tx.paf_family.create({ data: familyData })
+            if (memberRows.length > 0) {
+              if (typeof tx.paf_family_member?.createMany === 'function') {
+                await tx.paf_family_member.createMany({ data: memberRows })
+              } else {
+                for (const m of memberRows) await tx.paf_family_member.create({ data: m })
+              }
+            }
+            if (assetRows.length > 0) {
+              if (typeof tx.paf_asset?.createMany === 'function') {
+                await tx.paf_asset.createMany({ data: assetRows })
+              } else {
+                for (const a of assetRows) await tx.paf_asset.create({ data: a })
+              }
+            }
+          })
+        },
+      }
+    }
+  }
 
   async execute(request: RegisterPafCensusRequest): Promise<Result<RegisterPafCensusResponse>> {
     // 1. Zod input validation
@@ -66,31 +123,13 @@ export class RegisterPafCensusUseCase
 
     // 3. BR-1 Statutory Checks (One Job per PAN & Duplicate Checks)
     // 3a. Check if PAN has already consumed a job appointment (BR-1 lifetime limit)
-    try {
-      const jobConsumed = await this.prisma.entitlement_ledger.findFirst({
-        where: {
-          payee_pan_hash: headPanHash,
-          delta_type: 'JOB_CONSUMED',
-        },
-      })
-      if (jobConsumed) {
-        return Fail('employment.pan_already_appointed_job')
-      }
-    } catch (err: any) {
-      // If table doesn't exist in unit test mock, ignore unless mocked
-      if (err?.message?.includes?.('job') || err?.message?.includes?.('BR-1')) {
-        return Fail('employment.pan_already_appointed_job')
-      }
+    const jobConsumed = await this.repo.checkJobConsumed(headPanHash)
+    if (jobConsumed) {
+      return Fail('employment.pan_already_appointed_job')
     }
 
     // 3b. Check if duplicate PAN exists under the same acquisition proposal
-    const existingInProposal = await this.prisma.paf_family.findFirst({
-      where: {
-        proposal_id,
-        pan_hash: headPanHash,
-        superseded_by: null,
-      },
-    })
+    const existingInProposal = await this.repo.findDuplicatePanInProposal(proposal_id, headPanHash)
     if (existingInProposal) {
       return Fail(`paf.duplicate_pan_in_proposal:${existingInProposal.paf_id}`)
     }
@@ -112,18 +151,9 @@ export class RegisterPafCensusUseCase
         seenMemberPans.add(mPanHash)
 
         // Check BR-1 job consumption for member
-        try {
-          const mJobConsumed = await this.prisma.entitlement_ledger.findFirst({
-            where: {
-              payee_pan_hash: mPanHash,
-              delta_type: 'JOB_CONSUMED',
-            },
-          })
-          if (mJobConsumed) {
-            return Fail('employment.pan_already_appointed_job')
-          }
-        } catch {
-          // Continue if mocked in unit tests
+        const mJobConsumed = await this.repo.checkJobConsumed(mPanHash)
+        if (mJobConsumed) {
+          return Fail('employment.pan_already_appointed_job')
         }
       }
     }
@@ -136,10 +166,7 @@ export class RegisterPafCensusUseCase
       if (!validateVerhoeff(candidate)) {
         continue
       }
-      const exists = await this.prisma.paf_family.findUnique({
-        where: { paf_id: candidate },
-        select: { paf_id: true },
-      })
+      const exists = await this.repo.findFamilyById(candidate)
       if (!exists) {
         pafId = candidate
         break
@@ -233,7 +260,7 @@ export class RegisterPafCensusUseCase
         paf_id: pafId,
         asset_class: 'STRUCTURE',
         asset_type: s.structure_type,
-        quantity: new Prisma.Decimal(s.plinth_area_sqm),
+        quantity: new Decimal(s.plinth_area_sqm),
         unit: 'SQM',
         dimensions: {
           construction_type: s.construction_type,
@@ -255,7 +282,7 @@ export class RegisterPafCensusUseCase
         asset_class: 'TREE',
         asset_type: t.species,
         species: t.species,
-        quantity: new Prisma.Decimal(t.tree_count),
+        quantity: new Decimal(t.tree_count),
         unit: 'NOS',
         dimensions: {
           girth_class: t.girth_class || null,
@@ -276,7 +303,7 @@ export class RegisterPafCensusUseCase
         paf_id: pafId,
         asset_class: 'WATER_SOURCE',
         asset_type: w.well_type,
-        quantity: new Prisma.Decimal(w.depth_m || 1),
+        quantity: new Decimal(w.depth_m || 1),
         unit: 'M',
         dimensions: {
           diameter_m: w.diameter_m || null,
@@ -297,7 +324,7 @@ export class RegisterPafCensusUseCase
         paf_id: pafId,
         asset_class: 'OTHER',
         asset_type: imp.description,
-        quantity: new Prisma.Decimal(imp.quantity),
+        quantity: new Decimal(imp.quantity),
         unit: imp.unit,
         dimensions: {
           estimated_value: imp.estimated_value || null,
@@ -312,58 +339,31 @@ export class RegisterPafCensusUseCase
 
     // 10. Execute Atomic Database Transaction
     try {
-      const runner = typeof this.prisma.$transaction === 'function'
-        ? (fn: any) => this.prisma.$transaction(fn)
-        : async (fn: any) => fn(this.prisma)
-
-      await runner(async (tx: any) => {
-        // Insert PAF Family
-        await tx.paf_family.create({
-          data: {
-            paf_id: pafId,
-            proposal_id,
-            proj_cd,
-            family_head_name: step1.family_head_name,
-            pan_hash: headPanHash,
-            pan_last4: headPanLast4,
-            pan_verified: false,
-            aadhaar_hash: aadhaarHash,
-            aadhaar_last4: aadhaarLast4,
-            category: step1.category,
-            category_description: step1.category_description || null,
-            sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
-            is_bpl: step1.is_bpl,
-            is_female_headed: step1.gender === 'F',
-            has_disabled_member: step1.has_disabled_member,
-            socioeconomic: socioeconomicPayload,
-            census_state,
-            source: 'FIELD_APP',
-            entry_by: actor_user_id,
-            entry_ts: nowTs,
-          },
-        })
-
-        // Insert Members
-        if (memberRows.length > 0) {
-          if (typeof tx.paf_family_member?.createMany === 'function') {
-            await tx.paf_family_member.createMany({ data: memberRows })
-          } else {
-            for (const m of memberRows) {
-              await tx.paf_family_member.create({ data: m })
-            }
-          }
-        }
-
-        // Insert Assets
-        if (assetRows.length > 0) {
-          if (typeof tx.paf_asset?.createMany === 'function') {
-            await tx.paf_asset.createMany({ data: assetRows })
-          } else {
-            for (const a of assetRows) {
-              await tx.paf_asset.create({ data: a })
-            }
-          }
-        }
+      await this.repo.saveCensusRecord({
+        familyData: {
+          paf_id: pafId,
+          proposal_id,
+          proj_cd,
+          family_head_name: step1.family_head_name,
+          pan_hash: headPanHash,
+          pan_last4: headPanLast4,
+          pan_verified: false,
+          aadhaar_hash: aadhaarHash,
+          aadhaar_last4: aadhaarLast4,
+          category: step1.category,
+          category_description: step1.category_description || null,
+          sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
+          is_bpl: step1.is_bpl,
+          is_female_headed: step1.gender === 'F',
+          has_disabled_member: step1.has_disabled_member,
+          socioeconomic: socioeconomicPayload,
+          census_state,
+          source: 'FIELD_APP',
+          entry_by: actor_user_id,
+          entry_ts: nowTs,
+        },
+        memberRows,
+        assetRows,
       })
 
       return Ok({

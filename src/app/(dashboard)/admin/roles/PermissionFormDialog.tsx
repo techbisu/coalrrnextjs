@@ -28,7 +28,7 @@ import { toast } from 'sonner'
 import { createPermissionAction, updatePermissionAction } from '@/modules/admin/roles/presentation/actions'
 import { Plus } from 'lucide-react'
 
-import { permissionSchema } from '@/core/validation/schemas/permission.schema'
+import { permissionSchema } from '@/shared/schemas/permission.schema'
 export function PermissionFormDialog({ mode, initialData, onSuccess, trigger }: {
   mode: 'create' | 'edit'
   initialData?: any

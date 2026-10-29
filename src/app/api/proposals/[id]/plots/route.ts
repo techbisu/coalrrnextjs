@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AddPlotsSchema } from '@/core/validation/schemas/plot-schedule.schema';
+import { AddPlotsSchema } from '@/shared/schemas/plot-schedule.schema';
 import { addPlotsToProposalUseCase, acqProposalRepository } from '@/infrastructure/di/Container';
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';

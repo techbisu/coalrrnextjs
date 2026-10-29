@@ -12,7 +12,6 @@ import {
   ColonyPlotAllotmentSchema,
   ColonyPlotAllotmentInput,
 } from '@/shared/schemas/rnr-payroll.schema';
-import { db } from '@/lib/db';
 
 export interface AllotColonyPlotDto extends ColonyPlotAllotmentInput {
   pafFamily?: PafFamilyCensusInput | null;
@@ -38,12 +37,7 @@ export class AllotColonyPlotUseCase
     let family: PafFamilyCensusInput | null = request.pafFamily ?? null;
     if (!family) {
       try {
-        const dbFamily = await db.paf_family.findUnique({
-          where: { paf_id: input.paf_id },
-          include: {
-            paf_asset: { where: { asset_state: 'ACTIVE' } },
-          },
-        });
+        const dbFamily = this.colonyPlotRepo.findPafFamilyById ? await this.colonyPlotRepo.findPafFamilyById(input.paf_id) : null;
         if (dbFamily) {
           family = {
             paf_id: dbFamily.paf_id,

@@ -9,7 +9,7 @@ import type { NextRequest } from 'next/server'
 import { getProposalDetailsUseCase, updateProposalUseCase } from '@/infrastructure/di/Container'
 import { validateBody } from '@/application/middleware/validation'
 import { UpdateProposalSchema } from '@/application/validators/schemas'
-import { apiRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { NotFoundException, DomainException, ValidationException } from '@/core/errors'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
     // Rate limiting
     const clientId = getClientIdentifier(req)
-    const rateLimit = apiRateLimiter.check(clientId)
+    const rateLimit = enterpriseRateLimiter.check(clientId)
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', retryAfter: rateLimit.retryAfter },

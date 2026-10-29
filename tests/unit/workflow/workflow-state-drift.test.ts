@@ -5,6 +5,7 @@ import { WORKFLOW_STATES, type WorkflowMachineKey } from '@/core/workflow/config
 const HAS_DB =
   !!process.env.DATABASE_URL &&
   !process.env.DATABASE_URL.includes('@localhost') &&
+  !process.env.DATABASE_URL.includes('@127.0.0.1') &&
   !process.env.DATABASE_URL.startsWith('postgresql://test:');
 
 describe.skipIf(!HAS_DB)('Workflow States Single Source of Truth (SSoT) Alignment Guard', () => {

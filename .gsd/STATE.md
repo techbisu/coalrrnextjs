@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-28T16:12:00+05:30
+updated: 2026-10-29T10:45:00+05:30
 ---
 
 # Project State
@@ -7,22 +7,23 @@ updated: 2026-10-28T16:12:00+05:30
 ## Current Position
 
 **Milestone:** checklist-service-remediation
-**Phase:** 2 - Event-Driven Checklist Re-evaluation & Task Synchronization
-**Status:** complete
-**Plan:** 01-PLAN.md (complete), 02-PLAN.md (complete), 03-PLAN.md (complete)
+**Phase:** 3 - Document Engine Linkage & Evidentiary Hardening
+**Status:** ready for execution
+**Plan:** 01-PLAN.md (ready), 02-PLAN.md (ready), 03-PLAN.md (ready)
 
 ## Last Action
 
-Completed Plan 2.3: Staging Partitioning & Inheritance Hardening (`03-PLAN.md`).
-- Partitioned checklist completion flags into `isCurrentStageComplete` (active statutory stage) and `isCumulativeComplete` (all historical stages) in `GetChecklistStatusUseCase`.
-- Enforced universal cryptographic UUID integrity on virtual adjacent mine rules (DEC-6), preserving pure rule UUIDs in `chk_id` and passing `context_id` into `respondent_context`.
-- Implemented atomic bidirectional inheritance in `UpdateChecklistSubmissionUseCase`, guaranteeing child submissions persist first and propagate to parent context on `sync_to_parent = true` with dual `CHECKLIST_ITEM_SUBMITTED` outbox events.
-- Created `ChecklistFullySatisfiedGuard` enforcing active stage completion before workflow phase transitions with DEC-18 return exemptions.
-- Executed comprehensive verification: 0 TypeScript errors (`npx tsc --noEmit`), 393/393 unit tests passing across 44 test suites (checklist, workflow, claims, disbursement, sequence, possession, rnr-payrolls), and verified `.env` remains clean.
+Executed Plan 3.1 (Wave 1): Document Lifecycle & PDF Pipeline Gate (`.gsd/phases/3/01-PLAN.md`).
+- Enforced mandatory generated document participation in stage satisfaction without string filtering exclusions (K14).
+- Hardened `GeneratedDocumentChecklistAdapter` with PDF pipeline completion gate requiring `pdf_status === 'COMPLETED'` and `pdf_file_id` (D5, K15).
+- Implemented bi-directional document lifecycle synchronization for voided, deleted, and revised documents (`DOCUMENT_VOIDED`, `DOCUMENT_DELETED`, `DOCUMENT_REVISION_REQUESTED`) (D1).
+- Added comprehensive unit tests in `UpdateChecklistSubmissionUseCase.test.ts`, `GeneratedDocumentChecklistAdapter.test.ts`, and `DocumentChecklistLifecycleSync.test.ts` (24/24 passing).
+- Zero TypeScript compiler errors (`npx tsc --noEmit` exited 0).
 
 ## Next Steps
 
-1. Milestone review & phase wrap-up for checklist-service-remediation.
+1. Execute Plan 3.2 (Wave 2): Multi-Target Context & Dynamic Signature Rules.
+2. Execute Plan 3.3 (Wave 3): Tamper Fingerprinting, Review Ceremony, & Dossier Seals.
 
 ## Active Decisions
 
@@ -30,10 +31,12 @@ Decisions made that affect current work:
 
 | Decision | Choice | Made | Affects |
 |----------|--------|------|---------|
-| DEC-2 | Clean Architecture: zero raw SQL outside repositories | Ratified | UseCase and Guard architecture |
-| DEC-6 | Universal Naming & FK Name Identity (UUID chk_id) | Ratified | Adjacent mine virtual rules & submissions |
-| DEC-9 | Dossier Seal Invariant (CR4) blocks mutations post-sanction | Ratified | UpdateChecklistSubmissionUseCase |
-| DEC-22 | Transactional Outbox for all domain events | Ratified | EventBus.publish for CHECKLIST_ITEM_SUBMITTED & CHECKLIST_STAGE_SATISFIED |
+| DEC-2 | Clean Architecture: zero raw SQL outside repositories | Ratified | UseCase and Service architecture |
+| DEC-6 | Universal Naming & FK Name Identity (UUID chk_id) | Ratified | Multi-target context & submissions |
+| DEC-9 | Dossier Seal Invariant (CR4) blocks mutations post-sanction | Ratified | GeneratedDocumentChecklistAdapter auto-complete gate |
+| DEC-16 | Strict 4-Tier Clean Architecture Layering for API Routes | Ratified | Document Engine API routes & Use Cases |
+| DEC-21 | Universal Database-Driven Workflow State Machine & state_code Harmonization | Ratified | DocumentSignatureRequirementResolver state matching |
+| DEC-22 | Transactional Outbox for all domain events | Ratified | EventBus outbox events for document review, void, & return |
 
 ## Blockers
 
@@ -41,8 +44,9 @@ None.
 
 ## Concerns
 
-- Virtual adjacent-mine rules must persist under base rule UUID with context stored in `respondent_context`.
+- Generated document auto-completion must assert `sealDossierUseCase.assertMutationAllowed` to prevent breaking active apex seals (DEC-9/CR4).
+- Backward workflow transitions must polymorphically invalidate proofs across all checkable entity types (`ACQ_LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `EMPLOYMENT_APPLICATION`, `FORM_I_CLAIM`).
 
 ## Session Context
 
-Phase 2 planned into 3 atomic wave-based execution plans covering Gaps K2, K3, K4, K5, K7, K8, K9, K10, K11.
+Phase 3 planned into 3 atomic wave-based execution plans covering Gaps D1, D2, D3, D4, D5, D6, D7, D8, D9, K14, K15, K16, K17, K18.

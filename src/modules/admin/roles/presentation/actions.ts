@@ -11,8 +11,8 @@ import {
 } from '@/infrastructure/di/Container'
 import { getCurrentUser } from '@/lib/auth'
 import { authorize } from '@/core/authorization/middleware/authorize'
-import { roleSchema, updateRoleSchema } from '@/core/validation/schemas/role.schema'
-import { permissionSchema, updatePermissionSchema } from '@/core/validation/schemas/permission.schema'
+import { roleSchema, updateRoleSchema } from '@/shared/schemas/role.schema'
+import { permissionSchema, updatePermissionSchema } from '@/shared/schemas/permission.schema'
 
 // --- Roles ---
 

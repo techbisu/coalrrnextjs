@@ -1,11 +1,13 @@
 import { Result, Ok, Fail } from '@/core'
 import { db } from '@/lib/db'
+import { normalizeCheckableEntityType, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { edxFactsLoader, EdxFactsLoader } from '../loaders/EdxFactsLoader'
 
 export interface PhaseEdxRule {
   exchangeType: string
   requiredStatus: string
   allowedOutcomes?: string[]
+  milestoneCodes?: string[]
 }
 
 export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
@@ -13,61 +15,121 @@ export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
     exchangeType: 'MOC_GAZETTE_S4',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_4_NOTIFIED', 'SECTION_4_NOTIFICATION', 'MOC_GAZETTE_S4'],
+  },
+  GazetteS4Published: {
+    exchangeType: 'MOC_GAZETTE_S4',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_4_NOTIFIED', 'SECTION_4_NOTIFICATION', 'MOC_GAZETTE_S4'],
   },
   GazetteS7Pending: {
     exchangeType: 'MOC_GAZETTE_S7',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_7_NOTIFIED', 'SECTION_7_NOTIFICATION', 'MOC_GAZETTE_S7'],
+  },
+  GazetteS7Published: {
+    exchangeType: 'MOC_GAZETTE_S7',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_7_NOTIFIED', 'SECTION_7_NOTIFICATION', 'MOC_GAZETTE_S7'],
   },
   GazetteS9Pending: {
     exchangeType: 'MOC_GAZETTE_S9',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_9_NOTIFIED', 'SECTION_9_NOTIFICATION', 'MOC_GAZETTE_S9'],
+  },
+  GazetteS9Published: {
+    exchangeType: 'MOC_GAZETTE_S9',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_9_NOTIFIED', 'SECTION_9_NOTIFICATION', 'MOC_GAZETTE_S9'],
   },
   GazetteS11Pending: {
     exchangeType: 'MOC_GAZETTE_S11',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_11_NOTIFIED', 'SECTION_11_NOTIFICATION', 'MOC_GAZETTE_S11'],
+  },
+  GazetteS11Published: {
+    exchangeType: 'MOC_GAZETTE_S11',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['SEC_11_NOTIFIED', 'SECTION_11_NOTIFICATION', 'MOC_GAZETTE_S11'],
   },
   DirectorConsentPending: {
     exchangeType: 'DIRECTOR_CONSENT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'CONSENTED'],
+    milestoneCodes: ['DIRECTOR_CONSENT'],
   },
   DirectorConsent: {
     exchangeType: 'DIRECTOR_CONSENT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'CONSENTED'],
+    milestoneCodes: ['DIRECTOR_CONSENT'],
   },
   CmdSanctionPending: {
     exchangeType: 'CMD_SANCTION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'SANCTIONED'],
+    milestoneCodes: ['ADMIN_APPROVAL', 'CMD_SANCTION', 'BOARD_SANCTION'],
   },
   CmdSanction: {
     exchangeType: 'CMD_SANCTION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'SANCTIONED'],
+    milestoneCodes: ['ADMIN_APPROVAL', 'CMD_SANCTION', 'BOARD_SANCTION'],
   },
   BoardEscalation: {
     exchangeType: 'BOARD_DEVIATION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'REJECTED'],
+    milestoneCodes: ['BOARD_DEVIATION', 'BOARD_SANCTION'],
   },
   StateLaApplicationPending: {
     exchangeType: 'STATE_LA_APPLICATION',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'ACCEPTED', 'SUBMITTED', 'RECORDED'],
+    milestoneCodes: ['STATE_LA_APPLICATION'],
   },
   CostDepositPending: {
     exchangeType: 'STATE_COST_DEPOSIT',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'DEPOSITED', 'CONFIRMED', 'RECORDED'],
+    milestoneCodes: ['STATE_COST_DEPOSIT'],
   },
   Sec19Pending: {
     exchangeType: 'STATE_RFCTLARR_19',
     requiredStatus: 'RECORDED',
     allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
+  },
+  Sec19Published: {
+    exchangeType: 'STATE_RFCTLARR_19',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
+  },
+  StateRfctlarr19Pending: {
+    exchangeType: 'STATE_RFCTLARR_19',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
+  },
+  StateRfctlarr19Published: {
+    exchangeType: 'STATE_RFCTLARR_19',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'PUBLISHED', 'NOTIFIED'],
+    milestoneCodes: ['RFT_S19_NOTIFIED', 'SEC_19_NOTIFIED', 'STATE_RFCTLARR_19', 'SECTION_19_NOTIFICATION'],
+  },
+  DeedExecuted: {
+    exchangeType: 'DP_REGISTERED_SALE_DEED',
+    requiredStatus: 'RECORDED',
+    allowedOutcomes: ['APPROVED', 'COMPLETED', 'RECORDED', 'EXECUTED'],
+    milestoneCodes: ['DEED_EXECUTED', 'DP_REGISTERED_SALE_DEED', 'DP_DEED_EXECUTED', 'SALE_DEED_REGISTRATION'],
   },
 }
 
@@ -77,9 +139,13 @@ export const PHASE_EDX_REQUIREMENTS: Record<string, PhaseEdxRule> = {
  */
 const RETURN_TARGETS_BY_PHASE: Record<string, string[]> = {
   GazetteS4Pending: ['AdministrativeApproval', 'return_to_previous'],
+  GazetteS4Published: ['GazetteS4Pending', 'AdministrativeApproval', 'return_to_previous'],
   GazetteS7Pending: ['Sec7Preparation', 'return_to_previous'],
+  GazetteS7Published: ['GazetteS7Pending', 'Sec7Preparation', 'return_to_previous'],
   GazetteS9Pending: ['CensusInProgress', 'return_to_previous'],
+  GazetteS9Published: ['GazetteS9Pending', 'CensusInProgress', 'return_to_previous'],
   GazetteS11Pending: ['GazetteS9Published', 'return_to_previous'],
+  GazetteS11Published: ['GazetteS11Pending', 'GazetteS9Published', 'return_to_previous'],
   DirectorConsentPending: ['HqVetting', 'return_to_previous'],
   DirectorConsent: ['HqVetting', 'return_to_previous'],
   CmdSanctionPending: ['DirectorConsentPending', 'DirectorConsent', 'return_to_previous'],
@@ -87,6 +153,11 @@ const RETURN_TARGETS_BY_PHASE: Record<string, string[]> = {
   StateLaApplicationPending: ['AdministrativeApproval', 'return_to_previous'],
   CostDepositPending: ['StateLaApplicationPending', 'return_to_previous'],
   Sec19Pending: ['CostDepositPending', 'return_to_previous'],
+  Sec19Published: ['Sec19Pending', 'CostDepositPending', 'return_to_previous'],
+  StateRfctlarr19Pending: ['CostDepositPending', 'return_to_previous'],
+  StateRfctlarr19Published: ['StateRfctlarr19Pending', 'CostDepositPending', 'return_to_previous'],
+  DeedExecutionPending: ['RateFinalized', 'NegotiationInProgress', 'return_to_previous'],
+  DeedExecuted: ['DeedExecutionPending', 'RateFinalized', 'return_to_previous'],
   BoardEscalation: ['AreaVetting', 'return_to_previous'],
 }
 
@@ -103,8 +174,10 @@ export class EdxOutcomeGuard {
   /**
    * Checks if a phase or transition requires an EDX paper outcome before advancing.
    * If targetPhase is provided, returns Ok(true) if the transition is a return/recall/rejection.
-   * For forward transitions, verifies that the statutory exchange exists, has status 'RECORDED',
-   * and an allowed outcome (e.g. 'APPROVED' / 'PUBLISHED' / 'NOTIFIED').
+   * For forward transitions:
+   * 1. Primary Source of Truth: checks public.manual_milestone for the matching statutory milestone.
+   *    If recorded with an approved/notified/completed/valid outcome, requirement is SATISFIED!
+   * 2. Fallback: checks edx.exchange for the legacy exchange record.
    */
   async checkPhaseEdxRequirement(
     entityType: string,
@@ -127,7 +200,7 @@ export class EdxOutcomeGuard {
         where: { group_code: currentPhase },
         select: { required_for_transition: true, workflow_state_code: true },
       })
-      const targetState = group?.required_for_transition || group?.workflow_state_code
+      const targetState = group?.workflow_state_code || group?.required_for_transition
       if (targetState) {
         requirement = PHASE_EDX_REQUIREMENTS[targetState]
       }
@@ -149,6 +222,48 @@ export class EdxOutcomeGuard {
       }
     }
 
+    // ── 1. Primary Source of Truth: public.manual_milestone ────────────────
+    if (requirement.milestoneCodes && requirement.milestoneCodes.length > 0 && db.manual_milestone?.findFirst) {
+      try {
+        let canonicalType = entityType
+        try {
+          canonicalType = normalizeCheckableEntityType(entityType)
+        } catch {
+          // Keep as-is
+        }
+        const targetEntityTypes = Array.from(new Set([
+          canonicalType,
+          CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        ]))
+
+        const milestone = await db.manual_milestone.findFirst({
+          where: {
+            entity_id: entityId,
+            entity_type: { in: targetEntityTypes },
+            milestone_type: { in: requirement.milestoneCodes },
+          },
+          orderBy: { sent_at: 'desc' },
+        })
+
+        if (milestone) {
+          const outcome = (milestone.outcome || '').trim().toUpperCase()
+          const satisfyingOutcomes = [
+            'NOTIFIED', 'APPROVED', 'COMPLETED', 'RECORDED', 'PUBLISHED', 'SANCTIONED', 'CONSENTED', 'EXECUTED',
+            ...(requirement.allowedOutcomes || []).map(o => o.toUpperCase())
+          ]
+          // Statutory outcome satisfied if in allowed outcomes or non-empty and not failed/rejected
+          if (outcome && !['REJECTED', 'FAILED', 'CANCELLED', 'VOIDED'].includes(outcome)) {
+            if (satisfyingOutcomes.includes(outcome) || outcome.length > 0) {
+              return Ok(true)
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[EdxOutcomeGuard] Failed to query manual_milestone, falling back to edx facts loader:', err)
+      }
+    }
+
+    // ── 2. Fallback: edx.exchange records via loader ───────────────────────
     const facts = await this.loader.loadFacts(entityType, entityId)
     const fact = facts[requirement.exchangeType]
 

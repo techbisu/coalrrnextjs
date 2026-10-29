@@ -13,14 +13,14 @@ import { validateBody, validateQuery } from '@/application/middleware/validation
 import { PaginationSchema } from '@/application/validators/schemas'
 import { CreateProjectSchema } from '@/shared/schemas/project.schema'
 import { createProjectUseCase, getProjectDashboardUseCase } from '@/infrastructure/di/Container'
-import { apiRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { DomainException, ValidationException } from '@/core/errors'
 
 export async function GET(req: NextRequest) {
   try {
     // Rate limiting
     const clientId = getClientIdentifier(req)
-    const rateLimit = apiRateLimiter.check(clientId)
+    const rateLimit = enterpriseRateLimiter.check(clientId)
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', retryAfter: rateLimit.retryAfter },
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   try {
     // Rate limiting
     const clientId = getClientIdentifier(req)
-    const rateLimit = apiRateLimiter.check(clientId)
+    const rateLimit = enterpriseRateLimiter.check(clientId)
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', retryAfter: rateLimit.retryAfter },

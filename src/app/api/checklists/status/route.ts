@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 import { Container } from '@/infrastructure/di/Container'
 import { authorizeModuleApi } from '@/core/authorization/middleware/authorize'
 import { z } from 'zod'
-import { ChecklistQuerySchema } from '@/core/validation/schemas/checklist.schema'
+import { ChecklistQuerySchema } from '@/shared/schemas/checklist.schema'
 import { normalizeModuleCode } from '@/core/config/module-codes.config'
 
 export async function GET(req: NextRequest) {

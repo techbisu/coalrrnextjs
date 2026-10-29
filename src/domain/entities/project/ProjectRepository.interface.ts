@@ -19,10 +19,32 @@ export interface IProjectRepository {
   lock(id: string, user_id: string): Promise<boolean>
   approveFormXXII(project: Project, approval: any, locations: any[]): Promise<void>
   updateBoundary(id: string, boundary: any): Promise<void>
+  saveBaselineLock?(
+    project: Project,
+    approval: any,
+    locations: any[],
+    lockDetails: {
+      approvedAreaAcres: string | number
+      approvedBudgetINR: string | number
+      approvedJobs: number
+      userId: string
+    }
+  ): Promise<void>
 }
 
 export interface IProjectQueryOptions extends IQueryOptions {
   mine_cd?: string
   isLocked?: boolean
   search?: string
+  saveBaselineLock?(
+    project: Project,
+    approval: any,
+    locations: any[],
+    lockDetails: {
+      approvedAreaAcres: string | number
+      approvedBudgetINR: string | number
+      approvedJobs: number
+      userId: string
+    }
+  ): Promise<void>
 }

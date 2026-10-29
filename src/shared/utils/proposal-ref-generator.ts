@@ -1,5 +1,4 @@
-import { db } from '@/lib/db'
-import { proposalConfig } from '@/core/config/proposal.config'
+import { sequenceService } from '@/core/sequence/SequenceService'
 
 export const getAcqModeShortCode = (acqModeId: number): string => {
   const map: Record<number, string> = {
@@ -26,15 +25,9 @@ export async function generateProposalRefNo(
   // Use the full project code as requested
   const baseProjCd = eclProjCd.endsWith('/') ? eclProjCd : eclProjCd + '/'
 
-  // Get the area-wise count of existing proposals to determine the next serial number
-  const count = await db.acq_proposal.count({
-    where: {
-      area_cd: areaCd
-    }
-  })
-
-  // Sequence number is count + 1, padded to 4 digits
-  const seqNum = (count + 1).toString().padStart(4, '0')
+  // Allocate sequence number atomically via master.entity_sequence
+  const seq = await sequenceService.allocateSequence('ACQ_PROPOSAL', areaCd)
+  const seqNum = seq.toString().padStart(4, '0')
 
   if (isDraft) {
     return `${baseProjCd}DRAFT/${seqNum}`

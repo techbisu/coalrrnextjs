@@ -1,13 +1,14 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
-import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { EventBus } from '@/core/notifications/EventBus'
-import crypto, { randomUUID } from 'crypto'
+import { randomUUID } from 'crypto'
 import { nowEpoch } from '@/shared/utils/epoch'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import type { MaterializeClaimUseCase } from './MaterializeClaimUseCase'
+import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
+import { PrismaClaimRepository } from '@/infrastructure/persistence/repositories/PrismaClaimRepository'
 
 export interface ApproveClaimRequest {
   claim_id: string
@@ -28,7 +29,8 @@ export interface ApproveClaimResponse {
 export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, ApproveClaimResponse> {
   constructor(
     private readonly transactionManager: ITransactionManager = new PrismaTransactionManager(),
-    private readonly materializeClaimUseCase?: MaterializeClaimUseCase
+    private readonly materializeClaimUseCase?: MaterializeClaimUseCase,
+    private readonly claimRepository: IClaimRepository = new PrismaClaimRepository()
   ) {}
 
   async execute(request: ApproveClaimRequest): Promise<Result<ApproveClaimResponse>> {
@@ -39,10 +41,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
       }
 
       // 1. Fetch claim from claims.form_i_claim
-      const claim = await db.form_i_claim.findUnique({
-        where: { id: claimId },
-        include: { form_i_claim_plot: true },
-      })
+      const claim = await this.claimRepository.findClaimById(claimId)
 
       if (!claim) {
         return Fail('Claim not found')
@@ -99,9 +98,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
 
       let citizenAcc: any = null
       if (claim.citizen_id) {
-        citizenAcc = await db.account.findUnique({
-          where: { id: claim.citizen_id },
-        })
+        citizenAcc = await this.claimRepository.findAccountByOwnerId(claim.citizen_id)
       }
 
       if (citizenAcc) {
@@ -132,14 +129,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
 
       // If panHash was a legacy 16-char hash, look up full hash from citizen.account
       if (panHash && panHash.length !== 64) {
-        const matchAcc = await db.account.findFirst({
-          where: {
-            OR: [
-              { pan_hash: panHash },
-              ...(citizenAcc ? [{ id: citizenAcc.id }] : []),
-            ],
-          },
-        })
+        const matchAcc = await this.claimRepository.findAccountByOwnerId(panHash)
         if (matchAcc?.pan_hash && matchAcc.pan_hash.length === 64) {
           panHash = matchAcc.pan_hash
           if (!citizenAcc) citizenAcc = matchAcc
@@ -148,11 +138,11 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
 
       // Ensure valid 64-character panHash for database constraints
       if (!panHash) {
-        panHash = crypto.createHash('sha256').update(claim.id).digest('hex')
-      } else if (panHash.length < 64) {
-        panHash = crypto.createHash('sha256').update(panHash).digest('hex')
-      } else if (panHash.length > 64) {
-        panHash = panHash.slice(0, 64)
+        panHash = IdentityCryptoService.hashPAN(claim.id)!
+      } else if (panHash.length !== 64) {
+        panHash = IdentityCryptoService.hashPAN(panHash)!
+
+
       }
 
       const panLast4 = plainPan && plainPan.length >= 4
@@ -281,11 +271,10 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
         }
 
         // Update claims.form_i_claim to TitleCleared state
-        await tx.form_i_claim.update({
-          where: { id: claim.id },
-          data: {
+        await this.claimRepository.updateClaimApprovalStatus(
+          claim.id,
+          {
             state: 'TitleCleared',
-            status: 'APPROVED',
             ecl_approval_status: 'APPROVED',
             ecl_approved_at: new Date(),
             ecl_approved_by: approver,
@@ -294,7 +283,8 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
             updt_ts: new Date(),
             updt_by: approver,
           },
-        })
+          tx
+        )
 
         // Update claims.form_i_claim_plot title statuses to CLEAR
         for (const p of plots) {

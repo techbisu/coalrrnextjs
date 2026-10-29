@@ -990,4 +990,67 @@ export class PrismaProjectRepository implements IProjectRepository {
       },
     })
   }
+
+  async saveBaselineLock(
+    project: Project,
+    approval: any,
+    locations: any[],
+    lockDetails: {
+      approvedAreaAcres: string | number
+      approvedBudgetINR: string | number
+      approvedJobs: number
+      userId: string
+    }
+  ): Promise<void> {
+    await db.$transaction(async (tx) => {
+      const aprvData = approval.toPersistence()
+      await tx.projAprv.create({
+        data: {
+          aprvCd: aprvData.aprvCd,
+          projCd: aprvData.projCd,
+          aprvArea: aprvData.aprvArea,
+          areaAcq: aprvData.areaAcq,
+          empSanc: aprvData.empSanc,
+          aprvDt: aprvData.aprvDt,
+          aprvRefNo: aprvData.aprvRefNo,
+          isActive: aprvData.isActive,
+          aprvDocId: aprvData.aprvDocId,
+          aprvType: aprvData.aprvType,
+          aprvLevel: aprvData.aprvLevel,
+          entryTs: aprvData.entryTs,
+          updtTs: aprvData.updtTs,
+        },
+      })
+
+      if (locations.length > 0) {
+        await tx.projAprvLocation.createMany({
+          data: locations.map((loc: any) => {
+            const locData = loc.toPersistence()
+            return {
+              aprvLocationCode: locData.aprvLocationCode,
+              aprvCd: locData.aprvCd,
+              mouzaLgd: locData.mouzaLgd as bigint,
+              approvedArea: locData.approvedArea,
+              landClassBreakup: locData.landClassBreakup ?? undefined,
+              entryTs: locData.entryTs,
+              updtTs: locData.updtTs,
+            }
+          }),
+        })
+      }
+
+      project.lock(lockDetails.userId)
+      await tx.project.update({
+        where: { projCd: project.id },
+        data: {
+          status: 1,
+          lockedAt: new Date(),
+          totalApprovedArea: Number(lockDetails.approvedAreaAcres),
+          landBudget: Number(lockDetails.approvedBudgetINR),
+          totalEmpSanctioned: lockDetails.approvedJobs,
+          updtTs: Math.floor(Date.now() / 1000),
+        },
+      })
+    })
+  }
 }

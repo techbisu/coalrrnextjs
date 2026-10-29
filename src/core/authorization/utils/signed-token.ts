@@ -64,17 +64,13 @@ export interface VerifyTokenResult {
   status: 400 | 403;
 }
 
+import { env } from '@/core/config/env';
+
 /**
  * Resolves the HMAC signing secret for file download tokens.
  */
 export function getFileTokenSecret(): string {
-  return (
-    process.env.FILE_TOKEN_SECRET ||
-    process.env.ENCRYPTION_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    'a_very_secure_32_byte_key_min_32!'
-  );
+  return env.FILE_TOKEN_SECRET || 'a_very_secure_32_byte_key_min_32!';
 }
 
 /**

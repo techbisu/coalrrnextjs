@@ -261,6 +261,19 @@ describe('Plot-Usability Gate Matrix Verification Suite', () => {
     beforeEach(() => {
       mockPoolRepo = {
         findPoolById: vi.fn(),
+        hasAppointedApplication: vi.fn().mockResolvedValue(false),
+        hasJobConsumed: vi.fn().mockResolvedValue(false),
+        isMonetaryExhausted: vi.fn().mockResolvedValue(false),
+        hasMonetaryInLieuOpted: vi.fn().mockResolvedValue(false),
+        getShareAndPlotStatus: vi.fn().mockImplementation(async (shareRegId: string) => {
+          const sr = await (db as any).share_register.findUnique({ where: { share_reg_id: shareRegId } });
+          if (!sr) return null;
+          const ps = await (db as any).plot_schedule.findUnique({ where: { schedule_id: sr.schedule_id } });
+          return {
+            shareStatus: sr.share_status,
+            possStatus: ps?.poss_status || null,
+          };
+        }),
       };
       useCase = new CheckNominationEligibilityUseCase(mockPoolRepo as INomineePoolRepository);
     });

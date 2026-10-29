@@ -18,6 +18,12 @@ vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   },
 }))
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn().mockResolvedValue({
     success: true,

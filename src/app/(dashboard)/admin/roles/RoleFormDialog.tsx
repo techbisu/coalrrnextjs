@@ -29,7 +29,7 @@ import { toast } from 'sonner'
 import { createRoleAction, updateRoleAction } from '@/modules/admin/roles/presentation/actions'
 import { Plus } from 'lucide-react'
 
-import { roleSchema } from '@/core/validation/schemas/role.schema'
+import { roleSchema } from '@/shared/schemas/role.schema'
 export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
   mode: 'create' | 'edit'
   initialData?: any

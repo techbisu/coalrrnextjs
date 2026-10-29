@@ -3,7 +3,7 @@ import { processDomainEventHandler } from '@/core/jobs/handlers/processDomainEve
 import { satelliteFreezeService } from '@/modules/land-acquisition/services/SatelliteFreezeService'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
-import { db } from '@/lib/db'
+import { claimRepository } from '@/infrastructure/di/modules/land.di'
 
 vi.mock('@/modules/land-acquisition/services/SatelliteFreezeService', () => ({
   satelliteFreezeService: {
@@ -27,10 +27,9 @@ vi.mock('@/core/jobs/handlers/processNotificationEvent.job', () => ({
   processNotificationEvent: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/lib/db', () => ({
-  db: {
-    $queryRaw: vi.fn(),
-    $executeRaw: vi.fn().mockResolvedValue(1),
+vi.mock('@/infrastructure/di/modules/land.di', () => ({
+  claimRepository: {
+    ensureClaimIntakePublication: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -40,9 +39,6 @@ describe('ACQUISITION_NOTIFIED domain event processing', () => {
   })
 
   it('triggers satellite freeze, opens claim intake window, and spawns PAF census', async () => {
-    // Mock no existing notification_publication record
-    vi.mocked(db.$queryRaw).mockResolvedValue([] as any)
-
     const payload = {
       event_name: 'ACQUISITION_NOTIFIED',
       entity_id: 'a0000000-0000-0000-0000-000000000001',
@@ -63,9 +59,11 @@ describe('ACQUISITION_NOTIFIED domain event processing', () => {
       '99'
     )
 
-    // b) Open claim intake in claims.notification_publication
-    expect(db.$queryRaw).toHaveBeenCalled()
-    expect(db.$executeRaw).toHaveBeenCalled()
+    // b) Open claim intake in claims.notification_publication via claimRepository
+    expect(claimRepository.ensureClaimIntakePublication).toHaveBeenCalledWith(
+      'a0000000-0000-0000-0000-000000000001',
+      'SO-1234(E)'
+    )
 
     // c) Spawn PAF census workflow instance and initial phase tasks
     expect(processInstanceService.getOrCreateInstance).toHaveBeenCalledWith(
@@ -89,9 +87,6 @@ describe('ACQUISITION_NOTIFIED domain event processing', () => {
   })
 
   it('is idempotent and skips duplicate claim intake record creation if already present', async () => {
-    // Mock existing notification_publication record
-    vi.mocked(db.$queryRaw).mockResolvedValue([{ publication_id: 'pub-existing-1' }] as any)
-
     const payload = {
       event_name: 'ACQUISITION_NOTIFIED',
       entity_id: 'a0000000-0000-0000-0000-000000000002',
@@ -104,9 +99,10 @@ describe('ACQUISITION_NOTIFIED domain event processing', () => {
     await processDomainEventHandler(payload)
 
     expect(satelliteFreezeService.captureFreezeSnapshot).toHaveBeenCalled()
-    expect(db.$queryRaw).toHaveBeenCalled()
-    // Should NOT insert a second row
-    expect(db.$executeRaw).not.toHaveBeenCalled()
+    expect(claimRepository.ensureClaimIntakePublication).toHaveBeenCalledWith(
+      'a0000000-0000-0000-0000-000000000002',
+      null
+    )
     expect(processInstanceService.getOrCreateInstance).toHaveBeenCalled()
   })
 })

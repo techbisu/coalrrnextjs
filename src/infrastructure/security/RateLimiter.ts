@@ -264,17 +264,6 @@ export const uploadRateLimiter = new RateLimiter({
   failClosed: false,
 })
 
-/**
- * @deprecated Use unauthRateLimiter / citizenRateLimiter / enterpriseRateLimiter.
- * Kept for backwards compatibility with existing call sites that import apiRateLimiter.
- * Those routes should migrate to checkAsync with the appropriate tier.
- */
-export const apiRateLimiter = new RateLimiter({
-  windowMs: cfg.enterprise.windowMs,
-  maxRequests: cfg.enterprise.maxRequests,
-  failClosed: false,
-})
-
 // ─── Utility ────────────────────────────────────────────────────────────────
 
 /**

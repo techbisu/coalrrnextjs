@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { UploadCloud, FileText, Loader2, X, Search, FileDown, ShieldCheck, CheckCircle2, Eye } from 'lucide-react'
 import { useDropzone, FileRejection } from 'react-dropzone'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-import { MAX_FILE_SIZE_BYTES } from '@/core/validation/schemas/documentUpload.schema'
+import { MAX_FILE_SIZE_BYTES } from '@/shared/schemas/document-upload.schema'
 import { toast } from 'sonner'
 
 export interface UploadedDoc {

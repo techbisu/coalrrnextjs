@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { withRequestContext } from '@/app/api/_server';
-import { PriorPurchaseTaggingSchema } from '@/core/validation/schemas/plot-schedule.schema';
+import { PriorPurchaseTaggingSchema } from '@/shared/schemas/plot-schedule.schema';
 import { PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService';
 import { db } from '@/lib/db';
 import { plotRepository } from '@/infrastructure/di/modules/land.di';

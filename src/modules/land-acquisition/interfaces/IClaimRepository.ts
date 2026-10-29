@@ -3,6 +3,25 @@ export interface CertifyPlotsResult {
   allPlotsApproved: boolean
 }
 
+export interface ClaimsLookupContext {
+  owners: any[];
+  accounts: any[];
+  plots: any[];
+  proposals: any[];
+}
+
+export interface UpsertLandOwnerClaimData {
+  pan_hash: string;
+  pan_last4?: string;
+  full_name: string;
+  mobile?: string | null;
+  address?: string | null;
+  bank_account_no?: string | null;
+  ifsc_code?: string | null;
+  bank_name?: string | null;
+  remarks?: string;
+}
+
 export interface IClaimRepository {
   findAll(): Promise<any[]>
   findById(id: string): Promise<any | null>
@@ -27,6 +46,18 @@ export interface IClaimRepository {
     userId?: string
   }): Promise<void>
   ensureClaimIntakePublication?(proposalId: string, gazetteRef?: string | null): Promise<void>
+  findClaimById(id: string): Promise<any | null>
+  findClaimByIdOrCode(identifier: string): Promise<any | null>
+  findAccountByOwnerId(identifier: string): Promise<any | null>
+  updateClaimApprovalStatus(claimId: string, data: any, tx?: any): Promise<any>
+  clearDisbursementFreezesForClaim(claimId: string, remarks?: string, now?: Date): Promise<void>
+  updateClaimState(claimId: string, data: any): Promise<any>
+  getClaimsLookupContext(): Promise<ClaimsLookupContext>
+  findPlotScheduleByNoOrId(params: { plotNo?: string | null; scheduleId?: string | bigint | null; includeProposal?: boolean }): Promise<any | null>
+  isProposalShareRegisterLocked(proposalId: string): Promise<boolean>
+  upsertLandOwnerFromClaim(data: UpsertLandOwnerClaimData): Promise<void>
+  findAccountByPanOrUserId(params: { panHash?: string | null; userId?: string | null }): Promise<{ id: string; owner_id?: string | null } | null>
+  findShareRegisterWithKhatian(shareRegId: string): Promise<any | null>
+  findCandidateSharesForSchedule(params: { scheduleId: bigint | string; claimantName?: string; ownerId?: string | null }): Promise<any[]>
+  linkShareToClaim(shareRegId: string, data: { claimId: string; ownerId?: string | null; updtBy?: string }): Promise<void>
 }
-
-

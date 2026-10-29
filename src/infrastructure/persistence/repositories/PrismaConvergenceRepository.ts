@@ -56,7 +56,7 @@ export class PrismaConvergenceRepository implements IConvergenceRepository {
     }
 
     // 2. Claim state
-    const claimState = claim.state || claim.status || 'Drafting'
+    const claimState = claim.state || 'Drafting'
 
     // 3. Possession status
     let possessionStatus = 'PENDING'
@@ -149,7 +149,7 @@ export class PrismaConvergenceRepository implements IConvergenceRepository {
       proposal_id: payroll?.proposal_id ?? null,
       acq_mode_id: acqModeId,
       award_state: payroll?.state ?? null,
-      claim_state: line.form_i_claim?.state ?? line.form_i_claim?.status ?? null,
+      claim_state: line.form_i_claim?.state ?? null,
       possession_status: isDirectPurchase ? 'TAKEN' : 'PENDING',
       census_state: 'INTAKE',
       is_direct_purchase: isDirectPurchase,

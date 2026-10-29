@@ -186,7 +186,7 @@ describe('Wave 2: M4 & M7 Payroll Gates Suite (R-4 & R-5)', () => {
       (db as any).form_i_claim = {
         findFirst: vi.fn().mockResolvedValue({
           id: 'claim-draft-1',
-          status: 'Drafting',
+          state: 'Drafting',
         }),
       };
 
@@ -211,7 +211,7 @@ describe('Wave 2: M4 & M7 Payroll Gates Suite (R-4 & R-5)', () => {
       (db as any).form_i_claim = {
         findFirst: vi.fn().mockResolvedValue({
           id: 'claim-submitted-1',
-          status: 'UnitSubmitted',
+          state: 'UnitSubmitted',
         }),
       };
 
@@ -236,7 +236,7 @@ describe('Wave 2: M4 & M7 Payroll Gates Suite (R-4 & R-5)', () => {
       (db as any).form_i_claim = {
         findFirst: vi.fn().mockResolvedValue({
           id: 'claim-eligible-1',
-          status: 'PaymentEligible',
+          state: 'PaymentEligible',
         }),
       };
 

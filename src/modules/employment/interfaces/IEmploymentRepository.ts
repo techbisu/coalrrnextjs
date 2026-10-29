@@ -14,8 +14,28 @@ export interface ApplicationDTO {
   [key: string]: any
 }
 
+export interface AppointNomineeResult {
+  success: boolean
+  out_serial_code: string | null
+  error_code: string | null
+  error_message: string | null
+}
+
 export interface IEmploymentRepository {
   findById(id: string): Promise<ApplicationDTO | null>
   findByPoolId(poolId: string): Promise<ApplicationDTO | null>
   createApplicationForPool(poolId: string, actorId: string): Promise<ApplicationDTO>
+  findApplicationById(id: string): Promise<any | null>
+  getProjectByCode(projCd: string): Promise<{ projCd: string; totalEmpSanctioned?: number | null } | null>
+  getActiveFreezesForEntity(entityType: string, entityId: string): Promise<any[]>
+  getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null>
+  countConsumedJobsForProject(projCd: string): Promise<number>
+  getUnpossessedPlots(poolId: string): Promise<any[]>
+  appointNominee(params: {
+    applicationId: string
+    actor: string
+    postTitle: string
+    unitCd: string
+    joiningDate: string
+  }): Promise<AppointNomineeResult>
 }

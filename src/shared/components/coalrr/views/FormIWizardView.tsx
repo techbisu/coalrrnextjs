@@ -125,8 +125,7 @@ import { useAuth } from "@/core/authorization/providers/AuthProvider";
 import { useRole } from "@/core/authorization/hooks/useRole";
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
 
-// Re-export helpers for backward compatibility
-export { getDisplayPlotNo, getDisplayPlotNo as getCleanOnlyPlotNo, ClaimStatusBadge };
+export { getDisplayPlotNo, ClaimStatusBadge };
 
 export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";

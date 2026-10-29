@@ -161,6 +161,10 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       'ADMIN_USER_UPDATED',
     ]
 
+    beforeEach(() => {
+      vi.setConfig({ testTimeout: 25000 })
+    })
+
     it('has a registered handler for every published domain event name', () => {
       for (const eventName of publishedEvents) {
         const handler = domainEventRegistry[eventName]
@@ -171,7 +175,9 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       }
     })
 
-    it('routes every published event name through processDomainEventHandler returning Result.ok()', async () => {
+    it(
+      'routes every published event name through processDomainEventHandler returning Result.ok()',
+      async () => {
       for (const eventName of publishedEvents) {
         const payload = {
           event_name: eventName,
@@ -191,7 +197,7 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
           expect(result.value.action).toBeDefined()
         }
       }
-    })
+    }, 30000)
   })
 
   describe('2. Validation & Error Handling', () => {

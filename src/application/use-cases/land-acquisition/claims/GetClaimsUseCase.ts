@@ -2,10 +2,9 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { dec, iso } from '@/app/api/_lib'
-import { db } from '@/lib/db'
 import { getDisplayPlotNo, getPlotTypeLabel } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import { createHash } from 'crypto'
+
 import fs from 'fs'
 import path from 'path'
 
@@ -15,22 +14,11 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
   async execute(): Promise<Result<any[]>> {
     try {
       const claims = await this.claimRepository.findAll()
-      const owners = await db.land_owner.findMany()
+      const lookupContext = await this.claimRepository.getClaimsLookupContext()
+      const owners = lookupContext.owners
       const landOwnerMap = new Map(owners.map((o: any) => [o.pan_hash?.trim(), o]))
 
-      const accounts = await db.account.findMany({
-        select: {
-          id: true,
-          owner_id: true,
-          pan_hash: true,
-          full_name: true,
-          pan_number_enc: true,
-          date_of_birth: true,
-          father_husband_name: true,
-          gender: true,
-          mobile_number_enc: true,
-        },
-      })
+      const accounts = lookupContext.accounts
 
       const accountById = new Map<string, any>()
       const accountByOwnerId = new Map<string, any>()
@@ -49,24 +37,15 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             if (plainPan) {
               const cleanPan = plainPan.trim().toUpperCase()
               decryptedPanMap.set(a.id, cleanPan)
-              const legHash = createHash('sha256').update(`PAN:${cleanPan}`).digest('hex').slice(0, 16).toLowerCase()
-              accountByLegacyHash.set(legHash, a)
+              const canonicalPanHash = IdentityCryptoService.hashPAN(cleanPan)?.toLowerCase()
+              if (canonicalPanHash) accountByPanHash.set(canonicalPanHash, a)
             }
           } catch {}
         }
       }
 
-      const plots = await db.plot_schedule.findMany({
-        include: { mouza: true },
-      })
-      const proposals = await db.acq_proposal.findMany({
-        select: {
-          proposal_id: true,
-          proposal_no: true,
-          proj_cd: true,
-          project: true,
-        },
-      })
+      const plots = lookupContext.plots
+      const proposals = lookupContext.proposals
       const proposalMap = new Map(proposals.map((pr: any) => [String(pr.proposal_id), pr]))
       const plotMap = new Map(plots.map((p) => [String(p.schedule_id), p]))
 

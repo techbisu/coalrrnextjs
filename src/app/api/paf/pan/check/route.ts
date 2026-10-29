@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { checkPanDuplicateUseCase } from '@/infrastructure/di/Container'
 import { PAF_PERMISSIONS } from '@/core/config/paf.config'
-import { apiRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { PanCheckRequestSchema } from '@/shared/schemas/paf.schema'
 
 export async function POST(req: Request) {
   try {
     const clientId = getClientIdentifier(req)
-    const rateLimit = apiRateLimiter.check(clientId)
+    const rateLimit = enterpriseRateLimiter.check(clientId)
     
     if (!rateLimit.allowed) {
       return NextResponse.json(

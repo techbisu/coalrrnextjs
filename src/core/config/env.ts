@@ -57,6 +57,11 @@ const envSchema = z.object({
   // Required in production; dev falls back to a fixed warning placeholder.
   PAN_HASH_PEPPER: z.string().min(32).optional(),
   AADHAAR_HASH_PEPPER: z.string().min(32).optional(),
+
+  // Cron, File Token & Dev Endpoint Flags
+  CRON_SECRET: z.string().optional(),
+  FILE_TOKEN_SECRET: z.string().optional(),
+  ENABLE_DEV_ENDPOINTS: z.string().optional().transform(v => v === 'true'),
 })
 
 // Sanitize env values (strips surrounding quotes and CRLF from container --env-file)

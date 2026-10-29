@@ -13,7 +13,7 @@ export interface LockPlotScheduleError {
 }
 
 /**
- * @deprecated Phase 2 Mutability Purge (M73/DEC-4): Plot locking is governed strictly by workflow state transitions.
+ * Phase 2 Mutability Purge (M73/DEC-4): Plot locking is governed strictly by workflow state transitions.
  * Advancing the proposal past Drafting locks the plot schedule canonically.
  */
 export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest, { plots_locked: boolean }, LockPlotScheduleError> {

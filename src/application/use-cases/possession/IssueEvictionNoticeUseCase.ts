@@ -9,6 +9,7 @@ import {
   EncroachmentRecord,
 } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { DomainError } from './RecordEncroachmentUseCase'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export interface IssueEvictionNoticeRequest extends IssueEvictionNoticeInput {
   encroachment_id: string
@@ -80,7 +81,7 @@ export class IssueEvictionNoticeUseCase
         notice_stage: input.notice_stage,
         hearing_date: input.hearing_date ?? null,
         notice_remarks: input.remarks ?? null,
-        notice_issued_ts: BigInt(Date.now()),
+        notice_issued_ts: nowEpoch(),
       })
 
       return Ok(updated)

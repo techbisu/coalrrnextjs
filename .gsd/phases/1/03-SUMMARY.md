@@ -44,3 +44,4 @@ Successfully authored database migration `M80_normalize_checklist_ast_rules.sql`
 - `npx vitest run tests/unit/memory/schema-memory-fresh.test.ts`: Passed (8 passed, 1 skipped).
 - `npx vitest run tests/unit/core/checklist/ChecklistConditionContextIntegration.test.ts`: Passed (18 tests passed).
 - `npx tsc --noEmit`: Passed with 0 errors.
+

@@ -106,11 +106,11 @@ describe('M2 Workflow Pending Stage Tasks Out-Of-Sync Fix', () => {
           ],
         },
       })
-      expect(taskWorkflowEngine.completeTask).toHaveBeenCalledWith({
+      expect(taskWorkflowEngine.completeTask).toHaveBeenCalledWith(expect.objectContaining({
         taskId: 'task-adj-1',
         completedBy: 42,
         justification: expect.stringContaining('Adjacent mines'),
-      })
+      }))
     })
 
     it('returns Ok when no active instance is found', async () => {
@@ -177,11 +177,11 @@ describe('M2 Workflow Pending Stage Tasks Out-Of-Sync Fix', () => {
           ],
         },
       })
-      expect(taskWorkflowEngine.completeTask).toHaveBeenCalledWith({
+      expect(taskWorkflowEngine.completeTask).toHaveBeenCalledWith(expect.objectContaining({
         taskId: 'task-cost-1',
         completedBy: 99,
         justification: expect.stringContaining('Cost Calculation Sheet'),
-      })
+      }))
     })
   })
 

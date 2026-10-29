@@ -5,7 +5,7 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-10-27T10:53:54.657Z`
+- **Snapshot Timestamp**: `2026-10-28T05:33:16.001Z`
 - **Database Name**: `coalrrnextjs`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `58`
@@ -48,7 +48,7 @@
 
 ### Schema: `audit` (3 tables, 0 views)
 
-- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14761) | -
+- `audit.activity_log` | PK: id | FKs: application_log_id -> audit.application_log.id | model: activity_log | rows: business (14770) | -
 - `audit.application_log` | PK: id | FKs: none | model: application_log | rows: business (4794) | -
 - `audit.signed_url_log` | PK: id | FKs: none | model: signed_url_log | rows: empty (0) | -
 
@@ -161,10 +161,10 @@
 
 - `public._prisma_migrations` | PK: id | FKs: none | model: NO-MODEL | rows: business (58) | -
 - `public.auth_reset_token` | PK: token_hash | FKs: user_id -> public.user.user_id | model: auth_reset_token | rows: business (1) | -
-- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (381) | -
+- `public.auth_session` | PK: auth_session_id | FKs: user_id -> public.user.user_id | model: auth_session | rows: business (382) | -
 - `public.background_job` | PK: id | FKs: none | model: background_job | rows: empty (0) | -
 - `public.bank_account` | PK: account_id | FKs: none | model: bank_account | rows: empty (0) | -
-- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (3) | -
+- `public.captcha_challenge` | PK: id | FKs: none | model: captcha_challenge | rows: config (1) | -
 - `public.captcha_config` | PK: id | FKs: none | model: captcha_config | rows: config (1) | -
 - `public.checklist_entity_context` | PK: id | FKs: none | model: checklist_entity_context | rows: business (2) | -
 - `public.checklist_submission` | PK: checklist_submission_id | FKs: chk_id -> master.checklist_requirement_rule.chk_id | model: checklist_submission | rows: business (82) | -
@@ -372,4 +372,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.employment_application.nominee_pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 548602186bfe4da911eba3daaafdbc66b76e419bcec3c098edcfe6475acc2b35 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 171ec13eb813c8060ceb3d8015feae1a4bd039ee1db1da9e8b8fef0d4b7dcf0d -->

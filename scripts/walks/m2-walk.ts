@@ -138,15 +138,33 @@ async function login(persona: PersonaKey): Promise<void> {
       body: JSON.stringify({ portal: 'ecl', email, password: 'demo1234' }),
     })
   }
+  const setDirectCookies = loginRes.headers.getSetCookie?.() ?? []
+  const directSession = setDirectCookies.find(c => c.startsWith('coalrr_session='))
+  if (directSession) {
+    cookies.set(persona, directSession.split(';')[0])
+    return
+  }
+
   const loginBody = await loginRes.json().catch(() => ({}))
   if (!loginBody?.requireOtp) {
     throw new Error(`login failed for ${email}: HTTP ${loginRes.status} ${JSON.stringify(loginBody).slice(0, 200)}`)
   }
-  const verifyRes = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
+  let verifyRes = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ sessionId: loginBody.sessionId, otp: loginBody.devOtp }),
   })
+  let verifyAttempts = 0
+  while (verifyRes.status === 429 && verifyAttempts < 5) {
+    const retryAfter = Number(verifyRes.headers.get('retry-after') ?? '5')
+    await sleep(Math.min(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 5000, 20000))
+    verifyAttempts++
+    verifyRes = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId: loginBody.sessionId, otp: loginBody.devOtp }),
+    })
+  }
   const setCookies = verifyRes.headers.getSetCookie?.() ?? []
   const session = setCookies.find(c => c.startsWith('coalrr_session='))
   if (!verifyRes.ok || !session) {
@@ -346,7 +364,7 @@ async function preconditions(): Promise<boolean> {
 // ── Proposal creation ─────────────────────────────────────────────────────
 async function createProposal(modeId: number, title: string): Promise<string | null> {
   const res = await api('clerk', 'POST', '/api/schedules', {
-    project_id: '204999M9990001',
+    project_id: '19410141030001',
     acq_mode_id: modeId,
     proposal_title: title,
     description: 'M2 readiness mission walk (auto-created, auto-deleted)',
@@ -399,7 +417,7 @@ async function walkCba(): Promise<boolean> {
       // the EDX gate is the gate under test — never a desk mismatch.
       await drainPendingTasks(id, `${g.step}-neg`)
       const blocked = await api('superadmin', 'POST', '/api/workflow/transition', {
-        moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto',
+        moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
       })
       record(`${g.step}-N3-edx-block`, blocked.status === 400 && JSON.stringify(blocked.json).includes(g.type),
         blocked.status === 400 ? 'blocked pre-record ✓' : `HTTP ${blocked.status} ${JSON.stringify(blocked.json).slice(0, 160)}`)
@@ -449,7 +467,7 @@ async function walkDp(): Promise<boolean> {
     const deedChain = ['DocketIssued', 'NegotiationInProgress', 'RateFinalized', 'DeedExecutionPending', 'CompensationPending', 'MutationPending', 'Published']
     for (let i = 0; i < deedChain.length - 1; i++) {
       ok = assertEq(`DP-${8 + i}-at`, await currentState(id), deedChain[i]) && ok
-      ok = (await forward(id, 'landofficer', `DP-${8 + i}-fwd`)) && ok
+      ok = (await forward(id, 'landofficer', `DP-${8 + i}-fwd`, deedChain[i + 1])) && ok
     }
     ok = assertEq('DP-14-terminal', await currentState(id), 'APPROVED') && ok
     const dpInst = await withDb(async c => {
@@ -489,7 +507,7 @@ async function walkRf(): Promise<boolean> {
     ok = assertEq('RF-08-at', await currentState(id), 'StateLaApplicationPending') && ok
     await drainPendingTasks(id, 'RF-09-N3-drain')
     const blocked = await api('superadmin', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
     })
     const n3body = JSON.stringify(blocked.json)
     const n3ok = blocked.status === 400 && /STATE_LA_APPLICATION|StateLaApplication/i.test(n3body)
@@ -499,7 +517,7 @@ async function walkRf(): Promise<boolean> {
     ok = await forward(id, 'areagm', 'RF-11-fwd') && ok
     ok = assertEq('RF-12-at', await currentState(id), 'CostDepositPending') && ok
     ok = (await recordEdx('areagm', id, 'STATE_COST_DEPOSIT', 'DEPOSITED', 'RF-13')) && ok
-    ok = await forward(id, 'areagm', 'RF-14-fwd') && ok
+    ok = await forward(id, 'areagm', 'RF-14-fwd', 'Sec19Pending') && ok
     ok = assertEq('RF-15-at', await currentState(id), 'Sec19Pending') && ok
     ok = (await recordEdx('areagm', id, 'STATE_RFCTLARR_19', 'NOTIFIED', 'RF-16')) && ok
     // Sec19Pending → Sec19Published → MutationPending → Published. No groups
@@ -533,7 +551,7 @@ async function t3Negatives(): Promise<boolean> {
 
     // N1: wrong-area actor attempts a forward.
     const n1 = await api('adjClerk', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'auto', comments: 'm2 walk N3 test',
     })
     record('T3-N1-wrong-area-403', [401, 403].includes(n1.status), `HTTP ${n1.status} ${JSON.stringify(n1.json).slice(0, 140)}`)
     ok = [401, 403].includes(n1.status) && ok
@@ -550,7 +568,7 @@ async function t3Negatives(): Promise<boolean> {
 
     // N4: deprecated target_user_id.
     const n4 = await api('clerk', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', target_user_id: '39',
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', target_user_id: '39', comments: 'T3 N4 test',
     })
     record('T3-N4-target-user-id-400', n4.status === 400 && JSON.stringify(n4.json).includes('target_user_id'), `HTTP ${n4.status}`)
     ok = (n4.status === 400) && ok
@@ -558,19 +576,19 @@ async function t3Negatives(): Promise<boolean> {
     // N5: suggest OUTSIDE the computed set — as a desk-qualified actor so the
     // Section 4.6 rejection (not the phase gate) produces the 400. 999999 is
     // necessarily outside the computed recipient set.
-    const n5 = await api('gmplanning', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'suggest', assignees: [999999],
+    const n5 = await api('areagm', 'POST', '/api/workflow/transition', {
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'suggest', assignees: [999999], comments: 'T3 N5 test',
     })
     record('T3-N5-suggest-outside-400', n5.status === 400 && JSON.stringify(n5.json).includes('not in the computed recipient set'),
       `HTTP ${n5.status} ${JSON.stringify(n5.json).slice(0, 140)}`)
     ok = (n5.status === 400) && ok
 
-    // N6: override without proposal.reassign — gmplanning passes the phase
+    // N6: override without proposal.reassign — areagm passes the phase
     // gate and the transition-permission gate but lacks the override
     // permission, so the 403 is specifically the override-authority gate
     // (assignment ≠ authority).
-    const n6 = await api('gmplanning', 'POST', '/api/workflow/transition', {
-      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'override',
+    const n6 = await api('areagm', 'POST', '/api/workflow/transition', {
+      moduleCode: 'LAND_SCHEDULE', entityType: 'acq_land_schedule', entityId: id, transition: 'forward', mode: 'override', comments: 'T3 N6 test',
       overrideTarget: { userId: 39, reason: 'T3 negative: non-privileged override attempt' },
     })
     record('T3-N6-override-403', n6.status === 403 && JSON.stringify(n6.json).includes('proposal.reassign'),

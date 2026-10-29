@@ -7,7 +7,6 @@ import {
   RnrEntitlementCalculationService,
   RnrEntitlementPackage,
 } from '@/domain/services/rnr/RnrEntitlementCalculationService';
-import { db } from '@/lib/db';
 
 export class RnrPayrollQueryService {
   constructor(private readonly rnrPayrollRepo: IRnrPayrollRepository) {}
@@ -65,12 +64,7 @@ export class RnrPayrollQueryService {
       return Fail('validation.required: paf_id is required');
     }
     try {
-      const family = await db.paf_family.findUnique({
-        where: { paf_id: pafId },
-        include: {
-          paf_asset: { where: { asset_state: 'ACTIVE' } },
-        },
-      });
+      const family = this.rnrPayrollRepo.findPafFamilyById ? await this.rnrPayrollRepo.findPafFamilyById(pafId, { includeActiveAssets: true }) : null;
 
       if (!family) {
         return Fail(`PAF family '${pafId}' not found`);

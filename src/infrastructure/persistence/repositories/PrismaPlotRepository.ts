@@ -228,4 +228,111 @@ export class PrismaPlotRepository implements IPlotRepository {
 
     return updated
   }
+
+  async getLandRecordsPurchasedAcres(params: {
+    plotId?: bigint | null
+    mouzaLgd?: bigint | null
+    plotNo?: string | null
+  }): Promise<number> {
+    try {
+      const plotIdBigInt = params.plotId ?? null
+      const mouzaLgdBigInt = params.mouzaLgd ?? null
+      const landRecordsCheck: any[] = await db.$queryRaw`
+        SELECT
+          COALESCE(SUM(ks.share_acres), 0)::numeric as active_shares,
+          COALESCE((
+            SELECT SUM(ms.mutated_acres)
+            FROM master.mutation_share ms
+            JOIN master.mutation m ON m.mutation_id = ms.mutation_id
+            WHERE ms.share_id = ks.share_id
+              AND m.status IN ('APPLIED', 'PROCESSED')
+          ), 0)::numeric as pending_mutation_acres
+        FROM master.khatian_share ks
+        JOIN master.khatian k     ON k.khatian_id = ks.khatian_id
+        JOIN master.land_owner lo ON lo.owner_id  = ks.owner_id
+        WHERE (${plotIdBigInt}::bigint IS NOT NULL AND k.plot_id = ${plotIdBigInt})
+           OR (${mouzaLgdBigInt}::bigint IS NOT NULL AND k.mouza_lgd = ${mouzaLgdBigInt} AND ${params.plotNo || ''} != '' AND k.khatian_no = ${params.plotNo || ''})
+          AND lo.owner_code LIKE 'ECL%'
+          AND ks.status = 'ACTIVE'
+        GROUP BY ks.share_id;
+      `
+
+      if (landRecordsCheck && landRecordsCheck.length > 0) {
+        let totalP = 0
+        for (const row of landRecordsCheck) {
+          totalP += Number(row.active_shares || 0) + Number(row.pending_mutation_acres || 0)
+        }
+        return Number(totalP.toFixed(4))
+      }
+    } catch {
+      // Land records tables might not be populated
+    }
+    return 0
+  }
+
+  async getAttestedPurchasedAcres(plotId: bigint): Promise<number> {
+    try {
+      const ppsRows: any[] = await db.$queryRaw`
+        SELECT COALESCE(SUM(acquired_area), 0)::numeric as attested_acres
+        FROM master.plot_purchase_status
+        WHERE plot_id = ${plotId};
+      `
+      if (ppsRows && ppsRows.length > 0 && Number(ppsRows[0].attested_acres) > 0) {
+        return Number(Number(ppsRows[0].attested_acres).toFixed(4))
+      }
+    } catch {
+      // Fall through
+    }
+    return 0
+  }
+
+  async getAttestedPriorPurchaseFromSchedule(plotNo: string, mouzaLgd: bigint): Promise<number> {
+    try {
+      const sched = await db.plot_schedule.findFirst({
+        where: {
+          plot_no: plotNo,
+          mouza_lgd: mouzaLgd,
+          del_ts: null,
+        },
+        select: {
+          previously_purchased_area: true,
+          annexure_b_exhausted_area: true,
+        },
+      })
+      if (sched) {
+        const val = Number(sched.previously_purchased_area || sched.annexure_b_exhausted_area || 0)
+        if (val > 0) return Number(val.toFixed(4))
+      }
+    } catch {
+      // Ignore
+    }
+    return 0
+  }
+
+  async getPlotsForAnnexureSummary(proposalId: string, inactiveStatuses: readonly string[] | string[]): Promise<any[]> {
+    return db.plot_schedule.findMany({
+      where: {
+        proposal_id: proposalId,
+        del_ts: null,
+        acq_status: { notIn: [...inactiveStatuses] },
+      },
+      orderBy: { plot_no: 'asc' },
+    })
+  }
+
+  async getPlotsForReconciliation(proposalId?: string): Promise<any[]> {
+    const where: any = { del_ts: null }
+    if (proposalId) where.proposal_id = proposalId
+
+    return db.plot_schedule.findMany({
+      where,
+      select: {
+        schedule_id: true,
+        plot_no: true,
+        plot_id: true,
+        mouza_lgd: true,
+        previously_purchased_area: true,
+      },
+    })
+  }
 }

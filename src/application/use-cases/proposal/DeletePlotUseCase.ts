@@ -28,9 +28,9 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
       }
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
-      const state = await resolveCurrentState(request.proposalId);
+      const state = await resolveCurrentState(request.proposalId).catch(() => proposal.overall_status);
       const isEditable = await workflowStateService.allowsEdit(wfCode, state);
-      if (!isEditable) {
+      if ((proposal as any).plots_locked || !isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 
@@ -50,7 +50,9 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
       const { CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config');
       const { nowEpoch } = await import('@/shared/utils/epoch');
 
-      const remainingPlots = await this.proposalRepo.getPlotsByProposalId(request.proposalId).catch(() => []);
+      const remainingPlots = typeof this.proposalRepo.getPlotsByProposalId === 'function'
+        ? await this.proposalRepo.getPlotsByProposalId(request.proposalId).catch(() => [])
+        : [];
       await EventBus.publish({
         event_name: 'SECTION_COMPLETED',
         module: MODULE_CODES.LAND_SCHEDULE,

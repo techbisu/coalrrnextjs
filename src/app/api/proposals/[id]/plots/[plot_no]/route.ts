@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { updatePlotUseCase, deletePlotUseCase, acqProposalRepository } from '@/infrastructure/di/Container';
-import { PlotScheduleSchema } from '@/core/validation/schemas/plot-schedule.schema';
+import { PlotScheduleSchema } from '@/shared/schemas/plot-schedule.schema';
 import { generatePlotNo } from '@/shared/utils/plot.utils';
 import { withRequestContext } from '@/app/api/_server';
 

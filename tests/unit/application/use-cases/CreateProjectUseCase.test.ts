@@ -119,6 +119,8 @@ describe('CreateProjectUseCase', () => {
       user_id: 'user-123',
     }
 
-    await expect(useCase.execute(request)).rejects.toThrow('Database error')
+    const result = await useCase.execute(request)
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('Database error')
   })
 })

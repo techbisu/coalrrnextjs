@@ -94,8 +94,9 @@ export async function GET(req: NextRequest) {
       if (citizenPanHash) allowedHashes.add(citizenPanHash)
       if (citizenPlainPan) {
         allowedHashes.add(citizenPlainPan.toLowerCase())
-        const legacyHash = crypto.createHash('sha256').update(`PAN:${citizenPlainPan}`).digest('hex').slice(0, 16).toLowerCase()
-        allowedHashes.add(legacyHash)
+        const canonicalHash = IdentityCryptoService.hashPAN(citizenPlainPan)
+        if (canonicalHash) allowedHashes.add(canonicalHash.toLowerCase())
+
       }
 
       // Filter STRICTLY by citizen identity: only claims belonging to this citizen account

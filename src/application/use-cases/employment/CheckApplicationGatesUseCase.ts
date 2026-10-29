@@ -1,8 +1,10 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
-import { db } from '@/lib/db'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { nowEpoch } from '@/shared/utils/epoch'
+import type { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
+import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
 
 export interface GateResult {
   gate_no: number
@@ -23,18 +25,13 @@ export interface CheckApplicationGatesResult {
 }
 
 export class CheckApplicationGatesUseCase implements IUseCase<string, CheckApplicationGatesResult> {
+  constructor(
+    private readonly employmentRepository: IEmploymentRepository = new PrismaEmploymentRepository()
+  ) {}
+
   async execute(applicationId: string): Promise<Result<CheckApplicationGatesResult>> {
     try {
-      const app = await db.application.findUnique({
-        where: { application_id: applicationId },
-        include: {
-          nominee_pool: {
-            include: {
-              nominee_pool_contribution: true,
-            },
-          },
-        },
-      })
+      const app = await this.employmentRepository.findApplicationById(applicationId)
 
       if (!app) {
         return Result.fail(`Application with ID ${applicationId} not found`)
@@ -42,10 +39,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
 
       const pool = app.nominee_pool
       const contributions = pool?.nominee_pool_contribution ?? []
-      const projectClient = db.project
-      const project = await projectClient.findUnique({
-        where: { projCd: app.proj_cd },
-      })
+      const project = await this.employmentRepository.getProjectByCode(app.proj_cd)
 
       const gates: GateResult[] = []
 
@@ -92,17 +86,14 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       })
 
       // ── Gate 4: 21-Day Publication Window Cleared ──
-      const activeFreezes = await db.workflow_freeze.findMany({
-        where: {
-          entity_type: CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
-          entity_id: applicationId,
-          status: 'ACTIVE',
-        },
-      })
+      const activeFreezes = await this.employmentRepository.getActiveFreezesForEntity(
+        CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        applicationId
+      )
       const isFreezeActive = activeFreezes.length > 0
-      const nowEpoch = Math.floor(Date.now() / 1000)
+      const nowTs = Number(nowEpoch())
       const pubExpiresTs = app.publication_expires_ts ? Number(app.publication_expires_ts) : null
-      const isTimeCleared = pubExpiresTs ? nowEpoch >= pubExpiresTs : !isFreezeActive
+      const isTimeCleared = pubExpiresTs ? nowTs >= pubExpiresTs : !isFreezeActive
 
       const gate4Passed = !isFreezeActive && isTimeCleared
       gates.push({
@@ -144,15 +135,10 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       })
 
       // ── Gate 6: Cross-Project PAN Duplicity Check ──
-      const existingJob = await db.entitlement_ledger.findFirst({
-        where: {
-          payee_pan_hash: app.nominee_pan_hash,
-          delta_type: 'JOB_CONSUMED',
-          NOT: {
-            employment_app_id: applicationId,
-          },
-        },
-      })
+      const existingJob = await this.employmentRepository.getExistingJobConsumption(
+        app.nominee_pan_hash,
+        applicationId
+      )
       const isPanDuplicate = !!existingJob
       gates.push({
         gate_no: employmentConfig.gates.PAN_NOT_ALREADY_EMPLOYED,
@@ -167,12 +153,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
 
       // ── Gate 7: Project Employment Quota Remaining ──
       const totalSanctioned = Number(project?.totalEmpSanctioned ?? 50)
-      const consumedCount = await db.entitlement_ledger.count({
-        where: {
-          proj_cd: app.proj_cd,
-          delta_type: 'JOB_CONSUMED',
-        },
-      })
+      const consumedCount = await this.employmentRepository.countConsumedJobsForProject(app.proj_cd)
       const remainingQuota = totalSanctioned - consumedCount
       const gate7Passed = remainingQuota >= 1 || app.state === 'APPOINTED'
       gates.push({
@@ -191,19 +172,7 @@ export class CheckApplicationGatesUseCase implements IUseCase<string, CheckAppli
       let gate8Passed = true
       let gate8Msg = 'Land possession status verified'
       try {
-        const unpossessed = await db.$queryRawUnsafe<any[]>(
-          `SELECT 1
-           FROM employment.nominee_pool_contribution pc
-           JOIN claims.share_register sr ON sr.share_reg_id = pc.share_reg_id
-           WHERE pc.pool_id = $1::uuid
-             AND pc.status  = 'ACTIVE'
-             AND EXISTS (
-               SELECT 1 FROM acquisition.plot_schedule ps
-               WHERE ps.schedule_id   = sr.schedule_id
-                 AND ps.poss_status  != 'TAKEN'
-             ) LIMIT 1`,
-          app.pool_id
-        )
+        const unpossessed = await this.employmentRepository.getUnpossessedPlots(app.pool_id)
         if (unpossessed.length > 0) {
           gate8Passed = false
           gate8Msg = 'Patta plot contribution has not completed physical possession (status != TAKEN)'

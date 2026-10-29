@@ -2,12 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChecklistStatusUseCase'
 import { IChecklistRepository } from '@/core/checklist/interfaces/IChecklistRepository'
 import { ChecklistContextRegistry } from '@/core/checklist/registry/ChecklistContextRegistry'
+import { GenericEntityContextResolver } from '@/core/checklist/services/GenericEntityContextResolver'
 import { ProposalChecklistResolver } from '@/core/proposal/checklist/ProposalChecklistResolver'
 import { FactResolver } from '@/core/flags/services/FactResolver'
 import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextBuilder'
 import { IFactSourceAdapter } from '@/core/flags/interfaces/IFactSourceAdapter'
 import { GeneratedDocumentChecklistAdapter } from '@/core/checklist/services/GeneratedDocumentChecklistAdapter'
+import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { db } from '@/lib/db'
 
 describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', () => {
   let mockRepo: IChecklistRepository
@@ -22,6 +25,8 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
   let useCase: GetChecklistStatusUseCase
 
   beforeEach(() => {
+    vi.spyOn(documentSignatureRequirementResolver, 'getSignatureRules').mockResolvedValue([])
+
     mockRepo = {
       findRulesByModule: vi.fn(),
       findSubmissions: vi.fn(),
@@ -526,4 +531,49 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
     const context = await contextBuilder.buildContext(CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, 'prop_001')
     expect(context.getBoolean('requires_board_approval')).toBe(false)
   })
+
+  // Test O: ChecklistContextRegistry injects conditionContextBuilder into fallback GenericEntityContextResolver
+  it('O. ChecklistContextRegistry passes conditionContextBuilder to GenericEntityContextResolver fallback', async () => {
+    const freshRegistry = new ChecklistContextRegistry(contextBuilder)
+    expect(freshRegistry.getConditionContextBuilder()).toBe(contextBuilder)
+
+    const fallbackResolver = freshRegistry.getResolver('UNKNOWN_MODULE')
+    expect(fallbackResolver).toBeInstanceOf(GenericEntityContextResolver)
+  })
+
+  // Test P: GenericEntityContextResolver resolves facts via ConditionContextBuilder
+  it('P. GenericEntityContextResolver resolves facts via ConditionContextBuilder', async () => {
+    const genericResolver = new GenericEntityContextResolver(MODULE_CODES.LAND_SCHEDULE, contextBuilder)
+    const context = await genericResolver.resolve('prop_001')
+    expect(context.acq_mode).toBe(2)
+    expect(context.stage).toBe('Drafting')
+  })
+
+  // Test Q: GenericEntityContextResolver falls back to checklist_entity_context when contextBuilder has no adapter
+  it('Q. GenericEntityContextResolver falls back to cached checklist_entity_context', async () => {
+    vi.spyOn(db.checklist_entity_context, 'findUnique').mockResolvedValueOnce({
+      id: 'ctx_001',
+      checkable_type: 'CUSTOM_MODULE',
+      checkable_id: 'custom_123',
+      context_data: { custom_fact: 'custom_value', is_active: true },
+      updt_ts: new Date(),
+      entry_by: 'system',
+      entry_ts: new Date(),
+      updt_by: null,
+    } as any)
+
+    const genericResolver = new GenericEntityContextResolver('CUSTOM_MODULE')
+    const context = await genericResolver.resolve('custom_123')
+    expect(context.custom_fact).toBe('custom_value')
+    expect(context.is_active).toBe(true)
+  })
+
+  // Test R: GenericEntityContextResolver returns empty map on errors without calling raw SQL
+  it('R. GenericEntityContextResolver returns empty map on error without calling raw SQL', async () => {
+    vi.spyOn(db.checklist_entity_context, 'findUnique').mockRejectedValueOnce(new Error('DB connection failed'))
+    const genericResolver = new GenericEntityContextResolver('CUSTOM_MODULE')
+    const context = await genericResolver.resolve('missing_id')
+    expect(context).toEqual({})
+  })
 })
+

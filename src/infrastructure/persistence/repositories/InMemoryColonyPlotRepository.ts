@@ -56,4 +56,7 @@ export class InMemoryColonyPlotRepository implements IColonyPlotRepository {
       this.plots.set(key, { ...plot });
     }
   }
+  async findPafFamilyById(pafId: string): Promise<any | null> {
+    return null;
+  }
 }

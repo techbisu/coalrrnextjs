@@ -28,7 +28,7 @@ import { toast } from 'sonner'
 import { createUserAction, updateUserAction, fetchTenantsAction } from '@/modules/admin/users/presentation/actions'
 import { Plus } from 'lucide-react'
 
-import { userSchema } from '@/core/validation/schemas/user.schema'
+import { userSchema } from '@/shared/schemas/user.schema'
 export function UserFormDialog({ mode, initialData, onSuccess, trigger }: { mode: 'create' | 'edit', initialData?: any, onSuccess: () => void, trigger?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)

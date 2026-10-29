@@ -4,6 +4,7 @@ import { IPossessionRepository, PossessionRecordEntity } from '@/modules/possess
 import { LockPossessionSchema, LockPossessionInput } from '@/shared/schemas/possession.schema';
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { Audit } from '@/core/audit/services/AuditService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export class LockPossessionUseCase implements IUseCase<LockPossessionInput, PossessionRecordEntity> {
   constructor(private repo: IPossessionRepository) {}
@@ -93,21 +94,21 @@ export class LockPossessionUseCase implements IUseCase<LockPossessionInput, Poss
         console.warn('[LockPossessionUseCase] Form-IV generation fallback:', docErr);
       }
 
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000));
+      const epochTs = nowEpoch();
 
       // 5. Update and lock record — database trigger trg_possession_locked updates plot_schedule.poss_status = 'TAKEN'
       const updated = await this.repo.updateRecord(record.possession_id, {
         form_iv_instance_id: formIvInstanceId,
         manager_signed: true,
         manager_signed_by: input.manager_signature_text,
-        manager_signed_ts: nowEpoch,
+        manager_signed_ts: epochTs,
         collector_signed: Boolean(input.collector_signed),
         collector_signed_name: input.collector_signed_name,
         collector_signed_designation: input.collector_signed_designation,
         collector_signed_date: input.collector_signed_date ? new Date(input.collector_signed_date) : null,
         collector_proof_file_id: input.collector_proof_file_id,
         status: 'SIGNED_LOCKED',
-        locked_ts: nowEpoch,
+        locked_ts: epochTs,
       });
 
       // 6. Audit log the critical possession lock action

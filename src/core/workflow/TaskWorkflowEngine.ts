@@ -15,7 +15,7 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, isDraftingState } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, isDraftingState, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
@@ -464,6 +464,133 @@ export class TaskWorkflowEngine {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  /**
+   * Decoupled polymorphic checklist task completion across any entity type.
+   * Finds the active process instance, locates pending CHECKLIST tasks matching
+   * the stage or candidate checklist codes, and marks them complete.
+   */
+  async completeChecklistTask(params: {
+    entityType: string
+    entityId: string
+    stageCode: string
+    completedBy: number | string
+  }): Promise<Result<{ completed: boolean; taskId?: string }>> {
+    try {
+      let canonicalType = params.entityType
+      try {
+        canonicalType = normalizeCheckableEntityType(params.entityType)
+      } catch {}
+
+      const targetEntityTypes = Array.from(new Set([params.entityType, canonicalType]))
+
+      // 1. Query active process_instance
+      const instance = await db.process_instance.findFirst({
+        where: {
+          entity_type: { in: targetEntityTypes },
+          entity_id: params.entityId,
+          status: 'ACTIVE',
+        },
+        orderBy: { started_at: 'desc' },
+      })
+
+      if (!instance) {
+        return Ok({ completed: false })
+      }
+
+      // 2. Query step definitions for group [instance.current_phase, params.stageCode] where task_type = 'CHECKLIST'
+      const candidateGroups = Array.from(
+        new Set([instance.current_phase, params.stageCode].filter(Boolean))
+      )
+
+      const stepDefs = await db.process_step_definition.findMany({
+        where: {
+          process_step_group: {
+            OR: [
+              { group_code: { in: candidateGroups } },
+              { required_for_transition: { in: candidateGroups } },
+              { workflow_state_code: { in: candidateGroups } },
+            ],
+          },
+          task_type: 'CHECKLIST',
+        },
+      })
+
+      // 3. Extract candidate checklist_code values from step definition metadata_json
+      const candidateChecklistCodes = new Set<string>()
+      for (const def of stepDefs) {
+        const meta = (def.metadata_json as any) || {}
+        if (meta.checklist_code) candidateChecklistCodes.add(String(meta.checklist_code))
+        if (meta.chk_code) candidateChecklistCodes.add(String(meta.chk_code))
+        if (meta.code) candidateChecklistCodes.add(String(meta.code))
+        if (def.step_key) candidateChecklistCodes.add(String(def.step_key))
+      }
+
+      // 4. Query pending workflow_task on instance.id where status = 'PENDING', task_type = 'CHECKLIST'
+      const pendingTasks = await db.workflow_task.findMany({
+        where: {
+          process_instance_id: instance.id,
+          status: 'PENDING',
+          task_type: 'CHECKLIST',
+        },
+      })
+
+      if (pendingTasks.length === 0) {
+        return Ok({ completed: false })
+      }
+
+      const matchedTask =
+        pendingTasks.find((task) => {
+          if (
+            task.phase_code === params.stageCode ||
+            task.phase_code === instance.current_phase ||
+            candidateGroups.includes(task.phase_code)
+          ) {
+            return true
+          }
+
+          const taskMeta = (task.metadata_json as any) || {}
+          const taskChecklistCode = String(
+            taskMeta.checklist_code || taskMeta.chk_code || taskMeta.code || ''
+          )
+
+          if (taskChecklistCode && candidateChecklistCodes.has(taskChecklistCode)) {
+            return true
+          }
+
+          if (candidateChecklistCodes.has(task.task_label)) {
+            return true
+          }
+
+          if (taskMeta.stage_code === params.stageCode || taskMeta.stageCode === params.stageCode) {
+            return true
+          }
+
+          return false
+        }) || pendingTasks[0]
+
+      if (!matchedTask) {
+        return Ok({ completed: false })
+      }
+
+      // 5. Complete the task
+      const completeRes = await this.completeTask({
+        taskId: matchedTask.workflow_task_id,
+        completedBy: params.completedBy,
+        justification: 'Checklist stage satisfied',
+        isPrivileged: true,
+      })
+
+      if (!completeRes.isSuccess) {
+        return Fail(`Failed to complete checklist task: ${completeRes.error}`)
+      }
+
+      return Ok({ completed: true, taskId: matchedTask.workflow_task_id })
+    } catch (e: any) {
+      console.error('[TaskWorkflowEngine] completeChecklistTask error:', e)
+      return Fail(e.message ?? 'Failed to complete checklist task')
+    }
+  }
+
   // 3. transitionPhase
   // ══════════════════════════════════════════════════════════════════════════
 

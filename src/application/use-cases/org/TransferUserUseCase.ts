@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { IUserOrgScopeRepository } from '@/domain/interfaces/IUserOrgScopeRepository';
 import { ScopeLevel, user_org_scope } from '@/lib/generated/prisma/client';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 interface TransferUserDTO {
   userId: string;
@@ -46,8 +47,8 @@ export class TransferUserUseCase implements IUseCase<TransferUserDTO, user_org_s
         created_by: dto.assignerId,
         entry_by: dto.assignerId,
         updt_by: dto.assignerId,
-        entry_ts: BigInt(Math.floor(Date.now() / 1000)),
-        updt_ts: BigInt(Math.floor(Date.now() / 1000))
+        entry_ts: nowEpoch(),
+        updt_ts: nowEpoch()
       });
 
       return Result.ok(newScope);

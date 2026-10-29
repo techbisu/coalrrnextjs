@@ -9,6 +9,7 @@ import {
   EncroachmentRecord,
 } from '@/modules/possession/interfaces/IEncroachmentRepository'
 import { DomainError } from './RecordEncroachmentUseCase'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export interface ResolveEncroachmentRequest extends ResolveEncroachmentInput {
   encroachment_id: string
@@ -61,7 +62,7 @@ export class ResolveEncroachmentUseCase
         vacated_date: input.vacated_date,
         certificate_file_id: input.certificate_file_id ?? null,
         resolution_remarks: input.remarks ?? null,
-        resolved_ts: BigInt(Date.now()),
+        resolved_ts: nowEpoch(),
       })
 
       return Ok(updated)

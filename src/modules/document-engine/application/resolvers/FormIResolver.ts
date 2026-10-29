@@ -2,7 +2,7 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import { createHash } from 'crypto'
+
 import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
 
@@ -118,9 +118,9 @@ export class FormIResolver implements IDocumentResolver {
               const plain = IdentityCryptoService.decrypt(a.pan_number_enc)?.trim().toUpperCase()
               if (plain) {
                 const stdH = IdentityCryptoService.hashPAN(plain)?.toLowerCase()
-                const legH = createHash('sha256').update(`PAN:${plain}`).digest('hex').slice(0, 16).toLowerCase()
+
                 if (
-                  (targetCleanH && (targetCleanH === stdH || targetCleanH === legH)) ||
+                  (targetCleanH && targetCleanH === stdH) ||
                   (targetMetaPan && targetMetaPan === plain)
                 ) {
                   citizenAcc = a

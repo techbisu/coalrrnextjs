@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { uploadFileUseCase } from '@/infrastructure/di/Container';
-import { DocumentUploadSchema } from '@/core/validation/schemas/documentUpload.schema';
+import { DocumentUploadSchema } from '@/shared/schemas/document-upload.schema';
 import { getCurrentUser } from '@/lib/auth';
 import { getCurrentCitizen } from '@/lib/citizen-auth';
 import path from 'path';

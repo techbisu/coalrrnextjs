@@ -7,6 +7,7 @@ import {
 } from '@/shared/schemas/possession.schema';
 import crypto from 'crypto';
 import { Audit } from '@/core/audit/services/AuditService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export interface SyncCaptureResult {
   possession_id: string;
@@ -163,7 +164,7 @@ export class SyncPossessionOfflineCaptureUseCase
           sync_id,
           client_ts: BigInt(client_ts),
           taken_by: device.device_id,
-          taken_ts: BigInt(Math.floor(Date.now() / 1000)),
+          taken_ts: nowEpoch(),
           entry_by: 'mobile_sync',
         });
       }

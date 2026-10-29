@@ -1309,8 +1309,22 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       return { allowed: false, reason: 'NOT_FOUND' };
     }
 
+    const flag = await db.entity_flag.findUnique({
+      where: {
+        entity_type_entity_id_flag_code: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flag_code: 'plots_locked',
+        },
+      },
+    }).catch(() => null);
+
+    if (flag?.flag_value) {
+      return { allowed: false, reason: 'LOCKED' };
+    }
+
     const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
-    const state = await resolveCurrentState(proposalId);
+    const state = await resolveCurrentState(proposalId).catch(() => proposal.overall_status);
     const isEditable = await workflowStateService.allowsEdit(wfCode, state);
 
     if (!isEditable) {

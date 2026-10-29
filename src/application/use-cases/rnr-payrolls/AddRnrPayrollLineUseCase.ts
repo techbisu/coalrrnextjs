@@ -3,7 +3,6 @@ import { Ok, Fail, Result } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollLineData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { AddRnrLineSchema, AddRnrLineInput } from '@/shared/schemas/rnr-payroll.schema';
 import { rnrConfig } from '@/core/config/rnr.config';
-import { db } from '@/lib/db';
 import Decimal from 'decimal.js';
 
 Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
@@ -45,15 +44,10 @@ export class AddRnrPayrollLineUseCase implements IUseCase<AddRnrPayrollLineDto, 
     // R-4 Gate: PAF Census Lock & PAN Verification (Contract C7 M6 -> M7)
     const effectivePafId = input.paf_id && input.paf_id !== 'PAF_UNLINKED'
       ? input.paf_id
-      : (input.paf_asset_id
-        ? (await db.paf_asset.findUnique({ where: { asset_id: input.paf_asset_id }, select: { paf_id: true } }))?.paf_id
-        : null);
+      : (input.paf_asset_id && this.rnrPayrollRepo.findPafIdByAssetId ? await this.rnrPayrollRepo.findPafIdByAssetId(input.paf_asset_id) : null);
 
     if (effectivePafId && effectivePafId !== 'PAF_UNLINKED') {
-      const family = await db.paf_family.findUnique({
-        where: { paf_id: effectivePafId },
-        select: { paf_id: true, census_state: true, pan_verified: true, superseded_by: true },
-      });
+      const family = this.rnrPayrollRepo.findPafFamilyById ? await this.rnrPayrollRepo.findPafFamilyById(effectivePafId) : null;
 
       if (!family) {
         return Fail(`PAF family '${effectivePafId}' not found`);

@@ -90,7 +90,7 @@ export const securityConfig = {
     /**
      * Document viewer route prefixes and exact paths requiring same-origin iframe embedding
      * (e.g. PDF/DOCX previewers, document viewer pages).
-     * @deprecated Kept for backward compatibility. Use blobViewerRoutes or documentRoutes instead.
+     * Kept for backward compatibility. Use blobViewerRoutes or documentRoutes instead.
      */
     documentViewerRoutes: [
       '/documents',

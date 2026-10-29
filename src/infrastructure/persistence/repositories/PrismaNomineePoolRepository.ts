@@ -15,6 +15,7 @@ import {
 } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export class PrismaNomineePoolRepository implements INomineePoolRepository {
   async findAllPools(): Promise<any[]> {
@@ -457,9 +458,10 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       computedTotalShareAcres = Number(nominatedShareAcres || 1.0)
     }
 
-    const nomineeHash = createHash('sha256')
-      .update(nomineeAadhaarEpic.trim().toUpperCase())
-      .digest('hex')
+    const rawNomineePan = (nomineePanNo || panNo || nomineeAadhaarEpic || '').trim().toUpperCase()
+    const nomineeHash = IdentityCryptoService.hashPAN(rawNomineePan)!
+
+
 
     const now = nowEpoch()
     const panLast4 = (nomineePanNo || panNo || '').trim().slice(-4) || null
@@ -969,5 +971,105 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     }
 
     return { shareStatus: share.share_status, possStatus }
+  }
+
+  async hasCandidateJobConsumed(candidateHashes: string[]): Promise<boolean> {
+    const consumedJob = await db.entitlement_ledger.findFirst({
+      where: {
+        payee_pan_hash: { in: candidateHashes },
+        delta_type: 'JOB_CONSUMED',
+      },
+      select: { entry_id: true },
+    })
+    return !!consumedJob
+  }
+
+  async hasCandidateAppointedApplication(candidateHashes: string[]): Promise<boolean> {
+    const appointedApp = await db.application.findFirst({
+      where: {
+        nominee_pan_hash: { in: candidateHashes },
+        state: employmentConfig.appStates.APPOINTED,
+      },
+      select: { application_id: true },
+    })
+    return !!appointedApp
+  }
+
+  async hasActiveNomineePoolForCandidates(candidateHashes: string[]): Promise<boolean> {
+    const existingPool = await db.employment_nominee_pool.findFirst({
+      where: {
+        nominee_pan_hash: { in: candidateHashes },
+        status: {
+          in: [
+            employmentConfig.poolStatuses.FORMING,
+            employmentConfig.poolStatuses.THRESHOLD_MET,
+            employmentConfig.poolStatuses.CONSUMED,
+          ],
+        },
+      },
+      select: { pool_id: true },
+    })
+    return !!existingPool
+  }
+
+  async isPafMemberUnderage(candidateHashes: string[]): Promise<boolean> {
+    const pafMember = await db.paf_family_member.findFirst({
+      where: { pan_hash: { in: candidateHashes } },
+      select: { age: true },
+    })
+    return !!(pafMember && pafMember.age !== null && pafMember.age < 18)
+  }
+
+  async isShareMonetaryExhausted(shareRegId: string): Promise<{ isExhausted: boolean; reason?: 'LEDGER_MONETARY' | 'SHARE_STATUS' | 'OPTED_MONETARY_IN_LIEU' }> {
+    const monetaryLedger = await db.entitlement_ledger.findFirst({
+      where: {
+        share_reg_id: shareRegId,
+        delta_type: 'AREA_EXHAUSTED_MONETARY',
+      },
+      select: { entry_id: true },
+    })
+    if (monetaryLedger) return { isExhausted: true, reason: 'LEDGER_MONETARY' }
+
+    const shareRecord = await db.share_register.findUnique({
+      where: { share_reg_id: shareRegId },
+      select: { share_status: true },
+    })
+    if (shareRecord?.share_status === 'EXHAUSTED_MONETARY') {
+      return { isExhausted: true, reason: 'SHARE_STATUS' }
+    }
+
+    const monetaryClaimPlot = await db.form_i_claim_plot.findFirst({
+      where: {
+        share_reg_id: shareRegId,
+        opted_monetary_in_lieu: true,
+      },
+      select: { id: true },
+    })
+    if (monetaryClaimPlot) return { isExhausted: true, reason: 'OPTED_MONETARY_IN_LIEU' }
+
+    return { isExhausted: false }
+  }
+
+  async hasShareOptedMonetaryInLieu(shareRegId: string): Promise<boolean> {
+    const monetaryClaimPlot = await db.form_i_claim_plot.findFirst({
+      where: {
+        share_reg_id: shareRegId,
+        opted_monetary_in_lieu: true,
+      },
+      select: { id: true },
+    })
+    return !!monetaryClaimPlot
+  }
+
+  async findSharePlotDetails(query: { form_i_claim_id?: string; share_reg_id?: string }): Promise<{ own_share_acres: any; opted_monetary_in_lieu: boolean | null } | null> {
+    const sharePlot = await db.form_i_claim_plot.findFirst({
+      where: query.form_i_claim_id ? { form_i_claim_id: query.form_i_claim_id } : { id: query.share_reg_id },
+      select: { own_share_acres: true, opted_monetary_in_lieu: true },
+    })
+    if (!sharePlot) return null
+    return {
+      own_share_acres: sharePlot.own_share_acres,
+      opted_monetary_in_lieu: sharePlot.opted_monetary_in_lieu,
+    }
   }
 }

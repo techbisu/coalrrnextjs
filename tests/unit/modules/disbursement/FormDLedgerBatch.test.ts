@@ -42,7 +42,7 @@ vi.mock('@/core/audit/services/AuditService', () => ({
 class InMemoryDisbursementRepository implements Partial<IDisbursementRepository> {
   orders = new Map<string, DisbursementOrderDTO>()
   ledgerEntries = new Map<string, FormDLedgerRecordDTO>()
-  claims = new Map<string, { id: string; state: string; status: string; updt_ts?: Date; updt_by?: string }>()
+  claims = new Map<string, { id: string; state: string; updt_ts?: Date; updt_by?: string }>()
 
   async findOrderById(orderId: string): Promise<DisbursementOrderDTO | null> {
     return this.orders.get(orderId) || null
@@ -126,12 +126,11 @@ class InMemoryDisbursementRepository implements Partial<IDisbursementRepository>
     const claim = this.claims.get(claimId)
     if (claim) {
       claim.state = state
-      claim.status = state
       claim.updt_by = actor
       claim.updt_ts = new Date()
       return true
     }
-    this.claims.set(claimId, { id: claimId, state, status: state, updt_by: actor, updt_ts: new Date() })
+    this.claims.set(claimId, { id: claimId, state, updt_by: actor, updt_ts: new Date() })
     return true
   }
 }
@@ -156,8 +155,8 @@ describe('Wave 3: Form-D Ledger & RTGS Payment Batches ($C9$, BR-6)', () => {
     settleUseCase = new SettleDisbursementBatchUseCase(repository as any, formDLedgerService)
 
     // Seed mock claims
-    repository.claims.set(mockClaimId1, { id: mockClaimId1, state: 'PaymentEligible', status: 'PaymentEligible' })
-    repository.claims.set(mockClaimId2, { id: mockClaimId2, state: 'PaymentEligible', status: 'PaymentEligible' })
+    repository.claims.set(mockClaimId1, { id: mockClaimId1, state: 'PaymentEligible' })
+    repository.claims.set(mockClaimId2, { id: mockClaimId2, state: 'PaymentEligible' })
 
     // Seed a mock batch in CONVERGENCE_VERIFIED status
     const orderLines: DisbursementOrderLineDTO[] = [
@@ -394,9 +393,7 @@ describe('Wave 3: Form-D Ledger & RTGS Payment Batches ($C9$, BR-6)', () => {
       const claim1 = repository.claims.get(mockClaimId1)
       const claim2 = repository.claims.get(mockClaimId2)
       expect(claim1?.state).toBe('Paid')
-      expect(claim1?.status).toBe('Paid')
       expect(claim2?.state).toBe('Paid')
-      expect(claim2?.status).toBe('Paid')
 
       // Form-D ledger records updated to SETTLED
       const ledgerEntries = await repository.findFormDLedgerByBatchId(mockBatchId)

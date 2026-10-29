@@ -30,6 +30,9 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
   const mockClaimRepo = {
     create: vi.fn(),
     findByCitizenAndPlot: vi.fn(),
+    findShareRegisterWithKhatian: vi.fn(),
+    findPlotScheduleByNoOrId: vi.fn(),
+    linkShareToClaim: vi.fn(),
   } as any
 
   const mockPlotRepo = {
@@ -41,6 +44,7 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
     ;(db.account.findFirst as any).mockResolvedValue(null)
     ;(db.land_owner.upsert as any).mockResolvedValue({})
     mockClaimRepo.findByCitizenAndPlot.mockResolvedValue(null)
+    mockClaimRepo.findPlotScheduleByNoOrId.mockResolvedValue({ schedule_id: 'sched-1', proposal_id: 'prop-1' })
     mockPlotRepo.findById.mockResolvedValue({ area_acres: 5.0 })
   })
 
@@ -58,10 +62,11 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
       },
     }
 
-    ;(db.share_register.findUnique as any).mockResolvedValue(mockSlice)
+    mockClaimRepo.findShareRegisterWithKhatian.mockResolvedValue(mockSlice)
 
     mockClaimRepo.create.mockImplementation(async (data: any) => ({
       ...data,
+      id: 'claim-101',
       form_v_eligible: false,
       submitted_at: new Date('2026-10-13T10:00:00Z'),
       transparency_window_ends_at: new Date('2026-11-03T10:00:00Z'),
@@ -103,14 +108,12 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
     expect(result.value.match_detail.khatian).toBe('exact')
     expect(result.value.match_detail.acres).toBe('exact')
 
-    // Verifies share_register updated to CLAIMED
-    expect(db.share_register.update).toHaveBeenCalledWith(
+    // Verifies share_register linked
+    expect(mockClaimRepo.linkShareToClaim).toHaveBeenCalledWith(
+      'SRG-101',
       expect.objectContaining({
-        where: { share_reg_id: 'SRG-101' },
-        data: expect.objectContaining({
-          share_status: 'CLAIMED',
-          claim_source: 'CITIZEN',
-        }),
+        claimId: 'claim-101',
+        ownerId: 'owner-ror-1',
       })
     )
   })
@@ -129,10 +132,11 @@ describe('SubmitClaimUseCase with ClaimTallyService', () => {
       },
     }
 
-    ;(db.share_register.findUnique as any).mockResolvedValue(mockSlice)
+    mockClaimRepo.findShareRegisterWithKhatian.mockResolvedValue(mockSlice)
 
     mockClaimRepo.create.mockImplementation(async (data: any) => ({
       ...data,
+      id: 'claim-102',
       form_v_eligible: false,
       submitted_at: new Date('2026-10-13T10:00:00Z'),
       transparency_window_ends_at: new Date('2026-11-03T10:00:00Z'),

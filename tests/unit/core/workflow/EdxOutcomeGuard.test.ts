@@ -2,12 +2,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EdxOutcomeGuard } from '@/core/workflow/guards/EdxOutcomeGuard'
 import { EdxFactsLoader, EdxFact } from '@/core/workflow/loaders/EdxFactsLoader'
 
-// Group-code → macro-state resolution probe (walk-hardened guard).
+let mockMilestones: any[] = []
+
+// Group-code → macro-state resolution probe (walk-hardened guard) + manual_milestone mock
 vi.mock('@/lib/db', () => ({
   db: {
     process_step_group: {
       findFirst: vi.fn(async ({ where }: any) =>
         where.group_code === 'Section4Hq' ? { workflow_state_code: 'GazetteS4Pending' } : null),
+    },
+    manual_milestone: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        const found = mockMilestones.find((m: any) =>
+          m.entity_id === where.entity_id &&
+          (!where.milestone_type?.in || where.milestone_type.in.includes(m.milestone_type))
+        )
+        return found || null
+      }),
     },
   },
 }))
@@ -19,6 +30,7 @@ describe('EdxOutcomeGuard', () => {
 
   beforeEach(() => {
     factsStore = {}
+    mockMilestones = []
     mockLoader = {
       loadFacts: vi.fn().mockImplementation(async () => factsStore),
     } as unknown as EdxFactsLoader
@@ -41,7 +53,7 @@ describe('EdxOutcomeGuard', () => {
     expect(result.error).toContain('MOC_GAZETTE_S4')
   })
 
-  it('blocks GazetteS4Pending when MOC_GAZETTE_S4 exchange is missing', async () => {
+  it('blocks GazetteS4Pending when MOC_GAZETTE_S4 exchange is missing and no milestone', async () => {
     factsStore = {}
     const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'GazetteS4Pending')
     expect(result.isSuccess).toBe(false)
@@ -94,6 +106,58 @@ describe('EdxOutcomeGuard', () => {
       },
     }
     const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'GazetteS4Pending')
+    expect(result.isSuccess).toBe(true)
+    expect(result.value).toBe(true)
+  })
+
+  it('satisfies statutory gate via public.manual_milestone (SSoT) when SEC_4_NOTIFIED is recorded', async () => {
+    mockMilestones = [
+      {
+        entity_id: 'prop-1',
+        entity_type: 'acq_land_schedule',
+        milestone_type: 'SEC_4_NOTIFIED',
+        outcome: 'NOTIFIED',
+        sent_at: new Date(),
+      },
+    ]
+    factsStore = {} // No EDX exchange needed!
+
+    const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'GazetteS4Pending')
+    expect(result.isSuccess).toBe(true)
+    expect(result.value).toBe(true)
+    expect(mockLoader.loadFacts).not.toHaveBeenCalled()
+  })
+
+  it('satisfies CmdSanctionPending when ADMIN_APPROVAL is recorded in manual_milestone', async () => {
+    mockMilestones = [
+      {
+        entity_id: 'prop-1',
+        entity_type: 'acq_land_schedule',
+        milestone_type: 'ADMIN_APPROVAL',
+        outcome: 'APPROVED',
+        sent_at: new Date(),
+      },
+    ]
+    factsStore = {}
+
+    const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-1', 'CmdSanctionPending')
+    expect(result.isSuccess).toBe(true)
+    expect(result.value).toBe(true)
+  })
+
+  it('satisfies DeedExecutionPending for Direct Purchase Mode 6 when DEED_EXECUTED is recorded', async () => {
+    mockMilestones = [
+      {
+        entity_id: 'prop-dp-1',
+        entity_type: 'acq_land_schedule',
+        milestone_type: 'DEED_EXECUTED',
+        outcome: 'COMPLETED',
+        sent_at: new Date(),
+      },
+    ]
+    factsStore = {}
+
+    const result = await guard.checkPhaseEdxRequirement('acq_land_schedule', 'prop-dp-1', 'DeedExecutionPending')
     expect(result.isSuccess).toBe(true)
     expect(result.value).toBe(true)
   })
@@ -191,4 +255,3 @@ describe('EdxOutcomeGuard', () => {
     }
   })
 })
-

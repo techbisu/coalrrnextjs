@@ -1,6 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
-import { db } from '@/lib/db'
+import { IEmploymentRepository } from '@/modules/employment/interfaces/IEmploymentRepository'
+import { PrismaEmploymentRepository } from '@/infrastructure/persistence/repositories/PrismaEmploymentRepository'
 import { AppointNomineeSchema, AppointNomineeInput } from '@/shared/schemas/nominee-pool.schema'
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 
@@ -10,6 +11,10 @@ export interface AppointNomineeResult {
 }
 
 export class AppointNomineeUseCase implements IUseCase<AppointNomineeInput, AppointNomineeResult> {
+  constructor(
+    private readonly employmentRepository: IEmploymentRepository = new PrismaEmploymentRepository()
+  ) {}
+
   async execute(request: AppointNomineeInput): Promise<Result<AppointNomineeResult>> {
     const parsed = AppointNomineeSchema.safeParse(request)
     if (!parsed.success) {
@@ -19,29 +24,15 @@ export class AppointNomineeUseCase implements IUseCase<AppointNomineeInput, Appo
     const { application_id, actor, post_title, unit_cd, joining_date } = parsed.data
 
     try {
-      // Execute the atomic 8-gate stored procedure
-      const rows = await db.$queryRawUnsafe<
-        {
-          success: boolean
-          out_serial_code: string | null
-          error_code: string | null
-          error_message: string | null
-        }[]
-      >(
-        `SELECT success, out_serial_code, error_code, error_message
-         FROM employment.appoint_nominee($1::uuid, $2, $3, $4, $5::date)`,
-        application_id,
+      // Execute the atomic 8-gate stored procedure via repository
+      const result = await this.employmentRepository.appointNominee({
+        applicationId: application_id,
         actor,
-        post_title,
-        unit_cd,
-        joining_date
-      )
+        postTitle: post_title,
+        unitCd: unit_cd,
+        joiningDate: joining_date,
+      })
 
-      if (!rows || rows.length === 0) {
-        return Result.fail('employment.appointment_failed_no_response')
-      }
-
-      const result = rows[0]
       if (!result.success) {
         return Result.fail(result.error_message || result.error_code || 'employment.appointment_rejected')
       }

@@ -14,7 +14,6 @@ import { CreateDisbursementOrderUseCase } from '@/application/use-cases/disburse
 import { CreateDisbursementBatchUseCase } from '@/application/use-cases/disbursement/CreateDisbursementBatchUseCase'
 import { ReleaseDisbursementBatchUseCase } from '@/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase'
 import { SettleDisbursementBatchUseCase } from '@/application/use-cases/disbursement/SettleDisbursementBatchUseCase'
-import { ExecuteDisbursementPaymentUseCase } from '@/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase'
 import { TransformToTribunalUseCase } from '@/application/use-cases/disbursement/TransformToTribunalUseCase'
 import { ApproveDisbursementOrderUseCase } from '@/application/use-cases/disbursement/ApproveDisbursementOrderUseCase'
 import { CreateAnnuityScheduleUseCase } from '@/application/use-cases/disbursement/CreateAnnuityScheduleUseCase'
@@ -40,7 +39,6 @@ const globalForDisbursementDI = globalThis as unknown as {
   createDisbursementBatchUseCase?: CreateDisbursementBatchUseCase
   releaseDisbursementBatchUseCase?: ReleaseDisbursementBatchUseCase
   settleDisbursementBatchUseCase?: SettleDisbursementBatchUseCase
-  executeDisbursementPaymentUseCase?: ExecuteDisbursementPaymentUseCase
   transformToTribunalUseCase?: TransformToTribunalUseCase
   approveDisbursementOrderUseCase?: ApproveDisbursementOrderUseCase
   createAnnuityScheduleUseCase?: CreateAnnuityScheduleUseCase
@@ -97,10 +95,6 @@ export const settleDisbursementBatchUseCase =
     transactionManager
   )
 
-export const executeDisbursementPaymentUseCase =
-  globalForDisbursementDI.executeDisbursementPaymentUseCase ??
-  new ExecuteDisbursementPaymentUseCase(disbursementRepository, transactionManager)
-
 export const transformToTribunalUseCase =
   globalForDisbursementDI.transformToTribunalUseCase ??
   new TransformToTribunalUseCase(disbursementRepository)
@@ -139,7 +133,6 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDisbursementDI.createDisbursementBatchUseCase = createDisbursementBatchUseCase
   globalForDisbursementDI.releaseDisbursementBatchUseCase = releaseDisbursementBatchUseCase
   globalForDisbursementDI.settleDisbursementBatchUseCase = settleDisbursementBatchUseCase
-  globalForDisbursementDI.executeDisbursementPaymentUseCase = executeDisbursementPaymentUseCase
   globalForDisbursementDI.transformToTribunalUseCase = transformToTribunalUseCase
   globalForDisbursementDI.approveDisbursementOrderUseCase = approveDisbursementOrderUseCase
   globalForDisbursementDI.createAnnuityScheduleUseCase = createAnnuityScheduleUseCase

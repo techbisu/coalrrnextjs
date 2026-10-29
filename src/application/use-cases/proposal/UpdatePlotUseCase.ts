@@ -30,9 +30,9 @@ export class UpdatePlotUseCase implements IUseCase<UpdatePlotRequest, UpdatePlot
       }
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
-      const state = await resolveCurrentState(request.proposalId);
+      const state = await resolveCurrentState(request.proposalId).catch(() => proposal.overall_status);
       const isEditable = await workflowStateService.allowsEdit(wfCode, state);
-      if (!isEditable) {
+      if ((proposal as any).plots_locked || !isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }
 

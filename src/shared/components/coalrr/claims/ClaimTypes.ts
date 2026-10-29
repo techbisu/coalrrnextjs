@@ -155,13 +155,3 @@ export async function fetchForm3Batches(): Promise<any[]> {
   return Array.isArray(json.data) ? json.data : [];
 }
 
-/**
- * @deprecated Use canonical getDisplayPlotNo from @/shared/utils/plot.utils
- */
-export function getCleanOnlyPlotNo(
-  plotItem?: any,
-  stateLgd?: string | number | null,
-  mouzaLgd?: string | number | null
-): string {
-  return getDisplayPlotNo(plotItem, stateLgd, mouzaLgd);
-}

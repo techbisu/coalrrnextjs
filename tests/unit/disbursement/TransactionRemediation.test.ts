@@ -11,7 +11,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CreateDisbursementOrderUseCase } from '@/application/use-cases/disbursement/CreateDisbursementOrderUseCase'
-import { ExecuteDisbursementPaymentUseCase } from '@/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase'
+import { SettleDisbursementBatchUseCase } from '@/application/use-cases/disbursement/SettleDisbursementBatchUseCase'
+import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import { ProcessMonthlyAnnuitiesUseCase } from '@/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { PrismaDisbursementRepository } from '@/infrastructure/persistence/repositories/PrismaDisbursementRepository'
@@ -82,6 +83,9 @@ class MockDisbursementRepositoryWithRollback implements IDisbursementRepository 
     clearTribunalPossessionFreeze: [],
     exhaustForMonetary: [],
     markInstallmentPaid: [],
+    settleFormDLedgerRecord: [],
+    updateClaimPaymentStatus: [],
+    updateOrderStatus: [],
   }
 
   shouldFailAddLines = false
@@ -134,7 +138,22 @@ class MockDisbursementRepositoryWithRollback implements IDisbursementRepository 
     return created
   }
 
-  async updateOrderStatus(): Promise<boolean> {
+  async updateOrderStatus(orderId: string, status: string, metadata?: Record<string, unknown>, tx?: TxClient): Promise<boolean> {
+    this.capturedTxCalls.updateOrderStatus.push({ orderId, status, metadata, tx })
+    const ord = this.orders.get(orderId)
+    if (ord) {
+      ord.status = status
+    }
+    return true
+  }
+
+  async settleFormDLedgerRecord(entryId: string, utr: string, actor: string, tx?: TxClient): Promise<boolean> {
+    this.capturedTxCalls.settleFormDLedgerRecord.push({ entryId, utr, actor, tx })
+    return true
+  }
+
+  async updateClaimPaymentStatus(claimId: string, state: string, actor: string, tx?: TxClient): Promise<boolean> {
+    this.capturedTxCalls.updateClaimPaymentStatus.push({ claimId, state, actor, tx })
     return true
   }
 
@@ -348,18 +367,18 @@ describe('Database Transaction & Rollback Remediation Tests', () => {
     })
   })
 
-  describe('ExecuteDisbursementPaymentUseCase Transactional Atomicity', () => {
+  describe('SettleDisbursementBatchUseCase Transactional Atomicity', () => {
     const validPanHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
-    it('executes recordPayment, freeze clear, XOR burn, and EventBus inside one transaction', async () => {
+    it('executes settleTransaction, claim update, XOR burn, and EventBus inside one transaction', async () => {
       const orderId = '11111111-1111-4111-8111-111111111111'
       repo.orders.set(orderId, {
         order_id: orderId,
         proposal_id: '22222222-2222-4222-8222-222222222222',
-        order_type: disbursementConfig.orderTypes.TRIBUNAL,
-        payee_type: disbursementConfig.payeeTypes.TRIBUNAL,
+        order_type: disbursementConfig.orderTypes.COMBINED,
+        payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
         total_amount: 5000,
-        status: disbursementConfig.orderStatuses.FINANCE_APPROVED,
+        status: disbursementConfig.orderStatuses.RELEASED,
         payee_pan_hash: validPanHash,
         entry_by: 'officer-1',
         entry_ts: 1000,
@@ -372,33 +391,36 @@ describe('Database Transaction & Rollback Remediation Tests', () => {
           payroll_id: 'pay-1',
           payroll_line_id: 'line-1',
           share_reg_id: 'share-1',
+          claim_id: 'claim-1',
           covers_land: true,
           monetary_in_lieu: true,
           amount: 5000,
         },
       ])
 
-      const useCase = new ExecuteDisbursementPaymentUseCase(repo, txManager)
+      const formDLedgerService = new FormDLedgerService(repo)
+      const useCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, txManager)
       const res = await useCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'RTGS1234567890',
+        batch_id: orderId,
+        batch_utr: 'RTGS1234567890',
         actor: 'finance-officer',
       })
 
       expect(res.isSuccess).toBe(true)
       expect(txManager.committedCount).toBe(1)
 
-      // Confirm tx client passed to recordPayment, clearTribunalPossessionFreeze, and exhaustForMonetary
-      const paymentTx = repo.capturedTxCalls.recordPayment[0].tx
-      expect(paymentTx).toBeDefined()
-      expect(repo.capturedTxCalls.clearTribunalPossessionFreeze[0].tx).toBe(paymentTx)
-      expect(repo.capturedTxCalls.exhaustForMonetary[0].tx).toBe(paymentTx)
+      // Confirm tx client passed to settleFormDLedgerRecord, updateClaimPaymentStatus, exhaustForMonetary, updateOrderStatus
+      const settleTx = repo.capturedTxCalls.settleFormDLedgerRecord[0].tx
+      expect(settleTx).toBeDefined()
+      expect(repo.capturedTxCalls.updateClaimPaymentStatus[0].tx).toBe(settleTx)
+      expect(repo.capturedTxCalls.exhaustForMonetary[0].tx).toBe(settleTx)
+      expect(repo.capturedTxCalls.updateOrderStatus[0].tx).toBe(settleTx)
 
       // Confirm EventBus.publish was called with same tx
       const { EventBus } = await import('@/core/notifications/EventBus')
       expect(EventBus.publish).toHaveBeenCalledWith(
-        expect.objectContaining({ event_name: 'DISBURSEMENT_COMPLETED' }),
-        paymentTx
+        expect.objectContaining({ event_name: 'DISBURSEMENT_SETTLED' }),
+        settleTx
       )
     })
 
@@ -410,7 +432,7 @@ describe('Database Transaction & Rollback Remediation Tests', () => {
         order_type: disbursementConfig.orderTypes.COMBINED,
         payee_type: disbursementConfig.payeeTypes.INDIVIDUAL,
         total_amount: 5000,
-        status: disbursementConfig.orderStatuses.FINANCE_APPROVED,
+        status: disbursementConfig.orderStatuses.RELEASED,
         payee_pan_hash: validPanHash,
         entry_by: 'officer-1',
         entry_ts: 1000,
@@ -423,6 +445,7 @@ describe('Database Transaction & Rollback Remediation Tests', () => {
           payroll_id: 'pay-1',
           payroll_line_id: 'line-1',
           share_reg_id: 'share-1',
+          claim_id: 'claim-1',
           covers_land: true,
           monetary_in_lieu: true,
           amount: 5000,
@@ -430,10 +453,11 @@ describe('Database Transaction & Rollback Remediation Tests', () => {
       ])
 
       repo.shouldFailXorBurn = true
-      const useCase = new ExecuteDisbursementPaymentUseCase(repo, txManager)
+      const formDLedgerService = new FormDLedgerService(repo)
+      const useCase = new SettleDisbursementBatchUseCase(repo, formDLedgerService, txManager)
       const res = await useCase.execute({
-        order_id: orderId,
-        rtgs_urn: 'RTGS1234567890',
+        batch_id: orderId,
+        batch_utr: 'RTGS1234567890',
         actor: 'finance-officer',
       })
 

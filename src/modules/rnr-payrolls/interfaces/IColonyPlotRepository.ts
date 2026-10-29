@@ -28,4 +28,5 @@ export interface IColonyPlotRepository {
   allocateSequence(colonyCode: string, year: number): Promise<number>;
   saveAllotment(record: ColonyPlotAllotmentRecord): Promise<void>;
   addPlot?(plot: ColonyPlot): Promise<void>;
+  findPafFamilyById?(pafId: string): Promise<any | null>;
 }

@@ -28,6 +28,12 @@ vi.mock('@/core/workflow/guards/EdxOutcomeGuard', () => ({
   },
 }));
 
+vi.mock('@/core/workflow/guards/ChecklistFullySatisfiedGuard', () => ({
+  checklistFullySatisfiedGuard: {
+    checkPhaseChecklistRequirement: vi.fn(async () => ({ isSuccess: true })),
+  },
+}));
+
 /**
  * Target Invariant Test: Single-Writer Invariant for Workflow State Fields.
  *

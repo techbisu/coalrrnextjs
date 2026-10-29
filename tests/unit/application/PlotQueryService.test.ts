@@ -13,7 +13,7 @@ describe('PlotQueryService', () => {
     tagPriorPurchase: vi.fn(),
     findPlotForProposal: vi.fn(),
     updatePlotScheduleStatus: vi.fn(),
-  };
+  } as unknown as IPlotRepository;
 
   const mockProposalRepo: IProposalRepository = {
     checkDuplicatePlots: vi.fn().mockResolvedValue(true),

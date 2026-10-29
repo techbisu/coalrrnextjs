@@ -326,7 +326,7 @@ export function resolveWorkflowCode(moduleCode: string, acqModeIdOrCode?: string
 export { WORKFLOW_STATES, isKnownWorkflowState } from '@/core/workflow/config/workflow-states.config'
 
 /**
- * @deprecated Phase 2 Mutability Purge (DEC-4 / M73).
+ * Phase 2 Mutability Purge (DEC-4 / M73).
  * Do NOT use for production mutation gating or authorization checks.
  * Mutation gating MUST use the canonical 2-line authority:
  *   const state = await resolveCurrentState(proposal);
@@ -354,7 +354,7 @@ export const DRAFTING_PHASES = new Set<string>([
 ])
 
 /**
- * @deprecated Phase 2 Mutability Purge (DEC-4 / M73).
+ * Phase 2 Mutability Purge (DEC-4 / M73).
  * Use `workflowStateService.allowsEdit(workflowCode, state)` or `workflowStateService.allowsEditSync(state)`.
  *
  * Returns true if the given workflow state, phase, or overall status corresponds

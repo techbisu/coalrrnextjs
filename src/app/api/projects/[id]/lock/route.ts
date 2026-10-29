@@ -9,7 +9,7 @@ import type { NextRequest } from 'next/server'
 import { baselineLockUseCase } from '@/infrastructure/di/Container'
 import { NotFoundException, DomainException, ValidationException } from '@/core/errors'
 import { ProjectAlreadyLockedException } from '@/domain'
-import { apiRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { enterpriseRateLimiter, getClientIdentifier } from '@/infrastructure/security'
 import { validateBody } from '@/application/middleware/validation'
 import { LockBaselineSchema } from '@/application/validators/schemas'
 
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     // Rate limiting
     const clientId = getClientIdentifier(req)
-    const rateLimit = apiRateLimiter.check(clientId)
+    const rateLimit = enterpriseRateLimiter.check(clientId)
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', retryAfter: rateLimit.retryAfter },

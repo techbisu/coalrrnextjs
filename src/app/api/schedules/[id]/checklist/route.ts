@@ -1,10 +1,9 @@
-import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { authorizeApi } from '@/authorization/middleware/authorize'
 import { ok, badRequest, serverError, readJson } from '../../../_lib'
 import { getCurrentUser } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
-import { UpdateChecklistItemUseCase } from '@/application/use-cases/proposal'
-import { updateChecklistItemUseCase } from '@/infrastructure/di/Container'
+import { updateChecklistSubmissionUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -53,11 +52,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{ itemKey: string; status: 'pending' | 'in_progress' | 'complete' | 'not_applicable' }>(req)
     if (!body?.itemKey || !body.status) return badRequest('itemKey and status required')
 
-    const result = await updateChecklistItemUseCase.execute({
-      proposalId: id,
-      itemKey: body.itemKey,
-      status: body.status,
-      user_id: user.id.toString()
+    const result = await updateChecklistSubmissionUseCase.execute({
+      moduleCode: MODULE_CODES.LAND_SCHEDULE, checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, checkableId: id, chk_id: body.itemKey, requirementId: body.itemKey, userId: String(user.id)
     })
 
     if (result.isFailure) {

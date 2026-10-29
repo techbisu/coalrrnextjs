@@ -110,8 +110,23 @@ export class RoutingActionService {
       } = params
 
       // Invariant: Justification must be non-empty and >= 20 characters
-      const trimmedJustification = justification ? justification.trim() : ''
-      if (trimmedJustification.length < 20) {
+      // Exemption (A6): actor === 'SYSTEM' or mode === 'AUTO' or justification prefixed with 'SYSTEM_'
+      // bypass the human >= 20 character rule using standardized system audit tokens.
+      const isSystemActor =
+        String(user?.id ?? '').toUpperCase() === 'SYSTEM' ||
+        String((user as any)?.username ?? '').toUpperCase() === 'SYSTEM' ||
+        String((params as any)?.actor ?? '').toUpperCase() === 'SYSTEM' ||
+        mode === 'AUTO' ||
+        (justification && justification.trim().startsWith('SYSTEM_'))
+
+      let trimmedJustification = justification ? justification.trim() : ''
+      if (isSystemActor) {
+        if (!trimmedJustification || trimmedJustification.length < 20) {
+          trimmedJustification = trimmedJustification
+            ? (trimmedJustification.startsWith('SYSTEM_') ? trimmedJustification : `SYSTEM_EVENT: ${trimmedJustification}`)
+            : 'SYSTEM_EVENT: Automated stage progression'
+        }
+      } else if (trimmedJustification.length < 20) {
         return Fail({
           statusCode: 400,
           message: 'Justification must contain at least 20 non-whitespace characters (BR-29).',
@@ -565,6 +580,26 @@ export class RoutingActionService {
           statusCode: 500,
           message: `Failed to transition workflow: ${transitionResult.error}`,
         })
+      }
+
+      // B1: Auto-cancel lingering advisory review tasks on FORWARD or RETURN
+      if (canonicalAction === 'FORWARD' || canonicalAction === 'RETURN') {
+        try {
+          await db.workflow_task.updateMany({
+            where: {
+              process_instance_id: instance.id,
+              status: 'PENDING',
+              task_type: 'REVIEW',
+            },
+            data: {
+              status: 'CANCELLED',
+              updt_ts: new Date(),
+              updt_by: String(actorUserId),
+            },
+          })
+        } catch (err: any) {
+          console.warn('[RoutingActionService] Failed to auto-cancel advisory review tasks:', err?.message)
+        }
       }
 
       const routingActionId = randomUUID()

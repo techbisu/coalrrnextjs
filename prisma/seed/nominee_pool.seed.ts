@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
-import { createHash, randomUUID } from 'crypto'
+import { randomUUID } from 'crypto'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export async function seedNomineePool(db: PrismaClient) {
   console.log('🌱 Seeding nominee_pool...')
@@ -10,7 +11,7 @@ export async function seedNomineePool(db: PrismaClient) {
   const existing = await db.employment_nominee_pool.findFirst()
   if (existing) return
   
-  const hashPan = (n: string) => createHash('sha256').update(n).digest('hex')
+
 
   const project = await db.project.findFirst()
   const projCd = project?.projCd || 'PRJ-DEMO-01'
@@ -20,7 +21,7 @@ export async function seedNomineePool(db: PrismaClient) {
     data: {
       pool_id: randomUUID(),
       proj_cd: projCd,
-      nominee_pan_hash: hashPan('ABCDE1234F'),
+      nominee_pan_hash: IdentityCryptoService.hashPAN('ABCDE1234F')!,
       nominee_name: 'Priyanka Sahoo (Nominee)',
       pooled_acreage: '2.2500',
       apply_button_unlocked: true,

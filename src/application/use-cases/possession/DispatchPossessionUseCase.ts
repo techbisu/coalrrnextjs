@@ -5,6 +5,7 @@ import { DispatchPossessionSchema, DispatchPossessionInput } from '@/shared/sche
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
 import { Audit } from '@/core/audit/services/AuditService';
+import { nowEpoch } from '@/shared/utils/epoch';
 
 export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInput, PossessionRecordEntity> {
   constructor(private repo: IPossessionRepository) {}
@@ -78,7 +79,7 @@ export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInp
 
       // 5. Create initial possession record advancing directly to DISPATCHED
       const possessionId = `POSS-${input.proposal_id.slice(0, 8)}-${Date.now().toString().slice(-6)}`;
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000));
+      const epochTs = nowEpoch();
 
       const record = await this.repo.createRecord({
         possession_id: possessionId,
@@ -92,8 +93,8 @@ export class DispatchPossessionUseCase implements IUseCase<DispatchPossessionInp
         form_iii_publication_id: formIiiPub?.id || null,
         status: 'DISPATCHED',
         taken_by: input.dispatched_to,
-        taken_ts: nowEpoch,
-        client_ts: nowEpoch,
+        taken_ts: epochTs,
+        client_ts: epochTs,
         entry_by: 'system',
       });
 

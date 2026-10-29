@@ -149,6 +149,30 @@ export class SettleDisbursementBatchUseCase
             }
             claimsUpdated++
           }
+
+          // XOR burn for monetary-in-lieu lines ONLY (DEC-34 / BR-2)
+          if (line.share_reg_id && batch.payee_pan_hash && line.monetary_in_lieu === true) {
+            if (this.disbursementRepository.exhaustForMonetary) {
+              const burnRes = await this.disbursementRepository.exhaustForMonetary(
+                line.share_reg_id,
+                line.payroll_line_id,
+                batch.payee_pan_hash,
+                request.actor,
+                tx
+              )
+              if (!burnRes.success && !burnRes.already_burned) {
+                throw new Error(`XOR burn failed for share register ${line.share_reg_id}`)
+              }
+            }
+          }
+        }
+
+        // Finding C.1: When order is TRIBUNAL, clear possession freeze upon settlement
+        if (
+          batch.order_type === disbursementConfig.orderTypes.TRIBUNAL &&
+          this.disbursementRepository.clearTribunalPossessionFreeze
+        ) {
+          await this.disbursementRepository.clearTribunalPossessionFreeze(batch.order_id, request.actor, tx)
         }
 
         // Transition batch status to SETTLED
@@ -175,6 +199,9 @@ export class SettleDisbursementBatchUseCase
             entity_id: batch.order_id,
             data: {
               batch_id: batch.order_id,
+              order_id: batch.order_id,
+              lines: batch.lines,
+              payee_pan_hash: batch.payee_pan_hash,
               batch_utr: batch_utr || batch.rtgs_urn,
               settled_lines_count: linesSettled,
               lines_settled: linesSettled,

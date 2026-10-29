@@ -908,7 +908,6 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
       await client.$queryRaw`
         UPDATE claims.form_i_claim
         SET state = ${state},
-            status = ${state},
             updt_ts = now(),
             updt_by = ${actor}
         WHERE id = ${claimId};

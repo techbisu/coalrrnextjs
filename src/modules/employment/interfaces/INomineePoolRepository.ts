@@ -113,4 +113,11 @@ export interface INomineePoolRepository {
   isMonetaryExhausted(params: { nomineePanHash?: string; shareRegId?: string }): Promise<boolean>;
   hasMonetaryInLieuOpted(claimId: string): Promise<boolean>;
   getShareAndPlotStatus(shareRegId: string): Promise<{ shareStatus: string; possStatus?: string | null } | null>;
+  hasCandidateJobConsumed(candidateHashes: string[]): Promise<boolean>;
+  hasCandidateAppointedApplication(candidateHashes: string[]): Promise<boolean>;
+  hasActiveNomineePoolForCandidates(candidateHashes: string[]): Promise<boolean>;
+  isPafMemberUnderage(candidateHashes: string[]): Promise<boolean>;
+  isShareMonetaryExhausted(shareRegId: string): Promise<{ isExhausted: boolean; reason?: 'LEDGER_MONETARY' | 'SHARE_STATUS' | 'OPTED_MONETARY_IN_LIEU' }>;
+  hasShareOptedMonetaryInLieu(shareRegId: string): Promise<boolean>;
+  findSharePlotDetails(query: { form_i_claim_id?: string; share_reg_id?: string }): Promise<{ own_share_acres: any; opted_monetary_in_lieu: boolean | null } | null>;
 }

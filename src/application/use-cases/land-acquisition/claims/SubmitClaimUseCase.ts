@@ -153,12 +153,12 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 // R-2 Gate: Share Register Lock Verification for Register-First statutory modes (CBA / RFCTLARR)
       for (const pe of plotEntries) {
         const plotNo = pe.plot_no || pe.plot_id
-        const plotSchedule = await this.claimRepository.findPlotScheduleByNoOrId({ plotNo: plotNo ? String(plotNo) : null, scheduleId: pe.plot_schedule_id, includeProposal: true })
+        const plotSchedule = await this.claimRepository.findPlotScheduleByNoOrId?.({ plotNo: plotNo ? String(plotNo) : null, scheduleId: pe.plot_schedule_id, includeProposal: true })
 
         if (plotSchedule) {
-          const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
+          const modeId = Number(plotSchedule.acq_proposal?.acq_mode_id)
           if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
-            const isLocked = await this.claimRepository.isProposalShareRegisterLocked(plotSchedule.proposal_id)
+            const isLocked = await this.claimRepository.isProposalShareRegisterLocked?.(plotSchedule.proposal_id)
             if (!isLocked) {
               return Fail('claims.share_register_not_locked')
             }
@@ -178,7 +178,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       // Upsert master.land_owner for returning title-holder detection
       const pan_last4 = pan_no ? pan_no.slice(-4).toUpperCase() : (citizen_id_hash.length >= 4 ? citizen_id_hash.slice(-4).toUpperCase() : '0000')
       try {
-        await this.claimRepository.upsertLandOwnerFromClaim({
+        await this.claimRepository.upsertLandOwnerFromClaim?.({
           pan_hash: citizen_id_hash,
           pan_last4,
           full_name: parseResult.data.claimant_name,

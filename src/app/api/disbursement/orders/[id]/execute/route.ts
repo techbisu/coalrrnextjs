@@ -1,9 +1,15 @@
-// POST /api/disbursement/orders/[id]/execute — seal payment execution with RTGS UTR
+// POST /api/disbursement/orders/[id]/execute — canonical batch release and settlement flow
 import { ok, badRequest, serverError, readJson } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
-import { executeDisbursementPaymentUseCase, Container } from '@/infrastructure/di/Container'
+import {
+  disbursementRepository,
+  releaseDisbursementBatchUseCase,
+  settleDisbursementBatchUseCase,
+  Container,
+} from '@/infrastructure/di/Container'
+import { disbursementConfig } from '@/core/config/disbursement.config'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -14,32 +20,76 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
     const { id } = await ctx.params
     const body = await readJson<{
-      rtgs_urn: string
+      rtgs_urn?: string
       rtgs_ack_file_id?: string | null
-    }>(req)
-
-    if (!body?.rtgs_urn) {
-      return badRequest('rtgs_urn is required')
-    }
+    }>(req).catch(() => ({} as any))
 
     return withRequestContext(req, async () => {
-      const result = await executeDisbursementPaymentUseCase.execute({
-        order_id: id,
-        rtgs_urn: body.rtgs_urn,
-        rtgs_ack_file_id: body.rtgs_ack_file_id,
-        actor: String(auth.user.id),
-      })
-
-      if (result.isFailure) {
-        return badRequest(String(result.error))
+      const order = await disbursementRepository.findOrderById(id)
+      if (!order) {
+        return badRequest('validation.disbursement.order_not_found')
       }
 
-      await Container.auditService.logCustomAction({
-        activity: `Executed payment for disbursement order ${id} with RTGS UTR ${body.rtgs_urn}`,
-        userId: auth.user.id,
-      })
+      if (order.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED) {
+        const releaseRes = await releaseDisbursementBatchUseCase.execute({
+          batch_id: id,
+          actor: String(auth.user.id),
+        })
+        if (releaseRes.isFailure) {
+          return badRequest(String(releaseRes.error))
+        }
 
-      return ok(result.value)
+        if (body?.rtgs_urn) {
+          const settleRes = await settleDisbursementBatchUseCase.execute({
+            batch_id: id,
+            batch_utr: body.rtgs_urn,
+            actor: String(auth.user.id),
+          })
+          if (settleRes.isFailure) {
+            return badRequest(String(settleRes.error))
+          }
+          await Container.auditService.logCustomAction({
+            activity: `Released and settled disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn}`,
+            userId: auth.user.id,
+          })
+          return ok(settleRes.value)
+        }
+
+        await Container.auditService.logCustomAction({
+          activity: `Released disbursement order/batch ${id} with batch hash ${releaseRes.value.batch_hash}`,
+          userId: auth.user.id,
+        })
+        return ok(releaseRes.value)
+      }
+
+      if (order.status === disbursementConfig.orderStatuses.RELEASED) {
+        if (!body?.rtgs_urn) {
+          return badRequest('rtgs_urn is required for settlement')
+        }
+        const settleRes = await settleDisbursementBatchUseCase.execute({
+          batch_id: id,
+          batch_utr: body.rtgs_urn,
+          actor: String(auth.user.id),
+        })
+        if (settleRes.isFailure) {
+          return badRequest(String(settleRes.error))
+        }
+        await Container.auditService.logCustomAction({
+          activity: `Settled payment for disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn}`,
+          userId: auth.user.id,
+        })
+        return ok(settleRes.value)
+      }
+
+      if (
+        order.status === disbursementConfig.orderStatuses.SETTLED ||
+        order.status === disbursementConfig.orderStatuses.EXECUTED ||
+        order.status === disbursementConfig.orderStatuses.RECONCILED
+      ) {
+        return badRequest('validation.disbursement.order_already_executed')
+      }
+
+      return badRequest('validation.disbursement.order_not_ready_for_execution')
     })
   } catch (e) {
     return serverError('Failed to execute payment', e instanceof Error ? e.message : String(e))

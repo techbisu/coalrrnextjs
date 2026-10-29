@@ -14,7 +14,6 @@ import {
   PopulateRnrPayrollLinesSchema,
   PopulateRnrPayrollLinesInput,
 } from '@/shared/schemas/rnr-payroll.schema';
-import { db } from '@/lib/db';
 import Decimal from 'decimal.js';
 
 export interface PopulateRnrPayrollLinesDto extends PopulateRnrPayrollLinesInput {
@@ -64,18 +63,7 @@ export class PopulateRnrPayrollLinesUseCase
 
     if (families.length === 0 && proposalId) {
       try {
-        const dbFamilies = await db.paf_family.findMany({
-          where: {
-            proposal_id: proposalId,
-            census_state: 'LOCKED',
-            pan_verified: true,
-            superseded_by: null,
-          },
-          include: {
-            paf_asset: { where: { asset_state: 'ACTIVE' } },
-          },
-          orderBy: { family_head_name: 'asc' },
-        });
+        const dbFamilies = this.rnrPayrollRepo.findLockedFamiliesForProposal ? await this.rnrPayrollRepo.findLockedFamiliesForProposal(proposalId) : [];
 
         families = dbFamilies.map((f) => ({
           paf_id: f.paf_id,

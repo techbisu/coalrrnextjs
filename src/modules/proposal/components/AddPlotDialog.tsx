@@ -24,7 +24,7 @@ import {
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { PlotScheduleSchema, Step1PlotSchema } from '@/core/validation/schemas/plot-schedule.schema'
+import { PlotScheduleSchema, Step1PlotSchema } from '@/shared/schemas/plot-schedule.schema'
 import { MasterAutocomplete, useMasterQuery } from '@/core/master-lookup'
 import { PLOT_TYPES } from './PlotScheduleManager'
 import { generatePlotNo, autoSetOptionalPlotFields } from '@/shared/utils/plot.utils'

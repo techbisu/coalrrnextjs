@@ -7,6 +7,7 @@ export const Container = {
   ...InfraContainer.Container,
   workflowTaskRepository,
   getWorkflowInboxUseCase,
+  sequenceService: InfraContainer.sequenceService,
   encroachmentRepository: InfraContainer.encroachmentRepository,
   possessionRepository: InfraContainer.possessionRepository,
   recordEncroachmentUseCase: InfraContainer.recordEncroachmentUseCase,

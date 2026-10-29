@@ -66,7 +66,7 @@ export async function PATCH(
     }
 
     const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
-    const state = await resolveCurrentState(id);
+    const state = await resolveCurrentState(id).catch(() => proposal.overall_status);
     const isEditable = await workflowStateService.allowsEdit(wfCode, state);
     if (!isEditable) {
       return NextResponse.json(

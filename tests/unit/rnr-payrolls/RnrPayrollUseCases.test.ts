@@ -85,6 +85,18 @@ class MockRnrPayrollRepository implements IRnrPayrollRepository {
     return l;
   });
   findLineById = vi.fn().mockImplementation(async (lineId: string) => this.lines.get(lineId) || null);
+  findPafFamilyById = vi.fn().mockImplementation(async (pafId: string) => {
+    if (pafId === 'PAF001' || pafId === 'PAF002') {
+      return {
+        paf_id: pafId,
+        census_state: 'LOCKED',
+        pan_verified: true,
+        head_name: 'Test Head',
+      };
+    }
+    return null;
+  });
+  findPafIdByAssetId = vi.fn().mockImplementation(async (_assetId: string) => 'PAF001');
   findLineByAssetId = vi.fn().mockImplementation(async (assetId: string) => {
     for (const l of this.lines.values()) {
       if (l.paf_asset_id === assetId) return l;

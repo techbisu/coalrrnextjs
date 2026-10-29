@@ -304,7 +304,7 @@ export class WorkflowEngineServer {
       )
 
       if (!result.isSuccess) {
-        return Fail({ message: result.error as string })
+        return Fail({ message: result.error as string, statusCode: String(result.error).startsWith('Forbidden:') ? 403 : undefined })
       }
 
       const transitionLabel = targetPhase === 'return_to_previous' ? 'return_to_previous' : 'forward'

@@ -31,6 +31,12 @@ vi.mock('@/core/workflow/guards/EdxOutcomeGuard', () => ({
   },
 }));
 
+vi.mock('@/core/workflow/guards/ChecklistFullySatisfiedGuard', () => ({
+  checklistFullySatisfiedGuard: {
+    checkPhaseChecklistRequirement: vi.fn(async () => ({ isSuccess: true })),
+  },
+}));
+
 describe('Simplification Phase 3: Engine Wiring & Unified Section/Action Resolution', () => {
   beforeEach(() => {
     vi.restoreAllMocks();

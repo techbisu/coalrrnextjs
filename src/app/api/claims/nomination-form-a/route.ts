@@ -11,6 +11,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export async function GET() {
   try {
@@ -31,8 +32,8 @@ export async function GET() {
       const userEmail = (user.email || '').toLowerCase().trim()
       const userName = (user.name || '').toLowerCase().trim()
       const userId = (user.id || '').toLowerCase().trim()
-      const userPanHash = (citizenUser.pan_hash || citizenUser.aadhaar_hash || '').toLowerCase().trim()
-      let userLegacyHash = ''
+      let userPanHash = (citizenUser.pan_hash || citizenUser.aadhaar_hash || '').toLowerCase().trim()
+
       let userPlainPan = (citizenUser.pan_number || '').trim().toUpperCase()
       let ownerId = (citizenUser.owner_id || '').toLowerCase().trim()
 
@@ -53,13 +54,14 @@ export async function GET() {
       }
 
       if (userPlainPan) {
-        const crypto = await import('crypto')
-        userLegacyHash = crypto.createHash('sha256').update(`PAN:${userPlainPan}`).digest('hex').slice(0, 16).toLowerCase()
+        const { IdentityCryptoService } = await import('@/core/security/IdentityCryptoService')
+        const canonicalPanHash = IdentityCryptoService.hashPAN(userPlainPan)?.toLowerCase()
+        if (canonicalPanHash) userPanHash = canonicalPanHash
       }
 
       const allowedHashes = new Set<string>()
       if (userPanHash) allowedHashes.add(userPanHash)
-      if (userLegacyHash) allowedHashes.add(userLegacyHash)
+
       if (userPlainPan) allowedHashes.add(userPlainPan.toLowerCase())
 
       allClaims = allClaims.filter((c: any) => {
@@ -310,9 +312,10 @@ export async function POST(req: NextRequest) {
 
     const totalShareAcres = nominatedShareInput > 0 ? nominatedShareInput : (maxAvailablePlotShare || 1.0)
 
-    const nomineeHash = createHash('sha256')
-      .update(nominee_aadhaar_epic.trim().toUpperCase())
-      .digest('hex')
+    const cleanNomineeId = nominee_aadhaar_epic.trim().toUpperCase()
+    const nomineeHash = IdentityCryptoService.hashPAN(cleanNomineeId)!
+
+
 
     // Upsert nominee pool
     let pool = await db.employment_nominee_pool.findFirst({

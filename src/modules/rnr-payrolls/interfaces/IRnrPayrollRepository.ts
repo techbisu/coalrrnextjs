@@ -77,4 +77,7 @@ export interface IRnrPayrollRepository {
   recomputeTotal(payrollId: string): Promise<{ family_count: number; total_award: string }>;
   delete(id: string): Promise<void>;
   getSorRates?(): Promise<Array<{ code: string; label: string; rate_per_unit: number; unit: string }>>;
+  findPafFamilyById?(pafId: string, options?: { includeActiveAssets?: boolean }): Promise<any | null>;
+  findPafIdByAssetId?(assetId: string): Promise<string | null>;
+  findLockedFamiliesForProposal?(proposalId: string): Promise<any[]>;
 }

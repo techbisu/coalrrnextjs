@@ -24,10 +24,12 @@ const MockEdxSchema = z.object({
  * (Ministry of Coal gazettes, CMD sanctions, Director consents, State LA applications, etc.)
  * into edx.exchange without manual SQL inserts.
  */
+import { env } from '@/core/config/env'
+
 export async function POST(req: NextRequest) {
   try {
     // Safety guard: prevent unauthorized execution in production unless explicit flag enabled
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEV_ENDPOINTS !== 'true') {
+    if (env.NODE_ENV === 'production' && !env.ENABLE_DEV_ENDPOINTS) {
       return forbidden('Dev mock endpoints are disabled in production environment')
     }
 

@@ -3,7 +3,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { projectRepository } from '@/infrastructure/di/Container'
 import { ok, serverError, notFound, badRequest } from '../../../_lib'
 import type { NextRequest } from 'next/server'
-import { ProjectBoundarySchema } from '@/core/validation/schemas/project.schema'
+import { ProjectBoundarySchema } from '@/shared/schemas/project.schema'
 
 type Ctx = { params: Promise<{ id: string }> }
 

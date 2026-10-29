@@ -45,4 +45,13 @@ export interface IPlotRepository {
     to_be_acquired_area?: number
     total_ror_area?: number | null
   }): Promise<any>
+  getLandRecordsPurchasedAcres(params: {
+    plotId?: bigint | null
+    mouzaLgd?: bigint | null
+    plotNo?: string | null
+  }): Promise<number>
+  getAttestedPurchasedAcres(plotId: bigint): Promise<number>
+  getAttestedPriorPurchaseFromSchedule(plotNo: string, mouzaLgd: bigint): Promise<number>
+  getPlotsForAnnexureSummary(proposalId: string, inactiveStatuses: readonly string[] | string[]): Promise<any[]>
+  getPlotsForReconciliation(proposalId?: string): Promise<any[]>
 }

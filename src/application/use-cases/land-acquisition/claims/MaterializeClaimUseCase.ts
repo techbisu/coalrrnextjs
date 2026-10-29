@@ -227,7 +227,6 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
             share_reg_id: primaryShareRegId,
             owner_id: primaryOwnerId,
             state: 'TitleCleared',
-            status: 'TitleCleared',
             match_status: 'MATCH',
             match_score: 1.0000,
             ecl_approval_status: 'CLEAR',

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { randomUUID } from 'crypto'
-import { IEmploymentRepository, ApplicationDTO } from '@/modules/employment/interfaces/IEmploymentRepository'
+import { IEmploymentRepository, ApplicationDTO, AppointNomineeResult } from '@/modules/employment/interfaces/IEmploymentRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 
 export class PrismaEmploymentRepository implements IEmploymentRepository {
@@ -130,5 +130,101 @@ export class PrismaEmploymentRepository implements IEmploymentRepository {
       entry_ts: application.entry_ts ? Number(application.entry_ts) : undefined,
       updt_ts: application.updt_ts ? Number(application.updt_ts) : undefined,
     }
+  }
+
+  async findApplicationById(id: string): Promise<any | null> {
+    return db.application.findUnique({
+      where: { application_id: id },
+      include: {
+        nominee_pool: {
+          include: {
+            nominee_pool_contribution: true,
+          },
+        },
+      },
+    })
+  }
+
+  async getProjectByCode(projCd: string): Promise<{ projCd: string; totalEmpSanctioned?: number | null } | null> {
+    return db.project.findUnique({
+      where: { projCd },
+      select: {
+        projCd: true,
+        totalEmpSanctioned: true,
+      },
+    })
+  }
+
+  async getActiveFreezesForEntity(entityType: string, entityId: string): Promise<any[]> {
+    return db.workflow_freeze.findMany({
+      where: {
+        entity_type: entityType,
+        entity_id: entityId,
+        status: 'ACTIVE',
+      },
+    })
+  }
+
+  async getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null> {
+    return db.entitlement_ledger.findFirst({
+      where: {
+        payee_pan_hash: panHash,
+        delta_type: 'JOB_CONSUMED',
+        NOT: {
+          employment_app_id: excludeApplicationId,
+        },
+      },
+    })
+  }
+
+  async countConsumedJobsForProject(projCd: string): Promise<number> {
+    return db.entitlement_ledger.count({
+      where: {
+        proj_cd: projCd,
+        delta_type: 'JOB_CONSUMED',
+      },
+    })
+  }
+
+  async getUnpossessedPlots(poolId: string): Promise<any[]> {
+    return db.$queryRawUnsafe<any[]>(
+      `SELECT 1
+       FROM employment.nominee_pool_contribution pc
+       JOIN claims.share_register sr ON sr.share_reg_id = pc.share_reg_id
+       WHERE pc.pool_id = $1::uuid
+         AND pc.status  = 'ACTIVE'
+         AND EXISTS (
+           SELECT 1 FROM acquisition.plot_schedule ps
+           WHERE ps.schedule_id   = sr.schedule_id
+             AND ps.poss_status  != 'TAKEN'
+         ) LIMIT 1`,
+      poolId
+    )
+  }
+  async appointNominee(params: {
+    applicationId: string
+    actor: string
+    postTitle: string
+    unitCd: string
+    joiningDate: string
+  }): Promise<AppointNomineeResult> {
+    const rows = await db.$queryRawUnsafe<AppointNomineeResult[]>(
+      `SELECT success, out_serial_code, error_code, error_message
+       FROM employment.appoint_nominee($1::uuid, $2, $3, $4, $5::date)`,
+      params.applicationId,
+      params.actor,
+      params.postTitle,
+      params.unitCd,
+      params.joiningDate
+    )
+    if (!rows || rows.length === 0) {
+      return {
+        success: false,
+        out_serial_code: null,
+        error_code: 'NO_RESPONSE',
+        error_message: 'employment.appointment_failed_no_response',
+      }
+    }
+    return rows[0]
   }
 }

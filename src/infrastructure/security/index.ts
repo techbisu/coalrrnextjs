@@ -1,7 +1,6 @@
 export {
   RateLimiter,
   // tier instances
-  apiRateLimiter,       // @deprecated — use tier-specific limiters
   unauthRateLimiter,
   citizenRateLimiter,
   enterpriseRateLimiter,

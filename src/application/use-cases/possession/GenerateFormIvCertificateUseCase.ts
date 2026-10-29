@@ -5,6 +5,7 @@ import { BoundaryDemarcationService } from '@/domain/services/possession/Boundar
 import { FormIVPossessionResolver } from '@/modules/document-engine/application/resolvers/FormIVPossessionResolver';
 import { DocxGeneratorEngine } from '@/lib/engines';
 import { Audit } from '@/core/audit/services/AuditService';
+import { nowEpoch } from '@/shared/utils/epoch';
 import {
   PillarCoordinate,
   PossessionHandoverType,
@@ -190,12 +191,12 @@ export class GenerateFormIvCertificateUseCase
       }
 
       // 7. Update Possession Record with Form-IV Instance
-      const nowEpoch = BigInt(Math.floor(Date.now() / 1000));
+      const epochTs = nowEpoch();
       await this.possessionRepo.updateRecord(record.possession_id, {
         form_iv_instance_id: documentInstanceId,
         closure_error_meters: closureErrorMeters,
         handover_type: handoverType,
-        updt_ts: nowEpoch,
+        updt_ts: epochTs,
       });
 
       // 8. Audit log Form-IV generation

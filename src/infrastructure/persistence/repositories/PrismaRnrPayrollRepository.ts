@@ -908,4 +908,34 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     await db.payroll_line.deleteMany({ where: { payroll_id: id } });
     await db.payroll.delete({ where: { id } }).catch(() => {});
   }
+
+  async findPafFamilyById(pafId: string, options?: { includeActiveAssets?: boolean }): Promise<any | null> {
+    return db.paf_family.findUnique({
+      where: { paf_id: pafId },
+      include: options?.includeActiveAssets
+        ? { paf_asset: { where: { asset_state: 'ACTIVE' } } }
+        : undefined,
+    });
+  }
+
+  async findPafIdByAssetId(assetId: string): Promise<string | null> {
+    const asset = await db.paf_asset.findUnique({
+      where: { asset_id: assetId },
+      select: { paf_id: true },
+    });
+    return asset?.paf_id ?? null;
+  }
+
+  async findLockedFamiliesForProposal(proposalId: string): Promise<any[]> {
+    return db.paf_family.findMany({
+      where: {
+        proposal_id: proposalId,
+        census_state: 'LOCKED',
+        superseded_by: null,
+      },
+      include: {
+        paf_asset: { where: { asset_state: 'ACTIVE' } },
+      },
+    });
+  }
 }

@@ -187,7 +187,6 @@ describe('ApproveClaimUseCase', () => {
         where: { id: 'claim-1' },
         data: expect.objectContaining({
           state: 'TitleCleared',
-          status: 'APPROVED',
           ecl_approval_status: 'APPROVED',
           owner_id: 'owner-ror-1',
         }),
