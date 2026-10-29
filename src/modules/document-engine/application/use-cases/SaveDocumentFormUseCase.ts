@@ -2,7 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
-import { createDynamicZodSchema } from '../utils/validation'
+import { buildDynamicFormSchema } from '@/shared/schemas/dynamic-form.schema'
 
 export interface SaveDocumentFormDTO {
   instanceId: string
@@ -27,34 +27,41 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
       const { instanceId, formData, userId = 'system' } = request
 
       if (!instanceId || !formData) {
-        return Fail('instanceId and formData are required')
+        return Fail('validation.required')
       }
 
       // 1. Fetch document instance
       const instance = await this.instanceRepository.findById(instanceId)
       if (!instance) {
-        return Fail('Instance not found')
+        return Fail('error.instance_not_found')
       }
 
-      // 2. Fetch template with fields for validation
+      // 2. Fetch template with fields for runtime dynamic validation
       const template = await this.templateRepository.findByCode(instance.template_code)
       let parsedData = formData
 
       if (template?.fields && template.fields.length > 0) {
-        const schema = createDynamicZodSchema(
+        const schema = buildDynamicFormSchema(
           template.fields.map((f: any) => ({
             field_key: f.field_key,
             label: f.label,
             field_type: f.field_type,
             is_required: f.is_required,
             show_if: f.show_if ? f.show_if : undefined,
-          }))
+            options: f.options,
+          })),
+          formData
         ).passthrough()
 
         const parseResult = schema.safeParse(formData)
-        if (parseResult.success) {
-          parsedData = parseResult.data
+        if (!parseResult.success) {
+          const issues = parseResult.error.issues || (parseResult.error as any).errors || []
+          const errMsg = issues
+            .map((e: any) => `${e.path.join('.')}: ${e.message}`)
+            .join(', ')
+          return Fail(errMsg)
         }
+        parsedData = parseResult.data
       }
 
       // 3. Content Version Invalidation: Check if form data changed after reviews/signatures
@@ -83,7 +90,9 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
         }
 
         if (existingSigs.length > 0) {
-          console.warn(`[SaveDocumentFormUseCase] Content mutation detected for instance ${instanceId}. Invalidating ${existingSigs.length} prior signatures per BR-27.`)
+          console.warn(
+            `[SaveDocumentFormUseCase] Content mutation detected for instance ${instanceId}. Invalidating ${existingSigs.length} prior signatures per BR-27.`
+          )
         }
       }
 
@@ -94,10 +103,11 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
 
       // SECURITY INVARIANT (BR-27): Content modification invalidates prior digital attestations
       if (contentChanged) {
+        updateData.pdf_status = 'STALE'
+
         if (existingSigs.length > 0) {
           updateData.signature_data_json = []
           updateData.status = 'DRAFT'
-          updateData.pdf_status = 'STALE'
         }
 
         if (updatedReviews !== (instance as any).review_data_json) {
@@ -127,7 +137,7 @@ export class SaveDocumentFormUseCase implements IUseCase<SaveDocumentFormDTO, Sa
       })
     } catch (error: any) {
       console.error('[SaveDocumentFormUseCase] Error:', error)
-      return Fail(error.message || 'Failed to save form data')
+      return Fail(error.message || 'error.failed_to_save_form')
     }
   }
 }

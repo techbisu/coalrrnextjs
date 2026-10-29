@@ -12,10 +12,8 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
     mockTemplateRepo = {
       findByCode: vi.fn(),
       findAll: vi.fn(),
-      save: vi.fn(),
       findSignatureRules: vi.fn(),
-      findFieldsByTemplateCode: vi.fn(),
-    }
+    } as unknown as IDocumentTemplateRepository
 
     resolver = new DocumentSignatureRequirementResolver(mockTemplateRepo)
   })
@@ -30,7 +28,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     const res = await resolver.resolve('FORM_VII', [], 'CBA_PREPARATION')
 
@@ -52,7 +50,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     const res = await resolver.resolve('FORM_VII', [], 'CBA_PREPARATION')
 
@@ -72,7 +70,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     const resPrep = await resolver.resolve('FORM_VII', [], 'CBA_PREPARATION')
     expect(resPrep.currentStageRequiredRules).toHaveLength(1)
@@ -94,7 +92,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     // In legacy fuzzy alias logic, "drafting" or "unitsubmitted" had broad cross-matches.
     // Under exact canonical matching, "drafting" only matches rules with workflow_state: "drafting" or null.
@@ -127,7 +125,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     const res = await resolver.resolve('FORM_VII', [], 'CBA_PREPARATION')
 
@@ -153,7 +151,7 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
       },
     ]
 
-    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules)
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
 
     const appliedSignatures = [
       { sig_permission: 'form_vii.sign.surveyor', signedAt: new Date().toISOString() },
