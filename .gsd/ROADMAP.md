@@ -6,8 +6,8 @@ updated: 2026-10-28T16:10:00+05:30
 
 # Roadmap: Checklist Service Gap Remediation
 
-> **Current Phase:** 3 - Document Engine Linkage & Evidentiary Hardening
-> **Status:** ready for execution
+> **Current Phase:** 5 - Verification, Audit Persistence, & Cross-Module Reuse
+> **Status:** ✅ Complete
 
 ## Must-Haves (from SPEC)
 
@@ -15,9 +15,9 @@ updated: 2026-10-28T16:10:00+05:30
 - [x] `master.checklist_requirement_rule` rules strictly use standardized AST format `{ op, field, value }`.
 - [x] `GenericEntityContextResolver` eliminates `db.$queryRawUnsafe` and uses `FactResolver`.
 - [x] `TaskWorkflowEngine` transitions gate on mandatory checklist satisfaction via `ChecklistFullySatisfiedGuard`.
-- [ ] Submissions and document instances maintain bi-directional status synchronization.
-- [ ] Checklist mutations publish outbox events and stream updates via SSE.
-- [ ] Comprehensive truth-table matrix tests pass across CBA, DP, and RFCTLARR regimes.
+- [x] Submissions and document instances maintain bi-directional status synchronization.
+- [x] Checklist mutations publish outbox events and stream updates via SSE.
+- [x] Comprehensive truth-table matrix tests pass across CBA, DP, and RFCTLARR regimes.
 
 ---
 
@@ -49,39 +49,54 @@ updated: 2026-10-28T16:10:00+05:30
 ---
 
 ### Phase 3: Document Engine Linkage & Evidentiary Hardening
-**Status:** 🔄 Ready for Execution
+**Status:** ✅ Complete
 **Objective:** Synchronize generated document lifecycle, enforce PDF generation pipeline gates, apply dynamic Zod schemas, and assert dossier seals.
 **Requirements:** D1, D2, D3, D4, D5, D6, D7, D8, D9, K14, K15, K16, K17, K18
 **Depends on:** Phase 2
 
 **Plans:**
-- [ ] Plan 3.1: Document Lifecycle & PDF Pipeline Gate (Wave 1)
-- [ ] Plan 3.2: Multi-Target Context & Signature Rules (Wave 2)
-- [ ] Plan 3.3: Tamper Fingerprinting, Review & Dossier Seals (Wave 3)
+- [x] Plan 3.1: Document Lifecycle & PDF Pipeline Gate (Wave 1)
+- [x] Plan 3.2: Multi-Target Context & Signature Rules (Wave 2)
+- [x] Plan 3.3: Tamper Fingerprinting, Review & Dossier Seals (Wave 3)
 
 ---
 
 ### Phase 4: Transactional Outbox & Desk Routing
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Enforce Transactional Outbox pattern for checklist events, wire real-time SSE streaming, anchor compliance items to workflow desk tasks, and implement deadline sweeps.
 **Requirements:** N1, N2, N3, N4, N5
 **Depends on:** Phase 3
 
 **Plans:**
-- [ ] Plan 4.1: Transactional Outbox & Real-Time SSE Stream (Wave 1)
-- [ ] Plan 4.2: Desk Task Routing & Statutory Deadline Sweeps (Wave 2)
+- [x] Plan 4.1: Transactional Outbox & Real-Time SSE Stream (Wave 1)
+- [x] Plan 4.2: Desk Task Routing & Statutory Deadline Sweeps (Wave 2)
 
 ---
 
 ### Phase 5: Verification, Audit Persistence, & Cross-Module Reuse
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Persist structured audit activity logs, generate tamper-evident SHA-256 submission hashes, and build the truth-table test matrix.
 **Requirements:** K19, K20, T1, T2, T3
 **Depends on:** Phase 4
 
 **Plans:**
-- [ ] Plan 5.1: Immutable Audit Activity Logging & Cryptographic Seals (Wave 1)
-- [ ] Plan 5.2: Cross-Regime Truth-Table Matrix & Cross-Module Reuse (Wave 2)
+- [x] Plan 5.1: Immutable Audit Activity Logging & Cryptographic Seals (Wave 1)
+- [x] Plan 5.2: Cross-Regime Truth-Table Matrix & Cross-Module Reuse (Wave 2)
+
+---
+
+### Phase 6: M1–M2 End-to-End Workflow Audit, Gap Remediation, and Comprehensive User Manual
+**Status:** 🔄 Ready for Execution
+**Objective:** Deeply audit M1 and M2 workflows across CBA, RFCTLARR, and DP acquisition modes to verify plots become claimable in M3 without artificial blocks, fix any identified code/UI blockers, and author a comprehensive step-by-step software user manual in docs/usermanual/.
+**Requirements:** M1-AUDIT, M2-AUDIT, M3-HANDOFF, E2E-REMEDIATION, USER-MANUAL
+**Depends on:** Phase 5
+
+**Plans:**
+- [ ] Plan 6.1: M1 Master Data & Hierarchy Audit + M2 Drafting & Boundary Validation Audit (Wave 1)
+- [ ] Plan 6.2: M2 Workflow FSM, Gating, Apex Sanction & M3 Claim Availability Audit (Wave 1)
+- [ ] Plan 6.3: Fix Identified End-to-End Workflow Blockers & Event Triggers (Wave 2)
+- [ ] Plan 6.4: Comprehensive Software User Manual — Overview & M1 Master Data Setup (Wave 3)
+- [ ] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
 
 ---
 
@@ -91,6 +106,7 @@ updated: 2026-10-28T16:10:00+05:30
 |-------|--------|-------|----------|
 | 1 | ✅ | 3/3 | 100% |
 | 2 | ✅ | 3/3 | 100% |
-| 3 | 🔄 | 0/3 | 0% |
-| 4 | ⬜ | 0/2 | 0% |
-| 5 | ⬜ | 0/2 | 0% |
+| 3 | ✅ | 3/3 | 100% |
+| 4 | ✅ | 2/2 | 100% |
+| 5 | ✅ | 2/2 | 100% |
+| 6 | 🔄 | 0/5 | 0% |
