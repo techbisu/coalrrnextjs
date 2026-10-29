@@ -164,9 +164,7 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
             if (stageCode) {
               const targetStage = status.stages?.find((s: any) => s.code === stageCode);
               const stageItems = targetStage?.items ?? (status.items?.filter((item: any) => item.stageCode === stageCode) ?? []);
-              const mandatoryItems = stageItems.filter((item: any) =>
-                item.isMandatory && item.type !== 'generated_document' && item.type !== 'GENERATED_DOCUMENT'
-              );
+              const mandatoryItems = stageItems.filter((item: any) => item.isMandatory);
               const isStageSatisfied = mandatoryItems.length === 0 || mandatoryItems.every((item: any) => item.isSatisfied);
 
               if (isStageSatisfied) {

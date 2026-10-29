@@ -2,8 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IClaimRepository } from '@/modules/land-acquisition/interfaces/IClaimRepository'
 import { IPlotRepository } from '@/domain/entities/plot/IPlotRepository'
-import { createHash, randomUUID } from 'crypto'
-import { db } from '@/lib/db'
+import { randomUUID } from 'crypto'
 import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { getPlotTypeCode, extractPlotType } from '@/shared/utils/plot.utils'
@@ -105,9 +104,10 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         return Fail('PAN Number is mandatory for claim verification')
       }
 
-      const legacyHash = pan_no ? createHash('sha256').update(`PAN:${pan_no}`).digest('hex').slice(0, 16) : null
+
+
       const stdPanHash = pan_no ? IdentityCryptoService.hashPAN(pan_no) : (req.pan_hash || null)
-      const citizen_id_hash = stdPanHash || legacyHash || req.citizen_id_hash
+      const citizen_id_hash = stdPanHash || req.citizen_id_hash
       if (!citizen_id_hash) {
         return Fail('Unable to resolve citizen identity hash')
       }
@@ -153,28 +153,13 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
 // R-2 Gate: Share Register Lock Verification for Register-First statutory modes (CBA / RFCTLARR)
       for (const pe of plotEntries) {
         const plotNo = pe.plot_no || pe.plot_id
-        const plotSchedule = await db.plot_schedule.findFirst({
-          where: {
-            del_ts: null,
-            OR: [
-              { plot_no: String(plotNo) },
-              ...(pe.plot_schedule_id ? [{ schedule_id: BigInt(pe.plot_schedule_id) }] : []),
-            ],
-          },
-          include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
-        })
+        const plotSchedule = await this.claimRepository.findPlotScheduleByNoOrId({ plotNo: plotNo ? String(plotNo) : null, scheduleId: pe.plot_schedule_id, includeProposal: true })
 
         if (plotSchedule) {
           const modeId = Number(plotSchedule.acq_proposal.acq_mode_id)
           if (modeId === ACQ_MODE_ID.CBA || modeId === ACQ_MODE_ID.RFCTLARR) {
-            const lockedShare = await db.share_register.findFirst({
-              where: {
-                proposal_id: plotSchedule.proposal_id,
-                register_locked_ts: { not: null },
-              },
-            })
-
-            if (!lockedShare) {
+            const isLocked = await this.claimRepository.isProposalShareRegisterLocked(plotSchedule.proposal_id)
+            if (!isLocked) {
               return Fail('claims.share_register_not_locked')
             }
           }
@@ -193,18 +178,10 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       // Upsert master.land_owner for returning title-holder detection
       const pan_last4 = pan_no ? pan_no.slice(-4).toUpperCase() : (citizen_id_hash.length >= 4 ? citizen_id_hash.slice(-4).toUpperCase() : '0000')
       try {
-        await db.land_owner.upsert({
-          where: { pan_hash: citizen_id_hash },
-          update: {
-            full_name: parseResult.data.claimant_name,
-          },
-          create: {
-            pan_hash: citizen_id_hash,
-            pan_last4,
-            full_name: parseResult.data.claimant_name,
-            owner_type: 'PERSON',
-            entry_by: req.entry_by || req.user_id || 'system',
-          },
+        await this.claimRepository.upsertLandOwnerFromClaim({
+          pan_hash: citizen_id_hash,
+          pan_last4,
+          full_name: parseResult.data.claimant_name,
         })
       } catch (err: any) {
         console.warn('[SubmitClaimUseCase] Warning on land_owner upsert:', err?.message)
@@ -272,14 +249,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       let resolvedOwnerId = req.owner_id || null
       if (!resolvedCitizenId && (stdPanHash || req.user_id)) {
         try {
-          const acc = await db.account.findFirst({
-            where: {
-              OR: [
-                ...(stdPanHash ? [{ pan_hash: stdPanHash }] : []),
-                ...(req.user_id ? [{ id: req.user_id }] : []),
-              ],
-            },
-          })
+          const acc = await this.claimRepository.findAccountByPanOrUserId({ panHash: stdPanHash, userId: req.user_id })
           if (acc) {
             resolvedCitizenId = acc.id
             if (acc.owner_id && !resolvedOwnerId) resolvedOwnerId = acc.owner_id
@@ -295,75 +265,30 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       let plotSchedule: any = null
 
       if (targetShareRegId) {
-        const explicitShare = await db.share_register.findUnique({
-          where: { share_reg_id: targetShareRegId },
-          include: {
-            khatian_share: {
-              include: {
-                khatian: true,
-                land_owner: true,
-              },
-            },
-          },
-        })
+        const explicitShare = await this.claimRepository.findShareRegisterWithKhatian(targetShareRegId)
         if (explicitShare) {
           candidateShareRows = [explicitShare]
         }
       }
 
+      const claimantName = parseResult.data.claimant_name || req.claimant_name || req.user_name || ''
+      const cleanClaimant = claimantName.trim()
+
       const plotNo = primaryEntry.plot_no || primaryEntry.plot_id
-      plotSchedule = await db.plot_schedule.findFirst({
-        where: {
-          del_ts: null,
-          OR: [
-            ...(plotNo ? [{ plot_no: String(plotNo) }] : []),
-            ...(primaryEntry.plot_schedule_id ? [{ schedule_id: BigInt(primaryEntry.plot_schedule_id) }] : []),
-          ],
-        },
-        include: { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } },
+      plotSchedule = await this.claimRepository.findPlotScheduleByNoOrId({
+        plotNo: plotNo ? String(plotNo) : null,
+        scheduleId: primaryEntry.plot_schedule_id,
+        includeProposal: true,
       })
 
       if (candidateShareRows.length === 0 && plotSchedule) {
-        if (typeof db.share_register.findMany === 'function') {
-          candidateShareRows = await db.share_register.findMany({
-            where: {
-              schedule_id: plotSchedule.schedule_id,
-            },
-            include: {
-              khatian_share: {
-                include: {
-                  khatian: true,
-                  land_owner: true,
-                },
-              },
-            },
-          })
-        }
-        if (candidateShareRows.length === 0 && typeof db.share_register.findFirst === 'function') {
-          const single = await db.share_register.findFirst({
-            where: {
-              schedule_id: plotSchedule.schedule_id,
-              OR: [
-                ...(resolvedOwnerId ? [{ owner_id: resolvedOwnerId }] : []),
-                { share_status: 'UNCLAIMED' },
-              ],
-            },
-            include: {
-              khatian_share: {
-                include: {
-                  khatian: true,
-                  land_owner: true,
-                },
-              },
-            },
-          })
-          if (single) {
-            candidateShareRows = [single]
-          }
-        }
+        candidateShareRows = await this.claimRepository.findCandidateSharesForSchedule({
+          scheduleId: plotSchedule.schedule_id,
+          claimantName: cleanClaimant,
+          ownerId: resolvedOwnerId,
+        })
       }
 
-      const claimantName = parseResult.data.claimant_name || req.claimant_name || req.user_name || ''
       const declaredKhatian = String(primaryEntry.khatian_no || '').trim()
       const ownAcres = Number(primaryEntry.own_share_acres) || 0
 
@@ -420,7 +345,7 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         citizen_id_hash,
         meta: JSON.stringify({
           pan_hash: stdPanHash,
-          legacy_pan_hash: legacyHash,
+
           pan: pan_no,
         }),
         citizen_id: resolvedCitizenId,
@@ -474,15 +399,10 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
       // Link to claims.share_register entry ONLY when tally is an exact MATCH!
       // Decoupled: NEVER eagerly fabricate or create unverified share_register entries!
       if (matchStatus === 'MATCH' && matchedShareId) {
-        await db.share_register.update({
-          where: { share_reg_id: matchedShareId },
-          data: {
-            share_status: 'CLAIMED',
-            claim_id: claim.id,
-            claim_source: 'CITIZEN',
-            owner_id: resolvedOwnerId || matchedShareReg?.owner_id,
-            updt_by: req.entry_by || 'system',
-          },
+        await this.claimRepository.linkShareToClaim(matchedShareId, {
+          claimId: claim.id,
+          ownerId: resolvedOwnerId || matchedShareReg?.owner_id,
+          updtBy: req.entry_by || 'system',
         })
       }
       // Note: PENDING_REVIEW and MISMATCH remain UNLINKED without mutating share_register.

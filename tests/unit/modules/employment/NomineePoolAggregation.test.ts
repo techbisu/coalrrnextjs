@@ -6,8 +6,9 @@ import { VerifyNomineePoolUseCase } from '@/application/use-cases/employment/Ver
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { db } from '@/lib/db'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
-const hashPan = (pan: string) => createHash('sha256').update(`PAN:${pan.trim().toUpperCase()}`).digest('hex')
+const hashPan = (pan: string) => IdentityCryptoService.hashPAN(pan)!
 
 let pools: any[] = []
 let contributions: any[] = []
@@ -220,6 +221,35 @@ describe('Wave 3: Nominee Pool Aggregation & Employment Eligibility (BR-10, BR-1
       isMonetaryExhausted: vi.fn(async () => false),
       hasMonetaryInLieuOpted: vi.fn(async () => false),
       getShareAndPlotStatus: vi.fn(async () => null),
+      hasCandidateJobConsumed: vi.fn(async (candidateHashes) => {
+        return entitlementLedgers.some((l) => candidateHashes.includes(l.payee_pan_hash) && l.delta_type === 'JOB_CONSUMED')
+      }),
+      hasCandidateAppointedApplication: vi.fn(async (candidateHashes) => {
+        return applications.some((a) => candidateHashes.includes(a.nominee_pan_hash) && a.state === employmentConfig.appStates.APPOINTED)
+      }),
+      hasActiveNomineePoolForCandidates: vi.fn(async (candidateHashes) => {
+        return pools.some((p) => candidateHashes.includes(p.nominee_pan_hash) && [employmentConfig.poolStatuses.FORMING, employmentConfig.poolStatuses.THRESHOLD_MET, employmentConfig.poolStatuses.CONSUMED].includes(p.status))
+      }),
+      isPafMemberUnderage: vi.fn(async (candidateHashes) => {
+        return pafMembers.some((m) => candidateHashes.includes(m.pan_hash) && m.age !== null && m.age < 18)
+      }),
+      isShareMonetaryExhausted: vi.fn(async (shareRegId) => {
+        const monetaryLedger = entitlementLedgers.some((l) => l.share_reg_id === shareRegId && l.delta_type === 'AREA_EXHAUSTED_MONETARY')
+        if (monetaryLedger) return { isExhausted: true, reason: 'LEDGER_MONETARY' as const }
+        const shareRecord = shareRegisters.find((s) => s.share_reg_id === shareRegId)
+        if (shareRecord?.share_status === 'EXHAUSTED_MONETARY') return { isExhausted: true, reason: 'SHARE_STATUS' as const }
+        const monetaryClaimPlot = claimPlots.some((p) => p.share_reg_id === shareRegId && p.opted_monetary_in_lieu)
+        if (monetaryClaimPlot) return { isExhausted: true, reason: 'OPTED_MONETARY_IN_LIEU' as const }
+        return { isExhausted: false }
+      }),
+      hasShareOptedMonetaryInLieu: vi.fn(async (shareRegId) => {
+        return claimPlots.some((p) => p.share_reg_id === shareRegId && p.opted_monetary_in_lieu)
+      }),
+      findSharePlotDetails: vi.fn(async (query) => {
+        const p = claimPlots.find((cp) => query.form_i_claim_id ? cp.form_i_claim_id === query.form_i_claim_id : cp.id === query.share_reg_id)
+        if (!p) return null
+        return { own_share_acres: p.own_share_acres, opted_monetary_in_lieu: p.opted_monetary_in_lieu }
+      }),
     }
 
     createUseCase = new CreateNomineePoolUseCase(mockRepo)

@@ -1,7 +1,7 @@
 import { UserScopeService } from "@/core/authorization/services/UserScopeService";
 import { db } from "@/lib/db";
 import { IClaimRepository } from "@/modules/land-acquisition/interfaces/IClaimRepository";
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import { IdentityCryptoService } from "@/core/security/IdentityCryptoService";
 import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 import { nowEpoch } from "@/shared/utils/epoch";
@@ -77,8 +77,9 @@ export class PrismaClaimRepository implements IClaimRepository {
           if (plainPan) {
             const cleanPan = plainPan.trim().toUpperCase();
             decryptedPanMap.set(a.id, cleanPan);
-            const legHash = createHash("sha256").update(`PAN:${cleanPan}`).digest("hex").slice(0, 16).toLowerCase();
-            accountByLegacyHash.set(legHash, a);
+            const canonicalPanHash = IdentityCryptoService.hashPAN(cleanPan)?.toLowerCase();
+            if (canonicalPanHash) accountByPanHash.set(canonicalPanHash, a);
+
           }
         } catch {}
       }
@@ -361,7 +362,6 @@ export class PrismaClaimRepository implements IClaimRepository {
       match_status: claimData.match_status || 'PENDING_REVIEW',
       match_score: claimData.match_score != null ? claimData.match_score : null,
       match_detail: claimData.match_detail || null,
-      status: claimData.status || claimData.state || 'Drafting',
       state: claimData.state || 'Drafting',
       submitted_at: claimData.submitted_at || null,
       transparency_window_ends_at: claimData.transparency_window_ends_at || null,
@@ -438,7 +438,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
 
-    await syncFileAttachments(createdClaim.id, data);
+    await this.syncFileAttachments(createdClaim.id, data);
     return createdClaim;
   }
 
@@ -687,7 +687,7 @@ export class PrismaClaimRepository implements IClaimRepository {
       include: { form_i_claim_plot: true },
     });
 
-    await syncFileAttachments(id, data);
+    await this.syncFileAttachments(id, data);
     return updatedClaim;
   }
 
@@ -826,9 +826,67 @@ async recordPublicationNotice(params: {
       console.warn("ensureClaimIntakePublication error:", e)
     }
   }
-}
 
-async function syncFileAttachments(claimId: string, data: any) {
+  async findClaimById(id: string): Promise<any | null> {
+    return db.form_i_claim.findUnique({
+      where: { id },
+      include: { form_i_claim_plot: true },
+    })
+  }
+
+  async findClaimByIdOrCode(identifier: string): Promise<any | null> {
+    return db.form_i_claim.findFirst({
+      where: {
+        OR: [{ id: identifier }, { claim_code: identifier }],
+      },
+      include: {
+        form_i_claim_plot: true,
+      },
+    })
+  }
+
+  async findAccountByOwnerId(identifier: string): Promise<any | null> {
+    return db.account.findFirst({
+      where: {
+        OR: [
+          { id: identifier },
+          { owner_id: identifier },
+          { pan_hash: identifier },
+        ],
+      },
+    })
+  }
+
+  async updateClaimApprovalStatus(claimId: string, data: any, tx?: any): Promise<any> {
+    const client = tx?.form_i_claim ? tx : db
+    return client.form_i_claim.update({
+      where: { id: claimId },
+      data,
+    })
+  }
+
+  async clearDisbursementFreezesForClaim(claimId: string, remarks?: string, now: Date = new Date()): Promise<void> {
+    try {
+      await db.$executeRaw`
+        UPDATE disbursement.workflow_freeze
+        SET status = 'CLEARED',
+            cleared_ts = ${now},
+            cleared_reason = ${remarks || 'Form-III 21-day statutory window completed successfully'}
+        WHERE entity_id = ${claimId} AND status = 'ACTIVE'
+      `
+    } catch {
+      // Non-blocking fallback
+    }
+  }
+
+  async updateClaimState(claimId: string, data: any): Promise<any> {
+    return db.form_i_claim.update({
+      where: { id: claimId },
+      data,
+    })
+  }
+
+  private async syncFileAttachments(claimId: string, data: any) {
   const docs = [
     { fileId: data.photo_doc_id, module: "LAND_LOSER_PHOTO" },
     { fileId: data.magistrate_affidavit_doc_id, module: "MAG_AFFIDAVIT" },
@@ -877,5 +935,169 @@ async function syncFileAttachments(claimId: string, data: any) {
     } catch (e) {
       console.warn("syncFileAttachments error:", e);
     }
+  }
+}
+
+  async getClaimsLookupContext(): Promise<{ owners: any[]; accounts: any[]; plots: any[]; proposals: any[] }> {
+    const owners = await db.land_owner.findMany()
+    const accounts = await db.account.findMany({
+      select: {
+        id: true,
+        owner_id: true,
+        pan_hash: true,
+        full_name: true,
+        pan_number_enc: true,
+        date_of_birth: true,
+        father_husband_name: true,
+        gender: true,
+        mobile_number_enc: true,
+      },
+    })
+    const plots = await db.plot_schedule.findMany({
+      include: { mouza: true },
+    })
+    const proposals = await db.acq_proposal.findMany({
+      select: {
+        proposal_id: true,
+        proposal_no: true,
+        proj_cd: true,
+        project: true,
+      },
+    })
+    return { owners, accounts, plots, proposals }
+  }
+
+  async findPlotScheduleByNoOrId(params: { plotNo?: string | null; scheduleId?: string | bigint | null; includeProposal?: boolean }): Promise<any | null> {
+    const orConditions: any[] = []
+    if (params.plotNo) orConditions.push({ plot_no: String(params.plotNo) })
+    if (params.scheduleId) orConditions.push({ schedule_id: BigInt(params.scheduleId) })
+    if (orConditions.length === 0) return null
+
+    return db.plot_schedule.findFirst({
+      where: {
+        del_ts: null,
+        OR: orConditions,
+      },
+      include: params.includeProposal ? { acq_proposal: { select: { proposal_id: true, acq_mode_id: true } } } : undefined,
+    })
+  }
+
+  async isProposalShareRegisterLocked(proposalId: string): Promise<boolean> {
+    const lockedShare = await db.share_register.findFirst({
+      where: {
+        proposal_id: proposalId,
+        register_locked_ts: { not: null },
+      },
+      select: { share_reg_id: true },
+    })
+    return !!lockedShare
+  }
+
+  async upsertLandOwnerFromClaim(data: any): Promise<void> {
+    await (db.land_owner as any).upsert({
+      where: { pan_hash: data.pan_hash },
+      update: {
+        full_name: data.full_name,
+        mobile: data.mobile || undefined,
+        address: data.address || undefined,
+        bank_account_no: data.bank_account_no || undefined,
+        ifsc_code: data.ifsc_code || undefined,
+        bank_name: data.bank_name || undefined,
+        remarks: data.remarks || 'Updated via Form-I Claim Submission',
+      },
+      create: {
+        pan_hash: data.pan_hash,
+        pan_last4: data.pan_last4,
+        full_name: data.full_name,
+        mobile: data.mobile || null,
+        address: data.address || null,
+        bank_account_no: data.bank_account_no || null,
+        ifsc_code: data.ifsc_code || null,
+        bank_name: data.bank_name || null,
+        remarks: data.remarks || 'Created via Form-I Claim Submission',
+      },
+    })
+  }
+
+  async findAccountByPanOrUserId(params: { panHash?: string | null; userId?: string | null }): Promise<{ id: string; owner_id?: string | null } | null> {
+    const orConditions: any[] = []
+    if (params.panHash) orConditions.push({ pan_hash: params.panHash })
+    if (params.userId) orConditions.push({ id: params.userId })
+    if (orConditions.length === 0) return null
+
+    return db.account.findFirst({
+      where: { OR: orConditions },
+      select: { id: true, owner_id: true },
+    })
+  }
+
+  async findShareRegisterWithKhatian(shareRegId: string): Promise<any | null> {
+    return db.share_register.findUnique({
+      where: { share_reg_id: shareRegId },
+      include: {
+        khatian_share: {
+          include: {
+            khatian: true,
+            land_owner: true,
+          },
+        },
+      },
+    })
+  }
+
+  async findCandidateSharesForSchedule(params: { scheduleId: bigint | string; claimantName?: string; ownerId?: string | null }): Promise<any[]> {
+    let rows: any[] = []
+    if (typeof db.share_register?.findMany === 'function') {
+      rows = await db.share_register.findMany({
+        where: { schedule_id: BigInt(params.scheduleId) },
+        include: {
+          khatian_share: {
+            include: {
+              khatian: true,
+              land_owner: true,
+            },
+          },
+        },
+      })
+    }
+    if (rows.length === 0 && typeof db.share_register?.findFirst === 'function') {
+      const orList: any[] = []
+      if (params.ownerId) orList.push({ owner_id: params.ownerId })
+      if (params.claimantName) {
+        orList.push({ owner_name: { contains: params.claimantName, mode: 'insensitive' as const } })
+        orList.push({ raw_name_in_ror: { contains: params.claimantName, mode: 'insensitive' as const } })
+      }
+      orList.push({ share_status: 'UNCLAIMED' })
+
+      const single = await db.share_register.findFirst({
+        where: {
+          schedule_id: BigInt(params.scheduleId),
+          OR: orList,
+        },
+        include: {
+          khatian_share: {
+            include: {
+              khatian: true,
+              land_owner: true,
+            },
+          },
+        },
+      })
+      if (single) rows.push(single)
+    }
+    return rows
+  }
+
+  async linkShareToClaim(shareRegId: string, data: { claimId: string; ownerId?: string | null; updtBy?: string }): Promise<void> {
+    await db.share_register.update({
+      where: { share_reg_id: shareRegId },
+      data: {
+        share_status: 'CLAIMED',
+        claim_id: data.claimId,
+        claim_source: 'CITIZEN',
+        owner_id: data.ownerId,
+        updt_by: data.updtBy || 'system',
+      },
+    })
   }
 }
