@@ -159,19 +159,42 @@ export class DocumentSignatureRequirementResolver {
     // the current process phase:
     //   0 = exact phase, 1 = same mode prefix, 2 = universal (null), 3 = foreign.
     // Ties resolve to the lower display_order so selection is deterministic.
-    const stateMode = (state: string | null | undefined): string | null => {
+    const CANONICAL_MODE_PREFIXES = [
+      'comp_payroll_',
+      'rnr_payroll_',
+      'cba_',
+      'dp_',
+      'rfctlarr_',
+      'poss_',
+    ]
+
+    const extractModePrefix = (state: string | null | undefined): string | null => {
       if (!state) return null
-      return state.trim().toLowerCase().split('_')[0] || null
-    }
-    const currentMode = stateMode(currentState)
-    const affinityRank = (state: string | null | undefined): number => {
-      if (!state) return 2
       const normalized = state.trim().toLowerCase()
-      if (normalized === currentState.trim().toLowerCase()) return 0
-      const mode = stateMode(state)
-      if (currentMode && mode === currentMode) return 1
-      return 3
+      for (const prefix of CANONICAL_MODE_PREFIXES) {
+        if (normalized.startsWith(prefix)) {
+          return prefix
+        }
+      }
+      const firstUnderscore = normalized.indexOf('_')
+      if (firstUnderscore > 0) {
+        return normalized.substring(0, firstUnderscore + 1)
+      }
+      return null
     }
+
+    const currentMode = extractModePrefix(currentState)
+    const currentLower = currentState.trim().toLowerCase()
+
+    const affinityRank = (state: string | null | undefined): number => {
+      if (!state) return 2 // universal null
+      const normalized = state.trim().toLowerCase()
+      if (normalized === currentLower) return 0 // exact state match
+      const mode = extractModePrefix(state)
+      if (currentMode && mode && mode === currentMode) return 1 // same mode prefix
+      return 3 // foreign mode
+    }
+
     const byPerm = new Map<string, SignatureRule[]>()
     for (const rule of allRules) {
       const norm = normalizePerm(rule.sig_permission)
@@ -207,54 +230,11 @@ export class DocumentSignatureRequirementResolver {
       return { permission: rule.sig_permission, applied: isApplied }
     })
 
-    // Map ProposalState values and process phase codes interchangeably
-    // This resolves any misalignment between domain model states and workflow engine phases,
-    // and naturally handles trailing whitespace in the database rules.
-    const STATE_ALIASES: Record<string, string[]> = {
-      // --- CBA aliases ---
-      'drafting': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
-      'cba_preparation': ['drafting', 'cba_preparation', 'dp_preparation', 'rfctlarr_preparation', 'initiation'],
-      
-      'unitsubmitted': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
-      'cba_unit_verification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
-      'unitverification': ['unitsubmitted', 'cba_unit_verification', 'unit_verification', 'unitverification'],
-      
-      'crosscollieryverification': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
-      'cba_cross_colliery': ['crosscollieryverification', 'cba_cross_colliery', 'cross_colliery', 'crosscolliery'],
-      
-      'areavetting': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
-      'cba_area_verification': ['areavetting', 'cba_area_verification', 'area_verification', 'area_vetting'],
-      
-      'limitbreached': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
-      'cba_board_escalation': ['limitbreached', 'cba_board_escalation', 'board_escalation', 'limit_breached'],
-      
-      // --- DP aliases ---
-      'initiation': ['initiation', 'dp_preparation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
-      'dp_preparation': ['initiation', 'dp_preparation', 'drafting', 'cba_preparation'],
-      'rfctlarr_preparation': ['initiation', 'rfctlarr_preparation', 'drafting', 'cba_preparation'],
-      
-      'unit_verification': ['unit_verification', 'cba_unit_verification', 'unitsubmitted'],
-      'cross_colliery': ['cross_colliery', 'cba_cross_colliery', 'crosscollieryverification'],
-      'area_review': ['area_review', 'dp_area_review', 'rfctlarr_area_review'],
-      'dp_area_review': ['area_review', 'dp_area_review'],
-      'rfctlarr_area_review': ['area_review', 'rfctlarr_area_review'],
-      
-      'hq_review': ['hq_review', 'dp_hq_review', 'rfctlarr_hq_review'],
-      'dp_hq_review': ['hq_review', 'dp_hq_review'],
-      'rfctlarr_hq_review': ['hq_review', 'rfctlarr_hq_review'],
-      
-      'cmd_approval': ['cmd_approval', 'dp_cmd_approval', 'rfctlarr_cmd_approval'],
-      'dp_cmd_approval': ['cmd_approval', 'dp_cmd_approval'],
-      'rfctlarr_cmd_approval': ['cmd_approval', 'rfctlarr_cmd_approval']
-    }
-
-    const currentLower = currentState.trim().toLowerCase()
-    const allowedStates = STATE_ALIASES[currentLower] || [currentLower]
-
+    // DEC-21: State evaluation adheres strictly to exact canonical state_code identifiers
+    // Zero fuzzy aliases: state_code matches exactly or rule is universal (workflow_state: null)
     const currentStageRequiredRules = allRules.filter(rule => {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
-      const ruleLower = rule.workflow_state.trim().toLowerCase()
-      return allowedStates.includes(ruleLower)
+      return rule.workflow_state.trim().toLowerCase() === currentLower
     })
 
     const completedCount = currentStageRequiredRules.filter(rule => {
