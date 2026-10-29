@@ -62,3 +62,4 @@ ON CONFLICT (code) DO UPDATE SET
     updt_by = 'system';
 
 COMMIT;
+
