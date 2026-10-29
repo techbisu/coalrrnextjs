@@ -549,6 +549,25 @@ const PROBES: MigrationProbe[] = [
       }
     },
   },
+
+  // ── M81 (pending): checklist platform hardening & submission hash ──
+  {
+    m: 'M81',
+    description: 'checklist_submission.submission_hash column exists',
+    registryExpected: 'pending',
+    probe: async (c) => {
+      const exists = await checkExists(
+        c,
+        `SELECT EXISTS(SELECT 1 FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='checklist_submission'
+           AND column_name='submission_hash') AS exists`
+      )
+      return {
+        applied: exists,
+        detail: `submission_hash column exists=${exists}`,
+      }
+    },
+  },
 ]
 
 // ── Coverage Gaps ──────────────────────────────────────────────────────────
