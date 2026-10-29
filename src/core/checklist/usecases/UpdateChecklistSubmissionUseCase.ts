@@ -6,6 +6,7 @@ import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 import { EventBus } from '@/core/notifications/EventBus'
 import { KNOWN_EVENTS } from '@/core/events/event-registry'
 import type { GetChecklistStatusUseCase } from './GetChecklistStatusUseCase'
+import type { ITransactionManager } from '@/core/database/ITransactionManager'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -26,8 +27,26 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
   constructor(
     private repo: IChecklistRepository,
     private registry: ChecklistContextRegistry,
-    private getStatusUseCase?: GetChecklistStatusUseCase
+    private getStatusUseCase?: GetChecklistStatusUseCase,
+    private transactionManager?: ITransactionManager
   ) {}
+
+  private async getTxManager(): Promise<ITransactionManager> {
+    if (this.transactionManager) return this.transactionManager;
+    if (process.env.NODE_ENV !== 'test') {
+      try {
+        const { Container } = await import('@/infrastructure/di/modules/core.di');
+        if (Container?.transactionManager) return Container.transactionManager;
+      } catch {}
+      try {
+        const { transactionManager } = await import('@/infrastructure/di/modules/transaction.di');
+        if (transactionManager) return transactionManager;
+      } catch {}
+    }
+    return {
+      runInTransaction: async <T>(fn: (tx: any) => Promise<T>): Promise<T> => fn(undefined as any)
+    };
+  }
 
   private async getStatusService(): Promise<GetChecklistStatusUseCase | undefined> {
     if (this.getStatusUseCase) return this.getStatusUseCase
@@ -55,6 +74,16 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
       });
       if (sealGate.isFailure) return Result.fail(String(sealGate.error));
 
+      // File Upload Virus Scan Gate (K17)
+      if (req.documentId) {
+        const file = this.repo.findFileRecord
+          ? await this.repo.findFileRecord(req.documentId)
+          : null;
+        if (file && file.virus_scan_status !== 'clean') {
+          return Result.fail('validation.virus_scan_pending_or_infected');
+        }
+      }
+
       // Determine if we need to sync to parent (Bidirectional Inheritance)
       const rules = await this.repo.findRulesByModule(req.moduleCode);
       const rule = rules.find(r => r.id === chkId || (r as any).chk_id === chkId || r.chk_code === chkId);
@@ -76,132 +105,138 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           }
         : undefined;
 
-      // 1. Always persist the child submission first
-      const submission = await this.repo.upsertSubmission({
-        chk_id: targetChkId,
-        requirement_id: targetChkId,
-        checkable_type: req.checkableType,
-        checkable_id: req.checkableId,
-        status: 'SUBMITTED',
-        document_id: req.documentId,
-        user_input: req.userInput,
-        respondent_context,
-        entry_by: req.userId,
-      });
+      const txManager = await this.getTxManager();
+      return await txManager.runInTransaction(async (tx) => {
+        const txArg = tx !== undefined ? [tx] : [];
+        const eventTxArg = tx !== undefined ? [tx as any] : [];
 
-      // a. Publish CHECKLIST_ITEM_SUBMITTED for child entity
-      await EventBus.publish({
-        event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
-        module: req.moduleCode,
-        entity_id: req.checkableId,
-        user_id: req.userId,
-        data: {
+        // 1. Always persist the child submission first
+        const submission = await this.repo.upsertSubmission({
           chk_id: targetChkId,
+          requirement_id: targetChkId,
           checkable_type: req.checkableType,
           checkable_id: req.checkableId,
           status: 'SUBMITTED',
           document_id: req.documentId,
-          context_id: rawContextId,
+          user_input: req.userInput,
           respondent_context,
-        },
-      });
+          entry_by: req.userId,
+        }, ...txArg);
 
-      // 2. Dual persistence to parent if sync_to_parent is configured
-      if (rule.sync_to_parent) {
-        const syncConfig = rule.sync_to_parent as any;
-        if (syncConfig.parent_type) {
-          const resolver = this.registry.getResolver(req.moduleCode);
-          const context = await resolver.resolve(req.checkableId);
-          if (context?.parentId) {
-            await this.repo.upsertSubmission({
-              chk_id: targetChkId,
-              requirement_id: targetChkId,
-              checkable_type: syncConfig.parent_type,
-              checkable_id: context.parentId,
-              status: 'SUBMITTED',
-              document_id: req.documentId,
-              user_input: req.userInput,
-              respondent_context,
-              entry_by: req.userId,
-            });
+        // a. Publish CHECKLIST_ITEM_SUBMITTED for child entity
+        await EventBus.publish({
+          event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
+          module: req.moduleCode,
+          entity_id: req.checkableId,
+          user_id: req.userId,
+          data: {
+            chk_id: targetChkId,
+            checkable_type: req.checkableType,
+            checkable_id: req.checkableId,
+            status: 'SUBMITTED',
+            document_id: req.documentId,
+            context_id: rawContextId,
+            respondent_context,
+          },
+        }, ...eventTxArg);
 
-            await EventBus.publish({
-              event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
-              module: syncConfig.parent_module || 'project',
-              entity_id: context.parentId,
-              user_id: req.userId,
-              data: {
+        // 2. Dual persistence to parent if sync_to_parent is configured
+        if (rule.sync_to_parent) {
+          const syncConfig = rule.sync_to_parent as any;
+          if (syncConfig.parent_type) {
+            const resolver = this.registry.getResolver(req.moduleCode);
+            const context = await resolver.resolve(req.checkableId);
+            if (context?.parentId) {
+              await this.repo.upsertSubmission({
                 chk_id: targetChkId,
+                requirement_id: targetChkId,
                 checkable_type: syncConfig.parent_type,
                 checkable_id: context.parentId,
                 status: 'SUBMITTED',
                 document_id: req.documentId,
-                context_id: rawContextId,
+                user_input: req.userInput,
                 respondent_context,
-                is_inherited: true,
-                source_checkable_type: req.checkableType,
-                source_checkable_id: req.checkableId,
-              },
-            });
-          }
-        }
-      }
+                entry_by: req.userId,
+              }, ...txArg);
 
-      // b. Evaluate internal stage satisfaction
-      try {
-        const statusUseCase = await this.getStatusService();
-        if (statusUseCase) {
-          const statusRes = await statusUseCase.execute({
-            moduleCode: req.moduleCode,
-            checkableType: req.checkableType,
-            checkableId: req.checkableId,
-          });
-
-          if (statusRes.isSuccess) {
-            const status = statusRes.value;
-            const stageCode = status?.currentStage?.code;
-
-            if (stageCode) {
-              const targetStage = status.stages?.find((s: any) => s.code === stageCode);
-              const stageItems = targetStage?.items ?? (status.items?.filter((item: any) => item.stageCode === stageCode) ?? []);
-              const mandatoryItems = stageItems.filter((item: any) => item.isMandatory);
-              const isStageSatisfied = mandatoryItems.length === 0 || mandatoryItems.every((item: any) => item.isSatisfied);
-
-              if (isStageSatisfied) {
-                await EventBus.publish({
-                  event_name: KNOWN_EVENTS.CHECKLIST_STAGE_SATISFIED,
-                  module: req.moduleCode,
-                  entity_id: req.checkableId,
-                  user_id: req.userId,
-                  data: {
-                    stage_code: stageCode,
-                    checkable_type: req.checkableType,
-                    checkable_id: req.checkableId,
-                  },
-                });
-              }
+              await EventBus.publish({
+                event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,
+                module: syncConfig.parent_module || 'project',
+                entity_id: context.parentId,
+                user_id: req.userId,
+                data: {
+                  chk_id: targetChkId,
+                  checkable_type: syncConfig.parent_type,
+                  checkable_id: context.parentId,
+                  status: 'SUBMITTED',
+                  document_id: req.documentId,
+                  context_id: rawContextId,
+                  respondent_context,
+                  is_inherited: true,
+                  source_checkable_type: req.checkableType,
+                  source_checkable_id: req.checkableId,
+                },
+              }, ...eventTxArg);
             }
           }
         }
-      } catch (stageEvalErr) {
-        console.warn('[UpdateChecklistSubmissionUseCase] Stage satisfaction evaluation warning:', stageEvalErr);
-      }
 
-      // c. Also publish CHECKLIST_UPDATED for real-time workspace synchronization
-      await EventBus.publish({
-        event_name: KNOWN_EVENTS.CHECKLIST_UPDATED,
-        module: req.moduleCode,
-        entity_id: req.checkableId,
-        user_id: req.userId,
-        data: {
-          checkable_type: req.checkableType,
-          checkable_id: req.checkableId,
-          module_code: req.moduleCode,
-          timestamp: Date.now(),
-        },
+        // b. Evaluate internal stage satisfaction
+        try {
+          const statusUseCase = await this.getStatusService();
+          if (statusUseCase) {
+            const statusRes = await statusUseCase.execute({
+              moduleCode: req.moduleCode,
+              checkableType: req.checkableType,
+              checkableId: req.checkableId,
+            });
+
+            if (statusRes.isSuccess) {
+              const status = statusRes.value;
+              const stageCode = status?.currentStage?.code;
+
+              if (stageCode) {
+                const targetStage = status.stages?.find((s: any) => s.code === stageCode);
+                const stageItems = targetStage?.items ?? (status.items?.filter((item: any) => item.stageCode === stageCode) ?? []);
+                const mandatoryItems = stageItems.filter((item: any) => item.isMandatory);
+                const isStageSatisfied = mandatoryItems.length === 0 || mandatoryItems.every((item: any) => item.isSatisfied);
+
+                if (isStageSatisfied) {
+                  await EventBus.publish({
+                    event_name: KNOWN_EVENTS.CHECKLIST_STAGE_SATISFIED,
+                    module: req.moduleCode,
+                    entity_id: req.checkableId,
+                    user_id: req.userId,
+                    data: {
+                      stage_code: stageCode,
+                      checkable_type: req.checkableType,
+                      checkable_id: req.checkableId,
+                    },
+                  }, ...eventTxArg);
+                }
+              }
+            }
+          }
+        } catch (stageEvalErr) {
+          console.warn('[UpdateChecklistSubmissionUseCase] Stage satisfaction evaluation warning:', stageEvalErr);
+        }
+
+        // c. Also publish CHECKLIST_UPDATED for real-time workspace synchronization
+        await EventBus.publish({
+          event_name: KNOWN_EVENTS.CHECKLIST_UPDATED,
+          module: req.moduleCode,
+          entity_id: req.checkableId,
+          user_id: req.userId,
+          data: {
+            checkable_type: req.checkableType,
+            checkable_id: req.checkableId,
+            module_code: req.moduleCode,
+            timestamp: Date.now(),
+          },
+        }, ...eventTxArg);
+
+        return Result.ok(submission);
       });
-
-      return Result.ok(submission);
     } catch (error: any) {
       return Result.fail(error.message);
     }

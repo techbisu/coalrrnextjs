@@ -39,11 +39,12 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     return ruleIds.filter(isUuid)
   }
 
-  async findSubmissions(checkableType: string, checkableId: string) {
+  async findSubmissions(checkableType: string, checkableId: string, tx?: any) {
     const types = this.normalizeTypes(checkableType);
     const ruleIds = await this.getValidRequirementIds();
     if (ruleIds.length === 0) return [];
-    return db.checklist_submission.findMany({
+    const client = (tx as any) ?? db;
+    return client.checklist_submission.findMany({
       where: {
         checkable_type: { in: types },
         checkable_id: checkableId,
@@ -53,7 +54,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     })
   }
 
-  async findSubmission(chkId: string, checkableType: string, checkableId: string, contextId?: string) {
+  async findSubmission(chkId: string, checkableType: string, checkableId: string, contextId?: string, tx?: any) {
     // A non-UUID chk_id can never match the uuid FK column — fail soft (null)
     // instead of crashing Prisma hydration with "Error creating UUID".
     if (!isUuid(chkId)) {
@@ -61,7 +62,8 @@ export class PrismaChecklistRepository implements IChecklistRepository {
       return null;
     }
     const types = this.normalizeTypes(checkableType);
-    const submissions = await db.checklist_submission.findMany({
+    const client = (tx as any) ?? db;
+    const submissions = await client.checklist_submission.findMany({
       where: {
         chk_id: chkId,
         checkable_type: { in: types },
@@ -90,7 +92,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     user_input?: any;
     respondent_context?: any;
     entry_by?: string;
-  }) {
+  }, tx?: any) {
     const chkId = data.chk_id || data.requirement_id;
     // Fail loud on write: refuse to persist a row the uuid FK could never accept.
     if (!chkId || !isUuid(chkId)) {
@@ -106,9 +108,10 @@ export class PrismaChecklistRepository implements IChecklistRepository {
     })();
 
     const contextId = data.respondent_context?.contextId || data.respondent_context?.context_id;
-    const existing = await this.findSubmission(chkId, canonicalType, data.checkable_id, contextId);
+    const existing = await this.findSubmission(chkId, canonicalType, data.checkable_id, contextId, tx);
+    const client = (tx as any) ?? db;
     if (existing) {
-      return db.checklist_submission.update({
+      return client.checklist_submission.update({
         where: { checklist_submission_id: existing.checklist_submission_id },
         data: {
           status: data.status,
@@ -119,7 +122,7 @@ export class PrismaChecklistRepository implements IChecklistRepository {
         }
       })
     } else {
-      return db.checklist_submission.create({
+      return client.checklist_submission.create({
         data: {
           checklist_submission_id: uuidv4(),
           chk_id: chkId,
@@ -133,5 +136,26 @@ export class PrismaChecklistRepository implements IChecklistRepository {
         }
       })
     }
+  }
+
+  async findFileRecord(fileId: string) {
+    if (!fileId) return null;
+    const file = await db.file_record.findUnique({
+      where: { file_id: fileId },
+    });
+    if (!file) return null;
+    let virusScanStatus = (file as any).virus_scan_status;
+    if (!virusScanStatus && file.tags) {
+      try {
+        const parsed = typeof file.tags === 'string' ? JSON.parse(file.tags) : file.tags;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.virus_scan_status) {
+          virusScanStatus = parsed.virus_scan_status;
+        }
+      } catch {}
+    }
+    return {
+      ...file,
+      virus_scan_status: virusScanStatus || 'clean',
+    };
   }
 }

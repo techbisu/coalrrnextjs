@@ -120,7 +120,7 @@ checklistRegistry.register(MODULE_CODES.LAND_SCHEDULE, new ProposalChecklistReso
 checklistRegistry.register(MODULE_CODES.COMPENSATION_PAYROLL, new PayrollChecklistResolver(conditionContextBuilder))
 checklistRegistry.register(MODULE_CODES.RNR_PAYROLL, new RnrPayrollChecklistResolver(conditionContextBuilder))
 
-const checklistRepository = new PrismaChecklistRepository()
+export const checklistRepository = new PrismaChecklistRepository()
 const documentAdapter = new GeneratedDocumentChecklistAdapter(documentInstanceRepository, checklistRepository)
 export const generatedDocumentChecklistAdapter = documentAdapter
 
@@ -139,7 +139,7 @@ export const createNomineePoolUseCase = globalForCoreDI.createNomineePoolUseCase
 export const verifyNomineePoolUseCase = globalForCoreDI.verifyNomineePoolUseCase ?? new VerifyNomineePoolUseCase(nomineePoolRepository)
 
 export const getChecklistStatusUseCase = globalForCoreDI.getChecklistStatusUseCase ?? new GetChecklistStatusUseCase(checklistRepository, checklistRegistry, documentAdapter, workflowStateRepository)
-export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry, getChecklistStatusUseCase)
+export const updateChecklistSubmissionUseCase = globalForCoreDI.updateChecklistSubmissionUseCase ?? new UpdateChecklistSubmissionUseCase(checklistRepository, checklistRegistry, getChecklistStatusUseCase, transactionManager)
 export const manualMilestoneService = globalForCoreDI.manualMilestoneService ?? new ManualMilestoneService()
 
 export const documentTemplateRepositoryExport = globalForCoreDI.documentTemplateRepository ?? documentTemplateRepository
