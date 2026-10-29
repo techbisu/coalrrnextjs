@@ -45,21 +45,26 @@ export class AuditService {
     userId?: string,
     ipAddress?: string,
     userAgent?: string,
-    timestamp?: Date
+    timestamp?: Date,
+    metadata?: Record<string, unknown>,
+    [key: string]: any
   }) {
     // Dispatch to centralized JobDispatcherService
     if (!jobDispatcher) {
        console.warn('JobDispatcher not initialized');
        return;
     }
+    const { activity, userId, ipAddress, userAgent, timestamp, metadata, ...rest } = options
     await jobDispatcher.dispatch('auditLog', {
       type: 'CUSTOM_ACTIVITY',
       payload: {
-        activity: options.activity,
-        userId: options.userId,
-        ipAddress: options.ipAddress,
-        userAgent: options.userAgent,
-        timestamp: options.timestamp || new Date()
+        activity,
+        userId,
+        ipAddress,
+        userAgent,
+        timestamp: timestamp || new Date(),
+        metadata,
+        ...rest,
       }
     })
   }

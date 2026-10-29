@@ -15,7 +15,8 @@
 import { db } from '@/lib/db'
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { EventBus } from '@/core/notifications/EventBus'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, isDraftingState, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, isDraftingState, normalizeCheckableEntityType, normalizeModuleCode } from '@/core/config/module-codes.config'
+import { Audit } from '@/core/audit/services/AuditService'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { Result, Ok, Fail } from '@/core'
 import { timelineService } from './services/TimelineService'
@@ -879,6 +880,144 @@ export class TaskWorkflowEngine {
         }).catch((err) => {
           console.warn('[TaskWorkflowEngine] proposal overall_status sync warning:', err?.message)
         })
+      }
+
+      // Capture and persist checklist compliance snapshot (K19)
+      let checklistSnapshot: {
+        stage_code: string
+        target_stage: string
+        applicable_mandatory_items: number
+        satisfied_mandatory_items: number
+        missing_items: string[]
+        evaluated_at: string
+      } = {
+        stage_code: fromPhase,
+        target_stage: payload.targetPhase,
+        applicable_mandatory_items: 0,
+        satisfied_mandatory_items: 0,
+        missing_items: [],
+        evaluated_at: new Date().toISOString(),
+      }
+
+      try {
+        const statusService = await checklistFullySatisfiedGuard.getStatusService()
+        if (statusService) {
+          let moduleCode = instance.entity_type
+          let checkableType = instance.entity_type
+          try {
+            moduleCode = normalizeModuleCode(instance.entity_type)
+          } catch {}
+          try {
+            checkableType = normalizeCheckableEntityType(instance.entity_type)
+          } catch {}
+
+          const statusRes = await statusService.execute({
+            moduleCode: instance.process_definition?.module_code || moduleCode,
+            checkableType,
+            checkableId: instance.entity_id,
+          })
+
+          if (statusRes.isSuccess && statusRes.value) {
+            const statusVal = statusRes.value
+            const currentStageCode = statusVal.currentStage?.code || fromPhase
+            const relevantItems = (statusVal.items || []).filter(
+              (i: any) =>
+                (i.stageCode === currentStageCode || i.stageCode === fromPhase) && i.isMandatory
+            )
+            const satisfiedItems = relevantItems.filter((i: any) => i.isSatisfied)
+            const missingItems = relevantItems
+              .filter((i: any) => !i.isSatisfied)
+              .map((i: any) => i.label || i.chkCode || i.ruleId)
+
+            checklistSnapshot = {
+              stage_code: fromPhase,
+              target_stage: payload.targetPhase,
+              applicable_mandatory_items: relevantItems.length,
+              satisfied_mandatory_items: satisfiedItems.length,
+              missing_items: missingItems,
+              evaluated_at: new Date().toISOString(),
+            }
+          }
+        }
+      } catch (snapErr: any) {
+        console.warn('[TaskWorkflowEngine] Checklist snapshot evaluation warning:', snapErr?.message)
+      }
+
+      // Persist or update workflow_routing_action with checklist_snapshot
+      try {
+        const existingAction = await db.workflow_routing_action.findFirst({
+          where: {
+            process_instance_id: payload.instanceId,
+            from_state: fromPhase,
+            to_state: payload.targetPhase,
+          },
+          orderBy: { created_at: 'desc' },
+        })
+
+        if (existingAction) {
+          const existingSnapshot =
+            typeof existingAction.route_snapshot === 'object' && existingAction.route_snapshot !== null
+              ? (existingAction.route_snapshot as Record<string, unknown>)
+              : {}
+
+          await db.workflow_routing_action.update({
+            where: { routing_action_id: existingAction.routing_action_id },
+            data: {
+              route_snapshot: {
+                ...existingSnapshot,
+                checklist_snapshot: checklistSnapshot,
+              },
+            },
+          })
+        } else {
+          const actorUserIdBigInt = BigInt(
+            typeof payload.actorUserId === 'number'
+              ? payload.actorUserId
+              : (parseInt(String(payload.actorUserId), 10) || 0)
+          )
+
+          await db.workflow_routing_action.create({
+            data: {
+              process_instance_id: payload.instanceId,
+              entity_type: instance.entity_type,
+              entity_id: instance.entity_id,
+              action_type: 'PHASE_TRANSITION',
+              from_group: fromPhase,
+              from_state: fromPhase,
+              to_group: payload.targetPhase,
+              to_state: payload.targetPhase,
+              mode: 'AUTO',
+              justification: payload.justification || `Transition from ${fromPhase} to ${payload.targetPhase}`,
+              actioned_by: actorUserIdBigInt,
+              actioned_role: payload.actorRole || 'system',
+              actioned_ts: BigInt(Date.now()),
+              route_snapshot: {
+                checklist_snapshot: checklistSnapshot,
+              },
+              status: 'EXECUTED',
+            },
+          })
+        }
+      } catch (wraErr: any) {
+        console.warn('[TaskWorkflowEngine] workflow_routing_action snapshot update warning:', wraErr?.message)
+      }
+
+      // Dispatch custom audit activity (K19)
+      try {
+        await Audit.logCustomAction({
+          activity: 'CHECKLIST_PHASE_TRANSITION_SNAPSHOT',
+          userId: String(payload.actorUserId),
+          metadata: {
+            instanceId: payload.instanceId,
+            entityType: instance.entity_type,
+            entityId: instance.entity_id,
+            fromPhase,
+            toPhase: payload.targetPhase,
+            checklist_snapshot: checklistSnapshot,
+          },
+        })
+      } catch (auditErr: any) {
+        console.warn('[TaskWorkflowEngine] Audit snapshot logging warning:', auditErr?.message)
       }
 
       // Invalidate downstream generated documents and checklist proofs on backward return transitions (D9, K16)

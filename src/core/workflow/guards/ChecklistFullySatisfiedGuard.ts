@@ -5,7 +5,7 @@ import type { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChe
 export class ChecklistFullySatisfiedGuard {
   constructor(private getStatusUseCase?: GetChecklistStatusUseCase) {}
 
-  private async getStatusService(): Promise<GetChecklistStatusUseCase | undefined> {
+  async getStatusService(): Promise<GetChecklistStatusUseCase | undefined> {
     if (this.getStatusUseCase) return this.getStatusUseCase
     try {
       const { getChecklistStatusUseCase } = await import('@/infrastructure/di/Container')
