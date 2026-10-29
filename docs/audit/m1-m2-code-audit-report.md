@@ -244,15 +244,15 @@ The audit verification suites pass 100% with zero failures and zero TypeScript e
 ```
  RUN  v3.2.7 D:/coalrrnextjs
 
- ✓ tests/unit/audit/m1-m2-audit-m2-workflow.test.ts (16 tests) 69ms
+ ✓ tests/unit/audit/m1-m2-audit-m2-workflow.test.ts (17 tests) 40ms
    ✓ Module 2 Audit: Multi-Regime Workflow FSM Topology (CBA, RFCTLARR, DP) (4 tests)
    ✓ Module 2 Audit: Authority & Role Hierarchy Guarding (2 tests)
    ✓ Module 2 Audit: Desk Routing, Backward Returns & Invalidation Mechanics (2 tests)
-   ✓ Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones (3 tests)
+   ✓ Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones (4 tests)
    ✓ Module 2 -> Module 3 Audit: Claim Availability & Plot Hand-off (5 tests)
 
  Test Files  1 passed (1)
-      Tests  16 passed (16)
+      Tests  17 passed (17)
 ```
 
-**Total Audit Coverage**: 33 automated unit tests, 100% pass rate. TypeScript `npx tsc --noEmit` clean (0 errors).
+**Total Audit Coverage**: 34 automated unit tests, 100% pass rate. TypeScript `npx tsc --noEmit` clean (0 errors).

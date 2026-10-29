@@ -458,6 +458,34 @@ describe('Module 2 Audit: Apex Sanction, Dossier Sealing & Milestones', () => {
     expect(sealResult.isFailure).toBe(true)
     expect(String(sealResult.error)).toContain('refusing to seal an empty dossier (BR-21)')
   })
+
+  it('CR4 / DEC-9 Dossier Seal Gate: assertMutationAllowed rejects mutations when an active seal exists', async () => {
+    const { db } = await import('@/lib/db')
+    const sealUseCase = new SealDossierUseCase()
+
+    // Mock active seal event present in timeline
+    ;(db.timeline_event.findMany as any).mockResolvedValueOnce([
+      {
+        process_instance_id: 'inst-1',
+        event_type: 'DOSSIER_SEALED',
+        created_at: new Date().toISOString(),
+        metadata_json: {
+          manifest_sha256: 'a1b2c3d4e5f6789012345678',
+          trigger_state: 'CmdSanctionPending',
+        },
+      },
+    ])
+
+    const mutationCheck = await sealUseCase.assertMutationAllowed({
+      checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      checkableId: 'prop-sealed',
+      mutation: 'checklist_submission',
+    })
+
+    expect(mutationCheck.isFailure).toBe(true)
+    expect(String(mutationCheck.error)).toContain('DOSSIER_SEALED')
+    expect(String(mutationCheck.error)).toContain('frozen under seal')
+  })
 })
 
 describe('Module 2 -> Module 3 Audit: Claim Availability & Plot Hand-off', () => {
