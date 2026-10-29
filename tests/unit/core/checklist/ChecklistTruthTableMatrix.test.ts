@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, test, expect, vi, beforeEach } from 'vitest'
 import { GetChecklistStatusUseCase } from '@/core/checklist/usecases/GetChecklistStatusUseCase'
 import type { IChecklistRepository } from '@/core/checklist/interfaces/IChecklistRepository'
 import { ChecklistContextRegistry } from '@/core/checklist/registry/ChecklistContextRegistry'

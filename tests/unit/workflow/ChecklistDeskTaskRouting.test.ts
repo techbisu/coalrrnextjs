@@ -196,7 +196,7 @@ vi.mock('@/core/workflow/services/SealDossierUseCase', () => ({
 // Mock EventBus
 vi.mock('@/core/notifications/EventBus', () => ({
   EventBus: {
-    publish: vi.fn(async () => {}),
+    publish: vi.fn(async () => { }),
   },
 }));
 
@@ -327,7 +327,7 @@ describe('ChecklistDeskTaskRouting (N2, DEC-16)', () => {
   });
 
   it('integrates checklist task spawning into TaskWorkflowEngine.spawnPhaseTasks', async () => {
-    const res = await workflowEngine.spawnPhaseTasks('LAND_SCHEDULE', 'pi-1', 'CBA_SECTION_4', []);
+    const res = await workflowEngine.spawnPhaseTasks('LAND_SCHEDULE_CBA', 'pi-1', 'CBA_SECTION_4', []);
     expect(res.isSuccess).toBe(true);
     if (!res.isSuccess) throw new Error(res.error || 'Expected success');
     expect(res.value.spawned).toBe(2);
