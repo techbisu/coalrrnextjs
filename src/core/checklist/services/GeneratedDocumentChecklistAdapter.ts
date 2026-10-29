@@ -24,6 +24,7 @@ export interface NextActionInfo {
 export interface GeneratedDocInfo {
   instanceId?: string
   templateCode: string
+  contextId?: string
   status: 'PENDING' | 'DRAFT' | 'INCOMPLETE' | 'COMPLETED'
   generatedDocId?: string
   stepDetails?: StepDetail[]
@@ -278,10 +279,15 @@ export class GeneratedDocumentChecklistAdapter {
           documentInstanceId: instance!.document_instance_id,
           signatureState: currentStageCode,
         },
+        respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
         entry_by: 'system'
       })
       newlySubmitted = true
-      existingSubmission = { status: 'SUBMITTED', document_id: generatedDocId }
+      existingSubmission = {
+        status: 'SUBMITTED',
+        document_id: generatedDocId,
+        respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
+      }
     } else if (existingSubmission?.status === 'SUBMITTED' && docStatus !== 'COMPLETED') {
       // If previously auto-completed but current state requires more signatures,
       // revert to in_progress so checklist reflects the new state's requirements
@@ -303,6 +309,7 @@ export class GeneratedDocumentChecklistAdapter {
       generatedDocInfo: {
         instanceId: instance?.document_instance_id,
         templateCode,
+        contextId,
         status: docStatus,
         generatedDocId,
         stepDetails,

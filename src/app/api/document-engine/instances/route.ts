@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     const rawQuery = {
       template_code: searchParams.get('template_code') || undefined,
       application_id: searchParams.get('application_id') || undefined,
+      context_id: searchParams.get('context_id') || undefined,
     }
 
     const parseResult = getDocumentInstancesQuerySchema.safeParse(rawQuery)
@@ -30,11 +31,12 @@ export async function GET(request: NextRequest) {
       return badRequest('validation.invalid_input', parseResult.error.flatten())
     }
 
-    const { template_code, application_id } = parseResult.data
+    const { template_code, application_id, context_id } = parseResult.data
 
     const result = await getDocumentInstancesUseCase.execute({
       templateCode: template_code,
       applicationId: application_id,
+      contextId: context_id,
     })
 
     if (result.isFailure) {

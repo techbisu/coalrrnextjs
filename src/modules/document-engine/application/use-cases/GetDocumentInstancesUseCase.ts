@@ -7,6 +7,7 @@ import type { IClaimRepository } from '@/modules/land-acquisition/interfaces/ICl
 export interface GetDocumentInstancesDTO {
   templateCode: string
   applicationId?: string
+  contextId?: string
 }
 
 export interface DocumentInstanceSignatureSummary {
@@ -23,6 +24,7 @@ export interface DocumentInstanceSignatureSummary {
 export interface DocumentInstanceSummaryDTO {
   batchId: string
   instanceId: string
+  contextId?: string
   templateCode: string
   status: string
   claimIds: string[]
@@ -57,7 +59,7 @@ export class GetDocumentInstancesUseCase
 
   async execute(request: GetDocumentInstancesDTO): Promise<Result<DocumentInstanceSummaryDTO[]>> {
     try {
-      const { templateCode, applicationId } = request
+      const { templateCode, applicationId, contextId } = request
 
       if (!templateCode || typeof templateCode !== 'string') {
         return Fail('validation.required')
@@ -70,10 +72,15 @@ export class GetDocumentInstancesUseCase
         return Ok([])
       }
 
-      // Filter by applicationId if provided
-      const filteredInstances = applicationId
+      // Filter by applicationId and contextId if provided
+      let filteredInstances = applicationId
         ? instances.filter((inst) => inst.application_id === applicationId)
         : instances
+
+      if (contextId) {
+        const trimmed = contextId.trim()
+        filteredInstances = filteredInstances.filter((inst) => (inst.context_id || '').trim() === trimmed)
+      }
 
       if (filteredInstances.length === 0) {
         return Ok([])
@@ -240,6 +247,7 @@ export class GetDocumentInstancesUseCase
         result.push({
           batchId: inst.application_id,
           instanceId: inst.document_instance_id,
+          contextId: inst.context_id || undefined,
           templateCode: inst.template_code,
           status: inst.status || 'DRAFT',
           claimIds: ids,
