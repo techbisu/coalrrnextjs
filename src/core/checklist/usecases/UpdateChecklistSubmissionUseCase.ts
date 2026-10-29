@@ -5,6 +5,12 @@ import { ChecklistContextRegistry } from '../registry/ChecklistContextRegistry'
 import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
 import { EventBus } from '@/core/notifications/EventBus'
 import { KNOWN_EVENTS } from '@/core/events/event-registry'
+import { Audit } from '@/core/audit/services/AuditService'
+import { isPrivileged } from '@/core/authorization/utils/auth-user-guards'
+import { UserScopeService } from '@/core/authorization/services/UserScopeService'
+import { ChecklistIntegrityService } from '../services/ChecklistIntegrityService'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { resolveActorPermissionNames } from '@/core/workflow/services/WorkflowTransitionAuthority'
 import type { GetChecklistStatusUseCase } from './GetChecklistStatusUseCase'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
 import { db } from '@/lib/db'
@@ -22,6 +28,10 @@ export interface UpdateChecklistSubmissionRequest {
   contextId?: string;
   respondentContext?: Record<string, unknown>;
   userId: string;
+  user?: {
+    roles?: string[];
+    permissions?: string[];
+  };
 }
 
 export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklistSubmissionRequest, any> {
@@ -86,6 +96,64 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
         }
       }
 
+      // Statutory Scope Gate (BR-23)
+      if (req.userId) {
+        let userPrivileged = false
+        if (req.user) {
+          userPrivileged = isPrivileged(req.user)
+        } else {
+          try {
+            const actorPerms = await resolveActorPermissionNames(req.userId)
+            userPrivileged = isPrivileged({ permissions: Array.from(actorPerms) })
+          } catch {}
+        }
+
+        if (!userPrivileged) {
+          const userIdNum = Number(req.userId)
+          if (!isNaN(userIdNum)) {
+            try {
+              const scopes = await db.user_org_scope.findMany({
+                where: { user_id: userIdNum },
+              })
+              if (scopes && scopes.length > 0) {
+                const scope = UserScopeService.buildEffectiveScope(scopes as any)
+                const isLandSchedule =
+                  req.checkableType === 'acq_land_schedule' ||
+                  req.checkableType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
+                  req.checkableType === 'acq_proposal'
+
+                if (isLandSchedule) {
+                  const proposal = await db.acq_proposal.findUnique({
+                    where: { proposal_id: req.checkableId },
+                    select: { area_cd: true, mine_cd: true },
+                  })
+                  if (proposal) {
+                    let isAllowed = false
+                    if (scope.level === 'HQ') {
+                      isAllowed = true
+                    } else if (scope.level === 'AREA') {
+                      isAllowed = proposal.area_cd ? (scope.areaIds || []).includes(proposal.area_cd) : false
+                    } else if (scope.level === 'UNIT') {
+                      if (proposal.area_cd && proposal.mine_cd) {
+                        const unitMines = scope.unitsByArea[proposal.area_cd] ?? []
+                        isAllowed = unitMines.includes(proposal.mine_cd)
+                      }
+                    }
+                    if (!isAllowed) {
+                      return Result.fail("Forbidden: entity is outside user's organization scope (BR-23)")
+                    }
+                  }
+                }
+              }
+            } catch (scopeErr: any) {
+              if (scopeErr.message?.includes('Forbidden')) {
+                return Result.fail(scopeErr.message)
+              }
+            }
+          }
+        }
+      }
+
       // Determine if we need to sync to parent (Bidirectional Inheritance)
       const rules = await this.repo.findRulesByModule(req.moduleCode);
       const rule = rules.find(r => r.id === chkId || (r as any).chk_id === chkId || r.chk_code === chkId);
@@ -107,6 +175,23 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           }
         : undefined;
 
+      // Deterministic Submission Hash (K20)
+      const submissionHash = ChecklistIntegrityService.computeSubmissionHash({
+        chkId: targetChkId,
+        checkableType: req.checkableType,
+        checkableId: req.checkableId,
+        documentId: req.documentId,
+        userInput: req.userInput,
+        respondentContext: respondent_context,
+        entryBy: req.userId,
+      })
+
+      const enrichedUserInput = {
+        ...(typeof req.userInput === 'object' && req.userInput !== null ? req.userInput : {}),
+        submission_hash: submissionHash,
+        submissionHash,
+      }
+
       const txManager = await this.getTxManager();
       return await txManager.runInTransaction(async (tx) => {
         const txArg = tx !== undefined ? [tx] : [];
@@ -120,10 +205,36 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           checkable_id: req.checkableId,
           status: 'SUBMITTED',
           document_id: req.documentId,
-          user_input: req.userInput,
+          user_input: enrichedUserInput,
           respondent_context,
           entry_by: req.userId,
         }, ...txArg);
+
+        // Immutable Audit Activity Logging (K19)
+        try {
+          await Audit.logCustomAction({
+            activity: 'CHECKLIST_SUBMITTED',
+            userId: req.userId,
+            metadata: {
+              chkId: targetChkId,
+              checkableType: req.checkableType,
+              checkableId: req.checkableId,
+              documentId: req.documentId,
+              status: 'SUBMITTED',
+              submissionHash,
+              isInherited: false,
+            },
+            chkId: targetChkId,
+            checkableType: req.checkableType,
+            checkableId: req.checkableId,
+            documentId: req.documentId,
+            status: 'SUBMITTED',
+            submissionHash,
+            isInherited: false,
+          })
+        } catch (auditErr: any) {
+          console.warn('[UpdateChecklistSubmissionUseCase] Audit logging error:', auditErr?.message)
+        }
 
         // Complete corresponding pending workflow_task if one exists
         try {
@@ -212,10 +323,40 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
                 checkable_id: context.parentId,
                 status: 'SUBMITTED',
                 document_id: req.documentId,
-                user_input: req.userInput,
+                user_input: enrichedUserInput,
                 respondent_context,
                 entry_by: req.userId,
               }, ...txArg);
+
+              // Immutable Audit Activity Logging for Inherited Submission (K19)
+              try {
+                await Audit.logCustomAction({
+                  activity: 'CHECKLIST_SUBMITTED',
+                  userId: req.userId,
+                  metadata: {
+                    chkId: targetChkId,
+                    checkableType: req.checkableType,
+                    checkableId: req.checkableId,
+                    documentId: req.documentId,
+                    status: 'SUBMITTED',
+                    submissionHash,
+                    isInherited: true,
+                    parentType: syncConfig.parent_type,
+                    parentId: context.parentId,
+                  },
+                  chkId: targetChkId,
+                  checkableType: req.checkableType,
+                  checkableId: req.checkableId,
+                  documentId: req.documentId,
+                  status: 'SUBMITTED',
+                  submissionHash,
+                  isInherited: true,
+                  parentType: syncConfig.parent_type,
+                  parentId: context.parentId,
+                })
+              } catch (auditErr: any) {
+                console.warn('[UpdateChecklistSubmissionUseCase] Parent audit logging error:', auditErr?.message)
+              }
 
               await EventBus.publish({
                 event_name: KNOWN_EVENTS.CHECKLIST_ITEM_SUBMITTED,

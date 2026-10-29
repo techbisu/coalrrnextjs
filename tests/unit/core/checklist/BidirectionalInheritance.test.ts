@@ -92,7 +92,7 @@ describe('BidirectionalInheritance Unit Tests', () => {
         checkable_id: 'prop_123',
         status: 'SUBMITTED',
         document_id: 'doc_fc_01',
-        user_input: { referenceNo: 'FC-2026-X' },
+        user_input: expect.objectContaining({ referenceNo: 'FC-2026-X' }),
         entry_by: 'usr_surveyor_1',
       })
     )
@@ -105,7 +105,7 @@ describe('BidirectionalInheritance Unit Tests', () => {
         checkable_id: 'proj_parent_456',
         status: 'SUBMITTED',
         document_id: 'doc_fc_01',
-        user_input: { referenceNo: 'FC-2026-X' },
+        user_input: expect.objectContaining({ referenceNo: 'FC-2026-X' }),
         entry_by: 'usr_surveyor_1',
       })
     )

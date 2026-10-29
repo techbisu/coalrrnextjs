@@ -4,6 +4,18 @@ import { ChecklistItemStatus } from '@/shared/components/coalrr/SmartChecklist'
 import { documentSignatureRequirementResolver, DocumentSignatureRequirement } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 import { isPrivileged } from '@/core/authorization/privilege'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService'
+import { sealDossierUseCase } from '@/core/workflow/services/SealDossierUseCase'
+import { Audit } from '@/core/audit/services/AuditService'
+import { ChecklistIntegrityService } from './ChecklistIntegrityService'
+
+export interface IDossierSealService {
+  assertMutationAllowed(params: {
+    checkableType: string
+    checkableId: string
+    mutation: 'checklist_submission' | 'document' | 'attachment'
+  }): Promise<{ isFailure: boolean; isSuccess: boolean; error?: any; value?: any }>
+}
 
 export interface StepDetail {
   type: 'GENERATE' | 'ADDITIONAL_INFO' | 'REVIEW' | 'SIGN'
@@ -45,7 +57,8 @@ export interface GeneratedDocInfo {
 export class GeneratedDocumentChecklistAdapter {
   constructor(
     private readonly documentInstanceRepository: IDocumentInstanceRepository,
-    private readonly checklistRepository: IChecklistRepository
+    private readonly checklistRepository: IChecklistRepository,
+    private readonly sealService: IDossierSealService = sealDossierUseCase
   ) {}
 
   /**
@@ -252,6 +265,55 @@ export class GeneratedDocumentChecklistAdapter {
       docStatus = 'PENDING'
     }
 
+    // SHA-256 Tamper Fingerprint Verification (D6, D8)
+    if (docStatus === 'COMPLETED' && instance) {
+      let fingerprintValid = false
+      const storedFingerprint = instance.pdf_fingerprint?.trim()
+
+      if (storedFingerprint) {
+        const templateVerHash = instance.document_template
+          ? DocumentFingerprintService.computeTemplateVersionHash(instance.document_template)
+          : ((instance as any).template_ver_hash || '')
+
+        const resolverPayloadHash = (instance as any).resolver_payload_hash ||
+          DocumentFingerprintService.computeResolverPayloadHash({
+            ...(instance.resolver_fields_json ? { fields: instance.resolver_fields_json as any } : {}),
+            ...(instance.resolver_tables_json ? { tables: instance.resolver_tables_json as any } : {}),
+          })
+
+        const expectedFingerprint = DocumentFingerprintService.computeFingerprint({
+          templateCode: instance.template_code || templateCode,
+          templateVerHash,
+          formData: instance.form_data,
+          signatureData: instance.signature_data_json,
+          reviewData: (instance as any).review_data_json,
+          status: instance.status,
+          resolverPayloadHash,
+        })
+
+        if (expectedFingerprint === storedFingerprint) {
+          fingerprintValid = true
+        }
+      }
+
+      if (!fingerprintValid) {
+        docStatus = 'DRAFT'
+        allStepsComplete = false
+        // Flag fingerprint mismatch in stepDetails
+        const genStep = stepDetails.find(s => s.type === 'GENERATE')
+        if (genStep) {
+          genStep.status = 'PENDING'
+          genStep.label = 'Document Verification (Fingerprint Mismatch)'
+        } else {
+          stepDetails.push({
+            type: 'GENERATE',
+            status: 'PENDING',
+            label: 'Document Verification (Fingerprint Mismatch)',
+          })
+        }
+      }
+    }
+
     let checklistStatus: ChecklistItemStatus = 'pending'
     if (docStatus === 'DRAFT') checklistStatus = 'in_progress'
     if (docStatus === 'COMPLETED') checklistStatus = 'complete'
@@ -265,28 +327,76 @@ export class GeneratedDocumentChecklistAdapter {
       rule.input_schema?.auto_complete_on_final !== false &&
       (!existingSubmission || existingSubmission.status !== 'SUBMITTED')
     ) {
-      const chkId = (rule as any).chk_id || rule.id
-      await this.checklistRepository.upsertSubmission({
-        chk_id: chkId,
-        requirement_id: chkId,
-        checkable_type: checkableType,
-        checkable_id: checkableId,
-        status: 'SUBMITTED',
-        document_id: generatedDocId,
-        user_input: {
+      // Dossier Seal Coordination Gate (K18, DEC-9/CR4)
+      const sealCheck = await this.sealService.assertMutationAllowed({
+        checkableType,
+        checkableId,
+        mutation: 'checklist_submission',
+      })
+
+      if (sealCheck.isFailure) {
+        console.warn(`[GeneratedDocumentChecklistAdapter] Auto-complete blocked by active dossier seal for ${checkableType}:${checkableId}:`, sealCheck.error)
+      } else {
+        const chkId = (rule as any).chk_id || rule.id
+        const rawUserInput = {
           autoCompleted: true,
           templateCode,
           documentInstanceId: instance!.document_instance_id,
           signatureState: currentStageCode,
-        },
-        respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
-        entry_by: 'system'
-      })
-      newlySubmitted = true
-      existingSubmission = {
-        status: 'SUBMITTED',
-        document_id: generatedDocId,
-        respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
+        }
+        const submissionHash = ChecklistIntegrityService.computeSubmissionHash({
+          chkId,
+          checkableType,
+          checkableId,
+          documentId: generatedDocId,
+          userInput: rawUserInput,
+          respondentContext: contextId ? { context_id: contextId, contextId } : undefined,
+          entryBy: 'system',
+        })
+        const userInputWithHash = {
+          ...rawUserInput,
+          submission_hash: submissionHash,
+          submissionHash,
+        }
+        await this.checklistRepository.upsertSubmission({
+          chk_id: chkId,
+          requirement_id: chkId,
+          checkable_type: checkableType,
+          checkable_id: checkableId,
+          status: 'SUBMITTED',
+          document_id: generatedDocId,
+          user_input: userInputWithHash,
+          respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
+          entry_by: 'system',
+        })
+        newlySubmitted = true
+        existingSubmission = {
+          status: 'SUBMITTED',
+          document_id: generatedDocId,
+          respondent_context: contextId ? { context_id: contextId, contextId } : undefined,
+        }
+
+        // Immutable Audit Activity Logging (K19)
+        try {
+          await Audit.logCustomAction({
+            activity: 'CHECKLIST_AUTO_COMPLETED',
+            userId: 'system',
+            metadata: {
+              templateCode,
+              documentInstanceId: instance!.document_instance_id,
+              generatedDocId,
+              chkId,
+              checkableType,
+              checkableId,
+              submissionHash,
+            },
+            templateCode,
+            documentInstanceId: instance!.document_instance_id,
+            generatedDocId,
+          })
+        } catch (auditErr: any) {
+          console.warn('[GeneratedDocumentChecklistAdapter] Audit logging warning:', auditErr?.message)
+        }
       }
     } else if (existingSubmission?.status === 'SUBMITTED' && docStatus !== 'COMPLETED') {
       // If previously auto-completed but current state requires more signatures,
@@ -412,6 +522,30 @@ export class GeneratedDocumentChecklistAdapter {
               respondent_context: sub.respondent_context,
               entry_by: 'system',
             });
+
+            // Immutable Audit Activity Logging (K19)
+            try {
+              await Audit.logCustomAction({
+                activity: 'CHECKLIST_RESET_PENDING',
+                userId: 'system',
+                metadata: {
+                  chkId,
+                  checkableType: sub.checkable_type || cType,
+                  checkableId: applicationId,
+                  documentInstanceId: instanceId,
+                  templateCode,
+                  action,
+                  reason,
+                },
+                chkId,
+                checkableType: sub.checkable_type || cType,
+                checkableId: applicationId,
+                action,
+                reason,
+              })
+            } catch (auditErr: any) {
+              console.warn('[GeneratedDocumentChecklistAdapter] Audit reset warning:', auditErr?.message)
+            }
           }
         }
       }
