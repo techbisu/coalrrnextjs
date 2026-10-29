@@ -119,14 +119,15 @@ export class GeneratedDocumentChecklistAdapter {
     // Normalized step shapes
     const steps = configuredSteps.map(s => typeof s === 'string' ? { type: s } : s)
 
-    let generatedDocId: string | undefined = instance?.generated_pdf_id || instance?.generated_docx_path || undefined
+    const isPdfCompleted = Boolean(instance && instance.pdf_file_id && instance.pdf_status === 'COMPLETED')
+    const isDocGenerated = Boolean(instance && instance.generated_docx_path && isPdfCompleted)
+    let generatedDocId: string | undefined = instance?.pdf_file_id || instance?.generated_pdf_id || instance?.generated_docx_path || undefined
     const stepDetails: StepDetail[] = []
     let allStepsComplete = true
     let anyStepStarted = false
     let nextAction: NextActionInfo | undefined = undefined
 
     // Evaluated evidence
-    const isDocGenerated = Boolean(instance && instance.generated_docx_path)
     const hasFormData = Boolean(instance && instance.form_data && Object.keys(instance.form_data as object).length > 0)
 
     const reviews = Array.isArray((instance as any)?.review_data_json) ? ((instance as any).review_data_json as any[]) : []
@@ -192,9 +193,19 @@ export class GeneratedDocumentChecklistAdapter {
         allStepsComplete = false
         const isLocked = !previousStepComplete
 
+        let stepStatus: 'COMPLETED' | 'IN_PROGRESS' | 'PENDING' | 'LOCKED' = isLocked ? 'LOCKED' : 'PENDING'
+        if (stepType === 'GENERATE' && instance?.generated_docx_path && !isPdfCompleted) {
+          anyStepStarted = true
+          if (instance?.pdf_status === 'FAILED') {
+            stepStatus = 'PENDING'
+          } else {
+            stepStatus = 'IN_PROGRESS'
+          }
+        }
+
         const detail: StepDetail = {
           type: stepType,
-          status: isLocked ? 'LOCKED' : 'PENDING',
+          status: stepStatus,
           permission: step.permission,
           label: stepLabel,
         }
@@ -229,11 +240,11 @@ export class GeneratedDocumentChecklistAdapter {
 
     // Determine final status based on step completion
     let docStatus: 'PENDING' | 'DRAFT' | 'INCOMPLETE' | 'COMPLETED' = 'PENDING'
-    if (!instance) {
+    if (!instance || !instance.generated_docx_path) {
       docStatus = 'PENDING'
     } else if (allStepsComplete) {
       docStatus = 'COMPLETED'
-    } else if (anyStepStarted || isDocGenerated) {
+    } else if (anyStepStarted || Boolean(instance.generated_docx_path)) {
       docStatus = 'DRAFT'
     } else {
       docStatus = 'PENDING'
@@ -242,6 +253,7 @@ export class GeneratedDocumentChecklistAdapter {
     let checklistStatus: ChecklistItemStatus = 'pending'
     if (docStatus === 'DRAFT') checklistStatus = 'in_progress'
     if (docStatus === 'COMPLETED') checklistStatus = 'complete'
+    if (docStatus === 'PENDING') checklistStatus = 'pending'
 
     let newlySubmitted = false
 
