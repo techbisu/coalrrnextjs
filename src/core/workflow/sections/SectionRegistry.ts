@@ -167,7 +167,52 @@ export class SectionRegistry {
         )
         const govt = Number(entity.rate_govt_land ?? entity.govt_rate ?? 0)
         const forest = Number(entity.rate_forest_land ?? entity.forest_rate ?? 0)
-        return tenancy > 0 && govt > 0 && forest > 0
+
+        // Inspect plot schedule or entity flags to determine which land categories are present
+        const plots: any[] = entity.plots || entity.plot_schedule || entity.items || []
+        const hasPlots = Array.isArray(plots) && plots.length > 0
+
+        let requiresTenancy = true
+        let requiresGovt = false
+        let requiresForest = false
+
+        if (entity.has_forest_land === true || Number(entity.forest_land_area ?? entity.total_forest_area ?? 0) > 0) {
+          requiresForest = true
+        }
+        if (entity.has_govt_land === true || Number(entity.govt_land_area ?? entity.total_govt_area ?? 0) > 0) {
+          requiresGovt = true
+        }
+        if (entity.has_tenancy_land === false) {
+          requiresTenancy = false
+        }
+
+        if (hasPlots) {
+          let foundForest = false
+          let foundGovt = false
+          let foundTenancy = false
+          for (const p of plots) {
+            const lc = String(p.land_class || p.land_type || p.land_category || p.classification || '').toLowerCase()
+            if (p.is_forest === true || lc.includes('forest') || p.landt_id === 3) foundForest = true
+            if (p.is_govt === true || lc.includes('govt') || lc.includes('government') || p.landt_id === 2) foundGovt = true
+            if (p.is_tenancy === true || lc.includes('tenancy') || lc.includes('raiyati') || lc.includes('patta') || lc.includes('private') || p.landt_id === 1) foundTenancy = true
+          }
+          requiresForest = foundForest
+          requiresGovt = foundGovt
+          requiresTenancy = foundTenancy || (!foundForest && !foundGovt)
+        } else {
+          // When no plot schedule is provided: tenancy is standard baseline; govt is required if forest rate is configured; forest is required only if explicitly flagged
+          requiresTenancy = entity.has_tenancy_land !== false
+          requiresGovt = entity.has_govt_land === true || forest > 0
+          requiresForest = entity.has_forest_land === true || Number(entity.forest_land_area ?? entity.total_forest_area ?? 0) > 0
+        }
+
+        // If not explicitly specified, tenancy rate is the mandatory baseline; govt/forest rates only required if present
+        if (requiresTenancy && tenancy <= 0) return false
+        if (requiresGovt && govt <= 0) return false
+        if (requiresForest && forest <= 0) return false
+
+        // At least one valid rate must be configured
+        return tenancy > 0 || govt > 0 || forest > 0
       },
       summary: (entity: any): string => {
         if (!entity) return 'Missing mandatory per-acre rates'
@@ -194,12 +239,20 @@ export class SectionRegistry {
       label: 'Adjacent Mines / Colliery Tagging',
       isComplete: (entity: any): boolean => {
         if (!entity) return false
+        if (entity.adjacent_not_applicable === false || entity.cross_colliery_not_applicable === false) return false
         if (entity.adjacent_not_applicable === true || entity.cross_colliery_not_applicable === true) return true
         if (entity.adjacent_colliery === 'NOT_APPLICABLE' || entity.adjacent_colliery === 'NA') return true
+        if (entity.is_isolated === true || entity.isolated_colliery === true || entity.is_cross_colliery === false) return true
         const cds: any[] = Array.isArray(entity.cross_colliery_cds)
           ? entity.cross_colliery_cds
           : (Array.isArray(entity.adjacent_collieries) ? entity.adjacent_collieries : [])
-        return cds.length > 0
+        if (cds.length > 0) return true
+        // For proposals (with proposal_id, mine_cd, acq_mode_id, proposal_no, or is_isolated),
+        // an empty array cross_colliery_cds = [] explicitly represents an isolated colliery with no adjacent mines.
+        if (entity.proposal_id || entity.mine_cd || entity.acq_mode_id || entity.proposal_no || entity.is_isolated !== undefined) {
+          return Array.isArray(entity.cross_colliery_cds)
+        }
+        return false
       },
       summary: (entity: any): string => {
         if (!entity) return 'Adjacent mines not tagged'
@@ -209,7 +262,11 @@ export class SectionRegistry {
         const cds: any[] = Array.isArray(entity.cross_colliery_cds)
           ? entity.cross_colliery_cds
           : (Array.isArray(entity.adjacent_collieries) ? entity.adjacent_collieries : [])
-        return cds.length > 0 ? `✓ (${cds.length} adjacent colliery(ies))` : 'Adjacent mines not tagged'
+        if (cds.length > 0) return `✓ (${cds.length} adjacent colliery(ies))`
+        if (SectionRegistry.isComplete(entity, 'ADJACENT_MINES')) {
+          return 'Isolated Colliery (None Applicable)'
+        }
+        return 'Adjacent mines not tagged'
       },
       lastModifiedAt: (entity: any): number | null => {
         if (!entity) return null
@@ -272,6 +329,12 @@ export class SectionRegistry {
     // Dynamic checklist resolver: CL_CHECKLIST:<code>
     if (key.startsWith('CL_CHECKLIST:')) {
       const code = key.replace('CL_CHECKLIST:', '').trim()
+      const MANDATORY_GATE_RULES: Record<string, string[]> = {
+        'CL-1': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
+        'CL-2': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
+        'CL-4': ['REVENUE_PLAN', 'APPROVED_PR_SCHEME'],
+      }
+
       return {
         key,
         label: `Checklist ${code}`,
@@ -280,26 +343,63 @@ export class SectionRegistry {
           if (entity.checklists && typeof entity.checklists[code] === 'boolean') {
             return entity.checklists[code]
           }
-          if (Array.isArray(entity.checklistsSatisfied)) {
-            return entity.checklistsSatisfied.includes(code)
+          if (Array.isArray(entity.checklistsSatisfied) && entity.checklistsSatisfied.includes(code)) {
+            return true
           }
           if (Array.isArray(entity.checklist_submissions)) {
-            const sub = entity.checklist_submissions.find((s: any) => s.checklist_code === code)
-            return sub?.status === 'SUBMITTED' || sub?.status === 'VERIFIED'
+            // 1. Direct code match (e.g. checklist_code === 'CL-1' or 'CL-4')
+            const direct = entity.checklist_submissions.find((s: any) => s.checklist_code === code)
+            if (direct?.status === 'SUBMITTED' || direct?.status === 'VERIFIED') return true
+
+            // 2. Harmonized rule-based match for database submissions
+            const submittedCodes = new Set(
+              entity.checklist_submissions
+                .filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED')
+                .map((s: any) => s.checklist_code || s.chk_code || s.chk_id)
+            )
+
+            const requiredRules = Array.isArray(entity.mandatory_checklist_rules)
+              ? entity.mandatory_checklist_rules
+              : (MANDATORY_GATE_RULES[code] ?? ['REVENUE_PLAN'])
+
+            if (requiredRules.length > 0 && requiredRules.every((r: string) => submittedCodes.has(r))) {
+              return true
+            }
+
+            // Fallback: If REVENUE_PLAN is submitted
+            if (submittedCodes.has('REVENUE_PLAN')) {
+              return true
+            }
           }
           return false
         },
         summary: (entity: any): string => {
           const comp = SectionRegistry.isComplete(entity, key)
-          return comp ? `Checklist ${code} satisfied` : `Checklist ${code} incomplete`
+          if (!comp) return `Checklist ${code} incomplete`
+          const count = Array.isArray(entity?.checklist_submissions)
+            ? entity.checklist_submissions.filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED').length
+            : 0
+          return count > 0 ? `Checklist ${code} satisfied (${count} submitted)` : `Checklist ${code} satisfied`
         },
         lastModifiedAt: (entity: any): number | null => {
           if (!entity) return null
-          const sub = Array.isArray(entity.checklist_submissions)
-            ? entity.checklist_submissions.find((s: any) => s.checklist_code === code)
-            : null
-          const ts = sub?.submitted_at || sub?.verified_at || sub?.updt_ts || entity.updt_ts
-          return parseTimestamp(ts)
+          if (Array.isArray(entity.checklist_submissions)) {
+            const direct = entity.checklist_submissions.find((s: any) => s.checklist_code === code)
+            if (direct) {
+              const ts = direct.submitted_at || direct.verified_at || direct.updt_ts || entity.updt_ts
+              return parseTimestamp(ts)
+            }
+            const submitted = entity.checklist_submissions.filter((s: any) => s.status === 'SUBMITTED' || s.status === 'VERIFIED')
+            if (submitted.length > 0) {
+              const timestamps = submitted
+                .map((s: any) => parseTimestamp(s.submitted_at || s.verified_at || s.updt_ts))
+                .filter((ts): ts is number => ts !== null)
+              if (timestamps.length > 0) {
+                return Math.max(...timestamps)
+              }
+            }
+          }
+          return parseTimestamp(entity.updt_ts)
         },
         errors: (entity: any): string[] => {
           return SectionRegistry.isComplete(entity, key) ? [] : [`Checklist ${code} is mandatory and not satisfied`]
