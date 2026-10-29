@@ -25,6 +25,20 @@ export async function seedNotificationTemplate(db: PrismaClient) {
       subject: 'System Settings Changed',
       body: 'Critical enterprise settings were updated by {{userName}}.',
       is_active: true
+    },
+    {
+      code: 'CHECKLIST_ACTION_REQUIRED',
+      channel: 'IN_APP',
+      subject: 'Action Required: Checklist Item for {{entity_no}}',
+      body: 'Action is required on checklist item "{{item_title}}" in stage {{stage_label}} for entity {{entity_no}}.',
+      is_active: true
+    },
+    {
+      code: 'CHECKLIST_STAGE_CLEARED',
+      channel: 'IN_APP',
+      subject: 'Checklist Stage Cleared: {{stage_label}} for {{entity_no}}',
+      body: 'All mandatory requirements for stage {{stage_label}} have been cleared for entity {{entity_no}}.',
+      is_active: true
     }
   ]
 
