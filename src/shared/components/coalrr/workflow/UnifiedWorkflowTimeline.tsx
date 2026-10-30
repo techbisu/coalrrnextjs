@@ -44,8 +44,15 @@ export interface UnifiedWorkflowTimelineProps {
   entityType?: string
   entityId?: string
   flowCode?: string
+  moduleCode?: string
+  userRole?: string
+  stages?: any[]
+  maxHeight?: number | string
+  defaultOpen?: boolean
   className?: string
   onDownloadFile?: (fileId: string) => void
+  onExecuteTransition?: (transition: any) => void
+  onSelectTab?: (tab: any) => void
 }
 
 export function UnifiedWorkflowTimeline({
@@ -53,16 +60,24 @@ export function UnifiedWorkflowTimeline({
   entityType,
   entityId,
   flowCode,
+  moduleCode,
+  userRole,
+  stages = [],
+  maxHeight,
+  defaultOpen,
   className,
   onDownloadFile,
+  onExecuteTransition,
+  onSelectTab,
 }: UnifiedWorkflowTimelineProps) {
   const t = useAppTranslation('workflow')
 
+  const effectiveFlowCode = flowCode || moduleCode
   const queryParams = new URLSearchParams()
   if (processId) queryParams.set('processId', processId)
   if (entityType) queryParams.set('entityType', entityType)
   if (entityId) queryParams.set('entityId', entityId)
-  if (flowCode) queryParams.set('flowCode', flowCode)
+  if (effectiveFlowCode) queryParams.set('flowCode', effectiveFlowCode)
 
   const { data, isLoading, isError, error } = useQuery<{
     ok: boolean
