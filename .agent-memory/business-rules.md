@@ -344,39 +344,46 @@
 - **Enforcement Layer**: Clean Architecture Workflow Use Case + Zod Route Validator + UserScopeService (BR-23)
 - **Last Verified**: 2026-10-06
 
-### BR-29: Mandatory Justification Comment on Every Workflow Forward/Return
+### BR-29: Mandatory Justification Comment on Every Workflow Forward/Return (Hardened: ≥20 Non-Whitespace Characters)
 - **Category**: Workflow Auditability / Timeline Integrity
 - **Rule Statement**:
-  1. Every workflow forward/return action through `POST /api/workflow/transition` must carry a non-empty `comments` justification — enforced unconditionally at the zod schema level (missing or whitespace-only → named 400), replacing the former per-flow `require_justification` flag. Task-completion remarks (`/api/workflow/tasks/complete`) are a separate concern and stay optional.
-  2. An optional `supportingFileId` (verified `file_record` id) may accompany the action; it is linked to the action as its `file_attachment` (no re-upload) via `WorkflowActionHistoryService.recordAction({ fileAttachmentId })`.
-  3. All three transition paths — intra-phase (`intra_phase_forward` / `forward_for_signature`), macro forward/return, and payroll transition — persist each action to the polymorphic `workflow_action_history` table with the SPECIFIC transition name as `action`, the actor, the comment, and the attachment id. The timeline read paths (`GET /api/workflow/[moduleCode]/[entityId]/history` and `WorkflowSnapshotQueryService.getSnapshot`, which surfaces `comments` as `justification`) render comment + attachment alongside completed tasks; the engine-level `timeline_event` PHASE_TRANSITION stream is retained in parallel (dual read paths, neither replaces the other).
-  4. Deprecated free-form `target_user_id` recipient picking is rejected outside `override` mode (the only sanctioned path for routing outside the computed desk set).
-  5. In Module 5 (Physical Possession), statutory amendments on locked records (`SupersedePossessionRecordUseCase`) and administrative boundary overrides (`VerifyGeotagUseCase`) strictly require non-empty justification comments enforced via Zod (`SupersedePossessionRecordSchema.reason`, `VerifyGeotagSchema.remarks`), audited via `Audit.logCustomAction`.
-- **Verification Status**: **HOLDS** (Re-verified 2026-10-09 post-Module 5 overhaul)
+  1. **Minimum 20-Character Justification**: Every workflow action (forward, return, review request, closure) executed through `WorkflowSpineEngine.route()` or API route handlers must carry a meaningful justification containing at least 20 non-whitespace characters ($\text{length}(\text{btrim}(\text{justification})) \ge 20$). Trivial comments (e.g. "ok", "approved", "done", "forwarded") are strictly rejected.
+  2. **Dual-Layer Enforcement**:
+     - *PostgreSQL DDL CHECK Constraint*: Enforced at the database catalog level on `public.workflow_action` via:
+       $$\text{CONSTRAINT chk\_workflow\_action\_justification CHECK (length(btrim(justification)) >= 20)}$$
+     - *Engine & Zod Boundary Validation*: Enforced in `WorkflowSpineEngine.route()` fail-closed before transaction commit and via Zod schema (`z.string().trim().min(20, 'validation.justification_min_length')`).
+  3. **Attachment & Audit Preservation**:
+     An optional `supportingFileId` / `meta` may accompany the action. Every action is immutably appended to `public.workflow_action` with `from_state`, `to_state`, `actor_id`, `justification`, `recommendation`, and `in_reply_to`.
+  4. In Module 5 (Physical Possession), statutory amendments on locked records (`SupersedePossessionRecordUseCase`) and administrative boundary overrides (`VerifyGeotagUseCase`) strictly require justification comments meeting this standard.
+- **Verification Status**: **HOLDS** (Hardened 2026-10-30 for Phase 7 Workflow Spine Rebuild)
 - **Code & Catalog Evidence**:
-  - Route & Schema: `src/app/api/workflow/transition/route.ts` (`WorkflowTransitionSchema.comments`, deprecated `target_user_id` guard, 3× `recordAction` call sites)
+  - DDL CHECK Constraint: `db/migrations/M80_workflow_spine.sql` (`chk_workflow_action_justification`)
+  - Workflow Spine Engine: `src/core/workflow/spine/engine.ts` (`route()`)
+  - Route & Schema: `src/app/api/workflow/transition/route.ts` (`WorkflowTransitionSchema.comments`)
   - Possession Use Cases: `SupersedePossessionRecordUseCase.ts`, `VerifyGeotagUseCase.ts`
-  - Persistence Service: `src/core/workflow/services/WorkflowActionHistoryService.ts` (`fileAttachmentId`, widened nullable labels)
-  - Read Path: `src/core/workflow/services/WorkflowSnapshotQueryService.ts` (`justification: h.comments` → `WorkflowActionItem`)
-  - Unit Tests: `tests/unit/workflow/transition-modes.test.ts` (16/16 passing tests), `tests/unit/possession/m5-usecases.test.ts` (12/12 passing tests)
-- **Enforcement Layer**: Zod Route Validator + WorkflowActionHistoryService (file_attachment upsert) + TransitionRouter + Possession Use Cases
-- **Last Verified**: 2026-10-09
+  - Unit Tests: `tests/unit/workflow/spine-engine.test.ts`
+- **Enforcement Layer**: PostgreSQL DDL CHECK Constraint + Workflow Spine Engine + Zod Boundary Validation
+- **Last Verified**: 2026-10-30
 
 ---
 
-### BR-30: RoR Ownership Mathematical Closure Invariant
-- **Category**: Master Data / Mathematical Integrity
+### BR-30: RoR Ownership Mathematical Closure Invariant & Pin-to-Desk Working Claim
+- **Category**: Master Data / Mathematical Integrity & Workflow Working Desk Claim
 - **Rule Statement**:
   1. For any verified RoR schedule import or manual milestone intake on `master.khatian_plot`, the sum of all individual owner shares on `master.khatian_share` under that plot extent MUST equal the declared extent area:
      $$\sum_{s \in \text{Shares}(kp)} s.\text{share\_acres} \equiv kp.\text{plot\_share\_acres}$$
      Any deviation $> 0.0001$ acres causes immediate rejection of the ingestion batch (`ImportRorScheduleUseCase`).
   2. Prior to locking the share register (`LockShareRegisterUseCase`), the sum of registered slice acreages for any schedule in the proposal must not exceed the schedule's `available_area`.
-- **Verification Status**: **HOLDS** (Verified 2026-10-13)
+  3. **Pin-to-Desk Working Claim & Auto-Release on State Hop**:
+     In the workflow spine (`public.process`), an officer may claim an active process instance (`claimed_by = user_id`) to pin it to their working desk, preventing concurrent conflicting reviews by peer officers within the same desk role. Crucially, upon any workflow state hop (`WorkflowSpineEngine.route()`), the working claim is automatically released (`claimed_by = NULL`), returning the process to the unassigned pool of the destination state for the next tier/desk officer to claim.
+- **Verification Status**: **HOLDS** (Amended 2026-10-30 with Workflow Spine working desk claim)
 - **Code & Catalog Evidence**:
+  - Workflow Spine Engine: `src/core/workflow/spine/engine.ts` (`claim()`, `releaseClaim()`, auto-reset in `route()`)
+  - Database Table: `public.process` (`claimed_by` FK to `public."user"(user_id)`)
   - Application Use Cases: `src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts`, `src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts`
-  - Unit Tests: `tests/unit/modules/land-acquisition/ImportRorScheduleUseCase.test.ts`, `tests/unit/application/use-cases/land-acquisition/claims/ShareRegisterUseCases.test.ts`
-- **Enforcement Layer**: Use Case Application Gates + Transaction Boundary (DEC-17)
-- **Last Verified**: 2026-10-13
+  - Unit Tests: `tests/unit/workflow/spine-engine.test.ts`, `tests/unit/modules/land-acquisition/ImportRorScheduleUseCase.test.ts`
+- **Enforcement Layer**: Workflow Spine Engine + PostgreSQL FK Constraint + Use Case Application Gates
+- **Last Verified**: 2026-10-30
 
 ---
 
@@ -770,3 +777,28 @@
   - Use Cases: `RecordEncroachmentUseCase.ts`, `IssueEvictionNoticeUseCase.ts`, `ResolveEncroachmentUseCase.ts`
 - **Enforcement Layer**: ConvergenceGate Boundary Join + Encroachment Repository + Public Premises Eviction State Machine
 - **Last Verified**: 2026-10-27
+
+---
+
+### BR-48: Single-Writer State Mutex & Atomic Row Locking
+- **Category**: Workflow Integrity / Concurrency Control & State Mutex
+- **Rule Statement**:
+  1. **Single-Writer Authority**:
+     `WorkflowSpineEngine.route()` (`src/core/workflow/spine/engine.ts`) is the SOLE authorized writer of `public.process.state` across the entire application. Direct database updates or ORM writes to `process.state` outside of `WorkflowSpineEngine.route()` are strictly forbidden.
+  2. **Row-Level Transaction Mutex**:
+     Every state transition must execute inside an explicit database transaction with an exclusive row lock (`SELECT ... FROM public.process WHERE id = $1 FOR UPDATE`). This guarantees that concurrent transition requests fail-closed or sequence deterministically without race conditions.
+  3. **Atomic Audit Persistence**:
+     Every state change to `public.process` must atomically append an immutable record to `public.workflow_action` within the same database transaction. A state transition cannot commit without its corresponding audit action.
+  4. **Automatic Claim Release**:
+     On any forward, return, or routing transition, the engine automatically resets `claimed_by` to `NULL`, ensuring that the item returns to the collective pool of the target state's designated role.
+  5. **Transactional Domain Event Emission**:
+     Upon successful transition commitment, the engine emits the domain event `WORKFLOW_ROUTE_CHANGED` through the transactional outbox (`EventBus` / `JobDispatcherService`).
+- **Verification Status**: **HOLDS** (Implemented in `src/core/workflow/spine/engine.ts`; tested in `tests/unit/workflow/spine-engine.test.ts`)
+- **Code & Catalog Evidence**:
+  - Engine: `src/core/workflow/spine/engine.ts` (`route()`, `createProcess()`, `claim()`, `releaseClaim()`)
+  - Types: `src/core/workflow/spine/types.ts`
+  - Database Table: `public.process` (row-locked via `FOR UPDATE`), `public.workflow_action`
+  - Unit Tests: `tests/unit/workflow/spine-engine.test.ts`
+- **Enforcement Layer**: Workflow Spine Engine + PostgreSQL Exclusive Row Lock (`FOR UPDATE`) + Database Transaction Boundary
+- **Last Verified**: 2026-10-30
+

@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-39)
+## Ratified Architectural Decisions (DEC-1 through DEC-40)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -63,7 +63,7 @@
 
 ### DEC-4: Database-Seeded Workflow State Machines as Single Source of Truth (SSoT)
 - **Date**: 2026-08-14
-- **Status**: **AFFIRMED & BINDING**
+- **Status**: **AFFIRMED & BINDING** (SUPERSEDED by DEC-40: Code-Defined Typed Workflow Spine with Derived Projections)
 - **Context**:
   COALRR manages land acquisitions under multiple distinct statutory regimes: Coal Bearing Areas (Acquisition and Development) Act 1957, RFCTLARR 2013, and Direct Purchase. Hardcoding transitions in code creates deployment coupling and prevents configuration changes.
 - **Decision**:
@@ -878,3 +878,29 @@
 - **Consequences**:
   - Eliminates silent stored procedure breakage across database schema reorganizations.
   - Guarantees high availability and zero runtime downtime for statutory gate checks.
+
+---
+
+### DEC-40: Code-Defined Typed Workflow Spine with Derived Projections
+- **Date**: 2026-10-30
+- **Status**: **RATIFIED & BINDING** (Supersedes DEC-4)
+- **Context**:
+  Historical workflow execution was fragmented across competing state tracking paradigms: `process_instance`, `acq_proposal.current_stage_cd`, dynamic database tables (`public.workflow_states` [101 rows], `public.workflow_transitions` [116 rows]), `TaskWorkflowEngine`, and `WorkflowEngineServer`. This caused multi-spine drift, dynamic SQL query overhead, fragile runtime state resolution, and unvalidated graph traversals across the 10 core modules.
+- **Decision**:
+  1. **Two Authoritative Runtime Tables**:
+     All workflow executions across all modules are governed exclusively by two public schema tables:
+     - `public.process`: Stores the singleton execution state per entity (`id`, `entity_type`, `entity_id`, `flow_code`, `state`, `claimed_by`, `pending_review`, `state_entered_at`, `created_at`).
+     - `public.workflow_action`: Immutable append-only audit trail capturing every state hop (`id`, `process_id`, `action`, `from_state`, `to_state`, `actor_id`, `justification`, `recommendation`, `in_reply_to`, `meta`, `created_at`).
+  2. **Code-Defined Typed Workflow Graphs**:
+     Retire dynamic DB-seeded transition lookup (superseding DEC-4). Workflow topologies are declared as static, compile-time typed TypeScript definitions (`FlowDefinition` in `src/core/workflow/spine/flows/`). Transitions, allowed target states, required roles, and prerequisite guards are verified at compile time with exhaustive pattern matching.
+  3. **Single-Writer Authority**:
+     `WorkflowSpineEngine.route()` (`src/core/workflow/spine/engine.ts`) is the sole authorized writer of `process.state`. All state advancements, regressions, reviews, and terminations must execute through this engine under an exclusive row-level transaction lock (`SELECT ... FOR UPDATE`).
+  4. **Pure Derived Projections**:
+     Module business entities (such as `acq_proposal`, `compensation_payroll`, `employment_application`) maintain zero independent workflow state counters. Entity stage badges, timeline rendering, and readiness indicators are pure derived projections calculated from `process` and `workflow_action`.
+  5. **FK Identity & Constraints**:
+     In strict adherence to DEC-6, foreign keys strictly reference `public."user"(user_id)`. Comments and justifications are guarded by PostgreSQL DDL check constraints ($\ge 20$ trimmed characters per BR-29).
+- **Consequences**:
+  - Eliminates multi-spine divergence and rogue state mutations across all 10 modules.
+  - Guarantees fail-closed guard evaluation and atomic audit trail persistence.
+  - Paves the clean decommissioning path for legacy workflow tables (`workflow_states`, `workflow_transitions`, `process_step_definition`, `process_instance`).
+
