@@ -109,6 +109,36 @@ export function maskPan(panLast4?: string | null, fullPan?: string | null): stri
   return '***-****-****'
 }
 
+/**
+ * Masked Phone Number display for safe rendering and Audit Logs (DEC-3, PII Protection):
+ * maskPhoneNumber('9876543210') -> "+91 ******3210"
+ * maskPhoneNumber('+919876543210') -> "+91 ******3210"
+ */
+export function maskPhoneNumber(phone?: string | null): string {
+  if (!phone || !phone.trim()) return '—'
+  const clean = phone.trim().replace(/\D/g, '')
+  if (clean.length < 4) return '+91 ******'
+  const last4 = clean.slice(-4)
+  return `+91 ******${last4}`
+}
+
+/**
+ * Masked Email display for safe rendering and Audit Logs (DEC-3, PII Protection):
+ * maskEmail('citizen@example.com') -> "c*****n@example.com"
+ */
+export function maskEmail(email?: string | null): string {
+  if (!email || !email.trim()) return '—'
+  const clean = email.trim()
+  const atIndex = clean.indexOf('@')
+  if (atIndex <= 1) return '***@' + (clean.split('@')[1] || '')
+  const name = clean.slice(0, atIndex)
+  const domain = clean.slice(atIndex)
+  if (name.length <= 2) {
+    return `${name[0]}*${domain}`
+  }
+  return `${name[0]}${'*'.repeat(name.length - 2)}${name[name.length - 1]}${domain}`
+}
+
 
 /**
  * Banker's rounding (Round Half to Even) to specified decimal places.

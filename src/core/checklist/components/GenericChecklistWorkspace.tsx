@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { SectionCard } from '@/shared/components/coalrr'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { updateChecklistSubmission } from '@/app/actions/checklist.actions'
 import { FileText, Loader2, AlertCircle } from 'lucide-react'
 import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
@@ -38,10 +38,55 @@ export function GenericChecklistWorkspace({
   proposalContext
 }: GenericChecklistWorkspaceProps) {
   const t = useAppTranslation('common')
+  const queryClient = useQueryClient()
   const [docWorkspaceOpen, setDocWorkspaceOpen] = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
   const [selectedContextId, setSelectedContextId] = useState<string | undefined>()
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({})
+
+  // Real-time SSE synchronization across colliery desks (DEC-22, N3)
+  useEffect(() => {
+    if (!checkableId || typeof window === 'undefined') return
+
+    const streamUrl = `/api/workflow/realtime/stream?entityType=${encodeURIComponent(checkableType)}&entityId=${encodeURIComponent(checkableId)}`
+    let eventSource: EventSource | null = null
+
+    try {
+      eventSource = new EventSource(streamUrl)
+
+      const handleChecklistEvent = () => {
+        try {
+          queryClient.invalidateQueries({
+            queryKey: ['checklist', moduleCode, checkableType, checkableId],
+          })
+          if (onChanged) {
+            onChanged()
+          }
+        } catch (err) {
+          console.error('[GenericChecklistWorkspace] Error handling SSE event:', err)
+        }
+      }
+
+      eventSource.addEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
+      eventSource.addEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
+      eventSource.addEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
+
+      eventSource.onerror = (err) => {
+        console.warn('[GenericChecklistWorkspace] SSE connection warning:', err)
+      }
+
+      return () => {
+        if (eventSource) {
+          eventSource.removeEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
+          eventSource.removeEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
+          eventSource.removeEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
+          eventSource.close()
+        }
+      }
+    } catch (err) {
+      console.warn('[GenericChecklistWorkspace] SSE setup failed:', err)
+    }
+  }, [checkableId, checkableType, moduleCode, queryClient, onChanged])
 
   const openDocWorkspace = (templateCode: string, contextId?: string) => {
     setSelectedTemplate(templateCode)

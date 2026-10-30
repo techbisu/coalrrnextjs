@@ -19,7 +19,7 @@ import type {
   Column, AvailableTransition, TimelineNode, ChecklistItem, ChecklistItemStatus, StageStep,
 } from '@/shared/components/coalrr'
 import { cn } from '@/lib/utils'
-import { formatNumber, timeAgo,  } from '@/lib/utils/formatters'
+import { formatNumber, timeAgo, } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { useAuth } from '@/authorization/providers/AuthProvider'
 import { routes } from '@/lib/url/UrlService'
@@ -367,7 +367,7 @@ function PendingActionBanner({
         }
       }
 
-      const payload: any = { 
+      const payload: any = {
         moduleCode: MODULE_CODES.LAND_SCHEDULE,
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
         entityId: schedule.id,
@@ -489,9 +489,9 @@ function PendingActionBanner({
                     disabled={isDisabled}
                     className={cn(
                       'w-full justify-between h-9 px-3.5 text-xs font-semibold shadow-xs transition-all',
-                    isReturn
-                      ? 'border border-destructive bg-card text-destructive hover:bg-destructive-soft dark:bg-transparent dark:hover:bg-destructive-soft/30'
-                      : 'bg-brand hover:bg-brand/90 text-white',
+                      isReturn
+                        ? 'border border-destructive bg-card text-destructive hover:bg-destructive-soft dark:bg-transparent dark:hover:bg-destructive-soft/30'
+                        : 'bg-brand hover:bg-brand/90 text-white',
                       isDisabled && 'opacity-60 cursor-not-allowed bg-muted200 text-muted-foreground border-border dark:bg-muted dark:text-muted-foreground'
                     )}
                     onClick={() => !isDisabled && onSelectTransition && onSelectTransition(transitionOption)}
@@ -511,9 +511,9 @@ function PendingActionBanner({
                   const tooltipDesc = !isReturn
                     ? isForwardBlockedBySections
                       ? t('pending_actions.forward_blocked_by_sections_tooltip', {
-                          sections: incompleteSectionNames.join(', '),
-                          defaultValue: `Cannot forward: Complete mandatory section(s) first: ${incompleteSectionNames.join(', ')}`,
-                        })
+                        sections: incompleteSectionNames.join(', '),
+                        defaultValue: `Cannot forward: Complete mandatory section(s) first: ${incompleteSectionNames.join(', ')}`,
+                      })
                       : lockDesc
                     : lockDesc;
 
@@ -613,11 +613,11 @@ function TimelineTab({ schedule }: { schedule: ScheduleDetail }) {
 
   const stages: StageStep[] = snapshot?.assignments && snapshot.assignments.length > 0
     ? snapshot.assignments.map(a => ({
-        code: a.id.replace('assignment-', ''),
-        label: a.stageName,
-        description: a.stageDescription,
-        status: a.status === 'CURRENT' ? 'current' : a.status === 'COMPLETED' ? 'done' : 'pending'
-      }))
+      code: a.id.replace('assignment-', ''),
+      label: a.stageName,
+      description: a.stageDescription,
+      status: a.status === 'CURRENT' ? 'current' : a.status === 'COMPLETED' ? 'done' : 'pending'
+    }))
     : [{ code: schedule.state, label: schedule.state, status: 'current' }]
 
   return (
@@ -716,7 +716,7 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
 
   const modeMilestoneDefinitions = React.useMemo(() => {
     if (!milestoneDefinitions || milestoneDefinitions.length === 0) return []
-    const matching = milestoneDefinitions.filter(d => 
+    const matching = milestoneDefinitions.filter(d =>
       !d.module_code || d.module_code === workflowCode || d.id === 'OTHER_MILESTONE'
     )
     return matching.length > 0 ? matching : milestoneDefinitions
@@ -724,11 +724,11 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
 
   return (
     <div className="space-y-4">
-      <SectionCard 
+      <SectionCard
         title={isDirectPurchase ? t('milestones.dp_title') : t('milestones.std_title')}
-        icon={CheckCircle2} 
+        icon={CheckCircle2}
         description={
-          isDirectPurchase 
+          isDirectPurchase
             ? t('milestones.dp_desc')
             : t('milestones.std_desc')
         }
@@ -736,9 +736,9 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
         {isLoading || definitionsLoading ? (
           <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
         ) : (
-          <ManualMilestonePanel 
-            milestones={milestones || []} 
-            readOnly={false} 
+          <ManualMilestonePanel
+            milestones={milestones || []}
+            readOnly={false}
             config={modeMilestoneDefinitions}
             onAddSubmit={async (m) => {
               await addMilestone.mutateAsync(m)

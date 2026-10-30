@@ -42,9 +42,13 @@ export class PopulateShareRegisterUseCase implements IUseCase<PopulateShareRegis
           throw new Error(`Proposal ${proposalId} not found`)
         }
 
-        // 2. Fetch plot schedules
+        // 2. Fetch plot schedules (excluding Annexure B per BR-9 Golden Invariant)
         const schedules = await tx.plot_schedule.findMany({
-          where: { proposal_id: proposalId, del_ts: null },
+          where: {
+            proposal_id: proposalId,
+            del_ts: null,
+            NOT: { annexure_state: 'B' },
+          },
         })
 
         if (schedules.length === 0) {

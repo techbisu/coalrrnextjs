@@ -818,11 +818,12 @@ export class TaskWorkflowEngine {
         instance.entity_type === 'acq_land_schedule' ||
         instance.entity_type === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
 
+      let machineCode = 'LAND_SCHEDULE_CBA'
+      let canonicalFsmState = payload.targetPhase
       let overallStatusUpdate: string | null = null
       let isRunComplete = false
 
       if (isLandSchedule && instance.entity_id) {
-        let machineCode = 'LAND_SCHEDULE_CBA'
         try {
           machineCode = await resolveWorkflowCodeForInstance(
             instance.entity_type,
@@ -831,7 +832,7 @@ export class TaskWorkflowEngine {
           )
         } catch {}
 
-        let canonicalFsmState = await resolveTargetFsmState(machineCode, payload.targetPhase)
+        canonicalFsmState = await resolveTargetFsmState(machineCode, payload.targetPhase)
         if (canonicalFsmState.startsWith('__unresolved__')) {
           const direct = await db.workflow_states.findFirst({
             where: { state_code: payload.targetPhase, is_active: true },
@@ -880,6 +881,57 @@ export class TaskWorkflowEngine {
         }).catch((err) => {
           console.warn('[TaskWorkflowEngine] proposal overall_status sync warning:', err?.message)
         })
+      }
+
+      // ── Automated M2 -> M3 Claim Availability Trigger (GAP-M3-01 / GAP-M3-02) ──
+      if (
+        isLandSchedule &&
+        instance.entity_id &&
+        (canonicalFsmState === 'Published' || payload.targetPhase === 'Published' || overallStatusUpdate === 'APPROVED')
+      ) {
+        try {
+          // 1. Activate plots in plot_schedule (excluding Annexure B per BR-9 Golden Invariant)
+          await db.plot_schedule.updateMany({
+            where: {
+              proposal_id: instance.entity_id,
+              del_ts: null,
+              NOT: { annexure_state: 'B' },
+            },
+            data: {
+              acq_status: 'PUBLISHED',
+              updt_ts: nowEpoch(),
+            },
+          })
+
+          // 2. Automate M2 -> M3 claim availability: Populate and Lock Share Register
+          const { populateShareRegisterUseCase, lockShareRegisterUseCase } = await import(
+            '@/infrastructure/di/modules/land.di'
+          )
+          const popRes = await populateShareRegisterUseCase.execute({
+            proposal_id: instance.entity_id,
+            actor: String(payload.actorUserId ?? 'system'),
+          })
+          if (popRes.isSuccess) {
+            await lockShareRegisterUseCase.execute({
+              proposal_id: instance.entity_id,
+              actor: String(payload.actorUserId ?? 'system'),
+            })
+          }
+
+          // 3. Emit Domain Event for downstream claim listeners
+          await EventBus.publish({
+            event_name: 'PROPOSAL_PUBLISHED_FOR_CLAIMS',
+            module: 'claims',
+            entity_id: instance.entity_id,
+            data: {
+              proposal_id: instance.entity_id,
+              workflow_code: machineCode,
+              published_at: new Date().toISOString(),
+            },
+          })
+        } catch (m3Err: any) {
+          console.warn('[TaskWorkflowEngine] Automated M2->M3 plot claim availability trigger warning:', m3Err?.message)
+        }
       }
 
       // Capture and persist checklist compliance snapshot (K19)

@@ -137,13 +137,13 @@ export class RoutingActionService {
       // Resolve Process Instance
       let instance = params.processInstanceId
         ? await db.process_instance.findUnique({
-            where: { id: params.processInstanceId },
-            include: { process_definition: true },
-          })
+          where: { id: params.processInstanceId },
+          include: { process_definition: true },
+        })
         : await db.process_instance.findFirst({
-            where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
-            include: { process_definition: true },
-          })
+          where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
+          include: { process_definition: true },
+        })
 
       if (!instance) {
         return Fail({
@@ -255,7 +255,7 @@ export class RoutingActionService {
             mode,
             action_type: 'REVIEW_REQUEST',
           },
-        }).catch(() => {})
+        }).catch(() => { })
 
         return Ok({
           routingActionId,
@@ -350,7 +350,7 @@ export class RoutingActionService {
             mode,
             action_type: 'REVIEW_RESPONSE',
           },
-        }).catch(() => {})
+        }).catch(() => { })
 
         return Ok({
           routingActionId,
@@ -427,17 +427,17 @@ export class RoutingActionService {
       // 3.1 Authority Verification
       const fsmTransition = fromFsmState
         ? await db.workflow_transitions.findFirst({
-            where: {
-              workflow_code: machineCode,
-              from_state: fromFsmState,
-              is_active: true,
-              OR: [
-                { to_state: targetStateOrPhase },
-                { to_state: toFsmState },
-              ],
-            },
-            select: { transition_name: true, required_role: true },
-          })
+          where: {
+            workflow_code: machineCode,
+            from_state: fromFsmState,
+            is_active: true,
+            OR: [
+              { to_state: targetStateOrPhase },
+              { to_state: toFsmState },
+            ],
+          },
+          select: { transition_name: true, required_role: true },
+        })
         : null
 
       if (fsmTransition && fsmTransition.required_role) {
@@ -761,7 +761,7 @@ export class RoutingActionService {
           mode,
           action_type: canonicalAction,
         },
-      }).catch(() => {})
+      }).catch(() => { })
 
       return Ok({
         routingActionId,
@@ -828,12 +828,12 @@ export class RoutingActionService {
       const targetPhase = originalAction.to_state || originalAction.to_group
       const completedTasksInTarget = targetPhase
         ? await db.workflow_task.count({
-            where: {
-              process_instance_id: originalAction.process_instance_id,
-              phase_code: targetPhase,
-              status: 'COMPLETED',
-            },
-          })
+          where: {
+            process_instance_id: originalAction.process_instance_id,
+            phase_code: targetPhase,
+            status: 'COMPLETED',
+          },
+        })
         : 0
 
       if (completedTasksInTarget > 0) {
@@ -952,21 +952,21 @@ export class RoutingActionService {
       // Batch load actor users
       const users = actorIds.length > 0
         ? await db.user.findMany({
-            where: { user_id: { in: actorIds } },
-            select: { user_id: true, name: true, email: true, designation: true },
-          })
+          where: { user_id: { in: actorIds } },
+          select: { user_id: true, name: true, email: true, designation: true },
+        })
         : []
       const userMap = new Map(users.map(u => [Number(u.user_id), u]))
 
       // Batch load file attachments
       const attachments = actionIds.length > 0
         ? await db.file_attachment.findMany({
-            where: {
-              entity_type: 'workflow_routing_action',
-              entity_id: { in: actionIds },
-            },
-            include: { file_record: true },
-          })
+          where: {
+            entity_type: 'workflow_routing_action',
+            entity_id: { in: actionIds },
+          },
+          include: { file_record: true },
+        })
         : []
       const attachmentMap = new Map<string, any[]>()
       for (const att of attachments) {
@@ -993,13 +993,13 @@ export class RoutingActionService {
 
       const completedTasks = instanceIds.length > 0 && targetPhases.length > 0
         ? await db.workflow_task.findMany({
-            where: {
-              process_instance_id: { in: instanceIds },
-              phase_code: { in: targetPhases },
-              status: 'COMPLETED',
-            },
-            select: { process_instance_id: true, phase_code: true },
-          })
+          where: {
+            process_instance_id: { in: instanceIds },
+            phase_code: { in: targetPhases },
+            status: 'COMPLETED',
+          },
+          select: { process_instance_id: true, phase_code: true },
+        })
         : []
 
       const completedTaskCounts = new Map<string, number>()

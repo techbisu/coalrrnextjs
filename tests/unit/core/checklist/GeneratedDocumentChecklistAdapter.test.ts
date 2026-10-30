@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GeneratedDocumentChecklistAdapter } from '@/core/checklist/services/GeneratedDocumentChecklistAdapter'
 import { IDocumentInstanceRepository } from '@/modules/document-engine/domain/IDocumentInstanceRepository'
 import { IChecklistRepository } from '@/core/checklist/interfaces/IChecklistRepository'
+import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService'
 import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 
 vi.mock('@/core/document-requirement/DocumentSignatureRequirementResolver', () => ({
@@ -147,7 +148,7 @@ describe('GeneratedDocumentChecklistAdapter — PDF Pipeline Completion Gate (D5
   })
 
   it('completes GENERATE step and auto-submits checklist when docx exists, pdf_status is COMPLETED, and pdf_file_id is valid', async () => {
-    vi.mocked(mockDocRepo.findLatestByTemplateAndApplication).mockResolvedValueOnce({
+    const inst03 = {
       document_instance_id: 'inst_03',
       template_code: 'FORM_I',
       application_id: 'app_123',
@@ -155,7 +156,19 @@ describe('GeneratedDocumentChecklistAdapter — PDF Pipeline Completion Gate (D5
       pdf_file_id: 'pdf_file_uuid_999',
       pdf_status: 'COMPLETED',
       status: 'COMPLETED',
-    } as any)
+      pdf_fingerprint: '',
+    }
+    inst03.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode: 'FORM_I',
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: undefined,
+      reviewData: undefined,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
+
+    vi.mocked(mockDocRepo.findLatestByTemplateAndApplication).mockResolvedValueOnce(inst03 as any)
 
     const result = await adapter.resolveStatus(
       sampleRule,

@@ -1085,6 +1085,45 @@ async recordPublicationNotice(params: {
       })
       if (single) rows.push(single)
     }
+
+    if (rows.length === 0) {
+      // Direct Purchase / unpopulated register fallback: query title holders via plot_schedule -> land_plot -> khatian_plot -> khatian_share
+      try {
+        const sched = await db.plot_schedule.findUnique({
+          where: { schedule_id: BigInt(params.scheduleId) },
+          select: { plot_id: true, proposal_id: true, to_be_acquired_area: true, available_area: true },
+        })
+        if (sched?.plot_id && typeof db.khatian_plot?.findMany === 'function') {
+          const kps = await db.khatian_plot.findMany({
+            where: { plot_id: sched.plot_id },
+            include: {
+              khatian: true,
+              khatian_share: {
+                where: { status: 'ACTIVE' },
+                include: { land_owner: true },
+              },
+            },
+          })
+          for (const kp of kps) {
+            for (const ks of kp.khatian_share) {
+              rows.push({
+                share_reg_id: `VIRTUAL-${ks.share_id}`,
+                schedule_id: BigInt(params.scheduleId),
+                khatian_id: kp.khatian_id,
+                khatian_no: kp.khatian?.khatian_no || '',
+                share_acres: ks.share_acres ?? sched.available_area ?? sched.to_be_acquired_area,
+                owner_name: ks.land_owner?.full_name || '',
+                share_status: 'UNCLAIMED',
+                khatian_share: ks,
+              })
+            }
+          }
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
     return rows
   }
 

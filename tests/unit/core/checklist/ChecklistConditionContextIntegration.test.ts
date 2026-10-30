@@ -9,8 +9,18 @@ import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextB
 import { IFactSourceAdapter } from '@/core/flags/interfaces/IFactSourceAdapter'
 import { GeneratedDocumentChecklistAdapter } from '@/core/checklist/services/GeneratedDocumentChecklistAdapter'
 import { documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { db } from '@/lib/db'
+
+vi.mock('@/core/workflow/services/SealDossierUseCase', () => ({
+  sealDossierUseCase: {
+    assertMutationAllowed: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: true }),
+  },
+  SealDossierUseCase: vi.fn().mockImplementation(() => ({
+    assertMutationAllowed: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: true }),
+  })),
+}))
 
 describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', () => {
   let mockRepo: IChecklistRepository
@@ -297,6 +307,8 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
     mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce({
       id: 'doc_inst_1',
       generated_docx_path: '/docs/form_xxii.docx',
+      pdf_file_id: 'pdf_inst_1',
+      pdf_status: 'COMPLETED',
       review_data_json: [],
     } as any)
 
@@ -330,11 +342,27 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
 
   // Test H: Review complete -> REVIEW = COMPLETED
   it('H. Review complete -> REVIEW = COMPLETED', async () => {
-    mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce({
+    const instH: any = {
       id: 'doc_inst_1',
+      document_instance_id: 'doc_inst_1',
+      template_code: 'FORM_XXII',
       generated_docx_path: '/docs/form_xxii.docx',
+      pdf_file_id: 'pdf_inst_1',
+      pdf_status: 'COMPLETED',
+      status: 'COMPLETED',
       review_data_json: [{ decision: 'APPROVED', reviewer: 'area_gm' }],
-    } as any)
+    }
+    instH.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode: 'FORM_XXII',
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: undefined,
+      reviewData: instH.review_data_json,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
+
+    mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce(instH)
 
     const rule = {
       id: 'rule_doc',
@@ -369,6 +397,8 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
     mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce({
       id: 'doc_inst_1',
       generated_docx_path: '/docs/form_xxii.docx',
+      pdf_file_id: 'pdf_inst_1',
+      pdf_status: 'COMPLETED',
       resolver_signatures_json: [{ role: 'AREA_GM', is_required: true }],
       signature_data_json: [],
     } as any)
@@ -402,12 +432,28 @@ describe('Phase 3 — Checklist Engine & ConditionContext Integration Tests', ()
 
   // Test J: Signature complete -> SIGN = COMPLETED
   it('J. Signature complete -> SIGN = COMPLETED', async () => {
-    mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce({
+    const instJ: any = {
       id: 'doc_inst_1',
+      document_instance_id: 'doc_inst_1',
+      template_code: 'FORM_XXII',
       generated_docx_path: '/docs/form_xxii.docx',
+      pdf_file_id: 'pdf_inst_1',
+      pdf_status: 'COMPLETED',
+      status: 'COMPLETED',
       resolver_signatures_json: [{ role: 'AREA_GM', is_required: true }],
       signature_data_json: [{ role: 'AREA_GM', signed_at: new Date().toISOString() }],
-    } as any)
+    }
+    instJ.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode: 'FORM_XXII',
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: instJ.signature_data_json,
+      reviewData: undefined,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
+
+    mockDocRepo.findLatestByTemplateAndApplication.mockResolvedValueOnce(instJ)
 
     const rule = {
       id: 'rule_doc_sig',

@@ -4,6 +4,7 @@ import { IDocumentInstanceRepository } from '@/modules/document-engine/domain/ID
 import { IChecklistRepository } from '@/core/checklist/interfaces/IChecklistRepository'
 import { GetDocumentInstancesUseCase } from '@/modules/document-engine/application/use-cases/GetDocumentInstancesUseCase'
 import { DocumentSignatureRequirementResolver, documentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
+import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService'
 
 describe('MultiTargetContextAdapter — Multi-Colliery Context Isolation (D2)', () => {
   let mockDocRepo: IDocumentInstanceRepository
@@ -93,7 +94,17 @@ describe('MultiTargetContextAdapter — Multi-Colliery Context Isolation (D2)', 
       resolver_signatures_json: [
         { sig_permission: 'form_vii.sign.surveyor', is_required: true, display_order: 1 },
       ],
+      pdf_fingerprint: '',
     }
+    mine01Instance.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode,
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: mine01Instance.signature_data_json,
+      reviewData: undefined,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
 
     vi.mocked(mockDocRepo.findLatestByTemplateAndApplication).mockImplementation(
       async (tmpl, app, ctx) => {
@@ -142,7 +153,17 @@ describe('MultiTargetContextAdapter — Multi-Colliery Context Isolation (D2)', 
       pdf_status: 'COMPLETED',
       signature_data_json: [{ sig_permission: 'form_vii.sign.surveyor' }],
       resolver_signatures_json: [{ sig_permission: 'form_vii.sign.surveyor', is_required: true }],
+      pdf_fingerprint: '',
     }
+    mine01Instance.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode,
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: mine01Instance.signature_data_json,
+      reviewData: undefined,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
 
     const mine02Instance = {
       document_instance_id: 'inst-mine-02',

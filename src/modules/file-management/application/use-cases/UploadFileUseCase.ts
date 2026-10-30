@@ -19,6 +19,7 @@ export interface UploadFileRequest {
   entityId?: string
   module?: string
   isActive?: boolean
+  skipNotification?: boolean
 }
 
 export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord> {
@@ -104,17 +105,19 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
         }
       })
 
-      const { EventBus } = await import('@/core/notifications/EventBus')
-      await EventBus.publish({
-        event_name: 'FILE_UPLOADED',
+      if (!request.skipNotification) {
+        const { EventBus } = await import('@/core/notifications/EventBus')
+        await EventBus.publish({
+          event_name: 'FILE_UPLOADED',
         module: request.module || 'file-management',
         user_id: ownerId,
         entity_id: fileId,
         data: {
           fileId: fileRecord.id,
           fileName: request.originalName,
-        }
+        },
       })
+      }
     }
 
     // Attach to Entity
@@ -133,9 +136,10 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
         await this.repo.appendAttachmentModule(existingAttachment.id, existingAttachment.module || '', request.module)
       }
 
-      const { EventBus } = await import('@/core/notifications/EventBus')
-      await EventBus.publish({
-        event_name: 'FILE_ASSIGNED',
+      if (!request.skipNotification) {
+        const { EventBus } = await import('@/core/notifications/EventBus')
+        await EventBus.publish({
+          event_name: 'FILE_ASSIGNED',
         module: request.module || 'file-management',
         user_id: ownerId,
         entity_id: request.entityId,
@@ -143,8 +147,9 @@ export class UploadFileUseCase implements IUseCase<UploadFileRequest, FileRecord
           fileId: fileRecord.id,
           fileName: request.originalName,
           entityType: request.entityType,
-        }
+        },
       })
+      }
     }
 
     return Ok(fileRecord)

@@ -13,6 +13,7 @@ export const Container = {
   recordEncroachmentUseCase: InfraContainer.recordEncroachmentUseCase,
   issueEvictionNoticeUseCase: InfraContainer.issueEvictionNoticeUseCase,
   resolveEncroachmentUseCase: InfraContainer.resolveEncroachmentUseCase,
+  citizenNotificationDispatcher: InfraContainer.citizenNotificationDispatcher,
 }
 
 export * from '@/infrastructure/di/Container'

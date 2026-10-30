@@ -152,7 +152,8 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         entityType: 'document_instance',
         entityId: instance.document_instance_id,
         module: 'docxengine',
-        isActive: false
+        isActive: false,
+        skipNotification: true
       })
       
       if (docxUploadResult.isFailure) {
@@ -196,7 +197,8 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           entityType: 'document_instance',
           entityId: instance.document_instance_id,
           module: 'pdfengine',
-          isActive: true
+          isActive: true,
+          skipNotification: true
         })
 
         if (pdfUploadResult.isSuccess && pdfUploadResult.value?.id) {

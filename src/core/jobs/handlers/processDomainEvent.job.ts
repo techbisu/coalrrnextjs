@@ -254,6 +254,33 @@ const handleDocumentLifecycleSync: DomainEventHandler = async (payload: any): Pr
     userId: String(payload.user_id || data.actorId || 'system'),
   }).catch(() => {})
 
+  if (action === 'REVISION_REQUESTED') {
+    await Audit.updateRecord(
+      'document_instance',
+      'UPDATE',
+      { document_instance_id: instanceId },
+      { status: 'IN_REVIEW' },
+      { status: 'REVISION_REQUESTED', rejection_reason: reason },
+      String(payload.user_id || data.actorId || 'system')
+    ).catch(() => {})
+
+    try {
+      const { EventBus } = await import('@/core/notifications/EventBus')
+      await EventBus.publish({
+        event_name: 'CHECKLIST_UPDATED',
+        module: checkableType || MODULE_CODES.DOCUMENT_ENGINE,
+        entity_id: applicationId,
+        user_id: String(payload.user_id || data.actorId || 'system'),
+        data: {
+          instanceId,
+          templateCode,
+          action: 'REVISION_REQUESTED',
+          timestamp: Date.now(),
+        },
+      }).catch(() => {})
+    } catch {}
+  }
+
   try {
     const { generatedDocumentChecklistAdapter } = await import('@/infrastructure/di/modules/core.di')
     await generatedDocumentChecklistAdapter.syncDocumentLifecycleToChecklist({
@@ -364,6 +391,8 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   RNR_AWARD_PUBLISHED: createAuditHandler('RNR_AWARD_PUBLISHED'),
   COMPENSATION_WINDOW_EXPIRED: createAuditHandler('COMPENSATION_WINDOW_EXPIRED'),
   CLAIM_WINDOW_CLEARED: createAuditHandler('CLAIM_WINDOW_CLEARED'),
+  CLAIM_SUBMITTED: createAuditHandler('CLAIM_SUBMITTED'),
+  CLAIM_TITLE_CLEARED: createAuditHandler('CLAIM_TITLE_CLEARED'),
 
   CLAIM_PAYMENT_ELIGIBLE: async (payload: any) => {
     await onClaimPaymentEligibleReaction(payload).catch(() => {})
@@ -383,6 +412,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
 
   // Disbursement
   DISBURSEMENT_ORDER_APPROVED: createAuditHandler('DISBURSEMENT_ORDER_APPROVED'),
+  DISBURSEMENT_RELEASED: createAuditHandler('DISBURSEMENT_RELEASED'),
   DISBURSEMENT_COMPLETED: async (payload: any) => {
     await onDisbursementCompletedReaction(payload).catch(() => {})
     return { handled: true, action: 'XOR_REVOCATION_AND_CLAIMS_PAID' }
@@ -404,6 +434,8 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
 
   // Nominee Pool & Employment
   POOL_THRESHOLD_MET: handlePoolThresholdMetReaction,
+  NOMINATION_SUBMITTED: createAuditHandler('NOMINATION_SUBMITTED'),
+  NOMINEE_APPOINTED: createAuditHandler('NOMINEE_APPOINTED'),
   EMPLOYMENT_APPOINTED: createAuditHandler('EMPLOYMENT_APPOINTED'),
   employmentAppointed: createAuditHandler('EMPLOYMENT_APPOINTED'),
 
@@ -496,6 +528,17 @@ export const processDomainEventHandler = async (
     await processNotificationEvent(payload)
   } catch (err) {
     console.error(`[processDomainEvent.job] Notification processing failed:`, err)
+  }
+
+  // 2. Dispatch Citizen Notification if event is citizen-facing
+  try {
+    const { isCitizenEvent } = await import('@/core/notifications/templates/citizen-notification.templates')
+    if (isCitizenEvent(eventName)) {
+      const { jobDispatcher } = await import('@/core/jobs/services/JobDispatcherService')
+      await jobDispatcher.dispatch('sendCitizenNotification', payload)
+    }
+  } catch (err) {
+    console.error(`[processDomainEvent.job] Citizen notification dispatch failed:`, err)
   }
 
   // 2. Dispatch to registered handler

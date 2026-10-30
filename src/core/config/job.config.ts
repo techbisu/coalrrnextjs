@@ -22,4 +22,8 @@ export const jobConfig = {
 
   // BullMQ Worker concurrency (parallel jobs per worker process)
   workerConcurrency: Number(process.env.WORKER_CONCURRENCY ?? 5),
+
+  // Citizen Notification Dispatcher defaults
+  citizenNotificationRetryMax: Number(process.env.CITIZEN_NOTIFICATION_RETRY_MAX ?? 3),
+  citizenNotificationFailOpen: process.env.CITIZEN_NOTIFICATION_FAIL_OPEN !== 'false',
 } as const

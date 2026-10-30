@@ -20,6 +20,7 @@ import { PrismaNotificationStorage } from '@/infrastructure/persistence/reposito
 import { PrismaOutboxRepository } from '@/infrastructure/persistence/repositories/PrismaOutboxRepository'
 import { NotificationConfig } from '@/core/notifications/NotificationConfig'
 import { Audit } from '@/core/audit/services/AuditService'
+import { CitizenNotificationDispatcher } from '@/infrastructure/services/CitizenNotificationDispatcher'
 
 import { ChecklistContextRegistry } from '@/core/checklist/registry/ChecklistContextRegistry'
 import { PrismaChecklistRepository } from '@/infrastructure/persistence/repositories/PrismaChecklistRepository'
@@ -87,6 +88,7 @@ const globalForCoreDI = globalThis as unknown as {
   documentSignatureRequirementResolver: DocumentSignatureRequirementResolver | undefined
   outboxRepository: PrismaOutboxRepository | undefined
   sequenceService: SequenceService | undefined
+  citizenNotificationDispatcher: CitizenNotificationDispatcher | undefined
 }
 
 export const nomineePoolRepository = new PrismaNomineePoolRepository()
@@ -165,6 +167,7 @@ export const masterLookupRepository = globalForCoreDI.masterLookupRepository ?? 
 
 export const jobDispatcher = globalForCoreDI.jobDispatcher ?? coreJobDispatcher
 export const sequenceService = globalForCoreDI.sequenceService ?? coreSequenceService
+export const citizenNotificationDispatcher = globalForCoreDI.citizenNotificationDispatcher ?? new CitizenNotificationDispatcher(citizenRepository, Audit)
 export const auditService = Audit
 export const Container = {
   transactionManager,
@@ -206,6 +209,7 @@ export const Container = {
   documentSignatureRequirementResolver,
   outboxRepository,
   citizenRepository,
+  citizenNotificationDispatcher,
 }
 
 if (process.env.NODE_ENV !== 'production') {
@@ -233,4 +237,5 @@ if (process.env.NODE_ENV !== 'production') {
   globalForCoreDI.healthService = healthService
   globalForCoreDI.masterLookupRepository = masterLookupRepository
   globalForCoreDI.outboxRepository = outboxRepository
+  globalForCoreDI.citizenNotificationDispatcher = citizenNotificationDispatcher
 }

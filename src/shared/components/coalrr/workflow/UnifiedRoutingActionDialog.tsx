@@ -318,8 +318,8 @@ export function UnifiedRoutingActionDialog({
                 {isReviewOnly
                   ? t('title_send_review', 'Send for Review Only')
                   : actionType === 'RETURN'
-                  ? t('title_return_proposal', 'Return Proposal to Previous Stage')
-                  : t('title_forward_proposal', 'Route Proposal Forward')}
+                    ? t('title_return_proposal', 'Return Proposal to Previous Stage')
+                    : t('title_forward_proposal', 'Route Proposal Forward')}
               </span>
             </DialogTitle>
 
@@ -341,8 +341,8 @@ export function UnifiedRoutingActionDialog({
             {isReviewOnly
               ? t('review_only_desc', 'Advisory review only: task will NOT advance workflow stage.')
               : actionType === 'RETURN'
-              ? t('return_desc', 'Select previous stage and document reasons for return.')
-              : t('forward_desc', 'Verify stage gates and route proposal to the designated desk.')}
+                ? t('return_desc', 'Select previous stage and document reasons for return.')
+                : t('forward_desc', 'Verify stage gates and route proposal to the designated desk.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -360,18 +360,16 @@ export function UnifiedRoutingActionDialog({
                 <button
                   type="button"
                   onClick={() => setMode('AUTO')}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                    mode === 'AUTO' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground'
-                  }`}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${mode === 'AUTO' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
                 >
                   {t('mode_auto', 'AUTO')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('SUGGEST')}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                    mode === 'SUGGEST' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground'
-                  }`}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${mode === 'SUGGEST' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground'
+                    }`}
                 >
                   {t('mode_suggest', 'SUGGEST')}
                 </button>
@@ -379,11 +377,10 @@ export function UnifiedRoutingActionDialog({
                   <button
                     type="button"
                     onClick={() => setMode('OVERRIDE')}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
-                      mode === 'OVERRIDE'
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${mode === 'OVERRIDE'
                         ? 'bg-destructive/10 text-destructive border border-destructive/30'
                         : 'text-muted-foreground'
-                    }`}
+                      }`}
                   >
                     {t('mode_override', 'OVERRIDE')}
                   </button>
@@ -401,11 +398,10 @@ export function UnifiedRoutingActionDialog({
                       key={target.code}
                       type="button"
                       onClick={() => setSelectedReturnTarget(target.code)}
-                      className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
-                        selectedReturnTarget === target.code
+                      className={`p-2.5 rounded-lg border text-left text-xs transition-all ${selectedReturnTarget === target.code
                           ? 'border-amber-600 bg-amber-500/10 font-bold text-foreground'
                           : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span>{target.label}</span>
@@ -469,9 +465,8 @@ export function UnifiedRoutingActionDialog({
                     {desks.map((desk, idx) => (
                       <div
                         key={idx}
-                        className={`p-2.5 rounded-lg border text-xs flex items-center justify-between flex-wrap gap-2 ${
-                          desk.vacant ? 'border-amber-500/40 bg-amber-500/5' : 'border-border bg-muted/20'
-                        }`}
+                        className={`p-2.5 rounded-lg border text-xs flex items-center justify-between flex-wrap gap-2 ${desk.vacant ? 'border-amber-500/40 bg-amber-500/5' : 'border-border bg-muted/20'
+                          }`}
                       >
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
@@ -510,11 +505,10 @@ export function UnifiedRoutingActionDialog({
                             key={a.userId}
                             type="button"
                             onClick={() => toggleAssignee(a.userId)}
-                            className={`px-2.5 py-1 rounded-md text-xs border transition-all flex items-center gap-1.5 ${
-                              isSelected
+                            className={`px-2.5 py-1 rounded-md text-xs border transition-all flex items-center gap-1.5 ${isSelected
                                 ? 'bg-primary text-primary-foreground border-primary font-medium'
                                 : 'bg-background hover:bg-muted text-foreground border-border'
-                            }`}
+                              }`}
                           >
                             <span>{a.name}</span>
                             <span className="opacity-70 text-[10px]">({a.role})</span>
@@ -559,9 +553,8 @@ export function UnifiedRoutingActionDialog({
                   {t('justification_label', 'Justification / Purpose')} *
                 </Label>
                 <span
-                  className={`text-[11px] font-mono ${
-                    isJustificationValid ? 'text-muted-foreground' : 'text-destructive font-bold'
-                  }`}
+                  className={`text-[11px] font-mono ${isJustificationValid ? 'text-muted-foreground' : 'text-destructive font-bold'
+                    }`}
                 >
                   {trimmedJustification.length} / 20 {t('chars_min', 'min chars')}
                 </span>
@@ -575,9 +568,8 @@ export function UnifiedRoutingActionDialog({
                   'justification_placeholder',
                   'Detailed statutory justification for this routing action (minimum 20 characters)...'
                 )}
-                className={`text-xs ${
-                  trimmedJustification.length > 0 && !isJustificationValid ? 'border-destructive focus-visible:ring-destructive' : ''
-                }`}
+                className={`text-xs ${trimmedJustification.length > 0 && !isJustificationValid ? 'border-destructive focus-visible:ring-destructive' : ''
+                  }`}
               />
             </div>
 
@@ -614,18 +606,16 @@ export function UnifiedRoutingActionDialog({
                 {sections.map((sec: any) => (
                   <div
                     key={sec.key}
-                    className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
-                      sec.isComplete ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-destructive/5 border-destructive/20'
-                    }`}
+                    className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${sec.isComplete ? 'bg-emerald-500/5 border-emerald-500/20' : 'bg-destructive/5 border-destructive/20'
+                      }`}
                   >
                     <span className="font-medium text-foreground">{sec.label}</span>
                     <Badge
                       variant="outline"
-                      className={`text-[10px] gap-1 ${
-                        sec.isComplete
+                      className={`text-[10px] gap-1 ${sec.isComplete
                           ? 'text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                           : 'text-destructive border-destructive/30 font-bold'
-                      }`}
+                        }`}
                     >
                       {sec.isComplete ? (
                         <>
@@ -672,11 +662,10 @@ export function UnifiedRoutingActionDialog({
             size="sm"
             onClick={handleSubmit}
             disabled={!isJustificationValid || isGateBlocked || isTargetMissing || executeMutation.isPending}
-            className={`gap-1.5 shadow-sm text-xs font-semibold ${
-              actionType === 'RETURN'
+            className={`gap-1.5 shadow-sm text-xs font-semibold ${actionType === 'RETURN'
                 ? 'bg-amber-600 hover:bg-amber-700 text-white'
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-            }`}
+              }`}
           >
             {executeMutation.isPending ? (
               <>
@@ -690,8 +679,8 @@ export function UnifiedRoutingActionDialog({
                   {isReviewOnly
                     ? t('confirm_send_review', 'Confirm Review Request')
                     : actionType === 'RETURN'
-                    ? t('confirm_return', 'Confirm Return')
-                    : t('confirm_forward', 'Confirm & Route')}
+                      ? t('confirm_return', 'Confirm Return')
+                      : t('confirm_forward', 'Confirm & Route')}
                 </span>
               </>
             )}

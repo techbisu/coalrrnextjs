@@ -293,6 +293,7 @@ export class SealDossierUseCase {
     actorUserId: number | string
     actorRole?: string
     processInstanceId?: string
+    allowEmpty?: boolean
   }): Promise<Result<SealRecord>> {
     try {
       const exchangeType = SEAL_TRIGGER_STATES[params.triggerState]
@@ -328,7 +329,7 @@ export class SealDossierUseCase {
       })
 
       const artifacts = await this.collectArtifacts(params.entityType, params.entityId)
-      if (artifacts.length === 0) {
+      if (artifacts.length === 0 && !params.allowEmpty) {
         return Fail(`SealDossier: zero whitelist artifacts for ${params.entityId} — refusing to seal an empty dossier (BR-21)`)
       }
 

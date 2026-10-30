@@ -78,4 +78,3 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDocEngineDI.getDocumentInstancesUseCase = getDocumentInstancesUseCase
   globalForDocEngineDI.signDocumentUseCase = signDocumentUseCase
 }
-

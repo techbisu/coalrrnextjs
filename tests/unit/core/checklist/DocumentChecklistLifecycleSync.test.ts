@@ -20,9 +20,16 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: {
+    publish: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
     logCustomAction: vi.fn().mockResolvedValue(undefined),
+    updateRecord: vi.fn().mockResolvedValue(undefined),
   },
 }))
 

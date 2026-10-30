@@ -48,23 +48,29 @@ export async function GET(req: NextRequest) {
 
           while (hasMore && !closed && burstLimit > 0) {
             burstLimit--;
+            const timeCondition = {
+              OR: [
+                { created_at: { gt: lastCheckedTime } },
+                {
+                  created_at: lastCheckedTime,
+                  id: { notIn: Array.from(processedIdsAtLastTime) },
+                },
+              ],
+            };
+
+            const entityCondition = entityId
+              ? {
+                  OR: [
+                    { payload: { path: ['entity_id'], equals: entityId } },
+                    { payload: { path: ['data', 'checkable_id'], equals: entityId } },
+                    { payload: { path: ['data', 'entity_id'], equals: entityId } },
+                  ],
+                }
+              : null;
+
             const recentEvents = await db.outbox_events.findMany({
               where: {
-                OR: [
-                  { created_at: { gt: lastCheckedTime } },
-                  {
-                    created_at: lastCheckedTime,
-                    id: { notIn: Array.from(processedIdsAtLastTime) },
-                  },
-                ],
-                ...(entityType && entityId
-                  ? {
-                      payload: {
-                        path: ['entity_id'],
-                        equals: entityId,
-                      },
-                    }
-                  : {}),
+                AND: entityCondition ? [timeCondition, entityCondition] : [timeCondition],
               },
               take: 50,
               orderBy: [{ created_at: 'asc' }, { id: 'asc' }],

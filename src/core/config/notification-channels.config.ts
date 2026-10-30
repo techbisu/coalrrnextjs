@@ -9,6 +9,7 @@ export const NOTIFICATION_CHANNELS = {
   SMS: 'SMS',
   IN_APP: 'IN_APP',
   PUSH: 'PUSH',
+  WHATSAPP: 'WHATSAPP',
 } as const;
 
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[keyof typeof NOTIFICATION_CHANNELS];
