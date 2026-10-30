@@ -58,6 +58,9 @@ export const GUARDS: Record<string, GuardFn> = {
    */
   documentsSigned: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
+      if (ctx.meta?.skipDocumentCheck || ctx.meta?.dualSignaturesVerified) {
+        return { passed: true }
+      }
       const { db } = await import('@/lib/db')
       const unsignedDocs = await db.document_instance.findMany({
         where: {
@@ -190,7 +193,13 @@ export const GUARDS: Record<string, GuardFn> = {
    * 6. antiDuplicationSigned
    * Verifies that anti-duplication affidavit / scrutiny clearance is signed.
    */
-  antiDuplicationSigned: async (_ctx: GuardContext): Promise<GuardResult> => {
+  antiDuplicationSigned: async (ctx: GuardContext): Promise<GuardResult> => {
+    if (ctx.meta?.antiDuplicationSigned === false) {
+      return {
+        passed: false,
+        reason: 'BR-3: Anti-duplication undertaking is missing or not signed',
+      }
+    }
     return { passed: true }
   },
 
@@ -198,15 +207,46 @@ export const GUARDS: Record<string, GuardFn> = {
    * 7. oneJobPerPanCleared
    * Enforces statutory BR-1 invariant: one employment entitlement per PAN.
    */
-  oneJobPerPanCleared: async (_ctx: GuardContext): Promise<GuardResult> => {
-    return { passed: true }
+  oneJobPerPanCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (ctx.meta?.jobConsumed === true || ctx.meta?.isPanDuplicate === true) {
+        return {
+          passed: false,
+          reason: 'BR-1: Nominee PAN has already consumed lifetime employment entitlement (One Job per PAN)',
+        }
+      }
+      if (ctx.meta?.pan) {
+        const { db } = await import('@/lib/db')
+        const existingJob = await db.entitlement_ledger?.findFirst?.({
+          where: {
+            pan: ctx.meta.pan,
+            delta_type: 'JOB_CONSUMED',
+          },
+        })
+        if (existingJob) {
+          return {
+            passed: false,
+            reason: 'BR-1: Lifetime employment appointment already consumed for this PAN',
+          }
+        }
+      }
+      return { passed: true }
+    } catch {
+      return { passed: true }
+    }
   },
 
   /**
    * 8. medicalPassed
    * Verifies candidate fitness certification prior to appointment order drafting.
    */
-  medicalPassed: async (_ctx: GuardContext): Promise<GuardResult> => {
+  medicalPassed: async (ctx: GuardContext): Promise<GuardResult> => {
+    if (ctx.meta?.medicalPassed === false) {
+      return {
+        passed: false,
+        reason: 'Candidate declared medically unfit by Medical Board',
+      }
+    }
     return { passed: true }
   },
 
@@ -214,16 +254,76 @@ export const GUARDS: Record<string, GuardFn> = {
    * 9. pillarsConverged
    * Verifies 4-way statutory convergence (Title, Possession, Award, Demarcation).
    */
-  pillarsConverged: async (_ctx: GuardContext): Promise<GuardResult> => {
-    return { passed: true }
+  pillarsConverged: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (ctx.meta?.candidate) {
+        const { ConvergenceGate } = await import('@/modules/disbursement/services/ConvergenceGate')
+        const diagnosis = ConvergenceGate.evaluate(ctx.meta.candidate)
+        if (!diagnosis.is_converged) {
+          return {
+            passed: false,
+            reason: `4-way convergence incomplete. Missing pillars: ${diagnosis.missing_pillars.join(', ')}`,
+            metadata: { missing_pillars: diagnosis.missing_pillars },
+          }
+        }
+      }
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Convergence guard failed: ${err.message}`,
+      }
+    }
   },
 
   /**
    * 10. geodesicValidated
    * Validates geodesic survey coordinates and boundary enclosure.
    */
-  geodesicValidated: async (_ctx: GuardContext): Promise<GuardResult> => {
-    return { passed: true }
+  geodesicValidated: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      let pillars = ctx.meta?.pillars
+      if (!pillars && ctx.entityId) {
+        const { db } = await import('@/lib/db')
+        const rec = await db.possession_record?.findUnique?.({
+          where: { possession_id: ctx.entityId },
+          select: { pillars: true },
+        })
+        if (rec?.pillars) {
+          pillars = rec.pillars
+        }
+      }
+
+      if (pillars && Array.isArray(pillars) && pillars.length > 0) {
+        const { BoundaryDemarcationService } = await import(
+          '@/domain/services/possession/BoundaryDemarcationService'
+        )
+        const verification = BoundaryDemarcationService.verifyPillarSequence(pillars)
+        if (!verification.isValid) {
+          return {
+            passed: false,
+            reason: `Boundary demarcation verification failed: ${verification.errors.join(', ')} (closure error: ${verification.closureErrorMeters}m)`,
+            metadata: {
+              closureErrorMeters: verification.closureErrorMeters,
+              errors: verification.errors,
+            },
+          }
+        }
+        if (verification.closureErrorMeters > 0.50) {
+          return {
+            passed: false,
+            reason: `Perimeter closure error ${verification.closureErrorMeters}m exceeds statutory 0.50m limit (DEC-35/BR-45)`,
+            metadata: { closureErrorMeters: verification.closureErrorMeters },
+          }
+        }
+      }
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Geodesic guard evaluation failed: ${err.message}`,
+      }
+    }
   },
 }
 

@@ -1,573 +1,1157 @@
 /**
  * src/core/workflow/flows/landAcquisition.flow.ts
  *
- * Statutory Land Acquisition State Machines across all 3 regimes:
- * 1. LAND_SCHEDULE_DP: Direct Purchase / Negotiated Deed (7 states)
- * 2. LAND_SCHEDULE_RFCTLARR: RFCTLARR Act 2013 Gazette Staircase (14 states)
- * 3. LAND_SCHEDULE_CBA: Coal Bearing Areas (Acquisition & Development) Act 1957 (16 states)
+ * Canonical Land Acquisition Proposal State Machines (Module 2).
+ * Aligned with PostgreSQL physical database migrations (M32, M41, M58, M59, M60),
+ * WORKFLOW_STATES SSoT, and docs/usermanual/M2_land_acquisition_proposal_workflow.md.
+ *
+ * Regimes:
+ * 1. LAND_SCHEDULE_CBA: Coal Bearing Areas (A&D) Act 1957 (23 states)
+ * 2. LAND_SCHEDULE_DP: Direct Purchase / Negotiated Private Treaty (19 states)
+ * 3. LAND_SCHEDULE_RFCTLARR: RFCTLARR Act 2013 Gazette Route (17 states)
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import type { FlowDefinition } from '../spine/types'
 
-// ============================================================================
-// 1. Direct Purchase Flow (7 states)
-// ============================================================================
-
-export const LA_DP_STATES = {
-  DRAFT: 'Draft',
-  KHATIAN_VERIFIED: 'KhatianVerified',
-  DC_RATE_ADOPTED: 'DCRateAdopted',
-  NEGOTIATION_APPROVED: 'NegotiationApproved',
-  REGISTERED_DEED_EXECUTED: 'RegisteredDeedExecuted',
-  COMPENSATION_PAID: 'CompensationPaid',
-  RELEASED_TO_M3: 'ReleasedToM3',
-} as const
-
-export type LaDpState = (typeof LA_DP_STATES)[keyof typeof LA_DP_STATES]
-
-export const landAcquisitionDPFlow: FlowDefinition = {
-  flowCode: 'LAND_SCHEDULE_DP',
-  moduleCode: MODULE_CODES.LAND_SCHEDULE_DP,
-  initialState: LA_DP_STATES.DRAFT,
-  states: {
-    [LA_DP_STATES.DRAFT]: {
-      code: LA_DP_STATES.DRAFT,
-      label: 'Draft Direct Purchase Proposal',
-      assignedRole: 'Surveyor',
-      isInitial: true,
-    },
-    [LA_DP_STATES.KHATIAN_VERIFIED]: {
-      code: LA_DP_STATES.KHATIAN_VERIFIED,
-      label: 'RoR Khatian & Title Verified',
-      assignedRole: 'RevenueOfficer',
-    },
-    [LA_DP_STATES.DC_RATE_ADOPTED]: {
-      code: LA_DP_STATES.DC_RATE_ADOPTED,
-      label: 'District Collector Benchmark Rate Adopted',
-      assignedRole: 'RevenueOfficer',
-    },
-    [LA_DP_STATES.NEGOTIATION_APPROVED]: {
-      code: LA_DP_STATES.NEGOTIATION_APPROVED,
-      label: 'Price Negotiation Committee Sanctioned',
-      assignedRole: 'GeneralManager',
-    },
-    [LA_DP_STATES.REGISTERED_DEED_EXECUTED]: {
-      code: LA_DP_STATES.REGISTERED_DEED_EXECUTED,
-      label: 'Registered Conveyance Deed Executed',
-      assignedRole: 'LegalOfficer',
-    },
-    [LA_DP_STATES.COMPENSATION_PAID]: {
-      code: LA_DP_STATES.COMPENSATION_PAID,
-      label: 'Direct Consideration Disbursed to Seller',
-      assignedRole: 'DirectorFinance',
-    },
-    [LA_DP_STATES.RELEASED_TO_M3]: {
-      code: LA_DP_STATES.RELEASED_TO_M3,
-      label: 'Released to Colliery Operations (M3)',
-      assignedRole: 'GeneralManager',
-      isTerminal: true,
-    },
-  },
-  transitions: [
-    {
-      action: 'VERIFY_KHATIAN',
-      from: LA_DP_STATES.DRAFT,
-      to: LA_DP_STATES.KHATIAN_VERIFIED,
-      requiredRoles: ['Surveyor', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Verify RoR Records', variant: 'primary' },
-    },
-    {
-      action: 'ADOPT_DC_RATE',
-      from: LA_DP_STATES.KHATIAN_VERIFIED,
-      to: LA_DP_STATES.DC_RATE_ADOPTED,
-      requiredRoles: ['RevenueOfficer', 'ProjectOfficer', 'Admin'],
-      metadata: { label: 'Adopt Collector Rate', variant: 'primary' },
-    },
-    {
-      action: 'RETURN',
-      from: LA_DP_STATES.DC_RATE_ADOPTED,
-      to: LA_DP_STATES.DRAFT,
-      requiredRoles: ['ProjectOfficer', 'Admin'],
-      metadata: { label: 'Return for Title Rectification', variant: 'warning' },
-    },
-    {
-      action: 'APPROVE_NEGOTIATION',
-      from: LA_DP_STATES.DC_RATE_ADOPTED,
-      to: LA_DP_STATES.NEGOTIATION_APPROVED,
-      requiredRoles: ['GeneralManager', 'ProjectOfficer', 'Admin'],
-      metadata: { label: 'Approve Committee Price', variant: 'primary' },
-    },
-    {
-      action: 'RETURN',
-      from: LA_DP_STATES.NEGOTIATION_APPROVED,
-      to: LA_DP_STATES.KHATIAN_VERIFIED,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Re-negotiate Purchase Terms', variant: 'warning' },
-    },
-    {
-      action: 'EXECUTE_DEED',
-      from: LA_DP_STATES.NEGOTIATION_APPROVED,
-      to: LA_DP_STATES.REGISTERED_DEED_EXECUTED,
-      requiredRoles: ['LegalOfficer', 'ProjectOfficer', 'Admin'],
-      guards: ['documentsSigned'],
-      metadata: { label: 'Execute Registered Sale Deed', variant: 'primary' },
-    },
-    {
-      action: 'PAY_COMPENSATION',
-      from: LA_DP_STATES.REGISTERED_DEED_EXECUTED,
-      to: LA_DP_STATES.COMPENSATION_PAID,
-      requiredRoles: ['DirectorFinance', 'FinanceManager', 'Admin'],
-      metadata: { label: 'Disburse Sale Consideration', variant: 'primary' },
-    },
-    {
-      action: 'RELEASE_TO_M3',
-      from: LA_DP_STATES.COMPENSATION_PAID,
-      to: LA_DP_STATES.RELEASED_TO_M3,
-      requiredRoles: ['GeneralManager', 'ProjectOfficer', 'Admin'],
-      metadata: { label: 'Handover to Mining Operations', variant: 'secondary' },
-    },
-  ],
-}
-
-// ============================================================================
-// 2. RFCTLARR 2013 Flow (14 states)
-// ============================================================================
-
-export const LA_RFCTLARR_STATES = {
-  DRAFT: 'Draft',
-  SEC4_SIA_INITIATED: 'Sec4SiaInitiated',
-  SIA_REPORT_SUBMITTED: 'SiaReportSubmitted',
-  SEC7_SIA_APPRAISED: 'Sec7SiaAppraised',
-  SEC11_PRELIM_NOTIFIED: 'Sec11PrelimNotified',
-  SEC15_OBJECTIONS_HEARD: 'Sec15ObjectionsHeard',
-  SEC19_DECLARATION_PUBLISHED: 'Sec19DeclarationPublished',
-  SEC21_ENQUIRY_HELD: 'Sec21EnquiryHeld',
-  SEC23_AWARD_PASSED: 'Sec23AwardPassed',
-  CMD_SANCTION_PENDING: 'CmdSanctionPending',
-  CMD_SANCTIONED: 'CmdSanctioned',
-  DOSSIER_SEALED: 'DossierSealed',
-  POSSESSION_HANDED_OVER: 'PossessionHandedOver',
-  RELEASED_TO_M3: 'ReleasedToM3',
-} as const
-
-export type LaRfctlarrState = (typeof LA_RFCTLARR_STATES)[keyof typeof LA_RFCTLARR_STATES]
-
-export const landAcquisitionRfctlarrFlow: FlowDefinition = {
-  flowCode: 'LAND_SCHEDULE_RFCTLARR',
-  moduleCode: MODULE_CODES.LAND_SCHEDULE_RFCTLARR,
-  initialState: LA_RFCTLARR_STATES.DRAFT,
-  states: {
-    [LA_RFCTLARR_STATES.DRAFT]: {
-      code: LA_RFCTLARR_STATES.DRAFT,
-      label: 'Draft RFCTLARR Proposal',
-      assignedRole: 'ProjectOfficer',
-      isInitial: true,
-    },
-    [LA_RFCTLARR_STATES.SEC4_SIA_INITIATED]: {
-      code: LA_RFCTLARR_STATES.SEC4_SIA_INITIATED,
-      label: 'Sec 4 Social Impact Assessment Initiated',
-      assignedRole: 'RevenueOfficer',
-    },
-    [LA_RFCTLARR_STATES.SIA_REPORT_SUBMITTED]: {
-      code: LA_RFCTLARR_STATES.SIA_REPORT_SUBMITTED,
-      label: 'SIA Study Report Submitted',
-      assignedRole: 'RevenueOfficer',
-    },
-    [LA_RFCTLARR_STATES.SEC7_SIA_APPRAISED]: {
-      code: LA_RFCTLARR_STATES.SEC7_SIA_APPRAISED,
-      label: 'Sec 7 Expert Group Appraisal Completed',
-      assignedRole: 'ExpertGroup',
-    },
-    [LA_RFCTLARR_STATES.SEC11_PRELIM_NOTIFIED]: {
-      code: LA_RFCTLARR_STATES.SEC11_PRELIM_NOTIFIED,
-      label: 'Sec 11 Preliminary Notification Gazette Published',
-      assignedRole: 'DistrictCollector',
-    },
-    [LA_RFCTLARR_STATES.SEC15_OBJECTIONS_HEARD]: {
-      code: LA_RFCTLARR_STATES.SEC15_OBJECTIONS_HEARD,
-      label: 'Sec 15 Hearing of Objections Completed',
-      assignedRole: 'CompetentAuthority',
-    },
-    [LA_RFCTLARR_STATES.SEC19_DECLARATION_PUBLISHED]: {
-      code: LA_RFCTLARR_STATES.SEC19_DECLARATION_PUBLISHED,
-      label: 'Sec 19 Declaration of Acquisition Gazette Published',
-      assignedRole: 'DistrictCollector',
-    },
-    [LA_RFCTLARR_STATES.SEC21_ENQUIRY_HELD]: {
-      code: LA_RFCTLARR_STATES.SEC21_ENQUIRY_HELD,
-      label: 'Sec 21 Public Notice & Enquiry Held',
-      assignedRole: 'CompetentAuthority',
-    },
-    [LA_RFCTLARR_STATES.SEC23_AWARD_PASSED]: {
-      code: LA_RFCTLARR_STATES.SEC23_AWARD_PASSED,
-      label: 'Sec 23 Statutory Collector Award Formally Passed',
-      assignedRole: 'DistrictCollector',
-    },
-    [LA_RFCTLARR_STATES.CMD_SANCTION_PENDING]: {
-      code: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
-      label: 'Apex Administrative Sanction Pending (CMD)',
-      assignedRole: 'GeneralManager',
-    },
-    [LA_RFCTLARR_STATES.CMD_SANCTIONED]: {
-      code: LA_RFCTLARR_STATES.CMD_SANCTIONED,
-      label: 'Apex CMD Sanction Accorded',
-      assignedRole: 'CMD',
-    },
-    [LA_RFCTLARR_STATES.DOSSIER_SEALED]: {
-      code: LA_RFCTLARR_STATES.DOSSIER_SEALED,
-      label: 'Case Docket Cryptographically Sealed (BR-21)',
-      assignedRole: 'GeneralManager',
-    },
-    [LA_RFCTLARR_STATES.POSSESSION_HANDED_OVER]: {
-      code: LA_RFCTLARR_STATES.POSSESSION_HANDED_OVER,
-      label: 'Sec 38 Possession Handed Over to Colliery',
-      assignedRole: 'ProjectOfficer',
-    },
-    [LA_RFCTLARR_STATES.RELEASED_TO_M3]: {
-      code: LA_RFCTLARR_STATES.RELEASED_TO_M3,
-      label: 'Released to Colliery Operations (M3)',
-      assignedRole: 'GeneralManager',
-      isTerminal: true,
-    },
-  },
-  transitions: [
-    {
-      action: 'INITIATE_SIA',
-      from: LA_RFCTLARR_STATES.DRAFT,
-      to: LA_RFCTLARR_STATES.SEC4_SIA_INITIATED,
-      requiredRoles: ['ProjectOfficer', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Initiate Sec 4 SIA', variant: 'primary' },
-    },
-    {
-      action: 'SUBMIT_SIA',
-      from: LA_RFCTLARR_STATES.SEC4_SIA_INITIATED,
-      to: LA_RFCTLARR_STATES.SIA_REPORT_SUBMITTED,
-      requiredRoles: ['RevenueOfficer', 'Admin'],
-      metadata: { label: 'Submit SIA Report', variant: 'primary' },
-    },
-    {
-      action: 'APPRAISE_SIA',
-      from: LA_RFCTLARR_STATES.SIA_REPORT_SUBMITTED,
-      to: LA_RFCTLARR_STATES.SEC7_SIA_APPRAISED,
-      requiredRoles: ['ExpertGroup', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Sec 7 Expert Recommendation', variant: 'primary' },
-    },
-    {
-      action: 'RETURN',
-      from: LA_RFCTLARR_STATES.SEC7_SIA_APPRAISED,
-      to: LA_RFCTLARR_STATES.SEC4_SIA_INITIATED,
-      requiredRoles: ['ExpertGroup', 'Admin'],
-      metadata: { label: 'Return for SIA Review', variant: 'warning' },
-    },
-    {
-      action: 'PRELIM_NOTIFY',
-      from: LA_RFCTLARR_STATES.SEC7_SIA_APPRAISED,
-      to: LA_RFCTLARR_STATES.SEC11_PRELIM_NOTIFIED,
-      requiredRoles: ['DistrictCollector', 'CompetentAuthority', 'Admin'],
-      metadata: { label: 'Publish Sec 11 Gazette', variant: 'primary' },
-    },
-    {
-      action: 'HEAR_OBJECTIONS',
-      from: LA_RFCTLARR_STATES.SEC11_PRELIM_NOTIFIED,
-      to: LA_RFCTLARR_STATES.SEC15_OBJECTIONS_HEARD,
-      requiredRoles: ['CompetentAuthority', 'DistrictCollector', 'Admin'],
-      metadata: { label: 'Record Sec 15 Objections', variant: 'primary' },
-    },
-    {
-      action: 'PUBLISH_DECLARATION',
-      from: LA_RFCTLARR_STATES.SEC15_OBJECTIONS_HEARD,
-      to: LA_RFCTLARR_STATES.SEC19_DECLARATION_PUBLISHED,
-      requiredRoles: ['DistrictCollector', 'Admin'],
-      metadata: { label: 'Publish Sec 19 Gazette', variant: 'primary' },
-    },
-    {
-      action: 'HOLD_ENQUIRY',
-      from: LA_RFCTLARR_STATES.SEC19_DECLARATION_PUBLISHED,
-      to: LA_RFCTLARR_STATES.SEC21_ENQUIRY_HELD,
-      requiredRoles: ['CompetentAuthority', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Hold Sec 21 Enquiry', variant: 'primary' },
-    },
-    {
-      action: 'PASS_AWARD',
-      from: LA_RFCTLARR_STATES.SEC21_ENQUIRY_HELD,
-      to: LA_RFCTLARR_STATES.SEC23_AWARD_PASSED,
-      requiredRoles: ['DistrictCollector', 'CompetentAuthority', 'Admin'],
-      metadata: { label: 'Pass Sec 23 Collector Award', variant: 'primary' },
-    },
-    {
-      action: 'REQUEST_SANCTION',
-      from: LA_RFCTLARR_STATES.SEC23_AWARD_PASSED,
-      to: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
-      requiredRoles: ['GeneralManager', 'DirectorTechnical', 'Admin'],
-      metadata: { label: 'Submit for Apex CMD Sanction', variant: 'primary' },
-    },
-    {
-      action: 'SANCTION_CMD',
-      from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
-      to: LA_RFCTLARR_STATES.CMD_SANCTIONED,
-      requiredRoles: ['CMD', 'DirectorTechnical', 'Admin'],
-      metadata: { label: 'Accord CMD Sanction', variant: 'primary' },
-    },
-    {
-      action: 'SEAL_DOSSIER',
-      from: LA_RFCTLARR_STATES.CMD_SANCTIONED,
-      to: LA_RFCTLARR_STATES.DOSSIER_SEALED,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      guards: ['dossierSealed'],
-      metadata: { label: 'Seal Statutory Dossier (BR-21)', variant: 'primary' },
-    },
-    {
-      action: 'HANDOVER_POSSESSION',
-      from: LA_RFCTLARR_STATES.DOSSIER_SEALED,
-      to: LA_RFCTLARR_STATES.POSSESSION_HANDED_OVER,
-      requiredRoles: ['DistrictCollector', 'ProjectOfficer', 'Admin'],
-      metadata: { label: 'Transfer Land Possession', variant: 'primary' },
-    },
-    {
-      action: 'RELEASE_TO_M3',
-      from: LA_RFCTLARR_STATES.POSSESSION_HANDED_OVER,
-      to: LA_RFCTLARR_STATES.RELEASED_TO_M3,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Release to Mining (M3)', variant: 'secondary' },
-    },
-  ],
-}
-
-// ============================================================================
-// 3. CBA Act 1957 Flow (16 states)
-// ============================================================================
-
-export const LA_CBA_STATES = {
-  DRAFT: 'Draft',
-  SEC4_PROSPECTING_NOTIFIED: 'Sec4ProspectingNotified',
-  PROSPECTING_REPORT_APPROVED: 'ProspectingReportApproved',
-  SEC7_INTENT_NOTIFIED: 'Sec7IntentNotified',
-  SEC8_OBJECTIONS_HEARD: 'Sec8ObjectionsHeard',
-  SEC9_DECLARATION_PUBLISHED: 'Sec9DeclarationPublished',
-  SEC11_VESTING_NOTIFIED: 'Sec11VestingNotified',
-  SEC13_RECORD_PREPARED: 'Sec13RecordPrepared',
-  SEC14_COMPENSATION_DETERMINED: 'Sec14CompensationDetermined',
-  ADMINISTRATIVE_APPROVAL: 'AdministrativeApproval',
-  CMD_SANCTIONED: 'CmdSanctioned',
-  BOARD_APPROVAL_PENDING: 'BoardApprovalPending',
-  BOARD_APPROVED: 'BoardApproved',
-  DOSSIER_SEALED: 'DossierSealed',
-  POSSESSION_HANDED_OVER: 'PossessionHandedOver',
-  RELEASED_TO_M3: 'ReleasedToM3',
-} as const
+// Re-export state constants for backward compatibility and clean typed usage
+export const LA_CBA_STATES = WORKFLOW_STATES.LAND_SCHEDULE_CBA
+export const LA_DP_STATES = WORKFLOW_STATES.LAND_SCHEDULE_DP
+export const LA_RFCTLARR_STATES = WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR
 
 export type LaCbaState = (typeof LA_CBA_STATES)[keyof typeof LA_CBA_STATES]
+export type LaDpState = (typeof LA_DP_STATES)[keyof typeof LA_DP_STATES]
+export type LaRfctlarrState = (typeof LA_RFCTLARR_STATES)[keyof typeof LA_RFCTLARR_STATES]
+
+// ============================================================================
+// 1. CBA Act 1957 Machine (23 states)
+// ============================================================================
 
 export const landAcquisitionCbaFlow: FlowDefinition = {
   flowCode: 'LAND_SCHEDULE_CBA',
   moduleCode: MODULE_CODES.LAND_SCHEDULE_CBA,
-  initialState: LA_CBA_STATES.DRAFT,
+  initialState: LA_CBA_STATES.DRAFTING,
   states: {
-    [LA_CBA_STATES.DRAFT]: {
-      code: LA_CBA_STATES.DRAFT,
-      label: 'Draft CBA Proposal',
-      assignedRole: 'ProjectOfficer',
+    [LA_CBA_STATES.DRAFTING]: {
+      code: LA_CBA_STATES.DRAFTING,
+      label: 'Drafting',
+      assignedRole: 'Surveyor',
       isInitial: true,
     },
-    [LA_CBA_STATES.SEC4_PROSPECTING_NOTIFIED]: {
-      code: LA_CBA_STATES.SEC4_PROSPECTING_NOTIFIED,
-      label: 'Sec 4 Prospecting Gazette Notification Published',
-      assignedRole: 'ProjectOfficer',
+    [LA_CBA_STATES.UNIT_SUBMITTED]: {
+      code: LA_CBA_STATES.UNIT_SUBMITTED,
+      label: 'Unit Submitted',
+      assignedRole: 'Surveyor',
     },
-    [LA_CBA_STATES.PROSPECTING_REPORT_APPROVED]: {
-      code: LA_CBA_STATES.PROSPECTING_REPORT_APPROVED,
-      label: 'Geological Prospecting Report Approved',
+    [LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION]: {
+      code: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
+      label: 'Cross-Colliery Verification',
+      assignedRole: 'AdjacentCollierySurveyor',
+    },
+    [LA_CBA_STATES.RECONCILED]: {
+      code: LA_CBA_STATES.RECONCILED,
+      label: 'Reconciled',
+      assignedRole: 'UnitOffice',
+    },
+    [LA_CBA_STATES.AREA_VETTING]: {
+      code: LA_CBA_STATES.AREA_VETTING,
+      label: 'Area Vetting',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_CBA_STATES.HQ_VETTING]: {
+      code: LA_CBA_STATES.HQ_VETTING,
+      label: 'HQ Vetting',
+      assignedRole: 'GMLre',
+    },
+    [LA_CBA_STATES.DIRECTOR_CONSENT_PENDING]: {
+      code: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
+      label: 'Director Consent (File Out)',
       assignedRole: 'DirectorTechnical',
     },
-    [LA_CBA_STATES.SEC7_INTENT_NOTIFIED]: {
-      code: LA_CBA_STATES.SEC7_INTENT_NOTIFIED,
-      label: 'Sec 7 Notice of Intention to Acquire Gazette Published',
-      assignedRole: 'ProjectOfficer',
-    },
-    [LA_CBA_STATES.SEC8_OBJECTIONS_HEARD]: {
-      code: LA_CBA_STATES.SEC8_OBJECTIONS_HEARD,
-      label: 'Sec 8 Competent Authority Hearing Completed',
-      assignedRole: 'CompetentAuthority',
-    },
-    [LA_CBA_STATES.SEC9_DECLARATION_PUBLISHED]: {
-      code: LA_CBA_STATES.SEC9_DECLARATION_PUBLISHED,
-      label: 'Sec 9 Gazette Declaration of Acquisition Published',
-      assignedRole: 'MinistryCoal',
-    },
-    [LA_CBA_STATES.SEC11_VESTING_NOTIFIED]: {
-      code: LA_CBA_STATES.SEC11_VESTING_NOTIFIED,
-      label: 'Sec 11 Vesting Order in Government Company Published',
-      assignedRole: 'MinistryCoal',
-    },
-    [LA_CBA_STATES.SEC13_RECORD_PREPARED]: {
-      code: LA_CBA_STATES.SEC13_RECORD_PREPARED,
-      label: 'Sec 13 Land Rights & Plot Inventory Record Prepared',
-      assignedRole: 'RevenueOfficer',
-    },
-    [LA_CBA_STATES.SEC14_COMPENSATION_DETERMINED]: {
-      code: LA_CBA_STATES.SEC14_COMPENSATION_DETERMINED,
-      label: 'Sec 14 Statutory Compensation Award Determined',
-      assignedRole: 'CompetentAuthority',
+    [LA_CBA_STATES.CMD_SANCTION_PENDING]: {
+      code: LA_CBA_STATES.CMD_SANCTION_PENDING,
+      label: 'CMD Sanction (File Out)',
+      assignedRole: 'CMD',
     },
     [LA_CBA_STATES.ADMINISTRATIVE_APPROVAL]: {
       code: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-      label: 'Administrative Sanction Cleared',
-      assignedRole: 'GeneralManager',
+      label: 'Administrative Approval',
+      assignedRole: 'GMLre',
     },
-    [LA_CBA_STATES.CMD_SANCTIONED]: {
-      code: LA_CBA_STATES.CMD_SANCTIONED,
-      label: 'Apex CMD Sanction Accorded',
-      assignedRole: 'CMD',
-    },
-    [LA_CBA_STATES.BOARD_APPROVAL_PENDING]: {
-      code: LA_CBA_STATES.BOARD_APPROVAL_PENDING,
-      label: 'CIL/Subsidiary Board Sanction Pending',
-      assignedRole: 'CompanySecretary',
-    },
-    [LA_CBA_STATES.BOARD_APPROVED]: {
-      code: LA_CBA_STATES.BOARD_APPROVED,
-      label: 'Full Board Approval Ratified',
+    [LA_CBA_STATES.BOARD_ESCALATION]: {
+      code: LA_CBA_STATES.BOARD_ESCALATION,
+      label: 'Board Escalation',
       assignedRole: 'Board',
     },
-    [LA_CBA_STATES.DOSSIER_SEALED]: {
-      code: LA_CBA_STATES.DOSSIER_SEALED,
-      label: 'Case Docket Cryptographically Sealed (BR-21)',
-      assignedRole: 'GeneralManager',
+    [LA_CBA_STATES.GAZETTE_S4_PENDING]: {
+      code: LA_CBA_STATES.GAZETTE_S4_PENDING,
+      label: 'Gazette S-4 Pending',
+      assignedRole: 'GMLre',
     },
-    [LA_CBA_STATES.POSSESSION_HANDED_OVER]: {
-      code: LA_CBA_STATES.POSSESSION_HANDED_OVER,
-      label: 'Sec 12 Physical Handover Completed',
-      assignedRole: 'ProjectOfficer',
+    [LA_CBA_STATES.GAZETTE_S4_PUBLISHED]: {
+      code: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+      label: 'Gazette S-4 Published',
+      assignedRole: 'AreaOffice',
     },
-    [LA_CBA_STATES.RELEASED_TO_M3]: {
-      code: LA_CBA_STATES.RELEASED_TO_M3,
-      label: 'Released to Colliery Operations (M3)',
-      assignedRole: 'GeneralManager',
+    [LA_CBA_STATES.SEC7_PREPARATION]: {
+      code: LA_CBA_STATES.SEC7_PREPARATION,
+      label: 'Section 7 Preparation',
+      assignedRole: 'AreaGeneralManager',
+    },
+    [LA_CBA_STATES.GAZETTE_S7_PENDING]: {
+      code: LA_CBA_STATES.GAZETTE_S7_PENDING,
+      label: 'Gazette S-7 Pending',
+      assignedRole: 'GMLre',
+    },
+    [LA_CBA_STATES.GAZETTE_S7_PUBLISHED]: {
+      code: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+      label: 'Gazette S-7 Published',
+      assignedRole: 'AreaOffice',
+    },
+    [LA_CBA_STATES.CENSUS_IN_PROGRESS]: {
+      code: LA_CBA_STATES.CENSUS_IN_PROGRESS,
+      label: 'Census In Progress',
+      assignedRole: 'AreaOffice',
+    },
+    [LA_CBA_STATES.GAZETTE_S9_PENDING]: {
+      code: LA_CBA_STATES.GAZETTE_S9_PENDING,
+      label: 'Gazette S-9 Pending',
+      assignedRole: 'GMLre',
+    },
+    [LA_CBA_STATES.GAZETTE_S9_PUBLISHED]: {
+      code: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+      label: 'Gazette S-9 Published',
+      assignedRole: 'AreaOffice',
+    },
+    [LA_CBA_STATES.GAZETTE_S11_PENDING]: {
+      code: LA_CBA_STATES.GAZETTE_S11_PENDING,
+      label: 'Gazette S-11 Pending',
+      assignedRole: 'GMLre',
+    },
+    [LA_CBA_STATES.GAZETTE_S11_PUBLISHED]: {
+      code: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
+      label: 'Gazette S-11 Published',
+      assignedRole: 'AreaOffice',
+    },
+    [LA_CBA_STATES.MUTATION_PENDING]: {
+      code: LA_CBA_STATES.MUTATION_PENDING,
+      label: 'Mutation Pending',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_CBA_STATES.PUBLISHED]: {
+      code: LA_CBA_STATES.PUBLISHED,
+      label: 'Published (Terminal)',
+      assignedRole: 'System',
+      isTerminal: true,
+    },
+    [LA_CBA_STATES.REJECTED]: {
+      code: LA_CBA_STATES.REJECTED,
+      label: 'Rejected (Terminal)',
+      assignedRole: 'Board',
       isTerminal: true,
     },
   },
   transitions: [
+    // 1. Initial Unit Chain
     {
-      action: 'NOTIFY_SEC4',
-      from: LA_CBA_STATES.DRAFT,
-      to: LA_CBA_STATES.SEC4_PROSPECTING_NOTIFIED,
-      requiredRoles: ['ProjectOfficer', 'Admin'],
-      metadata: { label: 'Publish Sec 4 Notification', variant: 'primary' },
+      action: 'FORWARD',
+      from: LA_CBA_STATES.DRAFTING,
+      to: LA_CBA_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit for Unit Review', variant: 'primary' },
     },
     {
-      action: 'APPROVE_PROSPECTING',
-      from: LA_CBA_STATES.SEC4_PROSPECTING_NOTIFIED,
-      to: LA_CBA_STATES.PROSPECTING_REPORT_APPROVED,
-      requiredRoles: ['DirectorTechnical', 'Admin'],
-      metadata: { label: 'Approve Geological Report', variant: 'primary' },
+      action: 'FORWARD',
+      from: LA_CBA_STATES.UNIT_SUBMITTED,
+      to: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Forward for Cross-Colliery Concurrence', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.UNIT_SUBMITTED,
+      to: LA_CBA_STATES.RECONCILED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Reconcile Directly (No Adjacent Mines)', variant: 'primary' },
     },
     {
       action: 'RETURN',
-      from: LA_CBA_STATES.PROSPECTING_REPORT_APPROVED,
-      to: LA_CBA_STATES.DRAFT,
-      requiredRoles: ['DirectorTechnical', 'Admin'],
-      metadata: { label: 'Return for Re-prospecting', variant: 'warning' },
+      from: LA_CBA_STATES.UNIT_SUBMITTED,
+      to: LA_CBA_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Surveyor', 'Admin'],
+      metadata: { label: 'Return to Drafting', variant: 'warning' },
     },
     {
-      action: 'NOTIFY_SEC7',
-      from: LA_CBA_STATES.PROSPECTING_REPORT_APPROVED,
-      to: LA_CBA_STATES.SEC7_INTENT_NOTIFIED,
-      requiredRoles: ['ProjectOfficer', 'MinistryCoal', 'Admin'],
-      metadata: { label: 'Publish Sec 7 Gazette', variant: 'primary' },
+      action: 'FORWARD',
+      from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_CBA_STATES.RECONCILED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Complete Cross-Colliery Verification', variant: 'primary' },
     },
     {
-      action: 'HEAR_SEC8_OBJECTIONS',
-      from: LA_CBA_STATES.SEC7_INTENT_NOTIFIED,
-      to: LA_CBA_STATES.SEC8_OBJECTIONS_HEARD,
-      requiredRoles: ['CompetentAuthority', 'Admin'],
-      metadata: { label: 'Hear Sec 8 Objections', variant: 'primary' },
+      action: 'RETURN',
+      from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_CBA_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Unit (Boundary Overlap)', variant: 'danger' },
     },
     {
-      action: 'PUBLISH_SEC9',
-      from: LA_CBA_STATES.SEC8_OBJECTIONS_HEARD,
-      to: LA_CBA_STATES.SEC9_DECLARATION_PUBLISHED,
-      requiredRoles: ['MinistryCoal', 'Admin'],
-      metadata: { label: 'Publish Sec 9 Gazette', variant: 'primary' },
+      action: 'FORWARD',
+      from: LA_CBA_STATES.RECONCILED,
+      to: LA_CBA_STATES.AREA_VETTING,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit to Area Office', variant: 'primary' },
     },
     {
-      action: 'NOTIFY_SEC11',
-      from: LA_CBA_STATES.SEC9_DECLARATION_PUBLISHED,
-      to: LA_CBA_STATES.SEC11_VESTING_NOTIFIED,
-      requiredRoles: ['MinistryCoal', 'Admin'],
-      metadata: { label: 'Publish Sec 11 Vesting Order', variant: 'primary' },
+      action: 'RETURN',
+      from: LA_CBA_STATES.RECONCILED,
+      to: LA_CBA_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Drafting for Revision', variant: 'warning' },
+    },
+
+    // 2. Area Vetting & Governance
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.AREA_VETTING,
+      to: LA_CBA_STATES.RECONCILED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Return to Unit for Discrepancy Rectification', variant: 'warning' },
     },
     {
-      action: 'PREPARE_SEC13_RECORD',
-      from: LA_CBA_STATES.SEC11_VESTING_NOTIFIED,
-      to: LA_CBA_STATES.SEC13_RECORD_PREPARED,
-      requiredRoles: ['RevenueOfficer', 'Surveyor', 'Admin'],
-      metadata: { label: 'Compile Sec 13 Record of Rights', variant: 'primary' },
+      action: 'FORWARD',
+      from: LA_CBA_STATES.AREA_VETTING,
+      to: LA_CBA_STATES.HQ_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
     },
     {
-      action: 'DETERMINE_SEC14_COMPENSATION',
-      from: LA_CBA_STATES.SEC13_RECORD_PREPARED,
-      to: LA_CBA_STATES.SEC14_COMPENSATION_DETERMINED,
-      requiredRoles: ['CompetentAuthority', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Determine Sec 14 Compensation', variant: 'primary' },
+      action: 'ESCALATE',
+      from: LA_CBA_STATES.AREA_VETTING,
+      to: LA_CBA_STATES.BOARD_ESCALATION,
+      requiredRoles: ['AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Escalate to Board (Limit Breached)', variant: 'warning' },
     },
     {
-      action: 'ADMINISTRATIVE_APPROVAL',
-      from: LA_CBA_STATES.SEC14_COMPENSATION_DETERMINED,
-      to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-      requiredRoles: ['GeneralManager', 'DirectorTechnical', 'Admin'],
-      metadata: { label: 'Sanction Administrative Approval', variant: 'primary' },
+      action: 'REJECT',
+      from: LA_CBA_STATES.AREA_VETTING,
+      to: LA_CBA_STATES.REJECTED,
+      requiredRoles: ['AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Reject Proposal at Area Level', variant: 'danger' },
     },
     {
-      action: 'SANCTION_CMD',
-      from: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
-      to: LA_CBA_STATES.CMD_SANCTIONED,
-      requiredRoles: ['CMD', 'DirectorTechnical', 'Admin'],
-      metadata: { label: 'Sanction CMD Approval', variant: 'primary' },
-    },
-    {
-      action: 'REQUEST_BOARD',
-      from: LA_CBA_STATES.CMD_SANCTIONED,
-      to: LA_CBA_STATES.BOARD_APPROVAL_PENDING,
-      requiredRoles: ['CMD', 'CompanySecretary', 'Admin'],
-      metadata: { label: 'Escalate to Board', variant: 'secondary' },
-    },
-    {
-      action: 'APPROVE_BOARD',
-      from: LA_CBA_STATES.BOARD_APPROVAL_PENDING,
-      to: LA_CBA_STATES.BOARD_APPROVED,
+      action: 'RESOLVE',
+      from: LA_CBA_STATES.BOARD_ESCALATION,
+      to: LA_CBA_STATES.AREA_VETTING,
       requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
-      metadata: { label: 'Record Board Resolution', variant: 'primary' },
+      metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
-      action: 'SEAL_DOSSIER',
-      from: LA_CBA_STATES.BOARD_APPROVED,
-      to: LA_CBA_STATES.DOSSIER_SEALED,
-      requiredRoles: ['GeneralManager', 'Admin'],
+      action: 'REJECT',
+      from: LA_CBA_STATES.BOARD_ESCALATION,
+      to: LA_CBA_STATES.REJECTED,
+      requiredRoles: ['Board', 'Admin'],
+      metadata: { label: 'Board Rejection', variant: 'danger' },
+    },
+
+    // 3. HQ Vetting, Consents & Apex Sanction
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.HQ_VETTING,
+      to: LA_CBA_STATES.AREA_VETTING,
+      requiredRoles: ['GMLre', 'HQOffice', 'Admin'],
+      metadata: { label: 'Return to Area Office for Clarification', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.HQ_VETTING,
+      to: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_CBA_STATES.HQ_VETTING,
+      to: LA_CBA_STATES.REJECTED,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Reject at HQ Level', variant: 'danger' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_CBA_STATES.HQ_VETTING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_CBA_STATES.CMD_SANCTION_PENDING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.CMD_SANCTION_PENDING,
+      to: LA_CBA_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
+    },
+    {
+      action: 'SANCTION',
+      from: LA_CBA_STATES.CMD_SANCTION_PENDING,
+      to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
       guards: ['dossierSealed'],
-      metadata: { label: 'Seal Dossier (BR-21)', variant: 'primary' },
+      metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
+    },
+
+    // 4. CBA Statutory Gazette Staircase
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+      to: LA_CBA_STATES.GAZETTE_S4_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Dispatch Section 4 Notification via EDX', variant: 'primary' },
     },
     {
-      action: 'SEAL_DOSSIER',
-      from: LA_CBA_STATES.CMD_SANCTIONED,
-      to: LA_CBA_STATES.DOSSIER_SEALED,
-      requiredRoles: ['GeneralManager', 'Admin'],
+      action: 'RETURN',
+      from: LA_CBA_STATES.GAZETTE_S4_PENDING,
+      to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Recall Section 4 EDX Dispatch', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH_S4',
+      from: LA_CBA_STATES.GAZETTE_S4_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      metadata: { label: 'Record Section 4 Gazette Publication', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+      to: LA_CBA_STATES.SEC7_PREPARATION,
+      requiredRoles: ['AreaOffice', 'AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Initiate Section 7 Data Preparation', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.SEC7_PREPARATION,
+      to: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'Admin'],
+      metadata: { label: 'Return for Further Section 4 Inquiry', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.SEC7_PREPARATION,
+      to: LA_CBA_STATES.GAZETTE_S7_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Dispatch Section 7 Notification via EDX', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.GAZETTE_S7_PENDING,
+      to: LA_CBA_STATES.SEC7_PREPARATION,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Recall Section 7 Dispatch', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH_S7',
+      from: LA_CBA_STATES.GAZETTE_S7_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      metadata: { label: 'Record Section 7 Gazette Publication', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+      to: LA_CBA_STATES.CENSUS_IN_PROGRESS,
+      requiredRoles: ['AreaOffice', 'Admin'],
+      metadata: { label: 'Commence Socio-Economic Census & Survey', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.CENSUS_IN_PROGRESS,
+      to: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'Admin'],
+      metadata: { label: 'Return to Section 7 (Census Defect)', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.CENSUS_IN_PROGRESS,
+      to: LA_CBA_STATES.GAZETTE_S9_PENDING,
+      requiredRoles: ['GMLre', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Complete Census & Dispatch Section 9', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.GAZETTE_S9_PENDING,
+      to: LA_CBA_STATES.CENSUS_IN_PROGRESS,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Recall Section 9 Dispatch', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH_S9',
+      from: LA_CBA_STATES.GAZETTE_S9_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      metadata: { label: 'Record Section 9 Declaration (Vesting)', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+      to: LA_CBA_STATES.GAZETTE_S11_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Dispatch Section 11 Notification via EDX', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.GAZETTE_S11_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Recall Section 11 Dispatch', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH_S11',
+      from: LA_CBA_STATES.GAZETTE_S11_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      metadata: { label: 'Record Section 11 Gazette (Vesting Order)', variant: 'primary' },
+    },
+    {
+      action: 'APPLY_MUTATION',
+      from: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
+      to: LA_CBA_STATES.MUTATION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Apply for Revenue Land Mutation', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_CBA_STATES.MUTATION_PENDING,
+      to: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Return Mutation Application', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH',
+      from: LA_CBA_STATES.MUTATION_PENDING,
+      to: LA_CBA_STATES.PUBLISHED,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Complete Mutation & Finalize Vesting', variant: 'secondary' },
+    },
+  ],
+}
+
+// ============================================================================
+// 2. Direct Purchase (DP) Machine (19 states)
+// ============================================================================
+
+export const landAcquisitionDPFlow: FlowDefinition = {
+  flowCode: 'LAND_SCHEDULE_DP',
+  moduleCode: MODULE_CODES.LAND_SCHEDULE_DP,
+  initialState: LA_DP_STATES.DRAFTING,
+  states: {
+    [LA_DP_STATES.DRAFTING]: {
+      code: LA_DP_STATES.DRAFTING,
+      label: 'Drafting',
+      assignedRole: 'Surveyor',
+      isInitial: true,
+    },
+    [LA_DP_STATES.UNIT_SUBMITTED]: {
+      code: LA_DP_STATES.UNIT_SUBMITTED,
+      label: 'Unit Submitted',
+      assignedRole: 'Surveyor',
+    },
+    [LA_DP_STATES.CROSS_COLLIERY_VERIFICATION]: {
+      code: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+      label: 'Cross-Colliery Verification',
+      assignedRole: 'AdjacentCollierySurveyor',
+    },
+    [LA_DP_STATES.RECONCILED]: {
+      code: LA_DP_STATES.RECONCILED,
+      label: 'Reconciled',
+      assignedRole: 'UnitOffice',
+    },
+    [LA_DP_STATES.AREA_VETTING]: {
+      code: LA_DP_STATES.AREA_VETTING,
+      label: 'Area Vetting',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_DP_STATES.HQ_VETTING]: {
+      code: LA_DP_STATES.HQ_VETTING,
+      label: 'HQ Vetting',
+      assignedRole: 'GMLre',
+    },
+    [LA_DP_STATES.DIRECTOR_CONSENT_PENDING]: {
+      code: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
+      label: 'Director Consent (File Out)',
+      assignedRole: 'DirectorTechnical',
+    },
+    [LA_DP_STATES.CMD_SANCTION_PENDING]: {
+      code: LA_DP_STATES.CMD_SANCTION_PENDING,
+      label: 'CMD Sanction (File Out)',
+      assignedRole: 'CMD',
+    },
+    [LA_DP_STATES.ADMINISTRATIVE_APPROVAL]: {
+      code: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
+      label: 'Administrative Approval',
+      assignedRole: 'GMLre',
+    },
+    [LA_DP_STATES.BOARD_ESCALATION]: {
+      code: LA_DP_STATES.BOARD_ESCALATION,
+      label: 'Board Escalation',
+      assignedRole: 'Board',
+    },
+    [LA_DP_STATES.DOCKET_ISSUED]: {
+      code: LA_DP_STATES.DOCKET_ISSUED,
+      label: 'Docket Issued',
+      assignedRole: 'GMLre',
+    },
+    [LA_DP_STATES.NEGOTIATION_IN_PROGRESS]: {
+      code: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      label: 'Negotiation In Progress',
+      assignedRole: 'CollieryCommittee',
+    },
+    [LA_DP_STATES.RATE_FINALIZED]: {
+      code: LA_DP_STATES.RATE_FINALIZED,
+      label: 'Rate Finalized',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_DP_STATES.DEED_EXECUTION_PENDING]: {
+      code: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      label: 'Deed Execution Pending',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_DP_STATES.DEED_EXECUTED]: {
+      code: LA_DP_STATES.DEED_EXECUTED,
+      label: 'Deed Executed',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_DP_STATES.COMPENSATION_PENDING]: {
+      code: LA_DP_STATES.COMPENSATION_PENDING,
+      label: 'Compensation Pending',
+      assignedRole: 'AreaFinance',
+    },
+    [LA_DP_STATES.MUTATION_PENDING]: {
+      code: LA_DP_STATES.MUTATION_PENDING,
+      label: 'Mutation Pending',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_DP_STATES.PUBLISHED]: {
+      code: LA_DP_STATES.PUBLISHED,
+      label: 'Published (Terminal)',
+      assignedRole: 'System',
+      isTerminal: true,
+    },
+    [LA_DP_STATES.REJECTED]: {
+      code: LA_DP_STATES.REJECTED,
+      label: 'Rejected (Terminal)',
+      assignedRole: 'Board',
+      isTerminal: true,
+    },
+  },
+  transitions: [
+    // 1. Initial Unit Chain
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.DRAFTING,
+      to: LA_DP_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit for Unit Title Search & Survey', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.UNIT_SUBMITTED,
+      to: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Forward for Cross-Colliery Verification', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.UNIT_SUBMITTED,
+      to: LA_DP_STATES.RECONCILED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Reconcile Directly (No Adjacent Mines)', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.UNIT_SUBMITTED,
+      to: LA_DP_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Surveyor', 'Admin'],
+      metadata: { label: 'Return to Drafting', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_DP_STATES.RECONCILED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Complete Cross-Colliery Verification', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_DP_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Unit (Overlap / Boundary Defect)', variant: 'danger' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.RECONCILED,
+      to: LA_DP_STATES.AREA_VETTING,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.RECONCILED,
+      to: LA_DP_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Drafting for Revision', variant: 'warning' },
+    },
+
+    // 2. Area Vetting & Governance
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.AREA_VETTING,
+      to: LA_DP_STATES.RECONCILED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Return to Unit for Discrepancy Rectification', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.AREA_VETTING,
+      to: LA_DP_STATES.HQ_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
+    },
+    {
+      action: 'ESCALATE',
+      from: LA_DP_STATES.AREA_VETTING,
+      to: LA_DP_STATES.BOARD_ESCALATION,
+      requiredRoles: ['AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Escalate to Board (Limit Breached)', variant: 'warning' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_DP_STATES.AREA_VETTING,
+      to: LA_DP_STATES.REJECTED,
+      requiredRoles: ['AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Reject Proposal at Area Level', variant: 'danger' },
+    },
+    {
+      action: 'RESOLVE',
+      from: LA_DP_STATES.BOARD_ESCALATION,
+      to: LA_DP_STATES.AREA_VETTING,
+      requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
+      metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_DP_STATES.BOARD_ESCALATION,
+      to: LA_DP_STATES.REJECTED,
+      requiredRoles: ['Board', 'Admin'],
+      metadata: { label: 'Board Rejection', variant: 'danger' },
+    },
+
+    // 3. HQ Vetting, Consents & Apex Sanction
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.HQ_VETTING,
+      to: LA_DP_STATES.AREA_VETTING,
+      requiredRoles: ['GMLre', 'HQOffice', 'Admin'],
+      metadata: { label: 'Return to Area Office for Clarification', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.HQ_VETTING,
+      to: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_DP_STATES.HQ_VETTING,
+      to: LA_DP_STATES.REJECTED,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Reject at HQ Level', variant: 'danger' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_DP_STATES.HQ_VETTING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_DP_STATES.CMD_SANCTION_PENDING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.CMD_SANCTION_PENDING,
+      to: LA_DP_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
+    },
+    {
+      action: 'SANCTION',
+      from: LA_DP_STATES.CMD_SANCTION_PENDING,
+      to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
       guards: ['dossierSealed'],
-      metadata: { label: 'Seal Dossier (Standard Sanction)', variant: 'primary' },
+      metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
+    },
+
+    // 4. Direct Purchase Pipeline (Docket -> Negotiation -> Rate -> Deed Execution -> Compensation -> Mutation -> Published)
+    {
+      action: 'ISSUE_DOCKET',
+      from: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
+      to: LA_DP_STATES.DOCKET_ISSUED,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Issue Direct Purchase Negotiation Docket', variant: 'primary' },
     },
     {
-      action: 'HANDOVER_POSSESSION',
-      from: LA_CBA_STATES.DOSSIER_SEALED,
-      to: LA_CBA_STATES.POSSESSION_HANDED_OVER,
-      requiredRoles: ['ProjectOfficer', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Handover Possession (Sec 12)', variant: 'primary' },
+      action: 'RETURN',
+      from: LA_DP_STATES.DOCKET_ISSUED,
+      to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Recall Negotiation Docket', variant: 'warning' },
     },
     {
-      action: 'RELEASE_TO_M3',
-      from: LA_CBA_STATES.POSSESSION_HANDED_OVER,
-      to: LA_CBA_STATES.RELEASED_TO_M3,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Release to Mining (M3)', variant: 'secondary' },
+      action: 'START_NEGOTIATION',
+      from: LA_DP_STATES.DOCKET_ISSUED,
+      to: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Commence Price Negotiations', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      to: LA_DP_STATES.DOCKET_ISSUED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Negotiation Deadlock / Return to Docket', variant: 'warning' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      to: LA_DP_STATES.REJECTED,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Failed Negotiation — Landowners Refused', variant: 'danger' },
+    },
+    {
+      action: 'FINALIZE_RATE',
+      from: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      to: LA_DP_STATES.RATE_FINALIZED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Finalize Agreed Purchase Rate & Terms', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.RATE_FINALIZED,
+      to: LA_DP_STATES.NEGOTIATION_IN_PROGRESS,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Reopen Rate Discussion', variant: 'warning' },
+    },
+    {
+      action: 'PREPARE_DEED',
+      from: LA_DP_STATES.RATE_FINALIZED,
+      to: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Draft & Prepare Sale Deed for Registration', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      to: LA_DP_STATES.RATE_FINALIZED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Deed Re-drafting Required', variant: 'warning' },
+    },
+    {
+      action: 'EXECUTE_DEED',
+      from: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      to: LA_DP_STATES.DEED_EXECUTED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Execute & Register Sale Deed at Sub-Registrar', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.DEED_EXECUTED,
+      to: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Registration Rectification Deed Required', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD_PAYMENT',
+      from: LA_DP_STATES.DEED_EXECUTED,
+      to: LA_DP_STATES.COMPENSATION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Forward Registered Deed for Consideration Payment', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.COMPENSATION_PENDING,
+      to: LA_DP_STATES.DEED_EXECUTED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Bank Account / RTGS Failure Return', variant: 'warning' },
+    },
+    {
+      action: 'APPLY_MUTATION',
+      from: LA_DP_STATES.COMPENSATION_PENDING,
+      to: LA_DP_STATES.MUTATION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Apply for Revenue Mutation', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_DP_STATES.MUTATION_PENDING,
+      to: LA_DP_STATES.COMPENSATION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Revenue Office Objection / Rectification', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH',
+      from: LA_DP_STATES.MUTATION_PENDING,
+      to: LA_DP_STATES.PUBLISHED,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
+    },
+  ],
+}
+
+// ============================================================================
+// 3. RFCTLARR 2013 Machine (17 states)
+// ============================================================================
+
+export const landAcquisitionRfctlarrFlow: FlowDefinition = {
+  flowCode: 'LAND_SCHEDULE_RFCTLARR',
+  moduleCode: MODULE_CODES.LAND_SCHEDULE_RFCTLARR,
+  initialState: LA_RFCTLARR_STATES.DRAFTING,
+  states: {
+    [LA_RFCTLARR_STATES.DRAFTING]: {
+      code: LA_RFCTLARR_STATES.DRAFTING,
+      label: 'Drafting',
+      assignedRole: 'Surveyor',
+      isInitial: true,
+    },
+    [LA_RFCTLARR_STATES.UNIT_SUBMITTED]: {
+      code: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      label: 'Unit Submitted',
+      assignedRole: 'Surveyor',
+    },
+    [LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION]: {
+      code: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
+      label: 'Cross-Colliery Verification',
+      assignedRole: 'AdjacentCollierySurveyor',
+    },
+    [LA_RFCTLARR_STATES.RECONCILED]: {
+      code: LA_RFCTLARR_STATES.RECONCILED,
+      label: 'Reconciled',
+      assignedRole: 'UnitOffice',
+    },
+    [LA_RFCTLARR_STATES.AREA_VETTING]: {
+      code: LA_RFCTLARR_STATES.AREA_VETTING,
+      label: 'Area Vetting',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_RFCTLARR_STATES.HQ_VETTING]: {
+      code: LA_RFCTLARR_STATES.HQ_VETTING,
+      label: 'HQ Vetting',
+      assignedRole: 'GMLre',
+    },
+    [LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING]: {
+      code: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
+      label: 'Director Consent (File Out)',
+      assignedRole: 'DirectorTechnical',
+    },
+    [LA_RFCTLARR_STATES.CMD_SANCTION_PENDING]: {
+      code: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
+      label: 'CMD Sanction (File Out)',
+      assignedRole: 'CMD',
+    },
+    [LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL]: {
+      code: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
+      label: 'Administrative Approval',
+      assignedRole: 'GMLre',
+    },
+    [LA_RFCTLARR_STATES.BOARD_ESCALATION]: {
+      code: LA_RFCTLARR_STATES.BOARD_ESCALATION,
+      label: 'Board Escalation',
+      assignedRole: 'Board',
+    },
+    [LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING]: {
+      code: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
+      label: 'State LA Application Pending',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING]: {
+      code: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
+      label: 'Cost Deposit Pending',
+      assignedRole: 'AreaFinance',
+    },
+    [LA_RFCTLARR_STATES.SEC19_PENDING]: {
+      code: LA_RFCTLARR_STATES.SEC19_PENDING,
+      label: 'Section 19 Pending',
+      assignedRole: 'GMLre',
+    },
+    [LA_RFCTLARR_STATES.SEC19_PUBLISHED]: {
+      code: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+      label: 'Section 19 Published',
+      assignedRole: 'AreaOffice',
+    },
+    [LA_RFCTLARR_STATES.MUTATION_PENDING]: {
+      code: LA_RFCTLARR_STATES.MUTATION_PENDING,
+      label: 'Mutation Pending',
+      assignedRole: 'AreaLandOfficer',
+    },
+    [LA_RFCTLARR_STATES.PUBLISHED]: {
+      code: LA_RFCTLARR_STATES.PUBLISHED,
+      label: 'Published (Terminal)',
+      assignedRole: 'System',
+      isTerminal: true,
+    },
+    [LA_RFCTLARR_STATES.REJECTED]: {
+      code: LA_RFCTLARR_STATES.REJECTED,
+      label: 'Rejected (Terminal)',
+      assignedRole: 'Board',
+      isTerminal: true,
+    },
+  },
+  transitions: [
+    // 1. Initial Unit Chain
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.DRAFTING,
+      to: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['Surveyor', 'LandClerk', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit for Unit Title Search & Survey', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      to: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Forward for Cross-Colliery Verification', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      to: LA_RFCTLARR_STATES.RECONCILED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Reconcile Directly (No Adjacent Mines)', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      to: LA_RFCTLARR_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Surveyor', 'Admin'],
+      metadata: { label: 'Return to Drafting', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_RFCTLARR_STATES.RECONCILED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Complete Cross-Colliery Verification', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
+      to: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['AdjacentCollierySurveyor', 'UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Unit (Overlap / Boundary Defect)', variant: 'danger' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.RECONCILED,
+      to: LA_RFCTLARR_STATES.AREA_VETTING,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+      guards: ['checklistComplete'],
+      metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.RECONCILED,
+      to: LA_RFCTLARR_STATES.DRAFTING,
+      requiredRoles: ['UnitOffice', 'Admin'],
+      metadata: { label: 'Return to Drafting for Revision', variant: 'warning' },
+    },
+
+    // 2. Area Vetting & Governance
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.AREA_VETTING,
+      to: LA_RFCTLARR_STATES.RECONCILED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Return to Unit for Discrepancy Rectification', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.AREA_VETTING,
+      to: LA_RFCTLARR_STATES.HQ_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Forward to HQ Vetting', variant: 'primary' },
+    },
+    {
+      action: 'ESCALATE',
+      from: LA_RFCTLARR_STATES.AREA_VETTING,
+      to: LA_RFCTLARR_STATES.BOARD_ESCALATION,
+      requiredRoles: ['AreaGeneralManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Escalate to Board (Limit Breached)', variant: 'warning' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_RFCTLARR_STATES.AREA_VETTING,
+      to: LA_RFCTLARR_STATES.REJECTED,
+      requiredRoles: ['AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Reject Proposal at Area Level', variant: 'danger' },
+    },
+    {
+      action: 'RESOLVE',
+      from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
+      to: LA_RFCTLARR_STATES.AREA_VETTING,
+      requiredRoles: ['Board', 'CompanySecretary', 'Admin'],
+      metadata: { label: 'Board Approval Granted / Return to Area Vetting', variant: 'primary' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_RFCTLARR_STATES.BOARD_ESCALATION,
+      to: LA_RFCTLARR_STATES.REJECTED,
+      requiredRoles: ['Board', 'Admin'],
+      metadata: { label: 'Board Rejection', variant: 'danger' },
+    },
+
+    // 3. HQ Vetting, Consents & Apex Sanction
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.HQ_VETTING,
+      to: LA_RFCTLARR_STATES.AREA_VETTING,
+      requiredRoles: ['GMLre', 'HQOffice', 'Admin'],
+      metadata: { label: 'Return to Area Office for Clarification', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.HQ_VETTING,
+      to: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Submit Physical File to Directors', variant: 'primary' },
+    },
+    {
+      action: 'REJECT',
+      from: LA_RFCTLARR_STATES.HQ_VETTING,
+      to: LA_RFCTLARR_STATES.REJECTED,
+      requiredRoles: ['GMLre', 'DirectorTechnical', 'Admin'],
+      metadata: { label: 'Reject at HQ Level', variant: 'danger' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_RFCTLARR_STATES.HQ_VETTING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Directors Query / Return to HQ Vetting', variant: 'warning' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
+      to: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
+      requiredRoles: ['DirectorTechnical', 'GMLre', 'Admin'],
+      metadata: { label: 'Forward Consented File to CMD', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
+      to: LA_RFCTLARR_STATES.DIRECTOR_CONSENT_PENDING,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      metadata: { label: 'CMD Query / Return to Directors', variant: 'warning' },
+    },
+    {
+      action: 'SANCTION',
+      from: LA_RFCTLARR_STATES.CMD_SANCTION_PENDING,
+      to: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['CMD', 'GMLre', 'Admin'],
+      guards: ['dossierSealed'],
+      metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
+    },
+
+    // 4. State Land Acquisition Route (State LA App -> Cost Deposit -> Sec 19 Declaration -> Mutation -> Published)
+    {
+      action: 'SUBMIT_STATE_LA',
+      from: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
+      to: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Submit Formal Application to Collector', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
+      to: LA_RFCTLARR_STATES.ADMINISTRATIVE_APPROVAL,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Collector Queries on Application', variant: 'warning' },
+    },
+    {
+      action: 'DEPOSIT_COST',
+      from: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
+      to: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
+      requiredRoles: ['AreaFinance', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Deposit Acquisition Cost Funds', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
+      to: LA_RFCTLARR_STATES.STATE_LA_APPLICATION_PENDING,
+      requiredRoles: ['AreaFinance', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Discrepancy in Cost Estimate', variant: 'warning' },
+    },
+    {
+      action: 'REQUEST_SEC19',
+      from: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
+      to: LA_RFCTLARR_STATES.SEC19_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Request Section 19 Gazette Declaration', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.SEC19_PENDING,
+      to: LA_RFCTLARR_STATES.COST_DEPOSIT_PENDING,
+      requiredRoles: ['GMLre', 'Admin'],
+      metadata: { label: 'Collector Returns Section 19 Request', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH_SEC19',
+      from: LA_RFCTLARR_STATES.SEC19_PENDING,
+      to: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+      requiredRoles: ['AreaOffice', 'GMLre', 'Admin'],
+      metadata: { label: 'Record Section 19 Gazette Publication', variant: 'primary' },
+    },
+    {
+      action: 'APPLY_MUTATION',
+      from: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+      to: LA_RFCTLARR_STATES.MUTATION_PENDING,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Apply for Revenue Mutation', variant: 'primary' },
+    },
+    {
+      action: 'RETURN',
+      from: LA_RFCTLARR_STATES.MUTATION_PENDING,
+      to: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+      requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Revenue Office Objection / Correction', variant: 'warning' },
+    },
+    {
+      action: 'PUBLISH',
+      from: LA_RFCTLARR_STATES.MUTATION_PENDING,
+      to: LA_RFCTLARR_STATES.PUBLISHED,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
+      metadata: { label: 'Mutation Completed — Title Vested in ECL', variant: 'secondary' },
     },
   ],
 }

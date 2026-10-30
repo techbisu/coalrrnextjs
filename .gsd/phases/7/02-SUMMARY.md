@@ -8,7 +8,7 @@ Phase 7 Plan 02 (Wave 2) has defined and verified the pure TypeScript state mach
 
 ## Deliverables & Tasks Completed
 
-### Task 1: Static Flow Definitions for All 10 Modules (11 Machines, 119 States)
+### Task 1: Static Flow Definitions for All 10 Modules (12 Machines, 141 States)
 - Authored 9 static flow definitions in `src/core/workflow/flows/`:
   1. `projectMaster.flow.ts` (5 states): `Draft`, `ReviewPending`, `Approved`, `Active`, `Closed`.
   2. `possession.flow.ts` (9 states): `PendingSurvey`, `SurveyScheduled`, `PillarsErected`, `GeodesicValidated`, `JointInspectionPending`, `SignedCollector`, `SignedProjectOfficer`, `SignedLocked`, `Superseded`.
@@ -20,10 +20,10 @@ Phase 7 Plan 02 (Wave 2) has defined and verified the pure TypeScript state mach
      - `rnrPayrollFlow` (10 states): `Draft`, `EntitlementsCalculated`, `LineVerified`, `AntiDuplicationSigned`, `DeskApproved`, `BatchFormed`, `TransmittedBank`, `PaidDisbursed`, `Rejected`, `Closed`.
      - `rnrAllotmentFlow` (10 states): `Draft`, `PAFEligibilityVerified`, `DisplacedStatusConfirmed`, `ColonyPlotDrafted`, `PlotSelected`, `AllotmentOrderDrafted`, `Sanctioned`, `PossessionGiven`, `Closed`, `Cancelled`.
   8. `claims.flow.ts` (8 states for `FORM_I_CLAIM`): `Draft`, `CitizenSubmitted`, `TallyMatched`, `TitleScrutinyPending`, `InquiryNoticeServed`, `InquiryCompleted`, `ApprovedForCompensation`, `Disputed`.
-  9. `landAcquisition.flow.ts` (3 machines across 3 statutory regimes):
-     - `landAcquisitionDPFlow` (7 states): `Draft`, `KhatianVerified`, `DCRateAdopted`, `NegotiationApproved`, `RegisteredDeedExecuted`, `CompensationPaid`, `ReleasedToM3`.
-     - `landAcquisitionRfctlarrFlow` (14 states): `Draft`, `Sec4SiaInitiated`, `SiaReportSubmitted`, `Sec7SiaAppraised`, `Sec11PrelimNotified`, `Sec15ObjectionsHeard`, `Sec19DeclarationPublished`, `Sec21EnquiryHeld`, `Sec23AwardPassed`, `CmdSanctionPending`, `CmdSanctioned`, `DossierSealed`, `PossessionHandedOver`, `ReleasedToM3`.
-     - `landAcquisitionCbaFlow` (16 states): `Draft`, `Sec4ProspectingNotified`, `ProspectingReportApproved`, `Sec7IntentNotified`, `Sec8ObjectionsHeard`, `Sec9DeclarationPublished`, `Sec11VestingNotified`, `Sec13RecordPrepared`, `Sec14CompensationDetermined`, `AdministrativeApproval`, `CmdSanctioned`, `BoardApprovalPending`, `BoardApproved`, `DossierSealed`, `PossessionHandedOver`, `ReleasedToM3`.
+   9. `landAcquisition.flow.ts` (3 machines across 3 statutory regimes, aligned with M32/M41 physical database migrations and user manual docs):
+     - `landAcquisitionDPFlow` (19 states): `Drafting`, `UnitSubmitted`, `CrossCollieryVerification`, `Reconciled`, `AreaVetting`, `HqVetting`, `DirectorConsentPending`, `CmdSanctionPending`, `AdministrativeApproval`, `BoardEscalation`, `DocketIssued`, `NegotiationInProgress`, `RateFinalized`, `DeedExecutionPending`, `DeedExecuted`, `CompensationPending`, `MutationPending`, `Published`, `Rejected`.
+     - `landAcquisitionRfctlarrFlow` (17 states): `Drafting`, `UnitSubmitted`, `CrossCollieryVerification`, `Reconciled`, `AreaVetting`, `HqVetting`, `DirectorConsentPending`, `CmdSanctionPending`, `AdministrativeApproval`, `BoardEscalation`, `StateLaApplicationPending`, `CostDepositPending`, `Sec19Pending`, `Sec19Published`, `MutationPending`, `Published`, `Rejected`.
+     - `landAcquisitionCbaFlow` (23 states): `Drafting`, `UnitSubmitted`, `CrossCollieryVerification`, `Reconciled`, `AreaVetting`, `HqVetting`, `DirectorConsentPending`, `CmdSanctionPending`, `AdministrativeApproval`, `BoardEscalation`, `GazetteS4Pending`, `GazetteS4Published`, `Sec7Preparation`, `GazetteS7Pending`, `GazetteS7Published`, `CensusInProgress`, `GazetteS9Pending`, `GazetteS9Published`, `GazetteS11Pending`, `GazetteS11Published`, `MutationPending`, `Published`, `Rejected`.
   10. `src/core/workflow/flows/index.ts` re-exporting all flow definitions and state constants.
 - Updated `src/core/workflow/spine/types.ts` to export `export type WorkflowStateMachine = FlowDefinition`.
 - Updated `src/core/workflow/spine/guards.ts` with domain guards (`antiDuplicationSigned`, `oneJobPerPanCleared`, `medicalPassed`, `pillarsConverged`, `geodesicValidated`).
@@ -33,7 +33,7 @@ Phase 7 Plan 02 (Wave 2) has defined and verified the pure TypeScript state mach
   - `FLOWS: Readonly<Record<string, WorkflowStateMachine>>` mapping all canonical module codes and machine codes.
   - `resolveFlow(moduleCode, context)` deterministically mapping module codes and acquisition regimes (mode 1 -> CBA, mode 2 -> RFCTLARR, modes 3-6 -> DP), throwing `WorkflowFlowNotFoundError` fail-loud on unknown modules.
   - Helpers `getStateNode(flow, stateCode)` and `getAllowedTransitions(flow, currentState)`.
-- Verified 12/12 passing tests in `tests/unit/workflow/flows.test.ts` asserting exact state counts (119 states total), valid initial and terminal states, full reachability with no orphaned states, and valid registered guards.
+- Verified 12/12 passing tests in `tests/unit/workflow/flows.test.ts` asserting exact state counts (141 states total), valid initial and terminal states, full reachability with no orphaned states, and valid registered guards.
 
 ### Task 3: Clean Architecture Use Cases and Next.js Route Handlers
 - Use Cases created in `src/application/use-cases/workflow/spine/`:
