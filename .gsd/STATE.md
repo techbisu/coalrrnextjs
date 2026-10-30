@@ -6,24 +6,22 @@ updated: 2026-10-29T17:35:00+05:30
 
 ## Current Position
 
-**Milestone:** m1-m2-e2e-audit-and-remediation
-**Phase:** 6 - M1–M2 End-to-End Workflow Audit, Gap Remediation & User Manual
+**Milestone:** workflow-spine-rebuild-and-decommissioning
+**Phase:** 7 - Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** in progress
-**Plan:** 05-PLAN.md (Wave 3) complete
+**Plan:** Plan 7.01 complete; ready for Plan 7.02
 
 ## Last Action
 
-Executed Plan 6.5 (Module 2 Land Acquisition Proposal Comprehensive Software User Manual):
-- Task 1: Authored Stage 1 (Proposal Inception & Drafting), 2-step Creation Wizard, Dashboard Anatomy, and 8 `SectionRegistry` evaluators in `docs/usermanual/M2_land_acquisition_proposal_workflow.md`.
-- Task 2: Authored Stage 2 (4-Tier Review Desk Routing & Downstream Invalidation), Stage 3 (Apex Sanctions & Cryptographic Dossier Sealing), Stage 4 (Mode-by-Mode Gazette Publishing Staircases), Stage 5 (M3 Plot Hand-off & Share Register Pre-Locking), Role-Transition Matrix, and Troubleshooting Guide.
-- Updated `docs/usermanual/README.md` to link to the new manual.
-- Both tasks verified with empirical file and pattern assertions.
-- Summary written to `.gsd/phases/6/05-SUMMARY.md`.
+Completed Phase 7 Plan 01 (Wave 1: Workflow Spine Governance, Raw SQL Migration M80 & Core Engine):
+- Ratified DEC-40 in `.agent-memory/decisions.md` (superseding DEC-4); hardened BR-29 (≥20 chars non-whitespace justification); amended BR-30 (pin-to-desk claim auto-released on state hop); codified BR-48 (Single-Writer State Mutex & Atomic Row Locking).
+- Authored `db/migrations/M80_workflow_spine.sql` defining `public.process` and `public.workflow_action`; synchronized `prisma/schema.prisma` and generated Prisma Client types.
+- Implemented `WorkflowSpineEngine` (`src/core/workflow/spine/engine.ts`), `types.ts`, and `guards.ts` with fail-closed guard evaluation, row-level locks, and event dispatch.
+- Verified 9/9 passing tests in `tests/unit/workflow/spine-engine.test.ts` and 0 errors in `npx tsc --noEmit`.
 
 ## Next Steps
 
-1. Review Phase 6 completion or proceed to Phase 6 verifier / next phase.
-2. Commit modified/untracked files once unsandboxed git write permissions are approved.
+1. Execute Phase 7 Plan 02 (Wave 2: 10-Module Static Flow Definitions, Registry & Derived Spine Endpoints).
 
 ## Active Decisions
 
@@ -35,18 +33,18 @@ Decisions made that affect current work:
 | DEC-6 | Universal Naming & FK Name Identity (UUID chk_id) | Ratified | Multi-target context & submissions |
 | DEC-9 | Dossier Seal Invariant (CR4) blocks mutations post-sanction | Ratified | GeneratedDocumentChecklistAdapter auto-complete gate |
 | DEC-16 | Strict 4-Tier Clean Architecture Layering for API Routes | Ratified | Document Engine API routes & Use Cases |
-| DEC-21 | Universal Database-Driven Workflow State Machine & state_code Harmonization | Ratified | DocumentSignatureRequirementResolver state matching |
 | DEC-22 | Transactional Outbox for all domain events | Ratified | EventBus outbox events for document review, void, & return |
+| DEC-40 | Code-Defined Typed Workflow Spine with Derived Projections | Ratified | Universal single-writer workflow spine across all 10 modules |
 
 ## Blockers
- 
-- Git commit for Task 2 pending `BypassSandbox` approval from user.
-- All 7 operational gaps (GAP-M2-01 to GAP-M2-05, GAP-M3-01, GAP-M3-02) have been resolved in code and verified with unit/audit tests.
+
+None.
 
 ## Concerns
 
-- Remediation in Plan 6.3 must address GAP-M2-01, GAP-M2-02, GAP-M2-03, GAP-M2-04, and GAP-M3-01 to ensure seamless end-to-end traversal from proposal creation through apex approval to citizen claim intake.
+None.
 
 ## Session Context
 
-Phase 6 Plan 01 and Plan 02 audits complete with 34 automated unit test assertions and comprehensive audit report.
+Wave 1 (Plan 7.01) executed end-to-end with atomic git commits (1e147c0, 4c904ca, 24871cf).
+

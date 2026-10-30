@@ -98,6 +98,20 @@ updated: 2026-10-28T16:10:00+05:30
 - [ ] Plan 6.4: Comprehensive Software User Manual — Overview & M1 Master Data Setup (Wave 3)
 - [ ] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
 
+### Phase 7: Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
+**Status:** 🔄 Ready for Execution
+**Objective:** Replace fragmented legacy workflow state machines with a unified, single-writer workflow spine (`public.process` and `public.workflow_action`), integrate 100% of all 10 modules across 11 discrete state machines (117 states), deliver a modernized responsive UI/UX (routing action dialog, real-time readiness cards, unified timeline, live inbox), and decommission all obsolete legacy workflow tables and engines with zero regressions.
+**Requirements:** WF-SPINE-GOVERNANCE, WF-M80-MIGRATION, WF-CORE-ENGINE, WF-10-MODULE-FLOWS, WF-DERIVED-ENDPOINTS, WF-OPERATIONAL-INTEGRATION, WF-ENTITLEMENT-INTEGRATION, WF-STATUTORY-ACQUISITION-INTEGRATION, WF-APEX-DOSSIER-SEAL, WF-UI-MODERNIZATION, WF-LEGACY-M81-DECOMMISSION, WF-ZERO-LEGACY-CLEANUP
+**Depends on:** Phase 6
+
+**Plans:**
+- [ ] Plan 7.1: Workflow Spine Governance, Raw SQL Migration M80 & Core Engine (Wave 1)
+- [ ] Plan 7.2: 10-Module Flow Definitions (117 States), Flow Registry & Derived Endpoints (Wave 2)
+- [ ] Plan 7.3: Operational, Master & Entitlement Module Integration (Wave 3)
+- [ ] Plan 7.4: Statutory Land Acquisition Multi-Regime Integration & Dossier Sealing (Wave 4)
+- [ ] Plan 7.5: Unified UI/UX Modernization: Dialogs, Timelines, Cards & Dynamic Inbox (Wave 5)
+- [ ] Plan 7.6: Full Legacy Decommissioning, Raw SQL Migration M81 & Zero-Legacy Cleanup (Wave 6)
+
 ---
 
 ## Progress Summary
@@ -110,3 +124,4 @@ updated: 2026-10-28T16:10:00+05:30
 | 4 | ✅ | 2/2 | 100% |
 | 5 | ✅ | 2/2 | 100% |
 | 6 | 🔄 | 0/5 | 0% |
+| 7 | 🔄 | 0/6 | 0% |
