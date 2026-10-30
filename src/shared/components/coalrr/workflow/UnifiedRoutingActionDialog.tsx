@@ -55,7 +55,7 @@ export interface UnifiedRoutingActionDialogProps {
   processId?: string
   entityType?: string
   entityId: string
-  defaultAction?: WorkflowActionType | 'ESCALATE'
+  defaultAction?: WorkflowActionType | 'ESCALATE' | 'REVIEW_REQUEST'
   targetPhase?: string
   targetTransitionLabel?: string
   onSuccess?: () => void
@@ -115,6 +115,13 @@ export function UnifiedRoutingActionDialog({
   const { hasRole } = useRole()
   const { hasPermission } = usePermission()
 
+  const resolvedDefaultAction: WorkflowActionType =
+    defaultAction === 'ESCALATE'
+      ? 'FORWARD'
+      : defaultAction === 'REVIEW_REQUEST'
+        ? 'REQUEST_REVIEW'
+        : defaultAction || 'FORWARD'
+
   // Form management with strict Zod validation
   const {
     control,
@@ -129,7 +136,7 @@ export function UnifiedRoutingActionDialog({
     reValidateMode: 'onChange',
     defaultValues: {
       processId: initialProcessId || '',
-      action: defaultAction === 'ESCALATE' ? 'FORWARD' : defaultAction,
+      action: resolvedDefaultAction,
       toState: targetPhase || '',
       comments: '',
       targetUserId: undefined,
@@ -213,7 +220,7 @@ export function UnifiedRoutingActionDialog({
     if (open) {
       reset({
         processId: initialProcessId || '',
-        action: defaultAction === 'ESCALATE' ? 'FORWARD' : defaultAction,
+        action: resolvedDefaultAction,
         toState: targetPhase || '',
         comments: '',
         targetUserId: undefined,

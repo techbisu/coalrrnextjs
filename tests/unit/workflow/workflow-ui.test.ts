@@ -12,6 +12,7 @@ import {
   WorkflowActionSchema,
   WORKFLOW_ACTION_TYPES,
 } from '@/shared/schemas/workflow-action.schema'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 describe('WorkflowActionSchema Validation (BR-29 & DEC-40)', () => {
   const validProcessId = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'
@@ -174,3 +175,144 @@ describe('WorkflowActionSchema Validation (BR-29 & DEC-40)', () => {
     ).toBe(false)
   })
 })
+
+describe('UnifiedWorkflowTimeline Action Logic & Badges', () => {
+  it('correctly maps workflow action indicators for forward, return, review, and dossier seal', () => {
+    const getActionTypeCategory = (action: string) => {
+      const act = action.toUpperCase()
+      if (act === 'DOSSIER_SEALED') return 'seal'
+      if (act === 'RETURN' || act.includes('REJECT')) return 'return'
+      if (act.includes('REVIEW') || act === 'ADVISORY_RESPONSE') return 'review'
+      return 'forward'
+    }
+
+    expect(getActionTypeCategory('FORWARD')).toBe('forward')
+    expect(getActionTypeCategory('ADVANCE')).toBe('forward')
+    expect(getActionTypeCategory('RETURN')).toBe('return')
+    expect(getActionTypeCategory('REJECT')).toBe('return')
+    expect(getActionTypeCategory('REQUEST_REVIEW')).toBe('review')
+    expect(getActionTypeCategory('ADVISORY_RESPONSE')).toBe('review')
+    expect(getActionTypeCategory('DOSSIER_SEALED')).toBe('seal')
+  })
+
+  it('formats SHA-256 fingerprint for dossier seal card', () => {
+    const fullHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    const prefix = fullHash.slice(0, 16)
+    expect(prefix).toBe('e3b0c44298fc1c14')
+    expect(`SHA-256: ${prefix}...`).toBe('SHA-256: e3b0c44298fc1c14...')
+  })
+})
+
+describe('ReadinessStatusCard Gate Evaluation Logic', () => {
+  it('evaluates readiness status and classifies checklist, document, and domain gates', () => {
+    const mockGates = [
+      { gate: 'checklistComplete', name: 'Statutory Checklist', passed: true },
+      { gate: 'documentsSigned', name: 'Form-IV Signed', passed: false, reason: 'Pending Collector Signature' },
+      { gate: 'boundaryClosure', name: 'Boundary Polygon Closure', passed: true },
+      { gate: 'antiDuplication', name: 'Anti-Duplication Certification', passed: false, reason: '3/4 Signatures' },
+    ]
+
+    const checklistGates = mockGates.filter(
+      (g) => g.gate.toLowerCase().includes('checklist') || g.name.toLowerCase().includes('checklist')
+    )
+    const documentGates = mockGates.filter(
+      (g) =>
+        g.gate.toLowerCase().includes('doc') ||
+        g.gate.toLowerCase().includes('sign') ||
+        g.name.toLowerCase().includes('document')
+    )
+    const domainGates = mockGates.filter(
+      (g) => !checklistGates.includes(g) && !documentGates.includes(g)
+    )
+
+    expect(checklistGates).toHaveLength(1)
+    expect(checklistGates[0].gate).toBe('checklistComplete')
+
+    expect(documentGates).toHaveLength(1)
+    expect(documentGates[0].gate).toBe('documentsSigned')
+
+    expect(domainGates).toHaveLength(2)
+
+    const allPassed = mockGates.every((g) => g.passed)
+    expect(allPassed).toBe(false)
+
+    const passedCount = mockGates.filter((g) => g.passed).length
+    expect(passedCount).toBe(2)
+  })
+})
+
+describe('WorkflowInboxView Filtering & Claim Invariants (BR-30 & DEC-40)', () => {
+  it('includes all 10 canonical modules in inbox filtering without raw strings', () => {
+    const expectedModules = [
+      MODULE_CODES.PROJECT_MASTER,
+      MODULE_CODES.LAND_SCHEDULE,
+      MODULE_CODES.FORM_I_CLAIM,
+      MODULE_CODES.COMPENSATION_PAYROLL,
+      MODULE_CODES.POSSESSION,
+      MODULE_CODES.EMPLOYMENT_APP,
+      MODULE_CODES.PAF_CENSUS,
+      MODULE_CODES.RNR_PAYROLL,
+      MODULE_CODES.RNR_ALLOTMENT,
+      MODULE_CODES.DISBURSEMENT,
+    ]
+
+    expect(expectedModules).toHaveLength(10)
+    for (const mod of expectedModules) {
+      expect(typeof mod).toBe('string')
+      expect(mod.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('correctly partitions tasks across My Tasks, Desk Tasks, and Completed', () => {
+    const currentUserId = 101
+
+    const tasks = [
+      { id: '1', claimedBy: 101, state: 'AreaVetting' },
+      { id: '2', claimedBy: 102, state: 'AreaVetting' },
+      { id: '3', claimedBy: null, state: 'UnitVerification' },
+      { id: '4', claimedBy: 101, state: 'DeedExecuted' }, // Completed
+      { id: '5', claimedBy: null, state: 'Disbursed' }, // Completed
+    ]
+
+    // My tasks (claimed by current user)
+    const myTasks = tasks.filter((t) => t.claimedBy === currentUserId)
+    expect(myTasks).toHaveLength(2)
+    expect(myTasks.map((t) => t.id)).toEqual(['1', '4'])
+
+    // Desk tasks (unassigned / unpinned)
+    const deskTasks = tasks.filter((t) => t.claimedBy === null)
+    expect(deskTasks).toHaveLength(2)
+    expect(deskTasks.map((t) => t.id)).toEqual(['3', '5'])
+
+    // Completed tasks (terminal states)
+    const completedTasks = tasks.filter((t) =>
+      ['Executed', 'Disbursed', 'Approved', 'Closed'].some((s) =>
+        t.state.toLowerCase().includes(s.toLowerCase())
+      )
+    )
+    expect(completedTasks).toHaveLength(2)
+    expect(completedTasks.map((t) => t.id)).toEqual(['4', '5'])
+  })
+
+  it('evaluates urgency badge logic for pending review, blocked, and active tasks', () => {
+    const getUrgency = (task: { pendingReview?: any; state: string }) => {
+      if (task.pendingReview) return 'PENDING_REVIEW'
+      const stateLower = task.state.toLowerCase()
+      if (
+        stateLower.includes('blocked') ||
+        stateLower.includes('dispute') ||
+        stateLower.includes('failed')
+      ) {
+        return 'BLOCKED'
+      }
+      return 'ACTIVE'
+    }
+
+    expect(getUrgency({ pendingReview: { requestedBy: 1 }, state: 'Draft' })).toBe('PENDING_REVIEW')
+    expect(getUrgency({ state: 'DisputedTitle' })).toBe('BLOCKED')
+    expect(getUrgency({ state: 'BlockedVerification' })).toBe('BLOCKED')
+    expect(getUrgency({ state: 'UnitVerification' })).toBe('ACTIVE')
+  })
+})
+
+

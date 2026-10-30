@@ -70,8 +70,8 @@ export type { WorkflowActionCommandCenterProps } from './workflow/WorkflowAction
 export { ProcessActionCenter } from './ProcessActionCenter'
 export type { ProcessActionCenterProps } from './ProcessActionCenter'
 
-export { UnifiedWorkflowTimeline } from './UnifiedWorkflowTimeline'
-export type { UnifiedWorkflowTimelineProps, StageStep } from './UnifiedWorkflowTimeline'
+export { UnifiedWorkflowTimeline as LegacyUnifiedWorkflowTimeline } from './UnifiedWorkflowTimeline'
+export type { UnifiedWorkflowTimelineProps as LegacyUnifiedWorkflowTimelineProps, StageStep } from './UnifiedWorkflowTimeline'
 
 export { SectionSkeleton } from './SectionSkeleton'
 
@@ -120,3 +120,7 @@ export { SectionStatusCards } from '@/modules/land-acquisition/components/sectio
 export type { SectionStatusCardsProps } from '@/modules/land-acquisition/components/sections/SectionStatusCards'
 
 export { WorkflowConfigViewer } from './workflow/WorkflowConfigViewer'
+export { UnifiedWorkflowTimeline } from './workflow/UnifiedWorkflowTimeline'
+export type { UnifiedWorkflowTimelineProps } from './workflow/UnifiedWorkflowTimeline'
+export { ReadinessStatusCard } from './workflow/ReadinessStatusCard'
+export type { ReadinessStatusCardProps } from './workflow/ReadinessStatusCard'

@@ -20,7 +20,7 @@ export function formatNumber(value: string | number, decimals = 2): string {
   return new Intl.NumberFormat('en-IN', { maximumFractionDigits: decimals }).format(n)
 }
 
-export function timeAgo(val: string | number | null | undefined): string {
+export function timeAgo(val: string | number | Date | null | undefined): string {
   if (!val) return 'Unknown'
   
   let d: number
