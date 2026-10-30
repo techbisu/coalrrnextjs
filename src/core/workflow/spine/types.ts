@@ -42,6 +42,9 @@ export interface FlowDefinition {
   metadata?: Record<string, unknown>
 }
 
+export type WorkflowStateMachine = FlowDefinition
+
+
 export interface GuardContext {
   entityType: string
   entityId: string
