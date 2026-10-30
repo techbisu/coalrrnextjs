@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-29T17:35:00+05:30
+updated: 2026-10-30T16:32:00+05:30
 ---
 
 # Project State
@@ -9,22 +9,21 @@ updated: 2026-10-29T17:35:00+05:30
 **Milestone:** workflow-spine-rebuild-and-decommissioning
 **Phase:** 7 - Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** in progress
-**Plan:** Plan 7.01, 7.02, 7.03 & 7.04 complete; ready for Plan 7.05
+**Plan:** Plan 7.01, 7.02, 7.03, 7.04 & 7.05 complete; ready for Plan 7.06
 
 ## Last Action
 
-Completed Phase 7 Plan 04 (Wave 4: Statutory Land Acquisition Multi-Regime Integration & Dossier Sealing):
-- Integrated all three statutory land acquisition regimes (Direct Purchase `landAcquisitionDPFlow`, RFCTLARR 2013 `landAcquisitionRfctlarrFlow`, and CBA Act 1957 `landAcquisitionCbaFlow`) into `WorkflowSpineEngine` via `AdvanceLandAcquisitionWorkflowUseCase`.
-- Enforced registered sale deed number requirement (`deed_reg_no` required) before entering `DeedExecuted` in Direct Purchase.
-- Implemented dynamic Board escalation forks routing proposals exceeding 100 Ha area or ₹50 Crore budget to `BoardEscalation` before final vetting/approval.
-- Enforced Section 4, 7, 9, 11 and Section 19 statutory gazette milestone validations across CBA and RFCTLARR.
-- Integrated apex sanction cryptographic dossier sealing gate (`SealDossierUseCase`) producing SHA-256 manifest and byte-carrying ZIP docket, appending `DOSSIER_SEALED` action to `public.workflow_action`, and enforcing post-seal tamper prevention (CR4 / DEC-9).
-- Implemented downstream plot claim release hand-off via `ReleasePlotsToM3UseCase`, atomically populating unencumbered plot schedules into `claims.share_register`, locking available acreage, and unlocking citizen claim intake in Module 3 (`claims.form_i_claim`).
-- Verified 16/16 passing tests across `land-acquisition-spine.test.ts` and `dossier-seal-spine.test.ts` with 0 errors in `npx tsc --noEmit`. Atomic commits landed: `185b18d`, `d0c1583`.
+Completed Phase 7 Plan 05 (Wave 5: Unified UI/UX Modernization: Dialogs, Timelines, Cards & Dynamic Inbox):
+- Upgraded `UnifiedRoutingActionDialog` with real-time desk recipient resolution, mandatory >=20-character justification validation (BR-29) with live counter and disabled submit, forward/return/advisory actions, and file attachments.
+- Created `src/shared/schemas/workflow-action.schema.ts` with `WorkflowActionSchema` enforcing trimmed justification length >= 20.
+- Built `src/shared/components/coalrr/workflow/UnifiedWorkflowTimeline.tsx` with color-coded step indicators, actor details, timestamps, justification blocks, and cryptographic dossier seal cards displaying SHA-256 fingerprints.
+- Built `src/shared/components/coalrr/workflow/ReadinessStatusCard.tsx` displaying real-time prerequisite gates, statutory checklist satisfaction, and document signature verification.
+- Modernized `src/shared/components/coalrr/views/WorkflowInboxView.tsx` with TanStack React Query polling, scope tabs (`My Tasks`, `Desk Role Tasks`, `Completed`, `All Scoped Tasks`), 10-module chip filters via `MODULE_CODES`, and live claiming/unclaiming.
+- Verified 15/15 tests in `tests/unit/workflow/workflow-ui.test.ts` and 12/12 tests in `spine-endpoints.test.ts` with 0 errors in `npx tsc --noEmit`.
 
 ## Next Steps
 
-1. Execute Phase 7 Plan 05 (UI/UX Modernization, Unified Workflow Components, Legacy Engine Decommissioning & Performance Validation).
+1. Execute Phase 7 Plan 06 (Legacy Engine Decommissioning, Purge Obsolete Tables/Routes & Performance Validation).
 
 
 ## Active Decisions
