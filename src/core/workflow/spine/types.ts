@@ -1,0 +1,112 @@
+/**
+ * src/core/workflow/spine/types.ts
+ *
+ * Core Workflow Spine Domain Types (Phase 7 Wave 1 - DEC-40, BR-29, BR-30, BR-48).
+ * Defines compile-time typed state machines, transitions, guards, route parameters,
+ * and data transfer objects for the single-writer workflow spine.
+ */
+
+export interface ActionMetadata {
+  label?: string
+  variant?: 'primary' | 'secondary' | 'danger' | 'warning'
+  requiresRecommendation?: boolean
+  description?: string
+  meta?: Record<string, unknown>
+}
+
+export interface TransitionEdge {
+  action: string
+  from: string
+  to: string
+  requiredRoles?: string[]
+  requiredPermissions?: string[]
+  guards?: string[]
+  metadata?: ActionMetadata
+}
+
+export interface StateDefinition {
+  code: string
+  label: string
+  assignedRole?: string
+  isInitial?: boolean
+  isTerminal?: boolean
+  metadata?: Record<string, unknown>
+}
+
+export interface FlowDefinition {
+  flowCode: string
+  moduleCode: string
+  initialState: string
+  states: Record<string, StateDefinition>
+  transitions: TransitionEdge[]
+  metadata?: Record<string, unknown>
+}
+
+export interface GuardContext {
+  entityType: string
+  entityId: string
+  flowCode: string
+  fromState: string
+  toState: string
+  actorId: number
+  actorRoles: string[]
+  actorPermissions?: string[]
+  meta?: Record<string, unknown>
+  tx?: unknown
+}
+
+export interface GuardResult {
+  passed: boolean
+  reason?: string
+  metadata?: Record<string, unknown>
+}
+
+export type GuardFn = (context: GuardContext) => Promise<GuardResult> | GuardResult
+
+export interface RouteParams {
+  processId: string
+  action: string
+  toState: string
+  actorId: number
+  actorRoles: string[]
+  actorPermissions?: string[]
+  justification: string
+  recommendation?: string | null
+  inReplyTo?: string | null
+  meta?: Record<string, unknown>
+}
+
+export interface CreateProcessParams {
+  entityType: string
+  entityId: string
+  flowCode: string
+  initialState?: string
+  claimedBy?: number | null
+  pendingReview?: Record<string, unknown> | null
+}
+
+export interface ProcessDTO {
+  id: string
+  entityType: string
+  entityId: string
+  flowCode: string
+  state: string
+  claimedBy: number | null
+  pendingReview: Record<string, unknown> | null
+  stateEnteredAt: Date
+  createdAt: Date
+}
+
+export interface WorkflowActionDTO {
+  id: string
+  processId: string
+  action: string
+  fromState: string
+  toState: string
+  actorId: number
+  justification: string
+  recommendation: string | null
+  inReplyTo: string | null
+  meta: Record<string, unknown> | null
+  createdAt: Date
+}
