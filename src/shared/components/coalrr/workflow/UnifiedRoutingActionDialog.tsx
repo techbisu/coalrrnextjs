@@ -52,6 +52,8 @@ export interface UnifiedRoutingActionDialogProps {
   entityType?: string
   entityId: string
   defaultAction?: 'FORWARD' | 'RETURN' | 'ESCALATE' | 'REVIEW_REQUEST'
+  targetPhase?: string
+  targetTransitionLabel?: string
   onSuccess?: () => void
 }
 
@@ -61,6 +63,8 @@ export function UnifiedRoutingActionDialog({
   entityType = CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
   entityId,
   defaultAction = 'FORWARD',
+  targetPhase,
+  targetTransitionLabel,
   onSuccess,
 }: UnifiedRoutingActionDialogProps) {
   const t = useAppTranslation('workflow')
@@ -123,16 +127,28 @@ export function UnifiedRoutingActionDialog({
   })
 
   // 2. Fetch Route Preview from TransitionRouter
-  const transitionParam = actionType === 'RETURN' ? 'return' : (actionType === 'FORWARD' ? 'forward' : 'forward')
-  const { data: routePreviewData, isLoading: isRouteLoading } = useQuery<{ success: boolean; route: ResolvedRoute }>({
+  const transitionParam =
+    actionType === 'RETURN'
+      ? 'return'
+      : (targetPhase || 'forward')
+
+  const {
+    data: routePreviewData,
+    isLoading: isRouteLoading,
+    isError: isRouteError,
+    error: routeError,
+  } = useQuery<{ success: boolean; route: ResolvedRoute }>({
     queryKey: ['workflow-route-preview', entityId, transitionParam],
     queryFn: async () => {
       const res = await fetch(
         `/api/workflow/route-preview/LAND_SCHEDULE/${encodeURIComponent(entityType)}/${encodeURIComponent(
           entityId
-        )}?transition=${transitionParam}`
+        )}?transition=${encodeURIComponent(transitionParam)}`
       )
-      if (!res.ok) throw new Error('Failed to fetch route preview')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.error || 'Failed to fetch route preview')
+      }
       return res.json()
     },
     enabled: open,
@@ -152,10 +168,36 @@ export function UnifiedRoutingActionDialog({
   const suggestions = route?.suggestions || []
   const assignees = route?.assignees || []
 
+  // Collect candidate users across assignees array and desk assignees
+  const candidateUsers = React.useMemo(() => {
+    if (assignees.length > 0) return assignees
+    if (desks.length > 0) {
+      const list: Array<{ userId: number; name: string; email: string | null; role: string }> = []
+      const seen = new Set<number>()
+      for (const d of desks) {
+        for (const a of d.assignees) {
+          if (!seen.has(a.userId)) {
+            seen.add(a.userId)
+            list.push({ ...a, role: d.role })
+          }
+        }
+      }
+      return list
+    }
+    return []
+  }, [assignees, desks])
+
+  const destinationStage = route?.targetState || targetPhase
+  const destinationStageLabel =
+    targetTransitionLabel ||
+    destinationStage ||
+    t('next_statutory_stage', 'Next statutory stage')
+
   // Gate summary checks
   const sections = sectionData?.data?.sections || []
   const incompleteSections = sections.filter((s: any) => !s.isComplete)
   const isGateBlocked = actionType === 'FORWARD' && incompleteSections.length > 0 && !isReviewOnly
+  const isTargetMissing = !isReviewOnly && actionType !== 'RETURN' && !destinationStage
 
   // Justification Validation
   const trimmedJustification = justification.trim()
@@ -178,9 +220,11 @@ export function UnifiedRoutingActionDialog({
       if (actionType === 'RETURN') {
         payload.toState = selectedReturnTarget
         payload.targetPhase = selectedReturnTarget
-      } else if (route?.targetState) {
-        payload.toState = route.targetState
-        payload.targetPhase = route.targetState
+      } else if (destinationStage) {
+        payload.toState = destinationStage
+        payload.targetPhase = destinationStage
+      } else if (!isReviewOnly) {
+        throw new Error('Destination state or target phase could not be determined.')
       }
 
       if (isReviewOnly && reviewerUserId) {
@@ -242,6 +286,10 @@ export function UnifiedRoutingActionDialog({
     }
     if (isGateBlocked) {
       setValidationError(t('gate_blocked_error', 'Cannot advance: mandatory sections are incomplete.'))
+      return
+    }
+    if (isTargetMissing) {
+      setValidationError(t('target_missing_error', 'Target statutory stage could not be resolved. Please wait for route resolution or select a valid transition.'))
       return
     }
     executeMutation.mutate()
@@ -369,8 +417,45 @@ export function UnifiedRoutingActionDialog({
                 </div>
               </div>
             ) : (
-              /* Forward Target Desks & Assignees */
-              <div className="space-y-2">
+              /* Forward Target Banner, Desks & Candidate Users */
+              <div className="space-y-3">
+                {/* Target Stage Badge / Banner */}
+                <div className="p-3 rounded-lg border border-primary/20 bg-primary/5 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="space-y-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                      {t('target_destination_stage', 'Destination Stage')}
+                    </span>
+                    <span className="font-semibold text-sm text-foreground">
+                      {destinationStageLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {destinationStage && (
+                      <Badge variant="outline" className="font-mono text-xs bg-background">
+                        {destinationStage}
+                      </Badge>
+                    )}
+                    {desks.length > 0 && (
+                      <Badge variant="secondary" className="text-xs">
+                        {desks.map((d) => d.role).join(', ')}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                {/* Route preview error notice */}
+                {isRouteError && (
+                  <div className="p-3 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 text-xs flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">{t('route_preview_error_title', 'Route preview unavailable')}</p>
+                      <p className="text-[11px] opacity-90">
+                        {(routeError as Error)?.message || t('route_preview_failed', 'Could not resolve target route for this transition.')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {isRouteLoading ? (
                   <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -378,6 +463,9 @@ export function UnifiedRoutingActionDialog({
                   </div>
                 ) : desks.length > 0 ? (
                   <div className="space-y-2">
+                    <Label className="text-xs font-semibold text-muted-foreground">
+                      {t('target_desks_label', 'Receiving Desk(s) & Candidate Personnel')}
+                    </Label>
                     {desks.map((desk, idx) => (
                       <div
                         key={idx}
@@ -406,16 +494,16 @@ export function UnifiedRoutingActionDialog({
                       </div>
                     ))}
                   </div>
-                ) : (
+                ) : !isRouteError ? (
                   <p className="text-xs text-muted-foreground">{t('auto_target_next', 'Target: Next statutory stage in workflow chain.')}</p>
-                )}
+                ) : null}
 
-                {/* SUGGEST Mode Assignee Picker */}
-                {mode === 'SUGGEST' && assignees.length > 0 && (
+                {/* SUGGEST or OVERRIDE Mode Assignee Picker */}
+                {(mode === 'SUGGEST' || mode === 'OVERRIDE') && candidateUsers.length > 0 && (
                   <div className="pt-2 border-t space-y-1.5">
                     <Label className="text-xs font-semibold">{t('select_assignees', 'Designate Specific Assignee(s)')}</Label>
                     <div className="flex flex-wrap gap-1.5">
-                      {assignees.map((a) => {
+                      {candidateUsers.map((a) => {
                         const isSelected = selectedAssigneeIds.includes(a.userId)
                         return (
                           <button
@@ -569,7 +657,7 @@ export function UnifiedRoutingActionDialog({
 
           {/* Validation Error Banner */}
           {validationError && (
-            <div className="p-3 rounded-lg bg-destructive-soft50 text-destructive border border-destructive200 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-destructive/10 text-destructive border border-destructive/20 text-xs flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{validationError}</span>
             </div>
@@ -583,7 +671,7 @@ export function UnifiedRoutingActionDialog({
           <Button
             size="sm"
             onClick={handleSubmit}
-            disabled={!isJustificationValid || isGateBlocked || executeMutation.isPending}
+            disabled={!isJustificationValid || isGateBlocked || isTargetMissing || executeMutation.isPending}
             className={`gap-1.5 shadow-sm text-xs font-semibold ${
               actionType === 'RETURN'
                 ? 'bg-amber-600 hover:bg-amber-700 text-white'

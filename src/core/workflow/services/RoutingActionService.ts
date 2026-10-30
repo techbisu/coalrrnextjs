@@ -10,6 +10,7 @@ import { TransitionRouter, type ResolvedRoute } from './TransitionRouter'
 import { TaskWorkflowEngine } from '../TaskWorkflowEngine'
 import { edxOutcomeGuard } from '../guards/EdxOutcomeGuard'
 import { SectionRegistry } from '../sections/SectionRegistry'
+import { sealDossierUseCase, SEAL_TRIGGER_STATES } from './SealDossierUseCase'
 import {
   resolveWorkflowCodeForInstance,
   resolveCurrentFsmStateForInstance,
@@ -364,7 +365,50 @@ export class RoutingActionService {
       // ──────────────────────────────────────────────────────────────────────────
       // 3. FORMAL ROUTING: FORWARD, RETURN, ESCALATE
       // ──────────────────────────────────────────────────────────────────────────
-      const targetStateOrPhase = params.targetPhase || params.toState || params.toGroup
+      let targetStateOrPhase = params.targetPhase || params.toState || params.toGroup
+      if (!targetStateOrPhase && canonicalAction === 'FORWARD') {
+        const currentGroup = await db.process_step_group.findFirst({
+          where: {
+            OR: [
+              { group_code: instance.current_phase },
+              { workflow_state_code: instance.current_phase },
+            ],
+            is_active: true,
+          },
+          orderBy: { display_order: 'asc' },
+          select: { group_code: true, required_for_transition: true, workflow_state_code: true },
+        })
+
+        if (currentGroup?.required_for_transition) {
+          targetStateOrPhase = currentGroup.required_for_transition
+        } else {
+          // Fallback to state machine's forward transition for the active instance's current phase
+          const machineCode = await resolveWorkflowCodeForInstance(
+            entityType,
+            entityId,
+            instance.process_definition?.module_code ?? MODULE_CODES.LAND_SCHEDULE
+          ).catch(() => null)
+
+          if (machineCode) {
+            const fromFsmState = await resolveCurrentFsmStateForInstance(machineCode, instance.current_phase)
+            if (fromFsmState) {
+              const forwardTrans = await db.workflow_transitions.findFirst({
+                where: {
+                  workflow_code: machineCode,
+                  from_state: fromFsmState,
+                  is_active: true,
+                },
+                orderBy: { sort_order: 'asc' },
+                select: { to_state: true, transition_name: true },
+              })
+              if (forwardTrans) {
+                targetStateOrPhase = forwardTrans.to_state || forwardTrans.transition_name
+              }
+            }
+          }
+        }
+      }
+
       if (!targetStateOrPhase) {
         return Fail({
           statusCode: 400,
@@ -546,6 +590,51 @@ export class RoutingActionService {
             message: `Forward gate rejected: ${guardFailures.join('; ')}`,
             details: guardFailures,
           })
+        }
+      }
+
+      // 3.2.1 Apex State Dossier Sealing Gate (CR4 / DEC-9)
+      if (canonicalAction === 'FORWARD') {
+        const isLandSchedule =
+          entityType === 'acq_land_schedule' ||
+          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+        if (isLandSchedule) {
+          const proposal = await db.acq_proposal.findUnique({
+            where: { proposal_id: entityId },
+            select: { workflow_code: true },
+          })
+          const machineCode = proposal?.workflow_code ?? 'LAND_SCHEDULE_CBA'
+          const sealTargetState = await resolveTargetFsmState(machineCode, targetStateOrPhase)
+          if (!sealTargetState.startsWith('__unresolved__') && SEAL_TRIGGER_STATES[sealTargetState]) {
+            const sealGate = await sealDossierUseCase.verifySeal({
+              entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+              entityId,
+              processInstanceId: instance.id,
+            })
+            if (sealGate.isFailure) {
+              return Fail({ statusCode: 500, message: String(sealGate.error) })
+            }
+            if (sealGate.value.exists && !sealGate.value.voided && !sealGate.value.intact) {
+              return Fail({
+                statusCode: 409,
+                message: `Dossier seal is BROKEN: the dossier was mutated after it was sealed for '${sealTargetState}'. Void the seal (Super Admin) and re-forward to re-seal.`,
+              })
+            }
+            if (!sealGate.value.exists || sealGate.value.voided) {
+              const sealed = await sealDossierUseCase.seal({
+                entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+                entityId,
+                triggerState: sealTargetState,
+                actorUserId,
+                actorRole,
+                processInstanceId: instance.id,
+                allowEmpty: true,
+              })
+              if (!sealed.isSuccess) {
+                return Fail({ statusCode: 500, message: String(sealed.error) })
+              }
+            }
+          }
         }
       }
 

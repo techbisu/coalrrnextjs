@@ -265,6 +265,8 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
         entityId={schedule.id}
         defaultAction={routingActionType}
+        targetPhase={selectedTransition?.toState}
+        targetTransitionLabel={(selectedTransition as any)?.toStateLabel || selectedTransition?.destination?.label || selectedTransition?.toState}
         onSuccess={handleProcessUpdated}
       />
 

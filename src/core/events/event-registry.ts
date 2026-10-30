@@ -88,12 +88,15 @@ export const KNOWN_EVENTS = {
   CLAIM_WINDOW_CLEARED: 'CLAIM_WINDOW_CLEARED',
   CLAIM_PAYMENT_ELIGIBLE: 'CLAIM_PAYMENT_ELIGIBLE',
   CLAIM_STATE_CHANGED: 'CLAIM_STATE_CHANGED',
+  CLAIM_SUBMITTED: 'CLAIM_SUBMITTED',
+  CLAIM_TITLE_CLEARED: 'CLAIM_TITLE_CLEARED',
 
   // Disbursement
   DISBURSEMENT_ORDER_APPROVED: 'DISBURSEMENT_ORDER_APPROVED',
   DISBURSEMENT_COMPLETED: 'DISBURSEMENT_COMPLETED',
   DISBURSEMENT_SETTLED: 'DISBURSEMENT_SETTLED',
   DISBURSEMENT_TRIBUNAL_TRANSFORMED: 'DISBURSEMENT_TRIBUNAL_TRANSFORMED',
+  DISBURSEMENT_RELEASED: 'DISBURSEMENT_RELEASED',
 
   // PAF & R&R
   PAF_CENSUS_LOCKED: 'PAF_CENSUS_LOCKED',
@@ -106,6 +109,8 @@ export const KNOWN_EVENTS = {
 
   // Employment
   POOL_THRESHOLD_MET: 'POOL_THRESHOLD_MET',
+  NOMINATION_SUBMITTED: 'NOMINATION_SUBMITTED',
+  NOMINEE_APPOINTED: 'NOMINEE_APPOINTED',
   EMPLOYMENT_APPOINTED: 'EMPLOYMENT_APPOINTED',
   employmentAppointed: 'employmentAppointed',
 
@@ -291,6 +296,22 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     sseBroadcast: true,
     description: 'Fired on claim state machine transitions.',
   },
+  CLAIM_SUBMITTED: {
+    name: KNOWN_EVENTS.CLAIM_SUBMITTED,
+    module: 'claims',
+    category: 'DOMAIN',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when a citizen claim is submitted.',
+  },
+  CLAIM_TITLE_CLEARED: {
+    name: KNOWN_EVENTS.CLAIM_TITLE_CLEARED,
+    module: 'claims',
+    category: 'DOMAIN',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when a claim title is cleared.',
+  },
 
   // Disbursement
   DISBURSEMENT_ORDER_APPROVED: {
@@ -324,6 +345,14 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: false,
     description: 'Fired when disputed disbursement is transformed to court deposit.',
+  },
+  DISBURSEMENT_RELEASED: {
+    name: KNOWN_EVENTS.DISBURSEMENT_RELEASED,
+    module: 'disbursement',
+    category: 'DISBURSEMENT',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when funds are released for disbursement.',
   },
 
   // PAF & R&R
@@ -392,6 +421,22 @@ export const EVENT_REGISTRY: Record<KnownEventName, EventDefinition> = {
     delivery: 'REACTION_SUBSCRIBED',
     sseBroadcast: true,
     description: 'Fired when nominee pool land threshold (2.0 acres) is reached.',
+  },
+  NOMINATION_SUBMITTED: {
+    name: KNOWN_EVENTS.NOMINATION_SUBMITTED,
+    module: 'employment',
+    category: 'EMPLOYMENT',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when employment nomination is submitted.',
+  },
+  NOMINEE_APPOINTED: {
+    name: KNOWN_EVENTS.NOMINEE_APPOINTED,
+    module: 'employment',
+    category: 'EMPLOYMENT',
+    delivery: 'REACTION_SUBSCRIBED',
+    sseBroadcast: true,
+    description: 'Fired when nominee is appointed.',
   },
   EMPLOYMENT_APPOINTED: {
     name: KNOWN_EVENTS.EMPLOYMENT_APPOINTED,

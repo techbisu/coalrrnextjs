@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
 import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
+import {
+  resolveWorkflowCodeForInstance,
+  resolveCurrentFsmStateForInstance,
+} from '@/core/workflow/services/WorkflowTransitionAuthority'
 
 /**
  * GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]
@@ -43,10 +48,12 @@ export async function GET(
     }
     const userScopes = await userOrgScopeRepositoryExport.getScopeHistory(auth.user.id)
     const scope = UserScopeService.buildEffectiveScope(userScopes)
+    const areaCd = (proposal as any).areaOffice || (proposal as any).area_cd
+    const mineCd = (proposal as any).collieryCode || (proposal as any).mine_cd
     const inScope =
       scope.level === 'HQ' ||
-      (scope.level === 'AREA' && scope.areaIds.includes(proposal.area_cd)) ||
-      (scope.level === 'UNIT' && (scope.unitsByArea[proposal.area_cd] ?? []).includes(proposal.mine_cd))
+      (scope.level === 'AREA' && scope.areaIds.includes(areaCd)) ||
+      (scope.level === 'UNIT' && (scope.unitsByArea[areaCd] ?? []).includes(mineCd))
     if (!inScope) {
       return NextResponse.json(
         { error: `Proposal ${entityId} is outside your org scope` },
@@ -86,11 +93,50 @@ export async function GET(
       if (!instance) {
         return NextResponse.json({ error: 'No active workflow instance' }, { status: 404 })
       }
-      const currentGroup = await processInstanceService.getCurrentStepGroup(instance.current_phase, ['LAND_SCHEDULE'])
-      if (!currentGroup?.required_for_transition) {
+      const currentGroup = await db.process_step_group.findFirst({
+        where: {
+          OR: [
+            { group_code: instance.current_phase },
+            { workflow_state_code: instance.current_phase },
+          ],
+          is_active: true,
+        },
+        orderBy: { display_order: 'asc' },
+        select: { group_code: true, required_for_transition: true, workflow_state_code: true },
+      })
+
+      if (currentGroup?.required_for_transition) {
+        targetStateOrPhase = currentGroup.required_for_transition
+      } else {
+        // Fallback to proposal's state machine forward transition
+        const machineCode = await resolveWorkflowCodeForInstance(
+          entityType,
+          entityId,
+          moduleCode || MODULE_CODES.LAND_SCHEDULE
+        ).catch(() => null)
+
+        if (machineCode) {
+          const fromFsmState = await resolveCurrentFsmStateForInstance(machineCode, instance.current_phase)
+          if (fromFsmState) {
+            const forwardTrans = await db.workflow_transitions.findFirst({
+              where: {
+                workflow_code: machineCode,
+                from_state: fromFsmState,
+                is_active: true,
+              },
+              orderBy: { sort_order: 'asc' },
+              select: { to_state: true, transition_name: true },
+            })
+            if (forwardTrans) {
+              targetStateOrPhase = forwardTrans.to_state || forwardTrans.transition_name
+            }
+          }
+        }
+      }
+
+      if (!targetStateOrPhase || targetStateOrPhase === 'forward') {
         return NextResponse.json({ error: 'Current phase has no forward target' }, { status: 400 })
       }
-      targetStateOrPhase = currentGroup.required_for_transition
     }
 
     const route = await router.resolveRoute({
