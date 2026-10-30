@@ -217,9 +217,10 @@ export const GUARDS: Record<string, GuardFn> = {
       }
       if (ctx.meta?.pan) {
         const { db } = await import('@/lib/db')
-        const existingJob = await db.entitlement_ledger?.findFirst?.({
+        const client = db as any
+        const existingJob = await client.entitlement_ledger?.findFirst?.({
           where: {
-            pan: ctx.meta.pan,
+            payee_pan_hash: ctx.meta.pan,
             delta_type: 'JOB_CONSUMED',
           },
         })
@@ -285,9 +286,10 @@ export const GUARDS: Record<string, GuardFn> = {
       let pillars = ctx.meta?.pillars
       if (!pillars && ctx.entityId) {
         const { db } = await import('@/lib/db')
-        const rec = await db.possession_record?.findUnique?.({
+        const client = db as any
+        const rec = await client.record?.findUnique?.({
           where: { possession_id: ctx.entityId },
-          select: { pillars: true },
+          select: { gps_trace: true },
         })
         if (rec?.pillars) {
           pillars = rec.pillars
