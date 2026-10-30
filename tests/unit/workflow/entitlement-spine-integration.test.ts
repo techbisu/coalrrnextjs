@@ -1,0 +1,541 @@
+/**
+ * tests/unit/workflow/entitlement-spine-integration.test.ts
+ *
+ * Entitlement & Payroll Modules Spine Integration Tests (Phase 7 Wave 3):
+ * - Module 4: COMPENSATION_PAYROLL (Banker's Rounding HALF_EVEN, BR-3 anti-duplication)
+ * - Module 9: RNR_PAYROLL (Statutory allowances, anti-duplication)
+ * - Module 8: DISBURSEMENT (4-Way Convergence Gate DEC-33, active encroachment blocker BR-47,
+ *   Form-D append-only ledger idempotency DEC-34, BR-2 XOR burn)
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { AdvanceCompensationPayrollUseCase } from '@/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase'
+import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
+import { AdvanceDisbursementUseCase } from '@/application/use-cases/disbursement/AdvanceDisbursementUseCase'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import { FLOWS } from '@/core/workflow/spine/registry'
+import { GUARDS } from '@/core/workflow/spine/guards'
+import { PAYROLL_STATES } from '@/core/workflow/flows/payroll.flow'
+import { RNR_PAYROLL_STATES } from '@/core/workflow/flows/rnr.flow'
+import { DISBURSEMENT_STATES } from '@/core/workflow/flows/disbursement.flow'
+import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
+import type { ConvergenceCandidateInput } from '@/modules/disbursement/interfaces/IConvergenceService'
+
+function createMockPrisma() {
+  const processes = new Map<string, any>()
+  const actions: any[] = []
+  const formDLedger = new Map<string, any>()
+
+  const client: any = {
+    process: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        for (const p of processes.values()) {
+          let match = true
+          if (where.entity_type && p.entity_type !== where.entity_type) match = false
+          if (where.entity_id && p.entity_id !== where.entity_id) match = false
+          if (where.flow_code && p.flow_code !== where.flow_code) match = false
+          if (match) return { ...p }
+        }
+        return null
+      }),
+      findUnique: vi.fn(async ({ where }: any) => {
+        const p = processes.get(where.id)
+        return p ? { ...p } : null
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const id = data.id ?? `proc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        const record = {
+          id,
+          entity_type: data.entity_type,
+          entity_id: data.entity_id,
+          flow_code: data.flow_code,
+          state: data.state,
+          claimed_by: data.claimed_by ?? null,
+          pending_review: data.pending_review ?? null,
+          state_entered_at: new Date(),
+          created_at: new Date(),
+        }
+        processes.set(id, record)
+        return { ...record }
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const p = processes.get(where.id)
+        if (!p) throw new Error('Process not found')
+        const updated = {
+          ...p,
+          ...data,
+        }
+        processes.set(where.id, updated)
+        return { ...updated }
+      }),
+    },
+    workflow_action: {
+      create: vi.fn(async ({ data }: any) => {
+        const id = `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        const record = {
+          id,
+          process_id: data.process_id,
+          action: data.action,
+          from_state: data.from_state,
+          to_state: data.to_state,
+          actor_id: data.actor_id,
+          justification: data.justification,
+          recommendation: data.recommendation ?? null,
+          in_reply_to: data.in_reply_to ?? null,
+          meta: data.meta ?? {},
+          created_at: new Date(),
+        }
+        actions.push(record)
+        return { ...record }
+      }),
+      findMany: vi.fn(async ({ where }: any) => {
+        return actions.filter((a) => a.process_id === where.process_id)
+      }),
+    },
+    form_d_ledger: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        if (where.idempotency_key && formDLedger.has(where.idempotency_key)) {
+          return { ...formDLedger.get(where.idempotency_key) }
+        }
+        return null
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const record = {
+          ...data,
+          id: data.id ?? `tx-${Date.now()}`,
+          created_at: new Date(),
+        }
+        formDLedger.set(data.idempotency_key, record)
+        return { ...record }
+      }),
+    },
+    $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
+    $queryRaw: vi.fn(async () => []),
+  }
+
+  return { client, processes, actions, formDLedger }
+}
+
+describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('enforces Banker Rounding (HALF_EVEN) on payroll calculation lines', async () => {
+    const useCase = new AdvanceCompensationPayrollUseCase({ engine })
+    const result = await useCase.execute({
+      payrollId: 'PAY-001',
+      action: 'CALCULATE_LINES',
+      toState: PAYROLL_STATES.LINE_CALCULATED,
+      user: { id: 10, roles: ['Surveyor'] },
+      justification: 'Calculating baseline land valuation entitlements with fractional shares',
+      meta: {
+        lines: [
+          { line_id: 'L1', amount: 125000.125 }, // Banker rounds to 125000.12 (even)
+          { line_id: 'L2', amount: 125000.135 }, // Banker rounds to 125000.14 (even)
+        ],
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(PAYROLL_STATES.LINE_CALCULATED)
+    expect((result.value!.meta as any)?.lines[0].amount).toBe(125000.12)
+    expect((result.value!.meta as any)?.lines[1].amount).toBe(125000.14)
+  })
+
+  it('blocks DeskApproved if 4-signature anti-duplication certificate is incomplete (BR-3)', async () => {
+    const useCase = new AdvanceCompensationPayrollUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'COMPENSATION_PAYROLL',
+        entity_id: 'PAY-001',
+        flow_code: 'COMPENSATION_PAYROLL',
+        state: PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+      },
+    })
+
+    // Only 2 signatures present (Surveyor & Land Officer)
+    const result = await useCase.execute({
+      payrollId: 'PAY-001',
+      action: 'DESK_APPROVE',
+      toState: PAYROLL_STATES.DESK_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning compensation roll without project officer counter-signature',
+      meta: {
+        anti_duplication_signatures: ['SURVEYOR', 'LAND_OFFICER'],
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('ANTI_DUPLICATION_REQUIRED')
+  })
+
+  it('successfully reaches DeskApproved when all 4 statutory anti-dup signatures are verified', async () => {
+    const useCase = new AdvanceCompensationPayrollUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'COMPENSATION_PAYROLL',
+        entity_id: 'PAY-001',
+        flow_code: 'COMPENSATION_PAYROLL',
+        state: PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+      },
+    })
+
+    const result = await useCase.execute({
+      payrollId: 'PAY-001',
+      action: 'DESK_APPROVE',
+      toState: PAYROLL_STATES.DESK_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning compensation roll with all 4 anti-duplication signatures verified',
+      meta: {
+        anti_duplication_signatures: [
+          'SURVEYOR',
+          'LAND_OFFICER',
+          'MINE_MANAGER',
+          'PROJECT_OFFICER',
+        ],
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(PAYROLL_STATES.DESK_APPROVED)
+  })
+})
+
+describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('blocks DeskApproved if anti-duplication undertaking is missing', async () => {
+    const useCase = new AdvanceRnrPayrollUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'RNR_PAYROLL',
+        entity_id: 'RNR-001',
+        flow_code: 'RNR_PAYROLL',
+        state: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+      },
+    })
+
+    const result = await useCase.execute({
+      payrollId: 'RNR-001',
+      action: 'DESK_APPROVE',
+      toState: RNR_PAYROLL_STATES.DESK_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Attempting R&R desk sanction without verified anti-duplication undertaking',
+      meta: { antiDuplicationSigned: false },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('ANTI_DUPLICATION_REQUIRED')
+  })
+
+  it('successfully sanctions R&R payroll when anti-duplication undertaking is signed', async () => {
+    const useCase = new AdvanceRnrPayrollUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'RNR_PAYROLL',
+        entity_id: 'RNR-001',
+        flow_code: 'RNR_PAYROLL',
+        state: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+      },
+    })
+
+    const result = await useCase.execute({
+      payrollId: 'RNR-001',
+      action: 'DESK_APPROVE',
+      toState: RNR_PAYROLL_STATES.DESK_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning R&R allowance payout with verified anti-duplication certificate',
+      meta: { antiDuplicationSigned: true },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(RNR_PAYROLL_STATES.DESK_APPROVED)
+  })
+})
+
+describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+  let formDLedgerService: FormDLedgerService
+
+  const convergedCandidate: ConvergenceCandidateInput = {
+    claim_id: 'CLM-001',
+    award_state: 'AwardPublished',
+    claim_state: 'PaymentEligible',
+    possession_status: 'SIGNED_LOCKED',
+    census_state: 'LOCKED',
+    has_active_encroachments: false,
+    encroachment_count: 0,
+  }
+
+  const unconvergedCandidateMissingPillars: ConvergenceCandidateInput = {
+    claim_id: 'CLM-002',
+    award_state: 'Draft', // Pillar 1 missing
+    claim_state: 'Submitted', // Pillar 2 missing
+    possession_status: 'PENDING', // Pillar 3 missing
+    census_state: 'DRAFT', // Pillar 4 missing
+  }
+
+  const encumberedCandidate: ConvergenceCandidateInput = {
+    claim_id: 'CLM-003',
+    award_state: 'AwardPublished',
+    claim_state: 'PaymentEligible',
+    possession_status: 'SIGNED_LOCKED',
+    census_state: 'LOCKED',
+    has_active_encroachments: true, // Pillar 3 active encroachment blocker!
+    encroachment_count: 1,
+    active_encroachments: ['PP_ACT_NOTICE_1_SERVED'],
+  }
+
+  const directPurchaseCandidate: ConvergenceCandidateInput = {
+    claim_id: 'CLM-004',
+    award_state: 'AwardPublished',
+    claim_state: 'PaymentEligible',
+    census_state: 'LOCKED',
+    is_direct_purchase: true, // Possession bypassed for Mode 6
+  }
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+
+    const mockRepo: any = {
+      findFormDLedgerByIdempotencyKey: vi.fn(async (key: string) => {
+        return mockPrisma.formDLedger.get(key) ?? null
+      }),
+      createFormDLedgerRecord: vi.fn(async (data: any) => {
+        mockPrisma.formDLedger.set(data.idempotency_key, data)
+        return { ...data }
+      }),
+    }
+    formDLedgerService = new FormDLedgerService(mockRepo)
+  })
+
+  it('fails closed on 4-way convergence join when statutory pillars are unsatisfied', async () => {
+    const useCase = new AdvanceDisbursementUseCase({
+      engine,
+      formDLedgerService,
+    })
+
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'DISBURSEMENT',
+        entity_id: 'BATCH-001',
+        flow_code: 'DISBURSEMENT',
+        state: DISBURSEMENT_STATES.BATCH_GENERATED,
+      },
+    })
+
+    const result = await useCase.execute({
+      batchId: 'BATCH-001',
+      action: 'VERIFY_CONVERGENCE',
+      toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      user: { id: 15, roles: ['FinanceManager'] },
+      justification: 'Auditing 4-way convergence before payment release to state treasury',
+      meta: { candidate: unconvergedCandidateMissingPillars },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('CONVERGENCE_GATE_FAILED')
+    expect(result.error).toContain('AWARD_NOT_PUBLISHED')
+    expect(result.error).toContain('CLAIM_NOT_PAYMENT_ELIGIBLE')
+  })
+
+  it('blocks convergence when candidate plot carries an active encroachment (BR-47)', async () => {
+    const useCase = new AdvanceDisbursementUseCase({
+      engine,
+      formDLedgerService,
+    })
+
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'DISBURSEMENT',
+        entity_id: 'BATCH-001',
+        flow_code: 'DISBURSEMENT',
+        state: DISBURSEMENT_STATES.BATCH_GENERATED,
+      },
+    })
+
+    const result = await useCase.execute({
+      batchId: 'BATCH-001',
+      action: 'VERIFY_CONVERGENCE',
+      toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      user: { id: 15, roles: ['FinanceManager'] },
+      justification: 'Auditing convergence for parcel undergoing active eviction proceedings',
+      meta: { candidate: encumberedCandidate },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('CONVERGENCE_GATE_FAILED')
+    expect(result.error).toContain('ENCROACHMENT_ACTIVE_BLOCKER')
+  })
+
+  it('successfully converges candidate parcel and advances to PillarsConverged', async () => {
+    const useCase = new AdvanceDisbursementUseCase({
+      engine,
+      formDLedgerService,
+    })
+
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'DISBURSEMENT',
+        entity_id: 'BATCH-001',
+        flow_code: 'DISBURSEMENT',
+        state: DISBURSEMENT_STATES.BATCH_GENERATED,
+      },
+    })
+
+    const result = await useCase.execute({
+      batchId: 'BATCH-001',
+      action: 'VERIFY_CONVERGENCE',
+      toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      user: { id: 15, roles: ['FinanceManager'] },
+      justification: '100% convergence achieved across award, claim, possession and census pillars',
+      meta: { candidate: convergedCandidate },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.action.toState).toBe(DISBURSEMENT_STATES.PILLARS_CONVERGED)
+    expect(result.value!.convergenceDiagnosis?.is_converged).toBe(true)
+  })
+
+  it('successfully converges Direct Purchase parcel via statutory possession bypass', async () => {
+    const useCase = new AdvanceDisbursementUseCase({
+      engine,
+      formDLedgerService,
+    })
+
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'DISBURSEMENT',
+        entity_id: 'BATCH-DP-01',
+        flow_code: 'DISBURSEMENT',
+        state: DISBURSEMENT_STATES.BATCH_GENERATED,
+      },
+    })
+
+    const result = await useCase.execute({
+      batchId: 'BATCH-DP-01',
+      action: 'VERIFY_CONVERGENCE',
+      toState: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      user: { id: 15, roles: ['FinanceManager'] },
+      justification: 'Direct Purchase deed executed; possession bypassed per statutory property law',
+      meta: { candidate: directPurchaseCandidate },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.action.toState).toBe(DISBURSEMENT_STATES.PILLARS_CONVERGED)
+    expect(result.value!.convergenceDiagnosis?.details.is_direct_purchase_bypass).toBe(true)
+  })
+
+  it('releases batch, generates Form-D ledger records with SHA-256 idempotency, and executes BR-2 XOR burn', async () => {
+    const useCase = new AdvanceDisbursementUseCase({
+      engine,
+      formDLedgerService,
+    })
+
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'DISBURSEMENT',
+        entity_id: 'BATCH-REL-01',
+        flow_code: 'DISBURSEMENT',
+        state: DISBURSEMENT_STATES.PILLARS_CONVERGED,
+      },
+    })
+
+    const releaseLines = [
+      {
+        line_id: 'LINE-01',
+        claim_id: 'CLM-01',
+        amount: 500000.5,
+        ifsc: 'SBIN0001234',
+        beneficiary_name: 'Suresh Kumar',
+        account_number: '12345678901',
+        monetary_in_lieu: true, // BR-2 XOR Burn!
+        share_reg_id: 'SHARE-REG-01',
+        proposal_id: 'PROP-01',
+      },
+      {
+        line_id: 'LINE-02',
+        claim_id: 'CLM-02',
+        amount: 350000.0,
+        ifsc: 'PUNB0005678',
+        beneficiary_name: 'Anita Devi',
+        account_number: '98765432100',
+        monetary_in_lieu: false, // Retains nomination rights
+        share_reg_id: 'SHARE-REG-02',
+        proposal_id: 'PROP-01',
+      },
+    ]
+
+    // 1. Initial Release
+    const res1 = await useCase.execute({
+      batchId: 'BATCH-REL-01',
+      action: 'RELEASE_FUNDS',
+      toState: DISBURSEMENT_STATES.RELEASED,
+      user: { id: 99, roles: ['DirectorFinance'] },
+      justification: 'Authorizing electronic batch transmission to SBI colliery payment gateway',
+      meta: { lines: releaseLines },
+    })
+
+    expect(res1.isSuccess).toBe(true)
+    expect(res1.value!.action.toState).toBe(DISBURSEMENT_STATES.RELEASED)
+    expect(res1.value!.batchFile?.line_count).toBe(2)
+    expect(res1.value!.batchFile?.batch_hash).toBeDefined()
+    expect(res1.value!.transactions?.length).toBe(2)
+    expect(res1.value!.transactions![0].already_existed).toBe(false)
+    expect(res1.value!.burnedShares).toContain('SHARE-REG-01')
+    expect(res1.value!.burnedShares).not.toContain('SHARE-REG-02')
+
+    // 2. Re-executing release on same batch returns existing ledger transactions idempotently
+    const res2 = await useCase.execute({
+      batchId: 'BATCH-REL-01',
+      action: 'RELEASE_FUNDS',
+      toState: DISBURSEMENT_STATES.RELEASED,
+      user: { id: 99, roles: ['DirectorFinance'] },
+      justification: 'Re-transmitting release authorization to verify cryptographic idempotency',
+      meta: { lines: releaseLines },
+      processId: res1.value!.action.processId,
+    })
+
+    // Both lines returned with already_existed = true
+    expect(res2.isSuccess).toBe(true)
+    expect(res2.value!.transactions![0].already_existed).toBe(true)
+    expect(res2.value!.transactions![1].already_existed).toBe(true)
+    expect(res2.value!.transactions![0].idempotency_key).toBe(
+      res1.value!.transactions![0].idempotency_key
+    )
+  })
+})
