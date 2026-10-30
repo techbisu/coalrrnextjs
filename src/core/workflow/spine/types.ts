@@ -44,6 +44,21 @@ export interface FlowDefinition {
 
 export type WorkflowStateMachine = FlowDefinition
 
+export interface WorkflowModulePlugin {
+  moduleCode: string
+  flowCode: string
+  flow: FlowDefinition
+  guards?: Record<string, GuardFn>
+  onTransition?(action: WorkflowActionDTO, tx: unknown): Promise<void>
+  onReturn?(action: WorkflowActionDTO, tx: unknown): Promise<void>
+}
+
+export interface GuardBlocker {
+  code: string
+  label: string
+  severity: 'BLOCKING' | 'WARNING'
+  actionUrl?: string
+}
 
 export interface GuardContext {
   entityType: string
@@ -62,6 +77,7 @@ export interface GuardResult {
   passed: boolean
   reason?: string
   metadata?: Record<string, unknown>
+  blockers?: GuardBlocker[]
 }
 
 export type GuardFn = (context: GuardContext) => Promise<GuardResult> | GuardResult

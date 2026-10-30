@@ -9,19 +9,22 @@ updated: 2026-10-29T17:35:00+05:30
 **Milestone:** workflow-spine-rebuild-and-decommissioning
 **Phase:** 7 - Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** in progress
-**Plan:** Plan 7.01, 7.02 & 7.03 complete; ready for Plan 7.04
+**Plan:** Plan 7.01, 7.02, 7.03 & 7.04 complete; ready for Plan 7.05
 
 ## Last Action
 
-Completed Phase 7 Plan 03 (Wave 3: Operational, Master & Entitlement Module Integration):
-- Integrated Module 1 (`PROJECT_MASTER`) and Module 5 (`POSSESSION`) via `AdvanceProjectWorkflowUseCase` and `AdvancePossessionWorkflowUseCase`, strictly enforcing role/tier permissions, baseline locking, WGS84 geodesic boundary closure ($\le 0.50\text{ m}$, DEC-35/BR-45), GPS positional accuracy ($\le 3.0\text{ m}$), Form-IV dual statutory signatures, and zero active encroachments (BR-47).
-- Integrated Module 4 (`COMPENSATION_PAYROLL`), Module 9 (`RNR_PAYROLL`), and Module 8 (`DISBURSEMENT`) via `AdvanceCompensationPayrollUseCase`, `AdvanceRnrPayrollUseCase`, and `AdvanceDisbursementUseCase`, enforcing Banker's Rounding (`ROUND_HALF_EVEN`, 2 decimals with `decimal.js`), 4-signature anti-duplication before desk approval (BR-3), 4-way statutory convergence join (DEC-33/DEC-37), append-only Form-D ledger with SHA-256 idempotency key (DEC-34), and BR-2 XOR burn (`AREA_EXHAUSTED_MONETARY`).
-- Integrated Module 6 (`EMPLOYMENT_APP`), Module 7 (`PAF_CENSUS`), Module 9 (`RNR_ALLOTMENT`), and Module 3 (`CLAIMS`) via `AdvanceEmploymentWorkflowUseCase`, `AdvancePafCensusWorkflowUseCase`, `AdvanceRnrAllotmentUseCase`, and `AdvanceClaimWorkflowUseCase`, enforcing BR-1 One Job per PAN, BR-7 atomic serial allocation, DEC-36/BR-46 1-plot-per-displaced-PAF, and BR-31 first-write-wins title scrutiny.
-- Verified 32/32 passing tests across `operational-spine-integration.test.ts` and `entitlement-spine-integration.test.ts`, with 0 errors in `npx tsc --noEmit`. Atomic commits landed: `9d5a5cf`, `66bf9e1`, `9222fca`.
+Completed Phase 7 Plan 04 (Wave 4: Statutory Land Acquisition Multi-Regime Integration & Dossier Sealing):
+- Integrated all three statutory land acquisition regimes (Direct Purchase `landAcquisitionDPFlow`, RFCTLARR 2013 `landAcquisitionRfctlarrFlow`, and CBA Act 1957 `landAcquisitionCbaFlow`) into `WorkflowSpineEngine` via `AdvanceLandAcquisitionWorkflowUseCase`.
+- Enforced registered sale deed number requirement (`deed_reg_no` required) before entering `DeedExecuted` in Direct Purchase.
+- Implemented dynamic Board escalation forks routing proposals exceeding 100 Ha area or ₹50 Crore budget to `BoardEscalation` before final vetting/approval.
+- Enforced Section 4, 7, 9, 11 and Section 19 statutory gazette milestone validations across CBA and RFCTLARR.
+- Integrated apex sanction cryptographic dossier sealing gate (`SealDossierUseCase`) producing SHA-256 manifest and byte-carrying ZIP docket, appending `DOSSIER_SEALED` action to `public.workflow_action`, and enforcing post-seal tamper prevention (CR4 / DEC-9).
+- Implemented downstream plot claim release hand-off via `ReleasePlotsToM3UseCase`, atomically populating unencumbered plot schedules into `claims.share_register`, locking available acreage, and unlocking citizen claim intake in Module 3 (`claims.form_i_claim`).
+- Verified 16/16 passing tests across `land-acquisition-spine.test.ts` and `dossier-seal-spine.test.ts` with 0 errors in `npx tsc --noEmit`. Atomic commits landed: `185b18d`, `d0c1583`.
 
 ## Next Steps
 
-1. Execute Phase 7 Plan 04 (Wave 4: UI/UX Modernization, Unified Workflow Components, Legacy Engine Decommissioning & Performance Validation).
+1. Execute Phase 7 Plan 05 (UI/UX Modernization, Unified Workflow Components, Legacy Engine Decommissioning & Performance Validation).
 
 
 ## Active Decisions

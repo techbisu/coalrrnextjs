@@ -17,6 +17,7 @@ import type {
   CreateProcessParams,
   ProcessDTO,
   WorkflowActionDTO,
+  WorkflowModulePlugin,
 } from './types'
 import { GUARDS } from './guards'
 
@@ -24,6 +25,7 @@ export interface WorkflowSpineEngineOptions {
   prisma?: any
   flows?: Record<string, FlowDefinition>
   guards?: Record<string, GuardFn>
+  plugins?: WorkflowModulePlugin[]
   eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
 }
 
@@ -79,11 +81,19 @@ export class WorkflowSpineEngine {
   private guards: Record<string, GuardFn>
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
 
+  private plugins: Map<string, WorkflowModulePlugin> = new Map()
+
   constructor(options: WorkflowSpineEngineOptions = {}) {
     this.prisma = options.prisma
     this.flows = options.flows ?? {}
-    this.guards = options.guards ?? GUARDS
+    this.guards = options.guards ?? { ...GUARDS }
     this.eventBus = options.eventBus
+
+    if (options.plugins) {
+      for (const plugin of options.plugins) {
+        this.registerModule(plugin)
+      }
+    }
   }
 
   private async getPrisma(): Promise<any> {
@@ -98,6 +108,28 @@ export class WorkflowSpineEngine {
    */
   public registerFlow(flow: FlowDefinition): void {
     this.flows[flow.flowCode] = flow
+  }
+
+  /**
+   * Register a custom domain guard into this engine.
+   */
+  public registerGuard(name: string, guard: GuardFn): void {
+    this.guards[name] = guard
+  }
+
+  /**
+   * Register a complete module workflow plugin (Flow + Guards + Hooks).
+   * Enables decentralized, pluggable module integration without touching core files.
+   */
+  public registerModule(plugin: WorkflowModulePlugin): void {
+    this.plugins.set(plugin.flowCode, plugin)
+    this.registerFlow(plugin.flow)
+
+    if (plugin.guards) {
+      for (const [name, guardFn] of Object.entries(plugin.guards)) {
+        this.registerGuard(name, guardFn)
+      }
+    }
   }
 
   /**
@@ -343,7 +375,28 @@ export class WorkflowSpineEngine {
       }
     }
 
-    return Ok(mapActionToDTO(actionRecord))
+    const actionDTO = mapActionToDTO(actionRecord)
+
+    // 11. Trigger module plugin lifecycle hooks (if registered)
+    const plugin = this.plugins.get(proc.flow_code)
+    if (plugin) {
+      if (typeof plugin.onTransition === 'function') {
+        try {
+          await plugin.onTransition(actionDTO, txClient)
+        } catch (err: any) {
+          console.error(`[WorkflowSpineEngine] plugin.onTransition error in flow ${proc.flow_code}:`, err)
+        }
+      }
+      if (params.action.toUpperCase() === 'RETURN' && typeof plugin.onReturn === 'function') {
+        try {
+          await plugin.onReturn(actionDTO, txClient)
+        } catch (err: any) {
+          console.error(`[WorkflowSpineEngine] plugin.onReturn error in flow ${proc.flow_code}:`, err)
+        }
+      }
+    }
+
+    return Ok(actionDTO)
   }
 
   /**
