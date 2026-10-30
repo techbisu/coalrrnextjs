@@ -1001,6 +1001,8 @@ model user {
   tenant                  Tenant?                   @relation(fields: [tenant_id], references: [tenantId], map: "fk_user_tenant")
   user_org_scopes         user_org_scope[]
   workflow_action_history workflow_action_history[]
+  process_claims          process[]                 @relation("process_claimed_by")
+  workflow_actions        workflow_action[]         @relation("workflow_action_actor")
 
   @@index([tenant_id], map: "idx_user_tenant_id")
   @@schema("public")
@@ -3034,6 +3036,48 @@ model entity_sequence {
 
   @@id([entity_type, scope_id], map: "pk_entity_sequence")
   @@schema("master")
+}
+
+model process {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity_type      String            @db.VarChar(100)
+  entity_id        String            @db.VarChar(100)
+  flow_code        String            @db.VarChar(100)
+  state            String            @db.VarChar(100)
+  claimed_by       Int?
+  pending_review   Json?
+  state_entered_at DateTime          @default(now()) @db.Timestamptz(6)
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  claimed_by_user  user?             @relation("process_claimed_by", fields: [claimed_by], references: [user_id], onDelete: SetNull)
+  workflow_actions workflow_action[]
+
+  @@unique([entity_type, entity_id, flow_code], map: "uq_process_entity_flow")
+  @@index([flow_code, state], map: "idx_process_flow_state")
+  @@index([entity_type, entity_id], map: "idx_process_entity")
+  @@index([claimed_by], map: "idx_process_claimed_by")
+  @@schema("public")
+}
+
+model workflow_action {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  process_id     String            @db.Uuid
+  action         String            @db.VarChar(50)
+  from_state     String            @db.VarChar(100)
+  to_state       String            @db.VarChar(100)
+  actor_id       Int
+  justification  String            @db.Text
+  recommendation String?           @db.Text
+  in_reply_to    String?           @db.Uuid
+  meta           Json?             @default("{}")
+  created_at     DateTime          @default(now()) @db.Timestamptz(6)
+  process        process           @relation(fields: [process_id], references: [id], onDelete: Cascade)
+  actor          user              @relation("workflow_action_actor", fields: [actor_id], references: [user_id])
+  parent_action  workflow_action?  @relation("workflow_action_reply", fields: [in_reply_to], references: [id], onDelete: SetNull)
+  replies        workflow_action[] @relation("workflow_action_reply")
+
+  @@index([process_id, created_at(sort: Asc)], map: "idx_workflow_action_process_created")
+  @@index([actor_id], map: "idx_workflow_action_actor")
+  @@schema("public")
 }
 
 enum ScopeLevel {
