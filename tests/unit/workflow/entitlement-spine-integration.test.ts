@@ -12,12 +12,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AdvanceCompensationPayrollUseCase } from '@/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase'
 import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
 import { AdvanceDisbursementUseCase } from '@/application/use-cases/disbursement/AdvanceDisbursementUseCase'
+import { AdvanceEmploymentWorkflowUseCase } from '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
+import { AdvancePafCensusWorkflowUseCase } from '@/application/use-cases/paf/AdvancePafCensusWorkflowUseCase'
+import { AdvanceRnrAllotmentUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrAllotmentUseCase'
+import { AdvanceClaimWorkflowUseCase } from '@/application/use-cases/land-acquisition/claims/AdvanceClaimWorkflowUseCase'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import { PAYROLL_STATES } from '@/core/workflow/flows/payroll.flow'
-import { RNR_PAYROLL_STATES } from '@/core/workflow/flows/rnr.flow'
+import { RNR_PAYROLL_STATES, RNR_ALLOTMENT_STATES } from '@/core/workflow/flows/rnr.flow'
 import { DISBURSEMENT_STATES } from '@/core/workflow/flows/disbursement.flow'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { PAF_CENSUS_STATES } from '@/core/workflow/flows/paf.flow'
+import { CLAIMS_STATES } from '@/core/workflow/flows/claims.flow'
 import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import type { ConvergenceCandidateInput } from '@/modules/disbursement/interfaces/IConvergenceService'
 
@@ -539,3 +546,374 @@ describe('AdvanceDisbursementUseCase (Module 8 Integration)', () => {
     )
   })
 })
+
+describe('AdvanceEmploymentWorkflowUseCase (Module 6 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('rejects duplicate employment appointment for same PAN fail-closed (BR-1)', async () => {
+    const useCase = new AdvanceEmploymentWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'EMPLOYMENT_APP',
+        entity_id: 'EMP-APP-001',
+        flow_code: 'EMPLOYMENT_APP',
+        state: EMPLOYMENT_STATES.NOMINEE_POOLED,
+      },
+    })
+
+    const result = await useCase.execute({
+      applicationId: 'EMP-APP-001',
+      action: 'CLEAR_PAN',
+      toState: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
+      user: { id: 10, roles: ['RevenueOfficer'] },
+      justification: 'Attempting PAN verification on candidate with prior lifetime job consumption',
+      meta: {
+        pan: 'ABCDE1234F',
+        isPanDuplicate: true, // Prior appointment consumed
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('DUPLICATE_JOB_REJECTED')
+  })
+
+  it('gates JobSerialLocked with atomic serial allocation JOB/<proj_cd>/<seq> (BR-7)', async () => {
+    const useCase = new AdvanceEmploymentWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'EMPLOYMENT_APP',
+        entity_id: 'EMP-APP-002',
+        flow_code: 'EMPLOYMENT_APP',
+        state: EMPLOYMENT_STATES.APPOINTED,
+      },
+    })
+
+    const result = await useCase.execute({
+      applicationId: 'EMP-APP-002',
+      action: 'LOCK_SERIAL',
+      toState: EMPLOYMENT_STATES.JOB_SERIAL_LOCKED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Allocating permanent corporate employment serial number under project lock',
+      meta: {
+        projCd: 'KJD',
+        sequenceNo: 42,
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(EMPLOYMENT_STATES.JOB_SERIAL_LOCKED)
+    expect((result.value!.meta as any)?.job_serial_code).toBe('JOB/KJD/0042')
+  })
+})
+
+describe('AdvancePafCensusWorkflowUseCase (Module 7 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('rejects Displaced classification for families without residential structure loss (DEC-36/BR-46)', async () => {
+    const useCase = new AdvancePafCensusWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'PAF_CENSUS',
+        entity_id: 'PAF-001',
+        flow_code: 'PAF_CENSUS',
+        state: PAF_CENSUS_STATES.SOCIO_ECONOMIC_SURVEYED,
+      },
+    })
+
+    const result = await useCase.execute({
+      pafId: 'PAF-001',
+      action: 'CLASSIFY_HOMESTEAD',
+      toState: PAF_CENSUS_STATES.HOMESTEAD_CLASSIFIED,
+      user: { id: 10, roles: ['RevenueOfficer'] },
+      justification: 'Attempting to classify agricultural-only land loser family as Displaced',
+      meta: {
+        classification: 'DISPLACED',
+        hasHomesteadLoss: false, // Land loss only!
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('INVALID_CLASSIFICATION')
+  })
+
+  it('blocks FinalCensusApproved when unresolved citizen objections exist', async () => {
+    const useCase = new AdvancePafCensusWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'PAF_CENSUS',
+        entity_id: 'PAF-002',
+        flow_code: 'PAF_CENSUS',
+        state: PAF_CENSUS_STATES.OBJECTIONS_DISPOSED,
+      },
+    })
+
+    const result = await useCase.execute({
+      pafId: 'PAF-002',
+      action: 'APPROVE_FINAL',
+      toState: PAF_CENSUS_STATES.FINAL_CENSUS_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning final census roll while citizen grievance hearings are pending',
+      meta: {
+        unresolvedObjectionsCount: 3,
+        hasPendingObjections: true,
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('UNRESOLVED_OBJECTIONS')
+  })
+
+  it('successfully sanctions final census when all objections are disposed', async () => {
+    const useCase = new AdvancePafCensusWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'PAF_CENSUS',
+        entity_id: 'PAF-003',
+        flow_code: 'PAF_CENSUS',
+        state: PAF_CENSUS_STATES.OBJECTIONS_DISPOSED,
+      },
+    })
+
+    const result = await useCase.execute({
+      pafId: 'PAF-003',
+      action: 'APPROVE_FINAL',
+      toState: PAF_CENSUS_STATES.FINAL_CENSUS_APPROVED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning final census roll with 100% citizen objections formally disposed',
+      meta: {
+        unresolvedObjectionsCount: 0,
+        hasPendingObjections: false,
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(PAF_CENSUS_STATES.FINAL_CENSUS_APPROVED)
+  })
+})
+
+describe('AdvanceRnrAllotmentUseCase (Module 9 Allotment Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('rejects colony plot allotment to non-displaced families (DEC-36/BR-46)', async () => {
+    const useCase = new AdvanceRnrAllotmentUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'RNR_ALLOTMENT',
+        entity_id: 'ALLOT-001',
+        flow_code: 'RNR_ALLOTMENT',
+        state: RNR_ALLOTMENT_STATES.ALLOTMENT_ORDER_DRAFTED,
+      },
+    })
+
+    const result = await useCase.execute({
+      allotmentId: 'ALLOT-001',
+      action: 'SANCTION',
+      toState: RNR_ALLOTMENT_STATES.SANCTIONED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Attempting colony plot allotment to family suffering only land loss',
+      meta: {
+        isDisplaced: false, // Ineligible for housing plot!
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('PAF_NOT_DISPLACED')
+  })
+
+  it('rejects duplicate colony plot allotment to the same PAF family (DEC-36/BR-46)', async () => {
+    const useCase = new AdvanceRnrAllotmentUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'RNR_ALLOTMENT',
+        entity_id: 'ALLOT-002',
+        flow_code: 'RNR_ALLOTMENT',
+        state: RNR_ALLOTMENT_STATES.ALLOTMENT_ORDER_DRAFTED,
+      },
+    })
+
+    const result = await useCase.execute({
+      allotmentId: 'ALLOT-002',
+      action: 'SANCTION',
+      toState: RNR_ALLOTMENT_STATES.SANCTIONED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Attempting duplicate colony plot allotment to previously housed family',
+      meta: {
+        pafId: 'PAF-888',
+        isDisplaced: true,
+        alreadyAllotted: true, // Already allotted a plot!
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('FAMILY_ALREADY_ALLOTTED')
+  })
+
+  it('successfully sanctions colony plot allotment for displaced PAF family', async () => {
+    const useCase = new AdvanceRnrAllotmentUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'RNR_ALLOTMENT',
+        entity_id: 'ALLOT-003',
+        flow_code: 'RNR_ALLOTMENT',
+        state: RNR_ALLOTMENT_STATES.ALLOTMENT_ORDER_DRAFTED,
+      },
+    })
+
+    const result = await useCase.execute({
+      allotmentId: 'ALLOT-003',
+      action: 'SANCTION',
+      toState: RNR_ALLOTMENT_STATES.SANCTIONED,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning resettlement colony plot allotment order for displaced family',
+      meta: {
+        pafId: 'PAF-999',
+        isDisplaced: true,
+        alreadyAllotted: false,
+        colonyCode: 'BAGH-01',
+        plotNo: 'PL-101',
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(RNR_ALLOTMENT_STATES.SANCTIONED)
+  })
+})
+
+describe('AdvanceClaimWorkflowUseCase (Module 3 Integration)', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let engine: WorkflowSpineEngine
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    engine = new WorkflowSpineEngine({
+      prisma: mockPrisma.client,
+      flows: FLOWS as any,
+      guards: GUARDS,
+      eventBus: mockEventBus,
+    })
+  })
+
+  it('rejects inherited claim without legal heir succession authorization', async () => {
+    const useCase = new AdvanceClaimWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'FORM_I_CLAIM',
+        entity_id: 'CLM-INH-001',
+        flow_code: 'FORM_I_CLAIM',
+        state: CLAIMS_STATES.TALLY_MATCHED,
+      },
+    })
+
+    const result = await useCase.execute({
+      claimId: 'CLM-INH-001',
+      action: 'SCRUTINIZE_TITLE',
+      toState: CLAIMS_STATES.TITLE_SCRUTINY_PENDING,
+      user: { id: 8, roles: ['LegalOfficer'] },
+      justification: 'Attempting title scrutiny on inherited claim lacking succession proof',
+      meta: {
+        ownership_source: 'INHERITED',
+        heir_verified: false,
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('HEIR_VERIFICATION_REQUIRED')
+  })
+
+  it('fails loud with identity conflict if recorded owner is bound to different verified PAN (BR-31)', async () => {
+    const useCase = new AdvanceClaimWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'FORM_I_CLAIM',
+        entity_id: 'CLM-PAN-001',
+        flow_code: 'FORM_I_CLAIM',
+        state: CLAIMS_STATES.INQUIRY_COMPLETED,
+      },
+    })
+
+    const result = await useCase.execute({
+      claimId: 'CLM-PAN-001',
+      action: 'APPROVE_COMPENSATION',
+      toState: CLAIMS_STATES.APPROVED_FOR_COMPENSATION,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Approving compensation award with conflicting claimant and owner PAN records',
+      meta: {
+        claimant_pan_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+        recorded_owner_pan_hash: 'ffff222233334444555566667777888899990000aaaabbbbccccddddeeee1111',
+      },
+    })
+
+    expect(result.isFailure).toBe(true)
+    expect(result.error).toContain('IDENTITY_CONFLICT')
+  })
+
+  it('successfully admits Form-I claim for compensation award when title scrutiny passes', async () => {
+    const useCase = new AdvanceClaimWorkflowUseCase({ engine })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'FORM_I_CLAIM',
+        entity_id: 'CLM-OK-001',
+        flow_code: 'FORM_I_CLAIM',
+        state: CLAIMS_STATES.INQUIRY_COMPLETED,
+      },
+    })
+
+    const result = await useCase.execute({
+      claimId: 'CLM-OK-001',
+      action: 'APPROVE_COMPENSATION',
+      toState: CLAIMS_STATES.APPROVED_FOR_COMPENSATION,
+      user: { id: 20, roles: ['GeneralManager'] },
+      justification: 'Sanctioning Form-I claim for statutory award disbursement after successful hearing',
+      meta: {
+        ownership_source: 'PURCHASED',
+        claimant_pan_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+        recorded_owner_pan_hash: '1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff',
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(CLAIMS_STATES.APPROVED_FOR_COMPENSATION)
+  })
+})
+

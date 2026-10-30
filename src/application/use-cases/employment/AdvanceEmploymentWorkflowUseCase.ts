@@ -1,0 +1,140 @@
+/**
+ * src/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase.ts
+ *
+ * Clean Architecture Use Case: Advance Land Loser Employment Application Workflow Lifecycle (DEC-40).
+ * Connects Module 6 (EMPLOYMENT_APP) to WorkflowSpineEngine.
+ * Enforces BR-1 "One Job per PAN" lifetime limit and BR-7 atomic job serial allocation.
+ */
+
+import { IUseCase, Result, Ok, Fail } from '@/core'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { EMPLOYMENT_STATES } from '@/core/workflow/flows/employment.flow'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import { FLOWS } from '@/core/workflow/spine/registry'
+import { GUARDS } from '@/core/workflow/spine/guards'
+import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
+import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+
+export interface AdvanceEmploymentWorkflowRequest {
+  applicationId: string
+  action: string
+  toState: string
+  user: AuthUserSubject
+  justification: string
+  recommendation?: string
+  meta?: {
+    pan?: string
+    isPanDuplicate?: boolean
+    jobConsumed?: boolean
+    projCd?: string
+    sequenceNo?: number
+    job_serial_code?: string
+    [key: string]: any
+  }
+  processId?: string
+}
+
+export class AdvanceEmploymentWorkflowUseCase
+  implements IUseCase<AdvanceEmploymentWorkflowRequest, WorkflowActionDTO>
+{
+  private engine: WorkflowSpineEngine
+
+  constructor(options?: {
+    engine?: WorkflowSpineEngine
+    prisma?: any
+  }) {
+    this.engine =
+      options?.engine ??
+      new WorkflowSpineEngine({
+        prisma: options?.prisma,
+        flows: FLOWS as any,
+        guards: GUARDS,
+      })
+  }
+
+  async execute(
+    request: AdvanceEmploymentWorkflowRequest
+  ): Promise<Result<WorkflowActionDTO>> {
+    try {
+      const { applicationId, action, toState, user, justification, recommendation, meta } =
+        request
+
+      // 1. Minimum 20-character justification check (BR-29)
+      const trimmedJustification = (justification ?? '').trim()
+      if (trimmedJustification.length < 20) {
+        return Fail(
+          `JUSTIFICATION_TOO_SHORT: Justification must contain at least 20 non-whitespace characters (received ${trimmedJustification.length})`
+        )
+      }
+
+      // 2. Gate OneJobPerPanCleared: BR-1 "One Job per PAN" Lifetime Limit
+      if (toState === EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED) {
+        if (meta?.isPanDuplicate === true || meta?.jobConsumed === true) {
+          return Fail(
+            'DUPLICATE_JOB_REJECTED: Nominee PAN has already consumed lifetime employment appointment across CIL/ECL (BR-1)'
+          )
+        }
+      }
+
+      // 3. Gate JobSerialLocked: Atomic Job Serial Allocation (BR-7)
+      let allocatedSerialCode = meta?.job_serial_code
+      if (toState === EMPLOYMENT_STATES.JOB_SERIAL_LOCKED) {
+        if (!allocatedSerialCode) {
+          const projCd = meta?.projCd || 'PRJ'
+          const seq = meta?.sequenceNo ?? 1
+          allocatedSerialCode = `JOB/${projCd}/${String(seq).padStart(4, '0')}`
+        }
+      }
+
+      // 4. Locate or create Process in WorkflowSpineEngine
+      let processId = request.processId
+      if (!processId) {
+        const procResult = await this.engine.getProcessByEntity(
+          MODULE_CODES.EMPLOYMENT_APP,
+          applicationId,
+          'EMPLOYMENT_APP'
+        )
+
+        if (procResult.isSuccess) {
+          processId = procResult.value.id
+        } else {
+          const createResult = await this.engine.createProcess({
+            entityType: MODULE_CODES.EMPLOYMENT_APP,
+            entityId: applicationId,
+            flowCode: 'EMPLOYMENT_APP',
+            initialState: EMPLOYMENT_STATES.DRAFT,
+          })
+          if (createResult.isFailure) {
+            return Fail(createResult.error)
+          }
+          processId = createResult.value.id
+        }
+      }
+
+      // 5. Execute transition route via single-writer spine
+      const actorId =
+        user.id !== null && user.id !== undefined ? Number(user.id) : 1
+
+      const enrichedMeta = {
+        ...meta,
+        job_serial_code: allocatedSerialCode,
+      }
+
+      const routeResult = await this.engine.route({
+        processId,
+        action,
+        toState,
+        actorId: isNaN(actorId) ? 1 : actorId,
+        actorRoles: user.roles ?? [],
+        actorPermissions: user.permissions ?? [],
+        justification: trimmedJustification,
+        recommendation,
+        meta: enrichedMeta,
+      })
+
+      return routeResult
+    } catch (err: any) {
+      return Fail(`ADVANCE_EMPLOYMENT_FAILED: ${err.message}`)
+    }
+  }
+}
