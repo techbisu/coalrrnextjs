@@ -9,19 +9,21 @@ updated: 2026-10-29T17:35:00+05:30
 **Milestone:** workflow-spine-rebuild-and-decommissioning
 **Phase:** 7 - Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** in progress
-**Plan:** Plan 7.01 complete; ready for Plan 7.02
+**Plan:** Plan 7.01 & 7.02 complete; ready for Plan 7.03
 
 ## Last Action
 
-Completed Phase 7 Plan 01 (Wave 1: Workflow Spine Governance, Raw SQL Migration M80 & Core Engine):
-- Ratified DEC-40 in `.agent-memory/decisions.md` (superseding DEC-4); hardened BR-29 (≥20 chars non-whitespace justification); amended BR-30 (pin-to-desk claim auto-released on state hop); codified BR-48 (Single-Writer State Mutex & Atomic Row Locking).
-- Authored `db/migrations/M80_workflow_spine.sql` defining `public.process` and `public.workflow_action`; synchronized `prisma/schema.prisma` and generated Prisma Client types.
-- Implemented `WorkflowSpineEngine` (`src/core/workflow/spine/engine.ts`), `types.ts`, and `guards.ts` with fail-closed guard evaluation, row-level locks, and event dispatch.
-- Verified 9/9 passing tests in `tests/unit/workflow/spine-engine.test.ts` and 0 errors in `npx tsc --noEmit`.
+Completed Phase 7 Plan 02 (Wave 2: 10-Module Flow Definitions, Flow Registry & Derived Spine Endpoints):
+- Authored static flow definitions for all 10 modules (11 discrete machines, 119 total states) in `src/core/workflow/flows/`: `projectMaster`, `possession`, `disbursement`, `payroll`, `employment`, `paf`, `rnr` (payroll + allotment), `claims`, and `landAcquisition` (DP + RFCTLARR + CBA).
+- Implemented Central Flow Registry (`FLOWS`) and deterministic `resolveFlow()` resolver in `src/core/workflow/spine/registry.ts`.
+- Implemented Clean Architecture use cases in `src/application/use-cases/workflow/spine/` (`GetProcess`, `GetAvailableRoutes`, `CheckReadiness`, `ClaimProcess`, `GetWorkflowHistory`, `GetInbox`).
+- Implemented derived App Router route handlers in `src/app/api/workflow/spine/` (`process`, `route`, `readiness`, `inbox`, `claim`, `history`) guarded with `authorizeApi()` and strict Zod validation (`workflow-spine.schema.ts`).
+- Verified 33/33 passing tests across `flows.test.ts`, `spine-endpoints.test.ts`, and `spine-engine.test.ts`, with 0 errors in `npx tsc --noEmit`. Atomic commits landed: `33bbb85`, `b48a75d`.
 
 ## Next Steps
 
-1. Execute Phase 7 Plan 02 (Wave 2: 10-Module Static Flow Definitions, Registry & Derived Spine Endpoints).
+1. Execute Phase 7 Plan 03 (Wave 3: 10-Module Projection Adapters, Module Integration & Bidirectional Invalidation).
+
 
 ## Active Decisions
 
