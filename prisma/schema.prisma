@@ -997,33 +997,12 @@ model user {
   authResetTokens         auth_reset_token[]
   auth_session            auth_session[]
   otp_sessions            otp_session[]
-  process_step_tracking   process_step_tracking[]
   tenant                  Tenant?                   @relation(fields: [tenant_id], references: [tenantId], map: "fk_user_tenant")
   user_org_scopes         user_org_scope[]
-  workflow_action_history workflow_action_history[]
   process_claims          process[]                 @relation("process_claimed_by")
   workflow_actions        workflow_action[]         @relation("workflow_action_actor")
 
   @@index([tenant_id], map: "idx_user_tenant_id")
-  @@schema("public")
-}
-
-model workflow_review_task {
-  review_task_id String    @id @db.VarChar(64)
-  entity_type    String    @db.VarChar(64)
-  entity_id      String    @db.VarChar(64)
-  role           String
-  status         String    @default("pending")
-  decided_by     String?
-  decided_at     DateTime?
-  comment        String?
-  entry_ts       DateTime  @default(now())
-  updt_ts        DateTime  @updatedAt
-  entry_by       String?
-  updt_by        String?
-
-  @@index([entity_type, entity_id], map: "idx_wfr_task_entity")
-  @@index([role, status], map: "idx_wfr_task_role_status")
   @@schema("public")
 }
 
@@ -1408,34 +1387,6 @@ model outbox_events {
   @@schema("public")
 }
 
-model workflow_transitions {
-  transition_id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar(64)
-  workflow_code         String   @db.VarChar(60)
-  transition_name       String   @db.VarChar(80)
-  label                 String   @db.VarChar(120)
-  from_state            String   @db.VarChar(60)
-  to_state              String   @db.VarChar(60)
-  required_role         String   @db.VarChar(60)
-  guard_key             String?  @db.VarChar(80)
-  is_active             Boolean  @default(true)
-  sort_order            Int      @default(0)
-  entry_by              String?  @db.VarChar(50)
-  entry_ts              DateTime @default(now()) @db.Timestamptz(6)
-  updt_ts               DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  updt_by               String?  @db.VarChar(64)
-  routing_type          String?  @default("FORCED") @db.VarChar(30)
-  target_options_source String?  @db.VarChar(60)
-  required_step_group   String?  @db.VarChar(80)
-  target_role           String?  @db.VarChar(60)
-  allow_self            Boolean  @default(false)
-  max_recipients        Int      @default(1)
-  require_justification Boolean  @default(false)
-  allow_recommendations Boolean  @default(true)
-  required_permission   String?  @db.VarChar(100)
-
-  @@unique([workflow_code, transition_name], map: "uq_workflow_transition")
-  @@schema("public")
-}
 
 model deadline_tracker {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1478,29 +1429,6 @@ model manual_milestone {
   @@schema("public")
 }
 
-model workflow_action_history {
-  wah_id                 String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  entity_type            String   @db.VarChar(64)
-  entity_id              String   @db.VarChar(64)
-  workflow_code          String   @db.VarChar(60)
-  action                 String   @db.VarChar(80)
-  from_state             String   @db.VarChar(60)
-  to_state               String   @db.VarChar(60)
-  user_id                Int?
-  comments               String?
-  entry_ts               DateTime @default(now()) @db.Timestamptz(6)
-  updt_ts                DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  entry_by               String?  @db.VarChar(64)
-  updt_by                String?  @db.VarChar(64)
-  target_recipient_label String?  @db.VarChar(160)
-  recommendations_json   Json?
-  annexure_notes         String?
-  user                   user?    @relation(fields: [user_id], references: [user_id], onUpdate: NoAction, map: "fk_wah_user")
-
-  @@index([entity_type, entity_id, entry_ts(sort: Desc)], map: "idx_wah_polymorphic")
-  @@index([user_id], map: "idx_wah_user_id")
-  @@schema("public")
-}
 
 model plot_schedule_history {
   history_id                BigInt   @id @default(autoincrement())
@@ -1600,47 +1528,6 @@ model milestone_dependency {
   @@schema("public")
 }
 
-model process_definition {
-  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_code     String             @unique @db.VarChar(80)
-  module_code      String             @db.VarChar(60)
-  name             String             @db.VarChar(120)
-  version          Int                @default(1)
-  status           String             @default("ACTIVE") @db.VarChar(20)
-  is_active        Boolean            @default(true)
-  config_json      Json?
-  entry_by         String             @default("system") @db.VarChar(64)
-  entry_ts         DateTime           @default(now()) @db.Timestamptz(6)
-  updt_ts          DateTime           @default(now()) @db.Timestamptz(6)
-  updt_by          String?            @db.VarChar(64)
-  app_modules      app_modules        @relation(fields: [module_code], references: [module_code], onUpdate: NoAction, map: "fk_process_module")
-  process_instance process_instance[]
-
-  @@schema("public")
-}
-
-model process_instance {
-  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_definition_id   String                    @db.Uuid
-  entity_type             String                    @db.VarChar(64)
-  entity_id               String                    @db.VarChar(64)
-  current_phase           String                    @db.VarChar(60)
-  status                  String                    @default("ACTIVE") @db.VarChar(20)
-  business_context        Json                      @default("{}")
-  started_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  completed_at            DateTime?                 @db.Timestamptz(6)
-  created_by              String                    @db.VarChar(64)
-  entry_ts                DateTime                  @default(now()) @db.Timestamptz(6)
-  updt_ts                 DateTime                  @default(now()) @db.Timestamptz(6)
-  entry_by                String?                   @default("system") @db.VarChar(64)
-  updt_by                 String?                   @db.VarChar(64)
-  process_definition      process_definition        @relation(fields: [process_definition_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  workflow_routing_action workflow_routing_action[]
-
-  @@unique([entity_type, entity_id])
-  @@index([entity_type, entity_id], map: "idx_pi_entity")
-  @@schema("public")
-}
 
 model timeline_event {
   id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1668,35 +1555,6 @@ model timeline_event {
   @@schema("public")
 }
 
-model workflow_task {
-  workflow_task_id    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_instance_id String    @db.Uuid
-  task_type           String    @default("REVIEW") @db.VarChar(40)
-  assigned_user_id    Int?
-  assigned_role       String?   @db.VarChar(60)
-  assignment_scope    Json?
-  status              String    @default("PENDING") @db.VarChar(20)
-  due_at              DateTime? @db.Timestamptz(6)
-  started_at          DateTime? @db.Timestamptz(6)
-  completed_at        DateTime? @db.Timestamptz(6)
-  completed_by        Int?
-  entry_ts            DateTime  @default(now()) @db.Timestamptz(6)
-  updt_ts             DateTime  @default(now()) @db.Timestamptz(6)
-  entry_by            String?   @default("system") @db.VarChar(64)
-  updt_by             String?   @db.VarChar(64)
-  phase_code          String    @default("INITIATION") @db.VarChar(80)
-  task_label          String    @default("") @db.VarChar(150)
-  is_blocking         Boolean   @default(true)
-  metadata_json       Json?
-  justification       String?
-
-  @@unique([process_instance_id, phase_code, task_label, task_type], map: "uq_workflow_task_phase_spawn", where: raw("((status)::text = 'PENDING'::text)"))
-  @@index([process_instance_id, status], map: "idx_wt_instance")
-  @@index([assigned_user_id, status], map: "idx_wt_user_status")
-  @@index([phase_code, status], map: "idx_wt_phase_status")
-  @@schema("public")
-}
-
 model app_modules {
   module_code                String                       @id @db.VarChar(60)
   name                       String                       @db.VarChar(120)
@@ -1708,79 +1566,10 @@ model app_modules {
   updt_by                    String?                      @db.VarChar(64)
   checklist_requirement_rule checklist_requirement_rule[]
   milestone_definition       milestone_definition[]
-  process_definition         process_definition[]
 
   @@schema("master")
 }
 
-model process_step_definition {
-  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  group_id           String             @db.Uuid
-  step_key           String             @db.VarChar(80)
-  step_label         String             @db.VarChar(150)
-  step_order         Int                @default(0)
-  required_role      String             @db.VarChar(60)
-  show_if            Json?
-  is_mandatory       Boolean            @default(true)
-  entry_by           String?            @default("system") @db.VarChar(64)
-  entry_ts           DateTime           @default(now()) @db.Timestamptz(6)
-  updt_by            String?            @db.VarChar(64)
-  updt_ts            DateTime           @default(now()) @db.Timestamptz(6)
-  task_type          String             @default("REVIEW") @db.VarChar(40)
-  metadata_json      Json?
-  completion_source  String             @default("MANUAL") @db.VarChar(20)
-  completion_key     String?            @db.VarChar(80)
-  section_key        String?            @db.VarChar(60)
-  process_step_group process_step_group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@unique([group_id, step_key], map: "uq_process_step_def")
-  @@index([group_id, step_order], map: "idx_psd_group")
-  @@schema("public")
-}
-
-model process_step_group {
-  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_code            String                    @db.VarChar(80)
-  group_code              String                    @db.VarChar(80)
-  group_label             String                    @db.VarChar(150)
-  required_for_transition String                    @db.VarChar(60)
-  description             String?
-  display_order           Int                       @default(0)
-  is_active               Boolean                   @default(true)
-  entry_by                String?                   @default("system") @db.VarChar(64)
-  entry_ts                DateTime                  @default(now()) @db.Timestamptz(6)
-  updt_by                 String?                   @db.VarChar(64)
-  updt_ts                 DateTime                  @default(now()) @db.Timestamptz(6)
-  workflow_state_code     String?                   @db.VarChar(80)
-  process_step_definition process_step_definition[]
-
-  @@unique([process_code, group_code], map: "uq_process_step_group")
-  @@index([process_code, is_active], map: "idx_psg_process")
-  @@schema("public")
-}
-
-model process_step_tracking {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  instance_id  String    @db.Uuid
-  entity_type  String    @db.VarChar(64)
-  entity_id    String    @db.VarChar(64)
-  step_group   String    @db.VarChar(80)
-  step_key     String    @db.VarChar(80)
-  status       String    @default("PENDING") @db.VarChar(30)
-  remarks      String?
-  completed_by Int?
-  completed_at DateTime? @db.Timestamptz(6)
-  entry_by     String?   @default("system") @db.VarChar(64)
-  entry_ts     DateTime  @default(now()) @db.Timestamptz(6)
-  updt_by      String?   @db.VarChar(64)
-  updt_ts      DateTime  @default(now()) @db.Timestamptz(6)
-  user         user?     @relation(fields: [completed_by], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@unique([entity_type, entity_id, step_group, step_key], map: "uq_process_step_tracking")
-  @@index([entity_type, entity_id, status], map: "idx_pst_entity")
-  @@index([instance_id], map: "idx_pst_instance")
-  @@schema("public")
-}
 
 model asset_type {
   asset_type_id String         @id
@@ -1904,29 +1693,6 @@ model paf_family_member {
   @@schema("paf")
 }
 
-model workflow_states {
-  state_id       String   @id @default(dbgenerated("(gen_random_uuid())::text")) @db.VarChar(64)
-  workflow_code  String   @db.VarChar(60)
-  state_code     String   @db.VarChar(60)
-  label          String   @db.VarChar(120)
-  description    String?
-  color          String?  @db.VarChar(100)
-  icon           String?  @db.VarChar(60)
-  step_order     Decimal  @default(0) @db.Decimal(5, 2)
-  is_terminal    Boolean  @default(false)
-  is_active      Boolean  @default(true)
-  entry_by       String?  @db.VarChar(50)
-  entry_ts       DateTime @default(now()) @db.Timestamptz(6)
-  updt_ts        DateTime @default(now()) @db.Timestamptz(6)
-  updt_by        String?  @db.VarChar(64)
-  allows_edit    Boolean  @default(false)
-  is_initial     Boolean  @default(false)
-  phase_category String   @default("OPERATIONAL") @db.VarChar(40)
-
-  @@unique([workflow_code, state_code], map: "uq_workflow_state")
-  @@index([workflow_code, is_active], map: "idx_workflow_state_active")
-  @@schema("public")
-}
 
 model mode_fork_reaction {
   acq_mode_id             BigInt    @id
@@ -2992,40 +2758,6 @@ model khatian_plot {
   @@schema("master")
 }
 
-model workflow_routing_action {
-  routing_action_id    String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  process_instance_id  String                    @db.Uuid
-  entity_type          String                    @db.VarChar(50)
-  entity_id            String                    @db.VarChar(100)
-  action_type          String                    @db.VarChar(30)
-  from_group           String?                   @db.VarChar(60)
-  from_state           String?                   @db.VarChar(60)
-  to_group             String?                   @db.VarChar(60)
-  to_state             String?                   @db.VarChar(60)
-  mode                 String                    @default("AUTO") @db.VarChar(20)
-  justification        String
-  recommendation       String?
-  actioned_by          BigInt
-  actioned_role        String                    @db.VarChar(60)
-  actioned_ts          BigInt
-  route_snapshot       Json                      @default("{}")
-  status               String                    @default("EXECUTED") @db.VarChar(20)
-  supersedes_id        String?                   @db.Uuid
-  parent_return_id     String?                   @db.Uuid
-  created_at           DateTime                  @default(now()) @db.Timestamptz(6)
-  parent_action        workflow_routing_action?  @relation("workflow_routing_action_parent_return", fields: [parent_return_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
-  child_return_actions workflow_routing_action[] @relation("workflow_routing_action_parent_return")
-  process_instance     process_instance          @relation(fields: [process_instance_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  superseded_by        workflow_routing_action?  @relation("workflow_routing_action_supersedes", fields: [supersedes_id], references: [routing_action_id], onDelete: NoAction, onUpdate: NoAction)
-  superseding_actions  workflow_routing_action[] @relation("workflow_routing_action_supersedes")
-
-  @@index([actioned_by], map: "idx_wra_actioned_by")
-  @@index([created_at], map: "idx_wra_created_at")
-  @@index([entity_type, entity_id], map: "idx_wra_entity")
-  @@index([process_instance_id], map: "idx_wra_process_instance_id")
-  @@index([status], map: "idx_wra_status")
-  @@schema("public")
-}
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model entity_sequence {
