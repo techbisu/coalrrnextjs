@@ -47,20 +47,8 @@ export const FLOWS: Readonly<Record<string, WorkflowStateMachine>> = {
   [MODULE_CODES.LAND_SCHEDULE_DP]: landAcquisitionDPFlow,
   [MODULE_CODES.LAND_SCHEDULE_RFCTLARR]: landAcquisitionRfctlarrFlow,
   [MODULE_CODES.LAND_SCHEDULE_CBA]: landAcquisitionCbaFlow,
-  // Flow code aliases
-  PROJECT_MASTER: projectMasterFlow,
-  POSSESSION: possessionFlow,
-  DISBURSEMENT: disbursementFlow,
-  COMPENSATION_PAYROLL: payrollFlow,
-  EMPLOYMENT_APP: employmentFlow,
-  PAF_CENSUS: pafCensusFlow,
-  RNR_PAYROLL: rnrPayrollFlow,
-  RNR_ALLOTMENT: rnrAllotmentFlow,
-  FORM_I_CLAIM: claimsFlow,
-  LAND_SCHEDULE_DP: landAcquisitionDPFlow,
-  LAND_SCHEDULE_RFCTLARR: landAcquisitionRfctlarrFlow,
-  LAND_SCHEDULE_CBA: landAcquisitionCbaFlow,
 }
+
 
 export interface ResolveFlowContext {
   acqModeId?: number

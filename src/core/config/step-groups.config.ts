@@ -135,10 +135,16 @@ export const STEP_GROUPS_CONFIG: Record<CanonicalModuleCode, Record<string, Step
   },
   [MODULE_CODES.POSSESSION]: {},
   [MODULE_CODES.RNR_PAYROLL]: {},
+  [MODULE_CODES.RNR_ALLOTMENT]: {},
   [MODULE_CODES.DISBURSEMENT]: {},
   [MODULE_CODES.DOCUMENT_ENGINE]: {},
   [MODULE_CODES.FILE_MANAGEMENT]: {},
+  [MODULE_CODES.PROJECT_MASTER]: {},
+  [MODULE_CODES.LAND_SCHEDULE_CBA]: {},
+  [MODULE_CODES.LAND_SCHEDULE_RFCTLARR]: {},
+  [MODULE_CODES.LAND_SCHEDULE_DP]: {},
 }
+
 
 /**
  * Utility helper to retrieve a specific step group configuration safely.

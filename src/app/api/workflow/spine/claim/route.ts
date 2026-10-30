@@ -1,0 +1,43 @@
+import { NextRequest } from 'next/server'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { ok, badRequest, notFound, serverError, readJson } from '@/app/api/_lib'
+import { ClaimProcessSchema } from '@/shared/schemas/workflow-spine.schema'
+import { ClaimProcessUseCase } from '@/application/use-cases/workflow/spine/ClaimProcessUseCase'
+
+const claimProcessUseCase = new ClaimProcessUseCase()
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await authorizeApi(['workflow.transition', 'workflow.manage', 'proposal.edit', '*'])
+    if (!auth.success) return auth.response
+
+    const body = await readJson(req)
+    const parsed = ClaimProcessSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('validation.invalid_input', parsed.error.format())
+    }
+
+    const userId = auth.user.id ? Number(auth.user.id) : 0
+    if (!userId) {
+      return badRequest('User ID is required to claim a process')
+    }
+
+    const result = await claimProcessUseCase.execute({
+      processId: parsed.data.processId,
+      userId,
+      action: parsed.data.action,
+    })
+
+    if (result.isFailure) {
+      if (result.error?.includes('NOT_FOUND')) {
+        return notFound(result.error)
+      }
+      return badRequest(result.error ?? 'Claim operation failed')
+    }
+
+    return ok({ ok: true, data: result.value })
+  } catch (err: any) {
+    console.error('[POST /api/workflow/spine/claim] error:', err)
+    return serverError(err.message ?? 'Internal Server Error')
+  }
+}
