@@ -1,0 +1,583 @@
+/**
+ * tests/unit/workflow/land-acquisition-spine.test.ts
+ *
+ * Statutory Land Acquisition Regimes Spine Integration Tests (Phase 7 Wave 4):
+ * - Coal Bearing Areas Act 1957 (Mode 1 - 23 states)
+ * - RFCTLARR Act 2013 (Mode 2 - 17 states)
+ * - Direct Purchase / Negotiated Private Treaty (Mode 6 - 19 states)
+ *
+ * Verifies:
+ * 1. Multi-regime advancement along statutory gazette staircases via WorkflowSpineEngine.
+ * 2. Deed verification gate for Direct Purchase (deed_reg_no required before DeedExecuted).
+ * 3. Dynamic Board escalation fork triggers (area >= 100 Ha or budget >= ₹50 Crore).
+ * 4. Gazette milestone validations (CBA S4/S7/S9/S11, RFCTLARR S19).
+ * 5. Minimum 20-character justification check (BR-29) and single-writer spine state updates.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  AdvanceLandAcquisitionWorkflowUseCase,
+  BOARD_ESCALATION_THRESHOLDS,
+} from '@/application/use-cases/land-acquisition/AdvanceLandAcquisitionWorkflowUseCase'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import {
+  LA_CBA_STATES,
+  LA_DP_STATES,
+  LA_RFCTLARR_STATES,
+  landAcquisitionCbaFlow,
+  landAcquisitionDPFlow,
+  landAcquisitionRfctlarrFlow,
+} from '@/core/workflow/flows/landAcquisition.flow'
+import { ACQ_MODE_ID, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guards'
+
+function createMockPrisma() {
+  const processes = new Map<string, any>()
+  const actions: any[] = []
+
+  const client: any = {
+    process: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        for (const p of processes.values()) {
+          let match = true
+          if (where.entity_type && p.entity_type !== where.entity_type) match = false
+          if (where.entity_id && p.entity_id !== where.entity_id) match = false
+          if (where.flow_code && p.flow_code !== where.flow_code) match = false
+          if (match) return { ...p }
+        }
+        return null
+      }),
+      findUnique: vi.fn(async ({ where }: any) => {
+        const p = processes.get(where.id)
+        return p ? { ...p } : null
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        const id = data.id ?? `proc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        const record = {
+          id,
+          entity_type: data.entity_type,
+          entity_id: data.entity_id,
+          flow_code: data.flow_code,
+          state: data.state,
+          claimed_by: data.claimed_by ?? null,
+          pending_review: data.pending_review ?? null,
+          state_entered_at: new Date(),
+          created_at: new Date(),
+        }
+        processes.set(id, record)
+        return { ...record }
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const p = processes.get(where.id)
+        if (!p) throw new Error('Process not found')
+        const updated = {
+          ...p,
+          ...data,
+        }
+        processes.set(where.id, updated)
+        return { ...updated }
+      }),
+    },
+    workflow_action: {
+      create: vi.fn(async ({ data }: any) => {
+        const id = `act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+        const record = {
+          id,
+          process_id: data.process_id,
+          action: data.action,
+          from_state: data.from_state,
+          to_state: data.to_state,
+          actor_id: data.actor_id,
+          justification: data.justification,
+          recommendation: data.recommendation ?? null,
+          in_reply_to: data.in_reply_to ?? null,
+          meta: data.meta ?? {},
+          created_at: new Date(),
+        }
+        actions.push(record)
+        return { ...record }
+      }),
+      findMany: vi.fn(async ({ where }: any) => {
+        return actions.filter((a) => a.process_id === where.process_id)
+      }),
+    },
+    $transaction: vi.fn(async (cb: (tx: any) => Promise<any>) => cb(client)),
+    $queryRaw: vi.fn(async () => []),
+  }
+
+  return { client, processes, actions }
+}
+
+const mockSurveyorUser: AuthUserSubject = {
+  id: 101,
+  roles: ['Surveyor', 'LandClerk', 'Admin'],
+  permissions: ['land_acquisition.create', 'land_acquisition.forward'],
+}
+
+const mockUnitOfficeUser: AuthUserSubject = {
+  id: 102,
+  roles: ['UnitOffice', 'ProjectOfficer', 'Admin'],
+  permissions: ['land_acquisition.forward'],
+}
+
+const mockAreaOfficerUser: AuthUserSubject = {
+  id: 103,
+  roles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin'],
+  permissions: ['land_acquisition.vet', 'land_acquisition.forward', 'land_acquisition.escalate'],
+}
+
+const mockBoardUser: AuthUserSubject = {
+  id: 104,
+  roles: ['Board', 'CompanySecretary', 'Admin'],
+  permissions: ['land_acquisition.board_approve', 'land_acquisition.resolve'],
+}
+
+const mockHqUser: AuthUserSubject = {
+  id: 105,
+  roles: ['GMLre', 'HQOffice', 'Admin'],
+  permissions: ['land_acquisition.hq_vet', 'land_acquisition.forward'],
+}
+
+const mockDirectorUser: AuthUserSubject = {
+  id: 106,
+  roles: ['DirectorTechnical', 'Admin'],
+  permissions: ['land_acquisition.director_consent'],
+}
+
+const mockCmdUser: AuthUserSubject = {
+  id: 107,
+  roles: ['CMD', 'Admin'],
+  permissions: ['land_acquisition.cmd_sanction'],
+}
+
+const mockFinanceUser: AuthUserSubject = {
+  id: 108,
+  roles: ['AreaFinance', 'AreaOffice', 'Admin'],
+  permissions: ['land_acquisition.payment'],
+}
+
+describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
+  let mockPrisma: ReturnType<typeof createMockPrisma>
+  let mockEventBus: { publish: any }
+  let useCase: AdvanceLandAcquisitionWorkflowUseCase
+
+  beforeEach(() => {
+    mockPrisma = createMockPrisma()
+    mockEventBus = { publish: vi.fn().mockResolvedValue(undefined) }
+    useCase = new AdvanceLandAcquisitionWorkflowUseCase({
+      prisma: mockPrisma.client,
+      eventBus: mockEventBus,
+    })
+  })
+
+  // ==========================================================================
+  // 1. Direct Purchase (Mode 6) Regime & Deed Verification Gate
+  // ==========================================================================
+  describe('Direct Purchase Regime (Mode 6 - 19 states)', () => {
+    const proposalId = 'prop-dp-001'
+
+    it('should reject justification shorter than 20 characters (BR-29)', async () => {
+      const res = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.UNIT_SUBMITTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockSurveyorUser,
+        justification: 'Too short',
+      })
+
+      expect(res.isFailure).toBe(true)
+      expect(res.error).toContain('JUSTIFICATION_TOO_SHORT')
+    })
+
+    it('should advance from Drafting to UnitSubmitted and through Reconciled to AreaVetting', async () => {
+      // Step 1: Drafting -> UnitSubmitted
+      const step1 = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.UNIT_SUBMITTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockSurveyorUser,
+        justification: 'Submitting initial plot schedule and boundary survey for unit verification.',
+      })
+      expect(step1.isSuccess).toBe(true)
+      expect(step1.value!.toState).toBe(LA_DP_STATES.UNIT_SUBMITTED)
+
+      // Step 2: UnitSubmitted -> Reconciled
+      const step2 = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.RECONCILED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockUnitOfficeUser,
+        justification: 'Completed unit verification and title search reconciliation with revenue maps.',
+      })
+      expect(step2.isSuccess).toBe(true)
+      expect(step2.value!.toState).toBe(LA_DP_STATES.RECONCILED)
+
+      // Step 3: Reconciled -> AreaVetting
+      const step3 = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.AREA_VETTING,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockUnitOfficeUser,
+        justification: 'Forwarding reconciled direct purchase proposal to Area Office for formal vetting.',
+      })
+      expect(step3.isSuccess).toBe(true)
+      expect(step3.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
+    })
+
+    it('should strictly enforce deed registration number before entering DeedExecuted', async () => {
+      const deedProposalId = 'prop-dp-deed-002'
+      // Set process to DeedExecutionPending
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: deedProposalId,
+          flow_code: landAcquisitionDPFlow.flowCode,
+          state: LA_DP_STATES.DEED_EXECUTION_PENDING,
+        },
+      })
+
+      // Attempt to advance to DeedExecuted without deed_reg_no -> FAILS
+      const failRes = await useCase.execute({
+        proposalId: deedProposalId,
+        action: 'EXECUTE_DEED',
+        toState: LA_DP_STATES.DEED_EXECUTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAreaOfficerUser,
+        justification: 'Attempting to confirm deed execution without presenting registration number.',
+        meta: { deed_reg_no: null },
+      })
+
+      expect(failRes.isFailure).toBe(true)
+      expect(failRes.error).toContain('DEED_REG_NO_REQUIRED')
+
+      // Now provide deed_reg_no -> SUCCEEDS
+      const passRes = await useCase.execute({
+        proposalId: deedProposalId,
+        action: 'EXECUTE_DEED',
+        toState: LA_DP_STATES.DEED_EXECUTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAreaOfficerUser,
+        justification: 'Registered sale deed executed at Sub-Registrar Office with valid registration deed number.',
+        meta: { deed_reg_no: 'DEED-JH-2026-987654' },
+      })
+
+      expect(passRes.isSuccess).toBe(true)
+      expect(passRes.value!.toState).toBe(LA_DP_STATES.DEED_EXECUTED)
+    })
+  })
+
+  // ==========================================================================
+  // 2. Dynamic Board Escalation Fork (Threshold >= 100 Ha or >= ₹50 Crore)
+  // ==========================================================================
+  describe('Dynamic Board Escalation Fork', () => {
+    const proposalIdArea = 'prop-escalate-area'
+    const proposalIdBudget = 'prop-escalate-budget'
+
+    it('should block advance to HqVetting when land area >= 100 Ha without Board approval', async () => {
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalIdArea,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.AREA_VETTING,
+        },
+      })
+
+      // Attempt to forward directly to HQ Vetting with 120 Ha -> BLOCKED
+      const blockedRes = await useCase.execute({
+        proposalId: proposalIdArea,
+        action: 'FORWARD',
+        toState: LA_CBA_STATES.HQ_VETTING,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Forwarding large area proposal directly to HQ without escalating to Board first.',
+        meta: { areaHa: 120 },
+      })
+
+      expect(blockedRes.isFailure).toBe(true)
+      expect(blockedRes.error).toContain('BOARD_ESCALATION_REQUIRED')
+      expect(blockedRes.error).toContain('120.0 Ha')
+    })
+
+    it('should block advance to HqVetting when budget >= ₹50 Crore without Board approval', async () => {
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalIdBudget,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.AREA_VETTING,
+        },
+      })
+
+      // Attempt to forward directly to HQ Vetting with ₹75 Crore -> BLOCKED
+      const blockedRes = await useCase.execute({
+        proposalId: proposalIdBudget,
+        action: 'FORWARD',
+        toState: LA_CBA_STATES.HQ_VETTING,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Forwarding high budget proposal directly to HQ without escalating to Board first.',
+        meta: { budgetInr: 750_000_000 },
+      })
+
+      expect(blockedRes.isFailure).toBe(true)
+      expect(blockedRes.error).toContain('BOARD_ESCALATION_REQUIRED')
+      expect(blockedRes.error).toContain('₹75.0 Cr')
+    })
+
+    it('should successfully route ESCALATE to BoardEscalation and RESOLVE back to AreaVetting', async () => {
+      const proposalId = 'prop-escalate-cycle'
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.AREA_VETTING,
+        },
+      })
+
+      // 1. Escalate to BoardEscalation
+      const escalateRes = await useCase.execute({
+        proposalId,
+        action: 'ESCALATE',
+        toState: LA_CBA_STATES.BOARD_ESCALATION,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Escalating 150 Ha mega-acquisition proposal to Coal India Board for limit concurrence.',
+        meta: { areaHa: 150 },
+      })
+
+      expect(escalateRes.isSuccess).toBe(true)
+      expect(escalateRes.value!.toState).toBe(LA_CBA_STATES.BOARD_ESCALATION)
+
+      // 2. Board resolves and approves
+      const resolveRes = await useCase.execute({
+        proposalId,
+        action: 'RESOLVE',
+        toState: LA_CBA_STATES.AREA_VETTING,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockBoardUser,
+        justification: 'Board resolution 402/2026 passed approving acquisition subject to standard vetting.',
+        meta: { boardApproved: true, areaHa: 150 },
+      })
+
+      expect(resolveRes.isSuccess).toBe(true)
+      expect(resolveRes.value!.toState).toBe(LA_CBA_STATES.AREA_VETTING)
+
+      // 3. Now advance from AreaVetting to HqVetting with boardApproved=true -> SUCCEEDS
+      const hqRes = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_CBA_STATES.HQ_VETTING,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Forwarding Board-sanctioned proposal to HQ GM(LRE) for formal apex vetting.',
+        meta: { boardApproved: true, areaHa: 150 },
+      })
+
+      expect(hqRes.isSuccess).toBe(true)
+      expect(hqRes.value!.toState).toBe(LA_CBA_STATES.HQ_VETTING)
+    })
+  })
+
+  // ==========================================================================
+  // 3. CBA Act 1957 Statutory Gazette Milestones
+  // ==========================================================================
+  describe('CBA Act 1957 Gazette Staircase Milestones', () => {
+    const proposalId = 'prop-cba-gazette'
+
+    it('should validate Section 4 Gazette notification number before publication', async () => {
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.GAZETTE_S4_PENDING,
+        },
+      })
+
+      // Attempt to publish without gazette notification number -> FAILS
+      const failRes = await useCase.execute({
+        proposalId,
+        action: 'PUBLISH_S4',
+        toState: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Attempting to record Section 4 gazette publication without entering gazette number.',
+        meta: { s4_gazette_no: null },
+      })
+
+      expect(failRes.isFailure).toBe(true)
+      expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
+      expect(failRes.error).toContain('Section 4')
+
+      // Record valid Section 4 Gazette Notification -> SUCCEEDS
+      const passRes = await useCase.execute({
+        proposalId,
+        action: 'PUBLISH_S4',
+        toState: LA_CBA_STATES.GAZETTE_S4_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Official Gazette Notification published under Section 4 for coal prospecting survey.',
+        meta: { s4_gazette_no: 'S.O. 1234(E)/2026' },
+      })
+
+      expect(passRes.isSuccess).toBe(true)
+      expect(passRes.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S4_PUBLISHED)
+    })
+
+    it('should validate Section 7, 9 and 11 Gazette notification numbers', async () => {
+      // S7 validation
+      const s7Proc = 'prop-cba-s7'
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s7Proc,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.GAZETTE_S7_PENDING,
+        },
+      })
+
+      const s7Fail = await useCase.execute({
+        proposalId: s7Proc,
+        action: 'PUBLISH_S7',
+        toState: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Attempting Section 7 recording without providing gazette notification publication.',
+      })
+      expect(s7Fail.isFailure).toBe(true)
+      expect(s7Fail.error).toContain('Section 7')
+
+      const s7Pass = await useCase.execute({
+        proposalId: s7Proc,
+        action: 'PUBLISH_S7',
+        toState: LA_CBA_STATES.GAZETTE_S7_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Section 7 notification published declaring intention to acquire prospecting rights.',
+        meta: { s7_gazette_no: 'S.O. 2345(E)/2026' },
+      })
+      expect(s7Pass.isSuccess).toBe(true)
+
+      // S9 validation
+      const s9Proc = 'prop-cba-s9'
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s9Proc,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.GAZETTE_S9_PENDING,
+        },
+      })
+
+      const s9Pass = await useCase.execute({
+        proposalId: s9Proc,
+        action: 'PUBLISH_S9',
+        toState: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Section 9 declaration published notifying vesting of rights in Central Government.',
+        meta: { s9_gazette_no: 'S.O. 3456(E)/2026' },
+      })
+      expect(s9Pass.isSuccess).toBe(true)
+
+      // S11 validation
+      const s11Proc = 'prop-cba-s11'
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: s11Proc,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.GAZETTE_S11_PENDING,
+        },
+      })
+
+      const s11Pass = await useCase.execute({
+        proposalId: s11Proc,
+        action: 'PUBLISH_S11',
+        toState: LA_CBA_STATES.GAZETTE_S11_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Section 11 vesting order published transferring title to Eastern Coalfields Ltd.',
+        meta: { s11_gazette_no: 'S.O. 4567(E)/2026' },
+      })
+      expect(s11Pass.isSuccess).toBe(true)
+    })
+  })
+
+  // ==========================================================================
+  // 4. RFCTLARR 2013 Statutory Gazette Milestones
+  // ==========================================================================
+  describe('RFCTLARR 2013 Gazette Route (Mode 2 - 17 states)', () => {
+    const proposalId = 'prop-rfctlarr-001'
+
+    it('should validate Section 19 publication number before advancing', async () => {
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: proposalId,
+          flow_code: landAcquisitionRfctlarrFlow.flowCode,
+          state: LA_RFCTLARR_STATES.SEC19_PENDING,
+        },
+      })
+
+      // Missing Sec 19 publication number -> FAILS
+      const failRes = await useCase.execute({
+        proposalId,
+        action: 'PUBLISH_SEC19',
+        toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.RFCTLARR,
+        user: mockAreaOfficerUser,
+        justification: 'Attempting to advance Section 19 declaration without recording gazette publication.',
+        meta: { sec19_gazette_no: null },
+      })
+
+      expect(failRes.isFailure).toBe(true)
+      expect(failRes.error).toContain('GAZETTE_MILESTONE_REQUIRED')
+      expect(failRes.error).toContain('Section 19')
+
+      // With Sec 19 publication number -> SUCCEEDS
+      const passRes = await useCase.execute({
+        proposalId,
+        action: 'PUBLISH_SEC19',
+        toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.RFCTLARR,
+        user: mockAreaOfficerUser,
+        justification: 'Section 19 declaration of public purpose published in State Government Gazette.',
+        meta: { sec19_gazette_no: 'WB-GAZ-2026-SEC19-098' },
+      })
+
+      expect(passRes.isSuccess).toBe(true)
+      expect(passRes.value!.toState).toBe(LA_RFCTLARR_STATES.SEC19_PUBLISHED)
+    })
+
+    it('should reject progression when mandatory Section checklist items are pending', async () => {
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: 'prop-rfctlarr-chk',
+          flow_code: landAcquisitionRfctlarrFlow.flowCode,
+          state: LA_RFCTLARR_STATES.DRAFTING,
+        },
+      })
+
+      const res = await useCase.execute({
+        proposalId: 'prop-rfctlarr-chk',
+        action: 'FORWARD',
+        toState: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+        acqModeId: ACQ_MODE_ID.RFCTLARR,
+        user: mockSurveyorUser,
+        justification: 'Submitting drafting proposal while statutory checklist items remain unsatisfied.',
+        meta: { mandatoryChecklistComplete: false },
+      })
+
+      expect(res.isFailure).toBe(true)
+      expect(res.error).toContain('CHECKLIST_ITEMS_PENDING')
+    })
+  })
+})

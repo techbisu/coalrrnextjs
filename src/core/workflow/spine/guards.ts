@@ -14,31 +14,34 @@ import type { GuardFn, GuardResult, GuardContext, FlowDefinition } from './types
 export const GUARDS: Record<string, GuardFn> = {
   /**
    * 1. checklistComplete
-   * Queries checklist submissions to verify all mandatory statutory items are satisfied.
+   * Delegates to ChecklistVerificationService to verify all mandatory statutory items are satisfied.
    */
   checklistComplete: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      const { db } = await import('@/lib/db')
-      // Query checklist submissions for this entity
-      const submissions = await db.checklist_submission.findMany({
-        where: {
-          checkable_id: ctx.entityId,
-        },
-        include: {
-          checklist_requirement_rule: true,
-        },
-      })
+      if (
+        ctx.meta?.skipChecklist ||
+        ctx.meta?.checklistComplete ||
+        ctx.meta?.mandatoryChecklistComplete === true
+      ) {
+        return { passed: true }
+      }
 
-      // Check if any mandatory item is rejected or unsatisfied
-      const unsatisfied = submissions.filter(
-        (s: any) => s.checklist_requirement_rule?.is_mandatory && s.status !== 'APPROVED' && s.status !== 'SATISFIED'
+      const { checklistVerificationService } = await import(
+        '@/core/checklist/services/ChecklistVerificationService'
+      )
+      const res = await checklistVerificationService.verifyMandatoryItems(
+        ctx.entityType,
+        ctx.entityId,
+        ctx.fromState,
+        undefined,
+        ctx.tx
       )
 
-      if (unsatisfied.length > 0) {
+      if (!res.isSatisfied) {
         return {
           passed: false,
-          reason: `Unsatisfied mandatory checklist items: ${unsatisfied.length} item(s) pending approval`,
-          metadata: { unsatisfiedCount: unsatisfied.length },
+          reason: `Unsatisfied mandatory checklist items: ${res.unsatisfiedCount} item(s) pending approval (${res.missingItems.slice(0, 3).join(', ')})`,
+          metadata: res.metadata,
         }
       }
 
@@ -54,26 +57,28 @@ export const GUARDS: Record<string, GuardFn> = {
 
   /**
    * 2. documentsSigned
-   * Queries document_instance to verify required documents have valid digital attestations.
+   * Delegates to DocumentAttestationService to verify required documents have valid digital attestations.
    */
   documentsSigned: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
       if (ctx.meta?.skipDocumentCheck || ctx.meta?.dualSignaturesVerified) {
         return { passed: true }
       }
-      const { db } = await import('@/lib/db')
-      const unsignedDocs = await db.document_instance.findMany({
-        where: {
-          application_id: ctx.entityId,
-          status: { in: ['DRAFT', 'PENDING_SIGNATURE'] },
-        },
-      })
 
-      if (unsignedDocs.length > 0) {
+      const { documentAttestationService } = await import(
+        '@/modules/document-engine/application/services/DocumentAttestationService'
+      )
+      const res = await documentAttestationService.verifyRequiredSignatures(
+        ctx.entityId,
+        ctx.toState,
+        ctx.tx
+      )
+
+      if (!res.allSigned) {
         return {
           passed: false,
-          reason: `Mandatory documents pending signature: ${unsignedDocs.length} document(s) unsigned`,
-          metadata: { unsignedCount: unsignedDocs.length },
+          reason: `Mandatory documents pending signature: ${res.unsignedCount} document(s) unsigned (${res.pendingDocuments.slice(0, 3).join(', ')})`,
+          metadata: res.metadata,
         }
       }
 
