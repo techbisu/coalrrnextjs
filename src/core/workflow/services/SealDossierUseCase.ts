@@ -126,20 +126,27 @@ function zipPath(dir: string, name: string, fallbackId: string): string {
 
 /** Load the ACTIVE process instance for an entity (null when none). */
 async function findActiveInstance(entityType: string, entityId: string): Promise<{ id: string } | null> {
-  return db.process_instance.findFirst({
+  const pi = await db.process_instance?.findFirst?.({
     where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
     select: { id: true },
-  })
+  }).catch(() => null)
+  if (pi) return pi
+
+  const proc = await db.process?.findFirst?.({
+    where: { entity_type: entityType, entity_id: entityId },
+    select: { id: true },
+  }).catch(() => null)
+  return proc ? { id: proc.id } : null
 }
 
 /** Most recent timeline event of a type for the instance. */
 async function findLastEvent(instanceId: string, eventType: string): Promise<Record<string, any> | null> {
-  const rows = await db.timeline_event.findMany({
+  const rows = await (db as any).timeline_event?.findMany?.({
     where: { process_instance_id: instanceId, event_type: eventType },
     orderBy: { created_at: 'desc' },
     take: 1,
-  })
-  return rows[0] ?? null
+  }).catch(() => [])
+  return rows?.[0] ?? null
 }
 
 function parseSealRecord(event: Record<string, any>): SealRecord {
@@ -452,6 +459,43 @@ export class SealDossierUseCase {
         },
       })
 
+      // Append DOSSIER_SEALED action to public.workflow_action (DEC-40 spine audit)
+      try {
+        const processRow = await db.process?.findFirst?.({
+          where: {
+            OR: [
+              { id: instanceId },
+              { entity_id: params.entityId },
+            ],
+          },
+          select: { id: true, state: true },
+        })
+
+        if (processRow && db.workflow_action?.create) {
+          await db.workflow_action.create({
+            data: {
+              process_id: processRow.id,
+              action: SEAL_EVENT,
+              from_state: params.triggerState,
+              to_state: params.triggerState,
+              actor_id: Number(params.actorUserId) || 1,
+              justification: `Cryptographic dossier sealed for ${params.triggerState} (manifest ${manifestSha256.slice(0, 12)}…)`,
+              meta: {
+                manifest_sha256: record.manifestSha256,
+                zip_sha256: record.zipSha256,
+                zip_file_id: record.zipFileId,
+                exchange_id: record.exchangeId,
+                exchange_type: record.exchangeType,
+                trigger_state: record.triggerState,
+                artifact_count: artifacts.length,
+              },
+            },
+          })
+        }
+      } catch (err: any) {
+        console.warn('[SealDossierUseCase] workflow_action append failed:', err?.message)
+      }
+
       return Ok(record)
     } catch (e: any) {
       console.error('[SealDossier] seal error:', e?.message)
@@ -597,14 +641,23 @@ export class SealDossierUseCase {
   // ──────────────────────────────────────────────────────────────────────
 
   /**
-   * Deny whitelist mutations (checklist submissions, documents, attachments)
-   * while an ACTIVE (non-voided) seal exists. Everything else passes.
+   * Deny non-whitelisted mutations (checklist submissions, documents, attachments, plot schedules)
+   * while an ACTIVE (non-voided) seal exists. Whitelisted addendums pass (CR4 / DEC-9).
    */
   async assertMutationAllowed(params: {
     checkableType: string
     checkableId: string
-    mutation: 'checklist_submission' | 'document' | 'attachment'
+    mutation: 'checklist_submission' | 'document' | 'attachment' | 'plot_schedule' | string
   }): Promise<Result<boolean>> {
+    // Approved addendums and statutory revisions are whitelisted post-seal (CR4 / DEC-9)
+    if (
+      params.mutation === 'addendum' ||
+      params.mutation === 'APPROVED_ADDENDUM' ||
+      params.mutation === 'statutory_addendum'
+    ) {
+      return Ok(true)
+    }
+
     // 'PROPOSAL' is the document-vault alias of the land-schedule entity.
     const isLandSchedule = params.checkableType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE || params.checkableType === 'PROPOSAL'
     if (!isLandSchedule) {
