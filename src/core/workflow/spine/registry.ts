@@ -6,7 +6,13 @@
  */
 
 import { MODULE_CODES, ACQ_MODE_ID, normalizeModuleCode } from '@/core/config/module-codes.config'
-import type { FlowDefinition, StateDefinition, TransitionEdge, WorkflowStateMachine } from './types'
+import type {
+  FlowDefinition,
+  StateDefinition,
+  TransitionEdge,
+  WorkflowStateMachine,
+  WorkflowModulePlugin,
+} from './types'
 import {
   projectMasterFlow,
   possessionFlow,
@@ -21,6 +27,15 @@ import {
   landAcquisitionRfctlarrFlow,
   landAcquisitionCbaFlow,
 } from '../flows'
+import { projectMasterPlugin } from '@/modules/project-master/workflow'
+import { possessionPlugin } from '@/modules/possession/workflow'
+import { disbursementPlugin } from '@/modules/disbursement/workflow'
+import { payrollPlugin } from '@/modules/payrolls/workflow'
+import { employmentPlugin } from '@/modules/employment/workflow'
+import { pafCensusPlugin } from '@/modules/paf/workflow'
+import { rnrPayrollPlugin, rnrAllotmentPlugin } from '@/modules/rnr-payrolls/workflow'
+import { claimsPlugin } from '@/modules/claims/workflow'
+import { landAcquisitionPlugins } from '@/modules/land-acquisition/workflow'
 
 export class WorkflowFlowNotFoundError extends Error {
   constructor(message: string) {
@@ -28,6 +43,22 @@ export class WorkflowFlowNotFoundError extends Error {
     this.name = 'WorkflowFlowNotFoundError'
   }
 }
+
+/**
+ * Universal Registry of all 10 Module Plugins.
+ */
+export const MODULE_PLUGINS: readonly WorkflowModulePlugin[] = [
+  projectMasterPlugin,
+  possessionPlugin,
+  disbursementPlugin,
+  payrollPlugin,
+  employmentPlugin,
+  pafCensusPlugin,
+  rnrPayrollPlugin,
+  rnrAllotmentPlugin,
+  claimsPlugin,
+  ...landAcquisitionPlugins,
+]
 
 /**
  * Universal Central Flow Registry mapping module codes and machine identifiers

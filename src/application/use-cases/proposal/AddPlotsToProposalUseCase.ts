@@ -2,8 +2,7 @@ import { IUseCase, Result, Fail, Ok } from '@/core';
 import { IProposalRepository, PlotScheduleDTO, PlotScheduleLandTypeDTO, DuplicatePlotException } from '@/domain/entities/proposal';
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode } from '@/core/config/module-codes.config';
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService';
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode, isDraftingState } from '@/core/config/module-codes.config';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 import { EventBus } from '@/core/notifications/EventBus';
 import { nowEpoch } from '@/shared/utils/epoch';
@@ -33,7 +32,7 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, proposal.acq_mode_id);
       const state = await resolveCurrentState(request.proposalId).catch(() => proposal.overall_status);
-      const isEditable = await workflowStateService.allowsEdit(wfCode, state);
+      const isEditable = isDraftingState(state);
       if ((proposal as any).plots_locked || !isEditable) {
         return Fail('Plot schedule is locked. Plot modifications are strictly restricted to the Drafting state.');
       }

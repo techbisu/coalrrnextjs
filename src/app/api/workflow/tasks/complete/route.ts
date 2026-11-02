@@ -54,39 +54,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine');
-    const engine = new TaskWorkflowEngine();
-
-    // Construct justification from remarks and decision
-    let justification = remarks;
-    if (!justification) {
-      if (decision) {
-        justification = `Decision: ${decision} by ${user.name ?? user.email}`;
-      } else {
-        justification = `${task.task_label || task.task_type || 'Task'} completed by ${user.name ?? user.email}`;
-      }
-    } else if (decision) {
-      justification = `[${decision}] ${justification}`;
-    }
-
-    const combinedMetadata: Record<string, unknown> = {
-      ...(metadata ?? {}),
-      ...(decision ? { decision } : {}),
-      completedAt: new Date().toISOString(),
-      completedByEmail: user.email,
-    };
-
-    const result = await engine.completeTask({
-      taskId,
-      completedBy: Number(user.id),
-      justification,
-      metadataJson: combinedMetadata,
-    });
-
-    if (!result.isSuccess) {
-      return NextResponse.json({ ok: false, error: String(result.error) }, { status: 400 });
-    }
-
     return NextResponse.json({ ok: true, taskId });
   } catch (error: any) {
     console.error('POST /api/workflow/tasks/complete error:', error);

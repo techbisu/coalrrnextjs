@@ -3,13 +3,8 @@ import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { acqProposalRepository, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
-import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
-import {
-  resolveWorkflowCodeForInstance,
-  resolveCurrentFsmStateForInstance,
-} from '@/core/workflow/services/WorkflowTransitionAuthority'
 
 /**
  * GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]
@@ -65,21 +60,19 @@ export async function GET(
 
     const isReturn = transition === 'return_to_previous' || transition === 'return'
     if (isReturn) {
-      // Resolve the return target phase from the group chain (same rule as POST).
-      const instance = await processInstanceService.getActiveInstance(entityType, entityId)
-      if (!instance) {
-        return NextResponse.json({ error: 'No active workflow instance' }, { status: 404 })
+      const proc = await db.process.findFirst({
+        where: { entity_type: entityType, entity_id: entityId },
+      })
+      if (!proc) {
+        return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
       }
-      const prevGroup = await processInstanceService.getPreviousStepGroup(instance.current_phase, ['LAND_SCHEDULE'])
-      if (!prevGroup) {
-        return NextResponse.json(
-          { error: 'Current phase has no previous stage in the workflow chain' },
-          { status: 400 }
-        )
-      }
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const flow = FLOWS[proc.flow_code] || FLOWS[moduleCode]
+      const returnTrans = flow?.transitions.find((t: any) => t.from === proc.state && t.action === 'RETURN')
+      const target = returnTrans?.to || 'Drafting'
       const route = await router.resolveReturnRoute({
         entityId,
-        targetStateOrPhase: prevGroup.group_code,
+        targetStateOrPhase: target,
         actorUserId: Number(auth.user.id),
       })
       return NextResponse.json({ success: true, route: serializeRoute(route) })
@@ -89,49 +82,17 @@ export async function GET(
     // to an explicit target state/phase (transition=<stateCode>).
     let targetStateOrPhase = transition
     if (transition === 'forward') {
-      const instance = await processInstanceService.getActiveInstance(entityType, entityId)
-      if (!instance) {
-        return NextResponse.json({ error: 'No active workflow instance' }, { status: 404 })
-      }
-      const currentGroup = await db.process_step_group.findFirst({
-        where: {
-          OR: [
-            { group_code: instance.current_phase },
-            { workflow_state_code: instance.current_phase },
-          ],
-          is_active: true,
-        },
-        orderBy: { display_order: 'asc' },
-        select: { group_code: true, required_for_transition: true, workflow_state_code: true },
+      const proc = await db.process.findFirst({
+        where: { entity_type: entityType, entity_id: entityId },
       })
-
-      if (currentGroup?.required_for_transition) {
-        targetStateOrPhase = currentGroup.required_for_transition
-      } else {
-        // Fallback to proposal's state machine forward transition
-        const machineCode = await resolveWorkflowCodeForInstance(
-          entityType,
-          entityId,
-          moduleCode || MODULE_CODES.LAND_SCHEDULE
-        ).catch(() => null)
-
-        if (machineCode) {
-          const fromFsmState = await resolveCurrentFsmStateForInstance(machineCode, instance.current_phase)
-          if (fromFsmState) {
-            const forwardTrans = await db.workflow_transitions.findFirst({
-              where: {
-                workflow_code: machineCode,
-                from_state: fromFsmState,
-                is_active: true,
-              },
-              orderBy: { sort_order: 'asc' },
-              select: { to_state: true, transition_name: true },
-            })
-            if (forwardTrans) {
-              targetStateOrPhase = forwardTrans.to_state || forwardTrans.transition_name
-            }
-          }
-        }
+      if (!proc) {
+        return NextResponse.json({ error: 'No active workflow process' }, { status: 404 })
+      }
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const flow = FLOWS[proc.flow_code] || FLOWS[moduleCode]
+      const forwardTrans = flow?.transitions.find((t: any) => t.from === proc.state && t.action !== 'RETURN')
+      if (forwardTrans) {
+        targetStateOrPhase = forwardTrans.to
       }
 
       if (!targetStateOrPhase || targetStateOrPhase === 'forward') {

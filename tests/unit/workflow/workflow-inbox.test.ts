@@ -398,7 +398,6 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         permissions: [],
       } as any)
 
-      vi.mocked(db.workflow_task.findUnique).mockResolvedValue(null)
       vi.mocked(Container.workflowTaskRepository.findById).mockResolvedValue(null)
 
       const req = new NextRequest('http://localhost:3000/api/workflow/tasks/complete', {
@@ -440,7 +439,6 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         updt_ts: new Date().toISOString(),
       } as any
 
-      vi.mocked(db.workflow_task.findUnique).mockResolvedValue(completedTask)
       vi.mocked(Container.workflowTaskRepository.findById).mockResolvedValue(completedTask)
 
       const req = new NextRequest('http://localhost:3000/api/workflow/tasks/complete', {
@@ -482,7 +480,6 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         updt_ts: new Date().toISOString(),
       } as any
 
-      vi.mocked(db.workflow_task.findUnique).mockResolvedValue(pendingTask)
       vi.mocked(Container.workflowTaskRepository.findById).mockResolvedValue(pendingTask)
 
       const req = new NextRequest('http://localhost:3000/api/workflow/tasks/complete', {
@@ -524,11 +521,7 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
         updt_ts: new Date().toISOString(),
       } as any
 
-      vi.mocked(db.workflow_task.findUnique).mockResolvedValue(pendingTask)
       vi.mocked(Container.workflowTaskRepository.findById).mockResolvedValue(pendingTask)
-
-      vi.mocked(db.workflow_task.updateMany).mockResolvedValue({ count: 1 } as any)
-      vi.mocked(db.process_instance.findUnique).mockResolvedValue({ id: 'inst-1', entity_id: 'prop-1' } as any)
 
       const req = new NextRequest('http://localhost:3000/api/workflow/tasks/complete', {
         method: 'POST',

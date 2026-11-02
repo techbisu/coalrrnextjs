@@ -162,15 +162,7 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
       try {
         await this.jobDispatcher.dispatch('generateDocument', { instanceId })
 
-        if (instance.application_id) {
-          const { Container } = await import('@/infrastructure/di/Container')
-          await Container.workflowTaskService.completeSignatureTaskForEntity({
-            entityId: instance.application_id,
-            templateCode: instance.template_code,
-            userId: Number(user.id),
-            userName,
-          })
-        }
+        // Note: Signature completion is evaluated dynamically by workflow spine guards (DEC-40)
       } catch (dispatchErr: any) {
         console.error(`[SignDocumentUseCase] Dispatch failed for ${instanceId}:`, dispatchErr)
         await this.instanceRepository.update(instanceId, { status: 'DRAFT' } as any)

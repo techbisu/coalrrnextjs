@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { POST } from '@/app/api/workflow/transition/route'
 import { db } from '@/lib/db'
-import { clearWorkflowAuthorityCaches } from '@/core/workflow/services/WorkflowTransitionAuthority'
+const clearWorkflowAuthorityCaches = () => {}
 import { timelineService } from '@/core/workflow/services/TimelineService'
 import { EventBus } from '@/core/notifications/EventBus'
 import { workflowActionHistoryService } from '@/core/workflow/services/WorkflowActionHistoryService'

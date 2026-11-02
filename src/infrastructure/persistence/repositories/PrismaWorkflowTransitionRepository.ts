@@ -1,4 +1,4 @@
-import { db } from '@/lib/db'
+import { FLOWS } from '@/core/workflow/spine/registry'
 import type { IWorkflowTransitionRepository, WorkflowTransitionRecord } from '@/core/workflow/interfaces/IWorkflowTransitionRepository'
 
 export class PrismaWorkflowTransitionRepository implements IWorkflowTransitionRepository {
@@ -7,31 +7,28 @@ export class PrismaWorkflowTransitionRepository implements IWorkflowTransitionRe
     fromState: string
     target: string
   }): Promise<WorkflowTransitionRecord | null> {
-    const row = await db.workflow_transitions.findFirst({
-      where: {
-        workflow_code: params.workflowCode,
-        from_state: params.fromState,
-        OR: [
-          { transition_name: params.target },
-          { to_state: params.target },
-        ],
-        is_active: true,
-      },
-    })
+    const flow = (FLOWS as any)[params.workflowCode]
+    if (!flow) return null
 
-    if (!row) return null
+    const edge = flow.transitions.find(
+      (t: any) =>
+        t.from === params.fromState &&
+        (t.action === params.target || t.to === params.target)
+    )
+
+    if (!edge) return null
 
     return {
-      transition_id: row.transition_id,
-      workflow_code: row.workflow_code,
-      transition_name: row.transition_name,
-      label: row.label,
-      from_state: row.from_state,
-      to_state: row.to_state,
-      required_role: row.required_role,
-      required_permission: (row as any).required_permission ?? null,
-      guard_key: row.guard_key,
-      is_active: row.is_active,
+      transition_id: `${params.workflowCode}:${edge.from}->${edge.to}`,
+      workflow_code: params.workflowCode,
+      transition_name: edge.action,
+      label: edge.metadata?.label || edge.action,
+      from_state: edge.from,
+      to_state: edge.to,
+      required_role: edge.requiredRoles?.[0] || null,
+      required_permission: edge.requiredPermissions?.[0] || null,
+      guard_key: edge.guards?.[0] || null,
+      is_active: true,
     }
   }
 }

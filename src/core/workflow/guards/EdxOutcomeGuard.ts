@@ -194,17 +194,7 @@ export class EdxOutcomeGuard {
     // (Section4Hq, CBA_PREPARATION, …) while the statutory requirements are
     // keyed by the MACRO FSM state (GazetteS4Pending, Drafting, …). Resolve
     // group → required_for_transition first; fall back to the literal key.
-    let requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
-    if (!requirement) {
-      const group = await db.process_step_group.findFirst({
-        where: { group_code: currentPhase },
-        select: { required_for_transition: true, workflow_state_code: true },
-      })
-      const targetState = group?.workflow_state_code || group?.required_for_transition
-      if (targetState) {
-        requirement = PHASE_EDX_REQUIREMENTS[targetState]
-      }
-    }
+    const requirement = PHASE_EDX_REQUIREMENTS[currentPhase]
     if (!requirement) {
       return Ok(true)
     }

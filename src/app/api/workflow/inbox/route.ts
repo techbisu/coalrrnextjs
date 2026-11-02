@@ -39,18 +39,12 @@ export async function GET(request: NextRequest) {
     const roles = auth.user.roles || []
 
     const result = await getWorkflowInboxUseCase.execute({
-      filter: {
-        userId: !isNaN(userId as number) ? userId : undefined,
-        roles,
-        status,
-        taskType,
-        search,
-        page,
-        pageSize,
-        sortBy,
-        sortOrder,
-        scope,
-      },
+      userId: !isNaN(userId as number) ? userId : undefined,
+      userRoles: roles,
+      state: status,
+      claimedOnly: scope === 'my',
+      page,
+      pageSize,
     })
 
     if (result.isFailure) {

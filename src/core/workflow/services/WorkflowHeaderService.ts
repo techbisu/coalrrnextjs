@@ -1,7 +1,6 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { resolveCurrentState } from './resolveCurrentState'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface WorkflowHeaderSummary {
   currentState: {
@@ -42,18 +41,16 @@ export class WorkflowHeaderService {
     try {
       stateCode = await resolveCurrentState(entityId)
     } catch {
-      // Fallback if not mapped
       stateCode = 'Drafting'
     }
 
-    // 2. State metadata from database
-    const stateRow = await db.workflow_states.findFirst({
-      where: { state_code: stateCode },
-      select: { state_code: true, label: true, phase_category: true },
-    })
+    // 2. State metadata from FLOWS (DEC-40)
+    const { FLOWS } = await import('@/core/workflow/spine/registry')
+    const flow = Object.values(FLOWS).find((f) => f.states[stateCode]) || FLOWS.LAND_SCHEDULE_CBA
+    const stateDef = flow?.states[stateCode]
 
-    const phaseCategory = stateRow?.phase_category?.toLowerCase() || 'drafting'
-    const stateLabel = stateRow?.label || stateCode
+    const stateLabel = stateDef?.label || stateCode
+    const phaseCategory = (stateDef as any)?.phase_category?.toLowerCase() || 'drafting'
 
     let stateColor = 'bg-muted text-foreground border-border'
     if (phaseCategory.includes('draft') || phaseCategory.includes('init')) {
@@ -68,22 +65,21 @@ export class WorkflowHeaderService {
       stateColor = 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700'
     }
 
-    // 3. Active Process Instance
-    const instance = await db.process_instance.findFirst({
+    // 3. Active Process
+    const proc = await db.process.findFirst({
       where: {
         entity_type: entityType,
         entity_id: entityId,
-        status: 'ACTIVE',
       },
-      orderBy: { started_at: 'desc' },
       select: {
         id: true,
-        current_phase: true,
-        started_at: true,
+        state: true,
+        state_entered_at: true,
+        claimed_by: true,
       },
     })
 
-    if (!instance) {
+    if (!proc) {
       return {
         currentState: {
           stateCode,
@@ -103,147 +99,54 @@ export class WorkflowHeaderService {
       }
     }
 
-    // 4. Pending Tasks in Current Phase
-    const pendingTasks = await db.workflow_task.findMany({
-      where: {
-        process_instance_id: instance.id,
-        phase_code: instance.current_phase,
-        status: 'PENDING',
-      },
-      select: {
-        workflow_task_id: true,
-        task_type: true,
-        assigned_role: true,
-        assigned_user_id: true,
-        due_at: true,
-        entry_ts: true,
-        task_label: true,
-      },
-    })
+    const assignedRole = stateDef?.assignedRole || 'Surveyor'
+    const desks = [assignedRole]
 
-    // If no active tasks exist, check step definition roles for this group
-    let desks: string[] = []
-    const roleSet = new Set<string>()
-    for (const t of pendingTasks) {
-      if (t.assigned_role) roleSet.add(t.assigned_role)
-    }
-
-    if (roleSet.size === 0) {
-      const defs = await db.process_step_definition.findMany({
-        where: {
-          process_step_group: {
-            group_code: instance.current_phase,
-            process_code: 'LAND_SCHEDULE',
-          },
-        },
-        select: { required_role: true },
+    let users: Array<{ id: number; name: string; role?: string }> = []
+    if (proc.claimed_by) {
+      const u = await db.user.findUnique({
+        where: { user_id: proc.claimed_by },
+        select: { user_id: true, name: true },
       })
-      for (const d of defs) {
-        if (d.required_role) roleSet.add(d.required_role)
+      if (u) {
+        users.push({ id: u.user_id, name: u.name, role: assignedRole })
       }
     }
 
-    desks = Array.from(roleSet)
-
-    // Load users holding tasks
-    const userIds = [...new Set(pendingTasks.map((t) => t.assigned_user_id).filter(Boolean).map(Number))]
-    const users = userIds.length > 0
-      ? await db.user.findMany({
-          where: { user_id: { in: userIds } },
-          select: { user_id: true, name: true },
-        })
-      : []
-
-    // Calculate vacant count
-    let vacantCount = 0
-    if (desks.length > 0) {
-      for (const desk of desks) {
-        const assignedToDesk = pendingTasks.filter((t) => t.assigned_role === desk && t.assigned_user_id != null)
-        if (assignedToDesk.length === 0) {
-          vacantCount++
-        }
-      }
-    } else if (users.length === 0) {
-      vacantCount = 1
-    }
-
-    // Since timestamp
-    const earliestTaskTs = pendingTasks.length > 0
-      ? Math.min(...pendingTasks.map((t) => new Date(t.entry_ts).getTime()))
-      : null
-    const sinceTs = earliestTaskTs ?? new Date(instance.started_at).getTime()
+    const sinceTs = new Date(proc.state_entered_at).getTime()
     const since = new Date(sinceTs).toISOString()
 
-    // 5. Review-Out Badge
-    // Check if there is an active review action that has not been responded to
-    const latestReviewRequest = await (db as any).workflow_routing_action.findFirst({
+    // 4. Review-out status from public.workflow_action
+    const latestReview = await db.workflow_action.findFirst({
       where: {
-        process_instance_id: instance.id,
-        action_type: 'REVIEW_REQUEST',
-        status: 'EXECUTED',
+        process_id: proc.id,
+        action: 'REQUEST_REVIEW',
       },
       orderBy: { created_at: 'desc' },
+      include: {
+        actor: { select: { user_id: true, name: true } },
+      },
     })
 
     let reviewOut: WorkflowHeaderSummary['reviewOut'] = null
-    if (latestReviewRequest) {
-      // Check if subsequent REVIEW_RESPONSE occurred
-      const responseAction = await (db as any).workflow_routing_action.findFirst({
+    if (latestReview) {
+      const laterResponse = await db.workflow_action.findFirst({
         where: {
-          process_instance_id: instance.id,
-          action_type: 'REVIEW_RESPONSE',
-          created_at: { gt: latestReviewRequest.created_at },
+          process_id: proc.id,
+          created_at: { gt: latestReview.created_at },
         },
       })
 
-      if (!responseAction) {
-        // Active review request!
-        let reviewerName = 'Designated Reviewer'
-        let reviewerRole = latestReviewRequest.actioned_role
-        const snapshot = latestReviewRequest.route_snapshot as any
-        if (snapshot?.reviewerUserId) {
-          const revUser = await db.user.findUnique({
-            where: { user_id: Number(snapshot.reviewerUserId) },
-            select: { name: true },
-          })
-          if (revUser) reviewerName = revUser.name
-        } else if (snapshot?.desks?.[0]?.assignees?.[0]?.name) {
-          reviewerName = snapshot.desks[0].assignees[0].name
-        }
-
+      if (!laterResponse) {
         reviewOut = {
           isOpen: true,
-          reviewerName,
-          reviewerRole,
-          requestedAt: latestReviewRequest.created_at.toISOString(),
-          requestedAtTs: new Date(latestReviewRequest.created_at).getTime(),
-          comment: latestReviewRequest.justification,
-          recommendation: latestReviewRequest.recommendation || undefined,
-          routingActionId: latestReviewRequest.routing_action_id,
-        }
-      }
-    }
-
-    // 6. SLA Check
-    const now = Date.now()
-    let isOverdue = false
-    let overdueDays: number | undefined
-    let overdueHours: number | undefined
-    let earliestDueAt: string | null = null
-
-    for (const t of pendingTasks) {
-      if (t.due_at) {
-        const dueTs = new Date(t.due_at).getTime()
-        if (dueTs < now) {
-          isOverdue = true
-          const diffMs = now - dueTs
-          const hours = Math.floor(diffMs / (1000 * 60 * 60))
-          const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-          if (overdueHours === undefined || hours > overdueHours) {
-            overdueHours = hours
-            overdueDays = days
-            earliestDueAt = new Date(t.due_at).toISOString()
-          }
+          reviewerName: latestReview.actor?.name || 'Reviewer',
+          reviewerRole: assignedRole,
+          requestedAt: latestReview.created_at.toISOString(),
+          requestedAtTs: new Date(latestReview.created_at).getTime(),
+          comment: latestReview.justification,
+          recommendation: latestReview.recommendation || undefined,
+          routingActionId: latestReview.id,
         }
       }
     }
@@ -256,19 +159,14 @@ export class WorkflowHeaderService {
         color: stateColor,
       },
       holder: {
-        desks: desks.length > 0 ? desks : ['Unit Office'],
-        users: users.map((u) => ({ id: u.user_id, name: u.name })),
-        vacantCount,
+        desks,
+        users,
+        vacantCount: users.length === 0 ? 1 : 0,
         since,
         sinceTs,
       },
       reviewOut,
-      sla: {
-        isOverdue,
-        overdueDays,
-        overdueHours,
-        dueAt: earliestDueAt,
-      },
+      sla: { isOverdue: false },
     }
   }
 }

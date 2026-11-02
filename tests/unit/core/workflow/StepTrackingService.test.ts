@@ -48,7 +48,7 @@ describe('StepTrackingService Unit Tests', () => {
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.isGroupComplete).toBe(true)
+    expect(result.value!.status).toBe('COMPLETED')
   })
 
   it('should evaluate isStepGroupComplete as true when count is 0', async () => {

@@ -97,7 +97,7 @@ const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: an
     const { db } = await import('@/lib/db')
     const { projectRepository } = await import('@/infrastructure/di/modules/project.di')
     const { acqProposalRepository, projectLimitService } = await import('@/infrastructure/di/modules/proposal.di')
-    const { routingActionService } = await import('@/core/workflow/services/RoutingActionService')
+    const { workflowSpineEngine } = await import('@/infrastructure/di/modules/workflow.di')
 
     const project = await projectRepository.findById(projectId)
     if (!project) {
@@ -132,22 +132,22 @@ const handleProjectLimitRevisedReaction: DomainEventHandler = async (payload: an
           },
         }).catch(() => {})
 
-        await routingActionService.executeAction({
-          entityType: 'acq_proposal',
-          entityId: row.proposal_id,
-          action: 'FORWARD',
-          toState: 'AreaVetting',
-          targetPhase: 'AreaVetting',
-          mode: 'AUTO',
-          justification: 'SYSTEM_EVENT: Automated stage progression - Project limit revision resolved breach',
-          user: {
-            id: 'SYSTEM',
-            name: 'System Automation',
-            roles: ['SYSTEM'],
-          },
-        }).catch((err: any) => {
-          console.warn(`[handleProjectLimitRevisedReaction] Routing action warning:`, err?.message)
+        const proc = await db.process.findFirst({
+          where: { entity_id: row.proposal_id },
+          select: { id: true },
         })
+        if (proc) {
+          await workflowSpineEngine.route({
+            processId: proc.id,
+            action: 'FORWARD',
+            toState: 'AreaVetting',
+            actorId: 1,
+            actorRoles: ['System Automation'],
+            justification: 'Automated stage progression: Project limit revision resolved breach',
+          }).catch((err: any) => {
+            console.warn(`[handleProjectLimitRevisedReaction] Spine route warning:`, err?.message)
+          })
+        }
 
         transitionedCount++
       }
@@ -206,30 +206,10 @@ const handleChecklistStageSatisfied: DomainEventHandler = async (payload: any): 
     })
   } catch {}
 
-  let completionDetails: any = null
-  if (checkableType && checkableId && stageCode) {
-    try {
-      const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
-      const completeRes = await taskWorkflowEngine.completeChecklistTask({
-        entityType: checkableType,
-        entityId: checkableId,
-        stageCode,
-        completedBy: userId,
-      })
-      if (completeRes.isSuccess) {
-        completionDetails = completeRes.value
-      }
-    } catch (err: any) {
-      console.warn('[handleChecklistStageSatisfied] Failed to complete checklist task:', err?.message)
-    }
-  }
-
   return {
     handled: true,
-    action: completionDetails?.completed
-      ? 'CHECKLIST_STAGE_SATISFIED_TASK_COMPLETED'
-      : 'CHECKLIST_STAGE_SATISFIED_LOGGED',
-    details: completionDetails,
+    action: 'CHECKLIST_STAGE_SATISFIED_LOGGED',
+    details: { stageCode, checkableType, checkableId },
   }
 }
 
@@ -312,26 +292,14 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
       const gazetteRef = payload.data?.gazette_ref ? String(payload.data.gazette_ref) : null
       await claimRepository.ensureClaimIntakePublication?.(proposalId, gazetteRef).catch(() => {})
 
-      const { processInstanceService } = await import('@/core/workflow/services/ProcessInstanceService')
-      const { taskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
-
-      const pafInstanceResult = await processInstanceService.getOrCreateInstance(
-        CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-        proposalId,
-        MODULE_CODES.PAF_CENSUS,
-        'PAF_REGISTRATION',
-        actor,
-        { proposalId, source: 'ACQUISITION_NOTIFIED' }
-      ).catch(() => ({ isSuccess: false, value: null }))
-
-      if (pafInstanceResult.isSuccess && (pafInstanceResult.value as any)?.id) {
-        await taskWorkflowEngine.spawnPhaseTasks(
-          MODULE_CODES.PAF_CENSUS,
-          (pafInstanceResult.value as any).id,
-          'PAF_REGISTRATION',
-          []
-        ).catch(() => {})
-      }
+      const { workflowSpineEngine } = await import('@/infrastructure/di/modules/workflow.di')
+      await workflowSpineEngine.createProcess({
+        entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        entityId: proposalId,
+        flowCode: 'PAF_CENSUS',
+        initialState: 'PAF_REGISTRATION',
+        claimedBy: Number(actor) || null,
+      }).catch(() => null)
     }
     return { handled: true, action: 'FORK_TRACKS_INITIALIZED' }
   },

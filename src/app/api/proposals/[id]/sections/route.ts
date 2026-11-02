@@ -5,6 +5,7 @@ import { db } from '@/lib/db'
 import { SectionRegistry } from '@/core/workflow/sections/SectionRegistry'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 import { proposalConfig } from '@/core/config/proposal.config'
+import { isDraftingState } from '@/core/config/module-codes.config'
 
 export async function GET(
   _req: NextRequest,
@@ -43,12 +44,7 @@ export async function GET(
       currentState = proposal.overall_status || 'Drafting'
     }
 
-    const stateRow = await db.workflow_states.findFirst({
-      where: { state_code: currentState },
-      select: { allows_edit: true },
-    })
-
-    const allowsEdit = stateRow?.allows_edit ?? (currentState === 'Drafting')
+    const allowsEdit = isDraftingState(currentState)
     const allowsPlotEdit = allowsEdit
 
     // Prepare entity for SectionRegistry

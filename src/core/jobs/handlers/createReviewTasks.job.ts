@@ -1,11 +1,16 @@
-import { db } from '@/lib/db'
-
 export interface CreateReviewTasksPayload {
   reviewableType: string
   reviewableId: string
   roles: string[]
 }
 
+/**
+ * createReviewTasksHandler (Decommissioned)
+ *
+ * The legacy public.workflow_review_task table has been dropped in M81 (DEC-40).
+ * Multi-desk review actions and recommendations are now tracked via public.workflow_action
+ * and public.process.pending_review single-writer spine mechanism.
+ */
 export const createReviewTasksHandler = async (payload: CreateReviewTasksPayload): Promise<void> => {
   const { reviewableType, reviewableId, roles } = payload
 
@@ -13,29 +18,5 @@ export const createReviewTasksHandler = async (payload: CreateReviewTasksPayload
     return
   }
 
-  const { randomUUID } = await import('crypto')
-
-  try {
-    const data = roles.map(role => ({
-      review_task_id: randomUUID(),
-      entity_type: reviewableType,
-      entity_id: reviewableId,
-      role: role,
-      status: 'pending',
-      entry_ts: new Date(),
-      updt_ts: new Date(),
-      entry_by: 'system',
-      updt_by: 'system'
-    }))
-
-    await db.workflow_review_task.createMany({
-      data,
-      skipDuplicates: true
-    })
-    
-    console.log(`[Job] createReviewTasks: Created ${data.length} tasks for ${reviewableType} ${reviewableId}`)
-  } catch (error) {
-    console.error(`[Job] createReviewTasks: Failed to create review tasks`, error)
-    throw error
-  }
+  // No-op: review tasks table dropped in M81
 }

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PafWorkflowService } from '@/modules/paf/services/PafWorkflowService'
-import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
-import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { db } from '@/lib/db'
 import { Ok } from '@/core/result/Result'
 import { GET as getFamilyById, DELETE as deleteFamilyById } from '@/app/api/paf/family/[id]/route'
@@ -30,33 +29,20 @@ vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
 
 vi.mock('@/lib/db', () => ({
   db: {
-    process_instance: {
+    process: {
       findFirst: vi.fn(),
       update: vi.fn(),
     },
     manual_milestone: {
       create: vi.fn(),
     },
-    timeline_event: {
-      create: vi.fn(),
-    },
-    workflow_task: {
-      createMany: vi.fn(),
-      update: vi.fn(),
-    },
   },
 }))
 
-vi.mock('@/core/workflow/TaskWorkflowEngine', () => ({
-  taskWorkflowEngine: {
-    spawnPhaseTasks: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { spawned: 1 } }),
-    transitionPhase: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { newPhase: 'NEXT', tasksSpawned: 1 } }),
-  },
-}))
-
-vi.mock('@/core/workflow/services/ProcessInstanceService', () => ({
-  processInstanceService: {
-    getOrCreateInstance: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { id: 'pi-123' } }),
+vi.mock('@/infrastructure/di/modules/workflow.di', () => ({
+  workflowSpineEngine: {
+    createProcess: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { id: 'proc-123' } }),
+    route: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { toState: 'PAF_FIELDSURVEY' } }),
   },
 }))
 
@@ -93,53 +79,52 @@ describe('Phase 4: API & Security Corrections', () => {
     it('passes UUID without NaN corruption in initPafWorkflow', async () => {
       const result = await pafService.initPafWorkflow('PAF/ECL/0001', uuidUser)
       expect(result.isSuccess).toBe(true)
-      expect(taskWorkflowEngine.spawnPhaseTasks).toHaveBeenCalledWith(
-        expect.any(String),
-        'pi-123',
-        'PAF_REGISTRATION',
-        [uuidUser], // must NOT be [NaN]
-        expect.any(Object)
+      expect(workflowSpineEngine.createProcess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: 'PAF/ECL/0001',
+          initialState: 'PAF_REGISTRATION',
+        })
       )
     })
 
     it('passes UUID without NaN corruption in submitForVerification', async () => {
-      vi.mocked(db.process_instance.findFirst).mockResolvedValue({ id: 'pi-123' } as any)
+      vi.mocked(db.process.findFirst).mockResolvedValue({ id: 'proc-123' } as any)
       vi.mocked(db.manual_milestone.create).mockResolvedValue({} as any)
 
       const result = await pafService.submitForVerification('PAF/ECL/0001', uuidUser)
       expect(result.isSuccess).toBe(true)
-      expect(taskWorkflowEngine.transitionPhase).toHaveBeenCalledWith(
+      expect(workflowSpineEngine.route).toHaveBeenCalledWith(
         expect.objectContaining({
-          actorUserId: uuidUser, // must NOT be NaN
-          targetPhase: 'PAF_FIELDSURVEY',
+          processId: 'proc-123',
+          toState: 'PAF_FIELDSURVEY',
         })
       )
     })
 
     it('passes UUID without NaN corruption in verifyPaf', async () => {
-      vi.mocked(db.process_instance.findFirst).mockResolvedValue({ id: 'pi-123' } as any)
+      vi.mocked(db.process.findFirst).mockResolvedValue({ id: 'proc-123' } as any)
       vi.mocked(db.manual_milestone.create).mockResolvedValue({} as any)
 
       const result = await pafService.verifyPaf('PAF/ECL/0001', uuidUser)
       expect(result.isSuccess).toBe(true)
-      expect(taskWorkflowEngine.transitionPhase).toHaveBeenCalledWith(
+      expect(workflowSpineEngine.route).toHaveBeenCalledWith(
         expect.objectContaining({
-          actorUserId: uuidUser,
-          targetPhase: 'PAF_VERIFICATION',
+          processId: 'proc-123',
+          toState: 'PAF_VERIFICATION',
         })
       )
     })
 
     it('passes UUID without NaN corruption in lockPaf', async () => {
-      vi.mocked(db.process_instance.findFirst).mockResolvedValue({ id: 'pi-123' } as any)
+      vi.mocked(db.process.findFirst).mockResolvedValue({ id: 'proc-123' } as any)
       vi.mocked(db.manual_milestone.create).mockResolvedValue({} as any)
 
       const result = await pafService.lockPaf('PAF/ECL/0001', uuidUser)
       expect(result.isSuccess).toBe(true)
-      expect(taskWorkflowEngine.transitionPhase).toHaveBeenCalledWith(
+      expect(workflowSpineEngine.route).toHaveBeenCalledWith(
         expect.objectContaining({
-          actorUserId: uuidUser,
-          targetPhase: 'PAF_LOCK_REVIEW',
+          processId: 'proc-123',
+          toState: 'PAF_LOCKED',
         })
       )
     })

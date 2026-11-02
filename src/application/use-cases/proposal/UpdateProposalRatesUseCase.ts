@@ -2,8 +2,7 @@ import { IProposalRepository, ProposalDTO } from '@/domain/entities/proposal'
 import { Result, Fail, Ok } from '@/core'
 import { UpdateProposalRatesSchema, UpdateProposalRatesInput } from '@/shared/schemas/proposal.schema'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
-import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+import { MODULE_CODES, resolveWorkflowCode, isDraftingState } from '@/core/config/module-codes.config'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 
 export interface UpdateProposalRatesRequest {
@@ -29,7 +28,7 @@ export class UpdateProposalRatesUseCase {
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, existing.acq_mode_id)
       const state = await resolveCurrentState(request.proposalId)
-      const isEditable = await workflowStateService.allowsEdit(wfCode, state)
+      const isEditable = isDraftingState(state)
 
       if (!isEditable) {
         return Fail('Per-acre valuation rates can only be edited during the Drafting or LimitBreached state.')

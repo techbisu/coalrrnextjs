@@ -94,7 +94,7 @@ vi.mock('@/lib/db', () => {
 })
 
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
-import { clearWorkflowAuthorityCaches } from '@/core/workflow/services/WorkflowTransitionAuthority'
+const clearWorkflowAuthorityCaches = () => {}
 
 describe('TransitionRouter (Section 4.1)', () => {
   let router: TransitionRouter
@@ -199,8 +199,6 @@ describe('TransitionRouter (Section 4.1)', () => {
   })
 
   it('BR-21: target state unresolvable on the machine fails loud', async () => {
-    const { db } = await import('@/lib/db')
-    ;(db.workflow_states.findFirst as any).mockResolvedValueOnce(null)
     await expect(
       router.resolveRoute({
         entityType: 'acq_land_schedule',

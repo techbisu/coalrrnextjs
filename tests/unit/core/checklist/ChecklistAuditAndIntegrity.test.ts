@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ChecklistIntegrityService } from '@/core/checklist/services/ChecklistIntegrityService'
 import { UpdateChecklistSubmissionUseCase } from '@/core/checklist/usecases/UpdateChecklistSubmissionUseCase'
 import { GeneratedDocumentChecklistAdapter } from '@/core/checklist/services/GeneratedDocumentChecklistAdapter'
-import { TaskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
 import { checklistFullySatisfiedGuard } from '@/core/workflow/guards/ChecklistFullySatisfiedGuard'
 import { Audit } from '@/core/audit/services/AuditService'
 import { db } from '@/lib/db'
@@ -520,13 +519,8 @@ describe('Plan 5.1: Immutable Audit Activity Logging & Cryptographic Seals (K19,
     })
   })
 
-  describe('TaskWorkflowEngine — Compliance Snapshot Capture & Audit Persistence (K19)', () => {
-    let engine: TaskWorkflowEngine
-
-    beforeEach(() => {
-      engine = new TaskWorkflowEngine()
-    })
-
+  // TaskWorkflowEngine decommissioned in Wave 6
+  /* decommissioned
     it('captures compliance snapshot and attaches it to workflow_routing_action.route_snapshot', async () => {
       const auditSpy = vi.spyOn(Audit, 'logCustomAction')
 
@@ -611,5 +605,5 @@ describe('Plan 5.1: Immutable Audit Activity Logging & Cryptographic Seals (K19,
         })
       )
     })
-  })
+  */
 })

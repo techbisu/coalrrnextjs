@@ -117,24 +117,23 @@ export class SatelliteFreezeService {
         userId: actor || 'system',
       }).catch(console.error)
 
-      // 6. Record timeline event if active process_instance exists
-      const activeInstance = await db.process_instance.findFirst({
+      // 6. Record timeline event if active process exists
+      const activeProcess = await db.process.findFirst({
         where: {
           entity_id: proposalId,
-          status: 'ACTIVE',
         },
-        select: { id: true, current_phase: true },
+        select: { id: true, state: true },
       })
 
-      if (activeInstance) {
+      if (activeProcess) {
         const numericActor = parseInt(String(actor), 10)
         await timelineService.recordEvent({
-          processInstanceId: activeInstance.id,
+          processInstanceId: activeProcess.id,
           eventType: 'SATELLITE_FREEZE_CAPTURED',
           eventCategory: 'WORKFLOW',
           actorUserId: Number.isFinite(numericActor) && numericActor > 0 ? numericActor : undefined,
-          fromPhase: activeInstance.current_phase,
-          toPhase: activeInstance.current_phase,
+          fromPhase: activeProcess.state,
+          toPhase: activeProcess.state,
           message: `Satellite freeze baseline captured for event ${eventCode}`,
           metadataJson: {
             proposal_id: proposalId,

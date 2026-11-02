@@ -155,14 +155,13 @@ export class AssignmentService {
    */
   async getPendingAssignmentsForUser(userId: number): Promise<Result<any[]>> {
     try {
-      const tasks = await db.workflow_task.findMany({
+      const processes = await db.process.findMany({
         where: {
-          assigned_user_id: userId,
-          status: 'PENDING',
+          claimed_by: userId,
         },
-        orderBy: { entry_ts: 'desc' },
+        orderBy: { state_entered_at: 'desc' },
       })
-      return Ok(tasks)
+      return Ok(processes)
     } catch (e: any) {
       console.error('AssignmentService.getPendingAssignmentsForUser error:', e)
       return Fail(e.message ?? 'Failed to fetch pending user assignments')

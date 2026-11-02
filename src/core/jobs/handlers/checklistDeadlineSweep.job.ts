@@ -89,30 +89,8 @@ export async function checklistDeadlineSweepJob(
       continue;
     }
 
-    // Resolve open workflow task holders / assignees
+    // Resolve open workflow task holders / assignees (decommissioned: workflow_task dropped in M81)
     let recipientUserIds: number[] = [];
-    try {
-      if (db.workflow_task?.findMany) {
-        const openTasks = await db.workflow_task.findMany({
-          where: {
-            task_type: 'CHECKLIST',
-            status: 'PENDING',
-          },
-          select: {
-            assigned_user_id: true,
-          },
-        });
-        recipientUserIds = [
-          ...new Set(
-            openTasks
-              .map((t: any) => Number(t.assigned_user_id))
-              .filter((id: number) => !isNaN(id) && id > 0)
-          ),
-        ];
-      }
-    } catch {
-      // Non-fatal if workflow_task query is unavailable
-    }
 
     // Publish domain event CHECKLIST_DEADLINE_APPROACHING
     const moduleCode =

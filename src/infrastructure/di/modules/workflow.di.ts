@@ -1,11 +1,41 @@
+import { db } from '@/lib/db'
+import { EventBus } from '@/core/notifications/EventBus'
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
+import { FLOWS, MODULE_PLUGINS } from '@/core/workflow/spine/registry'
+import { GUARDS } from '@/core/workflow/spine/guards'
+import {
+  GetProcessUseCase,
+  GetAvailableRoutesUseCase,
+  CheckReadinessUseCase,
+  ClaimProcessUseCase,
+  GetWorkflowHistoryUseCase,
+  GetInboxUseCase,
+} from '@/application/use-cases/workflow/spine'
+
+// Universal Spine Engine Singletons (DEC-40)
+export const workflowSpineEngine = new WorkflowSpineEngine({
+  prisma: db,
+  flows: FLOWS as any,
+  guards: GUARDS,
+  plugins: [...MODULE_PLUGINS],
+  eventBus: EventBus as any,
+})
+
+export const workflowFlowRegistry = FLOWS
+
 import { PrismaWorkflowTaskRepository } from '@/infrastructure/persistence/repositories/PrismaWorkflowTaskRepository'
-import { GetWorkflowInboxUseCase } from '@/application/use-cases/workflow/GetWorkflowInboxUseCase'
 
+// Universal Spine Application Use Cases
+export const getProcessUseCase = new GetProcessUseCase(workflowSpineEngine)
+export const getAvailableRoutesUseCase = new GetAvailableRoutesUseCase(workflowSpineEngine)
+export const checkReadinessUseCase = new CheckReadinessUseCase(workflowSpineEngine)
+export const claimProcessUseCase = new ClaimProcessUseCase(workflowSpineEngine)
+export const getWorkflowHistoryUseCase = new GetWorkflowHistoryUseCase({ prisma: db, engine: workflowSpineEngine })
+export const getInboxUseCase = new GetInboxUseCase(db)
+export const getWorkflowInboxUseCase = getInboxUseCase
+
+// Repositories & Domain Services
 export const workflowTaskRepository = new PrismaWorkflowTaskRepository()
-export const getWorkflowInboxUseCase = new GetWorkflowInboxUseCase(workflowTaskRepository)
-
-export { workflowEngineServer, workflowService } from '@/core/workflow/WorkflowEngineServer'
-export { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
 export { sectionRegistry, SectionRegistry } from '@/core/workflow/sections/SectionRegistry'
 export { workflowReturnInvalidationService, WorkflowReturnInvalidationService } from '@/core/workflow/services/WorkflowReturnInvalidationService'
 

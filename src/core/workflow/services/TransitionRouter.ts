@@ -1,11 +1,7 @@
 import 'server-only';
 import { db } from '@/lib/db';
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
-import {
-  resolveWorkflowCodeForInstance,
-  resolveCurrentFsmStateForInstance,
-  resolveTargetFsmState,
-} from './WorkflowTransitionAuthority';
+
 
 /**
  * TransitionRouter — Section 4.1 (M2 readiness mission, flexible forward/return).
@@ -85,8 +81,8 @@ async function loadLastForwardIntoActor(
   entityId: string,
   targetState: string,
 ): Promise<{ userId: number; role: string | null } | null> {
-  const instance = await db.process_instance.findFirst({
-    where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId, status: 'ACTIVE' },
+  const instance = await db.process.findFirst({
+    where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId },
     select: { id: true },
   })
   if (!instance) return null
@@ -230,23 +226,24 @@ export class TransitionRouter {
     const { entityType, entityId, targetStateOrPhase, actorUserId } = params
     const intent = params.intent ?? 'forward'
 
-    const machineCode = await resolveWorkflowCodeForInstance(entityType, entityId, 'LAND_SCHEDULE')
-    const targetState = await resolveTargetFsmState(machineCode, targetStateOrPhase)
-    if (targetState.startsWith('__unresolved__')) {
+    const proc = await db.process.findFirst({
+      where: { entity_type: entityType, entity_id: entityId },
+      select: { flow_code: true },
+    })
+    const machineCode = proc?.flow_code || 'LAND_SCHEDULE_CBA'
+    const targetState = targetStateOrPhase
+
+    const targetGroups = [targetState]
+    const { FLOWS } = await import('@/core/workflow/spine/registry')
+    const flow = (FLOWS as any)[machineCode] || FLOWS.LAND_SCHEDULE_CBA || Object.values(FLOWS)[0]
+    const stateDef = flow?.states?.[targetState]
+    if (!stateDef) {
       throw new Error(
         `TransitionRouter: target '${targetStateOrPhase}' resolves to no workflow state on ${machineCode} (BR-21)`
       )
     }
-
-    // Target groups = ALL active step groups mapped to the target state
-    // (multi-desk states iterate groups — Section 4.1a).
-    const targetGroups = (
-      await db.process_step_group.findMany({
-        where: { process_code: 'LAND_SCHEDULE', is_active: true, workflow_state_code: targetState },
-        select: { group_code: true },
-        orderBy: { display_order: 'asc' },
-      })
-    ).map(g => g.group_code)
+    const assignedRole = stateDef.assignedRole || 'Surveyor'
+    const roles = [assignedRole]
 
     const entityScope = await loadEntityScope(entityId)
     const warnings: string[] = []
@@ -254,15 +251,6 @@ export class TransitionRouter {
     const scopeMode: RouteScopeMode = intent === 'return' ? 'RETURN' : 'SAME_TIER'
 
     for (const groupCode of targetGroups) {
-      const defs = await db.process_step_definition.findMany({
-        where: { process_step_group: { group_code: groupCode, process_code: 'LAND_SCHEDULE' } },
-        select: { required_role: true },
-        orderBy: { step_order: 'asc' },
-      })
-      const roles = [...new Set(defs.map(d => d.required_role).filter((r): r is string => Boolean(r)))]
-      if (roles.length === 0) {
-        throw new Error(`TransitionRouter: target group '${groupCode}' has no step definitions with required_role (config defect, BR-21)`)
-      }
 
       for (const role of roles) {
         const tier = await roleTier(role)

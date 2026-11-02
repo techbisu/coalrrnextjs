@@ -15,6 +15,7 @@ export interface ReleasePlotsToM3Request {
   proposalId: string
   actorUserId?: number | string
   skipTransaction?: boolean
+  targetStatus?: string
 }
 
 export interface ReleasePlotsToM3Result {
@@ -48,7 +49,7 @@ export class ReleasePlotsToM3UseCase
 
   async execute(request: ReleasePlotsToM3Request): Promise<Result<ReleasePlotsToM3Result>> {
     try {
-      const { proposalId, actorUserId } = request
+      const { proposalId, actorUserId, targetStatus } = request
       if (!proposalId) {
         return Fail('PROPOSAL_ID_REQUIRED: proposalId must be specified to release plots to Module 3')
       }
@@ -57,10 +58,10 @@ export class ReleasePlotsToM3UseCase
 
       if (typeof client.$transaction === 'function' && !request.skipTransaction) {
         return await client.$transaction(async (txClient: any) => {
-          return await this.executeRelease(txClient, proposalId, actorUserId)
+          return await this.executeRelease(txClient, proposalId, actorUserId, targetStatus)
         })
       } else {
-        return await this.executeRelease(client, proposalId, actorUserId)
+        return await this.executeRelease(client, proposalId, actorUserId, targetStatus)
       }
     } catch (err: any) {
       return Fail(`RELEASE_PLOTS_TO_M3_FAILED: ${err.message}`)
@@ -70,7 +71,8 @@ export class ReleasePlotsToM3UseCase
   private async executeRelease(
     client: any,
     proposalId: string,
-    actorUserId?: number | string
+    actorUserId?: number | string,
+    targetStatus?: string
   ): Promise<Result<ReleasePlotsToM3Result>> {
     // 1. Fetch land acquisition proposal
     const proposal = await client.acq_proposal.findUnique({
@@ -149,12 +151,13 @@ export class ReleasePlotsToM3UseCase
       }
     }
 
-    // 4. Update proposal status to PUBLISHED
+    // 4. Update proposal status
+    const updatedStatus = targetStatus || proposal.overall_status || 'PUBLISHED'
     if (client.acq_proposal?.update) {
       await client.acq_proposal.update({
         where: { proposal_id: proposalId },
         data: {
-          overall_status: 'PUBLISHED',
+          overall_status: updatedStatus,
           updt_by: actor,
           updt_ts: new Date(),
         },

@@ -1,8 +1,7 @@
 import { IProposalRepository, ProposalDTO } from '@/domain/entities/proposal'
 import { Result, Fail } from '@/core/result/Result'
 import { proposalCostSheetSchema, ProposalCostSheetInput } from '@/shared/schemas/proposal-cost-sheet.schema'
-import { MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+import { MODULE_CODES, resolveWorkflowCode, isDraftingState } from '@/core/config/module-codes.config'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 
 export class UpdateProposalCostSheetUseCase {
@@ -22,7 +21,7 @@ export class UpdateProposalCostSheetUseCase {
 
       const wfCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, existing.acq_mode_id)
       const state = await resolveCurrentState(proposalId).catch(() => existing.overall_status)
-      const isEditable = await workflowStateService.allowsEdit(wfCode, state)
+      const isEditable = isDraftingState(state)
       if (!isEditable) {
         return Fail('Calculation sheet is locked. Cost calculations can only be edited during the Drafting or LimitBreached state.')
       }

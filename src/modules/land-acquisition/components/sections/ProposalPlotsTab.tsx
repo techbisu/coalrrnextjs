@@ -44,7 +44,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { PlotScheduleManager } from '@/modules/proposal/components/PlotScheduleManager'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { MouzaAbstractSection } from '@/modules/proposal/components/MouzaAbstractSection'
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
 import { isDraftingState } from '@/core/config/module-codes.config'
 // eslint-disable-next-line boundaries/element-types -- sanctioned cross-module composition (docs/land-acquisition.md): LA module embeds proposal sections
 import { ProposalCostSheetSection } from '@/modules/proposal/components/ProposalCostSheetSection'

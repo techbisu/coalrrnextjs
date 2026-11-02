@@ -34,8 +34,60 @@ import type { AuthUserSubject } from '@/core/authorization/utils/auth-user-guard
 function createMockPrisma() {
   const processes = new Map<string, any>()
   const actions: any[] = []
+  const proposals = new Map<string, any>()
+  const plotSchedules = new Map<string, any>()
+  const shareRegisters = new Map<string, any>()
 
   const client: any = {
+    acq_proposal: {
+      findUnique: vi.fn(async ({ where }: any) => {
+        return proposals.get(where.proposal_id) ?? null
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const p = proposals.get(where.proposal_id) || { proposal_id: where.proposal_id }
+        const updated = { ...p, ...data }
+        proposals.set(where.proposal_id, updated)
+        return updated
+      }),
+    },
+    plot_schedule: {
+      findMany: vi.fn(async ({ where }: any) => {
+        return Array.from(plotSchedules.values()).filter((ps) => {
+          if (where.proposal_id && ps.proposal_id !== where.proposal_id) return false
+          if (where.del_ts === null && ps.del_ts !== null) return false
+          if (where.NOT?.annexure_state && ps.annexure_state === where.NOT.annexure_state) return false
+          return true
+        })
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        const ps = plotSchedules.get(where.schedule_id)
+        if (!ps) return null
+        const updated = { ...ps, ...data }
+        plotSchedules.set(where.schedule_id, updated)
+        return updated
+      }),
+    },
+    share_register: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        for (const sr of shareRegisters.values()) {
+          if (where.proposal_id && sr.proposal_id !== where.proposal_id) continue
+          if (where.schedule_id && sr.schedule_id !== where.schedule_id) continue
+          return { ...sr }
+        }
+        return null
+      }),
+      create: vi.fn(async ({ data }: any) => {
+        shareRegisters.set(data.share_reg_id, { ...data })
+        return { ...data }
+      }),
+      count: vi.fn(async ({ where }: any) => {
+        let count = 0
+        for (const sr of shareRegisters.values()) {
+          if (where.proposal_id && sr.proposal_id === where.proposal_id) count++
+        }
+        return count
+      }),
+    },
     process: {
       findFirst: vi.fn(async ({ where }: any) => {
         for (const p of processes.values()) {
@@ -105,7 +157,7 @@ function createMockPrisma() {
     $queryRaw: vi.fn(async () => []),
   }
 
-  return { client, processes, actions }
+  return { client, processes, actions, proposals, plotSchedules, shareRegisters }
 }
 
 const mockSurveyorUser: AuthUserSubject = {
@@ -578,6 +630,163 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
 
       expect(res.isFailure).toBe(true)
       expect(res.error).toContain('CHECKLIST_ITEMS_PENDING')
+    })
+  })
+
+  // ==========================================================================
+  // 5. Statutory Citizen Claim Release Gates (CBA S9, RFCTLARR S19, DP DeedExecuted)
+  // ==========================================================================
+  describe('Statutory Citizen Claim Release Gates', () => {
+    it('CBA Mode: should release plots and populate share_register when entering GazetteS9Published', async () => {
+      const cbaPropId = 'prop-cba-release-s9'
+      mockPrisma.proposals.set(cbaPropId, {
+        proposal_id: cbaPropId,
+        acq_mode_id: ACQ_MODE_ID.CBA,
+        overall_status: LA_CBA_STATES.GAZETTE_S9_PENDING,
+      })
+      mockPrisma.plotSchedules.set('sched-cba-1', {
+        schedule_id: 'sched-cba-1',
+        proposal_id: cbaPropId,
+        plot_id: 'plot-cba-1',
+        total_ror_area: 12.5,
+        previously_purchased_area: 2.5,
+        available_area: 10.0,
+        annexure_state: 'C',
+        del_ts: null,
+      })
+
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: cbaPropId,
+          flow_code: landAcquisitionCbaFlow.flowCode,
+          state: LA_CBA_STATES.GAZETTE_S9_PENDING,
+        },
+      })
+
+      const res = await useCase.execute({
+        proposalId: cbaPropId,
+        action: 'PUBLISH_S9',
+        toState: LA_CBA_STATES.GAZETTE_S9_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.CBA,
+        user: mockAreaOfficerUser,
+        justification: 'Section 9 declaration published in Gazette of India; vesting title in Central Government.',
+        meta: { s9_gazette_no: 'S.O. 9988(E)/2026' },
+      })
+
+      expect(res.isSuccess).toBe(true)
+      expect(res.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S9_PUBLISHED)
+
+      // Verify plot schedule was marked CLAIMABLE
+      const sched = mockPrisma.plotSchedules.get('sched-cba-1')
+      expect(sched?.acq_status).toBe('CLAIMABLE')
+
+      // Verify share_register slice was created
+      expect(mockPrisma.shareRegisters.size).toBeGreaterThan(0)
+      const shareReg = Array.from(mockPrisma.shareRegisters.values())[0]
+      expect(shareReg.proposal_id).toBe(cbaPropId)
+      expect(shareReg.owner_type).toBe('CITIZEN')
+      expect(shareReg.share_status).toBe('UNCLAIMED')
+    })
+
+    it('RFCTLARR Mode: should release plots and populate share_register when entering Sec19Published', async () => {
+      const rfctlarrPropId = 'prop-rfctlarr-release-s19'
+      mockPrisma.proposals.set(rfctlarrPropId, {
+        proposal_id: rfctlarrPropId,
+        acq_mode_id: ACQ_MODE_ID.RFCTLARR,
+        overall_status: LA_RFCTLARR_STATES.SEC19_PENDING,
+      })
+      mockPrisma.plotSchedules.set('sched-rf-1', {
+        schedule_id: 'sched-rf-1',
+        proposal_id: rfctlarrPropId,
+        plot_id: 'plot-rf-1',
+        total_ror_area: 8.0,
+        previously_purchased_area: 0,
+        available_area: 8.0,
+        annexure_state: 'C',
+        del_ts: null,
+      })
+
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: rfctlarrPropId,
+          flow_code: landAcquisitionRfctlarrFlow.flowCode,
+          state: LA_RFCTLARR_STATES.SEC19_PENDING,
+        },
+      })
+
+      const res = await useCase.execute({
+        proposalId: rfctlarrPropId,
+        action: 'PUBLISH_SEC19',
+        toState: LA_RFCTLARR_STATES.SEC19_PUBLISHED,
+        acqModeId: ACQ_MODE_ID.RFCTLARR,
+        user: mockAreaOfficerUser,
+        justification: 'Section 19 declaration of public purpose acquisition published in State Gazette.',
+        meta: { sec19_gazette_no: 'JH-GAZ-2026-SEC19-555' },
+      })
+
+      expect(res.isSuccess).toBe(true)
+      expect(res.value!.toState).toBe(LA_RFCTLARR_STATES.SEC19_PUBLISHED)
+
+      // Verify plot schedule marked CLAIMABLE
+      const sched = mockPrisma.plotSchedules.get('sched-rf-1')
+      expect(sched?.acq_status).toBe('CLAIMABLE')
+
+      // Verify share_register slice exists
+      const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === rfctlarrPropId)
+      expect(entries.length).toBe(1)
+      expect(entries[0].share_status).toBe('UNCLAIMED')
+    })
+
+    it('Direct Purchase Mode: should release plots and populate share_register when entering DeedExecuted', async () => {
+      const dpPropId = 'prop-dp-release-deed'
+      mockPrisma.proposals.set(dpPropId, {
+        proposal_id: dpPropId,
+        acq_mode_id: ACQ_MODE_ID.DIRECT_PURCHASE,
+        overall_status: LA_DP_STATES.DEED_EXECUTION_PENDING,
+      })
+      mockPrisma.plotSchedules.set('sched-dp-1', {
+        schedule_id: 'sched-dp-1',
+        proposal_id: dpPropId,
+        plot_id: 'plot-dp-1',
+        total_ror_area: 5.0,
+        previously_purchased_area: 0,
+        available_area: 5.0,
+        annexure_state: 'C',
+        del_ts: null,
+      })
+
+      await mockPrisma.client.process.create({
+        data: {
+          entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          entity_id: dpPropId,
+          flow_code: landAcquisitionDPFlow.flowCode,
+          state: LA_DP_STATES.DEED_EXECUTION_PENDING,
+        },
+      })
+
+      const res = await useCase.execute({
+        proposalId: dpPropId,
+        action: 'EXECUTE_DEED',
+        toState: LA_DP_STATES.DEED_EXECUTED,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAreaOfficerUser,
+        justification: 'Conveyance Sale Deed executed and registered at Sub-Registrar Office; title transferred.',
+        meta: { deed_reg_no: 'DEED-2026-REG-77712' },
+      })
+
+      expect(res.isSuccess).toBe(true)
+      expect(res.value!.toState).toBe(LA_DP_STATES.DEED_EXECUTED)
+
+      // Verify plot schedule marked CLAIMABLE
+      const sched = mockPrisma.plotSchedules.get('sched-dp-1')
+      expect(sched?.acq_status).toBe('CLAIMABLE')
+
+      // Verify share_register slice created for compensation disbursement
+      const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === dpPropId)
+      expect(entries.length).toBe(1)
+      expect(entries[0].share_status).toBe('UNCLAIMED')
     })
   })
 })

@@ -272,37 +272,7 @@ export async function seedM2WalkWorld(db: PrismaClient) {
     console.warn('[m2_walk.seed] Unit Surveyor tier grant skipped (role/permission row missing — run seedRole)')
   }
 
-  // Execution-leg desks (mirror M67): the 10 bare DP/RFCTLARR execution
-  // groups get a Land Officer LRE desk, or TransitionRouter refuses every
-  // forward INTO those states (BR-21 config defect).
-  const EXEC_GROUPS = [
-    'DP_DOCKET_ISSUED', 'DP_NEGOTIATION', 'DP_RATE_FINALIZATION', 'DP_DEED_EXECUTION',
-    'DP_COMPENSATION', 'DP_MUTATION',
-    'RFCTLARR_STATE_LA_APP', 'RFCTLARR_COST_DEPOSIT', 'RFCTLARR_SEC19_NOTIFICATION', 'RFCTLARR_MUTATION',
-  ]
-  const bareGroups = await db.process_step_group.findMany({
-    where: { process_code: 'LAND_SCHEDULE', is_active: true, group_code: { in: EXEC_GROUPS } },
-    select: { id: true, group_code: true, group_label: true },
-  })
-  for (const g of bareGroups) {
-    const hasDefs = await db.process_step_definition.findFirst({ where: { group_id: g.id }, select: { id: true } })
-    if (!hasDefs) {
-      await db.process_step_definition.create({
-        data: {
-          id: crypto.randomUUID(),
-          group_id: g.id,
-          step_key: `${g.group_code}_EXEC`,
-          step_label: `${g.group_label} — execution desk`,
-          step_order: 1,
-          required_role: 'Land Officer LRE',
-          is_mandatory: true,
-          task_type: 'REVIEW',
-          entry_by: 'm2-walk-seed',
-          updt_by: 'm2-walk-seed',
-        },
-      })
-    }
-  }
+
 
   await ensureBaselineLock(db)
 

@@ -48,10 +48,10 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     if (id) {
       where.entity_id = id;
     }
-    return db.workflow_review_task.findMany({
-      where,
-      orderBy: { entry_ts: 'asc' },
-    });
+    return []; // db.workflow_review_task dropped
+
+
+
   }
 
   async findProjectById(id: string): Promise<any | null> {

@@ -1,65 +1,41 @@
 /**
  * PafWorkflowService
  *
- * Connects PAF domain events to the TaskWorkflowEngine.
+ * Connects PAF domain events to the WorkflowSpineEngine (DEC-40).
  * Responsibilities:
- *  - Initialise process instance on PAF registration (INTAKE / PAF_REGISTRATION phase)
- *  - Handle transition to FIELDSURVEY
- *  - Handle transition to VERIFICATION
- *  - Handle transition to LOCKED
+ *  - Initialise process instance on PAF registration (PAF_REGISTRATION)
+ *  - Handle transition to PAF_FIELDSURVEY
+ *  - Handle transition to PAF_VERIFICATION
+ *  - Handle transition to PAF_LOCKED
  */
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
-import { taskWorkflowEngine } from '@/core/workflow/TaskWorkflowEngine'
-import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
-import { FactResolver } from '@/core/flags/services/FactResolver'
-import { PafFamilyFactAdapter } from '@/core/flags/adapters/PafFamilyFactAdapter'
-import { PrismaEntityFlagRepository } from '@/core/flags/infrastructure/persistence/PrismaEntityFlagRepository'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { PAF_MILESTONES } from '@/core/config/paf.config'
-
-function buildFactResolver(): FactResolver {
-  const repo = new PrismaEntityFlagRepository()
-  const resolver = new FactResolver(repo)
-  resolver.registerAdapter(new PafFamilyFactAdapter())
-  return resolver
-}
 
 export class PafWorkflowService {
   /**
    * Called immediately after a new PAF family is registered.
-   * Creates the process_instance and spawns INTAKE (PAF_REGISTRATION) tasks.
+   * Creates the process row in public.process.
    */
   async initPafWorkflow(pafId: string, createdByUserId: string): Promise<Result<{ instanceId: string }>> {
     try {
       const initialPhase = 'PAF_REGISTRATION'
       
-      const instanceResult = await processInstanceService.getOrCreateInstance(
-        CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
-        pafId,
-        MODULE_CODES.PAF_CENSUS,
-        initialPhase,
-        createdByUserId
-      )
-      if (!instanceResult.isSuccess) return Fail(instanceResult.error as string)
-      const instance = instanceResult.value as any
+      const procRes = await workflowSpineEngine.createProcess({
+        entityType: CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
+        entityId: pafId,
+        flowCode: 'PAF_CENSUS',
+        initialState: initialPhase,
+        claimedBy: Number(createdByUserId) || 1,
+      })
 
-      const resolver = buildFactResolver()
-      const factsResult = await resolver.resolveFacts(CHECKABLE_ENTITY_TYPES.PAF_FAMILY, pafId)
-      
-      const spawnResult = await taskWorkflowEngine.spawnPhaseTasks(
-        MODULE_CODES.PAF_CENSUS,
-        instance.id,
-        initialPhase,
-        [createdByUserId],
-        factsResult.facts
-      )
-
-      if (!spawnResult.isSuccess) {
-        return Fail(`Failed to spawn PAF workflow tasks: ${spawnResult.error}`)
+      if (!procRes.isSuccess) {
+        return Fail(procRes.error as string)
       }
 
-      return Ok({ instanceId: instance.id })
+      return Ok({ instanceId: procRes.value.id })
     } catch (e: any) {
       console.error('[PafWorkflowService] initPafWorkflow error:', e)
       return Fail(e.message ?? 'Failed to initialise PAF workflow')
@@ -68,17 +44,15 @@ export class PafWorkflowService {
 
   /**
    * Called when INTAKE is complete and submitted for verification.
-   * Transitions to PAF_FIELDSURVEY phase (actually, looking at step groups, the next phase might be PAF_VERIFICATION or PAF_FIELDSURVEY.
-   * Based on step-groups: PAF_REGISTRATION requires transition to PAF_FIELDSURVEY, but the next group is PAF_AREA_VERIFICATION required for PAF_VERIFICATION).
+   * Transitions to PAF_FIELDSURVEY phase.
    */
   async submitForVerification(pafId: string, actorUserId: string): Promise<Result<void>> {
     try {
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId, status: 'ACTIVE' }
+      const proc = await db.process.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId }
       })
-      if (!instance) return Fail('No active workflow instance found')
+      if (!proc) return Fail('No active workflow process found')
 
-      // Record milestone
       await db.manual_milestone.create({
         data: {
           entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
@@ -89,17 +63,16 @@ export class PafWorkflowService {
         }
       })
 
-      // Phase flow: PAF_REGISTRATION → PAF_FIELDSURVEY → PAF_VERIFICATION → PAF_LOCKED
-      
-      const transitionResult = await taskWorkflowEngine.transitionPhase({
-        instanceId: instance.id,
-        targetPhase: 'PAF_FIELDSURVEY',
-        actorUserId: actorUserId,
-        actorRole: 'surveyor',
-        justification: 'Submitted for field survey',
+      const routeRes = await workflowSpineEngine.route({
+        processId: proc.id,
+        action: 'FORWARD',
+        toState: 'PAF_FIELDSURVEY',
+        actorId: Number(actorUserId) || 1,
+        actorRoles: ['surveyor'],
+        justification: 'Submitted for field survey verification',
       })
 
-      if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
+      if (!routeRes.isSuccess) return Fail(routeRes.error as string)
       return Ok(undefined)
     } catch (e: any) {
       console.error('[PafWorkflowService] submitForVerification error:', e)
@@ -109,10 +82,10 @@ export class PafWorkflowService {
 
   async verifyPaf(pafId: string, actorUserId: string): Promise<Result<void>> {
     try {
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId, status: 'ACTIVE' }
+      const proc = await db.process.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId }
       })
-      if (!instance) return Fail('No active workflow instance found')
+      if (!proc) return Fail('No active workflow process found')
 
       await db.manual_milestone.create({
         data: {
@@ -124,15 +97,16 @@ export class PafWorkflowService {
         }
       })
 
-      const transitionResult = await taskWorkflowEngine.transitionPhase({
-        instanceId: instance.id,
-        targetPhase: 'PAF_VERIFICATION',
-        actorUserId: actorUserId,
-        actorRole: 'area_land_officer',
+      const routeRes = await workflowSpineEngine.route({
+        processId: proc.id,
+        action: 'FORWARD',
+        toState: 'PAF_VERIFICATION',
+        actorId: Number(actorUserId) || 1,
+        actorRoles: ['area_land_officer'],
         justification: 'Verified — PAN card visually confirmed',
       })
 
-      if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
+      if (!routeRes.isSuccess) return Fail(routeRes.error as string)
       return Ok(undefined)
     } catch (e: any) {
       console.error('[PafWorkflowService] verifyPaf error:', e)
@@ -142,10 +116,10 @@ export class PafWorkflowService {
 
   async lockPaf(pafId: string, actorUserId: string): Promise<Result<void>> {
     try {
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId, status: 'ACTIVE' }
+      const proc = await db.process.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId }
       })
-      if (!instance) return Fail('No active workflow instance found')
+      if (!proc) return Fail('No active workflow process found')
 
       await db.manual_milestone.create({
         data: {
@@ -157,17 +131,16 @@ export class PafWorkflowService {
         }
       })
       
-      // Lock concludes the workflow — transition to PAF_LOCKED then complete
-      const transitionResult = await taskWorkflowEngine.transitionPhase({
-        instanceId: instance.id,
-        targetPhase: 'PAF_LOCK_REVIEW',
-        actorUserId: actorUserId,
-        actorRole: 'area_gm',
-        justification: 'Submitted for GM lock review',
+      const routeRes = await workflowSpineEngine.route({
+        processId: proc.id,
+        action: 'FORWARD',
+        toState: 'PAF_LOCKED',
+        actorId: Number(actorUserId) || 1,
+        actorRoles: ['area_gm'],
+        justification: 'Submitted and approved for final PAF lock',
       })
-      if (!transitionResult.isSuccess) return Fail(transitionResult.error as string)
-      // Instance will be marked COMPLETED when PAF_LOCK_REVIEW phase transitions to PAF_LOCKED
-      // (via the taskWorkflowEngine transition gate — all 3 lock review tasks must complete first)
+
+      if (!routeRes.isSuccess) return Fail(routeRes.error as string)
       return Ok(undefined)
     } catch (e: any) {
       console.error('[PafWorkflowService] lockPaf error:', e)
@@ -175,30 +148,20 @@ export class PafWorkflowService {
     }
   }
 
-  /**
-   * Called after any phase transition. If the new phase is terminal (PAF_LOCKED),
-   * marks the process instance as COMPLETED.
-   */
   async onPhaseTransitioned(pafId: string): Promise<void> {
     try {
-      const instance = await db.process_instance.findFirst({
-        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId, status: 'ACTIVE' }
+      const proc = await db.process.findFirst({
+        where: { entity_type: CHECKABLE_ENTITY_TYPES.PAF_FAMILY, entity_id: pafId }
       })
-      if (!instance) return
+      if (!proc) return
 
-      // Terminal phases: PAF_LOCKED has no step group → spawned 0 tasks → mark complete
-      if (instance.current_phase === 'PAF_LOCKED') {
-        await db.process_instance.update({
-          where: { id: instance.id },
-          data: { status: 'COMPLETED', completed_at: new Date() }
-        })
-        console.log('[PafWorkflowService] PAF instance', pafId, 'marked COMPLETED at PAF_LOCKED')
+      if (proc.state === 'PAF_LOCKED') {
+        console.log('[PafWorkflowService] PAF process', pafId, 'at PAF_LOCKED')
       }
     } catch (e: any) {
       console.error('[PafWorkflowService] onPhaseTransitioned error:', e)
     }
   }
-
 }
 
 export const pafWorkflowService = new PafWorkflowService()

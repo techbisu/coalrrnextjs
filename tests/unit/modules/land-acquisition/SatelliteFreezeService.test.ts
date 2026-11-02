@@ -48,7 +48,7 @@ describe('SatelliteFreezeService', () => {
     vi.mocked(db.plot_schedule.findMany).mockResolvedValue(mockPlots as any)
     vi.mocked(db.satellite_freeze.upsert).mockResolvedValue({} as any)
     vi.mocked(db.acq_proposal.update).mockResolvedValue({} as any)
-    vi.mocked(db.process_instance.findFirst).mockResolvedValue({ id: 'pi-1', current_phase: 'GazetteS9Published' } as any)
+    vi.mocked(db.process.findFirst).mockResolvedValue({ id: 'pi-1', current_phase: 'GazetteS9Published' } as any)
 
     const expectedPayload = JSON.stringify([
       { plot_no: '101', mouza_lgd: '12345', to_be_acquired_area: '4.5000' },
@@ -91,7 +91,7 @@ describe('SatelliteFreezeService', () => {
     vi.mocked(db.plot_schedule.findMany).mockResolvedValue([])
     vi.mocked(db.satellite_freeze.upsert).mockResolvedValue({} as any)
     vi.mocked(db.acq_proposal.update).mockResolvedValue({} as any)
-    vi.mocked(db.process_instance.findFirst).mockResolvedValue(null)
+    vi.mocked(db.process.findFirst).mockResolvedValue(null)
 
     const expectedHash = crypto.createHash('sha256').update('[]').digest('hex')
 
@@ -106,7 +106,7 @@ describe('SatelliteFreezeService', () => {
   it('recovers gracefully from legacy chk_sf_event constraint errors by falling back to CBA_SEC_9', async () => {
     vi.mocked(db.plot_schedule.findMany).mockResolvedValue([])
     vi.mocked(db.acq_proposal.update).mockResolvedValue({} as any)
-    vi.mocked(db.process_instance.findFirst).mockResolvedValue(null)
+    vi.mocked(db.process.findFirst).mockResolvedValue(null)
 
     vi.mocked(db.satellite_freeze.upsert)
       .mockRejectedValueOnce(new Error('violates check constraint chk_sf_event'))

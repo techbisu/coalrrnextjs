@@ -18,7 +18,7 @@ COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
 # Clean production/dev install for building
-RUN npm ci
+RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
 # -----------------------------------------------------------------------------
 # 2. Builder Stage

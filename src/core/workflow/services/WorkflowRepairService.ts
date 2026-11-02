@@ -32,8 +32,8 @@ export class WorkflowRepairService {
     let repaired = false;
 
     try {
-      let instance = await db.process_instance.findFirst({
-        where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId, status: 'ACTIVE' },
+      let instance = await db.process.findFirst({
+        where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId },
       });
 
       // 1. Missing Process Instance initialization
@@ -67,109 +67,9 @@ export class WorkflowRepairService {
           }
         }
 
-        instance = await db.process_instance.findFirst({
-          where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId, status: 'ACTIVE' },
+        instance = await db.process.findFirst({
+          where: { entity_type: { in: [entityType, request.entityType] }, entity_id: entityId },
         });
-      }
-
-      if (!instance) {
-        return Ok({
-          repaired,
-          actionsTaken,
-        });
-      }
-
-      // 2. Fetch Tasks
-      let tasks = await db.workflow_task.findMany({
-        where: { process_instance_id: instance.id },
-        orderBy: { entry_ts: 'asc' },
-      });
-
-      // 3. Heal 0-task phase in initial drafting phases
-      const hasCurrentPhaseTasks = tasks.some(t => t.phase_code === instance.current_phase);
-      const isInitialPhase = ['INITIATION', 'CBA_PREPARATION', 'DP_PREPARATION', 'RFCTLARR_PREPARATION', 'DocketPrep'].includes(instance.current_phase);
-      if (
-        !hasCurrentPhaseTasks &&
-        (moduleCode === MODULE_CODES.LAND_SCHEDULE ||
-          entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) &&
-        isInitialPhase
-      ) {
-        const proposal = await db.acq_proposal.findUnique({
-          where: { proposal_id: entityId },
-          select: { proposal_id: true, acq_mode_id: true },
-        }).catch(() => null);
-
-        if (proposal) {
-          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-          const landAcqSvc = new LandAcqWorkflowService();
-          const acqModeId = proposal.acq_mode_id ? Number(proposal.acq_mode_id) : 1;
-          const res = await landAcqSvc.initProposalWorkflow(entityId, acqModeId, userId || 1);
-          if (res.isSuccess) {
-            actionsTaken.push('SPAWNED_INITIAL_TASKS');
-            repaired = true;
-            tasks = await db.workflow_task.findMany({
-              where: { process_instance_id: instance.id },
-              orderBy: { entry_ts: 'asc' },
-            });
-          }
-        }
-      }
-
-      // 4. Auto-complete pending stage tasks if data is already present in DB
-      if (
-        entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-        moduleCode === MODULE_CODES.LAND_SCHEDULE
-      ) {
-        const proposal = await db.acq_proposal.findUnique({
-          where: { proposal_id: entityId },
-          select: {
-            cross_colliery_cds: true,
-            grand_total_cost_est: true,
-            total_land_cost_est: true,
-          },
-        });
-
-        if (proposal) {
-          const { LandAcqWorkflowService } = await import('@/modules/land-acquisition/services/LandAcqWorkflowService');
-          const landAcqSvc = new LandAcqWorkflowService();
-
-          // Adjacent mines
-          const crossCollieries = Array.isArray(proposal.cross_colliery_cds)
-            ? (proposal.cross_colliery_cds as any[])
-            : [];
-          if (crossCollieries.length > 0) {
-            const hasPendingAdjacentTask = tasks.some(
-              t => t.status === 'PENDING' && (t.metadata_json as any)?.action_code === 'ADJACENT_MINES_SELECTED'
-            );
-            if (hasPendingAdjacentTask) {
-              const res = await landAcqSvc.onAdjacentMinesSelected(entityId, userId || 1);
-              if (res.isSuccess) {
-                actionsTaken.push('COMPLETED_ADJACENT_MINES_TASK');
-                repaired = true;
-              }
-            }
-          }
-
-          // Cost calculation
-          const grandTotal = Number(proposal.grand_total_cost_est || 0);
-          const totalLandCost = Number(proposal.total_land_cost_est || 0);
-          if (grandTotal > 0 || totalLandCost > 0) {
-            const hasPendingCostTask = tasks.some(
-              t =>
-                t.status === 'PENDING' &&
-                (((t.metadata_json as any)?.action_code === 'COST_CALC_SUBMITTED') ||
-                  t.task_type === 'COST_CALC' ||
-                  (t.task_label && /cost/i.test(t.task_label)))
-            );
-            if (hasPendingCostTask) {
-              const res = await landAcqSvc.onCostCalcSubmitted(entityId, userId || 1);
-              if (res.isSuccess) {
-                actionsTaken.push('COMPLETED_COST_CALC_TASK');
-                repaired = true;
-              }
-            }
-          }
-        }
       }
 
       return Ok({

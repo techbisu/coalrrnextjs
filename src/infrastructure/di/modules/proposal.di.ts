@@ -55,11 +55,8 @@ const globalForProposalDI = globalThis as unknown as {
 }
 
 export const acqProposalRepository = new PrismaAcqProposalRepository()
-const projectRepository = new PrismaProjectRepository()
 export const projectLimitService = new ProjectLimitService()
-
-import { processRegistry } from '@/core/workflow/ProcessRegistry'
-// Removed guards
+const projectRepository = new PrismaProjectRepository()
 
 // Checklist dependencies for SubmitProposalUseCase gate
 const proposalChecklistRegistry = new ChecklistContextRegistry()
@@ -83,14 +80,13 @@ workflowTargetResolverRegistry.registerResolver({
       select: { overall_status: true, proposal_no: true, acq_mode_id: true },
     })
     if (!schedule) return null
-    // Prefer the active process instance's phase (mode-scoped, e.g. DP_PREPARATION)
-    // over the machine stage: signature rules are keyed by process phase codes,
-    // while overall_status lives in the Drafting/Submitted namespace.
-    const activeInstance = await db.process_instance.findFirst({
-      where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId, status: 'ACTIVE' },
+    // Prefer the active process's state over the machine stage
+    const activeProcess = await db.process.findFirst({
+      where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId },
+      select: { state: true },
     })
     return {
-      currentStateCode: activeInstance?.current_phase || schedule.overall_status || 'Drafting',
+      currentStateCode: activeProcess?.state || schedule.overall_status || 'Drafting',
       workflowCode: resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined),
       title: schedule.proposal_no || `Proposal:${entityId}`,
     }
@@ -112,16 +108,6 @@ workflowTargetResolverRegistry.registerResolver({
       title: payroll.payroll_code || `Payroll:${entityId}`,
     }
   },
-})
-
-// Register LAND_ACQ_PROPOSAL in Generic Process Platform Registry
-processRegistry.register({
-  moduleCode: MODULE_CODES.LAND_SCHEDULE,
-  processCode: MODULE_CODES.LAND_SCHEDULE,
-  name: 'Land Acquisition Proposal Process',
-  checklistResolver: new ProposalChecklistResolver(acqProposalRepository),
-  guards: {} as any,
-  defaultWorkflowCode: 'LAND_SCHEDULE_CBA',
 })
 
 export const getProposalsUseCase =

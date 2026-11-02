@@ -50,12 +50,7 @@ import { ConditionContextBuilder } from '@/core/flags/services/ConditionContextB
 // Removed PrismaWorkflowStateRepository
 import { DocumentSignatureRequirementResolver } from '@/core/document-requirement/DocumentSignatureRequirementResolver'
 
-import { processRegistry } from '@/core/workflow/ProcessRegistry'
-import { processInstanceService } from '@/core/workflow/services/ProcessInstanceService'
-import { workflowTaskService } from '@/core/workflow/services/WorkflowTaskService'
-import { workflowReactionService } from '@/core/workflow/services/WorkflowReactionService'
-import { workflowSnapshotQueryService } from '@/core/workflow/services/WorkflowSnapshotQueryService'
-import { workflowRepairService } from '@/core/workflow/services/WorkflowRepairService'
+
 import { jobDispatcher as coreJobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 import { PrismaHealthCheckRepository } from '@/infrastructure/persistence/repositories/PrismaHealthCheckRepository'
 import { HealthService } from '@/core/health/services/HealthService'
@@ -179,12 +174,7 @@ export const Container = {
   checklistRegistry,
   getChecklistStatusUseCase,
   updateChecklistSubmissionUseCase,
-  processRegistry,
-  processInstanceService,
-  workflowTaskService,
-  workflowReactionService,
-  workflowSnapshotQueryService,
-  workflowRepairService,
+
   entityFlagRepository,
   entityFlagService,
   factResolver,

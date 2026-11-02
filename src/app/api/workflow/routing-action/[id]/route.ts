@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, notFound, serverError } from '@/app/api/_lib'
-import { routingActionService } from '@/core/workflow/services/RoutingActionService'
+import { db } from '@/lib/db'
 
 export async function GET(
   _req: NextRequest,
@@ -14,7 +14,9 @@ export async function GET(
     }
 
     const { id } = await params
-    const action = await routingActionService.getRoutingActionById(id)
+    const action = await db.workflow_action.findUnique({
+      where: { id },
+    })
 
     if (!action) {
       return notFound(`Routing action '${id}' not found.`)

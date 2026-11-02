@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
-import { routingActionService } from '@/core/workflow/services/RoutingActionService'
+import { db } from '@/lib/db'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { ReExecuteRoutingActionSchema } from '@/shared/schemas/routing-action.schema'
 
 export async function POST(
@@ -26,23 +27,43 @@ export async function POST(
 
     const input = parsed.data
 
-    const result = await routingActionService.reExecuteAction(id, {
-      justification: input.justification,
+    const priorAction = await db.workflow_action.findUnique({
+      where: { id },
+    })
+
+    if (!priorAction) {
+      return badRequest(`Original workflow action '${id}' not found`)
+    }
+
+    const trimmedJustification = (input.justification || '').trim()
+    const justification =
+      trimmedJustification.length >= 20
+        ? trimmedJustification
+        : `Re-executing workflow action ${id}`
+
+    const targetState = input.toState || input.targetPhase || input.toGroup || priorAction.to_state
+
+    const result = await workflowSpineEngine.route({
+      processId: priorAction.process_id,
+      toState: targetState,
+      action: 'FORWARD',
+      actorId: Number(auth.user.id),
+      actorRoles: auth.user.roles || ['Surveyor'],
+      justification,
       recommendation: input.recommendation,
-      toGroup: input.toGroup,
-      toState: input.toState,
-      targetPhase: input.targetPhase,
-      mode: input.mode,
-      user: auth.user,
-      assignedUserIds: input.assignedUserIds,
-      supportingFileId: input.supportingFileId,
+      inReplyTo: id,
+      meta: {
+        mode: input.mode,
+        assignedUserIds: input.assignedUserIds,
+        supportingFileId: input.supportingFileId,
+      },
     })
 
     if (!result.isSuccess) {
-      const err = result.error!
+      const err = result.error
       return NextResponse.json(
-        { error: err.message },
-        { status: err.statusCode || 500 }
+        { error: typeof err === 'string' ? err : 'Re-execution failed' },
+        { status: 400 }
       )
     }
 

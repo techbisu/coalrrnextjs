@@ -63,49 +63,20 @@ describe('resolveCurrentState (Phase 1 Single Spine Accessor)', () => {
   });
 
   describe('resolveCurrentState (Database Resolution)', () => {
-    it('resolves state code directly from database process_instance', async () => {
-      vi.spyOn(db.process_instance, 'findFirst').mockResolvedValue({
-        id: 'pi-1',
-        current_phase: 'CrossCollieryVerification',
-        status: 'ACTIVE',
-      } as any);
-
-      vi.spyOn(db.workflow_states, 'findFirst').mockResolvedValue({
-        state_code: 'CrossCollieryVerification',
+    it('resolves state code directly from database process', async () => {
+      vi.spyOn(db.process, 'findFirst').mockResolvedValue({
+        id: 'proc-1',
+        state: 'CrossCollieryVerification',
       } as any);
 
       const state = await resolveCurrentState('prop-101');
       expect(state).toBe('CrossCollieryVerification');
     });
 
-    it('resolves step group code mapping via process_step_group table', async () => {
-      vi.spyOn(db.process_instance, 'findFirst').mockResolvedValue({
-        id: 'pi-2',
-        current_phase: 'CBA_UNIT_VERIFICATION',
-        status: 'ACTIVE',
-      } as any);
-
-      const state = await resolveCurrentState('prop-102');
-      expect(state).toBe('UnitSubmitted');
-    });
-
-    it('throws MissingProcessInstanceError if no active instance is in DB (BR-21 fail loud)', async () => {
-      vi.spyOn(db.process_instance, 'findFirst').mockResolvedValue(null);
+    it('throws MissingProcessInstanceError if no process is in DB (BR-21 fail loud)', async () => {
+      vi.spyOn(db.process, 'findFirst').mockResolvedValue(null);
 
       await expect(resolveCurrentState('prop-missing')).rejects.toThrow(MissingProcessInstanceError);
-    });
-
-    it('throws UnresolvedWorkflowStateError if phase does not map to any canonical state (BR-21)', async () => {
-      vi.spyOn(db.process_instance, 'findFirst').mockResolvedValue({
-        id: 'pi-4',
-        current_phase: 'UNKNOWN_CUSTOM_PHASE_XYZ',
-        status: 'ACTIVE',
-      } as any);
-
-      vi.spyOn(db.workflow_states, 'findFirst').mockResolvedValue(null);
-      vi.spyOn(db.process_step_group, 'findFirst').mockResolvedValue(null);
-
-      await expect(resolveCurrentState('prop-unmapped')).rejects.toThrow(UnresolvedWorkflowStateError);
     });
   });
 });

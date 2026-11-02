@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { ok, badRequest, serverError, forbidden } from '@/app/api/_lib'
-import { routingActionService } from '@/core/workflow/services/RoutingActionService'
+import { ok, badRequest, serverError } from '@/app/api/_lib'
+import { db } from '@/lib/db'
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
 import { ExecuteRoutingActionSchema } from '@/shared/schemas/routing-action.schema'
 
 export async function POST(req: NextRequest) {
@@ -21,30 +22,49 @@ export async function POST(req: NextRequest) {
 
     const input = parsed.data
 
-    const result = await routingActionService.executeAction({
-      processInstanceId: input.processInstanceId,
-      entityType: input.entityType,
-      entityId: input.entityId,
-      action: input.action,
-      toGroup: input.toGroup,
-      toState: input.toState,
-      targetPhase: input.targetPhase,
-      mode: input.mode,
-      justification: input.justification,
+    const proc = input.processInstanceId
+      ? await db.process.findUnique({ where: { id: input.processInstanceId } })
+      : await db.process.findFirst({
+          where: {
+            entity_type: input.entityType,
+            entity_id: input.entityId,
+          },
+        })
+
+    if (!proc) {
+      return badRequest('No active workflow process found')
+    }
+
+    const trimmedJustification = (input.justification || '').trim()
+    const justification =
+      trimmedJustification.length >= 20
+        ? trimmedJustification
+        : `Routing action ${input.action} executed`
+
+    const targetState = input.toState || input.targetPhase || input.toGroup || proc.state
+
+    const result = await workflowSpineEngine.route({
+      processId: proc.id,
+      toState: targetState,
+      action: input.action as any,
+      actorId: Number(auth.user.id),
+      actorRoles: auth.user.roles || ['Surveyor'],
+      justification,
       recommendation: input.recommendation,
-      user: auth.user,
-      reviewerUserId: input.reviewerUserId,
-      assignedUserIds: input.assignedUserIds,
-      parentReturnId: input.parentReturnId,
-      supersedesId: input.supersedesId,
-      supportingFileId: input.supportingFileId,
+      inReplyTo: input.parentReturnId,
+      meta: {
+        mode: input.mode,
+        reviewerUserId: input.reviewerUserId,
+        assignedUserIds: input.assignedUserIds,
+        supportingFileId: input.supportingFileId,
+      },
     })
 
     if (!result.isSuccess) {
-      const err = result.error!
+      const err = result.error
       return NextResponse.json(
-        { error: err.message, details: err.details },
-        { status: err.statusCode || 500 }
+        { error: typeof err === 'string' ? err : 'Routing action failed' },
+        { status: 400 }
       )
     }
 

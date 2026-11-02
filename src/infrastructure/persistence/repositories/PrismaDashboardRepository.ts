@@ -104,49 +104,35 @@ export class PrismaDashboardRepository implements IDashboardRepository {
         orderBy: { sla_due_at: 'asc' },
       }),
 
-      // 9. Workflow Tasks (replaces legacy empty workflow_review_task)
-      db.workflow_task.count({ where: { status: 'PENDING' } }),
-      db.workflow_task.findMany({
-        where: { status: 'PENDING' },
+      // 9. Active Processes (Single-Writer Spine DEC-40)
+      db.process.count(),
+      db.process.findMany({
         take: 5,
-        orderBy: { entry_ts: 'desc' },
+        orderBy: { state_entered_at: 'desc' },
       }),
     ])
 
-    // Hydrate workflow tasks with process instances for entity_type & entity_id
-    const instanceIds = Array.from(new Set(reviewTasksData.map((t) => t.process_instance_id)))
-    const instances = instanceIds.length > 0
-      ? await db.process_instance.findMany({
-          where: { id: { in: instanceIds } },
-          select: { id: true, entity_type: true, entity_id: true },
-        })
-      : []
-    const instanceMap = new Map(instances.map((i) => [i.id, i]))
-
-    const reviewTasks = reviewTasksData.map((t) => {
-      const inst = instanceMap.get(t.process_instance_id)
-      return {
-        id: t.workflow_task_id,
-        review_task_id: t.workflow_task_id,
-        workflow_task_id: t.workflow_task_id,
-        process_instance_id: t.process_instance_id,
-        entity_type: inst?.entity_type ?? 'workflow_task',
-        entity_id: inst?.entity_id ?? t.process_instance_id,
-        reviewable_type: inst?.entity_type ?? 'workflow_task',
-        reviewable_id: inst?.entity_id ?? t.process_instance_id,
-        role: t.assigned_role ?? 'Unassigned',
-        status: t.status.toLowerCase(),
-        decided_by: t.completed_by ? String(t.completed_by) : null,
-        decided_at: t.completed_at ? t.completed_at.toISOString() : null,
-        comment: t.justification,
-        task_label: t.task_label,
-        task_type: t.task_type,
-        phase_code: t.phase_code,
-        due_at: t.due_at ? t.due_at.toISOString() : null,
-        entry_ts: t.entry_ts ? t.entry_ts.toISOString() : new Date().toISOString(),
-        updt_ts: t.updt_ts ? t.updt_ts.toISOString() : new Date().toISOString(),
-      }
-    })
+    const reviewTasks = (reviewTasksData as any[]).map((p) => ({
+      id: p.id,
+      review_task_id: p.id,
+      workflow_task_id: p.id,
+      process_instance_id: p.id,
+      entity_type: p.entity_type,
+      entity_id: p.entity_id,
+      reviewable_type: p.entity_type,
+      reviewable_id: p.entity_id,
+      role: 'Reviewer',
+      status: 'pending',
+      decided_by: null,
+      decided_at: null,
+      comment: null,
+      task_label: `${p.flow_code} - ${p.state}`,
+      task_type: 'REVIEW',
+      phase_code: p.state,
+      due_at: null,
+      entry_ts: p.state_entered_at ? p.state_entered_at.toISOString() : new Date().toISOString(),
+      updt_ts: p.state_entered_at ? p.state_entered_at.toISOString() : new Date().toISOString(),
+    }))
 
     const scheduleCounts = new Map(scheduleCountsData.map((c) => [c.proj_cd, c._count.proposal_id]))
     const payrollProjectCounts = new Map(payrollCountsData.map((c) => [c.project_id, c._count.id]))

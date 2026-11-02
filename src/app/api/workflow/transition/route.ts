@@ -4,7 +4,8 @@ import { ok, badRequest, serverError } from '@/app/api/_lib';
 import { normalizeModuleCode } from '@/core/config/module-codes.config';
 import { z } from 'zod';
 import { hasAnyRole, hasPermission } from '@/core/authorization/utils/auth-user-guards';
-import { workflowEngineServer } from '@/infrastructure/di/Container';
+import { db } from '@/lib/db';
+import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di';
 
 const WorkflowTransitionSchema = z.object({
   moduleCode: z.string().min(1),
@@ -86,26 +87,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await workflowEngineServer.attemptTransitionAsync({
-      moduleCode: normalizedModule,
-      entityType,
-      entityId,
-      targetPhase,
-      comments,
-      user: auth.user,
-      mode,
-      assignees: requestedAssignees,
-      overrideTarget,
-      target_role,
-      supportingFileId,
+    const proc = await db.process.findFirst({
+      where: { entity_type: entityType, entity_id: entityId },
+    });
+    if (!proc) {
+      return badRequest('No active workflow process found for this entity');
+    }
+
+    const trimmedComments = comments?.trim() ?? '';
+    const justification =
+      trimmedComments.length >= 20 ? trimmedComments : `Transition to ${targetPhase} recorded`;
+
+    const result = await workflowSpineEngine.route({
+      processId: proc.id,
+      action: 'FORWARD',
+      toState: targetPhase,
+      actorId: Number(auth.user.id),
+      actorRoles: target_role ? [target_role] : (auth.user.roles || ['Surveyor']),
+      justification,
+      meta: {
+        mode,
+        assignees: requestedAssignees,
+        overrideTarget,
+        supportingFileId,
+      },
     });
 
-    if (result.isFailure) {
+    if (!result.isSuccess) {
       const err = result.error;
-      if (typeof err === 'object' && err !== null && (err as any).statusCode === 403) {
-        return NextResponse.json({ error: (err as any).message }, { status: 403 });
-      }
-      return badRequest(typeof err === 'string' ? err : (err as any).message || 'Transition failed');
+      return badRequest(typeof err === 'string' ? err : 'Transition failed');
     }
 
     return ok(result.value);

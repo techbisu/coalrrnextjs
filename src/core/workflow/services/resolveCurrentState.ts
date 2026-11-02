@@ -171,64 +171,24 @@ export async function resolveCurrentState(proposalInput: ProposalOrId): Promise<
     }
   }
 
-  // Query database for active process_instance
-  const instance = await db.process_instance.findFirst({
+  // Query database for active process (DEC-40)
+  const proc = await db.process.findFirst({
     where: {
       entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entity_id: proposalId,
-      status: 'ACTIVE',
     },
     select: {
       id: true,
-      current_phase: true,
-      status: true,
+      state: true,
     },
     orderBy: {
-      started_at: 'desc',
+      created_at: 'desc',
     },
   })
 
-  if (!instance || !instance.current_phase) {
+  if (!proc || !proc.state) {
     throw new MissingProcessInstanceError(proposalId)
   }
 
-  const phase = instance.current_phase
-
-  // Check known map
-  if (STEP_GROUP_TO_STATE_MAP[phase]) {
-    return STEP_GROUP_TO_STATE_MAP[phase]
-  }
-
-  // Check direct state hit in workflow_states
-  const stateRow = await db.workflow_states.findFirst({
-    where: {
-      state_code: phase,
-      is_active: true,
-    },
-    select: { state_code: true },
-  })
-  if (stateRow) {
-    return stateRow.state_code
-  }
-
-  // Check process_step_group mapping
-  const group = await db.process_step_group.findFirst({
-    where: {
-      group_code: phase,
-      is_active: true,
-    },
-    select: {
-      workflow_state_code: true,
-      required_for_transition: true,
-    },
-  })
-
-  if (group?.workflow_state_code) {
-    return group.workflow_state_code
-  }
-  if (group?.required_for_transition) {
-    return group.required_for_transition
-  }
-
-  throw new UnresolvedWorkflowStateError(phase, proposalId)
+  return proc.state
 }

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     const result = await stepTrackingService.getStepStatus(
       parsed.data.entityType,
       parsed.data.entityId,
-      parsed.data.stepGroup
+      parsed.data.stepGroup || ''
     )
 
     if (result.isFailure) {

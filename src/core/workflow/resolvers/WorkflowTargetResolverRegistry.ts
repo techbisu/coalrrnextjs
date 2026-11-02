@@ -56,32 +56,33 @@ class WorkflowTargetResolverRegistry {
     const docSigs = targets.filter((t) => t.targetType === 'DOCUMENT_SIGNATURE');
     const actions = targets.filter((t) => t.targetType === 'WORKFLOW_ACTION');
 
-    const [milestoneRows, checklistRows, docRows, actionRows] = await Promise.all([
-      milestones.length
-        ? db.manual_milestone.findMany({
-            where: { entity_id: entityId, milestone_type: { in: milestones.map((m) => m.targetCode) } },
-          })
-        : [],
-      checklists.length
-        ? db.checklist_submission.findMany({
-            where: {
-              checkable_id: entityId,
-              checklist_requirement_rule: { chk_code: { in: checklists.map((c) => c.targetCode) } },
-            },
-            include: { checklist_requirement_rule: true },
-          })
-        : [],
-      docSigs.length
-        ? db.document_instance.findMany({
-            where: { application_id: entityId, template_code: { in: docSigs.map((d) => d.targetCode) } },
-          })
-        : [],
-      actions.length
-        ? db.workflow_action_history.findMany({
-            where: { entity_id: entityId, action: { in: actions.map((a) => a.targetCode) } },
-          })
-        : [],
-    ]);
+    const milestoneRows: any[] = milestones.length
+      ? await db.manual_milestone.findMany({
+          where: { entity_id: entityId, milestone_type: { in: milestones.map((m) => m.targetCode) } },
+        })
+      : []
+
+    const checklistRows: any[] = checklists.length
+      ? await db.checklist_submission.findMany({
+          where: {
+            checkable_id: entityId,
+            checklist_requirement_rule: { chk_code: { in: checklists.map((c) => c.targetCode) } },
+          },
+          include: { checklist_requirement_rule: true },
+        })
+      : []
+
+    const docRows: any[] = docSigs.length
+      ? await db.document_instance.findMany({
+          where: { application_id: entityId, template_code: { in: docSigs.map((d) => d.targetCode) } },
+        })
+      : []
+
+    const actionRows: any[] = actions.length
+      ? await db.workflow_action.findMany({
+          where: { process: { entity_id: entityId }, action: { in: actions.map((a) => a.targetCode) } },
+        })
+      : []
 
     const completedMilestones = new Map(milestoneRows.map((m) => [m.milestone_type, m] as const));
     const checklistSubs = new Map(checklistRows.map((c) => [c.checklist_requirement_rule.chk_code, c] as const));

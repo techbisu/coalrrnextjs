@@ -124,14 +124,7 @@ function zipPath(dir: string, name: string, fallbackId: string): string {
   return `${dir}/${safe}`
 }
 
-/** Load the ACTIVE process instance for an entity (null when none). */
 async function findActiveInstance(entityType: string, entityId: string): Promise<{ id: string } | null> {
-  const pi = await db.process_instance?.findFirst?.({
-    where: { entity_type: entityType, entity_id: entityId, status: 'ACTIVE' },
-    select: { id: true },
-  }).catch(() => null)
-  if (pi) return pi
-
   const proc = await db.process?.findFirst?.({
     where: { entity_type: entityType, entity_id: entityId },
     select: { id: true },

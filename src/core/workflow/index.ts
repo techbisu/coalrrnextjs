@@ -5,9 +5,7 @@
  * TaskWorkflowEngine, which orchestrates Tasks and Phases.
  */
 
-// ─── Core Engine ─────────────────────────────────────────────────────────────
-export { TaskWorkflowEngine, taskWorkflowEngine } from './TaskWorkflowEngine'
-export type { AdHocTaskPayload, TransitionPhasePayload, CompleteTaskPayload, TaskType } from './TaskWorkflowEngine'
+
 
 // ─── Services ─────────────────────────────────────────────────────────────────
 export { ProcessInstanceService, processInstanceService } from './services/ProcessInstanceService'

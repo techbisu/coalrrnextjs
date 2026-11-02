@@ -87,30 +87,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
           input_schema: { path: ['template_code'], equals: instance.template_code }
         }
       })
-      const completionRule = (checklist?.input_schema as any)?.completion_rule
-      if (completionRule === 'DOCUMENT_GENERATED' && instance.application_id) {
-        const processInstance = await db.process_instance.findFirst({
-          where: { entity_id: instance.application_id, status: 'ACTIVE' }
-        })
-        if (processInstance) {
-          const matchingTask = await db.workflow_task.findFirst({
-            where: {
-              process_instance_id: processInstance.id,
-              status: 'PENDING',
-              OR: [{ task_type: 'SIGNATURE' }, { task_type: 'DOCUMENT_SIGNATURE' }],
-              metadata_json: { path: ['template_code'], equals: instance.template_code }
-            }
-          })
-          if (matchingTask) {
-            const { TaskWorkflowEngine } = await import('@/core/workflow/TaskWorkflowEngine')
-            await new TaskWorkflowEngine().completeTask({
-              taskId: matchingTask.workflow_task_id,
-              completedBy: 0, // system
-              justification: `Document generated (no signature required)`
-            })
-          }
-        }
-      }
+      // Decommissioned: workflow_task dropped in M81; document generation status tracked via checklist submission
     } catch (autoCompleteErr: any) {
       console.warn(`[generateDocumentJob] Auto-complete task check failed (non-fatal):`, autoCompleteErr.message)
     }

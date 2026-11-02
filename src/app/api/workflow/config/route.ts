@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError } from '@/app/api/_lib'
-import { db } from '@/lib/db'
+import { FLOWS } from '@/core/workflow/spine/registry'
 
 export async function GET(_req: NextRequest) {
   try {
@@ -10,110 +10,65 @@ export async function GET(_req: NextRequest) {
       return auth.response
     }
 
-    // 1. Fetch States with capability flags
-    const rawStates = await db.workflow_states.findMany({
-      where: { is_active: true },
-      orderBy: { state_code: 'asc' },
-      select: {
-        state_code: true,
-        label: true,
-        phase_category: true,
-        allows_edit: true,
-        is_active: true,
-      },
-    })
-    const states = rawStates.map((s) => ({
-      ...s,
-      state_name: s.label,
-      allows_plot_edit: s.allows_edit,
-      requires_review:
-        s.phase_category?.toLowerCase().includes('review') ||
-        s.phase_category?.toLowerCase().includes('vett'),
-    }))
+    const machines = Object.keys(FLOWS)
 
-    // 2. Fetch Transitions with permissions and routing types
-    const transitions = await db.workflow_transitions.findMany({
-      where: { is_active: true },
-      orderBy: { from_state: 'asc' },
-      select: {
-        transition_id: true,
-        from_state: true,
-        to_state: true,
-        required_role: true,
-        required_permission: true,
-        routing_type: true,
-        is_active: true,
-      },
-    })
+    const states: Array<{
+      state_code: string
+      label: string
+      state_name: string
+      phase_category: string
+      allows_edit: boolean
+      allows_plot_edit: boolean
+      requires_review: boolean
+      is_active: boolean
+    }> = []
 
-    // 3. Fetch Step Groups
-    const rawGroups = await db.process_step_group.findMany({
-      where: { is_active: true },
-      orderBy: [{ process_code: 'asc' }, { display_order: 'asc' }],
-      select: {
-        id: true,
-        group_code: true,
-        group_label: true,
-        display_order: true,
-        workflow_state_code: true,
-        required_for_transition: true,
-        process_code: true,
-      },
-    })
-    const groups = rawGroups.map((g) => ({
-      ...g,
-      group_name: g.group_label,
-    }))
+    const transitions: Array<{
+      transition_id: string
+      from_state: string
+      to_state: string
+      required_role: string | null
+      required_permission: string | null
+      routing_type: string
+      is_active: boolean
+    }> = []
 
-    // 4. Fetch Step Definitions (Phase-3 Recipes)
-    const stepDefinitions = await (db as any).process_step_definition.findMany({
-      orderBy: [{ process_step_group_id: 'asc' }, { step_order: 'asc' }],
-      select: {
-        id: true,
-        step_key: true,
-        step_order: true,
-        required_role: true,
-        task_type: true,
-        completion_source: true,
-        completion_key: true,
-        section_key: true,
-        is_blocking: true,
-        metadata_json: true,
-        process_step_group: {
-          select: {
-            group_code: true,
-            group_label: true,
-            process_code: true,
-            workflow_state_code: true,
-          },
-        },
-      },
-    })
+    for (const [flowCode, flow] of Object.entries(FLOWS)) {
+      for (const [stateCode, stateDef] of Object.entries(flow.states)) {
+        if (!states.some((s) => s.state_code === stateCode)) {
+          states.push({
+            state_code: stateCode,
+            label: stateDef.label || stateCode,
+            state_name: stateDef.label || stateCode,
+            phase_category: (stateDef as any).phase_category ?? 'EXECUTION',
+            allows_edit: (stateDef.metadata as any)?.allowsEdit ?? !!stateDef.isInitial,
+            allows_plot_edit: (stateDef.metadata as any)?.allowsEdit ?? !!stateDef.isInitial,
+            requires_review: stateCode.toLowerCase().includes('review') || stateCode.toLowerCase().includes('vetting'),
+            is_active: true,
+          })
+        }
+      }
 
-    // Distinct Machines
-    const machines = Array.from(new Set(groups.map((g) => g.process_code))).filter(Boolean)
+      for (const edge of flow.transitions) {
+        transitions.push({
+          transition_id: `${flowCode}:${edge.from}->${edge.to}`,
+          from_state: edge.from,
+          to_state: edge.to,
+          required_role: edge.requiredRoles?.[0] ?? null,
+          required_permission: edge.requiredPermissions?.[0] ?? null,
+          routing_type: 'FORWARD',
+          is_active: true,
+        })
+      }
+    }
 
     return ok({
       data: {
         machines,
         states,
         transitions,
-        groups,
-        recipes: stepDefinitions.map((d: any) => ({
-          id: d.id,
-          stepKey: d.step_key,
-          stepOrder: d.step_order,
-          requiredRole: d.required_role,
-          taskType: d.task_type,
-          completionSource: d.completion_source || 'MANUAL',
-          completionKey: d.completion_key,
-          sectionKey: d.section_key,
-          isBlocking: d.is_blocking ?? true,
-          groupCode: d.process_step_group?.group_code,
-          groupName: d.process_step_group?.group_label,
-          processCode: d.process_step_group?.process_code,
-          workflowStateCode: d.process_step_group?.workflow_state_code,
-        })),
+        groups: [],
+        recipes: [],
       },
     })
   } catch (e: any) {

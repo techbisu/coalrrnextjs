@@ -88,121 +88,78 @@ export class ConfigCacheService {
    * Single shared source for terminal-phase detection (was previously duplicated in
    * PrismaAcqProposalRepository and hardcoded as ACQ_TERMINAL_PHASES).
    */
+  /**
+   * Retrieve the set of terminal state codes from FLOWS (isTerminal = true).
+   * Single shared source for terminal-phase detection (DEC-40).
+   */
   static async getTerminalStates(): Promise<Set<string>> {
     const cacheKey = `config:workflow_terminal_states`
     const codes = await this.fetchWithCache(cacheKey, async () => {
-      // Fail loud: a fabricated fallback list here would be cached (L1 + Redis)
-      // for the full TTL — wrongly promoting non-terminal phases (e.g. 'Approved')
-      // or silently swallowing 'Rejected' as non-terminal. Callers own error policy.
-      const rows = await db.workflow_states.findMany({
-        where: { is_terminal: true },
-        select: { state_code: true },
-      })
-      return rows.map((r: { state_code: string }) => r.state_code)
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const terminalStates = new Set<string>()
+      for (const flow of Object.values(FLOWS)) {
+        for (const [code, state] of Object.entries(flow.states)) {
+          if (state.isTerminal) {
+            terminalStates.add(code)
+          }
+        }
+      }
+      return Array.from(terminalStates)
     })
     return new Set(codes)
   }
 
   /**
    * Retrieve cached workflow states by workflow code.
-   * Returns ordered state metadata (label, color, icon, step_order, is_terminal) derived from process_step_group.
+   * Returns ordered state metadata derived from FLOWS.
    */
   static async getWorkflowStates(workflowCode: string) {
-    const cacheKey = `config:workflow_states:${workflowCode}`
-    return this.fetchWithCache(cacheKey, async () => {
-      let groups = await db.process_step_group.findMany({
-        where: { process_code: workflowCode, is_active: true },
-        orderBy: { display_order: 'asc' },
-      })
-
-      // Fallback A: mode-specific LAND_SCHEDULE machines (LAND_SCHEDULE_DP /
-      // _CBA / _RFCTLARR) are seeded as prefixed groups inside the single
-      // LAND_SCHEDULE process (M32 seed), not as their own process_code —
-      // read the base process and slice to the requested machine's prefix.
-      const modePrefixes = ConfigCacheService.LAND_SCHEDULE_MODE_PREFIXES[workflowCode]
-      if (groups.length === 0 && modePrefixes) {
-        const mixed = await db.process_step_group.findMany({
-          where: { process_code: 'LAND_SCHEDULE', is_active: true },
-          orderBy: { display_order: 'asc' },
-        })
-        const sliced = mixed.filter((g) => modePrefixes.some((p) => g.group_code.startsWith(p)))
-        if (sliced.length > 0) groups = sliced
-      }
-
-      // Fallback B: numeric mode suffix (LAND_SCHEDULE_6 → LAND_SCHEDULE);
-      // substring-to-first-underscore would wrongly yield 'LAND'.
-      if (groups.length === 0 && /_\d+$/.test(workflowCode)) {
-        const baseCode = workflowCode.replace(/_\d+$/, '')
-        groups = await db.process_step_group.findMany({
-          where: { process_code: baseCode, is_active: true },
-          orderBy: { display_order: 'asc' },
-        })
-      }
-
-      return groups.map((g) => ({
-        state_code: g.group_code,
-        label: g.group_label,
-        description: g.description ?? null,
-        color: null,
-        icon: null,
-        step_order: g.display_order,
-        is_terminal: false,
-      }))
-    })
+    return this.getWorkflowMachineStates(workflowCode)
   }
 
   /**
-   * Retrieve cached workflow states with capability flags from public.workflow_states.
-   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4).
+   * Retrieve cached workflow states with capability flags from FLOWS.
+   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4/DEC-40).
    */
   static async getWorkflowMachineStates(workflowCode: string) {
     const cacheKey = `config:workflow_machine_states:${workflowCode}`
     return this.fetchWithCache(cacheKey, async () => {
-      const rows = await db.workflow_states.findMany({
-        where: { workflow_code: workflowCode, is_active: true },
-        select: {
-          state_code: true,
-          label: true,
-          step_order: true,
-          is_terminal: true,
-          allows_edit: true,
-          is_initial: true,
-          phase_category: true,
-        },
-        orderBy: { step_order: 'asc' },
-      })
-
-      return rows.map((r) => ({
-        state_code: r.state_code,
-        label: r.label,
-        step_order: Number(r.step_order),
-        is_terminal: r.is_terminal,
-        allows_edit: r.allows_edit,
-        is_initial: r.is_initial,
-        phase_category: r.phase_category,
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const { normalizeModuleCode } = await import('@/core/config/module-codes.config')
+      const flow = FLOWS[workflowCode] || FLOWS[normalizeModuleCode(workflowCode)]
+      if (!flow) return []
+      let order = 0
+      return Object.entries(flow.states).map(([state_code, s]) => ({
+        state_code,
+        label: s.label || state_code,
+        step_order: ++order,
+        is_terminal: !!s.isTerminal,
+        allows_edit: (s.metadata as any)?.allowsEdit ?? !!s.isInitial,
+        is_initial: !!s.isInitial,
+        phase_category: (s as any).phase_category ?? 'EXECUTION',
       }))
     })
   }
 
   /**
-   * Retrieve cached transitions for a workflow machine from public.workflow_transitions.
-   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4).
+   * Retrieve cached transitions for a workflow machine from FLOWS.
+   * Multi-tier cached (L1 in-memory + L2 Redis, 5-minute TTL per DEC-4/DEC-40).
    */
   static async getWorkflowMachineTransitions(workflowCode: string) {
     const cacheKey = `config:workflow_machine_transitions:${workflowCode}`
     return this.fetchWithCache(cacheKey, async () => {
-      return db.workflow_transitions.findMany({
-        where: { workflow_code: workflowCode, is_active: true },
-        select: {
-          transition_name: true,
-          label: true,
-          from_state: true,
-          to_state: true,
-          required_role: true,
-          required_permission: true,
-        },
-        orderBy: { sort_order: 'asc' },
-      })
+      const { FLOWS } = await import('@/core/workflow/spine/registry')
+      const { normalizeModuleCode } = await import('@/core/config/module-codes.config')
+      const flow = FLOWS[workflowCode] || FLOWS[normalizeModuleCode(workflowCode)]
+      if (!flow) return []
+      return flow.transitions.map((t) => ({
+        transition_name: t.action,
+        label: t.action,
+        from_state: t.from,
+        to_state: t.to,
+        required_role: t.requiredRoles?.[0] ?? null,
+        required_permission: t.requiredPermissions?.[0] ?? null,
+      }))
     })
   }
 

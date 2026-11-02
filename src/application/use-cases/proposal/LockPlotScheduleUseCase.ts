@@ -1,7 +1,7 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { IProposalRepository } from '@/domain/entities/proposal/IProposalRepository'
-import { workflowStateService } from '@/core/workflow/services/WorkflowStateService'
+import { isDraftingState } from '@/core/config/module-codes.config'
 
 export interface LockPlotScheduleRequest {
   proposalId: string
@@ -26,7 +26,7 @@ export class LockPlotScheduleUseCase implements IUseCase<LockPlotScheduleRequest
       return Result.fail({ code: 'NOT_FOUND', message: 'Proposal not found' })
     }
 
-    const isDrafting = workflowStateService.allowsEditSync(proposal.overall_status)
+    const isDrafting = isDraftingState(proposal.overall_status)
 
     if (!isDrafting) {
       return Result.fail({
