@@ -7,7 +7,18 @@ import { ExecuteRoutingActionSchema } from '@/shared/schemas/routing-action.sche
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await authorizeApi('workflow.view')
+    const auth = await authorizeApi([
+      'workflow.view',
+      'workflow.transition',
+      'proposal.edit',
+      'proposal.approve',
+      'proposal.return',
+      'acquisition.edit',
+      'project.edit',
+      'payroll.edit',
+      'claim.edit',
+      '*',
+    ])
     if (!auth.success) {
       return auth.response
     }

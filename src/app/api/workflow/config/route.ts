@@ -5,7 +5,12 @@ import { FLOWS } from '@/core/workflow/spine/registry'
 
 export async function GET(_req: NextRequest) {
   try {
-    const auth = await authorizeApi('workflow.view')
+    const auth = await authorizeApi([
+      'workflow.view',
+      'proposal.view',
+      'dashboard.view',
+      '*',
+    ])
     if (!auth.success) {
       return auth.response
     }

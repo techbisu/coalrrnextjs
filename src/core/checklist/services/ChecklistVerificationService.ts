@@ -141,7 +141,13 @@ export class ChecklistVerificationService {
         },
       })
 
-      const isInitStage = !currentStage || currentStage === 'INIT' || currentStage === 'Drafting' || currentStage === 'DRAFTING'
+      const isInitStage =
+        !currentStage ||
+        currentStage === 'INIT' ||
+        currentStage === 'Drafting' ||
+        currentStage === 'DRAFTING' ||
+        currentStage === 'UnitSubmitted' ||
+        currentStage === 'UNIT_SUBMITTED'
 
       // If no submissions exist, inspect if mandatory rules exist
       if (!submissions || submissions.length === 0) {

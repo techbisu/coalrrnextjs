@@ -112,9 +112,12 @@ export async function usersForDesk(
 ): Promise<RouteDesk['assignees']> {
   const targetNorm = normalizeRoleName(role)
   let matchingRoleNames = [role]
+  if (role === 'AdjacentCollierySurveyor' || targetNorm === 'adjacentcollierysurveyor') {
+    matchingRoleNames = ['AdjacentCollierySurveyor', 'Surveyor', 'Unit Surveyor', 'Colliery Surveyor']
+  }
   try {
     if (db.role?.findMany) {
-      const tierPerm = (targetNorm === 'unitoffice' || targetNorm === 'unit')
+      const tierPerm = (targetNorm === 'unitoffice' || targetNorm === 'unit' || targetNorm === 'adjacentcollierysurveyor')
         ? 'tier.unit_office'
         : (targetNorm === 'areaoffice' || targetNorm === 'area')
           ? 'tier.area_office'
@@ -215,6 +218,15 @@ export async function usersForDesk(
 
 /** Roles are Title Case (A8); tier membership is a DB-seeded permission. */
 export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
+  const norm = normalizeRoleName(role)
+  if (
+    role === 'AdjacentCollierySurveyor' ||
+    norm === 'adjacentcollierysurveyor' ||
+    norm.includes('adjacentsurveyor') ||
+    norm.includes('adjacentcolliery')
+  ) {
+    return 'unit'
+  }
   const rows = await db.$queryRawUnsafe<Array<{ tier: string }>>(
     `SELECT p.name AS tier
        FROM public.role r
@@ -335,7 +347,11 @@ export class TransitionRouter {
     const entityScope = await loadEntityScope(entityId)
     const warnings: string[] = []
     const desks: RouteDesk[] = []
-    const scopeMode: RouteScopeMode = intent === 'return' ? 'RETURN' : 'SAME_TIER'
+    const isMultiTarget =
+      targetState === 'CrossCollieryVerification' &&
+      Boolean(entityScope.crossCollieryCds && entityScope.crossCollieryCds.length > 0)
+    const scopeMode: RouteScopeMode =
+      intent === 'return' ? 'RETURN' : isMultiTarget ? 'MULTI_TARGET' : 'SAME_TIER'
 
     for (const groupCode of targetGroups) {
 
@@ -346,14 +362,29 @@ export class TransitionRouter {
         }
 
         if (tier === 'unit') {
-          // SAME_TIER: the entity's own mine.
-          if (!entityScope.mineCd || !entityScope.areaCd) {
-            throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd/mine_cd for unit-desk scoping (BR-21)`)
+          if (targetState === 'CrossCollieryVerification' && entityScope.crossCollieryCds && entityScope.crossCollieryCds.length > 0) {
+            // MULTI_TARGET: dispatch to adjacent colliery surveyor(s)
+            for (const adjMineCd of entityScope.crossCollieryCds) {
+              let adjAreaCd = entityScope.areaCd
+              try {
+                const mine = await db.mine.findUnique({ where: { mine_cd: adjMineCd }, select: { area_cd: true } })
+                if (mine?.area_cd) adjAreaCd = mine.area_cd
+              } catch {}
+              const scope = { level: 'UNIT' as const, areaCd: adjAreaCd, mineCd: adjMineCd }
+              const assignees = await usersForDesk(role, scope)
+              if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on adjacent mine ${adjMineCd}`)
+              desks.push({ role, scope, scopeMode: 'MULTI_TARGET', assignees, vacant: assignees.length === 0 })
+            }
+          } else {
+            // SAME_TIER: the entity's own mine.
+            if (!entityScope.mineCd || !entityScope.areaCd) {
+              throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd/mine_cd for unit-desk scoping (BR-21)`)
+            }
+            const scope = { level: 'UNIT' as const, areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
+            const assignees = await usersForDesk(role, scope)
+            if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on mine ${entityScope.mineCd} — task will land on the desk (WAITING_ON_ASSIGNEE)`)
+            desks.push({ role, scope, scopeMode: 'SAME_TIER', assignees, vacant: assignees.length === 0 })
           }
-          const scope = { level: 'UNIT' as const, areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
-          const assignees = await usersForDesk(role, scope)
-          if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on mine ${entityScope.mineCd} — task will land on the desk (WAITING_ON_ASSIGNEE)`)
-          desks.push({ role, scope, scopeMode: 'SAME_TIER', assignees, vacant: assignees.length === 0 })
         } else if (tier === 'area') {
           // LEVEL_UP: area desk scoped to the entity's area.
           if (!entityScope.areaCd) {

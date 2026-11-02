@@ -10,7 +10,18 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await authorizeApi('workflow.view')
+    const auth = await authorizeApi([
+      'workflow.view',
+      'workflow.transition',
+      'proposal.edit',
+      'proposal.approve',
+      'proposal.return',
+      'acquisition.edit',
+      'project.edit',
+      'payroll.edit',
+      'claim.edit',
+      '*',
+    ])
     if (!auth.success) {
       return auth.response
     }

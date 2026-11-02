@@ -8,7 +8,20 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await authorizeApi('workflow.view')
+    const auth = await authorizeApi([
+      'workflow.view',
+      'workflow.transition',
+      'proposal.view',
+      'proposal.edit',
+      'acquisition.view',
+      'project.view',
+      'payroll.view',
+      'claim.view',
+      'paf.view',
+      'possession.view',
+      'dashboard.view',
+      '*',
+    ])
     if (!auth.success) {
       return auth.response
     }

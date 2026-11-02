@@ -284,7 +284,13 @@ export async function seedProposalChecklist(db: PrismaClient) {
       description: `System-generated Form-VII for plot-wise reconciliation with an adjacent colliery or Area where required.`,
       is_mandatory: true,
       display_order: 140,
-      show_if: {and:[{op:"in",field:"acq_mode",value:[1,2,6]},{op:"eq",field:"is_cross_colliery",value:true}]},
+      show_if: {
+        and: [
+          { op: 'in', field: 'acq_mode', value: [1, 2, 6] },
+          { op: 'eq', field: 'is_cross_colliery', value: true },
+          { op: 'in', field: 'current_state', value: ['CrossCollieryVerification', 'AreaVetting'] },
+        ],
+      },
       input_schema: {
         document_code: "FORM_VII",
         template_code: "FORM_VII",

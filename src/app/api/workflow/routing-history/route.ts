@@ -5,7 +5,18 @@ import { getWorkflowHistoryUseCase } from '@/infrastructure/di/modules/workflow.
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await authorizeApi('workflow.view')
+    const auth = await authorizeApi([
+      'workflow.view',
+      'proposal.view',
+      'acquisition.view',
+      'project.view',
+      'payroll.view',
+      'claim.view',
+      'paf.view',
+      'possession.view',
+      'dashboard.view',
+      '*',
+    ])
     if (!auth.success) {
       return auth.response
     }

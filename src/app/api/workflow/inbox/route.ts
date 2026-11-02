@@ -5,7 +5,15 @@ import { WorkflowInboxQuerySchema } from '@/shared/schemas/workflow-inbox.schema
 import { getWorkflowInboxUseCase } from '@/infrastructure/di/Container'
 
 export async function GET(request: NextRequest) {
-  const auth = await authorizeApi('workflow.view')
+  const auth = await authorizeApi([
+    'workflow.view',
+    'proposal.view',
+    'payroll.view',
+    'project.view',
+    'claim.view',
+    'dashboard.view',
+    '*',
+  ])
   if (!auth.success) return auth.response
 
   try {

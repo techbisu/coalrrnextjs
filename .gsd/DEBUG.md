@@ -120,3 +120,32 @@ User raised 3 specific questions:
 - `tests/unit/documents/file-download-route.test.ts` — 18/18 passing (100% green)
 - `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing (100% green)
 - `npx tsc --noEmit` — 0 errors (clean compilation)
+
+## Issue: GET /api/workflow/routing-history 403 Forbidden for Proposal 9db04091-4a0a-4b04-8685-84f9d0357c20
+
+### Observed Problem
+- When browsing proposal details or rendering `WorkflowTimelineFeed` / `RoutingHistoryDrawer`, client requests to `GET /api/workflow/routing-history?entityType=acq_land_schedule&entityId=9db04091-4a0a-4b04-8685-84f9d0357c20` return HTTP 403 (Forbidden).
+
+### Hypothesis & Reproduction
+- **Hypothesis**: `src/app/api/workflow/routing-history/route.ts` guarded the endpoint with a singular administrative permission `authorizeApi('workflow.view')`. Regular colliery and area officers (such as Surveyors, Colliery Managers, Land Clerks) hold entity/domain permissions (`proposal.view`, `acquisition.view`, `project.view`, etc.) and tier permissions, but NOT administrative `workflow.view`.
+- **Reproduction**: Created unit test `tests/unit/workflow/RoutingHistoryRoute.test.ts`. Verified that an authenticated proposal user holding `['proposal.view', 'acquisition.view']` failed with status 403 Forbidden on `GET /api/workflow/routing-history`.
+
+### Root Cause
+- Workflow UI components (`WorkflowTimelineFeed.tsx` and `RoutingHistoryDrawer.tsx`) are cross-cutting UI elements embedded across domain pages (proposals, projects, land acquisitions, payrolls).
+- Gating workflow history, summary, and action endpoints behind administrative `'workflow.view'` alone excluded all operational users who legitimately access and review those entities.
+
+### Fix
+1. Updated `src/app/api/workflow/routing-history/route.ts` to authorize domain view permissions alongside workflow:
+   `['workflow.view', 'proposal.view', 'acquisition.view', 'project.view', 'payroll.view', 'claim.view', 'paf.view', 'possession.view', 'dashboard.view', '*']`.
+2. Updated related workflow endpoints with corresponding domain view or action permissions:
+   - `src/app/api/workflow/header-summary/route.ts`: Broadened to domain view array.
+   - `src/app/api/workflow/routing-action/route.ts`: Broadened to transition/action permissions (`['workflow.view', 'workflow.transition', 'proposal.edit', 'proposal.approve', 'proposal.return', 'acquisition.edit', 'project.edit', 'payroll.edit', 'claim.edit', '*']`).
+   - `src/app/api/workflow/routing-action/[id]/route.ts`: Broadened to domain view/action array.
+   - `src/app/api/workflow/routing-action/[id]/re-execute/route.ts`: Broadened to transition/action permissions.
+   - `src/app/api/workflow/inbox/route.ts`: Broadened to inbox view array (`['workflow.view', 'proposal.view', 'payroll.view', 'project.view', 'claim.view', 'dashboard.view', '*']`).
+   - `src/app/api/workflow/config/route.ts`: Broadened to `['workflow.view', 'proposal.view', 'dashboard.view', '*']`.
+
+### Verification
+- `tests/unit/workflow/RoutingHistoryRoute.test.ts` — 5/5 passing (100% green)
+- `tests/unit/workflow/spine-endpoints.test.ts` — 12/12 passing (100% green)
+- `npx tsc --noEmit` — 0 errors (clean compilation)

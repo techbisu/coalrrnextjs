@@ -60,6 +60,7 @@ class MockEventSource {
 
   close() {
     this.closed = true
+    this.listeners = {}
   }
 }
 

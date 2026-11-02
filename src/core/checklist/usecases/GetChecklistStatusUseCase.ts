@@ -380,6 +380,21 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           continue;
         }
 
+        // Scope FORM_VII (Cross-Colliery Reconciliation) so that it is evaluated during
+        // CrossCollieryVerification and AreaVetting, NOT during Drafting (INIT)
+        const chkCodeUpper = (rule.chk_code || '').toUpperCase();
+        const isFormVII =
+          chkCodeUpper === 'FORM_VII' ||
+          (rule as any).chk_id === 'FORM_VII' ||
+          rule.id === 'FORM_VII';
+        if (
+          isFormVII &&
+          currentStateCode !== 'CrossCollieryVerification' &&
+          currentStateCode !== 'AreaVetting'
+        ) {
+          continue;
+        }
+
         // 4. Evaluate show_if dynamically with recursive AST evaluator
         let shouldShow = true;
         if (rule.show_if) {
@@ -402,7 +417,6 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
         let submission = submissionsByReqId.get((rule as any).chk_id || rule.id);
 
         // Auto-Evaluation for Plot Schedule from ConditionContext facts
-        const chkCodeUpper = (rule.chk_code || '').toUpperCase();
         const isPlotScheduleRule = chkCodeUpper.includes('PLOT') || rule.input_schema?.auto_eval_fact === 'plot_count';
 
         if (!submission && isPlotScheduleRule && (Number(context.plot_count || 0) > 0 || context.has_plots === true)) {
