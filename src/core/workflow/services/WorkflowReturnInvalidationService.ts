@@ -139,6 +139,7 @@ export class WorkflowReturnInvalidationService {
         const isDocEligible =
           doc.status === 'COMPLETED' ||
           (Array.isArray(doc.signature_data_json) && doc.signature_data_json.length > 0) ||
+          doc.pdf_status === 'READY' ||
           doc.pdf_status === 'COMPLETED'
 
         if (isDocEligible) {

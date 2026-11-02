@@ -28,6 +28,8 @@ export interface SignDocumentResponse {
   success: boolean
   status: string
   signatures: any[]
+  fileId?: string
+  pdfFileId?: string
 }
 
 export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDocumentResponse> {
@@ -169,7 +171,14 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
         throw dispatchErr
       }
 
-      return Ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
+      const updatedInst = await this.instanceRepository.findById(instanceId)
+      return Ok({
+        success: true,
+        status: updatedInst?.status || 'QUEUED',
+        signatures: updatedSigs,
+        fileId: updatedInst?.generated_docx_path || undefined,
+        pdfFileId: (updatedInst as any)?.pdf_file_id || undefined,
+      })
     } catch (error: any) {
       console.error('[SignDocumentUseCase] Error executing sign use case:', error)
       return Fail(error.message || 'Failed to apply signature to document')

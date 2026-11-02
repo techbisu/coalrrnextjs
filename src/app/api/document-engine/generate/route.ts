@@ -37,10 +37,15 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    const { documentInstanceRepository } = await import('@/infrastructure/di/modules/document-engine.di')
+    const updatedInstance = await documentInstanceRepository.findById(instanceId)
+
     return ok({
       success: true,
       instanceId: val.instanceId,
-      status: val.status
+      status: updatedInstance?.status || val.status,
+      fileId: updatedInstance?.generated_docx_path || undefined,
+      pdfFileId: (updatedInstance as any)?.pdf_file_id || undefined,
     })
   } catch (error: any) {
     console.error('Error in POST /api/document-engine/generate:', error)

@@ -134,8 +134,16 @@ export class GeneratedDocumentChecklistAdapter {
     // Normalized step shapes
     const steps = configuredSteps.map(s => typeof s === 'string' ? { type: s } : s)
 
-    const isPdfCompleted = Boolean(instance && instance.pdf_file_id && instance.pdf_status === 'COMPLETED')
-    const isDocGenerated = Boolean(instance && instance.generated_docx_path && isPdfCompleted)
+    const isPdfCompleted = Boolean(
+      instance &&
+      instance.pdf_file_id &&
+      (instance.pdf_status === 'READY' || instance.pdf_status === 'COMPLETED')
+    )
+    const isDocGenerated = Boolean(
+      instance &&
+      instance.generated_docx_path &&
+      (isPdfCompleted || instance.pdf_status === 'READY' || instance.pdf_status === 'COMPLETED')
+    )
     let generatedDocId: string | undefined = instance?.pdf_file_id || instance?.generated_pdf_id || instance?.generated_docx_path || undefined
     const stepDetails: StepDetail[] = []
     let allStepsComplete = true
@@ -275,10 +283,12 @@ export class GeneratedDocumentChecklistAdapter {
           ? DocumentFingerprintService.computeTemplateVersionHash(instance.document_template)
           : ((instance as any).template_ver_hash || '')
 
+        const fields = instance.final_fields_json || instance.resolver_fields_json
+        const tables = instance.resolver_tables_json
         const resolverPayloadHash = (instance as any).resolver_payload_hash ||
           DocumentFingerprintService.computeResolverPayloadHash({
-            ...(instance.resolver_fields_json ? { fields: instance.resolver_fields_json as any } : {}),
-            ...(instance.resolver_tables_json ? { tables: instance.resolver_tables_json as any } : {}),
+            ...(fields ? { fields: fields as any } : {}),
+            ...(tables ? { tables: tables as any } : {}),
           })
 
         const expectedFingerprint = DocumentFingerprintService.computeFingerprint({

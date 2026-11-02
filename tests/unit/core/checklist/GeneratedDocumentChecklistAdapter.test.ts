@@ -196,6 +196,46 @@ describe('GeneratedDocumentChecklistAdapter — PDF Pipeline Completion Gate (D5
     )
   })
 
+  it('completes GENERATE step and auto-submits checklist when docx exists, pdf_status is READY, and pdf_file_id is valid', async () => {
+    const instReady = {
+      document_instance_id: 'inst_04',
+      template_code: 'FORM_I',
+      application_id: 'app_123',
+      generated_docx_path: '/storage/docs/form_i.docx',
+      pdf_file_id: 'pdf_file_uuid_ready',
+      pdf_status: 'READY',
+      status: 'COMPLETED',
+      pdf_fingerprint: '',
+    }
+    instReady.pdf_fingerprint = DocumentFingerprintService.computeFingerprint({
+      templateCode: 'FORM_I',
+      templateVerHash: '',
+      formData: undefined,
+      signatureData: undefined,
+      reviewData: undefined,
+      status: 'COMPLETED',
+      resolverPayloadHash: DocumentFingerprintService.computeResolverPayloadHash({}),
+    })
+
+    vi.mocked(mockDocRepo.findLatestByTemplateAndApplication).mockResolvedValueOnce(instReady as any)
+
+    const result = await adapter.resolveStatus(
+      sampleRule,
+      'form_i_claim',
+      'app_123',
+      null,
+      [],
+      'Drafting'
+    )
+
+    expect(result.status).toBe('complete')
+    expect(result.generatedDocInfo.status).toBe('COMPLETED')
+    const generateStep = result.generatedDocInfo.stepDetails?.find(s => s.type === 'GENERATE')
+    expect(generateStep?.status).toBe('COMPLETED')
+    expect(result.newlySubmitted).toBe(true)
+    expect(mockChecklistRepo.upsertSubmission).toHaveBeenCalledTimes(1)
+  })
+
   it('returns pending when no instance or docx exists', async () => {
     vi.mocked(mockDocRepo.findLatestByTemplateAndApplication).mockResolvedValueOnce(null)
 

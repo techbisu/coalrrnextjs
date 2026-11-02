@@ -43,8 +43,14 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
       }
 
       // R-5 Gate: Claim State Verification (Contract C4 M3 -> M4)
-      // If the compensation line is derived from a Form-I claim, the claim must be in 'PaymentEligible' state
-      if ((input.claim_id || input.share_reg_id) && this.repo.findClaimStateForCompensation) {
+      // If the compensation line is derived from a Form-I claim, the claim must be in 'PaymentEligible' state.
+      // This check is mandatory and fail-closed — the repository MUST implement findClaimStateForCompensation.
+      if (input.claim_id || input.share_reg_id) {
+        if (!this.repo.findClaimStateForCompensation) {
+          return Fail(
+            'Compensation payroll repository does not implement claim state verification (findClaimStateForCompensation). Contract C4 (M3 -> M4) cannot be enforced.'
+          );
+        }
         const claim = await this.repo.findClaimStateForCompensation({
           claimId: input.claim_id,
           shareRegId: input.share_reg_id,

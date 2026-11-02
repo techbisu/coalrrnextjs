@@ -4,6 +4,22 @@ import { PrepareFileDownloadUseCase } from '@/modules/file-management/applicatio
 import { getCurrentUser } from '@/lib/auth'
 import { verifyAndScopeDownloadToken } from '@/core/authorization/utils/signed-token'
 
+export async function HEAD(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
+  const file_id = (await params).fileId
+  try {
+    const docInstance = await Container.documentInstanceRepository.findByFileId(file_id)
+    const docStatus = docInstance?.status === 'GENERATING' ? 'REGENERATING' : 'UP_TO_DATE'
+    return new NextResponse(null, {
+      status: 200,
+      headers: {
+        'x-coalrr-doc-status': docStatus,
+      },
+    })
+  } catch {
+    return new NextResponse(null, { status: 200 })
+  }
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ fileId: string }> }) {
   const file_id = (await params).fileId
   const url = new URL(request.url)

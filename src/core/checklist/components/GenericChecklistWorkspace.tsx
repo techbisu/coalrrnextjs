@@ -70,6 +70,8 @@ export function GenericChecklistWorkspace({
       eventSource.addEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
       eventSource.addEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
       eventSource.addEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
+      eventSource.addEventListener('DOCUMENT_GENERATED', handleChecklistEvent)
+      eventSource.addEventListener('DOCUMENT_PDF_READY', handleChecklistEvent)
 
       eventSource.onerror = (err) => {
         console.warn('[GenericChecklistWorkspace] SSE connection warning:', err)
@@ -80,6 +82,8 @@ export function GenericChecklistWorkspace({
           eventSource.removeEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
           eventSource.removeEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
           eventSource.removeEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
+          eventSource.removeEventListener('DOCUMENT_GENERATED', handleChecklistEvent)
+          eventSource.removeEventListener('DOCUMENT_PDF_READY', handleChecklistEvent)
           eventSource.close()
         }
       }

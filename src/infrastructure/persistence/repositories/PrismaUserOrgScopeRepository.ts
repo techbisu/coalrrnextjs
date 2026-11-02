@@ -77,6 +77,17 @@ export class PrismaUserOrgScopeRepository implements IUserOrgScopeRepository {
     });
   }
 
+  async getActiveScopesByUserId(userId: string): Promise<user_org_scope[]> {
+    const numericId = parseInt(userId, 10);
+    if (isNaN(numericId)) return [];
+    return db.user_org_scope.findMany({
+      where: {
+        user_id: numericId,
+        effective_to: null,
+      },
+    });
+  }
+
   async getScopeHistory(userId: string): Promise<user_org_scope[]> {
     const numericId = parseInt(userId, 10);
     if (isNaN(numericId)) return [];

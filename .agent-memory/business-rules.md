@@ -277,6 +277,24 @@
 
 ---
 
+### BR-23: Statutory Organization Scope Isolation Gate
+- **Category**: Security / Multi-Tier Organizational Scope Isolation
+- **Rule Statement**: Every non-privileged operational action and digital mutation on domain entities (`acq_proposal`, `acq_land_schedule`, `project`, `compensation_payroll`, `form_i_claim`, `document_instance`) is strictly gated by the actor's active organizational scope in `public.user_org_scope` (`HQ`, `AREA`, `UNIT`). Scope holding is evaluated dynamically via `UserScopeService`:
+  1. **HQ Tier**: Grants enterprise-wide operational scope across all subsidiaries, areas, and colliery units.
+  2. **Area Tier**: Confined strictly to entities matching the actor's active `area_cd` set (`scope.areaIds`).
+  3. **Unit Tier**: Confined strictly to entities matching the actor's active colliery assignments (`unitsByArea[area_cd]`), including adjacent collieries declared in statutory `cross_colliery_cds` for cross-colliery workflows, or area-wide unit assignments (`mine_cd IS NULL`).
+  4. Non-privileged actions on entities outside scope must fail loud with `Forbidden: entity is outside user's organization scope (BR-23)`. Wildcard privilege (`*`) bypasses scope enforcement.
+- **Verification Status**: **HOLDS** (Verified 2026-11-02)
+- **Code & Catalog Evidence**:
+  - Database Table: `public.user_org_scope` (active rows where `effective_to IS NULL`)
+  - Domain Service: `src/core/authorization/services/UserScopeService.ts` (`buildEffectiveScope`, `scopeToWhere`)
+  - Gate Enforcement: `src/core/checklist/usecases/UpdateChecklistSubmissionUseCase.ts` (lines 145–284)
+  - Unit Tests: `tests/unit/core/checklist/ChecklistAuditAndIntegrity.test.ts` (BR-23 test suite)
+- **Enforcement Layer**: Clean Architecture Application Use Case Scope Gate + UserScopeService
+- **Last Verified**: 2026-11-02
+
+---
+
 ### BR-26: Database Configuration Consistency & Purge Invariants
 - **Category**: Database Architecture / Configuration Consistency
 - **Rule Statement**: The database configuration spine must remain 100% purged, canonicalized, and aligned across all 9 workflow machines:

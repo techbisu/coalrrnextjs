@@ -85,7 +85,10 @@ export class PrepareFileDownloadUseCase
 
       // 4. Serve pre-baked PDF or convert standalone DOCX to PDF on preview/forcePdf
       if (isPreview || forcePdf) {
-        const pdfTarget = docInstance?.generated_pdf_id || docInstance?.generated_pdf_path
+        const pdfTarget =
+          (docInstance as any)?.pdf_file_id ||
+          docInstance?.generated_pdf_id ||
+          docInstance?.generated_pdf_path
         if (pdfTarget) {
           if (pdfTarget !== fileId) {
             const pdfResult = await this.downloadFileUseCase.execute({ fileId: pdfTarget, userId: user.id })
@@ -112,7 +115,9 @@ export class PrepareFileDownloadUseCase
       // 5. Dynamic Watermarking & QR Code for PDFs (skipped if preview or already pre-baked instance PDF)
       const isPreBakedInstancePdf =
         docInstance &&
-        (docInstance.generated_pdf_id === fileId || docInstance.generated_pdf_path === fileId)
+        (docInstance.generated_pdf_id === fileId ||
+          docInstance.generated_pdf_path === fileId ||
+          (docInstance as any).pdf_file_id === fileId)
 
       if (mimeType === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
         try {

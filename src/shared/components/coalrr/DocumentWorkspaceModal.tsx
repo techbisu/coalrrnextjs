@@ -30,6 +30,7 @@ import { DynamicForm } from "./DynamicForm";
 import { FilePreview } from "@/modules/file-management/components/FilePreview";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface DocumentWorkspaceModalProps {
   isOpen: boolean;
@@ -48,6 +49,16 @@ export function DocumentWorkspaceModal({
   contextId,
   extraData,
 }: DocumentWorkspaceModalProps) {
+  const queryClient = useQueryClient();
+
+  const invalidateParentCaches = () => {
+    queryClient.invalidateQueries({ queryKey: ["checklist"] });
+    queryClient.invalidateQueries({ queryKey: ["proposal-section-status"] });
+    queryClient.invalidateQueries({ queryKey: ["workflow-snapshot"] });
+    queryClient.invalidateQueries({ queryKey: ["proposal-detail"] });
+    queryClient.invalidateQueries({ queryKey: ["proposal"] });
+  };
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +83,7 @@ export function DocumentWorkspaceModal({
 
   useEffect(() => {
     if (!isOpen) {
+      invalidateParentCaches();
       setInstanceId(null);
       setFileId(null);
       setFields([]);
@@ -97,6 +109,7 @@ export function DocumentWorkspaceModal({
           templateCode,
           applicationId: businessId,
           extraData,
+          contextId: contextId || undefined,
         }),
       })
         .then((res) => res.json())
@@ -131,9 +144,9 @@ export function DocumentWorkspaceModal({
           setLoading(false);
         });
     }
-  }, [isOpen, templateCode, businessId]);
+  }, [isOpen, templateCode, businessId, contextId]);
 
-  const pollWorkspace = (instId: string) => {
+  const pollWorkspace = (instId: string, attempts = 0) => {
     fetch("/api/document-engine/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -141,6 +154,7 @@ export function DocumentWorkspaceModal({
         templateCode,
         applicationId: businessId,
         extraData,
+        contextId: contextId || undefined,
       }),
     })
       .then((res) => res.json())
@@ -148,9 +162,18 @@ export function DocumentWorkspaceModal({
         if (res.success && res.instance) {
           if (res.instance.generated_docx_path) {
             setFileId(res.instance.generated_docx_path);
+            setRefreshKey(Date.now());
           }
           if (res.instance.signature_data) {
             setAppliedSignatures(res.instance.signature_data);
+          }
+          if (
+            (res.instance.status === "QUEUED" || res.instance.status === "GENERATING") &&
+            attempts < 8
+          ) {
+            setTimeout(() => pollWorkspace(instId, attempts + 1), 1200);
+          } else {
+            invalidateParentCaches();
           }
         }
       })
@@ -172,6 +195,7 @@ export function DocumentWorkspaceModal({
           setFileId(data.fileId);
           setRefreshKey(Date.now());
           toast.success("Document generated successfully");
+          invalidateParentCaches();
         } else {
           toast.info("Document generation queued in background...");
           setTimeout(() => pollWorkspace(idToUse), 1000);
@@ -210,8 +234,14 @@ export function DocumentWorkspaceModal({
           setAppliedSignatures(data.signatures);
         }
         setSignatureInput("");
-        // Automatically regenerate document preview with signature stamp applied
-        handleGenerate();
+        // Backend sign use case already dispatches generation; refresh preview directly
+        if (data.fileId) {
+          setFileId(data.fileId);
+          setRefreshKey(Date.now());
+          invalidateParentCaches();
+        } else {
+          setTimeout(() => pollWorkspace(instanceId), 800);
+        }
       } else {
         toast.error(data.error || "Failed to sign document");
       }
@@ -515,6 +545,7 @@ export function DocumentWorkspaceModal({
                           );
                           setIsFormCollapsed(true);
                           handleGenerate();
+                          invalidateParentCaches();
                         }}
                       />
                     </CardContent>

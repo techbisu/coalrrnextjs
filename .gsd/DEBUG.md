@@ -106,4 +106,84 @@ Console Error: `Forbidden: entity is outside user's organization scope (BR-23)` 
 - `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing
 - `npx tsc --noEmit` — 0 errors
 
+# Debugger Log: Proposal Forwarding Diagnostic (Proposal 9db04091-4a0a-4b04-8685-84f9d0357c20)
 
+## Issues Reported
+1. "Unsatisfied mandatory checklist items: 2 item(s) pending approval (Form-XVI — Five-Point Certificate, Form-VII — Cross-Colliery Reconciliation)"
+2. "Designated Desk Recipient (Optional) (blank)"
+
+## Root Cause & Diagnosis
+1. **Unsatisfied Mandatory Checklist Items (`Form-XVI` and `Form-VII`)**:
+   - Proposal `9db04091-4a0a-4b04-8685-84f9d0357c20` is a Direct Purchase proposal (`acq_mode_id = 6`, `workflow_code = 'LAND_SCHEDULE_DP'`) in workflow state `'Drafting'` (`overall_status = 'Drafting'`).
+   - The forward transition from `'Drafting'` to `'UnitSubmitted'` is guarded by `checklistComplete` (`landAcquisitionDPFlow`).
+   - `ChecklistVerificationService` evaluates mandatory rules for the current statutory stage (`INIT`).
+   - `FORM_XVI` has `requirement_type = 'generated_document'`, `template_code = 'FORM_XVI'`, and is mandatory for modes [1, 2, 6].
+   - `FORM_VII` has `requirement_type = 'generated_document'`, `template_code = 'FORM_VII'`, and is mandatory because `cross_colliery_cds` is populated with `["4113"]` (`is_cross_colliery = true`), cloning a virtual requirement for adjacent mine `4113`.
+   - In `GeneratedDocumentChecklistAdapter`, a `generated_document` item is satisfied only when its document instance is generated (docx + pdf) and all required stage signatures are applied.
+   - For this proposal, 0 submissions / document instances exist for `FORM_XVI` and `FORM_VII` (all other 17 items are SUBMITTED). The guard literally reports: `${res.unsatisfiedCount} item(s) pending approval` whenever any mandatory item is unsatisfied.
+   - User 5 (Unit Surveyor) can generate both documents and sign as Surveyor, but Form-XVI additionally requires signatures from Colliery Manager and Project Agent, while Form-VII requires the Purchasing Land Clerk signature.
+
+2. **Blank Designated Desk Recipient**:
+   - Route preview evaluates the forward transition from `'Drafting'` to `'UnitSubmitted'`.
+   - In `landAcquisitionDPFlow.states['UnitSubmitted']`, `assignedRole = 'UnitOffice'`.
+   - `TransitionRouter` scopes the desk to `{ level: 'UNIT', areaCd: '4101', mineCd: '4103' }` and calls `usersForDesk('UnitOffice', scope)`.
+   - `usersForDesk` normalizes `'UnitOffice'` to match role `'Unit Officer'`.
+   - In the database, NO user holds the role `'Unit Officer'` (unit management users hold `'Colliery Manager'` or `'Project Agent'`).
+   - Furthermore, no Colliery Manager or Project Agent has an active `user_org_scopes` row for `mine_cd = '4103'` and `area_cd = '4101'`.
+   - Consequently, `TransitionRouter` marks the desk as `vacant: true` with `assignees = []`, and the UI dropdown only offers `-- Automatic Desk Assignment (Unpinned) --`. (Selecting a designated desk recipient is optional, but no individual recipient can be pinned without matching users).
+
+
+# Debugger Log: Document Workspace API Freeze & Generation Status Synchronization
+
+## Issue
+1. When Document Workspace is open, submitting additional form details and clicking the "Sign" button causes the application API to stop responding. After closing the workspace modal, the APIs immediately respond.
+2. The document generate status in the checklist/workspace does not update.
+
+## Root Cause
+1. **Redundant Synchronous Generation Cascade & Browser Connection Starvation**:
+   - `PrepareFileDownloadUseCase.ts` only checked `docInstance?.generated_pdf_id || docInstance?.generated_pdf_path` for `pdfTarget`. Because `GenerateDocumentUseCase.ts` stores the generated PDF in `docInstance.pdf_file_id`, `pdfTarget` evaluated to `undefined` on every single preview request.
+   - Consequently, both the `FilePreview.tsx` status probe (`HEAD` request) and the document preview `iframe` fell back to `PdfService.convertToPdf(buffer)`, spawning LibreOffice (`soffice.exe`) conversion processes.
+   - `LibreOfficeConversionAdapter` enforces a concurrency limiter of `Semaphore(2)`.
+   - When the user clicked "Save & Update Document" (additional form details), `DynamicForm` triggered `handleGenerate()`, dispatching a generation job.
+   - When the user clicked "Sign", `SignDocumentUseCase.ts` dispatched a generation job synchronously in development, and then `handleSignDocument` immediately triggered a redundant second call to `handleGenerate()`.
+   - All these concurrent conversions queued against the 2-slot semaphore. In HTTP/1.1 localhost development, browser connection limits (max 6 TCP connections per host) became completely exhausted by long-running preview and generation requests. Any subsequent application API call hung in pending state.
+   - Closing the workspace modal unmounted the dialog and destroyed the preview `iframe`, aborting the pending HTTP request and immediately unblocking the browser's connection pool, making the queued APIs finally respond.
+
+2. **Document Generate Status Mismatch & Checklist Invalidation Failure**:
+   - `GeneratedDocumentChecklistAdapter.ts` defined `isPdfCompleted` as `Boolean(instance && instance.pdf_file_id && instance.pdf_status === 'COMPLETED')`. However, `GenerateDocumentUseCase.ts` updates `pdf_status` to `'READY'`, never `'COMPLETED'`. Thus, `isPdfCompleted` and `isDocGenerated` were always `false`.
+   - SHA-256 Tamper Fingerprint Mismatch: `GenerateDocumentUseCase.ts` computed `pdf_fingerprint` and watermarking using `instance.status`. During generation, `instance.status` was `'GENERATING'`. Later, `generateDocumentJob.ts` updated `instance.status` to `'COMPLETED'` in the database. When `GeneratedDocumentChecklistAdapter.ts` verified `storedFingerprint === expectedFingerprint`, the check failed (`'GENERATING' !== 'COMPLETED'`), forcibly resetting `docStatus` to `'DRAFT'` and `genStep.status` to `'PENDING'` ("Document Verification (Fingerprint Mismatch)").
+   - Missing Cache Invalidation: `DocumentWorkspaceModal.tsx` did not invalidate TanStack Query cache on form save, generation, or signing; `GenericChecklistWorkspace` only refetched upon closing (`if (!open) refetch()`).
+   - Missing SSE Matcher: `generateDocumentJob.ts` emitted `DOCUMENT_GENERATED` with `applicationId` instead of `entity_id` and `checkable_id`, causing the realtime SSE stream route (`/api/workflow/realtime/stream`) filter to discard the event.
+
+## Fix
+1. **Pre-Baked PDF Reuse in `PrepareFileDownloadUseCase.ts`**:
+   - Updated `pdfTarget` and `isPreBakedInstancePdf` to inspect `docInstance.pdf_file_id`. When the pre-baked PDF exists, it is served directly from storage, completely bypassing `PdfService.convertToPdf` and the LibreOffice semaphore.
+2. **Lightweight HEAD Route in `/api/files/[fileId]/download/route.ts`**:
+   - Exported an explicit `HEAD` handler that reads metadata without executing the heavy GET download/conversion pipeline.
+3. **Cryptographic Fingerprint & Status Synchronization in `GenerateDocumentUseCase.ts`**:
+   - Computed `targetDocStatus` (`'COMPLETED'` when signed or no signatures required; `'DRAFT'` otherwise) and used it consistently across fingerprint computation, watermark QR baking, and repository persistence.
+   - Saved `resolver_fields_json` alongside `final_fields_json` to guarantee canonical resolver payload hash equality.
+4. **Adapter Status & Fingerprint Alignment in `GeneratedDocumentChecklistAdapter.ts`**:
+   - Updated `isPdfCompleted` to accept both `'READY'` and `'COMPLETED'`.
+   - Updated `resolverPayloadHash` to conditionally include fields/tables matching canonical empty representations.
+5. **Workflow Return Invalidation Alignment in `WorkflowReturnInvalidationService.ts`**:
+   - Updated `isDocEligible` to check `doc.pdf_status === 'READY' || doc.pdf_status === 'COMPLETED'`.
+6. **Eliminated Redundant Generation Cascade & Added Cache Invalidation in `DocumentWorkspaceModal.tsx`**:
+   - Added TanStack Query `invalidateParentCaches()` on form save, document generation, signing, polling completion, and modal close.
+   - Updated `SignDocumentUseCase.ts` and `POST /api/document-engine/generate` to return refreshed `fileId` and `pdfFileId`.
+   - Updated `handleSignDocument` to refresh preview directly from the sign response without making a redundant second `handleGenerate()` request.
+   - Enhanced `pollWorkspace` to poll recursively while status is `'QUEUED'` or `'GENERATING'`.
+7. **Realtime Event Alignment in `generateDocumentJob.ts` and `GenericChecklistWorkspace.tsx`**:
+   - Added `entity_id` and `checkable_id` to `DOCUMENT_GENERATED` outbox payload.
+   - Added `DOCUMENT_GENERATED` and `DOCUMENT_PDF_READY` event listeners in `GenericChecklistWorkspace.tsx`.
+
+## Verification
+- `tests/unit/documents/DocumentWorkspaceGenerationFix.test.ts` — 2/2 passing
+- `tests/unit/core/checklist/GeneratedDocumentChecklistAdapter.test.ts` — 6/6 passing
+- `tests/unit/document-engine/signature-integrity-gate.test.ts` — 7/7 passing
+- `tests/unit/core/checklist/DocumentChecklistLifecycleSync.test.ts` — 8/8 passing
+- `tests/unit/documents/FormVIIAdjacentColliery.test.ts` — 4/4 passing
+- `tests/unit/documents/file-download-route.test.ts` — 18/18 passing
+- `tests/unit/modules/document-engine/SaveDocumentFormUseCase.test.ts` — 7/7 passing
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing
+- `npx tsc --noEmit` — 0 errors (clean compilation)

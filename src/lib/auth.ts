@@ -100,8 +100,10 @@ export const getCurrentUser = cache(async function (): Promise<AuthUser | null> 
   const permissions = await authService.getUserPermissions(userId)
 
   // Load Org Scope
-  const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId)
-  const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+  const activeScopes = typeof userOrgScopeRepositoryExport.getActiveScopesByUserId === 'function'
+    ? await userOrgScopeRepositoryExport.getActiveScopesByUserId(userId)
+    : await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId).then(s => s ? [s] : [])
+  const scope = UserScopeService.buildEffectiveScope(activeScopes)
 
   return {
     id: userId, tenant_id: u.tenant_id,
@@ -140,8 +142,10 @@ export async function createSession(user_id: string): Promise<AuthUser> {
   const permissions = await authService.getUserPermissions(userId)
 
   // Load Org Scope
-  const activeScope = await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId)
-  const scope = UserScopeService.buildEffectiveScope(activeScope ? [activeScope] : [])
+  const activeScopes = typeof userOrgScopeRepositoryExport.getActiveScopesByUserId === 'function'
+    ? await userOrgScopeRepositoryExport.getActiveScopesByUserId(userId)
+    : await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId).then(s => s ? [s] : [])
+  const scope = UserScopeService.buildEffectiveScope(activeScopes)
 
   const h = await headers()
   const ipAddress = await getRealIp()

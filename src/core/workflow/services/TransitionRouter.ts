@@ -38,7 +38,7 @@ export interface RouteDesk {
   role: string
   scope: { level: 'UNIT' | 'AREA' | 'HQ'; areaCd: string | null; mineCd: string | null }
   scopeMode: RouteScopeMode
-  assignees: Array<{ userId: number; name: string; email: string | null }>
+  assignees: Array<{ userId: number; name: string; email: string | null; role?: string }>
   vacant: boolean
 }
 
@@ -114,12 +114,42 @@ export async function usersForDesk(
   let matchingRoleNames = [role]
   try {
     if (db.role?.findMany) {
-      const allRoles = await db.role.findMany({ select: { name: true } })
-      const matched = allRoles
-        .filter(r => normalizeRoleName(r.name) === targetNorm)
-        .map(r => r.name)
-      if (matched.length > 0) {
-        matchingRoleNames = Array.from(new Set([role, ...matched]))
+      const tierPerm = (targetNorm === 'unitoffice' || targetNorm === 'unit')
+        ? 'tier.unit_office'
+        : (targetNorm === 'areaoffice' || targetNorm === 'area')
+          ? 'tier.area_office'
+          : (targetNorm === 'hqoffice' || targetNorm === 'hq')
+            ? 'tier.hq_office'
+            : null
+
+      if (tierPerm) {
+        const rolesWithTier = await db.role.findMany({
+          where: {
+            role_has_permission: {
+              some: { permission: { name: tierPerm } },
+            },
+          },
+          select: { name: true },
+        })
+        const tierRoleNames = rolesWithTier.map(r => r.name)
+        if (tierRoleNames.length > 0) {
+          matchingRoleNames = Array.from(new Set([role, ...tierRoleNames]))
+        } else {
+          const canonicalTierRoles: Record<string, string[]> = {
+            'tier.unit_office': ['Colliery Manager', 'Project Agent', 'Surveyor', 'Land Clerk', 'Unit Officer', 'Unit Office'],
+            'tier.area_office': ['Area Land Officer', 'Area General Manager', 'Area Finance Manager', 'Area Officer', 'Area Office', 'Area Land Cell Member'],
+            'tier.hq_office': ['GM LRE', 'GM Planning', 'GM Finance', 'GM Safety', 'Land Officer LRE', 'HQ Office'],
+          }
+          matchingRoleNames = Array.from(new Set([role, ...(canonicalTierRoles[tierPerm] || [])]))
+        }
+      } else {
+        const allRoles = await db.role.findMany({ select: { name: true } })
+        const matched = allRoles
+          .filter(r => normalizeRoleName(r.name) === targetNorm)
+          .map(r => r.name)
+        if (matched.length > 0) {
+          matchingRoleNames = Array.from(new Set([role, ...matched]))
+        }
       }
     }
   } catch {}
@@ -131,18 +161,17 @@ export async function usersForDesk(
       model_type: 'user',
       role: { name: matchingRoleNames.length === 1 ? matchingRoleNames[0] : ({ in: matchingRoleNames } as any) },
     },
-    select: { model_id: true },
+    select: { model_id: true, role: { select: { name: true } } },
   })
 
   if (holders.length === 0 && matchingRoleNames.length > 1) {
     for (const rName of matchingRoleNames) {
       const h = await db.model_has_role.findMany({
         where: { model_type: 'user', role: { name: rName } },
-        select: { model_id: true },
+        select: { model_id: true, role: { select: { name: true } } },
       })
       if (h.length > 0) {
-        holders = h
-        break
+        holders = [...holders, ...h]
       }
     }
   }
@@ -152,9 +181,18 @@ export async function usersForDesk(
 
   const where: Record<string, unknown> = { user_id: { in: userIds }, is_active: true }
   if (scope.level === 'AREA' && scope.areaCd) {
-    where.user_org_scopes = { some: { area_cd: scope.areaCd } }
+    where.user_org_scopes = { some: { area_cd: scope.areaCd, effective_to: null } }
   } else if (scope.level === 'UNIT' && scope.areaCd && scope.mineCd) {
-    where.user_org_scopes = { some: { area_cd: scope.areaCd, mine_cd: scope.mineCd } }
+    where.user_org_scopes = {
+      some: {
+        area_cd: scope.areaCd,
+        OR: [
+          { mine_cd: scope.mineCd },
+          { mine_cd: null },
+        ],
+        effective_to: null,
+      },
+    }
   } // HQ: unscoped
 
   const users = await db.user.findMany({
@@ -162,7 +200,21 @@ export async function usersForDesk(
     select: { user_id: true, name: true, email: true },
     orderBy: { user_id: 'asc' },
   })
-  return users.map(u => ({ userId: u.user_id, name: u.name, email: u.email }))
+
+  const userRoleMap = new Map<number, string>()
+  for (const h of holders) {
+    const uId = Number(h.model_id)
+    if (Number.isFinite(uId) && (h as any).role?.name && !userRoleMap.has(uId)) {
+      userRoleMap.set(uId, (h as any).role.name)
+    }
+  }
+
+  return users.map(u => ({
+    userId: u.user_id,
+    name: u.name,
+    email: u.email,
+    role: userRoleMap.get(u.user_id) || role,
+  }))
 }
 
 /** Roles are Title Case (A8); tier membership is a DB-seeded permission. */
@@ -326,12 +378,12 @@ export class TransitionRouter {
     }
 
     const assignees = desks.flatMap(d =>
-      d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: d.role }))
+      d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: a.role || d.role }))
     )
     const actorNum = Number(actorUserId)
     const suggestions = desks
       .filter(d => !d.vacant)
-      .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+      .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: a.role || d.role })))
       .filter(s => intent !== 'forward' || !Number.isFinite(actorNum) || s.userId !== actorNum)
 
     return {
@@ -387,11 +439,11 @@ export class TransitionRouter {
         }
       }
       route.assignees = route.desks.flatMap(d =>
-        d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: d.role }))
+        d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: a.role || d.role }))
       )
       route.suggestions = route.desks
         .filter(d => !d.vacant)
-        .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+        .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: a.role || d.role })))
         .filter(s => !Number.isFinite(actorNum) || s.userId !== actorNum)
       route.scopeMode = 'MULTI_TARGET'
       routes.push(route)

@@ -16,6 +16,7 @@ describe('OrgQueryService', () => {
     createScope: vi.fn(),
     closeScope: vi.fn(),
     getActiveScopeByUserId: vi.fn(),
+    getActiveScopesByUserId: vi.fn(),
     getScopeHistory: vi.fn().mockResolvedValue([
       { id: 'scope-1', user_id: 'usr-1', scope_level: 'AREA', area_cd: 'AREA-1', is_active: true } as any,
     ]),

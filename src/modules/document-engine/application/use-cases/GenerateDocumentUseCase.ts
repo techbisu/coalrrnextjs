@@ -122,9 +122,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         }
       }
 
-      // 4. Save Final Snapshot (final_fields_json, resolver_tables_json)
+      // 4. Save Final Snapshot (final_fields_json, resolver_fields_json, resolver_tables_json)
       await this.instanceRepository.update(instanceId, {
         final_fields_json: resolvedData.fields as any,
+        resolver_fields_json: resolvedData.fields as any,
         resolver_tables_json: resolvedData.tables as any
       })
 
@@ -162,7 +163,15 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       
       const savedDocxFileId = docxUploadResult.value?.id
 
-      // 8. Compute Canonical Document Fingerprint
+      // 8. Compute Canonical Document Fingerprint & Target Lifecycle Status
+      const hasSigs = Array.isArray(signatures) && signatures.length > 0
+      const noSigsRequired = sigRules.length === 0
+      const targetDocStatus = signatureDriftDetected
+        ? 'DRAFT'
+        : (hasSigs || noSigsRequired)
+        ? 'COMPLETED'
+        : 'DRAFT'
+
       const templateVerHash = DocumentFingerprintService.computeTemplateVersionHash(template)
       const fingerprint = DocumentFingerprintService.computeFingerprint({
         templateCode: template.template_code,
@@ -170,7 +179,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         formData: instance.form_data,
         signatureData: signatures,
         reviewData: instance.review_data_json,
-        status: signatureDriftDetected ? 'DRAFT' : instance.status,
+        status: targetDocStatus,
         resolverPayloadHash: currentPayloadHash,
       })
 
@@ -182,7 +191,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       try {
         const rawPdfBuf = await this.pdfAdapter.convert(docxBuf)
         const bakedPdfBuf = await WatermarkQrBakingService.bake(rawPdfBuf, {
-          status: signatureDriftDetected ? 'DRAFT' : instance.status,
+          status: targetDocStatus,
           instanceId: instance.document_instance_id,
           applicationId: instance.application_id,
         })
@@ -213,9 +222,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         pdfErrorDetails = pdfErr.message || String(pdfErr)
       }
 
-      // 10. Update document_instance with Authoritative Artifact References
+      // 10. Update document_instance with Authoritative Artifact References & Lifecycle Status
       if (pdfStatus === 'READY' && savedPdfFileId) {
         await this.instanceRepository.update(instance.document_instance_id, {
+          status: targetDocStatus,
           generated_docx_path: savedDocxFileId,
           pdf_file_id: savedPdfFileId,
           pdf_fingerprint: fingerprint,
@@ -226,6 +236,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       } else {
         // PDF failed: preserve existing stale pdf_file_id for viewing continuity
         await this.instanceRepository.update(instance.document_instance_id, {
+          status: targetDocStatus,
           generated_docx_path: savedDocxFileId,
           pdf_status: 'FAILED',
           pdf_error_details: pdfErrorDetails,
@@ -276,7 +287,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
             applicationId: instance.application_id,
             fileId: savedPdfFileId,
             fingerprint,
-            status: instance.status,
+            status: targetDocStatus,
           },
         })
       }
@@ -286,6 +297,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
         docxFileId: savedDocxFileId,
         pdfFileId: savedPdfFileId,
         fingerprint,
+        status: targetDocStatus,
         pdfStatus
       })
     } catch (error: any) {

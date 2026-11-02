@@ -51,9 +51,14 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
       return
     }
 
-    // 5. Success -> Update status to DRAFT (or COMPLETED if signed)
-    const hasSigs = Array.isArray(instance.signature_data_json) && (instance.signature_data_json as any[]).length > 0
-    const finalStatus = hasSigs ? 'COMPLETED' : 'DRAFT'
+    // 5. Success -> Update status to DRAFT or COMPLETED
+    const existingSigs = Array.isArray(instance.signature_data_json) ? (instance.signature_data_json as any[]) : []
+    const sigRules = await db.document_template_signature.findMany({
+      where: { template_code: instance.template_code, is_required: true },
+    })
+    const noSigsRequired = sigRules.length === 0
+    const hasSigs = existingSigs.length > 0
+    const finalStatus = result.value?.status || (hasSigs || noSigsRequired ? 'COMPLETED' : 'DRAFT')
 
     await db.$transaction(async (tx) => {
       await tx.document_instance.update({
@@ -67,6 +72,8 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
           event_name: 'DOCUMENT_GENERATED',
           module: 'DOCUMENT_ENGINE',
           payload: {
+            entity_id: instance.application_id,
+            checkable_id: instance.application_id,
             instanceId,
             templateCode: instance.template_code,
             applicationId: instance.application_id,

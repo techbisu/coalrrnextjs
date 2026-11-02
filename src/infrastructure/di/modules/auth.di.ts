@@ -35,7 +35,10 @@ export const assignUserScopeUseCase = globalForAuthDI.assignUserScopeUseCase ?? 
 export const transferUserUseCase = globalForAuthDI.transferUserUseCase ?? new TransferUserUseCase(userOrgScopeRepository)
 export const updateMineAdjacencyUseCase = globalForAuthDI.updateMineAdjacencyUseCase ?? new UpdateMineAdjacencyUseCase(mineRepository)
 export const orgQueryService = globalForAuthDI.orgQueryService ?? new OrgQueryService(mineRepository, userOrgScopeRepository)
-export const userOrgScopeRepositoryExport = globalForAuthDI.userOrgScopeRepository ?? userOrgScopeRepository
+export const userOrgScopeRepositoryExport =
+  globalForAuthDI.userOrgScopeRepository && typeof globalForAuthDI.userOrgScopeRepository.getActiveScopesByUserId === 'function'
+    ? globalForAuthDI.userOrgScopeRepository
+    : userOrgScopeRepository
 
 export const roleRepositoryExport = roleRepository
 export const permissionRepositoryExport = permissionRepository
