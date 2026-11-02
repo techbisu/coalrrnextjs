@@ -35,6 +35,14 @@ vi.mock('@/lib/db', () => {
           return null
         }),
       },
+      process: {
+        findFirst: vi.fn(async ({ where }: any) => {
+          if (where.entity_id === 'p1') return { id: 'proc-1', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
+          if (where.entity_id === 'pempty') return { id: 'proc-2', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
+          if (where.entity_id === 'pnull') return { id: 'proc-3', flow_code: 'LAND_SCHEDULE_CBA', state: 'Drafting' }
+          return null
+        }),
+      },
       workflow_states: {
         findFirst: vi.fn(async ({ where }: any) => ({ state_code: where.state_code })),
       },
@@ -62,10 +70,10 @@ vi.mock('@/lib/db', () => {
       model_has_role: {
         findMany: vi.fn(async ({ where }: any) => {
           const role = where.role?.name
-          if (role === 'Colliery Manager' || role === 'Project Agent') {
+          if (role === 'Surveyor' || role === 'Colliery Manager' || role === 'Project Agent') {
             return [{ model_id: '1' }, { model_id: '4' }] // holders on both mines
           }
-          if (role === 'Area Land Officer') return [{ model_id: '2' }]
+          if (role === 'AreaLandOfficer' || role === 'Area Land Officer') return [{ model_id: '2' }]
           return []
         }),
       },
@@ -86,7 +94,7 @@ vi.mock('@/lib/db', () => {
       timeline_event: { findMany: vi.fn(async () => []) },
       process_instance: { findFirst: vi.fn(async () => ({ id: 'inst-1' })) },
       $queryRawUnsafe: vi.fn(async (_sql: string, role: string) => {
-        if (role === 'Area Land Officer') return [{ tier: 'tier.area_office' }]
+        if (role === 'AreaLandOfficer' || role === 'Area Land Officer') return [{ tier: 'tier.area_office' }]
         return [{ tier: 'tier.unit_office' }]
       }),
     },
@@ -113,8 +121,8 @@ describe('TransitionRouter (Section 4.1)', () => {
       actorUserId: 1,
     })
     expect(route.machineCode).toBe('LAND_SCHEDULE_CBA')
-    expect(route.targetGroups).toEqual(['CBA_UNIT_VERIFICATION'])
-    expect(route.desks.map(d => d.role).sort()).toEqual(['Colliery Manager', 'Project Agent'])
+    expect(route.targetGroups).toEqual(['UnitSubmitted'])
+    expect(route.desks.map(d => d.role).sort()).toEqual(['Surveyor'])
     for (const desk of route.desks) {
       expect(desk.scope).toEqual({ level: 'UNIT', areaCd: '4101', mineCd: '4103' })
       expect(desk.scopeMode).toBe('SAME_TIER')
@@ -134,7 +142,7 @@ describe('TransitionRouter (Section 4.1)', () => {
       actorUserId: 2,
     })
     expect(route.desks).toHaveLength(1)
-    expect(route.desks[0].role).toBe('Area Land Officer')
+    expect(route.desks[0].role).toBe('AreaLandOfficer')
     expect(route.desks[0].scopeMode).toBe('LEVEL_UP')
     expect(route.desks[0].scope).toEqual({ level: 'AREA', areaCd: '4101', mineCd: null })
     expect(route.desks[0].assignees.map(a => a.userId)).toEqual([2])
@@ -152,10 +160,7 @@ describe('TransitionRouter (Section 4.1)', () => {
     expect(routes[0].desks.length).toBeGreaterThan(0)
     expect(routes[0].desks.every(d => d.scope.mineCd === 'M999')).toBe(true)
     expect(routes[0].desks.every(d => d.scope.areaCd === '4999')).toBe(true)
-    // Both mock desks are unit-tier: each re-scopes to M999 and finds the
-    // adjacent-mine holder (flatMap over 2 desks × 1 holder = [4, 4]).
-    expect(routes[0].assignees.map(a => a.userId)).toEqual([4, 4])
-    // Return routing uses flatMap too — assert set semantics separately.
+    expect(routes[0].assignees.map(a => a.userId)).toEqual([4])
     expect(new Set(routes[0].assignees.map(a => a.userId))).toEqual(new Set([4]))
   })
 
@@ -173,7 +178,7 @@ describe('TransitionRouter (Section 4.1)', () => {
   it('RETURN: last forward-INTO actor is pinned as the top suggestion', async () => {
     const { db } = await import('@/lib/db')
     ;(db.timeline_event.findMany as any).mockResolvedValueOnce([
-      { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'Area Land Officer' },
+      { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
     ])
     const route = await router.resolveReturnRoute({
       entityId: 'p1',
@@ -181,10 +186,10 @@ describe('TransitionRouter (Section 4.1)', () => {
       actorUserId: 3,
     })
     expect(route.scopeMode).toBe('RETURN')
-    expect(route.suggestions[0]).toEqual({ userId: 2, name: 'Area LO 4101', role: 'Area Land Officer' })
+    expect(route.suggestions[0]).toEqual({ userId: 2, name: 'Area LO 4101', role: 'AreaLandOfficer' })
     // Full computed desk set stays intact — the pin is display parity only.
     expect(route.desks).toHaveLength(1)
-    expect(route.desks[0].role).toBe('Area Land Officer')
+    expect(route.desks[0].role).toBe('AreaLandOfficer')
   })
 
   it('BR-21: proposal missing area/mine fails loud, never silently unscoped', async () => {

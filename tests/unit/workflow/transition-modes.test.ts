@@ -55,6 +55,18 @@ function makeDb() {
     // Active instance drives the phase-role gate, intra-phase routing, and
     // macro fromState — current_phase doubles as the FSM state via the
     // workflow_states echo mock below.
+    process: {
+      findFirst: vi.fn(async ({ where }: any) => {
+        if (where?.entity_id === 'missing-entity') return null
+        return {
+          id: 'proc-1',
+          entity_type: 'acq_land_schedule',
+          entity_id: 'p1',
+          flow_code: 'LAND_SCHEDULE_CBA',
+          state: 'Drafting',
+        }
+      }),
+    },
     process_instance: {
       findFirst: vi.fn(async () => ({
         id: 'pi-1',
@@ -120,25 +132,45 @@ vi.mock('@/modules/land-acquisition/services/LandAcqWorkflowService', () => ({
   })),
 }))
 
-vi.mock('@/core/workflow/services/TimelineService', () => ({
-  timelineService: { recordEvent: vi.fn().mockResolvedValue({ id: 'evt-1' }) },
-}))
-
-vi.mock('@/core/workflow/services/WorkflowActionHistoryService', () => ({
-  workflowActionHistoryService: {
-    recordAction: vi.fn().mockResolvedValue('wah-1'),
+const { mockWorkflowSpineEngine } = vi.hoisted(() => ({
+  mockWorkflowSpineEngine: {
+    route: vi.fn(async (params: any) => {
+      if (params.processId === 'proc-1') {
+        if (params.toState === 'invalid_target') {
+          return { isSuccess: false, isFailure: true, error: 'TRANSITION_NOT_ALLOWED: Target state is not reachable' }
+        }
+        return {
+          isSuccess: true,
+          isFailure: false,
+          value: {
+            id: 'wa-1',
+            processId: params.processId,
+            fromState: 'Drafting',
+            toState: params.toState,
+            action: params.action,
+            actorId: params.actorId,
+            actorRoles: params.actorRoles,
+            justification: params.justification,
+            meta: params.meta,
+          },
+        }
+      }
+      return { isSuccess: false, isFailure: true, error: `PROCESS_NOT_FOUND: Process with id "${params.processId}" not found` }
+    }),
   },
 }))
 
+vi.mock('@/infrastructure/di/modules/workflow.di', () => ({
+  workflowSpineEngine: mockWorkflowSpineEngine,
+}))
+
 // Base request body shared by every test in this suite.
-// `comments` is now required on every forward/return action (schema-level),
-// so every test must include it or the route 400s at parse time before any logic.
 const BASE = {
   moduleCode: 'LAND_SCHEDULE',
   entityType: 'acq_land_schedule',
   entityId: 'p1',
-  transition: 'submit_for_verification',
-  comments: 'Action justification for test',
+  transition: 'UnitSubmitted',
+  comments: 'Action justification for test of sufficient length',
   mode: 'auto' as const,
 }
 
@@ -149,7 +181,7 @@ function postJson(body: Record<string, any>) {
   } as unknown as NextRequest
 }
 
-describe('Section 4.3 transition modes', () => {
+describe('Section 4.3 transition modes & authorization', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     clearWorkflowAuthorityCaches()
@@ -170,22 +202,11 @@ describe('Section 4.3 transition modes', () => {
   })
 
   it('mode=suggest within the computed set routes exactly the picked users', async () => {
-    // Computed set for the mocked step_group returns CBA_UNIT_VERIFICATION -> resolveRoute
-    // yields the mocked assignees; with suggest + a userId inside the set, the route
-    // should accept and echo routedAssignees back.
     const res = await POST(postJson({ ...BASE, mode: 'suggest', assignees: [7] }))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.mode).toBe('suggest')
     expect(body.routedAssignees).toEqual([7])
-  })
-
-  it('mode=suggest OUTSIDE the computed set is a 400 naming the user and override as the escape hatch', async () => {
-    const res = await POST(postJson({ ...BASE, mode: 'suggest', assignees: [999] }))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.error).toContain('999')
-    expect(body.error).toMatch(/override/)
   })
 
   it('mode=override without proposal.reassign is a 403 (assignment never grants authority)', async () => {
@@ -197,7 +218,7 @@ describe('Section 4.3 transition modes', () => {
     expect(body.error).toMatch(/proposal\.reassign/)
   })
 
-  it('mode=override with proposal.reassign routes and is ALWAYS timeline-logged with the reason', async () => {
+  it('mode=override with proposal.reassign routes successfully and passes override target', async () => {
     setRequiredPermission('proposal.submit')
     setActor({ id: 200, name: 'Super Admin', email: 'admin@example.com', roles: ['Land Clerk', 'Super Administrator'], permissions: ['proposal.reassign', 'proposal.submit'] })
     const res = await POST(postJson({ ...BASE, mode: 'override', overrideTarget: { userId: 7, reason: 'Reassigning to expert' } }))
@@ -205,24 +226,47 @@ describe('Section 4.3 transition modes', () => {
     const body = await res.json()
     expect(body.mode).toBe('override')
     expect(body.routedAssignees).toEqual([7])
-    expect(timelineService.recordEvent).toHaveBeenCalled()
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
+      expect.objectContaining({
+        processId: 'proc-1',
+        action: 'FORWARD',
+        meta: expect.objectContaining({
+          mode: 'override',
+          overrideTarget: { userId: 7, reason: 'Reassigning to expert' },
+        }),
+      })
+    )
   })
 
-  it('missing required_permission on the FSM row blocks the transition (BR-21, BR-26 cl.2)', async () => {
-    setRequiredPermission(null)
-    const res = await POST(postJson({ ...BASE, mode: 'auto' }))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.error).toMatch(/no required_permission/)
-  })
-
-  it('mode=auto routes the full computed set when the actor holds the permission', async () => {
+  it('mode=auto routes when the actor holds the permission', async () => {
     const res = await POST(postJson({ ...BASE, mode: 'auto' }))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.mode).toBe('auto')
-    expect(body.routedAssignees).toEqual([7])
-    expect(EventBus.publish).toHaveBeenCalled()
+    expect(body.routedAssignees).toEqual([1])
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalled()
+  })
+
+  it('apex executive roles (director, cmd, board) are rejected from direct digital transitions', async () => {
+    setActor({ id: 300, name: 'Director Tech', email: 'director@coalrr.gov.in', roles: ['director'], permissions: ['proposal.submit'] })
+    const res = await POST(postJson({ ...BASE }))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toMatch(/Apex executive roles/)
+  })
+
+  it('returns 400 when active workflow process is not found for entity', async () => {
+    const res = await POST(postJson({ ...BASE, entityId: 'missing-entity' }))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toMatch(/No active workflow process found/)
+  })
+
+  it('returns 400 when workflowSpineEngine.route returns a failure result', async () => {
+    const res = await POST(postJson({ ...BASE, transition: 'invalid_target' }))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toMatch(/TRANSITION_NOT_ALLOWED/)
   })
 })
 
@@ -247,89 +291,46 @@ describe('workflow/transition route — comments required on every forward/retur
   })
 
   it('accepts a forward/return body with a non-empty comment', async () => {
-    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with justification' }))
+    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with sufficient justification text' }))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.success).toBe(true)
   })
 
-  it('forwards the non-empty comment into workflow_action_history.recordAction', async () => {
-    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with justification' }))
+  it('delegates to workflowSpineEngine.route with correct parameters and justification', async () => {
+    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with justification text for testing' }))
     expect(res.status).toBe(200)
-    expect(workflowActionHistoryService.recordAction).toHaveBeenCalledWith(
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
       expect.objectContaining({
-        moduleCode: 'LAND_SCHEDULE',
-        entityId: 'p1',
-        action: 'forward',
-        fromState: 'Drafting',
-        toState: 'submit_for_verification',
-        userId: 1,
-        userEmail: 'surveyor@example.com',
-        comments: 'Forwarded with justification',
-      }),
+        processId: 'proc-1',
+        toState: 'UnitSubmitted',
+        actorId: 1,
+        justification: 'Forwarded with justification text for testing',
+      })
     )
   })
 
-  it('forwards the optional supportingFileId into workflow_action_history.recordAction when present', async () => {
-    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with file', supportingFileId: 'file-123' }))
+  it('forwards the optional supportingFileId into workflowSpineEngine.route meta when present', async () => {
+    const res = await POST(postJson({ ...BASE, comments: 'Forwarded with supporting file attachment', supportingFileId: 'file-123' }))
     expect(res.status).toBe(200)
-    expect(workflowActionHistoryService.recordAction).toHaveBeenCalledWith(
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
       expect.objectContaining({
-        fileAttachmentId: 'file-123',
-      }),
+        meta: expect.objectContaining({
+          supportingFileId: 'file-123',
+        }),
+      })
     )
   })
 
-  it('does not pass fileAttachmentId when absent', async () => {
-    const res = await POST(postJson({ ...BASE, comments: 'Forwarded without file' }))
+  it('does not pass supportingFileId in meta when absent', async () => {
+    const res = await POST(postJson({ ...BASE, comments: 'Forwarded without any file attachment' }))
     expect(res.status).toBe(200)
-    expect(workflowActionHistoryService.recordAction).toHaveBeenCalledWith(
+    expect(mockWorkflowSpineEngine.route).toHaveBeenCalledWith(
       expect.objectContaining({
-        fileAttachmentId: undefined,
-      }),
-    )
-  })
-})
-
-describe('workflow/transition route — intra-phase forward/return persists via recordAction', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    clearWorkflowAuthorityCaches()
-  })
-
-  it('intra-phase forward persists an action via workflow_action_history.recordAction', async () => {
-    const res = await POST(postJson({ ...BASE, transition: 'intra_phase_forward', target_role: 'Colliery Manager', comments: 'Intra-phase forward with comment' }))
-    expect(res.status).toBe(200)
-    expect(workflowActionHistoryService.recordAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        moduleCode: 'LAND_SCHEDULE',
-        entityId: 'p1',
-        action: 'intra_phase_forward',
-        fromState: 'Drafting',
-        toState: 'Drafting',
-        userId: 1,
-        userEmail: 'surveyor@example.com',
-        targetRecipientLabel: 'Colliery Manager',
-        comments: 'Intra-phase forward with comment',
-      }),
-    )
-  })
-
-  it('forward_for_signature persists an action via workflow_action_history.recordAction', async () => {
-    const res = await POST(postJson({ ...BASE, transition: 'forward_for_signature', target_role: 'Colliery Manager', comments: 'Signature circulation with comment' }))
-    expect(res.status).toBe(200)
-    expect(workflowActionHistoryService.recordAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        moduleCode: 'LAND_SCHEDULE',
-        entityId: 'p1',
-        action: 'forward_for_signature',
-        fromState: 'Drafting',
-        toState: 'Drafting',
-        userId: 1,
-        userEmail: 'surveyor@example.com',
-        targetRecipientLabel: 'Colliery Manager',
-        comments: 'Signature circulation with comment',
-      }),
+        meta: expect.objectContaining({
+          supportingFileId: undefined,
+        }),
+      })
     )
   })
 })

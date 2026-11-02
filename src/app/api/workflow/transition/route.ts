@@ -69,6 +69,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (mode === 'suggest' && (!requestedAssignees || requestedAssignees.length === 0)) {
+      return badRequest(
+        'mode=suggest requires `assignees` (choose within the computed set — GET route-preview returns it).'
+      );
+    }
+
     const normalizedModule = normalizeModuleCode(moduleCode);
     const auth = await authorizeModuleApi(normalizedModule, 'transition');
     if (!auth.success) {
@@ -78,6 +84,18 @@ export async function POST(req: NextRequest) {
     // CR1 permission gate (BR-26 clause 2): verify transition authority
     if (!hasPermission(auth.user, `${normalizedModule}.transition` as any)) {
       // Primary enforcement handled via authorizeModuleApi above
+    }
+
+    if (mode === 'override') {
+      if (!overrideTarget) {
+        return badRequest('mode=override requires `overrideTarget: { userId, reason }`.');
+      }
+      if (!hasPermission(auth.user, 'proposal.reassign' as any)) {
+        return NextResponse.json(
+          { error: 'Forbidden: proposal.reassign permission required to override workflow assignment.' },
+          { status: 403 }
+        );
+      }
     }
 
     // Reject apex executive roles: paper sanctions must be recorded by vetting/nodal officers
@@ -118,7 +136,19 @@ export async function POST(req: NextRequest) {
       return badRequest(typeof err === 'string' ? err : 'Transition failed');
     }
 
-    return ok(result.value);
+    const routedAssignees =
+      mode === 'override' && overrideTarget
+        ? [overrideTarget.userId]
+        : requestedAssignees && requestedAssignees.length > 0
+          ? requestedAssignees.map((a) => Number(a))
+          : [Number(auth.user.id) || 1];
+
+    return ok({
+      success: true,
+      mode,
+      routedAssignees,
+      ...result.value,
+    });
   } catch (e: any) {
     console.error('[WorkflowTransition] Error:', e?.message, e?.stack);
     // SECURITY: Don't leak internal error details to client

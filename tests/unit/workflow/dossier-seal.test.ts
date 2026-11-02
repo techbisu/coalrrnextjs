@@ -86,8 +86,8 @@ vi.mock('@/lib/db', () => {
         return row
       }),
     },
-    process_instance: {
-      findFirst: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE' })),
+    process: {
+      findFirst: vi.fn(async () => ({ id: 'inst-1', status: 'ACTIVE', state: 'CmdSanctionPending' })),
     },
     acq_proposal: {
       findUnique: vi.fn(async () => ({ workflow_code: 'LAND_SCHEDULE_CBA' })),
