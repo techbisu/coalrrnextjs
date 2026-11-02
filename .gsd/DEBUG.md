@@ -48,3 +48,62 @@ Console Error: `Forbidden: entity is outside user's organization scope (BR-23)` 
    - Support area-wide unit assignments (`matchedAreaKey` with empty `unitMines`).
    - Validate scopes across `ACQ_LAND_SCHEDULE`, `PROJECT`, `COMPENSATION_PAYROLL`, and `FORM_I_CLAIM`.
 5. Added comprehensive test coverage in `tests/unit/core/checklist/ChecklistAuditAndIntegrity.test.ts` (all 13 tests passed green; 0 type errors in `npx tsc --noEmit`).
+
+## Deep-Dive Follow-Up & Final Remediation: Multi-Scope Fidelity (BR-23)
+1. **Multi-Scope Truncation in Session Layer**:
+   - `src/lib/auth.ts` (`getCurrentUser` and `createSession`) previously invoked `userOrgScopeRepositoryExport.getActiveScopeByUserId(userId)`, which queried `db.user_org_scope.findFirst(...)`.
+   - Even though `UserScopeService.buildEffectiveScope()` was updated to aggregate multiple active scopes, passing a single-element array `[activeScope]` dropped all secondary colliery/area assignments of the active user.
+   - Resolution: Added `getActiveScopesByUserId(userId: string): Promise<user_org_scope[]>` to `IUserOrgScopeRepository` and `PrismaUserOrgScopeRepository` using `findMany({ where: { user_id, effective_to: null } })`, and updated `src/lib/auth.ts` to pass the complete active scopes array.
+2. **Business Rule Registration (BR-23)**:
+   - Added formal entry for `BR-23: Statutory Organization Scope Isolation Gate` into `.agent-memory/business-rules.md` (DEC-3, DEC-4 compliant).
+3. **Verification**:
+   - `tests/unit/core/checklist/ChecklistAuditAndIntegrity.test.ts` — 13/13 passing
+   - `tests/unit/actions/checklist.actions.test.ts` — 6/6 passing
+   - `tests/unit/application/OrgQueryService.test.ts` — 4/4 passing
+   - `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing
+   - `npx tsc --noEmit` — 0 errors
+
+
+# Debugger Log: DP Proposal Adjacent Colliery Display & Form-VII Auto-Population
+
+## Issue
+1. Newly created Direct Purchase (DP) proposal displays "Isolated Colliery (None Applicable)" on the Section Status Card even though adjacent collieries are selectable.
+2. After selecting an adjacent colliery via "Update Adjacent Mines", the Section Status Card still showed the stale "Isolated Colliery" message until hard refresh.
+3. Form-VII document generation (`FORM_VII`) and the workspace document fields did not auto-populate the selected Adjacent Colliery Name and Adjacent Area Name.
+
+## Root Cause
+1. **Empty `cross_colliery_cds` on Proposal Creation**:
+   - `master.mine` defines contiguous mine boundaries in `adjacent_mine_ids: string[]`. However, `CreateProposalUseCase` and `CreateProposalDialog` never populated adjacent mines during creation, causing `acq_proposal.cross_colliery_cds` to default to `[]`.
+2. **False "Isolated Colliery" Resolution**:
+   - In `SectionRegistry.ts` (lines 252-254 & 266-267):
+     `if (entity.proposal_id || entity.mine_cd ...) return Array.isArray(entity.cross_colliery_cds)`
+     evaluated to `true` for all proposals (since the Postgres JSON column defaults to `[]`).
+     Because `cds.length === 0`, line 267 returned `'Isolated Colliery (None Applicable)'`, falsely declaring every newly created proposal as an "Isolated Colliery".
+3. **Stale Query Cache in Section Status Card**:
+   - `UpdateAdjacentMinesDialog.tsx` invalidated `['workflow-snapshot']`, `['proposal-detail']`, and `['proposal']`, but omitted `['proposal-section-status']`. TanStack Query continued serving the cached status card with the old value.
+4. **FormVIIResolver Ignored `cross_colliery_cds`**:
+   - `FormVIIResolver.ts` only looked for `formData.AdjacentCollieryName` from the workspace input or `context.adjacentCollieryName`. It completely ignored `proposal.cross_colliery_cds` persisted on `acq_proposal`.
+5. **Empty Initial Workspace Form Data**:
+   - `src/app/api/document-engine/workspace/route.ts` returned empty `instance.form_data` when first opened, leaving the Form-VII form input blank and generated docx showing `'[Adjacent Colliery Name]'`.
+6. **DI Circular Dependency**:
+   - Top-level imports of `storageProvider` from `@/infrastructure/di/modules/file.di` in `FormIResolver.ts` and `FormAResolver.ts`, and `uploadFileUseCase`/`deleteFileUseCase` in `GenerateDocumentUseCase.ts`, caused circular initialization of `ResolverRegistry` during module loading.
+
+## Fix
+1. **Auto-Inherit Adjacent Mines on Proposal Creation**:
+   - Updated `CreateProposalUseCase.ts` and `PrismaAcqProposalRepository.ts` to inspect `master.mine.adjacent_mine_ids` for `targetCollieryCode` when creating a proposal, populating `cross_colliery_cds` when present.
+2. **Section Status Cache Invalidation**:
+   - Updated `UpdateAdjacentMinesDialog.tsx` to invalidate `['proposal-section-status', schedule.id]` and `['proposal-section-status']` on successful mutation.
+3. **FormVIIResolver Auto-Population**:
+   - Enhanced `FormVIIResolver.ts` to fallback to `proposal.cross_colliery_cds`, query mine names and area names via `IDocumentQueryService` (`getMineMaster` and `getAreaMaster`), properly parse composite names (`"Mine (Area)"`), and infer `AdjacentAreaName` whenever `AdjacentCollieryName` is chosen.
+4. **Workspace Form Data Pre-Population**:
+   - Updated `src/app/api/document-engine/workspace/route.ts` to pre-populate `instance.form_data` with resolved `AdjacentCollieryName` and `AdjacentAreaName`.
+5. **Circular Dependency Elimination**:
+   - Replaced top-level DI imports in `FormIResolver.ts`, `FormAResolver.ts`, and `GenerateDocumentUseCase.ts` with lazy dynamic imports.
+
+## Verification
+- `tests/unit/documents/FormVIIAdjacentColliery.test.ts` — 4/4 passing (100% green)
+- `tests/unit/documents/audit.test.ts` — 3/3 passing
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing
+- `npx tsc --noEmit` — 0 errors
+
+

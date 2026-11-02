@@ -183,8 +183,17 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       template_code: instance.template_code,
       application_id: instance.application_id,
       generated_docx_path: activeGeneratedFileId,
-      form_data: instance.form_data ?? {},
-      signature_data_json: instance.signature_data_json ?? [],
+      form_data: {
+        ...(instance.resolver_fields_json && typeof instance.resolver_fields_json === 'object' ? {
+          AdjacentCollieryName: (instance.resolver_fields_json as any).AdjacentCollieryName !== '[Adjacent Colliery Name]'
+            ? (instance.resolver_fields_json as any).AdjacentCollieryName
+            : undefined,
+          AdjacentAreaName: (instance.resolver_fields_json as any).AdjacentAreaName !== '[Adjacent Area Name]'
+            ? (instance.resolver_fields_json as any).AdjacentAreaName
+            : undefined,
+        } : {}),
+        ...(instance.form_data ?? {}),
+      },
       signature_data: instance.signature_data_json ?? [],
       review_data_json: (instance as any).review_data_json ?? [],
       review_data: (instance as any).review_data_json ?? [],

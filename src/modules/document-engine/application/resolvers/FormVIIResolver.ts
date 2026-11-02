@@ -173,22 +173,109 @@ export class FormVIIResolver implements IDocumentResolver {
     const allPlotNos = plots.map((p) => getPlotNoStr(p)).filter(Boolean).join(', ');
 
     // Adjacent colliery — SOP requires selecting the adjacent colliery sharing the common leasehold boundary.
-    // Pulled from workspace form input or extraData context.
+    // 1. Check workspace form input or extraData context
     const formData = context?.form_data || {};
-    const adjCollieryName: string =
+    let adjCollieryName: string =
       formData.AdjacentCollieryName ||
       formData.adj_colliery_name ||
       formData.adjacentCollieryName ||
       context?.adjacentCollieryName ||
       context?.adj_colliery_name ||
       '';
-    const adjAreaName: string =
+    let adjAreaName: string =
       formData.AdjacentAreaName ||
       formData.adj_area_name ||
       formData.adjacentAreaName ||
       context?.adjacentAreaName ||
       context?.adj_area_name ||
       '';
+
+    // 2. If not provided via form_data, resolve from proposal's tagged cross_colliery_cds / adjacent_collieries
+    if (!adjCollieryName) {
+      let crossCds: any[] = [];
+      if (Array.isArray(proposal?.cross_colliery_cds)) {
+        crossCds = proposal.cross_colliery_cds;
+      } else if (typeof proposal?.cross_colliery_cds === 'string') {
+        try {
+          const parsed = JSON.parse(proposal.cross_colliery_cds);
+          if (Array.isArray(parsed)) crossCds = parsed;
+        } catch {
+          // ignore
+        }
+      } else if (Array.isArray(proposal?.adjacent_collieries)) {
+        crossCds = proposal.adjacent_collieries;
+      }
+
+      if (crossCds.length > 0) {
+        const collieryNames: string[] = [];
+        const areaNames: string[] = [];
+
+        for (const rawCd of crossCds) {
+          if (!rawCd) continue;
+          const cd = String(rawCd).trim();
+          if (!cd) continue;
+
+          // If the string already contains "Mine Name (Area Name)"
+          if (cd.includes('(') && cd.includes(')')) {
+            const match = cd.match(/^(.*?)\s*\((.*?)\)$/);
+            if (match) {
+              const cName = match[1].trim();
+              const aName = match[2].trim();
+              if (cName && !collieryNames.includes(cName)) collieryNames.push(cName);
+              if (aName && !areaNames.includes(aName)) areaNames.push(aName);
+              continue;
+            }
+          }
+
+          if (this.queryService) {
+            const m = await this.queryService.getMineMaster(cd);
+            if (m) {
+              const cName = m.mine_en || m.mine_cd;
+              if (cName && !collieryNames.includes(cName)) collieryNames.push(cName);
+              if (m.area_cd) {
+                const a = await this.queryService.getAreaMaster(m.area_cd);
+                if (a && a.area_en && !areaNames.includes(a.area_en)) {
+                  areaNames.push(a.area_en);
+                }
+              }
+              continue;
+            }
+
+            const a = await this.queryService.getAreaMaster(cd);
+            if (a) {
+              if (a.area_en && !areaNames.includes(a.area_en)) {
+                areaNames.push(a.area_en);
+              }
+              continue;
+            }
+          }
+
+          if (!collieryNames.includes(cd)) {
+            collieryNames.push(cd);
+          }
+        }
+
+        if (collieryNames.length > 0) {
+          adjCollieryName = collieryNames.join(', ');
+        }
+        if (areaNames.length > 0 && !adjAreaName) {
+          adjAreaName = areaNames.join(', ');
+        }
+      }
+    }
+
+    // 3. If colliery is known but area is missing, resolve area from mine master
+    if (adjCollieryName && !adjAreaName && this.queryService) {
+      try {
+        const m = await this.queryService.getMineMaster(adjCollieryName);
+        if (m && m.area_cd) {
+          const a = await this.queryService.getAreaMaster(m.area_cd);
+          if (a && a.area_en) adjAreaName = a.area_en;
+        }
+      } catch {
+        // non-fatal lookup fallback
+      }
+    }
 
     const displayAdjColliery = adjCollieryName || '[Adjacent Colliery Name]';
     const displayAdjArea = adjAreaName || '[Adjacent Area Name]';

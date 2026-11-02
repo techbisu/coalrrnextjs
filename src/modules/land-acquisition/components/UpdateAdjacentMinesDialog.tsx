@@ -113,6 +113,8 @@ export function UpdateAdjacentMinesDialog({
       queryClient.invalidateQueries({ queryKey: ['workflow-snapshot'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-detail', schedule.id] })
       queryClient.invalidateQueries({ queryKey: ['proposal', schedule.id] })
+      queryClient.invalidateQueries({ queryKey: ['proposal-section-status', schedule.id] })
+      queryClient.invalidateQueries({ queryKey: ['proposal-section-status'] })
       router.refresh()
     } catch (error: any) {
       toast.error(error.message || 'An error occurred')

@@ -4,7 +4,6 @@ import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepos
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
 import { ResolverRegistry } from '../ResolverRegistry'
 import { DocxGeneratorEngine } from '@/lib/engines'
-import { uploadFileUseCase, deleteFileUseCase } from '@/infrastructure/di/modules/file.di'
 import { IPdfConversionAdapter, LibreOfficeConversionAdapter, WatermarkQrBakingService } from '@/lib/engines/pdf'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { EventBus } from '@/core/notifications/EventBus'
@@ -141,6 +140,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       const docxBuf = DocxGeneratorEngine.generate(template.storage_path, mergedPayload)
 
       // 7. Save new DOCX file via uploadFileUseCase FIRST
+      const { uploadFileUseCase, deleteFileUseCase } = await import('@/infrastructure/di/modules/file.di')
       const docxFileName = `${template.template_code}_${instance.application_id}.docx`
       
       const docxUploadResult = await uploadFileUseCase.execute({

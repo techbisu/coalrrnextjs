@@ -413,7 +413,8 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
           employment_proposed_count: data.proposal.employment_proposed_count ?? 0,
           employment_system: data.proposal.employment_system ?? 'PACKAGE_DEAL',
           overall_status: data.proposal.overall_status ?? 'Drafting',
-          entry_by: data.proposal.entry_by
+          entry_by: data.proposal.entry_by,
+          cross_colliery_cds: (data.proposal as any).cross_colliery_cds ?? (data.proposal as any).adjacent_collieries ?? [],
         }
       });
 
@@ -1299,7 +1300,7 @@ export class PrismaAcqProposalRepository implements IProposalRepository {
       where: {
         proposal_id: proposalId,
         del_ts: null,
-        acq_status: { notIn: ['CANCELLED', 'WITHDRAWN', 'CLOSED'] }
+        acq_status: { notIn: ['DROPPED'] }
       },
       select: {
         schedule_id: true,

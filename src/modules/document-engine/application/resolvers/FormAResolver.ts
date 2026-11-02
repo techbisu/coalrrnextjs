@@ -2,7 +2,6 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
-import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
 /**
  * FormAResolver — Statutory Form-A Employment Application Form Resolver
@@ -103,6 +102,7 @@ export class FormAResolver implements IDocumentResolver {
             include: { file_version: { orderBy: { version_number: 'desc' }, take: 1 } },
           })
           if (fileRec?.file_version?.[0]?.storage_path) {
+            const { storageProvider } = await import('@/infrastructure/di/modules/file.di')
             photoBuffer = await storageProvider.download(fileRec.file_version[0].storage_path)
           }
         } catch (err) {

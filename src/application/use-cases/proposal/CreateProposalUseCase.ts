@@ -62,6 +62,23 @@ export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, Cr
       return Fail('Project must be locked')
     }
 
+    const targetCollieryCode = project.mineCds[0] || request.colliery_code || request.area_office || (project as any).area_cd || project.id || 'UNK'
+    let resolvedAdjacentCollieries = request.adjacent_collieries
+    if (!resolvedAdjacentCollieries || resolvedAdjacentCollieries.length === 0) {
+      try {
+        const { db } = await import('@/lib/db')
+        const targetMine = await db.mine.findUnique({
+          where: { mine_cd: targetCollieryCode },
+          select: { adjacent_mine_ids: true },
+        })
+        if (targetMine && Array.isArray(targetMine.adjacent_mine_ids) && targetMine.adjacent_mine_ids.length > 0) {
+          resolvedAdjacentCollieries = targetMine.adjacent_mine_ids
+        }
+      } catch {
+        // Fallback to provided or empty array
+      }
+    }
+
     // 2. Validate and create domain entity
     const proposalResult = Proposal.create({
       projectId: request.project_id,
@@ -71,8 +88,8 @@ export class CreateProposalUseCase implements IUseCase<CreateProposalRequest, Cr
       proposedBy: request.user_name,
       proposedByRole: request.user_role,
       areaOffice: request.area_office || (project as any).area_cd || 'UNK',
-      collieryCode: project.mineCds[0] || request.colliery_code || request.area_office || (project as any).area_cd || project.id || 'UNK',
-      adjacentCollieries: request.adjacent_collieries,
+      collieryCode: targetCollieryCode,
+      adjacentCollieries: resolvedAdjacentCollieries,
       notificationDate: request.notification_date,
       proposalNo: request.proposal_no,
       proposalType: request.proposal_type,
