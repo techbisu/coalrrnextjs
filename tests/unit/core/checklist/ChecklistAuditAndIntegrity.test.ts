@@ -7,6 +7,7 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { db } from '@/lib/db'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { ChecklistContextRegistry } from '@/core/checklist/registry/ChecklistContextRegistry'
+import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 
 vi.mock('@/core/workflow/services/SealDossierUseCase', () => ({
   sealDossierUseCase: {
@@ -86,6 +87,9 @@ vi.mock('@/lib/db', () => ({
     acq_proposal: {
       findUnique: vi.fn(),
       update: vi.fn().mockResolvedValue({ proposal_id: 'prop_1' }),
+    },
+    project: {
+      findUnique: vi.fn(),
     },
     user_org_scope: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -418,6 +422,110 @@ describe('Plan 5.1: Immutable Audit Activity Logging & Cryptographic Seals (K19,
       })
 
       expect(adminResult.isSuccess).toBe(true)
+    })
+
+    it('enforces BR-23 — allows UNIT officer assigned to cross_colliery adjacent mine', async () => {
+      vi.mocked(db.user_org_scope.findMany).mockResolvedValue([
+        { id: 'scope_adj', user_id: 55, scope_level: 'UNIT', area_cd: '4999', mine_cd: 'M999', effective_to: null } as any,
+      ])
+
+      vi.mocked(db.acq_proposal.findUnique).mockResolvedValue({
+        proposal_id: 'prop_cross_1',
+        area_cd: '4101',
+        mine_cd: '4103',
+        cross_colliery_cds: ['M999'],
+      } as any)
+
+      const result = await useCase.execute({
+        moduleCode: MODULE_CODES.LAND_SCHEDULE,
+        chk_id: ruleUuid,
+        checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        checkableId: 'prop_cross_1',
+        userInput: { verified: true },
+        userId: '55',
+        user: { permissions: ['land.submit'] },
+      })
+
+      expect(result.isSuccess).toBe(true)
+    })
+
+    it('enforces BR-23 — allows UNIT officer with area-wide assignment (mine_cd: null) on mines in area', async () => {
+      vi.mocked(db.user_org_scope.findMany).mockResolvedValue([
+        { id: 'scope_wide', user_id: 56, scope_level: 'UNIT', area_cd: 'AREA_NORTH', mine_cd: null, effective_to: null } as any,
+      ])
+
+      vi.mocked(db.acq_proposal.findUnique).mockResolvedValue({
+        proposal_id: 'prop_north_wide',
+        area_cd: 'AREA_NORTH',
+        mine_cd: 'MINE_A',
+      } as any)
+
+      const result = await useCase.execute({
+        moduleCode: MODULE_CODES.LAND_SCHEDULE,
+        chk_id: ruleUuid,
+        checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        checkableId: 'prop_north_wide',
+        userInput: { verified: true },
+        userId: '56',
+        user: { permissions: ['land.submit'] },
+      })
+
+      expect(result.isSuccess).toBe(true)
+    })
+
+    it('enforces BR-23 — preserves multiple mine assignments for UNIT user', async () => {
+      const scopes = [
+        { id: '1', user_id: 57, scope_level: 'UNIT', area_cd: 'AREA_NORTH', mine_cd: 'MINE_A', effective_to: null },
+        { id: '2', user_id: 57, scope_level: 'UNIT', area_cd: 'AREA_NORTH', mine_cd: 'MINE_B', effective_to: null },
+      ]
+      const effectiveScope = UserScopeService.buildEffectiveScope(scopes as any)
+      expect(effectiveScope.level).toBe('UNIT')
+      if (effectiveScope.level === 'UNIT') {
+        expect(effectiveScope.unitsByArea['AREA_NORTH']).toContain('MINE_A')
+        expect(effectiveScope.unitsByArea['AREA_NORTH']).toContain('MINE_B')
+      }
+    })
+
+    it('enforces BR-23 — ignores expired scopes and uses active scope', async () => {
+      const expiredDate = new Date(Date.now() - 1000000)
+      const scopes = [
+        { id: '1', user_id: 58, scope_level: 'AREA', area_cd: 'OLD_AREA', mine_cd: null, effective_to: expiredDate },
+        { id: '2', user_id: 58, scope_level: 'AREA', area_cd: 'NEW_AREA', mine_cd: null, effective_to: null },
+      ]
+      const effectiveScope = UserScopeService.buildEffectiveScope(scopes as any)
+      expect(effectiveScope.level).toBe('AREA')
+      if (effectiveScope.level === 'AREA') {
+        expect(effectiveScope.areaIds).toContain('NEW_AREA')
+        expect(effectiveScope.areaIds).not.toContain('OLD_AREA')
+      }
+    })
+
+    it('enforces BR-23 — validates project scope correctly', async () => {
+      vi.mocked(db.user_org_scope.findMany).mockResolvedValue([
+        { id: '1', user_id: 59, scope_level: 'AREA', area_cd: 'AREA_NORTH', mine_cd: null, effective_to: null } as any,
+      ])
+      vi.mocked(db.project.findUnique).mockResolvedValue({
+        projCd: 'PROJ_001',
+        project_mines: [
+          {
+            mine_cd: 'MINE_SOUTH',
+            mine: { area_cd: 'AREA_SOUTH', mine_cd: 'MINE_SOUTH' },
+          },
+        ],
+      } as any)
+
+      const failResult = await useCase.execute({
+        moduleCode: MODULE_CODES.PROJECT,
+        chk_id: ruleUuid,
+        checkableType: CHECKABLE_ENTITY_TYPES.PROJECT,
+        checkableId: 'PROJ_001',
+        userInput: { checked: true },
+        userId: '59',
+        user: { permissions: ['project.edit'] },
+      })
+
+      expect(failResult.isFailure).toBe(true)
+      expect(failResult.error).toContain("Forbidden: entity is outside user's organization scope (BR-23)")
     })
   })
 

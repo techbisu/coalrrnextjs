@@ -65,28 +65,67 @@ export class UserScopeService {
   }
 
   /**
-   * Converts a list of user_org_scope rows (for a UNIT user) into the EffectiveScope format.
+   * Converts a list of user_org_scope rows into the EffectiveScope format.
+   * Filters out expired rows (effective_to in the past), respects HQ privilege,
+   * aggregates all distinct areas for AREA level, and all distinct mines across areas for UNIT level.
    */
-  static buildEffectiveScope(scopes: { scope_level: ScopeLevel, area_cd: string | null, mine_cd: string | null }[]): EffectiveScope {
-    if (scopes.length === 0) return { level: 'HQ' }; // Default or no access? Usually HQ or throw. We'll default to HQ for admins if no scope, but better logic might be needed.
-    
-    // In reality, active scope must be unique per user or multiple? The DB says "unique active per user".
-    // Wait, the prompt says "UNIT user with two mine assignments sees both", this implies multiple active rows, or a single row with multiple mines?
-    // "CREATE UNIQUE INDEX uq_scope_active_per_user ON "UserOrgScope"(user_id) WHERE effective_to IS NULL"
-    // Wait, if it's UNIQUE on user_id, how can a UNIT user have TWO mine assignments?
-    // The prompt says: "UNIT user with two mine assignments sees both"
-    // But the unique index `uq_scope_active_per_user` explicitly restricts it to ONE active row per user!
-    // Ah, wait! If they are assigned to an AREA, they see all mines. If they need multiple mines, how is it represented? 
-    // Maybe `mine_cd` is an array? No, `mine_cd String?`.
-    // Let's assume `buildEffectiveScope` takes the single active row.
-    const active = scopes[0];
-    if (active.scope_level === 'HQ') return { level: 'HQ' };
-    if (active.scope_level === 'AREA' && active.area_cd) return { level: 'AREA', areaIds: [active.area_cd] };
-    if (active.scope_level === 'UNIT' && active.area_cd && active.mine_cd) {
-      // Since it's only one row per user based on unique index, they have 1 mine.
-      return { level: 'UNIT', unitsByArea: { [active.area_cd]: [active.mine_cd] } };
+  static buildEffectiveScope(
+    scopes: { scope_level: ScopeLevel; area_cd: string | null; mine_cd: string | null; effective_to?: Date | string | null }[]
+  ): EffectiveScope {
+    if (!scopes || scopes.length === 0) return { level: 'HQ' };
+
+    const now = Date.now();
+    const activeScopes = scopes.filter(s => {
+      if (!s.effective_to) return true;
+      const exp = new Date(s.effective_to).getTime();
+      return isNaN(exp) || exp > now;
+    });
+
+    if (activeScopes.length === 0) return { level: 'HQ' };
+
+    // Any active HQ scope elevates to HQ
+    if (activeScopes.some(s => s.scope_level === 'HQ')) {
+      return { level: 'HQ' };
     }
-    
+
+    const areaScopes = activeScopes.filter(s => s.scope_level === 'AREA' && s.area_cd);
+    const unitScopes = activeScopes.filter(s => s.scope_level === 'UNIT' && s.area_cd);
+
+    if (areaScopes.length > 0 && unitScopes.length === 0) {
+      const areaIds = Array.from(new Set(areaScopes.map(s => s.area_cd!.trim())));
+      return { level: 'AREA', areaIds };
+    }
+
+    if (unitScopes.length > 0) {
+      const unitsByArea: Record<string, string[]> = {};
+      for (const s of unitScopes) {
+        if (!s.area_cd) continue;
+        const areaKey = s.area_cd.trim();
+        if (!unitsByArea[areaKey]) {
+          unitsByArea[areaKey] = [];
+        }
+        if (s.mine_cd) {
+          const mineKey = s.mine_cd.trim();
+          if (!unitsByArea[areaKey].includes(mineKey)) {
+            unitsByArea[areaKey].push(mineKey);
+          }
+        }
+      }
+
+      // If user also has AREA scopes, AREA level covers all mines in those areas
+      if (areaScopes.length > 0) {
+        const areaIds = Array.from(new Set(areaScopes.map(s => s.area_cd!.trim())));
+        return { level: 'AREA', areaIds };
+      }
+
+      return { level: 'UNIT', unitsByArea };
+    }
+
+    if (areaScopes.length > 0) {
+      const areaIds = Array.from(new Set(areaScopes.map(s => s.area_cd!.trim())));
+      return { level: 'AREA', areaIds };
+    }
+
     return { level: 'HQ' };
   }
 }

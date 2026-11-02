@@ -19,17 +19,26 @@ export async function resolveActorPermissionNames(actorUserId: number | string |
     return cached.names
   }
 
-  const rows = await db.role_has_permission.findMany({
-    where: {
-      role: {
-        model_has_role: {
-          some: { model_type: 'user', model_id: key },
+  const [roleRows, directRows] = await Promise.all([
+    db.role_has_permission.findMany({
+      where: {
+        role: {
+          model_has_role: {
+            some: { model_type: 'user', model_id: key },
+          },
         },
       },
-    },
-    select: { permission: { select: { name: true } } },
-  })
-  const names = new Set(rows.map(r => r.permission.name))
+      select: { permission: { select: { name: true } } },
+    }),
+    db.model_has_permission.findMany({
+      where: { model_type: 'user', model_id: key },
+      select: { permission: { select: { name: true } } },
+    }),
+  ])
+  const names = new Set([
+    ...roleRows.map(r => r.permission.name),
+    ...directRows.map(d => d.permission.name),
+  ])
   permissionMemo.set(key, { at: Date.now(), names })
   return names
 }

@@ -53,7 +53,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (!body?.itemKey || !body.status) return badRequest('itemKey and status required')
 
     const result = await updateChecklistSubmissionUseCase.execute({
-      moduleCode: MODULE_CODES.LAND_SCHEDULE, checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, checkableId: id, chk_id: body.itemKey, requirementId: body.itemKey, userId: String(user.id)
+      moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      checkableType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      checkableId: id,
+      chk_id: body.itemKey,
+      requirementId: body.itemKey,
+      userId: String(user.id),
+      user: {
+        roles: user.roles,
+        permissions: user.permissions,
+        scope: user.scope,
+      },
     })
 
     if (result.isFailure) {

@@ -27,6 +27,11 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       documentId: body.documentId,
       userInput: body.userInput,
       userId: auth.user.id,
+      user: {
+        roles: auth.user.roles,
+        permissions: auth.user.permissions,
+        scope: auth.user.scope,
+      },
     })
 
     if (result.isFailure) return badRequest(String(result.error))

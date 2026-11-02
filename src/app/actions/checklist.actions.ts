@@ -63,7 +63,12 @@ export async function updateChecklistSubmission(req: {
   const result = await Container.updateChecklistSubmissionUseCase!.execute({
     ...parseResult.data,
     moduleCode,
-    userId: user.id
+    userId: user.id,
+    user: {
+      roles: user.roles,
+      permissions: user.permissions,
+      scope: user.scope,
+    },
   });
 
   if (result.isFailure) {

@@ -9,7 +9,7 @@ import { Audit } from '@/core/audit/services/AuditService'
 import { isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { UserScopeService } from '@/core/authorization/services/UserScopeService'
 import { ChecklistIntegrityService } from '../services/ChecklistIntegrityService'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { resolveActorPermissionNames } from '@/core/authorization/utils/actor-permissions'
 import type { GetChecklistStatusUseCase } from './GetChecklistStatusUseCase'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
@@ -31,6 +31,7 @@ export interface UpdateChecklistSubmissionRequest {
   user?: {
     roles?: string[];
     permissions?: string[];
+    scope?: any;
   };
 }
 
@@ -68,6 +69,51 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
     } catch {
       return undefined
     }
+  }
+
+  private checkProposalInScope(
+    scope: any,
+    proposal: { area_cd: string | null; mine_cd: string | null; cross_colliery_cds?: any }
+  ): boolean {
+    if (!scope || scope.level === 'HQ') return true
+
+    const proposalArea = proposal.area_cd ? proposal.area_cd.trim().toUpperCase() : ''
+    const proposalMine = proposal.mine_cd ? proposal.mine_cd.trim().toUpperCase() : ''
+
+    if (scope.level === 'AREA') {
+      const userAreaIds = (scope.areaIds || []).map((a: string) => a.trim().toUpperCase())
+      return proposalArea ? userAreaIds.includes(proposalArea) : false
+    }
+
+    if (scope.level === 'UNIT') {
+      const matchedAreaKey = Object.keys(scope.unitsByArea || {}).find(
+        k => k.trim().toUpperCase() === proposalArea
+      )
+      const unitMines = matchedAreaKey
+        ? (scope.unitsByArea[matchedAreaKey] ?? []).map((m: string) => m.trim().toUpperCase())
+        : []
+
+      // If unit officer has area-wide assignment in this area (no specific mines)
+      if (matchedAreaKey && unitMines.length === 0) {
+        return true
+      }
+      if (proposalMine && unitMines.includes(proposalMine)) {
+        return true
+      }
+      if (proposal.cross_colliery_cds) {
+        const crossCollieries: string[] = Array.isArray(proposal.cross_colliery_cds)
+          ? proposal.cross_colliery_cds.map((c: any) => String(c).trim().toUpperCase())
+          : []
+        const allUserMines = Object.values(scope.unitsByArea || {})
+          .flat()
+          .map((m: any) => String(m).trim().toUpperCase())
+        if (crossCollieries.some(c => allUserMines.includes(c))) {
+          return true
+        }
+      }
+    }
+
+    return false
   }
 
   async execute(req: UpdateChecklistSubmissionRequest): Promise<Result<any>> {
@@ -112,35 +158,126 @@ export class UpdateChecklistSubmissionUseCase implements IUseCase<UpdateChecklis
           const userIdNum = Number(req.userId)
           if (!isNaN(userIdNum)) {
             try {
-              const scopes = await db.user_org_scope.findMany({
-                where: { user_id: userIdNum },
-              })
-              if (scopes && scopes.length > 0) {
-                const scope = UserScopeService.buildEffectiveScope(scopes as any)
+              let scope = req.user?.scope
+              if (!scope) {
+                const scopes = await db.user_org_scope.findMany({
+                  where: { user_id: userIdNum, effective_to: null },
+                })
+                if (scopes && scopes.length > 0) {
+                  scope = UserScopeService.buildEffectiveScope(scopes as any)
+                }
+              }
+
+              if (scope) {
+                let canonicalType = req.checkableType
+                try {
+                  canonicalType = normalizeCheckableEntityType(req.checkableType)
+                } catch {
+                  canonicalType = (req.checkableType || '').toLowerCase()
+                }
+
                 const isLandSchedule =
-                  req.checkableType === 'acq_land_schedule' ||
-                  req.checkableType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-                  req.checkableType === 'acq_proposal'
+                  canonicalType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
+                  canonicalType === 'acq_land_schedule' ||
+                  canonicalType === 'acq_proposal' ||
+                  canonicalType === 'land_schedule'
 
                 if (isLandSchedule) {
-                  const proposal = await db.acq_proposal.findUnique({
+                  let proposal = await db.acq_proposal.findUnique({
                     where: { proposal_id: req.checkableId },
-                    select: { area_cd: true, mine_cd: true },
+                    select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
                   })
+
+                  // If not found by proposal_id UUID, check if checkableId is plot_schedule ID
+                  if (!proposal) {
+                    try {
+                      const plot = await db.plot_schedule.findFirst({
+                        where: {
+                          OR: [
+                            { proposal_id: req.checkableId },
+                            ...(isNaN(Number(req.checkableId)) ? [] : [{ schedule_id: BigInt(req.checkableId) }]),
+                          ],
+                        },
+                        select: {
+                          acq_proposal: {
+                            select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+                          },
+                        },
+                      })
+                      if (plot?.acq_proposal) {
+                        proposal = plot.acq_proposal
+                      }
+                    } catch {}
+                  }
+
                   if (proposal) {
+                    if (!this.checkProposalInScope(scope, proposal)) {
+                      return Result.fail("Forbidden: entity is outside user's organization scope (BR-23)")
+                    }
+                  }
+                } else if (
+                  canonicalType === CHECKABLE_ENTITY_TYPES.PROJECT ||
+                  canonicalType === 'project' ||
+                  canonicalType === 'project_master'
+                ) {
+                  const proj = await db.project.findUnique({
+                    where: { projCd: req.checkableId },
+                    select: {
+                      project_mines: {
+                        select: {
+                          mine_cd: true,
+                          mine: { select: { area_cd: true, mine_cd: true } },
+                        },
+                      },
+                    },
+                  })
+                  if (proj && proj.project_mines && proj.project_mines.length > 0) {
                     let isAllowed = false
                     if (scope.level === 'HQ') {
                       isAllowed = true
                     } else if (scope.level === 'AREA') {
-                      isAllowed = proposal.area_cd ? (scope.areaIds || []).includes(proposal.area_cd) : false
+                      const userAreaIds = (scope.areaIds || []).map((a: string) => a.trim().toUpperCase())
+                      const projAreas = proj.project_mines.map(pm => pm.mine.area_cd ? pm.mine.area_cd.trim().toUpperCase() : '').filter(Boolean)
+                      isAllowed = projAreas.some(pa => userAreaIds.includes(pa))
                     } else if (scope.level === 'UNIT') {
-                      if (proposal.area_cd && proposal.mine_cd) {
-                        const unitMines = scope.unitsByArea[proposal.area_cd] ?? []
-                        isAllowed = unitMines.includes(proposal.mine_cd)
-                      }
+                      const userMines = Object.values(scope.unitsByArea || {})
+                        .flat()
+                        .map((m: any) => String(m).trim().toUpperCase())
+                      const projMines = proj.project_mines.map(pm => pm.mine_cd ? pm.mine_cd.trim().toUpperCase() : '').filter(Boolean)
+                      isAllowed = projMines.some(pm => userMines.includes(pm))
                     }
                     if (!isAllowed) {
                       return Result.fail("Forbidden: entity is outside user's organization scope (BR-23)")
+                    }
+                  }
+                } else if (canonicalType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+                  const payroll = await db.compensation_payroll.findUnique({
+                    where: { id: req.checkableId },
+                    select: {
+                      acq_proposal: {
+                        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+                      },
+                    },
+                  })
+                  if (payroll?.acq_proposal) {
+                    if (!this.checkProposalInScope(scope, payroll.acq_proposal)) {
+                      return Result.fail("Forbidden: entity is outside user's organization scope (BR-23)")
+                    }
+                  }
+                } else if (canonicalType === CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM) {
+                  const claim = await db.form_i_claim.findUnique({
+                    where: { id: req.checkableId },
+                    select: { proposal_id: true },
+                  })
+                  if (claim?.proposal_id) {
+                    const proposal = await db.acq_proposal.findUnique({
+                      where: { proposal_id: claim.proposal_id },
+                      select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+                    })
+                    if (proposal) {
+                      if (!this.checkProposalInScope(scope, proposal)) {
+                        return Result.fail("Forbidden: entity is outside user's organization scope (BR-23)")
+                      }
                     }
                   }
                 }
