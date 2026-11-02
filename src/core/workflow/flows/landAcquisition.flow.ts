@@ -42,7 +42,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     [LA_CBA_STATES.UNIT_SUBMITTED]: {
       code: LA_CBA_STATES.UNIT_SUBMITTED,
       label: 'Unit Submitted',
-      assignedRole: 'Surveyor',
+      assignedRole: 'UnitOffice',
     },
     [LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
@@ -464,7 +464,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.UNIT_SUBMITTED]: {
       code: LA_DP_STATES.UNIT_SUBMITTED,
       label: 'Unit Submitted',
-      assignedRole: 'Surveyor',
+      assignedRole: 'UnitOffice',
     },
     [LA_DP_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
@@ -845,7 +845,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     [LA_RFCTLARR_STATES.UNIT_SUBMITTED]: {
       code: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
       label: 'Unit Submitted',
-      assignedRole: 'Surveyor',
+      assignedRole: 'UnitOffice',
     },
     [LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,

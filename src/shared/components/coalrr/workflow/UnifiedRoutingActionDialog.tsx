@@ -230,15 +230,16 @@ export function UnifiedRoutingActionDialog({
     }
   }, [open, defaultAction, targetPhase, initialProcessId, reset])
 
-  // Extract candidate users matching target desk role
+  // Extract candidate users matching target desk role (excluding current actor)
   const candidateUsers = useMemo<DeskAssignee[]>(() => {
     const list: DeskAssignee[] = []
     const seen = new Set<number>()
+    const currentUserId = user?.id ? Number(user.id) : null
 
     const routeDesks = routePreviewData?.route?.desks || []
     for (const d of routeDesks) {
       for (const a of d.assignees || []) {
-        if (!seen.has(a.userId)) {
+        if (!seen.has(a.userId) && (currentUserId === null || a.userId !== currentUserId)) {
           seen.add(a.userId)
           list.push({ ...a, role: d.role })
         }
@@ -247,14 +248,14 @@ export function UnifiedRoutingActionDialog({
 
     const routeAssignees = routePreviewData?.route?.assignees || []
     for (const a of routeAssignees) {
-      if (!seen.has(a.userId)) {
+      if (!seen.has(a.userId) && (currentUserId === null || a.userId !== currentUserId)) {
         seen.add(a.userId)
         list.push(a)
       }
     }
 
     return list
-  }, [routePreviewData])
+  }, [routePreviewData, user])
 
   // Execute Route Mutation calling POST /api/workflow/spine/route
   const executeMutation = useMutation({

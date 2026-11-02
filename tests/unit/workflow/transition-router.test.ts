@@ -17,6 +17,7 @@ vi.mock('@/lib/db', () => {
   const users = [
     { user_id: 1, name: 'Unit Clerk 4103', email: 'landclerk@coalrr.gov.in' },
     { user_id: 2, name: 'Area LO 4101', email: 'area@coalrr.gov.in' },
+    { user_id: 3, name: 'Unit Officer 4103', email: 'unitofficer@coalrr.gov.in' },
     { user_id: 4, name: 'Adjacent Clerk M999', email: 'adj.landclerk@coalrr.gov.in' },
   ]
   return {
@@ -70,8 +71,15 @@ vi.mock('@/lib/db', () => {
       model_has_role: {
         findMany: vi.fn(async ({ where }: any) => {
           const role = where.role?.name
-          if (role === 'Surveyor' || role === 'Colliery Manager' || role === 'Project Agent') {
-            return [{ model_id: '1' }, { model_id: '4' }] // holders on both mines
+          if (
+            role === 'Surveyor' ||
+            role === 'Colliery Manager' ||
+            role === 'Project Agent' ||
+            role === 'UnitOffice' ||
+            role === 'Unit Office' ||
+            role === 'Unit Officer'
+          ) {
+            return [{ model_id: '1' }, { model_id: '3' }, { model_id: '4' }] // holders on both mines
           }
           if (role === 'AreaLandOfficer' || role === 'Area Land Officer') return [{ model_id: '2' }]
           return []
@@ -84,7 +92,7 @@ vi.mock('@/lib/db', () => {
           return users.filter(u => {
             if (!ids.includes(u.user_id)) return false
             if (!scope) return true // HQ: unscoped
-            if (scope.mine_cd === '4103') return u.user_id === 1
+            if (scope.mine_cd === '4103') return u.user_id === 1 || u.user_id === 3
             if (scope.mine_cd === 'M999') return u.user_id === 4
             if (scope.area_cd === '4101') return u.user_id === 2
             return false
@@ -122,15 +130,17 @@ describe('TransitionRouter (Section 4.1)', () => {
     })
     expect(route.machineCode).toBe('LAND_SCHEDULE_CBA')
     expect(route.targetGroups).toEqual(['UnitSubmitted'])
-    expect(route.desks.map(d => d.role).sort()).toEqual(['Surveyor'])
+    expect(route.desks.map(d => d.role).sort()).toEqual(['UnitOffice'])
     for (const desk of route.desks) {
       expect(desk.scope).toEqual({ level: 'UNIT', areaCd: '4101', mineCd: '4103' })
       expect(desk.scopeMode).toBe('SAME_TIER')
-      expect(desk.assignees.map(a => a.userId)).toEqual([1])
+      expect(desk.assignees.map(a => a.userId)).toEqual([1, 3])
       expect(desk.vacant).toBe(false)
     }
-    expect(route.assignees.every(a => a.userId === 1)).toBe(true)
+    expect(route.assignees.map(a => a.userId)).toEqual([1, 3])
     expect(route.suggestions.length).toBeGreaterThan(0)
+    // actorUserId 1 excluded from forward suggestions
+    expect(route.suggestions.map(s => s.userId)).toEqual([3])
     expect(route.warnings).toEqual([])
   })
 

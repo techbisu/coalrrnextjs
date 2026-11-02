@@ -102,16 +102,51 @@ async function loadLastForwardIntoActor(
   return { userId: Number(hit.actor_user_id), role: hit.actor_role ?? null }
 }
 
+export function normalizeRoleName(str: string): string {
+  return str.toLowerCase().replace(/[\s\-_]+/g, '').replace(/officer$/, 'office')
+}
+
 export async function usersForDesk(
   role: string,
   scope: RouteDesk['scope'],
 ): Promise<RouteDesk['assignees']> {
+  const targetNorm = normalizeRoleName(role)
+  let matchingRoleNames = [role]
+  try {
+    if (db.role?.findMany) {
+      const allRoles = await db.role.findMany({ select: { name: true } })
+      const matched = allRoles
+        .filter(r => normalizeRoleName(r.name) === targetNorm)
+        .map(r => r.name)
+      if (matched.length > 0) {
+        matchingRoleNames = Array.from(new Set([role, ...matched]))
+      }
+    }
+  } catch {}
+
   // model_has_role is polymorphic (no user back-relation): resolve holders
   // from the role side first, then scope-filter the user rows.
-  const holders = await db.model_has_role.findMany({
-    where: { model_type: 'user', role: { name: role } },
+  let holders = await db.model_has_role.findMany({
+    where: {
+      model_type: 'user',
+      role: { name: matchingRoleNames.length === 1 ? matchingRoleNames[0] : ({ in: matchingRoleNames } as any) },
+    },
     select: { model_id: true },
   })
+
+  if (holders.length === 0 && matchingRoleNames.length > 1) {
+    for (const rName of matchingRoleNames) {
+      const h = await db.model_has_role.findMany({
+        where: { model_type: 'user', role: { name: rName } },
+        select: { model_id: true },
+      })
+      if (h.length > 0) {
+        holders = h
+        break
+      }
+    }
+  }
+
   const userIds = holders.map(h => Number(h.model_id)).filter(n => Number.isFinite(n))
   if (userIds.length === 0) return []
 
@@ -137,7 +172,11 @@ export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | n
        FROM public.role r
        JOIN public.role_has_permission rhp ON rhp.role_id = r.role_id
        JOIN public.permission p ON p.permission_id = rhp.permission_id
-      WHERE r.name = $1 AND p.name LIKE 'tier.%'
+      WHERE (
+        r.name = $1
+        OR LOWER(REGEXP_REPLACE(r.name, '[\\s\\-_]+', '', 'g')) = LOWER(REGEXP_REPLACE($1, '[\\s\\-_]+', '', 'g'))
+        OR LOWER(REGEXP_REPLACE(REGEXP_REPLACE(r.name, '[\\s\\-_]+', '', 'g'), 'officer$', 'office')) = LOWER(REGEXP_REPLACE(REGEXP_REPLACE($1, '[\\s\\-_]+', '', 'g'), 'officer$', 'office'))
+      ) AND p.name LIKE 'tier.%'
       ORDER BY p.name`,
     role,
   )
@@ -289,9 +328,11 @@ export class TransitionRouter {
     const assignees = desks.flatMap(d =>
       d.assignees.map(a => ({ userId: a.userId, name: a.name, email: a.email, role: d.role }))
     )
+    const actorNum = Number(actorUserId)
     const suggestions = desks
       .filter(d => !d.vacant)
       .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+      .filter(s => intent !== 'forward' || !Number.isFinite(actorNum) || s.userId !== actorNum)
 
     return {
       machineCode,
@@ -323,6 +364,7 @@ export class TransitionRouter {
     }
 
     const routes: ResolvedRoute[] = []
+    const actorNum = Number(actorUserId)
     for (const mineCd of entityScope.crossCollieryCds) {
       const mine = await db.mine.findUnique({ where: { mine_cd: mineCd }, select: { area_cd: true } })
       if (!mine) {
@@ -350,6 +392,7 @@ export class TransitionRouter {
       route.suggestions = route.desks
         .filter(d => !d.vacant)
         .flatMap(d => d.assignees.slice(0, 3).map(a => ({ userId: a.userId, name: a.name, role: d.role })))
+        .filter(s => !Number.isFinite(actorNum) || s.userId !== actorNum)
       route.scopeMode = 'MULTI_TARGET'
       routes.push(route)
     }

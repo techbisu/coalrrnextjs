@@ -59,6 +59,71 @@ export class ChecklistVerificationService {
       }
     }
 
+    // 2. Try evaluating through the canonical GetChecklistStatusUseCase (stage-aware, show_if-aware, document-attestation aware)
+    // Only attempt when no custom transaction/mock is injected
+    if (!this.prismaClient && !tx) {
+      try {
+        const { getChecklistStatusUseCase } = await import('@/infrastructure/di/modules/core.di')
+        if (getChecklistStatusUseCase) {
+          let moduleCode = entityType
+          let checkableType = entityType
+          try {
+            moduleCode = normalizeModuleCode(entityType)
+          } catch {}
+          try {
+            checkableType = normalizeCheckableEntityType(entityType)
+          } catch {}
+
+          const statusRes = await Promise.race([
+            getChecklistStatusUseCase.execute({
+              moduleCode,
+              checkableType,
+              checkableId: entityId,
+            }),
+            new Promise<null>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000)),
+          ]).catch(() => null)
+
+          if (statusRes && statusRes.isSuccess && statusRes.value) {
+            const status = statusRes.value
+            const currentStageCode = status.currentStage?.code || currentStage
+            // Items in the current active stage that are mandatory
+            const stageItems = (status.items || []).filter(
+              (i: any) =>
+                (i.stageCode === currentStageCode || !i.stageCode || (currentStage && i.stageCode === currentStage)) &&
+                Boolean(i.isMandatory)
+            )
+            const missing = stageItems.filter((i: any) => !i.isSatisfied)
+
+            if (missing.length > 0) {
+              return {
+                isSatisfied: false,
+                unsatisfiedCount: missing.length,
+                missingItems: missing.map(
+                  (i: any) => i.label || i.chkCode || i.title || i.ruleId || 'Mandatory checklist item'
+                ),
+                metadata: { currentStage: currentStageCode, unsatisfiedCount: missing.length },
+              }
+            }
+
+            if (status.isCurrentStageComplete === false && stageItems.length > 0) {
+              return {
+                isSatisfied: false,
+                unsatisfiedCount: stageItems.filter((i: any) => !i.isSatisfied).length || 1,
+                missingItems: stageItems
+                  .filter((i: any) => !i.isSatisfied)
+                  .map((i: any) => i.label || i.chkCode || 'Mandatory checklist item'),
+                metadata: { currentStage: currentStageCode },
+              }
+            }
+
+            return { isSatisfied: true, unsatisfiedCount: 0, missingItems: [] }
+          }
+        }
+      } catch {
+        // Fallback to direct DB query if use case is unavailable
+      }
+    }
+
     try {
       const client = await this.getPrisma(tx)
 
@@ -76,6 +141,8 @@ export class ChecklistVerificationService {
         },
       })
 
+      const isInitStage = !currentStage || currentStage === 'INIT' || currentStage === 'Drafting' || currentStage === 'DRAFTING'
+
       // If no submissions exist, inspect if mandatory rules exist
       if (!submissions || submissions.length === 0) {
         let moduleCode: string = entityType
@@ -90,35 +157,77 @@ export class ChecklistVerificationService {
             where: {
               module_code: moduleCode,
               is_mandatory: true,
+              is_active: true,
             },
           })
-          if (rules.length > 0) {
+          const relevantRules = isInitStage
+            ? rules.filter((r: any) => {
+                const chkCode = (r.chk_code || '').toUpperCase()
+                return !(
+                  chkCode.startsWith('CBA_SECTION_') ||
+                  chkCode.startsWith('SEC_') ||
+                  chkCode.startsWith('SEC19') ||
+                  chkCode.includes('DEED') ||
+                  chkCode.includes('MUTATION') ||
+                  chkCode === 'FORM_IV' ||
+                  chkCode === 'FORM_VII' ||
+                  chkCode === 'FORM_IX' ||
+                  chkCode === 'FORM_XI' ||
+                  chkCode === 'FORM_XXII'
+                )
+              })
+            : rules
+
+          if (relevantRules.length > 0) {
             return {
               isSatisfied: false,
-              unsatisfiedCount: rules.length,
-              missingItems: rules.map((r: any) => r.rule_name || r.rule_code || r.item_label || 'Mandatory requirement'),
-              metadata: { rulesCount: rules.length },
+              unsatisfiedCount: relevantRules.length,
+              missingItems: relevantRules.map((r: any) => r.title || r.chk_code || r.rule_name || 'Mandatory requirement'),
+              metadata: { rulesCount: relevantRules.length },
             }
           }
         }
         return { isSatisfied: true, unsatisfiedCount: 0, missingItems: [] }
       }
 
-      // Filter for mandatory rules that are not APPROVED or SATISFIED
+      const SATISFIED_STATUSES = new Set(['APPROVED', 'SATISFIED', 'SUBMITTED', 'AUTO_SATISFIED', 'COMPLETED'])
+
+      // Filter for mandatory rules that are not satisfied
       const unsatisfied = submissions.filter((s: any) => {
-        const isMandatory = s.checklist_requirement_rule?.is_mandatory === true
-        const isSatisfied = s.status === 'APPROVED' || s.status === 'SATISFIED'
-        return isMandatory && !isSatisfied
+        const rule = s.checklist_requirement_rule
+        const isMandatory = rule?.is_mandatory === true
+        if (!isMandatory) return false
+
+        // In init/drafting stages, future statutory section items do not gate forward
+        if (isInitStage && rule) {
+          const chkCode = (rule.chk_code || '').toUpperCase()
+          const isFutureSection =
+            chkCode.startsWith('CBA_SECTION_') ||
+            chkCode.startsWith('SEC_') ||
+            chkCode.startsWith('SEC19') ||
+            chkCode.includes('DEED') ||
+            chkCode.includes('MUTATION') ||
+            chkCode === 'FORM_IV' ||
+            chkCode === 'FORM_VII' ||
+            chkCode === 'FORM_IX' ||
+            chkCode === 'FORM_XI' ||
+            chkCode === 'FORM_XXII'
+          if (isFutureSection) return false
+        }
+
+        const isSatisfied = SATISFIED_STATUSES.has((s.status || '').toUpperCase())
+        return !isSatisfied
       })
 
       if (unsatisfied.length > 0) {
         const missingLabels = unsatisfied.map(
           (s: any) =>
+            s.checklist_requirement_rule?.title ||
+            s.checklist_requirement_rule?.chk_code ||
             s.checklist_requirement_rule?.item_label ||
             s.checklist_requirement_rule?.rule_name ||
-            s.checklist_requirement_rule?.rule_code ||
-            s.rule_id ||
-            'Unsatisfied item'
+            s.chk_id ||
+            'Checklist item'
         )
 
         return {
