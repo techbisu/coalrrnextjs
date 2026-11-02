@@ -181,16 +181,12 @@ export async function usersForDesk(
 
   const where: Record<string, unknown> = { user_id: { in: userIds }, is_active: true }
   if (scope.level === 'AREA' && scope.areaCd) {
-    where.user_org_scopes = { some: { area_cd: scope.areaCd, effective_to: null } }
+    where.user_org_scopes = { some: { area_cd: scope.areaCd } }
   } else if (scope.level === 'UNIT' && scope.areaCd && scope.mineCd) {
     where.user_org_scopes = {
       some: {
         area_cd: scope.areaCd,
-        OR: [
-          { mine_cd: scope.mineCd },
-          { mine_cd: null },
-        ],
-        effective_to: null,
+        mine_cd: scope.mineCd,
       },
     }
   } // HQ: unscoped

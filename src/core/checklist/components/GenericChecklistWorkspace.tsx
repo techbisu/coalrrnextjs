@@ -11,6 +11,7 @@ import { StageSectionCard } from './StageSectionCard'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES } from '@/core/config/module-codes.config'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import type { ChecklistStageDTO } from '../usecases/GetChecklistStatusUseCase'
+import { realtimePool } from '@/shared/utils/realtime-client'
 
 interface GenericChecklistWorkspaceProps {
   moduleCode?: string;
@@ -44,51 +45,37 @@ export function GenericChecklistWorkspace({
   const [selectedContextId, setSelectedContextId] = useState<string | undefined>()
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({})
 
-  // Real-time SSE synchronization across colliery desks (DEC-22, N3)
+  // Real-time SSE synchronization across colliery desks (multiplexed via shared pool)
   useEffect(() => {
     if (!checkableId || typeof window === 'undefined') return
 
     const streamUrl = `/api/workflow/realtime/stream?entityType=${encodeURIComponent(checkableType)}&entityId=${encodeURIComponent(checkableId)}`
-    let eventSource: EventSource | null = null
 
-    try {
-      eventSource = new EventSource(streamUrl)
-
-      const handleChecklistEvent = () => {
-        try {
-          queryClient.invalidateQueries({
-            queryKey: ['checklist', moduleCode, checkableType, checkableId],
-          })
-          if (onChanged) {
-            onChanged()
-          }
-        } catch (err) {
-          console.error('[GenericChecklistWorkspace] Error handling SSE event:', err)
+    const handleChecklistEvent = () => {
+      try {
+        queryClient.invalidateQueries({
+          queryKey: ['checklist', moduleCode, checkableType, checkableId],
+        })
+        if (onChanged) {
+          onChanged()
         }
+      } catch (err) {
+        console.error('[GenericChecklistWorkspace] Error handling SSE event:', err)
       }
+    }
 
-      eventSource.addEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
-      eventSource.addEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
-      eventSource.addEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
-      eventSource.addEventListener('DOCUMENT_GENERATED', handleChecklistEvent)
-      eventSource.addEventListener('DOCUMENT_PDF_READY', handleChecklistEvent)
+    const unsub1 = realtimePool.subscribe(streamUrl, 'CHECKLIST_UPDATED', handleChecklistEvent)
+    const unsub2 = realtimePool.subscribe(streamUrl, 'CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
+    const unsub3 = realtimePool.subscribe(streamUrl, 'WORKFLOW_UPDATED', handleChecklistEvent)
+    const unsub4 = realtimePool.subscribe(streamUrl, 'DOCUMENT_GENERATED', handleChecklistEvent)
+    const unsub5 = realtimePool.subscribe(streamUrl, 'DOCUMENT_PDF_READY', handleChecklistEvent)
 
-      eventSource.onerror = (err) => {
-        console.warn('[GenericChecklistWorkspace] SSE connection warning:', err)
-      }
-
-      return () => {
-        if (eventSource) {
-          eventSource.removeEventListener('CHECKLIST_UPDATED', handleChecklistEvent)
-          eventSource.removeEventListener('CHECKLIST_STAGE_SATISFIED', handleChecklistEvent)
-          eventSource.removeEventListener('WORKFLOW_UPDATED', handleChecklistEvent)
-          eventSource.removeEventListener('DOCUMENT_GENERATED', handleChecklistEvent)
-          eventSource.removeEventListener('DOCUMENT_PDF_READY', handleChecklistEvent)
-          eventSource.close()
-        }
-      }
-    } catch (err) {
-      console.warn('[GenericChecklistWorkspace] SSE setup failed:', err)
+    return () => {
+      unsub1()
+      unsub2()
+      unsub3()
+      unsub4()
+      unsub5()
     }
   }, [checkableId, checkableType, moduleCode, queryClient, onChanged])
 

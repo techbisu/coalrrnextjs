@@ -68,6 +68,7 @@ describe('Real-Time SSE Streaming and Cache Invalidation for Checklist Workspace
   let queryClient: QueryClient
 
   beforeEach(() => {
+    vi.useFakeTimers()
     vi.clearAllMocks()
     MockEventSource.instances = []
     originalEventSource = (globalThis as any).EventSource
@@ -82,6 +83,7 @@ describe('Real-Time SSE Streaming and Cache Invalidation for Checklist Workspace
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     ;(globalThis as any).EventSource = originalEventSource
   })
 
@@ -126,6 +128,9 @@ describe('Real-Time SSE Streaming and Cache Invalidation for Checklist Workspace
 
     // Unmount and verify cleanup
     unmount()
+    act(() => {
+      vi.advanceTimersByTime(2500)
+    })
     expect(es.closed).toBe(true)
     expect(es.listeners['CHECKLIST_UPDATED']?.length || 0).toBe(0)
   })
@@ -160,6 +165,9 @@ describe('Real-Time SSE Streaming and Cache Invalidation for Checklist Workspace
     })
 
     unmount()
+    act(() => {
+      vi.advanceTimersByTime(2500)
+    })
     expect(es.closed).toBe(true)
   })
 
@@ -192,6 +200,9 @@ describe('Real-Time SSE Streaming and Cache Invalidation for Checklist Workspace
     })
 
     unmount()
+    act(() => {
+      vi.advanceTimersByTime(2500)
+    })
     expect(es.closed).toBe(true)
   })
 })

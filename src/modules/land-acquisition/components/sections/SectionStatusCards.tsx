@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { timeAgo } from '@/lib/utils/formatters'
+import { realtimePool } from '@/shared/utils/realtime-client'
 
 export interface SectionStatusItem {
   key: string
@@ -83,13 +84,12 @@ export function SectionStatusCards({
     refetchInterval: 20 * 1000,
   })
 
-  // 2. Realtime SSE listener for SECTION_COMPLETED and WORKFLOW_UPDATED
+  // 2. Realtime SSE listener for SECTION_COMPLETED and WORKFLOW_UPDATED (multiplexed via shared pool)
   useEffect(() => {
     if (!proposalId) return
     const sseUrl = `/api/workflow/realtime/stream?entityType=${ACQ_LAND_SCHEDULE}&entityId=${encodeURIComponent(
       proposalId
     )}`
-    const eventSource = new EventSource(sseUrl)
 
     const handleUpdate = () => {
       queryClient.invalidateQueries({
@@ -97,15 +97,12 @@ export function SectionStatusCards({
       })
     }
 
-    eventSource.addEventListener('SECTION_COMPLETED', handleUpdate)
-    eventSource.addEventListener('WORKFLOW_UPDATED', handleUpdate)
-
-    eventSource.onerror = () => {
-      // EventSource auto-reconnects
-    }
+    const unsub1 = realtimePool.subscribe(sseUrl, 'SECTION_COMPLETED', handleUpdate)
+    const unsub2 = realtimePool.subscribe(sseUrl, 'WORKFLOW_UPDATED', handleUpdate)
 
     return () => {
-      eventSource.close()
+      unsub1()
+      unsub2()
     }
   }, [proposalId, queryClient])
 

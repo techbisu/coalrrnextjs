@@ -94,7 +94,8 @@ export class GeneratedDocumentChecklistAdapter {
     existingSubmission: any,
     userPermissions: string[] = [],
     currentStageCode: string = 'Drafting',
-    contextId?: string
+    contextId?: string,
+    modeOverride?: string
   ): Promise<{ status: ChecklistItemStatus; generatedDocInfo: GeneratedDocInfo; newlySubmitted: boolean }> {
     const templateCode =
       rule.input_schema?.template_code ||
@@ -159,12 +160,22 @@ export class GeneratedDocumentChecklistAdapter {
     // 2. Use the generic DocumentSignatureRequirementResolver for state-scoped signature evaluation
     let sigReq: DocumentSignatureRequirement | null = null
     if (instance) {
+      let resolvedMode = modeOverride || null
+      if (!resolvedMode && instance.resolver_signatures_json && Array.isArray(instance.resolver_signatures_json)) {
+        for (const sig of instance.resolver_signatures_json as any[]) {
+          const stateStr = String(sig.workflow_state || '').toUpperCase()
+          if (stateStr.startsWith('DP_')) { resolvedMode = 'dp'; break; }
+          if (stateStr.startsWith('CBA_')) { resolvedMode = 'cba'; break; }
+          if (stateStr.startsWith('RFCTLARR_')) { resolvedMode = 'rfctlarr'; break; }
+        }
+      }
       const fallbackRules = (instance.resolver_signatures_json as any[]) || steps.filter(s => s.type === 'SIGN')
       sigReq = await documentSignatureRequirementResolver.resolve(
         templateCode,
         instance.signature_data_json,
         currentStageCode,
-        fallbackRules
+        fallbackRules,
+        resolvedMode || undefined
       )
     }
 
@@ -283,9 +294,9 @@ export class GeneratedDocumentChecklistAdapter {
           ? DocumentFingerprintService.computeTemplateVersionHash(instance.document_template)
           : ((instance as any).template_ver_hash || '')
 
-        const fields = instance.final_fields_json || instance.resolver_fields_json
+        const fields = instance.resolver_fields_json || instance.final_fields_json
         const tables = instance.resolver_tables_json
-        const resolverPayloadHash = (instance as any).resolver_payload_hash ||
+        const resolverPayloadHash = instance.resolver_version || (instance as any).resolver_payload_hash ||
           DocumentFingerprintService.computeResolverPayloadHash({
             ...(fields ? { fields: fields as any } : {}),
             ...(tables ? { tables: tables as any } : {}),

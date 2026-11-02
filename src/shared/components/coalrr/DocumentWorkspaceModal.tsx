@@ -74,6 +74,7 @@ export function DocumentWorkspaceModal({
   const [userName, setUserName] = useState<string>("");
   const [signatureInput, setSignatureInput] = useState<string>("");
   const [isSigning, setIsSigning] = useState<boolean>(false);
+  const [currentState, setCurrentState] = useState<string>("Drafting");
 
   const [isFormCollapsed, setIsFormCollapsed] = useState<boolean>(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -116,7 +117,7 @@ export function DocumentWorkspaceModal({
         .then((res) => {
           if (res.success && res.instance) {
             setInstanceId(res.instance.id);
-            setFileId(res.instance.generated_docx_path || null);
+            setFileId((res.instance as any).pdf_file_id || res.instance.generated_docx_path || null);
             setFields(res.fields || []);
             setSavedValues(
               (res.instance.form_data as Record<string, any>) || {},
@@ -126,6 +127,7 @@ export function DocumentWorkspaceModal({
             setUserRoles(res.userRoles || []);
             setUserPermissions(res.userPermissions || []);
             setUserName(res.userName || res.userEmail || "Authorized Signee");
+            if (res.currentState) setCurrentState(res.currentState);
 
             const noFields = !res.fields || res.fields.length === 0;
             if (noFields) {
@@ -160,8 +162,9 @@ export function DocumentWorkspaceModal({
       .then((res) => res.json())
       .then((res) => {
         if (res.success && res.instance) {
-          if (res.instance.generated_docx_path) {
-            setFileId(res.instance.generated_docx_path);
+          const nextFile = (res.instance as any).pdf_file_id || res.instance.generated_docx_path;
+          if (nextFile) {
+            setFileId(nextFile);
             setRefreshKey(Date.now());
           }
           if (res.instance.signature_data) {
@@ -191,8 +194,9 @@ export function DocumentWorkspaceModal({
       });
       const data = await res.json();
       if (data.success) {
-        if (data.fileId) {
-          setFileId(data.fileId);
+        const genFile = data.pdfFileId || data.fileId;
+        if (genFile) {
+          setFileId(genFile);
           setRefreshKey(Date.now());
           toast.success("Document generated successfully");
           invalidateParentCaches();
@@ -234,9 +238,9 @@ export function DocumentWorkspaceModal({
           setAppliedSignatures(data.signatures);
         }
         setSignatureInput("");
-        // Backend sign use case already dispatches generation; refresh preview directly
-        if (data.fileId) {
-          setFileId(data.fileId);
+        const signFile = data.pdfFileId || data.fileId;
+        if (signFile) {
+          setFileId(signFile);
           setRefreshKey(Date.now());
           invalidateParentCaches();
         } else {
@@ -450,8 +454,8 @@ export function DocumentWorkspaceModal({
               <FilePreview
                 key={`${fileId}_${refreshKey}`}
                 file_id={fileId}
-                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                original_name={`${templateCode}.docx`}
+                mime_type="application/pdf"
+                original_name={`${templateCode}.pdf`}
                 className="flex-1 w-full h-full overflow-hidden"
               />
             ) : (
@@ -601,9 +605,18 @@ export function DocumentWorkspaceModal({
                         // Check if all previous required steps are completed
                         let isUnlocked = true;
                         let blockedByRole = "";
+                        const isDraftingOrPrep =
+                          (currentState && currentState.toLowerCase() === 'drafting') ||
+                          (rule.workflow_state && String(rule.workflow_state).toUpperCase().includes('PREPARATION'));
                         for (let k = 0; k < index; k++) {
                           const prev = sortedRules[k];
                           const prevPerm = prev.sig_permission || prev.role;
+                          const isPrevPrep =
+                            prev.workflow_state && String(prev.workflow_state).toUpperCase().includes('PREPARATION');
+                          // In Drafting / Preparation, co-equal unit roles (e.g. Land Clerk and Surveyor for Form-VII) can sign in any order
+                          if (isDraftingOrPrep && isPrevPrep && (String(rule.sig_permission).includes('form_vii') || String(prevPerm).includes('form_vii'))) {
+                            continue;
+                          }
                           if (
                             prev.is_required &&
                             !appliedSignatures.some(

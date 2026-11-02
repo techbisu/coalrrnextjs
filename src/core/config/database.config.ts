@@ -17,10 +17,10 @@ export const databaseConfig = {
 
   /** `pg` PoolConfig overrides applied to every Prisma client. */
   pool: {
-    max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : 10,
+    max: env.DATABASE_POOL_MAX ? Number(env.DATABASE_POOL_MAX) : 20,
     connectionTimeoutMillis: env.DATABASE_CONNECT_TIMEOUT_MS
       ? Number(env.DATABASE_CONNECT_TIMEOUT_MS)
-      : 5_000,
+      : 10_000,
     idleTimeoutMillis: env.DATABASE_IDLE_TIMEOUT_MS
       ? Number(env.DATABASE_IDLE_TIMEOUT_MS)
       : 300_000,

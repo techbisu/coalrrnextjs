@@ -110,6 +110,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
   // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup
   // below must rank candidates against the entity's current phase.
   let currentState = 'Drafting';
+  let modeCode: string | null = null;
   try {
     const { workflowTargetResolverRegistry } = await import('@/core/workflow/resolvers/WorkflowTargetResolverRegistry');
     const { MODULE_CODES, CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config');
@@ -121,20 +122,55 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     if (targetStatus?.currentStateCode) {
       currentState = targetStatus.currentStateCode;
     }
+    if (targetStatus?.workflowCode) {
+      const wf = targetStatus.workflowCode.toUpperCase();
+      if (wf.includes('_DP') || wf.endsWith('_DP')) modeCode = 'dp';
+      else if (wf.includes('_CBA') || wf.endsWith('_CBA')) modeCode = 'cba';
+      else if (wf.includes('_RFCTLARR') || wf.endsWith('_RFCTLARR')) modeCode = 'rfctlarr';
+    }
   } catch (err) {
     console.warn('[WorkspaceRoute] Could not resolve current workflow state:', err);
+  }
+
+  // Fallback mode resolution via proposal metadata if not determined from workflowCode
+  if (!modeCode) {
+    try {
+      const proposal = await documentQueryService.getProposal(applicationId, false);
+      if (proposal) {
+        if (proposal.workflow_code) {
+          const wf = String(proposal.workflow_code).toUpperCase();
+          if (wf.includes('_DP') || wf.endsWith('_DP')) modeCode = 'dp';
+          else if (wf.includes('_CBA') || wf.endsWith('_CBA')) modeCode = 'cba';
+          else if (wf.includes('_RFCTLARR') || wf.endsWith('_RFCTLARR')) modeCode = 'rfctlarr';
+        }
+        if (!modeCode && proposal.acq_mode_id) {
+          const modeNum = Number(proposal.acq_mode_id);
+          if (modeNum === 6) modeCode = 'dp';
+          else if (modeNum === 1) modeCode = 'cba';
+          else if (modeNum === 2) modeCode = 'rfctlarr';
+        }
+      }
+    } catch (err) {
+      console.warn('[WorkspaceRoute] Could not resolve proposal acquisition mode:', err);
+    }
   }
 
   // 4c. Mode-aware dedup
   const stateMode = (state: string | null | undefined): string | null => {
     if (!state) return null;
-    return state.trim().toLowerCase().split('_')[0] || null;
+    const norm = state.trim().toLowerCase();
+    if (norm === 'drafting') return modeCode;
+    return norm.split('_')[0] || null;
   };
-  const currentMode = stateMode(currentState);
+  const currentMode = stateMode(currentState) || modeCode;
   const stateRank = (state: string | null | undefined): number => {
     if (!state) return 2;
     const normalized = state.trim().toLowerCase();
     if (normalized === currentState.trim().toLowerCase()) return 0;
+    // When in Drafting, match the preparation phase for the active mode as rank 0
+    if (currentState.trim().toLowerCase() === 'drafting' && currentMode && normalized === `${currentMode}_preparation`) {
+      return 0;
+    }
     const mode = stateMode(state);
     if (currentMode && mode === currentMode) return 1;
     return 3;
@@ -160,6 +196,10 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
         bestRank = rank;
       }
     }
+    // Discard rules belonging to a foreign mode (e.g. CBA rules when in DP mode)
+    if (currentMode && bestRank === 3 && stateMode(best.workflow_state) && stateMode(best.workflow_state) !== currentMode) {
+      continue;
+    }
     sigRules.push(best);
   }
   sigRules.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
@@ -183,6 +223,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       template_code: instance.template_code,
       application_id: instance.application_id,
       generated_docx_path: activeGeneratedFileId,
+      pdf_file_id: (instance as any).pdf_file_id || null,
       form_data: {
         ...(instance.resolver_fields_json && typeof instance.resolver_fields_json === 'object' ? {
           AdjacentCollieryName: (instance.resolver_fields_json as any).AdjacentCollieryName !== '[Adjacent Colliery Name]'

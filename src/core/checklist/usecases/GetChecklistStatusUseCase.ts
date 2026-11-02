@@ -464,8 +464,9 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             // Support passing contextId to adapter
             let docResult;
             if (typeof (this.documentAdapter as any).resolveStatusWithContext === 'function') {
+              const detectedMode = acqModeId === 6 ? 'dp' : acqModeId === 1 ? 'cba' : acqModeId === 2 ? 'rfctlarr' : undefined;
               docResult = await (this.documentAdapter as any).resolveStatusWithContext(
-                vRule, req.checkableType, req.checkableId, vSubmission, (req as any).userPermissions || [], currentStateCode, contextId
+                vRule, req.checkableType, req.checkableId, vSubmission, (req as any).userPermissions || [], currentStateCode, contextId, detectedMode
               );
             } else {
               docResult = await this.documentAdapter!.resolveStatus(

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WorkflowSnapshot } from '@/core/workflow/types/snapshot.types';
+import { realtimePool } from '@/shared/utils/realtime-client';
 
 export function useWorkflowSnapshot(
   moduleCode: string,
@@ -30,7 +31,7 @@ export function useWorkflowSnapshot(
     refetchInterval: 1000 * 15, // Fallback: poll every 15s even if SSE misses
   });
 
-  // 2. Realtime SSE Listener
+  // 2. Realtime SSE Listener (multiplexed via shared connection pool)
   useEffect(() => {
     if (!moduleCode || !entityType || !entityId) return;
 
@@ -38,9 +39,7 @@ export function useWorkflowSnapshot(
       entityType
     )}&entityId=${encodeURIComponent(entityId)}`;
 
-    const eventSource = new EventSource(sseUrl);
-
-    eventSource.addEventListener('WORKFLOW_UPDATED', () => {
+    const handleWorkflowUpdated = () => {
       // Invalidate snapshot query across all components listening to this entity
       queryClient.invalidateQueries({
         queryKey: ['workflow-snapshot', moduleCode, entityType, entityId],
@@ -67,14 +66,12 @@ export function useWorkflowSnapshot(
       queryClient.invalidateQueries({
         queryKey: ['schedules', entityId],
       });
-    });
-
-    eventSource.onerror = (err) => {
-      console.warn('[useWorkflowSnapshot] SSE connection warning, will auto-reconnect', err);
     };
 
+    const unsubscribe = realtimePool.subscribe(sseUrl, 'WORKFLOW_UPDATED', handleWorkflowUpdated);
+
     return () => {
-      eventSource.close();
+      unsubscribe();
     };
   }, [moduleCode, entityType, entityId, queryClient]);
 

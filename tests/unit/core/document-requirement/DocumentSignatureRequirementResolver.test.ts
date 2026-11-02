@@ -165,4 +165,46 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
     expect(res.allCurrentStageSatisfied).toBe(true)
     expect(res.nextPendingRule).toBeNull()
   })
+
+  it('matches mode-specific preparation phase when currentState is Drafting with modeOverride', async () => {
+    const rules: SignatureRule[] = [
+      { sig_permission: 'form_xvi.sign.surveyor', workflow_state: 'CBA_PREPARATION', display_order: 1, is_required: true },
+      { sig_permission: 'form_xvi.sign.manager', workflow_state: 'CBA_PREPARATION', display_order: 2, is_required: true },
+      { sig_permission: 'form_xvi.sign.surveyor', workflow_state: 'DP_PREPARATION', display_order: 1, is_required: true },
+      { sig_permission: 'form_xvi.sign.manager', workflow_state: 'DP_PREPARATION', display_order: 2, is_required: true },
+    ]
+
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
+
+    const res = await resolver.resolve('FORM_XVI', [], 'Drafting', undefined, 'dp')
+
+    expect(res.allRules).toHaveLength(2)
+    expect(res.allRules.every(r => r.workflow_state === 'DP_PREPARATION')).toBe(true)
+    expect(res.currentStageRequiredRules).toHaveLength(2)
+    expect(res.totalRequired).toBe(2)
+    expect(res.completedCount).toBe(0)
+    expect(res.allCurrentStageSatisfied).toBe(false)
+  })
+
+  it('discards foreign mode rules when modeOverride is provided (e.g. CBA rules in DP mode)', async () => {
+    const rules: SignatureRule[] = [
+      { sig_permission: 'form_vii.sign.purchasing_land_clerk', workflow_state: 'DP_PREPARATION', display_order: 1, is_required: true },
+      { sig_permission: 'form_vii.sign.purchasing_survey_officer', workflow_state: 'DP_PREPARATION', display_order: 2, is_required: true },
+      // CBA-only rules
+      { sig_permission: 'form_vii.sign.purchasing_project_manager', workflow_state: 'CBA_UNIT_VERIFICATION', display_order: 3, is_required: true },
+      { sig_permission: 'form_vii.sign.adjacent_area_gm', workflow_state: 'CBA_CROSS_COLLIERY', display_order: 6, is_required: true },
+    ]
+
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
+
+    const res = await resolver.resolve('FORM_VII', [], 'Drafting', undefined, 'dp')
+
+    // Foreign CBA rules are filtered out; only DP rules remain
+    expect(res.allRules).toHaveLength(2)
+    expect(res.allRules.map(r => r.sig_permission)).toEqual([
+      'form_vii.sign.purchasing_land_clerk',
+      'form_vii.sign.purchasing_survey_officer',
+    ])
+    expect(res.currentStageRequiredRules).toHaveLength(2)
+  })
 })

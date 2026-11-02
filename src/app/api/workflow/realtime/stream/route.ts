@@ -11,6 +11,10 @@ export async function GET(req: NextRequest) {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  if (req.signal.aborted) {
+    return new Response(null, { status: 204 });
+  }
+
   const { searchParams } = new URL(req.url);
   const entityType = searchParams.get('entityType');
   const entityId = searchParams.get('entityId');
@@ -19,34 +23,58 @@ export async function GET(req: NextRequest) {
   let lastCheckedTime = new Date();
   let processedIdsAtLastTime = new Set<string>();
   let closed = false;
+  let timerId: NodeJS.Timeout | null = null;
+  let consecutiveErrors = 0;
+
+  const BASE_POLL_INTERVAL_MS = 3000;
+  const MAX_BACKOFF_MS = 15000;
 
   const customStream = new ReadableStream({
     async start(controller) {
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      };
+
       const safeEnqueue = (data: Uint8Array) => {
         if (closed) return;
         try {
           controller.enqueue(data);
         } catch {
-          closed = true;
-          clearInterval(interval);
+          cleanup();
         }
       };
 
       // Send initial heartbeat
       safeEnqueue(encoder.encode(`event: connected\ndata: {"time":"${new Date().toISOString()}"}\n\n`));
 
-      const interval = setInterval(async () => {
-        if (closed) {
-          clearInterval(interval);
+      const scheduleNext = (delayMs: number) => {
+        if (closed || req.signal.aborted) return;
+        timerId = setTimeout(poll, delayMs);
+      };
+
+      const poll = async () => {
+        if (closed || req.signal.aborted) {
+          cleanup();
           return;
         }
+
         try {
           // Check for recent events in outbox_events table, draining all events in batches of 50
           let hasMore = true;
-          let burstLimit = 10; // Up to 500 events drained per 2-second tick in high-burst scenarios
+          let burstLimit = 10; // Up to 500 events drained per tick in high-burst scenarios
           let totalBatchesFound = 0;
 
-          while (hasMore && !closed && burstLimit > 0) {
+          while (hasMore && !closed && !req.signal.aborted && burstLimit > 0) {
             burstLimit--;
             const timeCondition = {
               OR: [
@@ -129,18 +157,52 @@ export async function GET(req: NextRequest) {
             // Keepalive ping
             safeEnqueue(encoder.encode(`: ping\n\n`));
           }
-        } catch (error) {
-          if (!closed) {
-            console.error('[WorkflowRealtimeSSE] Polling error:', error);
-          }
-        }
-      }, 2000);
 
-      req.signal.addEventListener('abort', () => {
+          consecutiveErrors = 0;
+          scheduleNext(BASE_POLL_INTERVAL_MS);
+        } catch (error: any) {
+          if (closed || req.signal.aborted) {
+            cleanup();
+            return;
+          }
+
+          consecutiveErrors++;
+          const errMessage = String(error?.message || error);
+          const isPoolTimeout =
+            errMessage.includes('timeout exceeded when trying to connect') ||
+            error?.code === 'P2024' ||
+            errMessage.includes('Connection pool timeout');
+
+          const backoffDelay = Math.min(
+            BASE_POLL_INTERVAL_MS * Math.pow(1.5, consecutiveErrors),
+            MAX_BACKOFF_MS
+          );
+
+          if (isPoolTimeout) {
+            console.warn(
+              `[WorkflowRealtimeSSE] Connection pool busy (${entityId || 'global'}). Backing off for ${Math.round(backoffDelay)}ms (attempt ${consecutiveErrors})`
+            );
+          } else {
+            console.error('[WorkflowRealtimeSSE] Polling error:', errMessage);
+          }
+
+          scheduleNext(backoffDelay);
+        }
+      };
+
+      req.signal.addEventListener('abort', cleanup, { once: true });
+
+      // Start the recursive polling loop
+      scheduleNext(BASE_POLL_INTERVAL_MS);
+    },
+    cancel() {
+      if (!closed) {
         closed = true;
-        clearInterval(interval);
-        try { controller.close(); } catch { /* already closed */ }
-      });
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      }
     },
   });
 

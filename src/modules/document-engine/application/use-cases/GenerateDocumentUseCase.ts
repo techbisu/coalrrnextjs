@@ -232,6 +232,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           pdf_status: 'READY',
           pdf_generated_ts: nowEpoch(),
           pdf_error_details: null,
+          resolver_version: currentPayloadHash,
+          resolver_fields_json: resolvedData.fields as any,
+          final_fields_json: resolvedData.fields as any,
+          resolver_tables_json: (resolvedData.tables as any) || null,
         } as any)
       } else {
         // PDF failed: preserve existing stale pdf_file_id for viewing continuity
@@ -240,6 +244,10 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           generated_docx_path: savedDocxFileId,
           pdf_status: 'FAILED',
           pdf_error_details: pdfErrorDetails,
+          resolver_version: currentPayloadHash,
+          resolver_fields_json: resolvedData.fields as any,
+          final_fields_json: resolvedData.fields as any,
+          resolver_tables_json: (resolvedData.tables as any) || null,
         } as any)
       }
       

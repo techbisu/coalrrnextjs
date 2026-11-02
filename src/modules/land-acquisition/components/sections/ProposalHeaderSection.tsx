@@ -19,6 +19,7 @@ import { ACQ_LAND_SCHEDULE } from '@/core/config/module-codes.config'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { timeAgo } from '@/lib/utils/formatters'
 import type { WorkflowHeaderSummary } from '@/core/workflow/services/WorkflowHeaderService'
+import { realtimePool } from '@/shared/utils/realtime-client'
 
 export interface ProposalHeaderSectionProps {
   schedule: {
@@ -62,13 +63,12 @@ export function ProposalHeaderSection({
     refetchInterval: 30 * 1000,
   })
 
-  // 2. Realtime SSE listener
+  // 2. Realtime SSE listener (multiplexed via shared connection pool)
   useEffect(() => {
     if (!schedule.id) return
     const sseUrl = `/api/workflow/realtime/stream?entityType=${ACQ_LAND_SCHEDULE}&entityId=${encodeURIComponent(
       schedule.id
     )}`
-    const eventSource = new EventSource(sseUrl)
 
     const handleUpdate = () => {
       queryClient.invalidateQueries({
@@ -76,16 +76,14 @@ export function ProposalHeaderSection({
       })
     }
 
-    eventSource.addEventListener('WORKFLOW_UPDATED', handleUpdate)
-    eventSource.addEventListener('WORKFLOW_ROUTE_CHANGED', handleUpdate)
-    eventSource.addEventListener('SECTION_COMPLETED', handleUpdate)
-
-    eventSource.onerror = () => {
-      // EventSource reconnects automatically
-    }
+    const unsub1 = realtimePool.subscribe(sseUrl, 'WORKFLOW_UPDATED', handleUpdate)
+    const unsub2 = realtimePool.subscribe(sseUrl, 'WORKFLOW_ROUTE_CHANGED', handleUpdate)
+    const unsub3 = realtimePool.subscribe(sseUrl, 'SECTION_COMPLETED', handleUpdate)
 
     return () => {
-      eventSource.close()
+      unsub1()
+      unsub2()
+      unsub3()
     }
   }, [schedule.id, queryClient])
 

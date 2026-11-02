@@ -138,7 +138,8 @@ export class DocumentSignatureRequirementResolver {
     templateCode: string,
     signatureDataJson: any,
     currentState: string,
-    fallbackRules?: any[]
+    fallbackRules?: any[],
+    modeOverride?: string
   ): Promise<DocumentSignatureRequirement> {
     let allRules = await this.getSignatureRules(templateCode)
 
@@ -183,14 +184,19 @@ export class DocumentSignatureRequirementResolver {
       return null
     }
 
-    const currentMode = extractModePrefix(currentState)
+    const currentMode = modeOverride
+      ? modeOverride.trim().toLowerCase().replace(/[-_]/g, '')
+      : extractModePrefix(currentState)?.replace(/[-_]/g, '') || null
     const currentLower = currentState.trim().toLowerCase()
 
     const affinityRank = (state: string | null | undefined): number => {
       if (!state) return 2 // universal null
       const normalized = state.trim().toLowerCase()
       if (normalized === currentLower) return 0 // exact state match
-      const mode = extractModePrefix(state)
+      if (currentLower === 'drafting' && currentMode && normalized === `${currentMode}_preparation`) {
+        return 0 // preparation phase matches Drafting
+      }
+      const mode = extractModePrefix(state)?.replace(/[-_]/g, '')
       if (currentMode && mode && mode === currentMode) return 1 // same mode prefix
       return 3 // foreign mode
     }
@@ -216,6 +222,16 @@ export class DocumentSignatureRequirementResolver {
         }
         return best
       })
+      .filter(best => {
+        // Discard rules belonging to a foreign mode (e.g. CBA rules when in DP mode)
+        if (currentMode && best.workflow_state) {
+          const ruleMode = extractModePrefix(best.workflow_state)?.replace(/[-_]/g, '')
+          if (ruleMode && ruleMode !== currentMode) {
+            return false
+          }
+        }
+        return true
+      })
       .sort((a, b) => a.display_order - b.display_order)
 
     const appliedSigs: any[] = Array.isArray(signatureDataJson) ? signatureDataJson : []
@@ -231,10 +247,15 @@ export class DocumentSignatureRequirementResolver {
     })
 
     // DEC-21: State evaluation adheres strictly to exact canonical state_code identifiers
-    // Zero fuzzy aliases: state_code matches exactly or rule is universal (workflow_state: null)
+    // Zero fuzzy aliases: state_code matches exactly, or preparation phase matches Drafting for the active mode, or universal (workflow_state: null)
     const currentStageRequiredRules = allRules.filter(rule => {
       if (!rule.workflow_state) return true // Universal rules apply everywhere
-      return rule.workflow_state.trim().toLowerCase() === currentLower
+      const ruleLower = rule.workflow_state.trim().toLowerCase()
+      if (ruleLower === currentLower) return true
+      if (currentLower === 'drafting' && currentMode && ruleLower === `${currentMode}_preparation`) {
+        return true
+      }
+      return false
     })
 
     const completedCount = currentStageRequiredRules.filter(rule => {

@@ -53,52 +53,7 @@ export function FilePreview({
     };
   }, [downloadUrl, isDoc]);
 
-  // Realtime SSE Listener: Reload viewer seamlessly when DOCUMENT_PDF_READY is received
-  useEffect(() => {
-    if (!isDoc) return;
 
-    const sseUrl = '/api/workflow/realtime/stream';
-    let eventSource: EventSource | null = null;
-
-    try {
-      eventSource = new EventSource(sseUrl);
-
-      eventSource.addEventListener('WORKFLOW_UPDATED', (e: MessageEvent) => {
-        try {
-          const data = JSON.parse(e.data);
-          const events = data.events || [];
-          const pdfReadyEvent = events.find(
-            (evt: any) =>
-              evt.eventName === 'DOCUMENT_PDF_READY' &&
-              (evt.payload?.fileId === file_id ||
-                evt.payload?.pdfFileId === file_id ||
-                evt.payload?.data?.fileId === file_id ||
-                evt.payload?.data?.pdfFileId === file_id)
-          );
-
-          if (pdfReadyEvent) {
-            console.log('[FilePreview] Fresh PDF received via SSE. Swapping viewer.');
-            setIsRegenerating(false);
-            setReloadKey((k) => k + 1);
-          }
-        } catch (parseErr) {
-          console.warn('[FilePreview] SSE parse warning:', parseErr);
-        }
-      });
-
-      eventSource.onerror = () => {
-        // Silent recovery on SSE disconnect
-      };
-    } catch (sseErr) {
-      console.warn('[FilePreview] Could not initialize SSE stream:', sseErr);
-    }
-
-    return () => {
-      if (eventSource) {
-        eventSource.close();
-      }
-    };
-  }, [file_id, isDoc]);
 
   const handleIframeLoad = useCallback(() => {
     setLoading(false);
