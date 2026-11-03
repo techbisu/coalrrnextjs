@@ -1,14 +1,18 @@
 // GET /api/claims/form-ii — Resolve or retrieve Form-II document preview for claim(s)
 // POST /api/claims/form-ii — Generate/Sign Form-II document instance by Unit Manager
-import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, notFound, forbidden, serverError, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { FormIIResolver } from '@/modules/document-engine/application/resolvers/FormIIResolver'
-import { getCurrentUser } from '@/lib/auth'
+import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { randomUUID } from 'crypto'
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await authorizeApi(['claim.sign_form_ii', 'claim.view', 'claim.edit', '*'])
+    if (!auth.success) return auth.response
+
     const { searchParams } = new URL(req.url)
     const claimId = searchParams.get('claim_id') || searchParams.get('claimId') || searchParams.get('application_id')
 
@@ -16,24 +20,48 @@ export async function GET(req: NextRequest) {
       return badRequest('claim_id is required')
     }
 
+    const claim = await db.form_i_claim.findFirst({
+      where: {
+        OR: [{ id: claimId }, { claim_code: claimId }],
+      },
+      include: { form_i_claim_plot: true },
+    })
+
+    if (!claim) {
+      return notFound(`Claim not found with ID ${claimId}`)
+    }
+
     const resolver = new FormIIResolver()
-    const resolvedData = await resolver.resolve(claimId)
+    const resolvedData = await resolver.resolve(claim.id)
 
     // Check if an existing document_instance exists
     const instance = await db.document_instance.findFirst({
       where: {
         template_code: { in: ['CLAIM_FORM_II', 'FORM_II'] },
-        application_id: claimId,
+        application_id: claim.id,
       },
       orderBy: { entry_ts: 'desc' },
     })
 
+    const payrollLine = await db.compensation_payroll_line.findFirst({
+      where: { claim_id: claim.id },
+    }).catch(() => null)
+
     return ok({
       success: true,
-      claim_id: claimId,
+      claim_id: claim.id,
+      claim_code: claim.claim_code,
+      claimant_name: claim.claimant_name,
+      state: claim.state,
+      total_acres: claim.own_share_acres ? Number(claim.own_share_acres) : 0,
+      recommended_compensation: payrollLine?.total_award ? Number(payrollLine.total_award) : null,
       resolved_data: resolvedData,
       instance: instance || null,
-      is_signed: Boolean(instance?.signature_data_json),
+      is_signed: Boolean(
+        instance?.signature_data_json &&
+        Array.isArray(instance.signature_data_json) &&
+        instance.signature_data_json.length > 0
+      ),
     })
   } catch (e) {
     return serverError('Failed to resolve Form-II', e instanceof Error ? e.message : String(e))
@@ -42,12 +70,23 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
+    const auth = await authorizeApi(['claim.sign_form_ii', 'claim.edit', '*'])
+    if (!auth.success) return auth.response
+
+    const user = auth.user
+    if (!isPrivileged(user) && !hasAnyRole(user, ['UnitManager', 'Admin', 'Super Administrator'])) {
+      return forbidden('Only Unit Managers or Administrators can sign Form-II')
+    }
+
     const body = await readJson<any>(req)
-    const { claim_id, form_data, signer_role = 'UNIT_MANAGER', remarks } = body || {}
+    const { claim_id, form_data, remarks } = body || {}
 
     if (!claim_id) {
       return badRequest('claim_id is required')
+    }
+
+    if (!remarks || typeof remarks !== 'string' || remarks.trim().length < 20) {
+      return badRequest('Remarks must contain at least 20 non-whitespace characters (BR-29)')
     }
 
     // Verify claim exists and title is cleared
@@ -59,7 +98,11 @@ export async function POST(req: NextRequest) {
     })
 
     if (!claim) {
-      return badRequest(`Claim not found with ID ${claim_id}`)
+      return notFound(`Claim not found with ID ${claim_id}`)
+    }
+
+    if (claim.state !== 'TitleCleared') {
+      return badRequest(`Claim ${claim.id} is in '${claim.state}' state; must be in 'TitleCleared' state to sign Form-II`)
     }
 
     const resolver = new FormIIResolver()
@@ -67,11 +110,11 @@ export async function POST(req: NextRequest) {
 
     const signatureEntry = {
       signer: user?.name || user?.email || 'Unit Manager',
-      signer_id: user?.id || 'sys-unit-mgr',
-      role: signer_role,
+      signer_id: user?.id ? String(user.id) : 'sys-unit-mgr',
+      role: 'UNIT_MANAGER',
       signed_at: new Date().toISOString(),
       permission: 'claim.sign_form_ii',
-      remarks: remarks || 'Certified ready for Form-III publication',
+      remarks: remarks.trim(),
     }
 
     // Upsert or create document_instance
@@ -82,14 +125,17 @@ export async function POST(req: NextRequest) {
       },
     })
 
+    const now = new Date()
+
     if (instance) {
       instance = await db.document_instance.update({
         where: { document_instance_id: instance.document_instance_id },
         data: {
+          template_code: 'CLAIM_FORM_II',
           status: 'COMPLETED',
           signature_data_json: [signatureEntry] as any,
-          updt_ts: new Date(),
-          updt_by: user?.id || 'system',
+          updt_ts: now,
+          updt_by: user?.id ? String(user.id) : 'system',
         },
       })
     } else {
@@ -102,17 +148,28 @@ export async function POST(req: NextRequest) {
           context_type: 'form_i_claim',
           status: 'COMPLETED',
           signature_data_json: [signatureEntry] as any,
-          entry_by: user?.id || 'system',
-          updt_by: user?.id || 'system',
+          entry_by: user?.id ? String(user.id) : 'system',
+          updt_by: user?.id ? String(user.id) : 'system',
         },
       })
     }
+
+    // Transition claim state to FormIISigned
+    await db.form_i_claim.update({
+      where: { id: claim.id },
+      data: {
+        state: 'FormIISigned',
+        updt_ts: now,
+        updt_by: user?.id ? String(user.id) : 'system',
+      },
+    })
 
     return ok({
       success: true,
       message: 'Form-II generated and signed successfully',
       instance,
       claim_id: claim.id,
+      state: 'FormIISigned',
     })
   } catch (e) {
     return serverError('Failed to generate/sign Form-II', e instanceof Error ? e.message : String(e))
