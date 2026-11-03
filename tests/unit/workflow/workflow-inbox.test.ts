@@ -193,7 +193,15 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
       const req = new NextRequest('http://localhost:3000/api/workflow/inbox')
       const res = await GET(req)
 
-      expect(authorizeApi).toHaveBeenCalledWith('workflow.view')
+      expect(authorizeApi).toHaveBeenCalledWith([
+        'workflow.view',
+        'proposal.view',
+        'payroll.view',
+        'project.view',
+        'claim.view',
+        'dashboard.view',
+        '*',
+      ])
       expect(res.status).toBe(403)
     })
 
@@ -230,7 +238,15 @@ describe('Workflow Inbox & Dashboard Overhaul (Phase 1 & 2)', () => {
       const req = new NextRequest('http://localhost:3000/api/workflow/inbox?status=PENDING&page=1')
       const res = await GET(req)
 
-      expect(authorizeApi).toHaveBeenCalledWith('workflow.view')
+      expect(authorizeApi).toHaveBeenCalledWith([
+        'workflow.view',
+        'proposal.view',
+        'payroll.view',
+        'project.view',
+        'claim.view',
+        'dashboard.view',
+        '*',
+      ])
       expect(res.status).toBe(200)
       const json = await res.json()
       expect(json.ok).toBe(true)
