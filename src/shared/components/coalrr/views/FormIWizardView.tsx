@@ -131,17 +131,38 @@ export { getDisplayPlotNo, getDisplayPlotNo as getCleanOnlyPlotNo, ClaimStatusBa
 export interface FormIWizardViewProps {
   initialMode?: "list" | "wizard" | "view" | "ecl_view";
   initialClaim?: Claim | null;
+  initialClaimId?: string | null;
   onBack?: () => void;
   onClaimSubmitted?: (claim: Claim) => void;
 }
 
 function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
-  const [hasError, setHasError] = React.useState(false)
+  const [src, setSrc] = React.useState<string>(
+    photoDocId ? `/api/files/${photoDocId}/download` : ""
+  )
+  const [retriedAlt, setRetriedAlt] = React.useState(false)
+  const [hasError, setHasError] = React.useState(!photoDocId)
+
+  React.useEffect(() => {
+    setSrc(photoDocId ? `/api/files/${photoDocId}/download` : "")
+    setRetriedAlt(false)
+    setHasError(!photoDocId)
+  }, [photoDocId])
+
+  const handleError = () => {
+    if (!retriedAlt && photoDocId) {
+      setRetriedAlt(true)
+      setSrc(`/api/files/${photoDocId}`)
+    } else {
+      setHasError(true)
+    }
+  }
+
   const initial = (name?.[0] || 'U').toUpperCase()
 
   if (!photoDocId || hasError) {
     return (
-      <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+      <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0 select-none">
         {initial}
       </div>
     )
@@ -149,10 +170,10 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 
   return (
     <img
-      src={`/api/files/${photoDocId}/download`}
+      src={src}
       alt={name || 'Applicant'}
       className="w-10 h-10 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
-      onError={() => setHasError(true)}
+      onError={handleError}
     />
   )
 }
@@ -160,6 +181,7 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 export function FormIWizardView({
   initialMode = "list",
   initialClaim = null,
+  initialClaimId = null,
   onBack,
   onClaimSubmitted,
 }: FormIWizardViewProps = {}) {
@@ -180,6 +202,28 @@ export function FormIWizardView({
   );
   const [editingClaim, setEditingClaim] = React.useState<Claim | null>(initialClaim);
   const [submittedSuccessClaim, setSubmittedSuccessClaim] = React.useState<Claim | null>(null);
+
+  const updateUrlParams = React.useCallback(
+    (newMode: "list" | "wizard" | "view" | "ecl_view", claim?: Claim | null) => {
+      if (typeof window === "undefined") return;
+      try {
+        const url = new URL(window.location.href);
+        if (newMode === "list") {
+          url.searchParams.delete("mode");
+          url.searchParams.delete("claimId");
+        } else {
+          url.searchParams.set("mode", newMode);
+          if (claim?.id) {
+            url.searchParams.set("claimId", claim.id);
+          } else if (newMode !== "wizard") {
+            url.searchParams.delete("claimId");
+          }
+        }
+        window.history.replaceState(null, "", url.toString());
+      } catch {}
+    },
+    []
+  );
 
   // Filter & Search states for Form 1 Claims Card
   const [searchQuery, setSearchQuery] = React.useState("");

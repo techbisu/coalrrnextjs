@@ -94,7 +94,7 @@ export class FormIIIResolver implements IDocumentResolver {
       const allPlotsWithClaimant: any[] = []
       claims.forEach((claimObj: any, claimIdx: number) => {
         const claimPlots = (claimObj as any).form_i_claim_plot || (claimObj as any).plots || []
-        const approvedPlots = claimPlots.filter((p: any) => p.title_approval_status === 'APPROVED')
+        const approvedPlots = claimPlots.filter((p: any) => p.title_approval_status === 'APPROVED' || p.title_approval_status === 'CLEAR')
         const targetPlots = approvedPlots.length > 0 ? approvedPlots : claimPlots
 
         if (targetPlots.length > 0) {

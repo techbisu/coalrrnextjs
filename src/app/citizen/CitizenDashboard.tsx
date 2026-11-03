@@ -38,12 +38,32 @@ function formatNumber(value: string | number | undefined | null, decimals = 2): 
 }
 
 function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; name: string }) {
-  const [hasError, setHasError] = useState(false)
+  const [src, setSrc] = useState<string>(
+    photoDocId ? `/api/files/${photoDocId}/download` : ""
+  )
+  const [retriedAlt, setRetriedAlt] = useState(false)
+  const [hasError, setHasError] = useState(!photoDocId)
+
+  useEffect(() => {
+    setSrc(photoDocId ? `/api/files/${photoDocId}/download` : "")
+    setRetriedAlt(false)
+    setHasError(!photoDocId)
+  }, [photoDocId])
+
+  const handleError = () => {
+    if (!retriedAlt && photoDocId) {
+      setRetriedAlt(true)
+      setSrc(`/api/files/${photoDocId}`)
+    } else {
+      setHasError(true)
+    }
+  }
+
   const initial = (name?.[0] || 'U').toUpperCase()
 
   if (!photoDocId || hasError) {
     return (
-      <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+      <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 flex items-center justify-center text-xs font-bold text-emerald-800 dark:text-emerald-200 shrink-0 select-none">
         {initial}
       </div>
     )
@@ -51,10 +71,10 @@ function LandLoserAvatar({ photoDocId, name }: { photoDocId?: string | null; nam
 
   return (
     <img
-      src={`/api/files/${photoDocId}/download`}
-      alt={name || 'Applicant'}
+      src={src}
+      alt={name || 'Land Loser'}
       className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500/40 shadow-xs shrink-0 bg-slate-100 dark:bg-slate-800"
-      onError={() => setHasError(true)}
+      onError={handleError}
     />
   )
 }

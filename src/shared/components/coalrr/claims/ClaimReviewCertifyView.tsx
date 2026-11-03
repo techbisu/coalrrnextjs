@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
+import { PassportPhotoFrame } from "./PassportPhotoFrame";
 import type { Claim } from "./ClaimTypes";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { cn } from "@/lib/utils";
@@ -132,23 +133,12 @@ export function ClaimReviewCertifyView({
 
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Passport Photo Frame */}
-          <div className="shrink-0 flex sm:flex-col items-center justify-center p-2 rounded-lg border bg-muted/20 w-full sm:w-28 text-center space-y-1">
-            {claim.photo_doc_id ? (
-              <img
-                src={`/api/files/${claim.photo_doc_id}/download`}
-                alt="Land Loser Passport Photo"
-                className="h-28 w-24 object-cover rounded-md border border-slate-300 dark:border-slate-700 shadow-2xs"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="h-28 w-24 rounded-md border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900/50 text-slate-400">
-                <span className="text-[10px] font-semibold text-center px-1">No Photo</span>
-              </div>
-            )}
-            <span className="text-[9px] text-muted-foreground font-medium block">Passport Photo</span>
-          </div>
+          <PassportPhotoFrame
+            photoDocId={claim.photo_doc_id}
+            name={claim.claimant_name}
+            className="w-full sm:w-28"
+            size="md"
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs flex-1">
             <div>

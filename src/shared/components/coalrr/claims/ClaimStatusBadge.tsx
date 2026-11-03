@@ -17,7 +17,13 @@ export function ClaimStatusBadge({
   const hasForm3 = isForm3Generated || (claim as any).is_form3_generated || (claim as any).form3_generated;
   const hasForm2 = isForm2Generated || (claim as any).is_form2_generated;
   const isApproved =
-    claim.ecl_approval_status === "APPROVED" || claim.state === "APPROVED";
+    claim.ecl_approval_status === "APPROVED" ||
+    claim.ecl_approval_status === "CLEAR" ||
+    claim.state === "APPROVED" ||
+    claim.state === "TitleCleared" ||
+    (claim as any).status === "APPROVED" ||
+    (claim as any).status === "TitleCleared" ||
+    (claim as any).status === "CLEAR";
   const isRejected = claim.state === "REJECTED";
   const hasSignedDoc = !!claim.signed_form_i_doc_id;
   const isSubmittedOrApplied = claim.submitted_at || claim.state === "SUBMITTED" || claim.claim_code;

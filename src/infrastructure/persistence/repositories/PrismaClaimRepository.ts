@@ -84,17 +84,27 @@ export class PrismaClaimRepository implements IClaimRepository {
     }
 
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] } },
+      where: {
+        OR: [
+          { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] } },
+          { module: "LAND_LOSER_PHOTO" },
+          { module: { contains: "PHOTO", mode: "insensitive" } },
+        ],
+      },
     });
 
     const signedAttachmentMap = new Map<string, string>();
     const disputeAttachmentMap = new Map<string, string>();
+    const photoAttachmentMap = new Map<string, string>();
     for (const a of attachments) {
       if (a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")) {
         signedAttachmentMap.set(a.entity_id, a.file_id);
       }
       if (a.module && (a.module === "DISPUTE_LEGAL_DOC" || a.module.toUpperCase().includes("DISPUTE"))) {
         disputeAttachmentMap.set(a.entity_id, a.file_id);
+      }
+      if (a.module && (a.module === "LAND_LOSER_PHOTO" || a.module.toUpperCase().includes("PHOTO"))) {
+        photoAttachmentMap.set(a.entity_id, a.file_id);
       }
     }
 
@@ -119,9 +129,32 @@ export class PrismaClaimRepository implements IClaimRepository {
         } catch {}
       }
 
+      const rawState = (c as any).state;
+      const rawStatus = (c as any).status;
+      const rawEcl = (c as any).ecl_approval_status;
+      const normalizedApproved =
+        rawState === "TitleCleared" ||
+        rawState === "CLEAR" ||
+        rawStatus === "TitleCleared" ||
+        rawStatus === "CLEAR" ||
+        rawEcl === "TitleCleared" ||
+        rawEcl === "CLEAR";
+
+      const normalizedPlots = (c.form_i_claim_plot || []).map((p: any) => ({
+        ...p,
+        title_approval_status: p.title_approval_status === "CLEAR" ? "APPROVED" : p.title_approval_status,
+          opted_monetary_in_lieu_of_employment:
+          p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu ?? false,
+      }));
+
       const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || null;
       return {
         ...c,
+        state: normalizedApproved ? "APPROVED" : (c.state || null),
+        status: normalizedApproved ? "APPROVED" : ((c as any).status || null),
+        ecl_approval_status: normalizedApproved ? "APPROVED" : (c.ecl_approval_status || null),
+        form_i_claim_plot: normalizedPlots,
+        plots: normalizedPlots,
         citizen_id: c.citizen_id || acc?.id || null,
         owner_id: c.owner_id || acc?.owner_id || null,
         pan_number: plainPan,
@@ -129,7 +162,12 @@ export class PrismaClaimRepository implements IClaimRepository {
         father_husband_name: acc?.father_husband_name || (owner as any)?.father_husband_name || (c as any).father_husband_name || null,
         gender: acc?.gender || (owner as any)?.gender || (c as any).gender || null,
         date_of_birth: acc?.date_of_birth || (owner as any)?.date_of_birth || (c as any).date_of_birth || null,
-        photo_doc_id: c.photo_doc_id || null,
+        photo_doc_id:
+          c.photo_doc_id ||
+          photoAttachmentMap.get(c.id) ||
+          (owner as any)?.photo_doc_id ||
+          acc?.photo_doc_id ||
+          null,
         present_address: (owner as any)?.present_address || (c as any).present_address || null,
         permanent_address: (owner as any)?.permanent_address || (c as any).permanent_address || null,
         occupation: (owner as any)?.occupation || (c as any).occupation || null,
@@ -194,13 +232,22 @@ export class PrismaClaimRepository implements IClaimRepository {
         })
       : null;
     const attachments = await db.file_attachment.findMany({
-      where: { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] }, entity_id: id },
+      where: {
+        OR: [
+          { entity_type: { in: [CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM, "form_i_claim", "FORM_I_CLAIM"] }, entity_id: id },
+          { entity_id: id, module: "LAND_LOSER_PHOTO" },
+          { entity_id: id, module: { contains: "PHOTO", mode: "insensitive" } },
+        ],
+      },
     });
     const signedAtt = attachments.find(
       (a) => a.module && a.module.toUpperCase().includes("SIGNED_FORM_I")
     );
     const disputeAtt = attachments.find(
       (a) => a.module && (a.module === "DISPUTE_LEGAL_DOC" || a.module.toUpperCase().includes("DISPUTE"))
+    );
+    const photoAtt = attachments.find(
+      (a) => a.module && (a.module === "LAND_LOSER_PHOTO" || a.module.toUpperCase().includes("PHOTO"))
     );
     const decls = Array.isArray(claim.statutory_declarations) ? (claim.statutory_declarations as any[]) : [];
     const metaDecl = decls.find((d: any) => d.q_no === 0 || d.date_of_birth || d.village_lgd);
@@ -209,9 +256,22 @@ export class PrismaClaimRepository implements IClaimRepository {
       ...p,
       opted_monetary_in_lieu_of_employment:
         p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu ?? false,
+      title_approval_status: p.title_approval_status === "CLEAR" ? "APPROVED" : p.title_approval_status,
     }));
     return {
       ...claim,
+      state:
+        (claim as any).state === "TitleCleared" || (claim as any).state === "CLEAR" || (claim as any).status === "TitleCleared" || (claim as any).status === "CLEAR" || (claim as any).ecl_approval_status === "TitleCleared" || (claim as any).ecl_approval_status === "CLEAR"
+          ? "APPROVED"
+          : (claim.state || null),
+      status:
+        (claim as any).state === "TitleCleared" || (claim as any).state === "CLEAR" || (claim as any).status === "TitleCleared" || (claim as any).status === "CLEAR" || (claim as any).ecl_approval_status === "TitleCleared" || (claim as any).ecl_approval_status === "CLEAR"
+          ? "APPROVED"
+          : ((claim as any).status || null),
+      ecl_approval_status:
+        (claim as any).state === "TitleCleared" || (claim as any).state === "CLEAR" || (claim as any).status === "TitleCleared" || (claim as any).status === "CLEAR" || (claim as any).ecl_approval_status === "TitleCleared" || (claim as any).ecl_approval_status === "CLEAR"
+          ? "APPROVED"
+          : (claim.ecl_approval_status || null),
       form_i_claim_plot: plotsWithNormalizedOpted,
       plots: plotsWithNormalizedOpted,
       land_owner,
@@ -238,7 +298,12 @@ export class PrismaClaimRepository implements IClaimRepository {
       block_lgd: (land_owner as any)?.block_lgd ? String((land_owner as any).block_lgd) : (metaDecl?.block_lgd ? String(metaDecl.block_lgd) : null),
       mouza_lgd: metaDecl?.mouza_lgd ? String(metaDecl.mouza_lgd) : null,
       pincode: (land_owner as any)?.pincode || metaDecl?.pincode || null,
-      photo_doc_id: claim.photo_doc_id || null,
+      photo_doc_id:
+        claim.photo_doc_id ||
+        photoAtt?.file_id ||
+        (citizenAcc as any)?.photo_doc_id ||
+        (land_owner as any)?.photo_doc_id ||
+        null,
       signed_form_i_doc_id:
         signedAtt?.file_id || (claim as any).signed_form_i_doc_id || null,
       dispute_doc_id: disputeAtt?.file_id || q12?.doc_id || null,

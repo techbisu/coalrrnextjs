@@ -280,11 +280,11 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           })
         }
 
-        // Update claims.form_i_claim to TitleCleared state
+        // Update claims.form_i_claim to APPROVED state
         await tx.form_i_claim.update({
           where: { id: claim.id },
           data: {
-            state: 'TitleCleared',
+            state: 'APPROVED',
             status: 'APPROVED',
             ecl_approval_status: 'APPROVED',
             ecl_approved_at: new Date(),
@@ -296,12 +296,12 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
           },
         })
 
-        // Update claims.form_i_claim_plot title statuses to CLEAR
+        // Update claims.form_i_claim_plot title statuses to APPROVED
         for (const p of plots) {
           await tx.form_i_claim_plot.update({
             where: { id: p.id },
             data: {
-              title_approval_status: 'CLEAR',
+              title_approval_status: 'APPROVED',
               title_verified_by: approver,
               title_verified_ts: new Date(),
               updt_ts: new Date(),

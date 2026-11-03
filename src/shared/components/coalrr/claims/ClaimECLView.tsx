@@ -9,6 +9,7 @@ import { Label } from "@/shared/components/ui/label";
 import { DocumentUploader, DocumentWorkspaceModal } from "@/shared/components/coalrr";
 import type { UploadedDoc } from "@/shared/components/coalrr";
 import { ClaimStatusBadge } from "./ClaimStatusBadge";
+import { PassportPhotoFrame } from "./PassportPhotoFrame";
 import type { Claim } from "./ClaimTypes";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { toast } from "sonner";
@@ -191,14 +192,31 @@ export function ClaimECLView({
     }
   };
 
+  const isClaimStatusApproved = (c: Claim) =>
+    c.ecl_approval_status === "APPROVED" ||
+    c.ecl_approval_status === "CLEAR" ||
+    c.state === "APPROVED" ||
+    c.state === "TitleCleared" ||
+    (c as any).status === "APPROVED" ||
+    (c as any).status === "TitleCleared" ||
+    (c as any).status === "CLEAR";
+
+  const isPlotApproved = (p: any) =>
+    p.title_approval_status === "APPROVED" || p.title_approval_status === "CLEAR";
+
   const [approvingClaim, setApprovingClaim] = React.useState(false);
   const [claimApproved, setClaimApproved] = React.useState(
-    claim.ecl_approval_status === "APPROVED" || claim.state === "APPROVED"
+    isClaimStatusApproved(claim)
+  );
+
+  React.useEffect(() => {
+    setClaimApproved(isClaimStatusApproved(claim));
+  }, [claim]
   );
 
   const allPlotsApproved =
     rawPlotsList.length > 0 &&
-    rawPlotsList.every((p: any) => p.title_approval_status === "APPROVED");
+    rawPlotsList.every(isPlotApproved);
 
   const handleApproveEntireClaim = async () => {
     setApprovingClaim(true);
@@ -226,7 +244,7 @@ export function ClaimECLView({
   );
 
   const approvedCount = rawPlotsList.filter(
-    (p: any) => p.title_approval_status === "APPROVED"
+    isPlotApproved
   ).length;
 
   return (
@@ -313,23 +331,12 @@ export function ClaimECLView({
 
         <div className="flex flex-col sm:flex-row gap-3">
           {/* Passport Photo Frame */}
-          <div className="shrink-0 flex sm:flex-col items-center justify-center p-2 rounded-lg border bg-muted/20 w-full sm:w-28 text-center space-y-1">
-            {claim.photo_doc_id ? (
-              <img
-                src={`/api/files/${claim.photo_doc_id}/download`}
-                alt="Land Loser Photo"
-                className="h-24 w-20 object-cover rounded-md border border-slate-300 dark:border-slate-700 shadow-2xs"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="h-24 w-20 rounded-md border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900/50 text-slate-400">
-                <span className="text-[10px] font-semibold text-center px-1">No Photo</span>
-              </div>
-            )}
-            <span className="text-[9px] text-muted-foreground font-medium block">Passport Photo</span>
-          </div>
+          <PassportPhotoFrame
+            photoDocId={claim.photo_doc_id}
+            name={claim.claimant_name}
+            className="w-full sm:w-28"
+            size="md"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 text-xs flex-1">
             <div className="p-2 rounded border bg-muted/20">
@@ -424,7 +431,7 @@ export function ClaimECLView({
                 {rawPlotsList.map((p: any, idx: number) => {
                   const pId = p.id || p.plot_id || `plot_${idx}`;
                   const isChecked = selectedPlotIds.includes(pId);
-                  const status = p.title_approval_status || "PENDING";
+                  const status = p.title_approval_status === "CLEAR" ? "APPROVED" : (p.title_approval_status || "PENDING");
                   return (
                     <tr
                       key={idx}

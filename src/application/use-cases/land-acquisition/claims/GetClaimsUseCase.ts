@@ -70,6 +70,22 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
       const proposalMap = new Map(proposals.map((pr: any) => [String(pr.proposal_id), pr]))
       const plotMap = new Map(plots.map((p) => [String(p.schedule_id), p]))
 
+      const photoAttachments = await db.file_attachment.findMany({
+        where: {
+          OR: [
+            { module: 'LAND_LOSER_PHOTO' },
+            { module: { contains: 'PHOTO', mode: 'insensitive' } },
+          ],
+        },
+        select: { entity_id: true, file_id: true },
+      })
+      const photoMap = new Map<string, string>()
+      for (const pa of photoAttachments) {
+        if (pa.entity_id && pa.file_id) {
+          photoMap.set(pa.entity_id, pa.file_id)
+        }
+      }
+
       const now = Date.now()
 
       const result = claims.map((c) => {
@@ -105,7 +121,10 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             mouza: plotInfo?.mouza?.mouza_en || (plotInfo?.jl_no ? `JL-${plotInfo.jl_no} Mouza` : "N/A"),
             land_type: plotInfo?.plot_ty === '1' || plotInfo?.plot_ty === 'LR' ? 'Agricultural' : (plotInfo?.plot_ty || "Agricultural"),
             opted_monetary_in_lieu_of_employment: Boolean(cp.opted_monetary_in_lieu_of_employment),
-            title_approval_status: cp.title_approval_status || 'PENDING',
+            title_approval_status:
+              cp.title_approval_status === 'CLEAR' || cp.title_approval_status === 'APPROVED'
+                ? 'APPROVED'
+                : (cp.title_approval_status || 'PENDING'),
             legal_searching_doc_id: cp.legal_searching_doc_id || null,
             scrutiny_remarks: cp.scrutiny_remarks || null,
           }
@@ -178,7 +197,12 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
 
         const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || IdentityCryptoService.decrypt((owner as any)?.pan_number_enc || c.pan_number_enc) || ''
         const maskedPan = plainPan ? IdentityCryptoService.mask(plainPan, 'PAN') : ''
-        const photoDocId = c.photo_doc_id || (owner as any)?.photo_doc_id || null
+        const photoDocId =
+          c.photo_doc_id ||
+          photoMap.get(c.id) ||
+          (owner as any)?.photo_doc_id ||
+          acc?.photo_doc_id ||
+          null
         const fatherName = acc?.father_husband_name || (owner as any)?.father_husband_name || c.father_husband_name || ''
         const dob = acc?.date_of_birth || (owner as any)?.date_of_birth || metaDecl?.date_of_birth || (c as any).date_of_birth || ''
         const gender = acc?.gender || (owner as any)?.gender || c.gender || ''
@@ -289,8 +313,33 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
             mappedPlots.some((mp: any) => mp.opted_monetary_in_lieu_of_employment === true),
           monetary_opt_reason: getDecl(15)?.details || undefined,
           form_v_eligible: c.form_v_eligible ?? false,
-          state: c.ecl_approval_status === "APPROVED" ? "APPROVED" : c.state || "Drafting",
-          ecl_approval_status: c.ecl_approval_status || "PENDING",
+          state:
+            c.ecl_approval_status === "APPROVED" ||
+            c.ecl_approval_status === "CLEAR" ||
+            c.state === "APPROVED" ||
+            c.state === "TitleCleared" ||
+            (c as any).status === "APPROVED" ||
+            (c as any).status === "TitleCleared"
+              ? "APPROVED"
+              : c.state || "Drafting",
+          status:
+            c.ecl_approval_status === "APPROVED" ||
+            c.ecl_approval_status === "CLEAR" ||
+            c.state === "APPROVED" ||
+            c.state === "TitleCleared" ||
+            (c as any).status === "APPROVED" ||
+            (c as any).status === "TitleCleared"
+              ? "APPROVED"
+              : (c as any).status || c.state || "Drafting",
+          ecl_approval_status:
+            c.ecl_approval_status === "APPROVED" ||
+            c.ecl_approval_status === "CLEAR" ||
+            c.state === "APPROVED" ||
+            c.state === "TitleCleared" ||
+            (c as any).status === "APPROVED" ||
+            (c as any).status === "TitleCleared"
+              ? "APPROVED"
+              : c.ecl_approval_status || "PENDING",
           submitted_at: iso(c.submitted_at),
           transparency_window_ends_at: iso(c.transparency_window_ends_at) || (twEnds ? new Date(twEnds).toISOString() : null),
           daysRemaining,
