@@ -6,6 +6,9 @@ export interface ClaimPlotInput {
   claimed_area: number | string | Decimal
   claimant_name: string
   ownership_source?: string
+  deed_reg_no?: string | null
+  deed_date?: Date | string | null
+  deed_seller_name?: string | null
 }
 
 export interface ShareCandidate {
@@ -15,6 +18,7 @@ export interface ShareCandidate {
   share_area: number | string | Decimal
   owner_name?: string | null
   share_status?: string
+  deed_reg_no?: string | null
 }
 
 export interface ShareMatchResult {
@@ -228,20 +232,24 @@ export class ShareMatchService {
     }
 
     const normalizedDeclaredKhatian = this.normalizeKhatian(claimPlot.khatian_no)
+    const declaredDeed = (claimPlot.deed_reg_no || '').trim().toLowerCase()
 
-    // Filter candidates matching khatian
-    const khatianMatchedCandidates = candidates.filter((c) => {
+    // Filter candidates matching khatian or deed registration
+    const matchedCandidates = candidates.filter((c) => {
       const candidateKhatian = this.normalizeKhatian(c.khatian_no)
-      return candidateKhatian.length > 0 && candidateKhatian === normalizedDeclaredKhatian
+      const khatianMatch = candidateKhatian.length > 0 && candidateKhatian === normalizedDeclaredKhatian
+      const candidateDeed = (c.deed_reg_no || '').trim().toLowerCase()
+      const deedMatch = declaredDeed.length > 0 && candidateDeed.length > 0 && candidateDeed === declaredDeed
+      return khatianMatch || deedMatch
     })
 
-    if (khatianMatchedCandidates.length === 0) {
+    if (matchedCandidates.length === 0) {
       return {
         tally_status: 'MISMATCH',
         tally_score: 0.0,
         matched_share_id: null,
         candidate_share_id: null,
-        discrepancy_reasons: ['Khatian not found in share register for this plot'],
+        discrepancy_reasons: ['Khatian or deed not found in share register for this plot'],
         match_detail: {
           tier: 3,
           khatian: 'mismatch',
@@ -252,15 +260,15 @@ export class ShareMatchService {
           declared_khatian: claimPlot.khatian_no || '',
           slice_khatian: '',
           ownership_source: claimPlot.ownership_source || 'RECORDED_OWNER',
-          discrepancy_reasons: ['Khatian not found in share register for this plot'],
+          discrepancy_reasons: ['Khatian or deed not found in share register for this plot'],
           candidate_share_id: null,
-          notes: 'Khatian not found in share register for this plot',
+          notes: 'Khatian or deed not found in share register for this plot',
         },
       }
     }
 
     // Evaluate each candidate
-    const evaluatedResults = khatianMatchedCandidates.map((c) => this.matchSingle(claimPlot, c))
+    const evaluatedResults = matchedCandidates.map((c) => this.matchSingle(claimPlot, c))
 
     // Sort: MATCH (tier 1) > PENDING_REVIEW (tier 2) > MISMATCH (tier 3), then highest tally_score
     evaluatedResults.sort((a, b) => {
@@ -279,6 +287,10 @@ export class ShareMatchService {
     const declaredKhatian = this.normalizeKhatian(claimPlot.khatian_no)
     const sliceKhatian = this.normalizeKhatian(share.khatian_no)
     const khatianExact = declaredKhatian.length > 0 && declaredKhatian === sliceKhatian
+
+    const declaredDeed = (claimPlot.deed_reg_no || '').trim().toLowerCase()
+    const sliceDeed = (share.deed_reg_no || '').trim().toLowerCase()
+    const deedExact = declaredDeed.length > 0 && declaredDeed === sliceDeed
 
     const claimedArea = new Decimal(claimPlot.claimed_area || 0)
     const shareArea = new Decimal(share.share_area || 0)
@@ -314,7 +326,7 @@ export class ShareMatchService {
 
     const discrepancy_reasons: string[] = []
 
-    if (!khatianExact) {
+    if (!khatianExact && !deedExact) {
       discrepancy_reasons.push(
         `Declared khatian "${claimPlot.khatian_no || ''}" differs from share register "${share.khatian_no || ''}"`
       )
@@ -332,18 +344,6 @@ export class ShareMatchService {
       }
     }
 
-    if (nameSimilarity < 0.7) {
-      if (!isInherited) {
-        discrepancy_reasons.push(
-          `Claimant name "${claimPlot.claimant_name}" does not match recorded owner "${share.owner_name || ''}" (similarity: ${roundedNameSimilarity} < 0.70)`
-        )
-      }
-    } else if (nameSimilarity < 0.9) {
-      discrepancy_reasons.push(
-        `Claimant name "${claimPlot.claimant_name}" requires review against recorded owner "${share.owner_name || ''}" (similarity: ${roundedNameSimilarity} between 0.70 and 0.89)`
-      )
-    }
-
     if (isInherited) {
       discrepancy_reasons.push(
         'Inherited claim: requires BL&LRO authentication and genealogical chart'
@@ -358,17 +358,26 @@ export class ShareMatchService {
     let tier: 1 | 2 | 3 = 2
 
     // Scenario A: Exact MATCH (Tier 1)
-    // Khatian exact, area diff <= 0.0001, name score >= 0.90, and not inherited/purchased
-    if (khatianExact && isExactArea && nameSimilarity >= 0.9 && !isInherited && !isPurchased) {
+    // Hard statutory keys (khatian_exact && acres_exact && !isInherited && !isPurchased) evaluate to Tier 1 MATCH.
+    // Name similarity is informational triage only.
+    if (khatianExact && isExactArea && !isInherited && !isPurchased) {
       tally_status = 'MATCH'
       tier = 1
       tally_score = 1.0000
+
+      const tier1Discrepancies = [...discrepancy_reasons]
+      if (nameSimilarity < 0.9) {
+        tier1Discrepancies.push(
+          `Name variation noted: claimant "${claimPlot.claimant_name}" vs recorded owner "${share.owner_name || ''}" (similarity: ${roundedNameSimilarity}). Informational triage only; matched on hard keys.`
+        )
+      }
+
       return {
         tally_status,
         tally_score,
         matched_share_id: share.share_reg_id,
         candidate_share_id: share.share_reg_id,
-        discrepancy_reasons,
+        discrepancy_reasons: tier1Discrepancies,
         match_detail: {
           tier,
           khatian: 'exact',
@@ -379,19 +388,37 @@ export class ShareMatchService {
           declared_khatian: claimPlot.khatian_no || '',
           slice_khatian: share.khatian_no || '',
           ownership_source: claimPlot.ownership_source || 'RECORDED_OWNER',
-          discrepancy_reasons,
+          discrepancy_reasons: tier1Discrepancies,
           candidate_share_id: share.share_reg_id,
-          notes: 'Exact match verified against share register',
+          notes: tier1Discrepancies.length > 0
+            ? tier1Discrepancies.join('; ')
+            : 'Exact match verified against share register',
         },
       }
     }
 
-    // Scenario B: MISMATCH (Tier 3)
-    // Khatian doesn't match, or area diff > 10% (unless valid partial inherited), or name score < 0.70 (and not inherited)
-    const isHardAreaMismatch = isAreaMismatch && (!isInherited || claimedArea.gt(shareArea.times(1.1)))
-    const isHardNameMismatch = nameSimilarity < 0.7 && !isInherited
+    // Non-Tier 1 name discrepancy evaluation
+    if (nameSimilarity < 0.7) {
+      if (!isInherited && !isPurchased) {
+        discrepancy_reasons.push(
+          `Claimant name "${claimPlot.claimant_name}" does not match recorded owner "${share.owner_name || ''}" (similarity: ${roundedNameSimilarity} < 0.70)`
+        )
+      }
+    } else if (nameSimilarity < 0.9) {
+      if (!isInherited && !isPurchased) {
+        discrepancy_reasons.push(
+          `Claimant name "${claimPlot.claimant_name}" requires review against recorded owner "${share.owner_name || ''}" (similarity: ${roundedNameSimilarity} between 0.70 and 0.89)`
+        )
+      }
+    }
 
-    if (!khatianExact || isHardAreaMismatch || isHardNameMismatch) {
+    // Scenario B: MISMATCH (Tier 3)
+    // Neither khatian nor deed matches, hard area diff > 10% (unless valid partial inherited), or hard name mismatch < 0.70 (and not inherited/purchased)
+    const isHardAreaMismatch = isAreaMismatch && (!isInherited || claimedArea.gt(shareArea.times(1.1)))
+    const isHardNameMismatch = nameSimilarity < 0.7 && !isInherited && !isPurchased
+    const hasIdentifierMatch = khatianExact || deedExact
+
+    if (!hasIdentifierMatch || isHardAreaMismatch || isHardNameMismatch) {
       tally_status = 'MISMATCH'
       tier = 3
       tally_score = Math.min(0.69, Math.max(0.1, Number((nameSimilarity * 0.5).toFixed(4))))
@@ -419,12 +446,12 @@ export class ShareMatchService {
     }
 
     // Scenario C: PENDING_REVIEW (Tier 2)
-    // Khatian matches, area within 10% (or partial inherited), or name score between 0.70 and 0.89, or inherited
+    // Hard identifier (khatian or deed) matches, but isInherited, isPurchased, area within 10%, or name score between 0.70 and 0.89
     tally_status = 'PENDING_REVIEW'
     tier = 2
 
     let pendingScore = 0.5
-    if (khatianExact) pendingScore += 0.2
+    if (khatianExact || deedExact) pendingScore += 0.2
     if (isExactArea) pendingScore += 0.1
     else if (isWithin10Percent) pendingScore += 0.05
     pendingScore += Number((nameSimilarity * 0.1).toFixed(4))
@@ -438,7 +465,7 @@ export class ShareMatchService {
       discrepancy_reasons,
       match_detail: {
         tier,
-        khatian: 'exact',
+        khatian: khatianExact ? 'exact' : (deedExact ? 'exact' : 'mismatch'),
         acres: acresStatus,
         name_similarity: roundedNameSimilarity,
         declared_acres: claimedArea.toNumber(),

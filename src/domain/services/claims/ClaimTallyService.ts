@@ -3,13 +3,15 @@ export interface TallyDeclaredInput {
   own_share_acres: number
   claimant_name?: string | null
   ownership_source?: string
+  deed_reg_no?: string | null
 }
 
 export interface TallySliceInput {
-  khatian_no: string
+  khatian_no?: string | null
   share_acres: number
   owner_name?: string | null
   share_status?: string
+  deed_reg_no?: string | null
 }
 
 export interface TallyResult {
@@ -41,6 +43,10 @@ export class ClaimTallyService {
     const sliceKhatian = (slice.khatian_no || '').trim().toLowerCase()
     const khatianExact = declaredKhatian.length > 0 && declaredKhatian === sliceKhatian
 
+    const declaredDeed = (declared.deed_reg_no || '').trim().toLowerCase()
+    const sliceDeed = (slice.deed_reg_no || '').trim().toLowerCase()
+    const deedExact = declaredDeed.length > 0 && declaredDeed === sliceDeed
+
     const declaredAcres = Number(declared.own_share_acres) || 0
     const sliceAcres = Number(slice.share_acres) || 0
     const acreDiff = Math.abs(declaredAcres - sliceAcres)
@@ -62,6 +68,11 @@ export class ClaimTallyService {
 
     // Hard keys exact + RECORDED_OWNER => Tier 1 MATCH
     if (khatianExact && acresExact && !isInherited && !isPurchased) {
+      let notes: string | undefined = undefined
+      if (nameSimilarity < 0.9) {
+        notes = `Name variation noted: claimant "${declared.claimant_name || ''}" vs recorded owner "${slice.owner_name || ''}" (similarity: ${Number(nameSimilarity.toFixed(4))}). Informational triage only; matched on hard keys.`
+      }
+
       return {
         match_status: 'MATCH',
         match_score: 1.0000,
@@ -75,22 +86,25 @@ export class ClaimTallyService {
           slice_khatian: slice.khatian_no || '',
           ownership_source: ownershipSource,
           tier: 1,
+          notes,
         },
       }
     }
 
     // Tier 2: PENDING_REVIEW (Officer scrutiny required)
     let score = 0.5000
-    if (khatianExact) score += 0.2500
+    if (khatianExact || deedExact) score += 0.2500
     if (acresExact) score += 0.1500
     score += Number((nameSimilarity * 0.1).toFixed(4))
 
     let notes = 'Officer scrutiny required'
     if (isInherited) {
       notes = 'Inherited claim: requires BL&LRO authentication and genealogical chart'
+    } else if (isPurchased) {
+      notes = 'Purchased claim: requires registered sale deed title verification'
     } else if (acresStatus === 'excess') {
       notes = 'Declared acreage exceeds recorded slice acreage'
-    } else if (!khatianExact) {
+    } else if (!khatianExact && !deedExact) {
       notes = 'Declared khatian number differs from registered slice'
     }
 
@@ -98,7 +112,7 @@ export class ClaimTallyService {
       match_status: 'PENDING_REVIEW',
       match_score: Math.min(0.9900, Math.max(0.1000, Number(score.toFixed(4)))),
       match_detail: {
-        khatian: khatianExact ? 'exact' : 'mismatch',
+        khatian: khatianExact ? 'exact' : (deedExact ? 'exact' : 'mismatch'),
         acres: acresStatus,
         name_similarity: Number(nameSimilarity.toFixed(4)),
         declared_acres: declaredAcres,
