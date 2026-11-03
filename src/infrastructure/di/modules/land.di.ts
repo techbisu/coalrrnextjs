@@ -23,6 +23,7 @@ import { MaterializeClaimUseCase } from '@/application/use-cases/land-acquisitio
 import { PopulateShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase'
 import { LockShareRegisterUseCase } from '@/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase'
 import { ImportRorScheduleUseCase } from '@/application/use-cases/land-acquisition/ImportRorScheduleUseCase'
+import { TriggerM3ClaimsUseCase } from '@/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase'
 
 export const claimRepository = new PrismaClaimRepository()
 export const plotRepository = new PrismaPlotRepository()
@@ -57,6 +58,10 @@ export const importRorScheduleUseCase = new ImportRorScheduleUseCase(
   khatianPlotRepository,
   khatianShareRepository
 )
+
+export const triggerM3ClaimsUseCase = new TriggerM3ClaimsUseCase({
+  transactionManager,
+})
 
 const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
