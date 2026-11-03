@@ -188,13 +188,16 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
           primaryShareRegId = newShareRegId
 
           const schedId = p.plot_schedule_id ? BigInt(p.plot_schedule_id) : BigInt(0)
+          const acqMode = claim.acq_mode_id ?? BigInt(6) // Direct Purchase default
+          const isDirectPurchase = Number(acqMode) === 6
+
           await this.shareRegisterRepo.create({
             shareRegId: newShareRegId,
             proposalId: claim.proposal_id || randomUUID(),
             scheduleId: schedId,
-            acqModeId: claim.acq_mode_id ?? BigInt(6), // Direct Purchase default
+            acqModeId: acqMode,
             plotId,
-            khatianId: khatian.khatian_id,
+            khatianId: isDirectPurchase ? null : khatian.khatian_id,
             khatianShareId: share.share_id,
             ownerId: landOwner.owner_id,
             ownerType: 'CITIZEN',
@@ -210,7 +213,7 @@ export class MaterializeClaimUseCase implements IUseCase<MaterializeClaimDTO, Ma
             where: { id: p.id },
             data: {
               share_reg_id: newShareRegId,
-              khatian_id: khatian.khatian_id,
+              khatian_id: isDirectPurchase ? null : khatian.khatian_id,
               plot_id: plotId,
               title_approval_status: 'CLEAR',
               title_verified_by: actor,

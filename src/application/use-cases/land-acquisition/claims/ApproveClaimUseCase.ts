@@ -52,16 +52,15 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
       const plots = claim.form_i_claim_plot || []
 
       // 2. Heir Scrutiny: Enforce BLRO heir auth check for inherited claims
-      if (claim.ownership_source === 'INHERITED') {
-        const hasHeirDoc = !!(
+      if ((claim.ownership_source || '').toUpperCase() === 'INHERITED') {
+        const hasHeirDoc = Boolean(
           claim.magistrate_affidavit_doc_id ||
           claim.title_deed_doc_id ||
-          claim.dispute_doc_id ||
           request.heir_verified
         )
         if (!hasHeirDoc) {
           return Fail(
-            'Cannot clear title for inherited claim: missing legal heir succession certificate or BL&LRO genealogical authorization'
+            'ERR_HEIR_DOCUMENT_REQUIRED: Cannot clear title for inherited claim: missing legal heir succession certificate or BL&LRO genealogical authorization'
           )
         }
       }
@@ -180,7 +179,7 @@ export class ApproveClaimUseCase implements IUseCase<ApproveClaimRequest, Approv
             // Guard against PAN collisions on verified land owners
             if (recordedOwner.pan_hash && recordedOwner.pan_hash !== panHash) {
               throw new Error(
-                `Identity Conflict: Recorded owner (${recordedOwner.owner_id}) already bound to verified PAN ending in ` +
+                `ERR_IDENTITY_CONFLICT: Identity Conflict: Recorded owner (${recordedOwner.owner_id}) already bound to verified PAN ending in ` +
                 `${recordedOwner.pan_last4 || recordedOwner.pan_hash.slice(-4)}. Cannot overwrite with claimant PAN ending in ${panLast4}.`
               )
             }
