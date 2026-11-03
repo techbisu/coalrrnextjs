@@ -8,6 +8,7 @@ import type { IWorkflowStateRepository } from '@/core/workflow/interfaces/IWorkf
 import { evaluateConditionNode } from '@/core/rules'
 import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
+import { db } from '@/lib/db'
 
 export interface GetChecklistStatusRequest {
   moduleCode: string;
@@ -84,17 +85,17 @@ const CBA_STAGE_MAP: Record<string, string> = {
 
   // SECTION_4 (Order 2)
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S4_PENDING]: 'SECTION_4',
-  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S4_PUBLISHED]: 'SECTION_4',
+  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S4_PUBLISHED]: 'SECTION_7',
 
   // SECTION_7 (Order 3)
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.SEC7_PREPARATION]: 'SECTION_7',
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S7_PENDING]: 'SECTION_7',
-  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S7_PUBLISHED]: 'SECTION_7',
+  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S7_PUBLISHED]: 'SECTION_9',
 
   // SECTION_9 (Order 4)
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.CENSUS_IN_PROGRESS]: 'SECTION_9',
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PENDING]: 'SECTION_9',
-  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED]: 'SECTION_9',
+  [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED]: 'SECTION_11',
 
   // SECTION_11 (Order 5)
   [WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S11_PENDING]: 'SECTION_11',
@@ -174,89 +175,111 @@ function lookupStageFromMap(map: Record<string, string>, stateCode: string): str
 export function resolveCurrentStatutoryStageOrder(
   stages: StatutoryStageConfig[],
   currentStateCode: string,
-  acqModeId?: number
+  acqModeId?: number,
+  completedMilestones?: string[]
 ): { currentStage: StatutoryStageConfig; currentOrder: number } {
-  if (!currentStateCode) {
-    return { currentStage: stages[0], currentOrder: 1 };
+  let baseStage = stages[0];
+  let baseOrder = 1;
+
+  if (currentStateCode) {
+    // Check if currentStateCode itself directly matches a statutory stage code
+    const direct = stages.find(s => s.code.toUpperCase() === currentStateCode.toUpperCase());
+    if (direct) {
+      baseStage = direct;
+      baseOrder = direct.order;
+    } else if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
+      const stageCode = lookupStageFromMap(DP_STAGE_MAP, currentStateCode);
+      if (stageCode) {
+        const s = stages.find(st => st.code === stageCode);
+        if (s) { baseStage = s; baseOrder = s.order; }
+      } else {
+        const norm = currentStateCode.toUpperCase();
+        if (norm.includes('MUTATION') || norm.includes('COMPENSATION')) {
+          const s = stages.find(st => st.code === 'MUTATION') || stages[stages.length - 1];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('DEED') || norm.includes('EXECUTION')) {
+          const s = stages.find(st => st.code === 'DEED_EXECUTION') || stages[2] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('NEGOTIATION') || norm.includes('RATE') || norm.includes('DOCKET')) {
+          const s = stages.find(st => st.code === 'NEGOTIATION') || stages[1] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        }
+      }
+    } else if (acqModeId === ACQ_MODE_ID.RFCTLARR || acqModeId === 3 || acqModeId === 6) {
+      const stageCode = lookupStageFromMap(RFCTLARR_STAGE_MAP, currentStateCode);
+      if (stageCode) {
+        const s = stages.find(st => st.code === stageCode);
+        if (s) { baseStage = s; baseOrder = s.order; }
+      } else {
+        const norm = currentStateCode.toUpperCase();
+        if (norm.includes('MUTATION')) {
+          const s = stages.find(st => st.code === 'MUTATION') || stages[stages.length - 1];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('SEC_19') || norm.includes('SEC19') || norm.includes('SECTION_19')) {
+          const s = stages.find(st => st.code === 'SEC_19') || stages[2] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('STATE_LA') || norm.includes('COST_DEPOSIT')) {
+          const s = stages.find(st => st.code === 'STATE_LA') || stages[1] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        }
+      }
+    } else {
+      // CBA Act Mode
+      const cbaStageCode = lookupStageFromMap(CBA_STAGE_MAP, currentStateCode);
+      if (cbaStageCode) {
+        const s = stages.find(st => st.code === cbaStageCode);
+        if (s) { baseStage = s; baseOrder = s.order; }
+      } else {
+        // Token-based fallback for CBA (never loose digit substring like .includes('11') or .includes('4'))
+        const norm = currentStateCode.toUpperCase();
+        if (norm.includes('SECTION_11') || norm.includes('SEC_11') || norm.includes('SECTION11') || norm.includes('SEC11')) {
+          const s = stages.find(st => st.code === 'SECTION_11') || stages[4] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('SECTION_9') || norm.includes('SEC_9') || norm.includes('SECTION9') || norm.includes('SEC9')) {
+          const s = stages.find(st => st.code === 'SECTION_9') || stages[3] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('SECTION_7') || norm.includes('SEC_7') || norm.includes('SECTION7') || norm.includes('SEC7')) {
+          const s = stages.find(st => st.code === 'SECTION_7') || stages[2] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        } else if (norm.includes('SECTION_4') || norm.includes('SEC_4') || norm.includes('SECTION4') || norm.includes('SEC4')) {
+          const s = stages.find(st => st.code === 'SECTION_4') || stages[1] || stages[0];
+          baseStage = s; baseOrder = s.order;
+        }
+      }
+    }
   }
 
-  // Check if currentStateCode itself directly matches a statutory stage code
-  const direct = stages.find(s => s.code.toUpperCase() === currentStateCode.toUpperCase());
-  if (direct) {
-    return { currentStage: direct, currentOrder: direct.order };
+  // Evaluate statutory milestone staircase progression
+  if (completedMilestones && completedMilestones.length > 0) {
+    const isCBA = !acqModeId || acqModeId === 1 || acqModeId === ACQ_MODE_ID.CBA;
+    if (isCBA) {
+      const mNorm = completedMilestones.map(m => m.toUpperCase());
+      const hasS11 = mNorm.some(m => m.includes('SEC_11') || m.includes('SECTION_11') || m.includes('S11'));
+      const hasS9 = mNorm.some(m => m.includes('SEC_9') || m.includes('SECTION_9') || m.includes('S9'));
+      const hasS7 = mNorm.some(m => m.includes('SEC_7') || m.includes('SECTION_7') || m.includes('S7'));
+      const hasS4 = mNorm.some(m => m.includes('SEC_4') || m.includes('SECTION_4') || m.includes('S4'));
+
+      let milestoneOrder = 1;
+      if (hasS11) {
+        milestoneOrder = 5; // SECTION_11
+      } else if (hasS9) {
+        milestoneOrder = 5; // Section 9 completed unlocks Section 11!
+      } else if (hasS7) {
+        milestoneOrder = 4; // Section 7 completed unlocks Section 9!
+      } else if (hasS4) {
+        milestoneOrder = 3; // Section 4 completed unlocks Section 7!
+      }
+
+      if (milestoneOrder > baseOrder) {
+        const target = stages.find(s => s.order === milestoneOrder);
+        if (target) {
+          return { currentStage: target, currentOrder: milestoneOrder };
+        }
+      }
+    }
   }
 
-  if (acqModeId === ACQ_MODE_ID.DIRECT_PURCHASE) {
-    const stageCode = lookupStageFromMap(DP_STAGE_MAP, currentStateCode);
-    if (stageCode) {
-      const s = stages.find(st => st.code === stageCode);
-      if (s) return { currentStage: s, currentOrder: s.order };
-    }
-    const norm = currentStateCode.toUpperCase();
-    if (norm.includes('MUTATION') || norm.includes('COMPENSATION')) {
-      const s = stages.find(st => st.code === 'MUTATION') || stages[stages.length - 1];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    if (norm.includes('DEED') || norm.includes('EXECUTION')) {
-      const s = stages.find(st => st.code === 'DEED_EXECUTION') || stages[2] || stages[0];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    if (norm.includes('NEGOTIATION') || norm.includes('RATE') || norm.includes('DOCKET')) {
-      const s = stages.find(st => st.code === 'NEGOTIATION') || stages[1] || stages[0];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    return { currentStage: stages[0], currentOrder: 1 };
-  }
-
-  if (acqModeId === ACQ_MODE_ID.RFCTLARR || acqModeId === 3 || acqModeId === 6) {
-    const stageCode = lookupStageFromMap(RFCTLARR_STAGE_MAP, currentStateCode);
-    if (stageCode) {
-      const s = stages.find(st => st.code === stageCode);
-      if (s) return { currentStage: s, currentOrder: s.order };
-    }
-    const norm = currentStateCode.toUpperCase();
-    if (norm.includes('MUTATION')) {
-      const s = stages.find(st => st.code === 'MUTATION') || stages[stages.length - 1];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    if (norm.includes('SEC_19') || norm.includes('SEC19') || norm.includes('SECTION_19')) {
-      const s = stages.find(st => st.code === 'SEC_19') || stages[2] || stages[0];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    if (norm.includes('STATE_LA') || norm.includes('COST_DEPOSIT')) {
-      const s = stages.find(st => st.code === 'STATE_LA') || stages[1] || stages[0];
-      return { currentStage: s, currentOrder: s.order };
-    }
-    return { currentStage: stages[0], currentOrder: 1 };
-  }
-
-  // CBA Act Mode
-  const cbaStageCode = lookupStageFromMap(CBA_STAGE_MAP, currentStateCode);
-  if (cbaStageCode) {
-    const s = stages.find(st => st.code === cbaStageCode);
-    if (s) return { currentStage: s, currentOrder: s.order };
-  }
-
-  // Token-based fallback for CBA (never loose digit substring like .includes('11') or .includes('4'))
-  const norm = currentStateCode.toUpperCase();
-  if (norm.includes('SECTION_11') || norm.includes('SEC_11') || norm.includes('SECTION11') || norm.includes('SEC11')) {
-    const s = stages.find(st => st.code === 'SECTION_11') || stages[4] || stages[0];
-    return { currentStage: s, currentOrder: s.order };
-  }
-  if (norm.includes('SECTION_9') || norm.includes('SEC_9') || norm.includes('SECTION9') || norm.includes('SEC9')) {
-    const s = stages.find(st => st.code === 'SECTION_9') || stages[3] || stages[0];
-    return { currentStage: s, currentOrder: s.order };
-  }
-  if (norm.includes('SECTION_7') || norm.includes('SEC_7') || norm.includes('SECTION7') || norm.includes('SEC7')) {
-    const s = stages.find(st => st.code === 'SECTION_7') || stages[2] || stages[0];
-    return { currentStage: s, currentOrder: s.order };
-  }
-  if (norm.includes('SECTION_4') || norm.includes('SEC_4') || norm.includes('SECTION4') || norm.includes('SEC4')) {
-    const s = stages.find(st => st.code === 'SECTION_4') || stages[1] || stages[0];
-    return { currentStage: s, currentOrder: s.order };
-  }
-
-  return { currentStage: stages[0], currentOrder: 1 };
+  return { currentStage: baseStage, currentOrder: baseOrder };
 }
 
 export function mapRuleToStatutoryStage(
@@ -339,11 +362,41 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
       context.workflowState = currentStateCode;
       context.current_state = currentStateCode;
 
+      // Extract or query completed milestones for statutory staircase progression
+      let completedMilestones: string[] = [];
+      if (Array.isArray(context.completed_milestones)) {
+        completedMilestones = context.completed_milestones;
+      } else if (Array.isArray(context.completedMilestones)) {
+        completedMilestones = context.completedMilestones;
+      } else if (Array.isArray(context.milestones)) {
+        completedMilestones = context.milestones
+          .filter((m: any) => typeof m === 'string' || (m.outcome && !['PENDING', 'IN_PROGRESS'].includes(m.outcome)))
+          .map((m: any) => typeof m === 'string' ? m : m.milestone_type || m.code);
+      } else if (typeof (db as any)?.manual_milestone?.findMany === 'function') {
+        const msRecords = await (db as any).manual_milestone.findMany({
+          where: {
+            entity_id: req.checkableId,
+            outcome: { notIn: ['PENDING', 'IN_PROGRESS'] }
+          },
+          select: { milestone_type: true }
+        }).catch(() => []);
+        completedMilestones = msRecords.map((r: any) => r.milestone_type);
+      }
+
+      context.completed_milestones = completedMilestones;
+      context.completedMilestones = completedMilestones;
+
+      const normMilestones = completedMilestones.map(m => String(m).toUpperCase());
+      const isSec4Completed = normMilestones.some(m => m.includes('SEC_4') || m.includes('SECTION_4') || m.includes('S4'));
+      const isSec7Completed = normMilestones.some(m => m.includes('SEC_7') || m.includes('SECTION_7') || m.includes('S7'));
+      const isSec9Completed = normMilestones.some(m => m.includes('SEC_9') || m.includes('SECTION_9') || m.includes('S9'));
+      const isSec11Completed = normMilestones.some(m => m.includes('SEC_11') || m.includes('SECTION_11') || m.includes('S11'));
+
       // 2. Resolve statutory checklist stages and current active stage
       const acqModeId = Number(context.acq_mode_id || context.acqModeId || 0);
       const statutoryStages = getStatutoryStagesForModule(req.moduleCode, acqModeId);
       const { currentStage: currentStatutoryStage, currentOrder: currentStageOrder } =
-        resolveCurrentStatutoryStageOrder(statutoryStages, currentStateCode, acqModeId);
+        resolveCurrentStatutoryStageOrder(statutoryStages, currentStateCode, acqModeId, completedMilestones);
 
       // Build visible stages array (completed historical stages + current stage; future stages HIDDEN)
       const visibleStageMap = new Map<string, ChecklistStageDTO>();
@@ -380,19 +433,30 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
           continue;
         }
 
-        // Scope FORM_VII (Cross-Colliery Reconciliation) so that it is evaluated during
-        // CrossCollieryVerification and AreaVetting, NOT during Drafting (INIT)
+        // Form-VII (Cross-Colliery Reconciliation):
+        // 1. If no adjacent mine is assigned (cross_colliery_cds empty), hide Form-VII completely.
+        // 2. If adjacent mine is assigned:
+        //    - Visible at Drafting / UnitSubmitted for Purchasing Unit preparation signatures.
+        //    - Visible at CrossCollieryVerification / AreaVetting for Adjacent Colliery concurrence.
         const chkCodeUpper = (rule.chk_code || '').toUpperCase();
         const isFormVII =
           chkCodeUpper === 'FORM_VII' ||
           (rule as any).chk_id === 'FORM_VII' ||
           rule.id === 'FORM_VII';
-        if (
-          isFormVII &&
-          currentStateCode !== 'CrossCollieryVerification' &&
-          currentStateCode !== 'AreaVetting'
-        ) {
-          continue;
+        if (isFormVII) {
+          const crossCds = (context as any).cross_colliery_cds || (context as any).crossCollieryCds || [];
+          let hasCrossColliery = false;
+          if (Array.isArray(crossCds)) {
+            hasCrossColliery = crossCds.length > 0;
+          } else if (typeof crossCds === 'string') {
+            hasCrossColliery = crossCds.trim().length > 0 && crossCds.trim() !== '[]' && crossCds.trim() !== '""';
+          } else {
+            hasCrossColliery = Boolean((context as any).has_cross_colliery);
+          }
+
+          if (!hasCrossColliery) {
+            continue;
+          }
         }
 
         // 4. Evaluate show_if dynamically with recursive AST evaluator
@@ -408,6 +472,11 @@ export class GetChecklistStatusUseCase implements IUseCase<GetChecklistStatusReq
             statutory_stage_order: ruleStage.order,
             current_statutory_stage_order: currentStageOrder,
             rule_stage_code: ruleStage.code,
+            completed_milestones: completedMilestones,
+            has_sec4_milestone: isSec4Completed,
+            has_sec7_milestone: isSec7Completed,
+            has_sec9_milestone: isSec9Completed,
+            has_sec11_milestone: isSec11Completed,
           };
           shouldShow = evaluateConditionNode(rule.show_if, evalContext);
         }
