@@ -539,16 +539,23 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     };
   }
 
-  async findClaimStateForCompensation(params: { claimId?: string | null; shareRegId?: string | null }): Promise<{ id: string; state: string; claim_code: string } | null> {
-    let targetClaimId = params.claimId
+  async findClaimStateForCompensation(params: { claimId?: string | null; shareRegId?: string | null }): Promise<{
+    id: string;
+    state: string;
+    claim_code: string;
+    share_reg_id?: string | null;
+    opted_monetary_in_lieu_of_employment?: boolean | null;
+  } | null> {
+    let targetClaimId = params.claimId;
+    let resolvedShareRegId = params.shareRegId;
     if (!targetClaimId && params.shareRegId) {
       const share = await db.share_register.findUnique({
         where: { share_reg_id: params.shareRegId },
         select: { claim_id: true },
-      })
-      targetClaimId = share?.claim_id ?? null
+      });
+      targetClaimId = share?.claim_id ?? null;
     }
-    if (!targetClaimId) return null
+    if (!targetClaimId) return null;
 
     const res = await db.form_i_claim.findFirst({
       where: {
@@ -557,8 +564,22 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
           { claim_code: targetClaimId },
         ],
       },
-      select: { id: true, state: true, claim_code: true },
-    })
-    return res ? { id: res.id, claim_code: res.claim_code, state: res.state || 'Drafting' } : null
+      select: {
+        id: true,
+        state: true,
+        claim_code: true,
+        share_reg_id: true,
+        opted_monetary_in_lieu_of_employment: true,
+      },
+    });
+    return res
+      ? {
+          id: res.id,
+          claim_code: res.claim_code,
+          state: res.state || 'Drafting',
+          share_reg_id: res.share_reg_id ?? resolvedShareRegId ?? null,
+          opted_monetary_in_lieu_of_employment: res.opted_monetary_in_lieu_of_employment ?? false,
+        }
+      : null;
   }
 }

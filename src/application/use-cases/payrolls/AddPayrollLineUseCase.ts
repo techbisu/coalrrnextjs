@@ -29,23 +29,12 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
         return Fail(`Cannot modify payroll in state ${payroll.state}`);
       }
 
-      // Anti-double-award check: verify this share is not already in an AwardPublished
-      // payroll. Only applies to register-linked lines — standalone batches have no
-      // share_reg_id (there is no register), and check_double_award(NULL) would
-      // fan out over every unlinked line.
-      if (input.share_reg_id) {
-        const duplicateCheck = await this.repo.checkDoubleAward(input.share_reg_id);
-        if (duplicateCheck && duplicateCheck.is_duplicated) {
-          return Fail(
-            `PAY-ALREADY-AWARDED: Anti-Double-Award Violation: Share ${input.share_reg_id} is already awarded in payroll ${duplicateCheck.prior_payroll_id} (${duplicateCheck.prior_award_no ?? duplicateCheck.prior_payroll_state})`
-          );
-        }
-      }
+      let effectiveShareRegId = input.share_reg_id;
+      let claimResolvedMonetaryInLieu: boolean | undefined = undefined;
 
       // R-5 Gate: Claim State Verification (Contract C4 M3 -> M4)
-      // If the compensation line is derived from a Form-I claim, the claim must be in 'PaymentEligible' state.
-      // This check is mandatory and fail-closed — the repository MUST implement findClaimStateForCompensation.
-      if (input.claim_id || input.share_reg_id) {
+      // When claim_id is passed (or share_reg_id is linked to a claim), asserts claim.state === 'PaymentEligible'.
+      if (input.claim_id) {
         if (!this.repo.findClaimStateForCompensation) {
           return Fail(
             'Compensation payroll repository does not implement claim state verification (findClaimStateForCompensation). Contract C4 (M3 -> M4) cannot be enforced.'
@@ -56,25 +45,77 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
           shareRegId: input.share_reg_id,
         });
 
-        if (input.claim_id && !claim) {
+        if (!claim) {
           return Fail(`Claim '${input.claim_id}' not found`);
         }
 
-        if (claim && claim.state !== 'PaymentEligible') {
+        if (claim.state !== 'PaymentEligible') {
           return Fail(
             `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${claim.claim_code || claim.id}' to compensation payroll — claim state is '${claim.state}', expected 'PaymentEligible'`
           );
         }
+
+        if (!effectiveShareRegId && claim.share_reg_id) {
+          effectiveShareRegId = claim.share_reg_id;
+        }
+        if (claim.opted_monetary_in_lieu_of_employment !== undefined && claim.opted_monetary_in_lieu_of_employment !== null) {
+          claimResolvedMonetaryInLieu = Boolean(claim.opted_monetary_in_lieu_of_employment);
+        }
+      } else if (input.share_reg_id && this.repo.findClaimStateForCompensation) {
+        const claim = await this.repo.findClaimStateForCompensation({
+          shareRegId: input.share_reg_id,
+        });
+        if (claim) {
+          if (claim.state !== 'PaymentEligible') {
+            return Fail(
+              `PAY-CLAIM-NOT-ELIGIBLE: Cannot add claim '${claim.claim_code || claim.id}' to compensation payroll — claim state is '${claim.state}', expected 'PaymentEligible'`
+            );
+          }
+          if (claim.opted_monetary_in_lieu_of_employment !== undefined && claim.opted_monetary_in_lieu_of_employment !== null) {
+            claimResolvedMonetaryInLieu = Boolean(claim.opted_monetary_in_lieu_of_employment);
+          }
+        }
       }
 
-      // M4 Guard: PAY-ALREADY-PURCHASED — Refuse compensation for plots already purchased/vested by ECL (Annexure B)
+      // Preserve Field 15: monetary_in_lieu
+      const resolvedMonetaryInLieu =
+        request.monetary_in_lieu !== undefined
+          ? input.monetary_in_lieu
+          : (claimResolvedMonetaryInLieu ?? input.monetary_in_lieu ?? false);
+
+      // Anti-double-award checks (BR-3):
+      // 1. Check against AwardPublished or CmdSanction payrolls in DB
+      if (effectiveShareRegId) {
+        const duplicateCheck = await this.repo.checkDoubleAward(effectiveShareRegId);
+        if (duplicateCheck && duplicateCheck.is_duplicated) {
+          return Fail(
+            `PAY-ALREADY-AWARDED: Anti-Double-Award Violation: Share ${effectiveShareRegId} is already awarded in payroll ${duplicateCheck.prior_payroll_id} (${duplicateCheck.prior_award_no ?? duplicateCheck.prior_payroll_state})`
+          );
+        }
+      }
+
+      // 2. Check against existing lines within the same draft payroll batch
+      const existingLines = await this.repo.findPayrollLines(input.payroll_id);
+      const duplicateInBatch = existingLines.find(
+        (l) =>
+          (effectiveShareRegId && l.share_reg_id === effectiveShareRegId) ||
+          (input.claim_id && l.claim_id === input.claim_id)
+      );
+      if (duplicateInBatch) {
+        return Fail(
+          `PAY-ALREADY-AWARDED: Anti-Double-Award Violation: Share or claim is already awarded in this payroll batch`
+        );
+      }
+
+      // M4 Guard: PAY-ALREADY-PURCHASED & Capacity Guard on Annexure C plots (Contract C4 / C6)
       if (input.plot_no && this.repo.findPlotSchedule) {
         const plotSchedule = await this.repo.findPlotSchedule(input.plot_no, payroll.proposal_id ?? undefined);
 
         if (plotSchedule) {
           const P = Number(plotSchedule.previously_purchased_area || 0);
           const T = Number(plotSchedule.total_ror_area || 0);
-          const isFullyPurchased = plotSchedule.annexure_state === 'B' ||
+          const isFullyPurchased =
+            plotSchedule.annexure_state === 'B' ||
             plotSchedule.acq_status === 'DROPPED' ||
             (T > 0 && P >= T);
 
@@ -84,12 +125,23 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
             );
           }
 
-          // Partial plot Annexure C check: available_area arithmetic
+          // Partial plot Annexure C check: available_area capacity guard
           if (plotSchedule.available_area !== undefined && plotSchedule.available_area !== null) {
             const avail = Number(plotSchedule.available_area);
             if (Number(input.own_share_acres) > avail) {
               return Fail(
                 `PAY-EXCEEDS-AVAILABLE-AREA: Cannot compensate ${input.own_share_acres} acres on plot ${input.plot_no} — available unpurchased area is ${avail} acres`
+              );
+            }
+
+            // Cumulative check against available_area across current batch
+            const existingPlotAcres = existingLines
+              .filter((l) => l.plot_no === input.plot_no)
+              .reduce((acc, l) => acc.plus(new Decimal(String(l.own_share_acres || 0))), new Decimal(0));
+            const newTotalPlotAcres = existingPlotAcres.plus(new Decimal(String(input.own_share_acres || 0)));
+            if (newTotalPlotAcres.gt(new Decimal(String(avail)))) {
+              return Fail(
+                `PAY-EXCEEDS-AVAILABLE-AREA: Cannot compensate ${input.own_share_acres} acres on plot ${input.plot_no} — cumulative area ${newTotalPlotAcres.toFixed(4)} acres exceeds available area ${avail} acres`
               );
             }
           }
@@ -151,7 +203,7 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
       const line = await this.repo.createPayrollLine({
         id: lineId,
         payroll_id: input.payroll_id,
-        share_reg_id: input.share_reg_id,
+        share_reg_id: effectiveShareRegId,
         claim_id: input.claim_id,
         form_i_claim_plot_id: input.form_i_claim_plot_id,
         owner_id: input.owner_id,
@@ -159,7 +211,7 @@ export class AddPayrollLineUseCase implements IUseCase<AddPayrollLineInput, Payr
         payee_pan_hash: input.payee_pan_hash,
         payee_pan_last4: input.payee_pan_last4,
         payee_type: input.payee_type,
-        monetary_in_lieu: input.monetary_in_lieu,
+        monetary_in_lieu: resolvedMonetaryInLieu,
         plot_no: input.plot_no,
         plot_reference: input.plot_no,
         khatian_no: input.khatian_no,

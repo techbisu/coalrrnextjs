@@ -184,4 +184,112 @@ describe('AddPayrollLineUseCase Unit Tests', () => {
     expect(createdLine?.land_value).toBe('2500000.00'); // 10L * 1.25 * 2 acres
     expect(createdLine?.total_award).toBe('5000000.00'); // 25L + 100% solatium (25L)
   });
+
+  it('should reject with PAY-CLAIM-NOT-ELIGIBLE when claim state is not PaymentEligible', async () => {
+    mockRepo.findClaimStateForCompensation = vi.fn().mockResolvedValue({
+      id: 'claim-123',
+      claim_code: 'CLM-2026-001',
+      state: 'TitleCleared', // Not PaymentEligible yet (e.g. pending Form-III 21-day notice)
+    });
+
+    const result = await useCase.execute({
+      payroll_id: 'pay-101',
+      claim_id: 'claim-123',
+      landowner_name: 'Bishnu Charan',
+      plot_no: 'Plot 101',
+      owner_id: 'OWNER-1',
+      base_market_value: 1000000,
+      asset_value: 100000,
+      own_share_acres: 1.0,
+      years_since_notification: 1,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('PAY-CLAIM-NOT-ELIGIBLE');
+    expect(result.error).toContain("claim state is 'TitleCleared', expected 'PaymentEligible'");
+  });
+
+  it('should reject with PAY-EXCEEDS-AVAILABLE-AREA when share acres exceed schedule available area (Contract C4 capacity guard)', async () => {
+    mockRepo.findPlotSchedule = vi.fn().mockResolvedValue({
+      annexure_state: 'C',
+      acq_status: 'ACTIVE',
+      previously_purchased_area: 0.5,
+      total_ror_area: 2.0,
+      available_area: 1.5, // Only 1.5 acres available
+    });
+
+    const result = await useCase.execute({
+      payroll_id: 'pay-101',
+      landowner_name: 'Overclaiming Owner',
+      plot_no: 'Plot 202',
+      owner_id: 'OWNER-OVER',
+      base_market_value: 1000000,
+      asset_value: 0,
+      own_share_acres: 1.8, // 1.8 > 1.5 available
+      years_since_notification: 1,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('PAY-EXCEEDS-AVAILABLE-AREA');
+    expect(result.error).toContain('available unpurchased area is 1.5 acres');
+  });
+
+  it('should reject with PAY-ALREADY-AWARDED when share is already in current batch', async () => {
+    mockRepo.findPayrollLines = vi.fn().mockResolvedValue([
+      {
+        id: 'existing-line-1',
+        payroll_id: 'pay-101',
+        share_reg_id: 'share-reg-dup',
+        land_value: '100000',
+        asset_value: '0',
+        solatium_amount: '100000',
+        escalation_amount: '0',
+        total_award: '200000',
+        years_since_notification: 0,
+        formula_snapshot: '{}',
+      },
+    ]);
+
+    const result = await useCase.execute({
+      payroll_id: 'pay-101',
+      share_reg_id: 'share-reg-dup',
+      landowner_name: 'Duplicate Owner',
+      plot_no: 'Plot 303',
+      owner_id: 'OWNER-DUP',
+      base_market_value: 1000000,
+      asset_value: 0,
+      own_share_acres: 0.5,
+      years_since_notification: 1,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('PAY-ALREADY-AWARDED');
+    expect(result.error).toContain('already awarded in this payroll batch');
+  });
+
+  it('should preserve Field 15 monetary_in_lieu declaration from claim onto payroll line', async () => {
+    mockRepo.findClaimStateForCompensation = vi.fn().mockResolvedValue({
+      id: 'claim-field15',
+      claim_code: 'CLM-F15-001',
+      state: 'PaymentEligible',
+      opted_monetary_in_lieu_of_employment: true,
+    });
+
+    const result = await useCase.execute({
+      payroll_id: 'pay-101',
+      claim_id: 'claim-field15',
+      landowner_name: 'Cash Opted Owner',
+      plot_no: 'Plot 404',
+      owner_id: 'OWNER-F15',
+      base_market_value: 1000000,
+      asset_value: 0,
+      own_share_acres: 1.0,
+      years_since_notification: 1,
+    });
+
+    expect(result.isSuccess).toBe(true);
+    const createdLine = vi.mocked(mockRepo.createPayrollLine).mock.calls.at(-1)?.[0];
+    expect(createdLine?.monetary_in_lieu).toBe(true);
+  });
 });
+

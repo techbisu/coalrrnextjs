@@ -124,5 +124,11 @@ export interface IPayrollsRepository {
     total_ror_area?: number;
     available_area?: number;
   } | null>;
-  findClaimStateForCompensation?(params: { claimId?: string | null; shareRegId?: string | null }): Promise<{ id: string; state: string; claim_code: string } | null>;
+  findClaimStateForCompensation?(params: { claimId?: string | null; shareRegId?: string | null }): Promise<{
+    id: string;
+    state: string;
+    claim_code: string;
+    share_reg_id?: string | null;
+    opted_monetary_in_lieu_of_employment?: boolean | null;
+  } | null>;
 }
