@@ -180,6 +180,7 @@ export async function bindCitizenAccount(opts: {
   gender?: string
   dateOfBirth?: string
   consentText?: string
+  dpdpConsentVersion?: string
 }): Promise<{ account: { id: string; pan_hash: string; kyc_status: string; full_name: string; father_husband_name?: string | null; gender?: string | null } | null; error?: string }> {
   const pan = opts.panNumber?.trim().toUpperCase()
   if (!pan) return { account: null, error: 'PAN is required' }
@@ -213,13 +214,14 @@ export async function bindCitizenAccount(opts: {
   try {
     const ipAddress = await getRealIp()
     const h = await headers()
-    const consentText = opts.consentText || 'I confirm that the provided name, PAN, DOB and mobile details are accurate and belong to me as per official records.'
+    const consentVersion = opts.dpdpConsentVersion || '2023.1'
+    const consentText = opts.consentText || `I confirm that the provided name, PAN, DOB and mobile details are accurate and belong to me as per official records (DPDP Act 2023 v${consentVersion}).`
 
     // Record DPDP Act citizen consent using repository (F-07: non-blocking for registration flow)
     try {
       await Container.citizenRepository.recordConsent({
         citizen_id: account.id,
-        purpose: 'KYC_AND_CLAIM_SUBMISSION',
+        purpose: `DPDP_ACT_2023_v${consentVersion}`,
         consent_text: consentText,
         ip_address: ipAddress ?? undefined,
         user_agent: h.get('user-agent') ?? undefined,

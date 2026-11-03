@@ -97,7 +97,12 @@ export function AuthView() {
       const r = await fetch('/api/citizen/auth/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: citSessionId, otp: citOtp.trim() }),
+        body: JSON.stringify({
+          sessionId: citSessionId,
+          otp: citOtp.trim(),
+          dpdp_consent: true,
+          dpdp_consent_version: '2023.1',
+        }),
       })
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Invalid OTP')
@@ -182,6 +187,8 @@ export function AuthView() {
           father_husband_name: citFatherHusband.trim() || undefined,
           gender: citGender || undefined,
           consent_text: 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
+          dpdp_consent: citConfirmed,
+          dpdp_consent_version: '2023.1',
         }),
       })
       const data = await r.json()
@@ -260,7 +267,16 @@ export function AuthView() {
     try {
       if (portal === 'public') {
         // Citizen OTP — use citizen verify endpoint, set cookie on response, hard-navigate
-        const r = await fetch('/api/citizen/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, otp: otpValue }) })
+        const r = await fetch('/api/citizen/auth/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId,
+            otp: otpValue,
+            dpdp_consent: true,
+            dpdp_consent_version: '2023.1',
+          }),
+        })
         const data = await r.json()
         if (!r.ok) throw new Error(data.error)
         toast.success('Welcome!')

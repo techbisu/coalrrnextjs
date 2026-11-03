@@ -1,11 +1,15 @@
-// POST /api/citizen/auth/verify — verify OTP, bind PAN↔mobile KYC, open a citizen session
+// POST /api/citizen/auth/verify — verify OTP, capture DPDP consent, bind PAN↔mobile KYC, open a citizen session
 import { NextResponse } from 'next/server'
 import { badRequest, serverError, readJson } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
+import { headers } from 'next/headers'
 import { verifyOTP } from '@/lib/otp'
 import { db } from '@/lib/db'
 import { bindCitizenAccount, createCitizenSessionToken, findCitizenByMobile } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { CitizenVerifyOtpSchema } from '@/shared/schemas/citizen-auth.schema'
+import { Container } from '@/core/di/Container'
+import { getRealIp } from '@/core/audit/utils/getRealIp'
 
 /** Helper: attach session cookies onto a NextResponse object (Route Handler safe). */
 function attachSessionCookies(
@@ -19,30 +23,45 @@ function attachSessionCookies(
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{
-      sessionId?: string
-      otp?: string
-      pan_number?: string
-      full_name?: string
-      father_husband_name?: string
-      gender?: string
-      dob?: string
-      consent_text?: string
-    }>(req)
-
-    if (!body?.sessionId || !body?.otp) {
-      return badRequest('sessionId and otp are required')
+    const rawBody = await readJson<unknown>(req)
+    if (!rawBody) {
+      return badRequest('Request payload is required')
     }
 
-    const pan = body.pan_number?.trim().toUpperCase()
+    const parseResult = CitizenVerifyOtpSchema.safeParse(rawBody)
+    if (!parseResult.success) {
+      const issue = parseResult.error.issues[0]
+      return badRequest(issue?.message || 'Invalid request payload')
+    }
 
-    // Check OTP session state
-    const dbSession = await db.otp_session.findUnique({
-      where: { id: body.sessionId },
-    })
+    const body = parseResult.data
+
+    if (!body.sessionId && !body.mobile_no) {
+      return badRequest('Either sessionId or mobile_no is required')
+    }
+
+    const rawPan = body.pan || body.pan_number
+    const pan = rawPan?.trim().toUpperCase()
+
+    // Resolve OTP session state
+    let dbSession = body.sessionId
+      ? await db.otp_session.findUnique({
+          where: { id: body.sessionId },
+        })
+      : null
+
+    if (!dbSession && body.mobile_no) {
+      dbSession = await db.otp_session.findFirst({
+        where: {
+          contact_value: body.mobile_no,
+          expires_at: { gt: new Date() },
+        },
+        orderBy: { entry_ts: 'desc' },
+      })
+    }
 
     if (!dbSession) {
-      return badRequest('Invalid OTP session')
+      return badRequest('Invalid or expired OTP session')
     }
 
     let verifiedMobile: string | undefined
@@ -56,7 +75,7 @@ export async function POST(req: NextRequest) {
         return badRequest('OTP has already been used or expired. Please request a new OTP.')
       }
     } else {
-      const result = await verifyOTP(body.sessionId, body.otp.trim())
+      const result = await verifyOTP(dbSession.id, body.otp.trim())
       if (!result.success) {
         return badRequest(result.error || 'OTP verification failed')
       }
@@ -66,6 +85,9 @@ export async function POST(req: NextRequest) {
     if (!verifiedMobile) {
       return badRequest('OTP session has no bound contact — restart login')
     }
+
+    const dpdpConsentAt = new Date()
+    const dpdpConsentVersion = body.dpdp_consent_version || '2023.1'
 
     // CASE 1: Standard OTP verification (Step 1.2 / Login) without PAN provided yet
     if (!pan) {
@@ -85,16 +107,39 @@ export async function POST(req: NextRequest) {
         return badRequest('Mobile number is not registered. Please complete registration first.')
       }
 
+      // Record DPDP Act 2023 consent on login verification
+      try {
+        const ipAddress = await getRealIp()
+        const h = await headers()
+        await Container.citizenRepository.recordConsent({
+          citizen_id: account.id,
+          purpose: `DPDP_ACT_2023_v${dpdpConsentVersion}`,
+          consent_text:
+            body.consent_text ||
+            `DPDP Act 2023 Statutory Consent v${dpdpConsentVersion} captured during mobile OTP verification.`,
+          ip_address: ipAddress ?? undefined,
+          user_agent: h.get('user-agent') ?? undefined,
+        }).catch(() => {})
+      } catch {
+        // Non-blocking consent record
+      }
+
       // Create session token for registered citizen then apply cookies on response
       const sess = await createCitizenSessionToken(account.id)
+      const plainPan = account.pan_number_enc ? IdentityCryptoService.decrypt(account.pan_number_enc) : null
+      const panLast4 = plainPan ? IdentityCryptoService.panLast4(plainPan) || '' : ''
+
       const response = NextResponse.json({
         success: true,
         kyc_required: false,
         citizen: {
           id: account.id,
           pan_hash: account.pan_hash,
+          pan_last4: panLast4,
           kyc_status: account.kyc_status,
           full_name: account.full_name,
+          dpdp_consent_at: dpdpConsentAt.toISOString(),
+          dpdp_consent_version: dpdpConsentVersion,
         },
       })
       return attachSessionCookies(response, sess)
@@ -113,6 +158,7 @@ export async function POST(req: NextRequest) {
       gender: body.gender?.trim() || undefined,
       dateOfBirth: body.dob?.trim() || undefined,
       consentText: body.consent_text || undefined,
+      dpdpConsentVersion,
     })
     if (!binding.account) {
       return badRequest(binding.error || 'KYC binding failed')
@@ -120,13 +166,19 @@ export async function POST(req: NextRequest) {
 
     // Create session token (DB-only) then apply cookies on response
     const sess = await createCitizenSessionToken(binding.account.id)
+    const panLast4 = IdentityCryptoService.panLast4(pan) || pan.slice(-4).toUpperCase()
+
     const response = NextResponse.json({
       success: true,
       kyc_required: false,
       citizen: {
         id: binding.account.id,
         pan_hash: binding.account.pan_hash,
+        pan_last4: panLast4,
         kyc_status: binding.account.kyc_status,
+        full_name: binding.account.full_name,
+        dpdp_consent_at: dpdpConsentAt.toISOString(),
+        dpdp_consent_version: dpdpConsentVersion,
       },
     })
     return attachSessionCookies(response, sess)
