@@ -1,11 +1,20 @@
 import { db } from '@/lib/db';
 import { v4 as uuidv4 } from 'uuid';
 
+export const JOB_TYPES = {
+  FORM3_WINDOW_EXPIRY_SWEEP: 'FORM3_WINDOW_EXPIRY_SWEEP',
+  COMPENSATION_WINDOW_SWEEP: 'COMPENSATION_WINDOW_SWEEP',
+  EMPLOYMENT_PUBLICATION_SWEEP: 'EMPLOYMENT_PUBLICATION_SWEEP',
+  GENERATE_DOCUMENT: 'GENERATE_DOCUMENT',
+} as const;
+
+export type BackgroundJobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES] | (string & {});
+
 export class JobQueue {
   /**
    * Enqueues a new background job to be processed.
    */
-  static async enqueue(job_type: string, payload: Record<string, any>) {
+  static async enqueue(job_type: BackgroundJobType, payload: Record<string, any>) {
     return await db.background_job.create({
       data: {
         id: uuidv4(),

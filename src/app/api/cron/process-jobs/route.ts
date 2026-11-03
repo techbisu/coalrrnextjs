@@ -5,6 +5,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
 import { compensationWindowSweepJob } from '@/core/jobs/handlers/compensationWindowSweep.job';
 import { employmentPublicationSweepJob } from '@/core/jobs/handlers/employmentPublicationSweep.job';
+import { form3WindowExpirySweepJob } from '@/core/jobs/handlers/form3WindowExpirySweep.job';
 
 import { env } from '@/core/config/env';
 
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
     // 1. Dispatch periodic sweeps via JobDispatcherService
     await jobDispatcher.dispatch('compensationWindowSweep', {});
     await jobDispatcher.dispatch('employmentPublicationSweep', {});
+    await jobDispatcher.dispatch('form3WindowExpirySweep', {});
 
     // 2. Process asynchronous queue jobs
     const processedCount = await JobQueue.processNext(10, async (jobType, payload) => {
@@ -37,6 +39,9 @@ export async function GET(req: Request) {
           break;
         case 'EMPLOYMENT_PUBLICATION_SWEEP':
           await employmentPublicationSweepJob(payload);
+          break;
+        case 'FORM3_WINDOW_EXPIRY_SWEEP':
+          await form3WindowExpirySweepJob(payload);
           break;
         default:
           throw new Error(`Unknown job type: ${jobType}`);
