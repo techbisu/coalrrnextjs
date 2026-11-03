@@ -12,20 +12,180 @@ import { getMilestoneHook } from '../interfaces/IWorkflowMilestoneHook'
 import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, WORKFLOW_CODES, resolveWorkflowCode, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
 import { EventBus } from '@/core/notifications/EventBus'
 
+export const MILESTONE_STATUS = {
+  PENDING: 'PENDING',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+} as const
+
+export type MilestoneStatus = (typeof MILESTONE_STATUS)[keyof typeof MILESTONE_STATUS]
+
 export interface RecordMilestoneDTO {
   entity_type: string;
   entity_id: string;
   milestone_type: string;
   authority?: string;
   reference_no?: string;
-  milestone_date: Date;
-  outcome: string;
+  milestone_date?: Date;
+  outcome?: string;
+  remarks?: string;
+  proof_document_id?: string;
+  user_id: string;
+}
+
+export interface StartMilestoneDTO {
+  entity_type: string;
+  entity_id: string;
+  milestone_type: string;
+  authority?: string;
+  reference_no?: string;
+  dispatch_date?: Date;
+  remarks?: string;
+  user_id: string;
+}
+
+export interface CompleteMilestoneDTO {
+  entity_type: string;
+  entity_id: string;
+  milestone_type: string;
+  authority?: string;
+  reference_no?: string;
+  completion_date?: Date;
+  outcome?: string;
   remarks?: string;
   proof_document_id?: string;
   user_id: string;
 }
 
 export class ManualMilestoneService {
+  /**
+   * Start a milestone (transitions to IN_PROGRESS, records dispatch memo & date).
+   */
+  async startMilestone(data: StartMilestoneDTO): Promise<Result<any>> {
+    try {
+      const canonicalType = normalizeCheckableEntityType(data.entity_type)
+
+      // ── DB-driven dependency check ──────────────────────────────────────
+      const milestoneDef = await db.milestone_definition.findFirst({
+        where: { milestone_code: data.milestone_type, is_active: true },
+        include: {
+          milestone_dependency_milestone_dependency_milestone_idTomilestone_definition: {
+            include: {
+              milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition: true
+            }
+          }
+        }
+      })
+
+      if (milestoneDef) {
+        const deps = milestoneDef.milestone_dependency_milestone_dependency_milestone_idTomilestone_definition
+        const requiredDeps = deps.filter((d: any) => d.is_required)
+
+        if (requiredDeps.length > 0) {
+          const existingHistory = await this.getHistory(canonicalType, data.entity_id)
+          const existingCompletedTypes = new Set(
+            existingHistory.isSuccess
+              ? existingHistory.value
+                  .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
+                  .map((m: any) => m.milestone_type)
+              : []
+          )
+
+          const missing = requiredDeps.filter(
+            (dep: any) => !existingCompletedTypes.has(
+              dep.milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition.milestone_code
+            )
+          )
+
+          if (missing.length > 0) {
+            const missingLabels = missing
+              .map((d: any) => d.milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition.name)
+              .join(', ')
+            return Fail(
+              `Cannot start ${milestoneDef.name}. Missing prerequisite milestones: ${missingLabels}`
+            )
+          }
+        }
+      } else {
+        return Fail(
+          `Milestone '${data.milestone_type}' is not defined in milestone_definition. Seed the definition before starting.`
+        )
+      }
+
+      // Check for existing record to update, or create new
+      let milestone: any = null
+      let existingRecord: any = null
+
+      if (typeof (db as any).manual_milestone?.findFirst === 'function') {
+        existingRecord = await db.manual_milestone.findFirst({
+          where: {
+            entity_type: { in: [canonicalType, data.entity_type] },
+            entity_id: data.entity_id,
+            milestone_type: data.milestone_type,
+          },
+          orderBy: { entry_ts: 'desc' }
+        })
+      }
+
+      if (existingRecord && typeof (db as any).manual_milestone?.update === 'function') {
+        milestone = await db.manual_milestone.update({
+          where: { id: existingRecord.id },
+          data: {
+            authority_name: data.authority !== undefined ? data.authority : existingRecord.authority_name,
+            reference_no: data.reference_no !== undefined ? data.reference_no : existingRecord.reference_no,
+            sent_at: data.dispatch_date || new Date(),
+            outcome: MILESTONE_STATUS.IN_PROGRESS,
+            remarks: data.remarks !== undefined ? data.remarks : existingRecord.remarks,
+            updt_ts: new Date(),
+            updt_by: data.user_id,
+          }
+        })
+      } else {
+        milestone = await db.manual_milestone.create({
+          data: {
+            entity_type: canonicalType,
+            entity_id: data.entity_id,
+            milestone_type: data.milestone_type,
+            authority_name: data.authority,
+            reference_no: data.reference_no,
+            sent_at: data.dispatch_date || new Date(),
+            outcome: MILESTONE_STATUS.IN_PROGRESS,
+            remarks: data.remarks,
+            entry_by: data.user_id,
+          }
+        })
+      }
+
+      Audit.logCustomAction({
+        activity: `[MILESTONE_STARTED] on MANUAL_MILESTONE (${milestone?.id ?? 'started'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: MILESTONE_STATUS.IN_PROGRESS, reference_no: data.reference_no })}`,
+        userId: data.user_id || 'system'
+      }).catch(console.error)
+
+      return Ok(milestone)
+    } catch (e: any) {
+      console.error('ManualMilestoneService.startMilestone error:', e)
+      return Fail(e.message)
+    }
+  }
+
+  /**
+   * Complete a milestone (records proof document, reference no, completion date, and triggers workflow progression).
+   */
+  async completeMilestone(data: CompleteMilestoneDTO): Promise<Result<any>> {
+    return this.recordMilestone({
+      entity_type: data.entity_type,
+      entity_id: data.entity_id,
+      milestone_type: data.milestone_type,
+      authority: data.authority,
+      reference_no: data.reference_no,
+      milestone_date: data.completion_date || new Date(),
+      outcome: data.outcome || MILESTONE_STATUS.COMPLETED,
+      remarks: data.remarks,
+      proof_document_id: data.proof_document_id,
+      user_id: data.user_id,
+    })
+  }
+
   /**
    * Record a milestone. Enforces prerequisite dependencies from `milestone_dependency` table.
    */
@@ -53,14 +213,16 @@ export class ManualMilestoneService {
         if (requiredDeps.length > 0) {
           // Fetch completed milestones for this entity
           const existingHistory = await this.getHistory(canonicalType, data.entity_id)
-          const existingTypes = new Set(
+          const existingCompletedTypes = new Set(
             existingHistory.isSuccess
-              ? existingHistory.value.map((m: any) => m.milestone_type)
+              ? existingHistory.value
+                  .filter((m: any) => m.outcome !== MILESTONE_STATUS.PENDING && m.outcome !== MILESTONE_STATUS.IN_PROGRESS)
+                  .map((m: any) => m.milestone_type)
               : []
           )
 
           const missing = requiredDeps.filter(
-            (dep: any) => !existingTypes.has(
+            (dep: any) => !existingCompletedTypes.has(
               dep.milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition.milestone_code
             )
           )
@@ -84,27 +246,77 @@ export class ManualMilestoneService {
         )
       }
 
-      // ── Persist ─────────────────────────────────────────────────────────
-      const milestone = await db.manual_milestone.create({
-        data: {
-          entity_type: canonicalType,
-          entity_id: data.entity_id,
-          milestone_type: data.milestone_type,
-          authority_name: data.authority,
-          reference_no: data.reference_no,
-          sent_at: data.milestone_date,
-          received_at: data.milestone_date,
-          outcome: data.outcome,
-          remarks: data.remarks,
-          document_id: data.proof_document_id,
-          entry_by: data.user_id,
-        }
-      })
+      // ── Persist (Update existing IN_PROGRESS / PENDING record or create new) ──
+      let milestone: any = null
+      let existingRecord: any = null
+
+      if (typeof (db as any).manual_milestone?.findFirst === 'function') {
+        existingRecord = await db.manual_milestone.findFirst({
+          where: {
+            entity_type: { in: [canonicalType, data.entity_type] },
+            entity_id: data.entity_id,
+            milestone_type: data.milestone_type,
+          },
+          orderBy: { entry_ts: 'desc' }
+        })
+      }
+
+      const effectiveDate = data.milestone_date || new Date()
+      const effectiveOutcome = data.outcome || MILESTONE_STATUS.COMPLETED
+
+      if (existingRecord && typeof (db as any).manual_milestone?.update === 'function') {
+        milestone = await db.manual_milestone.update({
+          where: { id: existingRecord.id },
+          data: {
+            authority_name: data.authority !== undefined ? data.authority : existingRecord.authority_name,
+            reference_no: data.reference_no !== undefined ? data.reference_no : existingRecord.reference_no,
+            received_at: effectiveDate,
+            outcome: effectiveOutcome,
+            remarks: data.remarks !== undefined ? data.remarks : existingRecord.remarks,
+            document_id: data.proof_document_id !== undefined ? data.proof_document_id : existingRecord.document_id,
+            updt_ts: new Date(),
+            updt_by: data.user_id,
+          }
+        })
+      } else {
+        milestone = await db.manual_milestone.create({
+          data: {
+            entity_type: canonicalType,
+            entity_id: data.entity_id,
+            milestone_type: data.milestone_type,
+            authority_name: data.authority,
+            reference_no: data.reference_no,
+            sent_at: effectiveDate,
+            received_at: effectiveDate,
+            outcome: effectiveOutcome,
+            remarks: data.remarks,
+            document_id: data.proof_document_id,
+            entry_by: data.user_id,
+          }
+        })
+      }
 
       Audit.logCustomAction({
-        activity: `[MILESTONE_RECORDED] on MANUAL_MILESTONE (${milestone?.id ?? 'created'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: data.outcome })}`,
+        activity: `[MILESTONE_RECORDED] on MANUAL_MILESTONE (${milestone?.id ?? 'created'}) | ${JSON.stringify({ milestone: data.milestone_type, entity: data.entity_id, outcome: effectiveOutcome })}`,
         userId: data.user_id || 'system'
       }).catch(console.error)
+
+      // Trigger automatic workflow state progression via ProposalMilestoneProgressionService
+      try {
+        const { proposalMilestoneProgressionService } = await import('./ProposalMilestoneProgressionService')
+        if (proposalMilestoneProgressionService) {
+          await proposalMilestoneProgressionService.handleMilestoneCompleted({
+            entityType: canonicalType,
+            entityId: data.entity_id,
+            milestoneType: data.milestone_type,
+            referenceNo: data.reference_no,
+            documentId: data.proof_document_id,
+            userId: data.user_id,
+          })
+        }
+      } catch (progErr) {
+        console.error('[ManualMilestoneService] progression hook error:', progErr)
+      }
 
       // Dispatch event to WorkflowReactionService (decoupled)
       const { workflowReactionService } = await import('./WorkflowReactionService')
@@ -113,7 +325,7 @@ export class ManualMilestoneService {
         entityId: data.entity_id,
         data: {
           milestone_code: data.milestone_type,
-          outcome: data.outcome,
+          outcome: effectiveOutcome,
           user_id: data.user_id,
         },
       }).catch(err => console.error('WorkflowReaction error:', err))
