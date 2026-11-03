@@ -22,6 +22,7 @@
  */
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
 import { isPrivileged } from '@/core/authorization/privilege'
+import { extractModePrefix } from '@/core/config/workflow-mapping.config'
 
 export interface SignatureRule {
   sig_permission: string
@@ -155,39 +156,22 @@ export class DocumentSignatureRequirementResolver {
           placeholders: r.placeholders,
         }))
     }
-    // Mode-affinity selection: when the template stores multiple rows for one
-    // permission (one per acquisition mode), keep the variant that best matches
-    // the current process phase:
-    //   0 = exact phase, 1 = same mode prefix, 2 = universal (null), 3 = foreign.
-    // Ties resolve to the lower display_order so selection is deterministic.
-    const CANONICAL_MODE_PREFIXES = [
-      'comp_payroll_',
-      'rnr_payroll_',
-      'cba_',
-      'dp_',
-      'rfctlarr_',
-      'poss_',
-    ]
-
-    const extractModePrefix = (state: string | null | undefined): string | null => {
-      if (!state) return null
-      const normalized = state.trim().toLowerCase()
-      for (const prefix of CANONICAL_MODE_PREFIXES) {
-        if (normalized.startsWith(prefix)) {
-          return prefix
-        }
-      }
-      const firstUnderscore = normalized.indexOf('_')
-      if (firstUnderscore > 0) {
-        return normalized.substring(0, firstUnderscore + 1)
-      }
-      return null
-    }
 
     const currentMode = modeOverride
       ? modeOverride.trim().toLowerCase().replace(/[-_]/g, '')
       : extractModePrefix(currentState)?.replace(/[-_]/g, '') || null
     const currentLower = currentState.trim().toLowerCase()
+
+    const isCrossColliery = (state: string): boolean => {
+      const clean = state.trim().toLowerCase().replace(/[-_]/g, '')
+      return (
+        clean === 'crosscollieryverification' ||
+        clean === 'crosscolliery' ||
+        clean === 'cbacrosscolliery' ||
+        clean === 'dpcrosscolliery' ||
+        clean === 'rfctlarrcrosscolliery'
+      )
+    }
 
     const affinityRank = (state: string | null | undefined): number => {
       if (!state) return 2 // universal null
@@ -195,6 +179,15 @@ export class DocumentSignatureRequirementResolver {
       if (normalized === currentLower) return 0 // exact state match
       if (currentLower === 'drafting' && currentMode && normalized === `${currentMode}_preparation`) {
         return 0 // preparation phase matches Drafting
+      }
+      if (isCrossColliery(currentLower)) {
+        if (
+          normalized === 'cba_cross_colliery' ||
+          (currentMode && normalized === `${currentMode}_cross_colliery`) ||
+          isCrossColliery(normalized)
+        ) {
+          return 0 // CrossCollieryVerification maps to CBA_CROSS_COLLIERY and cross-colliery variants
+        }
       }
       const mode = extractModePrefix(state)?.replace(/[-_]/g, '')
       if (currentMode && mode && mode === currentMode) return 1 // same mode prefix
@@ -224,6 +217,10 @@ export class DocumentSignatureRequirementResolver {
       })
       .filter(best => {
         // Discard rules belonging to a foreign mode (e.g. CBA rules when in DP mode)
+        // Exception: Form-VII adjacent signatures under CBA_CROSS_COLLIERY apply across all cross-colliery modes
+        if (best.workflow_state && isCrossColliery(best.workflow_state) && isCrossColliery(currentLower)) {
+          return true
+        }
         if (currentMode && best.workflow_state) {
           const ruleMode = extractModePrefix(best.workflow_state)?.replace(/[-_]/g, '')
           if (ruleMode && ruleMode !== currentMode) {
@@ -254,6 +251,15 @@ export class DocumentSignatureRequirementResolver {
       if (ruleLower === currentLower) return true
       if (currentLower === 'drafting' && currentMode && ruleLower === `${currentMode}_preparation`) {
         return true
+      }
+      if (isCrossColliery(currentLower)) {
+        if (
+          ruleLower === 'cba_cross_colliery' ||
+          (currentMode && ruleLower === `${currentMode}_cross_colliery`) ||
+          isCrossColliery(ruleLower)
+        ) {
+          return true
+        }
       }
       return false
     })

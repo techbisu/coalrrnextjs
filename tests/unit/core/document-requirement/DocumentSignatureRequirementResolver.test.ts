@@ -207,4 +207,22 @@ describe('DocumentSignatureRequirementResolver — Canonical State Matching (D3,
     ])
     expect(res.currentStageRequiredRules).toHaveLength(2)
   })
+
+  it('maps CrossCollieryVerification to CBA_CROSS_COLLIERY so Form-VII signature slots appear', async () => {
+    const rules: SignatureRule[] = [
+      { sig_permission: 'form_vii.sign.adjacent_land_clerk', workflow_state: 'CBA_CROSS_COLLIERY', display_order: 1, is_required: true },
+      { sig_permission: 'form_vii.sign.adjacent_survey_officer', workflow_state: 'CBA_CROSS_COLLIERY', display_order: 2, is_required: true },
+      { sig_permission: 'form_vii.sign.adjacent_area_gm', workflow_state: 'CBA_CROSS_COLLIERY', display_order: 3, is_required: true },
+    ]
+
+    vi.mocked(mockTemplateRepo.findSignatureRules).mockResolvedValue(rules as any)
+
+    const res = await resolver.resolve('FORM_VII', [], 'CrossCollieryVerification', undefined, 'cba')
+
+    expect(res.currentStageRequiredRules).toHaveLength(3)
+    expect(res.totalRequired).toBe(3)
+    expect(res.allCurrentStageSatisfied).toBe(false)
+    expect(res.nextPendingRule?.sig_permission).toBe('form_vii.sign.adjacent_land_clerk')
+  })
 })
+
