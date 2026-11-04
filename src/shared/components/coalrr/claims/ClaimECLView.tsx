@@ -14,6 +14,7 @@ import type { Claim } from "./ClaimTypes";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { formatDOB } from "@/lib/utils/formatters";
 import {
   FileText,
   ShieldCheck,
@@ -353,7 +354,7 @@ export function ClaimECLView({
             </div>
             <div className="p-2 rounded border bg-muted/20">
               <span className="text-muted-foreground font-medium block text-[10px]">Date of Birth (DOB)</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{claim.date_of_birth || "—"}</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{formatDOB(claim.date_of_birth, "—")}</span>
             </div>
             <div className="p-2 rounded border bg-muted/20">
               <span className="text-muted-foreground font-medium block text-[10px]">EPIC (Voter ID)</span>

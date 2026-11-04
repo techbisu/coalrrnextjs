@@ -66,6 +66,96 @@ export function formatDate(value: string | number | Date): string {
   return new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
+/**
+ * Date of Birth display formatted as DD/MM/YYYY (e.g. 12/04/1985).
+ * Safely handles Date objects, timestamps, ISO strings, YYYY-MM-DD strings,
+ * and already formatted DD/MM/YYYY strings without timezone shifts.
+ * Falls back to `fallback` (default 'N/A') on invalid or missing values.
+ */
+export function formatDOB(
+  value: string | number | Date | null | undefined,
+  fallback = 'N/A'
+): string {
+  if (value == null) return fallback
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return fallback
+
+    // Match YYYY-MM-DD or YYYY/MM/DD (with optional timestamp suffix like T00:00:00... or space)
+    const ymdMatch = trimmed.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/)
+    if (ymdMatch) {
+      const year = ymdMatch[1]
+      const month = ymdMatch[2].padStart(2, '0')
+      const day = ymdMatch[3].padStart(2, '0')
+      const y = Number(year)
+      const m = Number(month)
+      const d = Number(day)
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y > 0) {
+        const testDate = new Date(Date.UTC(y, m - 1, d))
+        if (
+          testDate.getUTCFullYear() === y &&
+          testDate.getUTCMonth() === m - 1 &&
+          testDate.getUTCDate() === d
+        ) {
+          return `${day}/${month}/${year}`
+        }
+      }
+      return fallback
+    }
+
+    // Match DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+    const dmyMatch = trimmed.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)
+    if (dmyMatch) {
+      const day = dmyMatch[1].padStart(2, '0')
+      const month = dmyMatch[2].padStart(2, '0')
+      const year = dmyMatch[3]
+      const y = Number(year)
+      const m = Number(month)
+      const d = Number(day)
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && y > 0) {
+        const testDate = new Date(Date.UTC(y, m - 1, d))
+        if (
+          testDate.getUTCFullYear() === y &&
+          testDate.getUTCMonth() === m - 1 &&
+          testDate.getUTCDate() === d
+        ) {
+          return `${day}/${month}/${year}`
+        }
+      }
+      return fallback
+    }
+
+    // Generic parse fallback
+    const parsed = new Date(trimmed)
+    if (isNaN(parsed.getTime())) return fallback
+    const day = String(parsed.getDate()).padStart(2, '0')
+    const month = String(parsed.getMonth() + 1).padStart(2, '0')
+    const year = parsed.getFullYear()
+    return `${day}/${month}/${year}`
+  }
+
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) return fallback
+    const day = String(value.getDate()).padStart(2, '0')
+    const month = String(value.getMonth() + 1).padStart(2, '0')
+    const year = value.getFullYear()
+    return `${day}/${month}/${year}`
+  }
+
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return fallback
+    const parsed = new Date(value)
+    if (isNaN(parsed.getTime())) return fallback
+    const day = String(parsed.getDate()).padStart(2, '0')
+    const month = String(parsed.getMonth() + 1).padStart(2, '0')
+    const year = parsed.getFullYear()
+    return `${day}/${month}/${year}`
+  }
+
+  return fallback
+}
+
 /** Date + time display, en-IN: "25 Aug 2026, 10:30 am". */
 export function formatDateTime(value: string | number | Date): string {
   return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))

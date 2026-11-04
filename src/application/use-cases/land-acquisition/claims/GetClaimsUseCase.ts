@@ -183,10 +183,12 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           const h = String(c.citizen_id_hash).toLowerCase().trim()
           acc = accountByPanHash.get(h) || accountByLegacyHash.get(h)
         }
-        if (!acc && c.meta) {
+        let metaEpic: string | null = null
+        if (c.meta) {
           try {
             const metaObj = typeof c.meta === 'string' ? JSON.parse(c.meta) : c.meta
-            if (metaObj?.pan_hash) acc = accountByPanHash.get(String(metaObj.pan_hash).toLowerCase().trim())
+            metaEpic = metaObj?.epic_no || metaObj?.epicNo || metaObj?.EpicNumber || null
+            if (!acc && metaObj?.pan_hash) acc = accountByPanHash.get(String(metaObj.pan_hash).toLowerCase().trim())
             if (!acc && metaObj?.legacy_pan_hash) acc = accountByLegacyHash.get(String(metaObj.legacy_pan_hash).toLowerCase().trim())
             if (!acc && metaObj?.pan) {
               const stdH = IdentityCryptoService.hashPAN(metaObj.pan)?.toLowerCase()
@@ -219,8 +221,20 @@ export class GetClaimsUseCase implements IUseCase<void, any[]> {
           father_husband_name: fatherName,
           present_address: (owner as any)?.present_address || c.present_address || '',
           permanent_address: (owner as any)?.permanent_address || c.permanent_address || '',
-          epic_no: IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc) || '',
-          epic_no_masked: IdentityCryptoService.mask(IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc), 'EPIC'),
+          epic_no:
+            IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc) ||
+            c.epic_no ||
+            (owner as any)?.epic_no ||
+            metaEpic ||
+            '',
+          epic_no_masked:
+            IdentityCryptoService.mask(
+              IdentityCryptoService.decrypt((owner as any)?.epic_no_enc || c.epic_no_enc) ||
+              c.epic_no ||
+              (owner as any)?.epic_no ||
+              metaEpic,
+              'EPIC'
+            ),
           pan_number: plainPan,
           pan_number_masked: maskedPan,
           citizen_id: c.citizen_id || acc?.id || null,

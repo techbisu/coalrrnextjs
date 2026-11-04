@@ -12,6 +12,7 @@ import {
   Eye,
 } from "lucide-react";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
+import { formatDOB } from "@/lib/utils/formatters";
 
 export interface FormIStatutoryDocumentViewProps {
   claim: {
@@ -197,7 +198,7 @@ export function FormIStatutoryDocumentView({
                 2a. Date of Birth:
               </span>
               <span className="underline font-mono">
-                {claim.date_of_birth || (claim as any).citizen_account?.date_of_birth || "N/A"}
+                {formatDOB(claim.date_of_birth || (claim as any).citizen_account?.date_of_birth)}
               </span>
             </div>
 

@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { pafCardConfig } from '@/core/config/paf-card.config'
+import { formatDOB } from '@/lib/utils/formatters'
 
 export interface FormattedPafCardData {
   // Front details
@@ -80,19 +81,7 @@ export class PafCardFormatter {
       null
     let dobFormatted = 'DOB: —'
     if (rawDob) {
-      try {
-        const d = new Date(rawDob)
-        if (!isNaN(d.getTime())) {
-          const day = d.getDate()
-          const month = d.toLocaleString('en-US', { month: 'short' })
-          const year = d.getFullYear()
-          dobFormatted = `DOB: ${day} ${month}, ${year}`
-        } else {
-          dobFormatted = `DOB: ${rawDob}`
-        }
-      } catch {
-        dobFormatted = `DOB: ${rawDob}`
-      }
+      dobFormatted = `DOB: ${formatDOB(rawDob, '—')}`
     } else if (family.age || cardData.age) {
       const approxYear = new Date().getFullYear() - (family.age || cardData.age)
       dobFormatted = `DOB: Approx. ${approxYear} (${family.age || cardData.age} Yrs)`

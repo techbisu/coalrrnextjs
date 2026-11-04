@@ -17,6 +17,7 @@ import { Label } from '@/shared/components/ui/label'
 import { Dialog, DialogContent } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { formatDOB } from '@/lib/utils/formatters'
 import { useQuery } from '@tanstack/react-query'
 import { FormIWizardView } from '@/shared/components/coalrr/views/FormIWizardView'
 import {
@@ -92,6 +93,15 @@ interface CapabilityClaim {
   father_husband_name?: string
   pan_number?: string | null
   pan_number_masked?: string | null
+  epic_no?: string | null
+  epic_no_masked?: string | null
+  date_of_birth?: string | null
+  present_address?: string | null
+  permanent_address?: string | null
+  occupation?: string | null
+  nationality?: string | null
+  religion?: string | null
+  caste_category?: string | null
   signed_form_i_doc_id?: string | null
   form_v_eligible: boolean
   ecl_approval_status: string | null
@@ -213,6 +223,15 @@ export function CitizenDashboard({
                   : null)),
         signed_form_i_doc_id: c.signed_form_i_doc_id || null,
         ecl_approval_status: c.ecl_approval_status,
+        epic_no: c.epic_no || null,
+        epic_no_masked: c.epic_no_masked || null,
+        date_of_birth: c.date_of_birth || null,
+        present_address: c.present_address || null,
+        permanent_address: c.permanent_address || null,
+        occupation: c.occupation || null,
+        nationality: c.nationality || 'Indian',
+        religion: c.religion || null,
+        caste_category: c.caste_category || null,
         plots: c.plots || [],
         plot_count: c.plots?.length || 1,
         own_share_acres: c.plots?.reduce((acc: number, p: any) => acc + Number(p.own_share_acres || 0), 0) || 0,
@@ -246,7 +265,7 @@ export function CitizenDashboard({
         const q = searchQuery.toLowerCase().trim()
         const matchCode = c.claim_code?.toLowerCase().includes(q)
         const matchName = c.claimant_name?.toLowerCase().includes(q)
-        const matchEpic = c.epic_no?.toLowerCase().includes(q)
+        const matchEpic = c.epic_no?.toLowerCase().includes(q) || c.epic_no_masked?.toLowerCase().includes(q)
         const matchFather = c.father_husband_name?.toLowerCase().includes(q)
         const matchPan = c.pan_number?.toLowerCase().includes(q) || c.pan_number_masked?.toLowerCase().includes(q)
         if (!matchCode && !matchName && !matchEpic && !matchFather && !matchPan) return false
@@ -766,13 +785,13 @@ export function CitizenDashboard({
                                   ) : null}
                                   {r.date_of_birth && (
                                     <span className="text-[10px] text-muted-foreground">
-                                      DOB: {r.date_of_birth}
+                                      DOB: {formatDOB(r.date_of_birth)}
                                     </span>
                                   )}
                                 </div>
-                                {r.epic_no && (
+                                {(r.epic_no || r.epic_no_masked) && (
                                   <div className="text-[10px] text-muted-foreground font-mono">
-                                    EPIC: {r.epic_no}
+                                    EPIC: {r.epic_no || r.epic_no_masked}
                                   </div>
                                 )}
                               </div>

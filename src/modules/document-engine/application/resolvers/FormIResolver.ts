@@ -2,6 +2,7 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { formatDOB } from '@/lib/utils/formatters'
 import { createHash } from 'crypto'
 import { storageProvider } from '@/infrastructure/di/modules/file.di'
 
@@ -409,8 +410,8 @@ export class FormIResolver implements IDocumentResolver {
           // Demographics (Q5 - Q8)
           Occupation: occupation,
           Gender: gender,
-          DateOfBirth: dob,
-          DOB: dob,
+          DateOfBirth: formatDOB(dob),
+          DOB: formatDOB(dob),
           Nationality: nationality,
           Religion: religion,
           CommunityCategory: caste,

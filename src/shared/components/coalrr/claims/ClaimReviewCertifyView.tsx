@@ -9,6 +9,7 @@ import { PassportPhotoFrame } from "./PassportPhotoFrame";
 import type { Claim } from "./ClaimTypes";
 import { getDisplayPlotNo } from "@/shared/utils/plot.utils";
 import { cn } from "@/lib/utils";
+import { formatDOB } from "@/lib/utils/formatters";
 import {
   FileText,
   ShieldCheck,
@@ -162,7 +163,7 @@ export function ClaimReviewCertifyView({
           <div>
             <span className="text-muted-foreground block text-[11px]">Date of Birth (DOB)</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              {claim.date_of_birth || "N/A"}
+              {formatDOB(claim.date_of_birth)}
             </span>
           </div>
           <div>

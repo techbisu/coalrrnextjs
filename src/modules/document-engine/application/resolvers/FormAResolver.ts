@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { storageProvider } from '@/infrastructure/di/modules/file.di'
+import { formatDOB } from '@/lib/utils/formatters'
 
 /**
  * FormAResolver — Statutory Form-A Employment Application Form Resolver
@@ -115,17 +116,6 @@ export class FormAResolver implements IDocumentResolver {
 
       const pooledAcreage = Number(p.pooled_acreage ?? 0)
       const isEligibleForEmployment = pooledAcreage >= 2.0 || p.apply_button_unlocked === true
-
-      // Format Nominee Date of Birth as DD/MM/YYYY (e.g. 01/01/2000)
-      const formatDOB = (dateVal: any) => {
-        if (!dateVal) return 'N/A'
-        const d = new Date(dateVal)
-        if (isNaN(d.getTime())) return String(dateVal)
-        const day = String(d.getDate()).padStart(2, '0')
-        const month = String(d.getMonth() + 1).padStart(2, '0')
-        const year = d.getFullYear()
-        return `${day}/${month}/${year}`
-      }
 
       const nomineeNameUpper = p.nominee_name ? String(p.nominee_name).toUpperCase() : 'N/A'
       const nomineeFatherNameUpper = p.father_husband_name ? String(p.father_husband_name).toUpperCase() : 'N/A'

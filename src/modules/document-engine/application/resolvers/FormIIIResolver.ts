@@ -2,6 +2,7 @@ import { IDocumentResolver, DocumentResolverResult } from '../../domain/IDocumen
 import { db } from '@/lib/db'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { formatDOB } from '@/lib/utils/formatters'
 
 /**
  * FormIIIResolver — Statutory Form-III (Form 3) Employment & Compensation Allotment Proposal / Sanction Register
@@ -75,7 +76,7 @@ export class FormIIIResolver implements IDocumentResolver {
       const employmentCategory = ctx.EmploymentCategory || 'Group C / Group D Employment'
       const nomineeName = ctx.NomineeName || ownerName
       const nomineeRelation = ctx.NomineeRelation || 'Self (Land Loser)'
-      const nomineeDob = ctx.NomineeDob || 'N/A'
+      const nomineeDob = formatDOB(ctx.NomineeDob) || 'N/A'
       const nomineeQualification = ctx.NomineeQualification || 'N/A'
       const totalCompensationAmount = ctx.TotalCompensationAmount || 'As Per Statutory Schedule'
       const remarks = ctx.Remarks || 'Recommended by Area R&R Committee & Sanctioned by Competent Authority'

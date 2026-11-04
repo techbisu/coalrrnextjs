@@ -4,6 +4,7 @@ import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { CitizenDashboard, type FormIClaimDTO } from './CitizenDashboard'
 import { claimRepository } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,6 +45,16 @@ export default async function CitizenHomePage() {
       const twEnds = twEndsDate ? twEndsDate.getTime() : null
       const daysRemaining = twEnds ? Math.ceil((twEnds - now) / 86400000) : null
 
+      const plainEpic =
+        c.epic_no ||
+        (c.epic_no_enc ? IdentityCryptoService.decrypt(c.epic_no_enc) : null) ||
+        null
+      const maskedEpic =
+        c.epic_no_masked ||
+        (c.epic_no_enc
+          ? IdentityCryptoService.mask(IdentityCryptoService.decrypt(c.epic_no_enc), 'EPIC')
+          : (plainEpic ? IdentityCryptoService.mask(plainEpic, 'EPIC') : null))
+
       return {
         id: c.id,
         claim_code: c.claim_code,
@@ -59,6 +70,15 @@ export default async function CitizenHomePage() {
         daysRemaining,
         signed_form_i_doc_id: c.signed_form_i_doc_id || null,
         ecl_approval_status: c.ecl_approval_status || null,
+        epic_no: plainEpic,
+        epic_no_masked: maskedEpic,
+        date_of_birth: c.date_of_birth || citizen.date_of_birth || null,
+        present_address: c.present_address || null,
+        permanent_address: c.permanent_address || null,
+        occupation: c.occupation || null,
+        nationality: c.nationality || 'Indian',
+        religion: c.religion || null,
+        caste_category: c.caste_category || null,
       plots: (c.form_i_claim_plot || []).map((p: any) => ({
         id: p.id,
         plot_no: p.plot_no,

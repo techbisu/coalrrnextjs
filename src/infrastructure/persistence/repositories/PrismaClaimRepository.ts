@@ -148,8 +148,25 @@ export class PrismaClaimRepository implements IClaimRepository {
       }));
 
       const plainPan = (acc ? decryptedPanMap.get(acc.id) : null) || null;
+      let metaEpic: string | null = null;
+      if ((c as any).meta) {
+        try {
+          const metaObj = typeof (c as any).meta === "string" ? JSON.parse((c as any).meta) : (c as any).meta;
+          metaEpic = metaObj?.epic_no || metaObj?.epicNo || metaObj?.EpicNumber || null;
+        } catch {}
+      }
+      const plainEpic =
+        ((c as any).epic_no_enc ? IdentityCryptoService.decrypt((c as any).epic_no_enc) : null) ||
+        ((owner as any)?.epic_no_enc ? IdentityCryptoService.decrypt((owner as any).epic_no_enc) : null) ||
+        (c as any).epic_no ||
+        (owner as any)?.epic_no ||
+        metaEpic ||
+        null;
+      const maskedEpic = plainEpic ? IdentityCryptoService.mask(plainEpic, 'EPIC') : null;
       return {
         ...c,
+        epic_no: plainEpic,
+        epic_no_masked: maskedEpic,
         state: normalizedApproved ? "APPROVED" : (c.state || null),
         status: normalizedApproved ? "APPROVED" : ((c as any).status || null),
         ecl_approval_status: normalizedApproved ? "APPROVED" : (c.ecl_approval_status || null),
@@ -277,8 +294,25 @@ export class PrismaClaimRepository implements IClaimRepository {
         p.opted_monetary_in_lieu_of_employment ?? p.opted_monetary_in_lieu ?? false,
       title_approval_status: p.title_approval_status === "CLEAR" ? "APPROVED" : p.title_approval_status,
     }));
+    let metaEpic: string | null = null;
+    if ((claim as any).meta) {
+      try {
+        const metaObj = typeof (claim as any).meta === "string" ? JSON.parse((claim as any).meta) : (claim as any).meta;
+        metaEpic = metaObj?.epic_no || metaObj?.epicNo || metaObj?.EpicNumber || null;
+      } catch {}
+    }
+    const plainEpic =
+      (claim.epic_no_enc ? IdentityCryptoService.decrypt(claim.epic_no_enc) : null) ||
+      ((land_owner as any)?.epic_no_enc ? IdentityCryptoService.decrypt((land_owner as any).epic_no_enc) : null) ||
+      claim.epic_no ||
+      (land_owner as any)?.epic_no ||
+      metaEpic ||
+      null;
+    const maskedEpic = plainEpic ? IdentityCryptoService.mask(plainEpic, 'EPIC') : null;
     return {
       ...claim,
+      epic_no: plainEpic,
+      epic_no_masked: maskedEpic,
       state:
         (claim as any).state === "TitleCleared" || (claim as any).state === "CLEAR" || (claim as any).status === "TitleCleared" || (claim as any).status === "CLEAR" || (claim as any).ecl_approval_status === "TitleCleared" || (claim as any).ecl_approval_status === "CLEAR"
           ? "APPROVED"
@@ -360,10 +394,30 @@ export class PrismaClaimRepository implements IClaimRepository {
       orConditions.push({ citizen_id: criteria.citizen_id });
     }
     if (orConditions.length === 0) return [];
-    return db.form_i_claim.findMany({
+    const rawClaims = await db.form_i_claim.findMany({
       where: { OR: orConditions },
       include: { form_i_claim_plot: true },
       orderBy: { entry_ts: 'desc' },
+    });
+    return rawClaims.map((c) => {
+      let metaEpic: string | null = null;
+      if (c.meta) {
+        try {
+          const metaObj = typeof c.meta === "string" ? JSON.parse(c.meta) : c.meta;
+          metaEpic = metaObj?.epic_no || metaObj?.epicNo || metaObj?.EpicNumber || null;
+        } catch {}
+      }
+      const plainEpic =
+        (c.epic_no_enc ? IdentityCryptoService.decrypt(c.epic_no_enc) : null) ||
+        (c as any).epic_no ||
+        metaEpic ||
+        null;
+      const maskedEpic = plainEpic ? IdentityCryptoService.mask(plainEpic, 'EPIC') : null;
+      return {
+        ...c,
+        epic_no: plainEpic,
+        epic_no_masked: maskedEpic,
+      };
     });
   }
 

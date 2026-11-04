@@ -4,6 +4,7 @@ import {
   formatNumber,
   formatFixedNumber,
   formatDate,
+  formatDOB,
   formatDateTime,
   formatINRCompact,
   formatBytes,
@@ -66,6 +67,45 @@ describe('formatDate / formatDateTime', () => {
   it('renders date + time without throwing across input types', () => {
     expect(formatDateTime('2026-01-15T10:30:00')).toMatch(/15 Jan 2026, 10:30/i);
     expect(formatDateTime(new Date(2026, 0, 15))).toMatch(/15 Jan 2026/);
+  });
+});
+
+describe('formatDOB', () => {
+  it('formats Date objects as DD/MM/YYYY', () => {
+    expect(formatDOB(new Date(1985, 3, 12))).toBe('12/04/1985');
+  });
+
+  it('formats ISO strings safely without timezone shifts', () => {
+    expect(formatDOB('1985-04-12T00:00:00.000Z')).toBe('12/04/1985');
+    expect(formatDOB('2000-01-05T18:30:00.000Z')).toBe('05/01/2000');
+  });
+
+  it('formats YYYY-MM-DD strings', () => {
+    expect(formatDOB('1985-04-12')).toBe('12/04/1985');
+    expect(formatDOB('1990-09-08')).toBe('08/09/1990');
+  });
+
+  it('normalizes existing DD/MM/YYYY or DD-MM-YYYY strings', () => {
+    expect(formatDOB('12/04/1985')).toBe('12/04/1985');
+    expect(formatDOB('5/4/1990')).toBe('05/04/1990');
+    expect(formatDOB('01-01-2000')).toBe('01/01/2000');
+  });
+
+  it('returns fallback for invalid dates', () => {
+    expect(formatDOB('invalid-date')).toBe('N/A');
+    expect(formatDOB('2023-02-29')).toBe('N/A'); // 2023 is not a leap year
+    expect(formatDOB(new Date('invalid'))).toBe('N/A');
+    expect(formatDOB(NaN)).toBe('N/A');
+  });
+
+  it('supports null, undefined, empty string and custom fallback', () => {
+    expect(formatDOB(null)).toBe('N/A');
+    expect(formatDOB(undefined)).toBe('N/A');
+    expect(formatDOB('')).toBe('N/A');
+    expect(formatDOB('   ')).toBe('N/A');
+    expect(formatDOB(null, '—')).toBe('—');
+    expect(formatDOB(undefined, '—')).toBe('—');
+    expect(formatDOB('invalid', '—')).toBe('—');
   });
 });
 

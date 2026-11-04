@@ -5,6 +5,7 @@ import { ok, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { claimRepository, shareRegisterRepository } from '@/infrastructure/di/Container'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export async function GET() {
   try {
@@ -19,7 +20,19 @@ export async function GET() {
         SELECT citizen.get_capabilities(${pan_hash}::char(64)) AS get_capabilities
       `
       if (rows?.[0]?.get_capabilities) {
-        return ok({ citizen, capabilities: rows[0].get_capabilities })
+        const caps = rows[0].get_capabilities
+        if (caps?.claims && Array.isArray(caps.claims)) {
+          caps.claims = caps.claims.map((cl: any) => {
+            const epic = cl.epic_no || (cl.epic_no_enc ? IdentityCryptoService.decrypt(cl.epic_no_enc) : null) || null
+            return {
+              ...cl,
+              epic_no: epic,
+              epic_no_masked: cl.epic_no_masked || (epic ? IdentityCryptoService.mask(epic, 'EPIC') : null),
+              date_of_birth: cl.date_of_birth || citizen.date_of_birth || null,
+            }
+          })
+        }
+        return ok({ citizen, capabilities: caps })
       }
     } catch {
       // Function missing (migration not run) — fall through to TS fallback.
@@ -64,6 +77,16 @@ export async function GET() {
         const twEnds = twEndsDate ? twEndsDate.getTime() : null
         const daysRemaining = twEnds ? Math.ceil((twEnds - Date.now()) / 86400000) : null
 
+        const plainEpic =
+          (c as any).epic_no ||
+          ((c as any).epic_no_enc ? IdentityCryptoService.decrypt((c as any).epic_no_enc) : null) ||
+          null
+        const maskedEpic =
+          (c as any).epic_no_masked ||
+          ((c as any).epic_no_enc
+            ? IdentityCryptoService.mask(IdentityCryptoService.decrypt((c as any).epic_no_enc), 'EPIC')
+            : (plainEpic ? IdentityCryptoService.mask(plainEpic, 'EPIC') : null))
+
         return {
           id: c.id,
           claim_code: c.claim_code,
@@ -79,12 +102,21 @@ export async function GET() {
           transparency_window_ends_at: twEndsDate ? twEndsDate.toISOString() : null,
           daysRemaining,
           signed_form_i_doc_id: (c as any).signed_form_i_doc_id || null,
-        form_v_eligible: (c as any).form_v_eligible ?? null,
-        ecl_approval_status: (c as any).ecl_approval_status ?? null,
-        bank_name: c.bank_name || null,
-        bank_branch: c.bank_branch || null,
-        bank_account_number: c.bank_account_number || null,
-        bank_ifsc: c.bank_ifsc || null,
+          form_v_eligible: (c as any).form_v_eligible ?? null,
+          ecl_approval_status: (c as any).ecl_approval_status ?? null,
+          epic_no: plainEpic,
+          epic_no_masked: maskedEpic,
+          date_of_birth: (c as any).date_of_birth || citizen.date_of_birth || null,
+          present_address: (c as any).present_address || null,
+          permanent_address: (c as any).permanent_address || null,
+          occupation: (c as any).occupation || null,
+          nationality: (c as any).nationality || 'Indian',
+          religion: (c as any).religion || null,
+          caste_category: (c as any).caste_category || null,
+          bank_name: c.bank_name || null,
+          bank_branch: c.bank_branch || null,
+          bank_account_number: c.bank_account_number || null,
+          bank_ifsc: c.bank_ifsc || null,
         plots: c.form_i_claim_plot.map((p) => ({
           id: p.id,
           plot_no: p.plot_no,
