@@ -111,6 +111,13 @@ export class WorkflowSpineEngine {
   }
 
   /**
+   * Retrieves registered flow definition by flowCode.
+   */
+  public getFlow(flowCode: string): FlowDefinition | undefined {
+    return this.flows[flowCode]
+  }
+
+  /**
    * Register a custom domain guard into this engine.
    */
   public registerGuard(name: string, guard: GuardFn): void {

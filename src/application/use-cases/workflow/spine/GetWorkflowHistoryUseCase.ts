@@ -8,6 +8,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
+import { normalizeModuleCode } from '@/core/config/module-codes.config'
 import type { WorkflowActionDTO } from '@/core/workflow/spine/types'
 
 export interface GetWorkflowHistoryRequest {
@@ -62,9 +63,33 @@ export class GetWorkflowHistoryUseCase
           request.flowCode
         )
         if (procResult.isFailure || !procResult.value) {
-          return Fail(procResult.error ?? 'Process not found for entity')
+          // If no process exists yet, auto-create if flowCode can be resolved, or return empty history
+          let targetFlow = request.flowCode
+          if (!targetFlow && request.entityType) {
+            try {
+              targetFlow = normalizeModuleCode(request.entityType)
+            } catch {
+              // ignore
+            }
+          }
+
+          if (targetFlow && (FLOWS[targetFlow] || this.engine.getFlow?.(targetFlow))) {
+            const createResult = await this.engine.createProcess({
+              entityType: request.entityType,
+              entityId: request.entityId,
+              flowCode: targetFlow,
+            })
+            if (createResult.isSuccess && createResult.value) {
+              processId = createResult.value.id
+            } else {
+              return Ok([])
+            }
+          } else {
+            return Ok([])
+          }
+        } else {
+          processId = procResult.value.id
         }
-        processId = procResult.value.id
       }
 
       const client = await this.getPrisma()

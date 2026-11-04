@@ -329,6 +329,58 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(historyRes.value[0].actorName).toBe('John Doe')
   })
 
+  it('GetWorkflowHistoryUseCase: auto-creates process and returns Ok([]) when process is missing for entity', async () => {
+    const useCase = new GetWorkflowHistoryUseCase({
+      prisma: mockPrisma.client,
+      engine,
+    })
+
+    const historyRes = await useCase.execute({
+      entityType: 'rnr_payroll',
+      entityId: 'RNR-PR-NEW-0001',
+      flowCode: 'RNR_PAYROLL',
+    })
+
+    expect(historyRes.isSuccess).toBe(true)
+    if (!historyRes.isSuccess) return
+    expect(historyRes.value).toEqual([])
+
+    // Verify process was auto-created in spine engine
+    const procRes = await engine.getProcessByEntity('rnr_payroll', 'RNR-PR-NEW-0001', 'RNR_PAYROLL')
+    expect(procRes.isSuccess).toBe(true)
+  })
+
+  it('GetAvailableRoutesUseCase: auto-initializes missing process for entity and computes initial routes', async () => {
+    const useCase = new GetAvailableRoutesUseCase(engine)
+    const routesRes = await useCase.execute({
+      entityType: 'rnr_payroll',
+      entityId: 'RNR-PR-NEW-0002',
+      flowCode: 'RNR_PAYROLL',
+      actorRoles: ['Surveyor'],
+    })
+
+    expect(routesRes.isSuccess).toBe(true)
+    if (!routesRes.isSuccess) return
+    expect(routesRes.value.process.state).toBe('Draft')
+    expect(routesRes.value.routes.length).toBeGreaterThan(0)
+    expect(routesRes.value.routes[0].action).toBe('CALCULATE_ENTITLEMENTS')
+  })
+
+  it('CheckReadinessUseCase: auto-initializes missing process for entity and evaluates readiness', async () => {
+    const useCase = new CheckReadinessUseCase(engine)
+    const readinessRes = await useCase.execute({
+      entityType: 'rnr_payroll',
+      entityId: 'RNR-PR-NEW-0003',
+      flowCode: 'RNR_PAYROLL',
+      actorRoles: ['Surveyor'],
+    })
+
+    expect(readinessRes.isSuccess).toBe(true)
+    if (!readinessRes.isSuccess) return
+    expect(readinessRes.value.flowCode).toBe('RNR_PAYROLL')
+    expect(readinessRes.value.state).toBe('Draft')
+  })
+
   it('GetInboxUseCase: retrieves paged inbox items with role/scope filtering', async () => {
     await engine.createProcess({
       entityType: 'project',

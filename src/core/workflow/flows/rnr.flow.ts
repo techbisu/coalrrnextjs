@@ -260,6 +260,7 @@ export const rnrAllotmentFlow: FlowDefinition = {
       from: RNR_ALLOTMENT_STATES.PAF_ELIGIBILITY_VERIFIED,
       to: RNR_ALLOTMENT_STATES.DISPLACED_STATUS_CONFIRMED,
       requiredRoles: ['RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      guards: ['pafEligibilityVerified'],
       metadata: { label: 'Confirm Displaced Status', variant: 'primary' },
     },
     {
@@ -302,6 +303,7 @@ export const rnrAllotmentFlow: FlowDefinition = {
       from: RNR_ALLOTMENT_STATES.ALLOTMENT_ORDER_DRAFTED,
       to: RNR_ALLOTMENT_STATES.SANCTIONED,
       requiredRoles: ['GeneralManager', 'ProjectOfficer', 'Admin'],
+      guards: ['pafEligibilityVerified'],
       metadata: { label: 'Sanction Allotment', variant: 'primary' },
     },
     {

@@ -8,6 +8,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, getAllowedTransitions } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
+import { normalizeModuleCode } from '@/core/config/module-codes.config'
 import type { ProcessDTO, GuardContext } from '@/core/workflow/spine/types'
 
 export interface CheckReadinessRequest {
@@ -62,6 +63,23 @@ export class CheckReadinessUseCase
           request.entityId,
           request.flowCode
         )
+        if (processResult.isFailure) {
+          let targetFlow = request.flowCode
+          if (!targetFlow && request.entityType) {
+            try {
+              targetFlow = normalizeModuleCode(request.entityType)
+            } catch {
+              // ignore
+            }
+          }
+          if (targetFlow && (FLOWS[targetFlow] || this.engine.getFlow?.(targetFlow))) {
+            processResult = await this.engine.createProcess({
+              entityType: request.entityType,
+              entityId: request.entityId,
+              flowCode: targetFlow,
+            })
+          }
+        }
       } else {
         return Fail('INVALID_REQUEST: Either processId or (entityType and entityId) is required')
       }

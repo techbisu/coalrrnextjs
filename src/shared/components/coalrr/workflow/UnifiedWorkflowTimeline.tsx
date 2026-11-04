@@ -83,7 +83,7 @@ export function UnifiedWorkflowTimeline({
     ok: boolean
     data: WorkflowActionHistoryItem[]
   }>({
-    queryKey: ['workflow-history', processId, entityType, entityId, flowCode],
+    queryKey: ['workflow-history', processId, entityType, entityId, effectiveFlowCode],
     queryFn: async () => {
       const res = await fetch(`/api/workflow/spine/history?${queryParams.toString()}`)
       if (!res.ok) {

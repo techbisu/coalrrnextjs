@@ -534,6 +534,7 @@ export function RnrAssetView() {
       {selectedId && payroll && (
         <UnifiedWorkflowTimeline
           moduleCode={WORKFLOW_CODES.RNR_PAYROLL}
+          flowCode={WORKFLOW_CODES.RNR_PAYROLL}
           entityId={payroll.id}
           entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
           userRole={actorRole}

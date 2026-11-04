@@ -2,11 +2,29 @@ import { IUseCase } from '../../../core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { CreateRnrPayrollSchema, CreateRnrPayrollInput } from '@/shared/schemas/rnr-payroll.schema';
+import { WorkflowSpineEngine } from '@/core/workflow/spine/engine';
+import { FLOWS } from '@/core/workflow/spine/registry';
+import { GUARDS } from '@/core/workflow/spine/guards';
+import { CHECKABLE_ENTITY_TYPES, WORKFLOW_CODES } from '@/core/config/module-codes.config';
+import { RNR_PAYROLL_STATES } from '@/core/workflow/flows/rnr.flow';
 
 export type CreateRnrPayrollDto = CreateRnrPayrollInput;
 
 export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, RnrPayrollData> {
-  constructor(private rnrPayrollRepo: IRnrPayrollRepository) {}
+  private engine: WorkflowSpineEngine;
+
+  constructor(
+    private rnrPayrollRepo: IRnrPayrollRepository,
+    options?: { engine?: WorkflowSpineEngine; prisma?: any }
+  ) {
+    this.engine =
+      options?.engine ??
+      new WorkflowSpineEngine({
+        prisma: options?.prisma,
+        flows: FLOWS as any,
+        guards: GUARDS,
+      });
+  }
 
   async execute(request: CreateRnrPayrollDto): Promise<Result<RnrPayrollData>> {
     const parsed = CreateRnrPayrollSchema.safeParse(request);
@@ -26,6 +44,18 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
       acq_mode_id: input.acq_mode_id ?? null,
       meta: input.meta ?? null,
     });
+
+    try {
+      await this.engine.createProcess({
+        entityType: CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+        entityId: payroll.id,
+        flowCode: WORKFLOW_CODES.RNR_PAYROLL,
+        initialState: RNR_PAYROLL_STATES.DRAFT,
+      });
+    } catch (err: any) {
+      // Non-fatal if process table is not available in unit test environments
+      console.warn('[CreateRnrPayrollUseCase] Workflow process auto-creation skipped:', err?.message);
+    }
 
     return Ok(payroll);
   }
