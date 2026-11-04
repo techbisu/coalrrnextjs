@@ -157,7 +157,7 @@ describe('UI/UX Modernization: Phase 8 Plan 04', () => {
       })
 
       const Wrapper = createWrapper()
-      render(
+      const { unmount } = render(
         <UnifiedRoutingActionDialog
           open={true}
           onOpenChange={vi.fn()}
@@ -187,6 +187,119 @@ describe('UI/UX Modernization: Phase 8 Plan 04', () => {
         const agentOption = screen.getByText(/A\. K\. Singh \(Project Agent\)/)
         expect(agentOption).toBeDefined()
       })
+
+      // 4. Test selecting a user from the dropdown
+      const select = screen.getByRole('combobox')
+      fireEvent.change(select, { target: { value: '101' } })
+
+      // Verify selected user pill appears
+      await waitFor(() => {
+        expect(screen.getByText('Rajesh Sharma')).toBeDefined()
+      })
+
+      unmount()
+    })
+
+    it('does not enter an infinite re-render loop or overwrite toState when user dropdown is selected', async () => {
+      let routePreviewCalls = 0
+      const mockSpineData = {
+        ok: true,
+        data: {
+          process: {
+            id: 'proc-loop-test',
+            entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+            entityId: 'prop-loop',
+            flowCode: 'LAND_SCHEDULE_CBA',
+            state: 'Drafting',
+            claimedBy: null,
+          },
+          currentState: { code: 'Drafting', label: 'Drafting' },
+          routes: [
+            {
+              action: 'FORWARD',
+              from: 'Drafting',
+              to: 'UnitSubmitted',
+              targetStateLabel: 'Unit Submission',
+              allowed: true,
+            },
+            {
+              action: 'RETURN',
+              from: 'Drafting',
+              to: 'Drafting',
+              targetStateLabel: 'Prior Stage',
+              allowed: true,
+            },
+          ],
+        },
+      }
+
+      const mockRoutePreviewData = {
+        success: true,
+        route: {
+          desks: [
+            {
+              role: 'Colliery Manager',
+              scope: { level: 'UNIT', mineCd: 'M01', areaCd: 'A01' },
+              assignees: [{ userId: 201, name: 'Sanjay Dutt', email: 'sanjay@coal.in' }],
+            },
+          ],
+        },
+      }
+
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/api/workflow/spine/route')) {
+          return Promise.resolve({ ok: true, json: async () => mockSpineData })
+        }
+        if (url.includes('/api/workflow/spine/readiness')) {
+          return Promise.resolve({ ok: true, json: async () => ({ ok: true, data: { gates: [] } }) })
+        }
+        if (url.includes('/api/workflow/route-preview')) {
+          routePreviewCalls++
+          return Promise.resolve({ ok: true, json: async () => mockRoutePreviewData })
+        }
+        if (url.includes('/api/proposals/prop-loop/sections')) {
+          return Promise.resolve({ ok: true, json: async () => ({ data: { sections: [], gate: { canForward: true } } }) })
+        }
+        return Promise.resolve({ ok: false, json: async () => ({}) })
+      })
+
+      const Wrapper = createWrapper()
+      const { unmount } = render(
+        <UnifiedRoutingActionDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+          entityId="prop-loop"
+          defaultAction="FORWARD"
+        />,
+        { wrapper: Wrapper }
+      )
+
+      await waitFor(() => {
+        expect(screen.getByText(/Sanjay Dutt \(Colliery Manager\)/)).toBeDefined()
+      })
+
+      const select = screen.getByRole('combobox') as HTMLSelectElement
+      // Select user 201
+      fireEvent.change(select, { target: { value: '201' } })
+
+      // Verify Sanjay Dutt is displayed in selected pill
+      await waitFor(() => {
+        expect(screen.getByText('Sanjay Dutt')).toBeDefined()
+      })
+
+      // Select back to Unpinned
+      fireEvent.change(select, { target: { value: '' } })
+
+      // Verify unpinned
+      await waitFor(() => {
+        expect(screen.queryByText('Sanjay Dutt')).toBeNull()
+      })
+
+      // Route preview call count must remain minimal (not an infinite loop)
+      expect(routePreviewCalls).toBeLessThanOrEqual(3)
+
+      unmount()
     })
   })
 

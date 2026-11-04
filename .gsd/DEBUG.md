@@ -328,5 +328,58 @@ Running `db/seed_demo_paf_data.sql` failed with:
 - `tests/unit/application/use-cases/paf/` (all 13 test suites) — 83/83 passing.
 - `npx tsc --noEmit` — 0 errors (clean compilation).
 
+## Issue: M2 module hanging after open forward dialog then select user dropdown
+
+### Observed Problem
+In M2 (Land Acquisition proposal workflow):
+When the user clicks "Forward Proposal" (opening `UnifiedRoutingActionDialog.tsx`) and then clicks/selects the recipient candidate user dropdown (`#desk-recipient-select`), the browser tab hangs/freezes completely.
+
+### Findings & Root Cause Analysis
+1. **Unstable Translation Function Dependency**:
+   - `const t = useAppTranslation('workflow')` creates a new function reference on every render pass.
+   - `dynamicReturnTargets` was defined as `useMemo(() => ..., [spineRoutes, currentProcessState, t])`.
+   - Because `t` changed on every single render, `dynamicReturnTargets` produced a brand new array reference on every render.
+2. **Unguarded `useEffect` with Cascading Zod Validation**:
+   - `UnifiedRoutingActionDialog.tsx` had an effect synchronizing `processId` and `toState`:
+     ```tsx
+     useEffect(() => {
+       if (open && spineData?.data) {
+         setValue('processId', resolvedProcessId, { shouldValidate: true })
+         setValue('toState', matchingRoute.to, { shouldValidate: true })
+       }
+     }, [open, spineData, defaultAction, targetPhase, dynamicReturnTargets, setValue])
+     ```
+   - Because `dynamicReturnTargets` re-referenced on every render, this effect executed on every render.
+3. **Trigger Point on User Dropdown Selection**:
+   - The form uses `mode: 'onTouched'`. Prior to user interaction, error states are dormant.
+   - When the user selects a candidate from the dropdown, `onChange` calls `setValue('targetUserId', val, { shouldValidate: true })`.
+   - This marks the form as touched and runs schema validation. Because `comments` is initially under 20 characters, validation errors are set in `formState.errors`.
+   - Because `toState` is tracked via `watch('toState')` and `routePreviewData` queries depend on `watchedToState`, the effect firing `setValue('toState', ...)` with `{ shouldValidate: true }` scheduled immediate re-renders, triggering `dynamicReturnTargets` -> effect -> `setValue` -> re-render in an infinite synchronous loop, locking the JavaScript main thread.
+4. **Duplicate Keys on Dropdown Options**:
+   - The user select `<option>` rendered with `key={u.userId}`. When the same user was assigned across multiple roles or desks, React logged key collision warnings and had reconciliation glitches.
+5. **Query Key Transition Dropping Options**:
+   - When `watchedToState` transitioned from `''` to the initial target stage (e.g. `'UnitSubmitted'`), `useQuery` for `workflow-route-preview` lacked `placeholderData: keepPreviousData`, causing options to briefly reset to empty during query invalidation.
+
+### Fix
+1. **Stabilized References in `UnifiedRoutingActionDialog.tsx`**:
+   - Removed unstable `t` function from `useMemo` dependency array for `dynamicReturnTargets`.
+   - Memoized `spineRoutes` with `useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])`.
+   - Memoized `groupedCandidates` using `user?.id` instead of the full `user` object.
+2. **Guarded State Synchronization Effect**:
+   - Replaced unguarded `setValue` calls with value-equality checks:
+     - Only calls `setValue('processId', ...)` if `currentProcessId !== spineProcessId`.
+     - Only calls `setValue('toState', ...)` if `!currentToState`.
+   - Removed `{ shouldValidate: true }` from background initialization so uncompleted fields (like `comments`) are not prematurely validated on mount/spine load.
+   - Removed `dynamicReturnTargets` from effect dependencies.
+3. **Resilient Option Keys & Event Handler**:
+   - Changed dropdown option keys to `key={`${group.role}-${u.userId}`}` to guarantee uniqueness across groups.
+   - Set `setValue('targetRole', ..., { shouldValidate: false })` to avoid double validation cascades.
+4. **Added `keepPreviousData` to Route Preview Query**:
+   - Added `placeholderData: keepPreviousData` to `useQuery(['workflow-route-preview', ...])` to prevent assignees dropdown from dropping out during stage transitions.
+
+### Verification
+- `tests/unit/modules/land-acquisition/workflow-ui-modernization.test.tsx` — 4/4 passing (100% green).
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
 
 

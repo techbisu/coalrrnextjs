@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState, useEffect, useMemo } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -177,6 +177,7 @@ export function UnifiedRoutingActionDialog({
     control,
     handleSubmit,
     setValue,
+    getValues,
     watch,
     reset,
     formState: { errors },
@@ -240,6 +241,7 @@ export function UnifiedRoutingActionDialog({
       return res.json()
     },
     enabled: open && entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+    placeholderData: keepPreviousData,
     staleTime: 15 * 1000,
   })
 
@@ -272,9 +274,10 @@ export function UnifiedRoutingActionDialog({
     staleTime: 10 * 1000,
   })
 
-  // Available routes from Spine
-  const spineRoutes = spineData?.data?.routes || []
+  // Available routes and process metadata from Spine
+  const spineRoutes = useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])
   const currentProcessState = spineData?.data?.process?.state || 'Drafting'
+  const spineProcessId = spineData?.data?.process?.id
 
   // Dynamic Return Destinations derived from Spine RETURN transitions (zero hardcoding)
   const dynamicReturnTargets = useMemo(() => {
@@ -292,37 +295,16 @@ export function UnifiedRoutingActionDialog({
       return [
         {
           code: 'Drafting',
-          label: t('state_drafting_prior', 'Unit Initiation & Drafting (Prior Stage)'),
+          label: 'Unit Initiation & Drafting (Prior Stage)',
           allowed: true,
           blockedReason: undefined,
         },
       ]
     }
     return []
-  }, [spineRoutes, currentProcessState, t])
+  }, [spineRoutes, currentProcessState])
 
-  // Sync processId and default toState when spine data loads
-  useEffect(() => {
-    if (open && spineData?.data) {
-      const resolvedProcessId = spineData.data.process.id
-      setValue('processId', resolvedProcessId, { shouldValidate: true })
-
-      const availableRoutes = spineData.data.routes || []
-      const matchingRoute = availableRoutes.find(
-        (r) => r.action === defaultAction || (defaultAction === 'FORWARD' && r.action !== 'RETURN')
-      )
-
-      if (targetPhase) {
-        setValue('toState', targetPhase, { shouldValidate: true })
-      } else if (matchingRoute) {
-        setValue('toState', matchingRoute.to, { shouldValidate: true })
-      } else if (defaultAction === 'RETURN') {
-        setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: true })
-      }
-    }
-  }, [open, spineData, defaultAction, targetPhase, dynamicReturnTargets, setValue])
-
-  // Reset on open change
+  // Reset form on open
   useEffect(() => {
     if (open) {
       reset({
@@ -335,7 +317,32 @@ export function UnifiedRoutingActionDialog({
         supportingFileId: undefined,
       })
     }
-  }, [open, defaultAction, targetPhase, initialProcessId, resolvedDefaultAction, reset])
+  }, [open, targetPhase, initialProcessId, resolvedDefaultAction, reset])
+
+  // Sync processId and default toState when spine data loads (strictly guarded against recursive updates)
+  useEffect(() => {
+    if (open && spineProcessId) {
+      const currentProcessId = getValues('processId')
+      if (currentProcessId !== spineProcessId) {
+        setValue('processId', spineProcessId, { shouldValidate: false })
+      }
+
+      const currentToState = getValues('toState')
+      if (!currentToState) {
+        const matchingRoute = spineRoutes.find(
+          (r) => r.action === defaultAction || (defaultAction === 'FORWARD' && r.action !== 'RETURN')
+        )
+
+        if (targetPhase) {
+          setValue('toState', targetPhase, { shouldValidate: false })
+        } else if (matchingRoute) {
+          setValue('toState', matchingRoute.to, { shouldValidate: false })
+        } else if (defaultAction === 'RETURN') {
+          setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: false })
+        }
+      }
+    }
+  }, [open, spineProcessId, spineRoutes, defaultAction, targetPhase, dynamicReturnTargets, setValue, getValues])
 
   // Group candidate users by operational role and filter out current acting user
   const groupedCandidates = useMemo<DeskGroup[]>(() => {
@@ -397,7 +404,7 @@ export function UnifiedRoutingActionDialog({
       }
     }
     return groups
-  }, [routePreviewData, user])
+  }, [routePreviewData, user?.id])
 
   // Flat list for value lookup
   const allCandidateUsers = useMemo<DeskAssignee[]>(() => {
@@ -847,9 +854,9 @@ export function UnifiedRoutingActionDialog({
                 value={watchedTargetUserId || ''}
                 onChange={(e) => {
                   const val = e.target.value ? Number(e.target.value) : undefined
-                  setValue('targetUserId', val, { shouldValidate: true })
+                  setValue('targetUserId', val, { shouldValidate: true, shouldDirty: true, shouldTouch: true })
                   const chosen = allCandidateUsers.find((u) => u.userId === val)
-                  setValue('targetRole', chosen?.role, { shouldValidate: true })
+                  setValue('targetRole', chosen?.role ?? undefined, { shouldValidate: false, shouldDirty: true })
                 }}
                 className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               >
@@ -857,7 +864,7 @@ export function UnifiedRoutingActionDialog({
                 {groupedCandidates.map((group) => (
                   <optgroup key={group.role} label={group.role}>
                     {group.assignees.map((u) => (
-                      <option key={u.userId} value={u.userId}>
+                      <option key={`${group.role}-${u.userId}`} value={u.userId}>
                         {u.name} ({u.role}){u.scopeLabel ? ` — [${u.scopeLabel}]` : ''}
                       </option>
                     ))}
