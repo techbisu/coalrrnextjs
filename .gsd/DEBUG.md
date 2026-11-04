@@ -260,4 +260,73 @@ Running `db/seed_demo_paf_data.sql` failed with:
 - `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passed.
 - `npx tsc --noEmit` — 0 errors (clean compilation).
 
+## Issue: PAF View Not Showing Generated Card Download Option & All PAF Showing Locked with Inert Review Button
+
+### Observed Problem
+1. "PAF view not able to see the generated PAF card download option"
+2. "and all PAF showing Locked but also showing review button without any button action"
+
+### Findings & Root Cause Analysis
+
+#### A. Seed Data & Process Spine Clamping (`db/seed_demo_paf_data.sql`)
+1. In `db/seed_demo_paf_data.sql`, lines 173, 201, 229, 257, and 285 explicitly inserted all 5 demo families into `paf.paf_family` with `census_state = 'LOCKED'`.
+2. In lines 571–575, all 5 PAF IDs were registered into `public.process` with `flow_code = 'PAF_FAMILY_CENSUS'` and `state = 'PAF_LOCKED'`.
+3. In lines 432, 466, and 500, all 5 cards in `paf.paf_card` were inserted with `version = 'FULL'`.
+4. `src/modules/paf/components/PafCensusView.tsx` queries `/api/paf/family?proposal_id=...`. The endpoint executes `listPafFamiliesUseCase`, which delegates to `PrismaPafFamilyRepository.listByProposal()`. The SQL query selects `f.census_state FROM paf.paf_family f`. Because every row had been seeded with `'LOCKED'`, the API faithfully returned `'LOCKED'` for all 5 families, causing the roster to display all 5 as "Locked" with identical KPI counters and preventing filter testing across lifecycle states (`INTAKE`, `FIELDSURVEY`, `VERIFICATION`, `LOCKED`).
+
+#### B. Inert "Review" Button in `ProcessActionCenter.tsx`
+1. When viewing a locked family in `PafFamilyDetailView.tsx`, `<ProcessActionCenter>` is rendered.
+2. In `PafFamilyDetailView.tsx`, lines 204–227 populate `transitions` only for non-terminal states (`INTAKE`, `FIELDSURVEY`, `VERIFICATION`). For `LOCKED`, `transitions` is empty (`[]`).
+3. In `src/shared/components/coalrr/ProcessActionCenter.tsx` (lines 53–79), when `availableTransitions` is empty and no pending signature form exists, the component fell back to default state:
+   - `actionTitle = 'Review Details'`
+   - `actionDescription = 'Awaiting stage action or verification.'`
+   - `actionCta = 'Review Details'`
+4. In `handleCtaClick()` (lines 81–91), if `availableTransitions.length === 0`, the handler had no branch and executed literally nothing.
+5. The button had an active hand cursor and hover styles, but clicking it swallowed the event without performing any navigation, dialog opening, or state transition.
+
+#### C. Disconnected PAF Card Modal & Missing 1-Click Download/Print Options
+1. `PafFamilyDetailView.tsx` already had `const [cardModalOpen, setCardModalOpen] = useState(false)` and `import { PafCardModal }`, but `<PafCardModal>` was NEVER rendered in the JSX, `cardModalOpen` was never set to `true`, and no button existed to trigger it.
+2. In the PAF Card summary section of `PafFamilyDetailView.tsx` (lines 330–407), only a summary box and small QR code were rendered. There was no button to view, download, or print the card.
+3. In `src/modules/paf/components/PafCensusView.tsx` table columns (lines 214–226), the `actions` column only offered a single ghost "View" button (`router.push`). There was no button to preview or print the card directly from the list view.
+4. The statutory card formatting components (`PafDigitalCard.tsx`, `PafCardPrintSheet.tsx`, and `PafCardModal.tsx`) and the backend API (`GET /api/paf/family/[id]/card`) were fully implemented, but lacked UI triggers.
+
+### Fix
+1. **`db/seed_demo_paf_data.sql`**:
+   - Diversified the 5 demo families across statutory lifecycle stages:
+     - Family 1 (`4101847293051640`, Ramesh Kumar Sahoo): `'LOCKED'` (`PAF_LOCKED`), card `version = 'FULL'`
+     - Family 2 (`4101928374152635`, Sita Devi Mohanty): `'VERIFICATION'` (`PAF_VERIFICATION`), card `version = 'IDENTITY'`
+     - Family 3 (`4101562918374028`, Bhagirathi Behera): `'FIELDSURVEY'` (`PAF_FIELDSURVEY`), card `version = 'IDENTITY'`
+     - Family 4 (`4101738291045622`, Anjali Pradhan): `'INTAKE'` (`PAF_INTAKE`), card `version = 'IDENTITY'`
+     - Family 5 (`4101649281735047`, Manoj Kumar Hansda): `'LOCKED'` (`PAF_LOCKED`), card `version = 'FULL'`
+2. **`src/shared/components/coalrr/ProcessActionCenter.tsx`**:
+   - Added terminal stage detection (`isTerminal = ['LOCKED', 'PAF_LOCKED', 'COMPLETED', 'PUBLISHED', 'FINALIZED'].includes(currentStage)`).
+   - In terminal stages, sets:
+     - `actionTitle = '${entityTypeLabel} Locked & Finalized'`
+     - `actionDescription = 'All statutory requirements satisfied and record permanently locked. Official credentials issued.'`
+     - `actionCta = 'View / Print Card'`
+     - `actionIcon = <Lock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />`
+   - Added `handleCtaClick` terminal branch calling `onAction('VIEW_CARD')`.
+   - Disabled button when `!hasAction` to prevent inert/dead buttons.
+3. **`src/modules/paf/components/card/PafCardModal.tsx`**:
+   - Added React Query hook fetching live card data from `/api/paf/family/${family.paf_id}/card` on modal open.
+   - Added top-level 1-click **"Print / Save PDF"** button in modal header that switches to the A4 docket tab and triggers `window.print()`.
+4. **`src/modules/paf/components/detail/PafFamilyDetailView.tsx`**:
+   - Wired `ProcessActionCenter`'s `onAction` to trigger `setCardModalOpen(true)` when `action === 'VIEW_CARD'`.
+   - Added prominent **"Print / Download Card"** `<Button>` with `<Printer className="w-3.5 h-3.5" />` directly in the PAF Card header section.
+   - Rendered `<PafCardModal open={cardModalOpen} onOpenChange={setCardModalOpen} family={family} card={card} />`.
+5. **`src/modules/paf/components/PafCensusView.tsx`**:
+   - Added 1-click **"Card"** `<Button>` with `<Printer className="h-3.5 w-3.5" />` in each DataTable row.
+   - Rendered `<PafCardModal>` at the bottom of the view, populated with the clicked row item.
+   - Updated navigation to use `f.proposal_id || selectedProposal` to prevent dead router pushes.
+6. **Unit Tests (`tests/unit/paf/paf-card-actions.test.tsx`)**:
+   - Verifies that `ProcessActionCenter` renders locked & finalized state and calls `onAction("VIEW_CARD")`.
+   - Verifies transition button execution in non-terminal states.
+
+### Verification
+- `tests/unit/paf/paf-card-actions.test.tsx` — 2/2 passing (100% green).
+- `tests/unit/paf/` (all 3 test suites: digital card, format guarantees, card actions) — 25/25 passing.
+- `tests/unit/application/use-cases/paf/` (all 13 test suites) — 83/83 passing.
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
+
 

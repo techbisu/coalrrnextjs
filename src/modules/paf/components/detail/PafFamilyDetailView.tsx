@@ -25,6 +25,7 @@ import {
   Sparkles,
   QrCode as QrCodeIcon,
   HelpCircle,
+  Printer,
 } from 'lucide-react'
 
 import { Button } from '@/shared/components/ui/button'
@@ -323,7 +324,13 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         currentStage={family.census_state}
         userRole="area_officer"
         availableTransitions={transitions}
-        onAction={handleWorkflowAction}
+        onAction={(action) => {
+          if (action === 'VIEW_CARD') {
+            setCardModalOpen(true)
+          } else {
+            handleWorkflowAction(action)
+          }
+        }}
       />
 
       {/* 3. PAF Card Display Component */}
@@ -332,7 +339,7 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3 max-w-xl">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <CreditCard className="w-5 h-5 text-primary" />
               <h3 className="text-base font-bold tracking-tight text-foreground">
                 {card ? t('card.title_active', { defaultMessage: 'Project Affected Family (PAF) Card' }) : t('card.title_pending', { defaultMessage: 'PAF Identity Card (Pending Verification)' })}
@@ -346,6 +353,15 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
                   INTAKE STAGE
                 </Badge>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCardModalOpen(true)}
+                className="gap-1.5 text-xs border-primary/30 text-primary hover:bg-primary/10 ml-auto"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {t('card.print_card_btn', { defaultMessage: 'Print / Download Card' })}
+              </Button>
             </div>
 
             {card ? (
@@ -721,6 +737,14 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Official CR-80 & A4 Docket Card Modal */}
+      <PafCardModal
+        open={cardModalOpen}
+        onOpenChange={setCardModalOpen}
+        family={family}
+        card={card}
+      />
     </div>
   )
 }

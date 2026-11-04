@@ -27,7 +27,8 @@ import {
 import { Textarea } from '@/shared/components/ui/textarea'
 import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
-import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud } from 'lucide-react'
+import { Users, Plus, Loader2, AlertCircle, CheckCircle2, Lock, UploadCloud, Printer } from 'lucide-react'
+import { PafCardModal } from '@/modules/paf/components/card'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -75,6 +76,10 @@ export function PafCensusView() {
   const [importFileId, setImportFileId] = React.useState('')
   const [importRawData, setImportRawData] = React.useState('')
   const [isSubmittingImport, setIsSubmittingImport] = React.useState(false)
+
+  // PAF Card preview & print modal state
+  const [selectedCardFamily, setSelectedCardFamily] = React.useState<PafFamilyListItem | null>(null)
+  const [cardModalOpen, setCardModalOpen] = React.useState(false)
 
   // 1. Fetch Proposals
   const { data: proposals = [], isLoading: loadingProposals } = useQuery<Proposal[]>({
@@ -215,13 +220,30 @@ export function PafCensusView() {
       header: t('registry.col_actions', { defaultMessage: 'Actions' }),
       align: 'right',
       render: (f) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.push(`/paf-census/${selectedProposal}/families/${f.paf_id}`)}
-        >
-          {t('registry.view', { defaultMessage: 'View' })}
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs gap-1 px-2.5 border-primary/30 text-primary hover:bg-primary/10"
+            onClick={(e) => {
+              e.stopPropagation()
+              setSelectedCardFamily(f)
+              setCardModalOpen(true)
+            }}
+            title={t('card.print_tooltip', { defaultMessage: 'Print / Download PAF Identity Card' })}
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{t('card.action_card', { defaultMessage: 'Card' })}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs px-2"
+            onClick={() => router.push(`/paf-census/${f.proposal_id || selectedProposal}/families/${f.paf_id}`)}
+          >
+            {t('registry.view', { defaultMessage: 'View' })}
+          </Button>
+        </div>
       ),
     },
   ]
@@ -419,6 +441,15 @@ export function PafCensusView() {
             pageSize={10}
           />
         </SectionCard>
+      )}
+
+      {/* 1-Click PAF Card Modal */}
+      {selectedCardFamily && (
+        <PafCardModal
+          open={cardModalOpen}
+          onOpenChange={setCardModalOpen}
+          family={selectedCardFamily}
+        />
       )}
     </div>
   )

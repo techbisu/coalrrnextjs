@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState } from 'react'
-import { AlertCircle, CheckCircle2, Clock, ArrowRight, ShieldAlert, FileSignature, Check, Lock, GitBranch, Sparkles } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, ArrowRight, ShieldAlert, FileSignature, Check, Lock, GitBranch, Sparkles, Printer } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
@@ -49,6 +49,10 @@ export function ProcessActionCenter({
 }: ProcessActionCenterProps) {
   const [justCompleted, setJustCompleted] = useState(false)
 
+  const isTerminal = ['LOCKED', 'PAF_LOCKED', 'COMPLETED', 'PUBLISHED', 'FINALIZED'].includes(
+    (currentStage || '').toUpperCase()
+  )
+
   // Primary action decision logic
   let actionTitle = 'Review Details'
   let actionDescription = 'Awaiting stage action or verification.'
@@ -56,7 +60,12 @@ export function ProcessActionCenter({
   let actionIcon = <Clock className="h-4 w-4 text-warning dark:text-warning" />
   let isActionUrgent = false
 
-  if (pendingSignatureForm) {
+  if (isTerminal) {
+    actionTitle = `${entityTypeLabel} Locked & Finalized`
+    actionDescription = 'All statutory requirements satisfied and record permanently locked. Official credentials issued.'
+    actionCta = 'View / Print Card'
+    actionIcon = <Lock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+  } else if (pendingSignatureForm) {
     actionTitle = `Signature Required: ${pendingSignatureForm}`
     actionDescription = `Official sign-off as ${userRole.replace(/_/g, ' ')} is pending.`
     actionCta = `Sign ${pendingSignatureForm}`
@@ -78,7 +87,20 @@ export function ProcessActionCenter({
     }
   }
 
+  const hasAction = Boolean(
+    isTerminal ||
+    (pendingSignatureForm && onOpenDocumentWorkspace) ||
+    availableTransitions.some(t => !t.guardFailed) ||
+    (checklistSummary && !checklistSummary.isComplete)
+  )
+
   const handleCtaClick = () => {
+    if (isTerminal) {
+      if (onAction) {
+        onAction('VIEW_CARD')
+      }
+      return
+    }
     if (pendingSignatureForm && onOpenDocumentWorkspace) {
       onOpenDocumentWorkspace(pendingSignatureForm)
     } else if (availableTransitions.length > 0) {
@@ -87,6 +109,8 @@ export function ProcessActionCenter({
         onAction(firstAllowed.name)
         triggerCheckmarkAnimation()
       }
+    } else if (onAction) {
+      onAction('REVIEW')
     }
   }
 
@@ -137,16 +161,19 @@ export function ProcessActionCenter({
 
         <Button 
           size="sm" 
+          disabled={!hasAction}
           onClick={handleCtaClick} 
           className={cn(
             'mt-3 w-full text-xs font-semibold h-8 transition-transform active:scale-95 cursor-pointer shadow-sm',
             isActionUrgent 
               ? 'bg-destructive-soft600 hover:bg-destructive-soft700 text-white' 
-              : 'bg-brand hover:bg-brand/90 text-white'
+              : 'bg-brand hover:bg-brand/90 text-white',
+            !hasAction && 'opacity-60 cursor-not-allowed'
           )}
         >
+          {isTerminal && <Printer className="h-3.5 w-3.5 mr-1.5" />}
           <span>{actionCta}</span>
-          <ArrowRight className="h-3.5 w-3.5 ml-1" />
+          {!isTerminal && <ArrowRight className="h-3.5 w-3.5 ml-1" />}
         </Button>
       </div>
 

@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState } from 'react'
-import { CreditCard, Printer, FileText, CheckCircle2, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { CreditCard, Printer, FileText, CheckCircle2, X, Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -30,15 +31,34 @@ export function PafCardModal({
 }: PafCardModalProps) {
   const [activeTab, setActiveTab] = useState<'preview' | 'a4'>('preview')
 
+  const { data: cardApiData, isLoading: loadingCard } = useQuery({
+    queryKey: ['paf-card-api', family?.paf_id],
+    queryFn: async () => {
+      const res = await fetch(`/api/paf/family/${family.paf_id}/card`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: open && !!family?.paf_id,
+  })
+
   if (!family) return null
 
-  const formattedData: FormattedPafCardData = PafCardFormatter.formatCard(family, card)
+  const resolvedCard = cardApiData?.card || card
+  const formattedData: FormattedPafCardData =
+    cardApiData?.formattedCard || PafCardFormatter.formatCard(family, resolvedCard)
+
+  const handleDirectPrint = () => {
+    setActiveTab('a4')
+    setTimeout(() => {
+      window.print()
+    }, 150)
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto p-6">
         <DialogHeader className="border-b pb-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-xl">
                 <CreditCard className="w-5 h-5" />
@@ -54,6 +74,15 @@ export function PafCardModal({
             </div>
 
             <div className="flex items-center gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleDirectPrint}
+                className="gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print / Save PDF
+              </Button>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {formattedData.cardStatus} ({formattedData.cardType})

@@ -198,7 +198,7 @@ INSERT INTO paf.paf_family (
     'Sharecropping & Poultry',
     'Sharecropper',
     '{"annual_income": 72000, "house_type": "KUTCHA", "land_holding_acres": 0, "ration_card_type": "BPL"}'::jsonb,
-    'LOCKED',
+    'VERIFICATION',
     'FIELD_SURVEY',
     'system',
     EXTRACT(EPOCH FROM NOW())::bigint
@@ -226,7 +226,7 @@ INSERT INTO paf.paf_family (
     'Tenant Farming',
     'Tenant Farmer',
     '{"annual_income": 65000, "house_type": "KUTCHA", "land_holding_acres": 0, "ration_card_type": "AAY"}'::jsonb,
-    'LOCKED',
+    'FIELDSURVEY',
     'FIELD_SURVEY',
     'system',
     EXTRACT(EPOCH FROM NOW())::bigint
@@ -254,7 +254,7 @@ INSERT INTO paf.paf_family (
     'Agricultural Daily Labour',
     'Farm Labourer',
     '{"annual_income": 48000, "house_type": "KUTCHA", "land_holding_acres": 0, "ration_card_type": "BPL"}'::jsonb,
-    'LOCKED',
+    'INTAKE',
     'FIELD_SURVEY',
     'system',
     EXTRACT(EPOCH FROM NOW())::bigint
@@ -429,7 +429,7 @@ INSERT INTO paf.paf_card (
     EXTRACT(EPOCH FROM NOW())::bigint,
     'system',
     jsonb_build_object(
-        'version', 'FULL',
+        'version', 'IDENTITY',
         'paf_id', '4101928374152635',
         'proposal_id', '235d4791-928f-4cc7-a3f7-9100096013dc',
         'proj_cd', 'ECL/4101/4103/0001',
@@ -463,7 +463,7 @@ INSERT INTO paf.paf_card (
     EXTRACT(EPOCH FROM NOW())::bigint,
     'system',
     jsonb_build_object(
-        'version', 'FULL',
+        'version', 'IDENTITY',
         'paf_id', '4101562918374028',
         'proposal_id', '235d4791-928f-4cc7-a3f7-9100096013dc',
         'proj_cd', 'ECL/4101/4103/0001',
@@ -497,7 +497,7 @@ INSERT INTO paf.paf_card (
     EXTRACT(EPOCH FROM NOW())::bigint,
     'system',
     jsonb_build_object(
-        'version', 'FULL',
+        'version', 'IDENTITY',
         'paf_id', '4101738291045622',
         'proposal_id', '235d4791-928f-4cc7-a3f7-9100096013dc',
         'proj_cd', 'ECL/4101/4103/0001',
@@ -569,9 +569,9 @@ INSERT INTO public.process (
     created_at
 ) VALUES
 (gen_random_uuid(), 'paf_family', '4101847293051640', 'PAF_FAMILY_CENSUS', 'PAF_LOCKED', NOW(), NOW()),
-(gen_random_uuid(), 'paf_family', '4101928374152635', 'PAF_FAMILY_CENSUS', 'PAF_LOCKED', NOW(), NOW()),
-(gen_random_uuid(), 'paf_family', '4101562918374028', 'PAF_FAMILY_CENSUS', 'PAF_LOCKED', NOW(), NOW()),
-(gen_random_uuid(), 'paf_family', '4101738291045622', 'PAF_FAMILY_CENSUS', 'PAF_LOCKED', NOW(), NOW()),
+(gen_random_uuid(), 'paf_family', '4101928374152635', 'PAF_FAMILY_CENSUS', 'PAF_VERIFICATION', NOW(), NOW()),
+(gen_random_uuid(), 'paf_family', '4101562918374028', 'PAF_FAMILY_CENSUS', 'PAF_FIELDSURVEY', NOW(), NOW()),
+(gen_random_uuid(), 'paf_family', '4101738291045622', 'PAF_FAMILY_CENSUS', 'PAF_INTAKE', NOW(), NOW()),
 (gen_random_uuid(), 'paf_family', '4101649281735047', 'PAF_FAMILY_CENSUS', 'PAF_LOCKED', NOW(), NOW())
 ON CONFLICT (entity_type, entity_id, flow_code) DO UPDATE
 SET state = EXCLUDED.state,
