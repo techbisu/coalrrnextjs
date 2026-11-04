@@ -72,7 +72,8 @@ export function RoleFormDialog({ mode, initialData, onSuccess, trigger }: {
         if (result.error) throw new Error(result.error)
         toast.success('Role created successfully')
       } else {
-        const result = await updateRoleAction(initialData.id, values)
+        const roleId = initialData.role_id || initialData.id
+        const result = await updateRoleAction(roleId, values)
         if (result.error) throw new Error(result.error)
         toast.success('Role updated successfully')
       }

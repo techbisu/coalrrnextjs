@@ -820,3 +820,41 @@
 - **Enforcement Layer**: Workflow Spine Engine + PostgreSQL Exclusive Row Lock (`FOR UPDATE`) + Database Transaction Boundary
 - **Last Verified**: 2026-10-30
 
+
+---
+
+### BR-49: PAF Census Lock Atomicity & Single ACTIVE Card (C9/C9b)
+- **Category**: Census Integrity / Transactional Consistency
+- **Rule Statement**:
+  1. `LockPafCensusUseCase` is the ONLY path that may set `paf.paf_family.census_state = 'LOCKED'`.
+  2. The census lock is a single atomic unit: the `census_state` flip, creation of the `FULL` PAF card, supersession of the previous `ACTIVE` card, and the `PafCensusLockedEvent` outbox row MUST commit inside one database transaction (via `IPafFamilyRepository.transaction`). Partial commit is forbidden.
+  3. A family must never be observable as `LOCKED` without exactly one `ACTIVE`, non-superseded `FULL` card. Enforced by partial unique index `uq_paf_card_active_per_family` on `paf.paf_card (paf_id) WHERE card_status = 'ACTIVE' AND superseded_by IS NULL`.
+  4. `updateCensusState` MUST fail when `updateMany().count = 0`; a superseded or missing family can never report a successful state change.
+  5. Lock prerequisites are fail-closed: `pan_verified = TRUE` and zero `FLAGGED` assets lacking justification, plus the domain aggregate must be in `VERIFICATION`.
+  6. Locking an already-`LOCKED` family holding an `ACTIVE` `FULL` card is an idempotent success; locking a `LOCKED` family without one fails with `paf.locked_without_active_card`.
+- **Verification Status**: **HOLDS** (`src/application/use-cases/paf/LockPafCensusUseCase.ts`, `PrismaPafFamilyRepository.transaction/updateCensusState`; `db/migrations/M72_paf_census_lock_flow.sql`)
+- **Code & Catalog Evidence**:
+  - Use case: `src/application/use-cases/paf/LockPafCensusUseCase.ts`
+  - Repo: `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts`
+  - Migration: `db/migrations/M72_paf_census_lock_flow.sql`
+- **Enforcement Layer**: Application use case + Repository transaction boundary + PostgreSQL partial unique index
+- **Last Verified**: 2026-11-03
+
+---
+
+### BR-50: CENSUS_LOCKED → M7 Population Idempotency (C10b)
+- **Category**: Payroll Provisioning / Idempotency
+- **Rule Statement**:
+  1. `CENSUS_LOCKED` is the ONLY event that makes a family visible to the R&R payroll engine (M7).
+  2. The subscriber (`handleCensusLockedReaction`) MUST invoke `PopulateRnrPayrollLinesUseCase` for the proposal's `Drafting` payroll, not merely vulnerability-line top-up. A lock must not silently no-op.
+  3. Line population MUST be idempotent per `(payroll_id, paf_id)`: `PopulateRnrPayrollLinesUseCase` skips any family that already has lines on that payroll. Because `CENSUS_LOCKED` fires once per family, replay and multi-family locks cannot duplicate entitlements.
+  4. A missing `Drafting` payroll is recorded (`details.rnr_payroll = 'NO_DRAFTING_PAYROLL'`) and never blocks the census lock; the payroll builder picks the family up on its next populate call.
+  5. Subscriber failures are logged with their error, never swallowed.
+  6. The workflow-spine projection (`process.state`) is NEVER authoritative for M7. M7 reads `paf_family.census_state` only, so a spine projection failure must not block payroll.
+- **Verification Status**: **HOLDS** (`src/core/jobs/handlers/processDomainEvent.job.ts`, `src/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase.ts`, `PrismaRnrPayrollRepository.countLinesForPaf`)
+- **Code & Catalog Evidence**:
+  - Subscriber: `src/core/jobs/handlers/processDomainEvent.job.ts` (`handleCensusLockedReaction`)
+  - Population: `src/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase.ts`
+  - Repo: `src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts`
+- **Enforcement Layer**: Transactional outbox subscriber + use-case idempotency guard
+- **Last Verified**: 2026-11-03

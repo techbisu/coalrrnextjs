@@ -310,9 +310,15 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
-  async updateCensusState(pafId: string, state: PafCensusState, updtBy: string): Promise<Result<void, string>> {
+  async updateCensusState(
+    pafId: string,
+    state: PafCensusState,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>> {
     try {
-      await db.paf_family.updateMany({
+      const client = (tx ?? db) as typeof db
+      const res = await client.paf_family.updateMany({
         where: { paf_id: pafId, superseded_by: null },
         data: {
           census_state: state,
@@ -320,6 +326,11 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
           updt_ts: BigInt(Date.now()),
         },
       })
+      // A zero-row update means the family is missing or superseded. Reporting
+      // success here would let a caller "lock" a record that no longer exists.
+      if (!res || res.count < 1) {
+        return Fail('paf.not_found_or_superseded')
+      }
       return Ok(undefined)
     } catch (e) {
       return Fail(e instanceof Error ? e.message : String(e))
@@ -853,13 +864,18 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
-  async getActiveCard(pafId: string): Promise<PafCardRow | null> {
-    return this.getActiveCardByPafId(pafId)
+  async transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+    return db.$transaction((tx) => fn(tx), { timeout: 20_000 })
   }
 
-  async getActiveCardByPafId(pafId: string): Promise<PafCardRow | null> {
+  async getActiveCard(pafId: string, tx?: unknown): Promise<PafCardRow | null> {
+    return this.getActiveCardByPafId(pafId, tx)
+  }
+
+  async getActiveCardByPafId(pafId: string, tx?: unknown): Promise<PafCardRow | null> {
     try {
-      const rows = await db.$queryRaw<any[]>`
+      const client = (tx ?? db) as typeof db
+      const rows = await client.$queryRaw<any[]>`
         SELECT * FROM paf.paf_card
         WHERE paf_id = ${pafId}
           AND card_status = 'ACTIVE'
@@ -889,8 +905,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
-  async createCard(dto: CreatePafCardDto): Promise<Result<PafCardRow, string>> {
+  async createCard(dto: CreatePafCardDto, tx?: unknown): Promise<Result<PafCardRow, string>> {
     try {
+      const client = (tx ?? db) as typeof db
       const cardId = dto.card_id || randomUUID()
       const cardType = dto.card_type ?? 'ORIGINAL'
       const cardStatus = dto.card_status ?? 'ACTIVE'
@@ -899,7 +916,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
       const cardDataJson = JSON.stringify(dto.card_data ?? {})
       const qrData = dto.qr_code_data ?? null
 
-      await db.$executeRaw`
+      await client.$executeRaw`
         INSERT INTO paf.paf_card (
           card_id, paf_id, card_no, card_type, card_status,
           issued_ts, issued_by, card_data, qr_code_data,
@@ -932,9 +949,15 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
     }
   }
 
-  async supersedeCard(oldCardId: string, newCardId: string, updtBy: string): Promise<Result<void, string>> {
+  async supersedeCard(
+    oldCardId: string,
+    newCardId: string,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>> {
     try {
-      await db.$executeRaw`
+      const client = (tx ?? db) as typeof db
+      const affected = await client.$executeRaw`
         UPDATE paf.paf_card
         SET card_status = 'REPLACED',
             superseded_by = ${newCardId}::uuid,
@@ -942,6 +965,9 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
             updt_ts = ${Date.now()}
         WHERE card_id = ${oldCardId}::uuid
       `
+      if (typeof affected === 'number' && affected < 1) {
+        return Fail('paf.card_not_found_for_supersession')
+      }
       return Ok(undefined)
     } catch (e: any) {
       return Fail(e.message ?? 'Failed to supersede PAF card')

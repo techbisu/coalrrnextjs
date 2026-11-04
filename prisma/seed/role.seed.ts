@@ -71,6 +71,10 @@ export const CANONICAL_PERMS = [
   'file.workspace.view',    // global view & download files on any entity
   'file.workspace.upload',  // global upload / link / tag files on any entity
 
+  // ── PAF Census (M6) module ──────────────────────────────────────────────
+  'paf.view', 'paf.create', 'paf.edit', 'paf.delete', 'paf.census', 'paf.verify', 'paf.lock',
+  'paf.file.workspace.view', 'paf.file.workspace.upload', 'paf.file.workspace.unlink',
+
   // ── Nominee Pool (M9) module ──────────────────────────────────────────
   'pool.view', 'pool.view.own', 'pool.create', 'pool.contribute',
   'pool.nominate.internal', 'pool.revoke_contribution',
@@ -205,6 +209,7 @@ export async function seedRole(db: PrismaClient) {
     'acquisition.view', 'acquisition.file.workspace.view',
     'proposal.view', 'proposal.file.workspace.view',
     'payroll.view', 'payroll.file.workspace.view',
+    'paf.view', 'paf.file.workspace.view',
     'pool.view', 'pool.file.workspace.view',
     'employment.view', 'employment.file.workspace.view',
     'file.workspace.view',
@@ -221,6 +226,8 @@ export async function seedRole(db: PrismaClient) {
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
     'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.sign_antidup', 'payroll.valuation.request',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'paf.view', 'paf.create', 'paf.edit', 'paf.census',
+    'paf.file.workspace.view', 'paf.file.workspace.upload',
     'pool.view', 'pool.create', 'pool.contribute', 'pool.revoke_contribution',
     'pool.file.workspace.view', 'pool.file.workspace.upload',
     'employment.view', 'employment.apply', 'employment.form_v.submit', 'employment.unit_verify',
@@ -244,6 +251,8 @@ export async function seedRole(db: PrismaClient) {
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
     'payroll.view', 'payroll.approve', 'payroll.area_vet', 'payroll.valuation.verify',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'paf.view', 'paf.verify',
+    'paf.file.workspace.view', 'paf.file.workspace.upload',
     'pool.view', 'pool.nominate.internal', 'pool.file.workspace.view',
     'employment.view', 'employment.area_verify', 'employment.pool.view',
     'employment.file.workspace.view', 'employment.file.workspace.upload',
@@ -268,6 +277,8 @@ export async function seedRole(db: PrismaClient) {
     'proposal.file.workspace.view', 'proposal.file.workspace.upload',
     'payroll.view', 'payroll.create', 'payroll.approve', 'payroll.reject', 'payroll.hq_vet', 'payroll.award.publish',
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
+    'paf.view', 'paf.lock',
+    'paf.file.workspace.view', 'paf.file.workspace.upload',
     'disbursement.view', 'disbursement.approve_finance', 'disbursement.reconcile',
     'ledger.view', 'ledger.export',
     'employment.view', 'employment.hq_screen', 'employment.publish', 'employment.appoint',

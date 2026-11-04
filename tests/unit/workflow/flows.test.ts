@@ -60,16 +60,16 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
     expect(Object.keys(rnrPayrollFlow.states)).toHaveLength(10)
     expect(Object.keys(rnrAllotmentFlow.states)).toHaveLength(10)
     expect(Object.keys(claimsFlow.states)).toHaveLength(8)
-    expect(Object.keys(landAcquisitionDPFlow.states)).toHaveLength(19)
-    expect(Object.keys(landAcquisitionRfctlarrFlow.states)).toHaveLength(17)
-    expect(Object.keys(landAcquisitionCbaFlow.states)).toHaveLength(23)
+    expect(Object.keys(landAcquisitionDPFlow.states)).toHaveLength(18)
+    expect(Object.keys(landAcquisitionRfctlarrFlow.states)).toHaveLength(16)
+    expect(Object.keys(landAcquisitionCbaFlow.states)).toHaveLength(22)
 
     // Total across all discrete machines
     const totalStates = ALL_FLOWS.reduce(
       (sum, flow) => sum + Object.keys(flow.states).length,
       0
     )
-    expect(totalStates).toBe(141)
+    expect(totalStates).toBe(138)
   })
 
   it('verifies that each machine has valid initial and terminal states', () => {

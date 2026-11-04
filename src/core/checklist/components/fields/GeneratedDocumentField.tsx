@@ -34,6 +34,14 @@ interface GeneratedDocumentFieldProps {
       total: number;
       allCurrentStageSatisfied: boolean;
       nextPendingPermission?: string;
+      downstreamCount?: number;
+      segmentedRules?: {
+        currentStagePending?: any[];
+        downstreamPending?: any[];
+        applied?: any[];
+        myPendingSignatures?: any[];
+        otherPendingSignatures?: any[];
+      };
     };
   };
   /** Authoritative satisfaction flag from checklist DTO — use this, not docStatus */
@@ -153,6 +161,24 @@ export function GeneratedDocumentField({
                   Awaiting: {sigReq.nextPendingPermission}
                 </p>
               )}
+              {/* Role-wise segmented signature badges */}
+              <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+                {sigReq.segmentedRules?.myPendingSignatures && sigReq.segmentedRules.myPendingSignatures.length > 0 && (
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 font-medium h-4 bg-primary/10 text-primary border-primary">
+                    Actionable by You ({sigReq.segmentedRules.myPendingSignatures.length})
+                  </Badge>
+                )}
+                {sigReq.segmentedRules?.otherPendingSignatures && sigReq.segmentedRules.otherPendingSignatures.length > 0 && (
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal h-4 bg-warning-soft text-warning-soft-foreground border-warning">
+                    Pending Other Roles ({sigReq.segmentedRules.otherPendingSignatures.length})
+                  </Badge>
+                )}
+                {typeof sigReq.downstreamCount === 'number' && sigReq.downstreamCount > 0 && (
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal h-4 bg-muted text-muted-foreground border-border">
+                    Downstream Slots ({sigReq.downstreamCount})
+                  </Badge>
+                )}
+              </div>
             </div>
           )}
 

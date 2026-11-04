@@ -3,10 +3,14 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
 import { IShareRegisterRepository } from '@/modules/land-acquisition/interfaces/IShareRegisterRepository'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { ACQ_MODE_ID, MODULE_CODES } from '@/core/config/module-codes.config'
+import { EventBus } from '@/core/notifications/EventBus'
+import { randomUUID } from 'crypto'
 
 export interface LockShareRegisterDTO {
   proposal_id: string
   actor?: string
+  tx?: any
 }
 
 export interface LockShareRegisterResult {
@@ -29,19 +33,43 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
       const actor = dto.actor || 'system'
       const lockedTs = nowEpoch()
 
-      const result = await this.transactionManager.runInTransaction(async (tx) => {
+      const runLogic = async (tx: any) => {
+        // 1. Fetch proposal to identify acquisition regime
+        const proposal = await tx.acq_proposal?.findUnique?.({
+          where: { proposal_id: proposalId },
+          select: { proposal_id: true, acq_mode_id: true },
+        })
+
+        const modeId =
+          proposal?.acq_mode_id !== undefined && proposal?.acq_mode_id !== null
+            ? Number(proposal.acq_mode_id)
+            : ACQ_MODE_ID.CBA
+
+        // 2. Count existing entries
         const count = await tx.share_register.count({
           where: { proposal_id: proposalId },
         })
 
-        if (count === 0) {
-          throw new Error('Cannot lock empty share register. Populate entries first.')
+        // Enforce pre-condition: Mode 1 (CBA) & Mode 2 (RFCTLARR) cannot lock empty register
+        if ([ACQ_MODE_ID.CBA, ACQ_MODE_ID.RFCTLARR].includes(modeId as any)) {
+          if (count === 0) {
+            throw new Error('Cannot lock empty share register. Populate entries first.')
+          }
         }
 
-        // Validate that no schedule has registered slice acreage exceeding available_area
+        // Mode 6 (Direct Purchase): Register starts empty; lock allowed even when empty
+        // Modes 3, 4, 5 (Govt/Forest/Lease): May be locked after population
+
+        // 3. Mathematical closure check for any registered slices under BR-30
         const schedules = await tx.plot_schedule.findMany({
           where: { proposal_id: proposalId, del_ts: null },
-          select: { schedule_id: true, available_area: true, plot_no: true },
+          select: {
+            schedule_id: true,
+            available_area: true,
+            plot_no: true,
+            total_ror_area: true,
+            previously_purchased_area: true,
+          },
         })
 
         for (const sched of schedules) {
@@ -56,10 +84,15 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
           })
 
           const registeredAcres = shares.reduce(
-            (sum, s) => sum + (Number(s.khatian_share?.share_acres) || 0),
+            (sum: number, s: any) => sum + (Number(s.khatian_share?.share_acres) || 0),
             0
           )
-          const avail = Number(sched.available_area) || 0
+          const totalRor = Number(sched.total_ror_area || 0)
+          const prevPurchased = Number(sched.previously_purchased_area || 0)
+          const avail =
+            sched.available_area !== null && sched.available_area !== undefined
+              ? Number(sched.available_area)
+              : totalRor - prevPurchased
 
           if (registeredAcres > avail + 0.0001) {
             throw new Error(
@@ -69,6 +102,87 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
           }
         }
 
+        // 4. Multi-regime transitions:
+        // Modes 3, 4, 5 (Govt, Lease, Forest): Auto-claim reaction (source = 'SYSTEM', state = 'PaymentEligible')
+        if ([ACQ_MODE_ID.GOVT_TRANSFER, ACQ_MODE_ID.LEASE_GOVT, ACQ_MODE_ID.FOREST_DIVERSION].includes(modeId as any)) {
+          const deptShares = await tx.share_register.findMany({
+            where: {
+              proposal_id: proposalId,
+              owner_type: 'GOVT_DEPARTMENT',
+            },
+          })
+
+          for (const ds of deptShares) {
+            let claimId = ds.claim_id
+            if (!claimId) {
+              const claimUuid = randomUUID()
+              const claimCode = `CLM-SYS-${randomUUID().slice(0, 8).toUpperCase()}`
+              if (tx.form_i_claim?.create) {
+                const createdClaim = await tx.form_i_claim.create({
+                  data: {
+                    id: claimUuid,
+                    claim_code: claimCode,
+                    state: 'PaymentEligible',
+                    ownership_source: 'GOVT_ORDER',
+                    payee_type: 'GOVT_DEPARTMENT',
+                    claimant_name: ds.dept_name || 'Government Department',
+                    proposal_id: proposalId,
+                    share_reg_id: ds.share_reg_id,
+                    entry_by: 'system',
+                  },
+                })
+                claimId = createdClaim.id
+              } else {
+                claimId = claimUuid
+              }
+            } else if (tx.form_i_claim?.update) {
+              await tx.form_i_claim.update({
+                where: { id: claimId },
+                data: {
+                  state: 'PaymentEligible',
+                  updt_by: 'system',
+                },
+              })
+            }
+
+            // Update share_register
+            if (tx.share_register?.update) {
+              await tx.share_register.update({
+                where: { share_reg_id: ds.share_reg_id },
+                data: {
+                  share_status: 'AUTO_CLAIMED',
+                  claim_id: claimId,
+                  claim_source: 'SYSTEM',
+                  updt_by: actor,
+                },
+              })
+            }
+
+            // Emit domain event CLAIM_AUTO_CLAIMED_FOR_GOVT
+            await EventBus.publish(
+              {
+                event_name: 'CLAIM_AUTO_CLAIMED_FOR_GOVT',
+                module: MODULE_CODES.FORM_I_CLAIM,
+                entity_id: ds.share_reg_id,
+                user_id: String(actor),
+                data: {
+                  proposal_id: proposalId,
+                  share_reg_id: ds.share_reg_id,
+                  claim_id: claimId,
+                  dept_code: ds.dept_code,
+                  owner_type: ds.owner_type,
+                  share_status: 'AUTO_CLAIMED',
+                  state: 'PaymentEligible',
+                  source: 'SYSTEM',
+                  actor,
+                },
+              },
+              tx
+            )
+          }
+        }
+
+        // 5. Stamp register_locked_ts = nowEpoch() on claims.share_register
         const lockedCount = await this.shareRegisterRepo.lockRegister(proposalId, lockedTs, actor, tx)
 
         return {
@@ -76,7 +190,11 @@ export class LockShareRegisterUseCase implements IUseCase<LockShareRegisterDTO, 
           locked_count: lockedCount,
           locked_ts: lockedTs.toString(),
         }
-      })
+      }
+
+      const result = dto.tx
+        ? await runLogic(dto.tx)
+        : await this.transactionManager.runInTransaction(runLogic)
 
       return Ok(result)
     } catch (err: any) {

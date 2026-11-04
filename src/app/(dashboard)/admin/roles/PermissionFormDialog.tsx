@@ -73,7 +73,8 @@ export function PermissionFormDialog({ mode, initialData, onSuccess, trigger }: 
         if (result.error) throw new Error(result.error)
         toast.success('Permission created successfully')
       } else {
-        const result = await updatePermissionAction(initialData.id, values)
+        const permId = initialData.permission_id || initialData.id
+        const result = await updatePermissionAction(permId, values)
         if (result.error) throw new Error(result.error)
         toast.success('Permission updated successfully')
       }

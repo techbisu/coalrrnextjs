@@ -157,7 +157,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'Users',
     description: 'Project Affected Families census, photo IDs, and baseline freeze',
     portals: ['ecl'],
-    requiredPermission: 'census.view',
+    requiredPermission: 'paf.view',
     section: 'modules',
   },
   {

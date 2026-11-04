@@ -31,23 +31,31 @@ export class SubmitPafForVerificationUseCase
     const detail = await this.repo.findById(request.paf_id)
     if (!detail) return Fail('paf.not_found')
 
-    // Reconstitute domain entity
-    const family = PafFamily.reconstitute({ ...detail })
+    // Retry-safe: the census state already moved but the workflow projection may
+    // not have. Re-apply the projection instead of failing the whole submit.
+    const alreadySubmitted = detail.census_state === 'FIELDSURVEY'
 
-    // Domain guard
-    const submitResult = family.submitForVerification(request.actor_user_id)
-    if (submitResult.isFailure) return Fail(submitResult.error)
+    if (!alreadySubmitted) {
+      // Reconstitute domain entity and apply the INTAKE|AWAITING_CENSUS -> FIELDSURVEY guard
+      const family = PafFamily.reconstitute({ ...detail })
+      const submitResult = family.submitForVerification(request.actor_user_id)
+      if (submitResult.isFailure) return Fail(submitResult.error)
 
-    // Persist state change
-    const updateResult = await this.repo.updateCensusState(
+      const updateResult = await this.repo.updateCensusState(
+        request.paf_id,
+        'FIELDSURVEY',
+        request.actor_user_id,
+      )
+      if (updateResult.isFailure) return Fail(updateResult.error)
+    }
+
+    // Workflow transition — its Result is authoritative, never discarded.
+    const workflowResult = await pafWorkflowService.submitForVerification(
       request.paf_id,
-      'FIELDSURVEY',
       request.actor_user_id,
     )
-    if (updateResult.isFailure) return Fail(updateResult.error)
+    if (workflowResult.isFailure) return Fail(workflowResult.error)
 
-    // Workflow transition
-    await pafWorkflowService.submitForVerification(request.paf_id, request.actor_user_id)
     await pafWorkflowService.onPhaseTransitioned(request.paf_id)
 
     return Ok({ new_state: 'FIELDSURVEY' })

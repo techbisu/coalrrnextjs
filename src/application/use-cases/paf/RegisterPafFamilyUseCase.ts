@@ -158,7 +158,19 @@ export class RegisterPafFamilyUseCase implements IUseCase<RegisterPafFamilyReque
     if (createResult.isFailure) return Fail(createResult.error)
 
     // 8. Initialise Workflow
-    await pafWorkflowService.initPafWorkflow(pafId, request.actor_user_id)
+    // The family row is already committed, so a projection failure must not
+    // roll back registration; PafWorkflowService.ensureProcess() re-creates the
+    // instance lazily on the next submit/verify/lock. Surface it, never swallow it.
+    const workflowResult = await pafWorkflowService.initPafWorkflow(
+      pafId,
+      request.actor_user_id,
+    )
+    if (workflowResult.isFailure) {
+      console.error(
+        '[RegisterPafFamilyUseCase] registered PAF but workflow init failed:',
+        workflowResult.error,
+      )
+    }
 
     return Ok({ paf_id: pafId })
   }

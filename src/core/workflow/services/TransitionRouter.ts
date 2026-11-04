@@ -1,35 +1,42 @@
-import 'server-only';
-import { db } from '@/lib/db';
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config';
-
+import 'server-only'
+import { db } from '@/lib/db'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import {
+  ROUTING_TIERS,
+  CANONICAL_OPERATIONAL_ROLES,
+  resolveTierForRole,
+  resolveCanonicalRoleTitle,
+  normalizeRoleKey,
+  isPeerTransition,
+  isLevelUpTransition,
+  isMultiTargetState,
+  ROUTING_PATTERNS,
+} from '@/core/config/workflow-mapping.config'
 
 /**
- * TransitionRouter — Section 4.1 (M2 readiness mission, flexible forward/return).
+ * TransitionRouter — Section 4.1 (M2 readiness mission, flexible forward/return/peer).
  *
  * Pure DB-derived route computation for a transition target state:
- *   desks      = process_step_definition.required_role of the target state's
- *                step groups (ALL groups mapped to that state — parallel desks).
+ *   desks      = assigned role of the target state (and parallel desks).
  *   scopeMode  = SAME_TIER | LEVEL_UP | MULTI_TARGET | RETURN
  *   assignees  = users holding the desk role within the desk's scope, joined
- *                through UserScopeService.scopeToWhere (the ONE scope join, BR-23).
+ *                through user_org_scopes (BR-23).
  *   suggestions= ranked assignee list (UI pre-population; display parity).
  *
  * Scope derivation:
- *   same-tier   → entity's own mine/area (from the entity row).
+ *   same-tier   → entity's own mine/area (from the entity row or peer forward).
  *   level-up    → desk's tier permission defines the scope: area desks scope to
  *                 the entity's area; HQ desks are unscoped.
- *   MULTI_TARGET→ FSM routing_type='MULTI_TARGET' (cross_colliery): all mines in
- *                 the entity's cross_colliery_cds — a desk per mine.
+ *   MULTI_TARGET→ cross_colliery: all mines in the entity's cross_colliery_cds —
+ *                 a desk per mine scoped to adjacent mine_cd and area_cd.
  *   RETURN      → target desk of the returned-to phase, scoped from the
- *                 timeline's last forward-INTO actor when the actor is upstream,
- *                 else the entity scope.
+ *                 timeline's last forward-INTO actor when upstream, else entity scope.
  *   VACANT desk → no users hold the role in scope: the desk ships with zero
  *                 assignees and `vacant: true` — task lands on the desk itself,
- *                 surfaced as WAITING_ON_ASSIGNEE (proposals never strand on a
- *                 departed user).
+ *                 surfaced as WAITING_ON_ASSIGNEE (never strands).
  *
  * Fail-loud (BR-21): unresolvable machines/states/roles throw with named
- * fields; no fallback literals anywhere.
+ * fields; zero raw SQL ($queryRawUnsafe eliminated per DEC-2).
  */
 
 export type RouteScopeMode = 'SAME_TIER' | 'LEVEL_UP' | 'MULTI_TARGET' | 'RETURN'
@@ -103,27 +110,59 @@ async function loadLastForwardIntoActor(
 }
 
 export function normalizeRoleName(str: string): string {
-  return str.toLowerCase().replace(/[\s\-_]+/g, '').replace(/officer$/, 'office')
+  return normalizeRoleKey(str)
 }
 
 export async function usersForDesk(
   role: string,
   scope: RouteDesk['scope'],
 ): Promise<RouteDesk['assignees']> {
-  const targetNorm = normalizeRoleName(role)
+  const canonicalTitle = resolveCanonicalRoleTitle(role)
   let matchingRoleNames = [role]
-  if (role === 'AdjacentCollierySurveyor' || targetNorm === 'adjacentcollierysurveyor') {
-    matchingRoleNames = ['AdjacentCollierySurveyor', 'Surveyor', 'Unit Surveyor', 'Colliery Surveyor']
+  if (canonicalTitle && canonicalTitle !== role) {
+    matchingRoleNames.push(canonicalTitle)
   }
+
+  // Add all known aliases from workflow mapping
+  const roleDef = CANONICAL_OPERATIONAL_ROLES.find(r => r.canonicalRole === canonicalTitle)
+  if (roleDef?.aliases) {
+    matchingRoleNames = Array.from(new Set([...matchingRoleNames, ...roleDef.aliases]))
+  }
+
+  // Also include backward-compatible surveyor / unit matching
+  if (
+    role === 'AdjacentCollierySurveyor' ||
+    role === 'Surveyor' ||
+    canonicalTitle === 'Surveyor'
+  ) {
+    matchingRoleNames = Array.from(
+      new Set([
+        ...matchingRoleNames,
+        'Surveyor',
+        'Unit Surveyor',
+        'Colliery Surveyor',
+        'AdjacentCollierySurveyor',
+        'Adjacent Colliery Surveyor',
+        'UnitOffice',
+        'Unit Office',
+        'Unit Officer',
+        'Colliery Manager',
+        'Project Agent',
+      ])
+    )
+  }
+
   try {
     if (db.role?.findMany) {
-      const tierPerm = (targetNorm === 'unitoffice' || targetNorm === 'unit' || targetNorm === 'adjacentcollierysurveyor')
-        ? 'tier.unit_office'
-        : (targetNorm === 'areaoffice' || targetNorm === 'area')
-          ? 'tier.area_office'
-          : (targetNorm === 'hqoffice' || targetNorm === 'hq')
-            ? 'tier.hq_office'
-            : null
+      const tierLevel = resolveTierForRole(role)
+      const tierPerm =
+        tierLevel === 'unit'
+          ? ROUTING_TIERS.UNIT
+          : tierLevel === 'area'
+            ? ROUTING_TIERS.AREA
+            : tierLevel === 'hq'
+              ? ROUTING_TIERS.HQ
+              : null
 
       if (tierPerm) {
         const rolesWithTier = await db.role.findMany({
@@ -136,28 +175,13 @@ export async function usersForDesk(
         })
         const tierRoleNames = rolesWithTier.map(r => r.name)
         if (tierRoleNames.length > 0) {
-          matchingRoleNames = Array.from(new Set([role, ...tierRoleNames]))
-        } else {
-          const canonicalTierRoles: Record<string, string[]> = {
-            'tier.unit_office': ['Colliery Manager', 'Project Agent', 'Surveyor', 'Land Clerk', 'Unit Officer', 'Unit Office'],
-            'tier.area_office': ['Area Land Officer', 'Area General Manager', 'Area Finance Manager', 'Area Officer', 'Area Office', 'Area Land Cell Member'],
-            'tier.hq_office': ['GM LRE', 'GM Planning', 'GM Finance', 'GM Safety', 'Land Officer LRE', 'HQ Office'],
-          }
-          matchingRoleNames = Array.from(new Set([role, ...(canonicalTierRoles[tierPerm] || [])]))
-        }
-      } else {
-        const allRoles = await db.role.findMany({ select: { name: true } })
-        const matched = allRoles
-          .filter(r => normalizeRoleName(r.name) === targetNorm)
-          .map(r => r.name)
-        if (matched.length > 0) {
-          matchingRoleNames = Array.from(new Set([role, ...matched]))
+          matchingRoleNames = Array.from(new Set([...matchingRoleNames, ...tierRoleNames]))
         }
       }
     }
   } catch {}
 
-  // model_has_role is polymorphic (no user back-relation): resolve holders
+  // model_has_role is polymorphic (no direct user back-relation): resolve holders
   // from the role side first, then scope-filter the user rows.
   let holders = await db.model_has_role.findMany({
     where: {
@@ -192,7 +216,7 @@ export async function usersForDesk(
         mine_cd: scope.mineCd,
       },
     }
-  } // HQ: unscoped
+  } // HQ: unscoped enterprise-wide
 
   const users = await db.user.findMany({
     where,
@@ -212,39 +236,49 @@ export async function usersForDesk(
     userId: u.user_id,
     name: u.name,
     email: u.email,
-    role: userRoleMap.get(u.user_id) || role,
+    role: userRoleMap.get(u.user_id) || canonicalTitle || role,
   }))
 }
 
-/** Roles are Title Case (A8); tier membership is a DB-seeded permission. */
+/**
+ * Roles are Title Case; tier membership is resolved from workflow configuration
+ * or queried cleanly via Prisma relation queries (zero raw SQL per DEC-2).
+ */
 export async function roleTier(role: string): Promise<'unit' | 'area' | 'hq' | null> {
-  const norm = normalizeRoleName(role)
-  if (
-    role === 'AdjacentCollierySurveyor' ||
-    norm === 'adjacentcollierysurveyor' ||
-    norm.includes('adjacentsurveyor') ||
-    norm.includes('adjacentcolliery')
-  ) {
-    return 'unit'
+  // First, check single typed workflow mapping configuration
+  const mapped = resolveTierForRole(role)
+  if (mapped) {
+    return mapped === 'board' ? 'hq' : mapped
   }
-  const rows = await db.$queryRawUnsafe<Array<{ tier: string }>>(
-    `SELECT p.name AS tier
-       FROM public.role r
-       JOIN public.role_has_permission rhp ON rhp.role_id = r.role_id
-       JOIN public.permission p ON p.permission_id = rhp.permission_id
-      WHERE (
-        r.name = $1
-        OR LOWER(REGEXP_REPLACE(r.name, '[\\s\\-_]+', '', 'g')) = LOWER(REGEXP_REPLACE($1, '[\\s\\-_]+', '', 'g'))
-        OR LOWER(REGEXP_REPLACE(REGEXP_REPLACE(r.name, '[\\s\\-_]+', '', 'g'), 'officer$', 'office')) = LOWER(REGEXP_REPLACE(REGEXP_REPLACE($1, '[\\s\\-_]+', '', 'g'), 'officer$', 'office'))
-      ) AND p.name LIKE 'tier.%'
-      ORDER BY p.name`,
-    role,
-  )
-  for (const row of rows) {
-    if (row.tier === 'tier.unit_office') return 'unit'
-    if (row.tier === 'tier.area_office') return 'area'
-    if (row.tier === 'tier.hq_office') return 'hq'
-  }
+
+  // Second, query Prisma model relations without raw SQL
+  try {
+    const canonicalName = resolveCanonicalRoleTitle(role)
+    const roleRecord = await db.role.findFirst({
+      where: {
+        OR: [
+          { name: role },
+          { name: canonicalName },
+        ],
+      },
+      include: {
+        role_has_permission: {
+          include: {
+            permission: true,
+          },
+        },
+      },
+    })
+    if (roleRecord?.role_has_permission) {
+      for (const rhp of roleRecord.role_has_permission) {
+        const pName = rhp.permission?.name
+        if (pName === ROUTING_TIERS.UNIT) return 'unit'
+        if (pName === ROUTING_TIERS.AREA) return 'area'
+        if (pName === ROUTING_TIERS.HQ || pName === ROUTING_TIERS.BOARD) return 'hq'
+      }
+    }
+  } catch {}
+
   return null
 }
 
@@ -311,6 +345,7 @@ export class TransitionRouter {
       }
     }
   }
+
   /**
    * Resolve the route for a transition to `targetStateOrPhase` (state code or
    * group code) on behalf of `actorUserId`. Pure computation — executes nothing.
@@ -320,10 +355,12 @@ export class TransitionRouter {
     entityId: string
     targetStateOrPhase: string
     actorUserId: number | string
-    intent?: 'forward' | 'return'
+    intent?: 'forward' | 'return' | 'peer_forward'
+    action?: string
   }): Promise<ResolvedRoute> {
     const { entityType, entityId, targetStateOrPhase, actorUserId } = params
     const intent = params.intent ?? 'forward'
+    const action = params.action ?? ''
 
     const proc = await db.process.findFirst({
       where: { entity_type: entityType, entity_id: entityId },
@@ -348,21 +385,23 @@ export class TransitionRouter {
     const warnings: string[] = []
     const desks: RouteDesk[] = []
     const isMultiTarget =
-      targetState === 'CrossCollieryVerification' &&
+      isMultiTargetState(targetState) &&
       Boolean(entityScope.crossCollieryCds && entityScope.crossCollieryCds.length > 0)
+    const isPeer = action === 'PEER_FORWARD' || intent === 'peer_forward'
     const scopeMode: RouteScopeMode =
       intent === 'return' ? 'RETURN' : isMultiTarget ? 'MULTI_TARGET' : 'SAME_TIER'
 
     for (const groupCode of targetGroups) {
-
       for (const role of roles) {
         const tier = await roleTier(role)
         if (!tier) {
-          throw new Error(`TransitionRouter: role '${role}' holds no tier.* permission (role '${role}' on group '${groupCode}' cannot be scoped, BR-23)`)
+          throw new Error(
+            `TransitionRouter: role '${role}' holds no tier.* permission (role '${role}' on group '${groupCode}' cannot be scoped, BR-23)`
+          )
         }
 
         if (tier === 'unit') {
-          if (targetState === 'CrossCollieryVerification' && entityScope.crossCollieryCds && entityScope.crossCollieryCds.length > 0) {
+          if (isMultiTarget) {
             // MULTI_TARGET: dispatch to adjacent colliery surveyor(s)
             for (const adjMineCd of entityScope.crossCollieryCds) {
               let adjAreaCd = entityScope.areaCd
@@ -382,18 +421,23 @@ export class TransitionRouter {
             }
             const scope = { level: 'UNIT' as const, areaCd: entityScope.areaCd, mineCd: entityScope.mineCd }
             const assignees = await usersForDesk(role, scope)
-            if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' on mine ${entityScope.mineCd} — task will land on the desk (WAITING_ON_ASSIGNEE)`)
+            if (assignees.length === 0) {
+              warnings.push(
+                `Vacant desk: no active '${role}' on mine ${entityScope.mineCd} — task will land on the desk (WAITING_ON_ASSIGNEE)`
+              )
+            }
             desks.push({ role, scope, scopeMode: 'SAME_TIER', assignees, vacant: assignees.length === 0 })
           }
         } else if (tier === 'area') {
-          // LEVEL_UP: area desk scoped to the entity's area.
+          // LEVEL_UP if coming from unit; SAME_TIER if peer forward within area.
           if (!entityScope.areaCd) {
             throw new Error(`TransitionRouter: proposal ${entityId} lacks area_cd for area-desk scoping (BR-21)`)
           }
+          const deskScopeMode: RouteScopeMode = isPeer ? 'SAME_TIER' : 'LEVEL_UP'
           const scope = { level: 'AREA' as const, areaCd: entityScope.areaCd, mineCd: null }
           const assignees = await usersForDesk(role, scope)
           if (assignees.length === 0) warnings.push(`Vacant desk: no active '${role}' in area ${entityScope.areaCd}`)
-          desks.push({ role, scope, scopeMode: 'LEVEL_UP', assignees, vacant: assignees.length === 0 })
+          desks.push({ role, scope, scopeMode: deskScopeMode, assignees, vacant: assignees.length === 0 })
         } else {
           // HQ: unscoped.
           const scope = { level: 'HQ' as const, areaCd: null, mineCd: null }
@@ -439,7 +483,9 @@ export class TransitionRouter {
     const { entityId, targetStateOrPhase, actorUserId } = params
     const entityScope = await loadEntityScope(entityId)
     if (!entityScope.crossCollieryCds || entityScope.crossCollieryCds.length === 0) {
-      throw new Error(`TransitionRouter: proposal ${entityId} has no cross_colliery_cds but the transition is MULTI_TARGET (BR-21)`)
+      throw new Error(
+        `TransitionRouter: proposal ${entityId} has no cross_colliery_cds but the transition is MULTI_TARGET (BR-21)`
+      )
     }
 
     const routes: ResolvedRoute[] = []
@@ -447,7 +493,9 @@ export class TransitionRouter {
     for (const mineCd of entityScope.crossCollieryCds) {
       const mine = await db.mine.findUnique({ where: { mine_cd: mineCd }, select: { area_cd: true } })
       if (!mine) {
-        throw new Error(`TransitionRouter: adjacent mine '${mineCd}' (cross_colliery_cds) does not exist in master.mine (BR-21)`)
+        throw new Error(
+          `TransitionRouter: adjacent mine '${mineCd}' (cross_colliery_cds) does not exist in master.mine (BR-21)`
+        )
       }
       const route = await this.resolveRoute({
         entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
@@ -456,7 +504,7 @@ export class TransitionRouter {
         actorUserId,
         intent: 'forward',
       })
-      // Re-scope unit desks to the ADJACENT mine (the whole point of the leg).
+      // Re-scope unit desks to the ADJACENT mine (geographic scope filtering).
       for (const desk of route.desks) {
         if (desk.scope.level === 'UNIT') {
           desk.scope = { level: 'UNIT', areaCd: mine.area_cd, mineCd }
@@ -509,6 +557,49 @@ export class TransitionRouter {
       }
     }
     return route
+  }
+
+  /**
+   * Enforces that when returning concurrence from CrossCollieryVerification,
+   * only an AreaGeneralManager (or authorized Area officer) of the adjacent area
+   * can return concurrence to the originating Area GM (DEC-41).
+   */
+  async validateConcurrenceReturnActor(params: {
+    entityId: string
+    actorUserId: number | string
+  }): Promise<{ allowed: boolean; reason?: string; adjacentAreaCds?: string[] }> {
+    const { entityId, actorUserId } = params
+    const entityScope = await loadEntityScope(entityId)
+    const adjAreaCds: string[] = []
+
+    for (const mineCd of entityScope.crossCollieryCds) {
+      const mine = await db.mine.findUnique({ where: { mine_cd: mineCd }, select: { area_cd: true } })
+      if (mine?.area_cd && !adjAreaCds.includes(mine.area_cd)) {
+        adjAreaCds.push(mine.area_cd)
+      }
+    }
+
+    if (adjAreaCds.length === 0) {
+      return { allowed: true }
+    }
+
+    const actorId = Number(actorUserId)
+    const actorScopes = await db.user_org_scope.findMany({
+      where: {
+        user_id: actorId,
+        area_cd: { in: adjAreaCds },
+      },
+    })
+
+    if (actorScopes.length === 0) {
+      return {
+        allowed: false,
+        reason: `Only an Area General Manager or authorized officer of adjacent area(s) [${adjAreaCds.join(', ')}] can return concurrence (DEC-41)`,
+        adjacentAreaCds: adjAreaCds,
+      }
+    }
+
+    return { allowed: true, adjacentAreaCds: adjAreaCds }
   }
 }
 

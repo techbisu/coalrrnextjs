@@ -36,7 +36,10 @@ export interface GeneratePafCardResponse {
 export class GeneratePafCardUseCase implements IUseCase<GeneratePafCardRequest, GeneratePafCardResponse> {
   constructor(private readonly pafRepo: IPafFamilyRepository) {}
 
-  async execute(request: GeneratePafCardRequest): Promise<Result<GeneratePafCardResponse>> {
+  async execute(
+    request: GeneratePafCardRequest,
+    tx?: unknown
+  ): Promise<Result<GeneratePafCardResponse>> {
     try {
       if (!request.paf_id) {
         return Fail('validation.paf_id_required')
@@ -49,9 +52,9 @@ export class GeneratePafCardUseCase implements IUseCase<GeneratePafCardRequest, 
       }
 
       // 2. Check for existing active card to establish supersession chain
-      const activeCard = this.pafRepo.getActiveCard
-        ? await this.pafRepo.getActiveCard(request.paf_id)
-        : await this.pafRepo.getActiveCardByPafId(request.paf_id)
+      const activeCard = this.pafRepo.getActiveCardByPafId
+        ? await this.pafRepo.getActiveCardByPafId(request.paf_id, tx)
+        : await this.pafRepo.getActiveCard(request.paf_id, tx)
       const cardType = request.card_type ?? (activeCard ? 'REPLACEMENT' : 'ORIGINAL')
 
       // 3. Generate unique card number (bounded within 60 chars)
@@ -153,27 +156,38 @@ export class GeneratePafCardUseCase implements IUseCase<GeneratePafCardRequest, 
       const newCardId = crypto.randomUUID()
 
       // 4. Create new active card
-      const createRes = await this.pafRepo.createCard({
-        card_id: newCardId,
-        paf_id: request.paf_id,
-        card_no: cardNo,
-        card_type: cardType,
-        card_status: 'ACTIVE',
-        issued_ts: nowTs,
-        issued_by: request.actor_user_id,
-        card_data: cardData,
-        qr_code_data: qrCodeData,
-        entry_by: request.actor_user_id,
-        entry_ts: nowTs,
-      })
+      const createRes = await this.pafRepo.createCard(
+        {
+          card_id: newCardId,
+          paf_id: request.paf_id,
+          card_no: cardNo,
+          card_type: cardType,
+          card_status: 'ACTIVE',
+          issued_ts: nowTs,
+          issued_by: request.actor_user_id,
+          card_data: cardData,
+          qr_code_data: qrCodeData,
+          entry_by: request.actor_user_id,
+          entry_ts: nowTs,
+        },
+        tx
+      )
 
       if (createRes.isFailure) {
         return Fail(createRes.error)
       }
 
-      // 5. Supersede previous active card if present
+      // 5. Supersede previous active card if present — must not leave two ACTIVE
       if (activeCard) {
-        await this.pafRepo.supersedeCard(activeCard.card_id, newCardId, request.actor_user_id)
+        const supersedeRes = await this.pafRepo.supersedeCard(
+          activeCard.card_id,
+          newCardId,
+          request.actor_user_id,
+          tx
+        )
+        if (supersedeRes.isFailure) {
+          return Fail(supersedeRes.error)
+        }
       }
 
       return Ok({

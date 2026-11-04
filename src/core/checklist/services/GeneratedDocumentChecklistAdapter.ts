@@ -51,6 +51,8 @@ export interface GeneratedDocInfo {
     allCurrentStageSatisfied: boolean
     /** The next pending signature permission key (e.g. 'form_vii.sign.land_clerk') */
     nextPendingPermission?: string
+    downstreamCount?: number
+    segmentedRules?: any
   }
 }
 
@@ -175,7 +177,8 @@ export class GeneratedDocumentChecklistAdapter {
         instance.signature_data_json,
         currentStageCode,
         fallbackRules,
-        resolvedMode || undefined
+        resolvedMode || undefined,
+        { permissions: userPermissions, roles: [] }
       )
     }
 
@@ -452,6 +455,8 @@ export class GeneratedDocumentChecklistAdapter {
           fullyCompleted: sigReq.fullyCompleted,
           allCurrentStageSatisfied: sigReq.allCurrentStageSatisfied,
           nextPendingPermission: sigReq.nextPendingRule?.sig_permission,
+          segmentedRules: sigReq.segmentedRules,
+          downstreamCount: sigReq.downstreamStageRules?.length ?? 0,
         } : undefined,
       }
     }

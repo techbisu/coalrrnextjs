@@ -417,3 +417,4 @@ export class ProposalMilestoneProgressionService {
 
 export const proposalMilestoneProgressionService =
   new ProposalMilestoneProgressionService()
+

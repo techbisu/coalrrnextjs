@@ -33,35 +33,55 @@ export class VerifyPafUseCase implements IUseCase<VerifyPafRequest, { new_state:
     if (!detail) return Fail('paf.not_found')
 
     // Check no FLAGGED assets without justification
-    const unflaggedWithoutJustification = detail.assets.filter(
-      (a) => a.freeze_status === 'FLAGGED' && !((a as any).justification),
+    const flaggedWithoutJustification = (detail.assets ?? []).filter(
+      (a) =>
+        a.freeze_status === 'FLAGGED' &&
+        a.asset_state !== 'REMOVED' &&
+        (!a.justification || String(a.justification).trim() === ''),
     )
-    if (unflaggedWithoutJustification.length > 0) {
+    if (flaggedWithoutJustification.length > 0) {
       return Fail('paf.flagged_assets_require_justification')
     }
 
-    // Mark PAN verified first
-    const ts = nowEpoch()
-    const markResult = await this.repo.markPanVerified(request.paf_id, request.actor_user_id, ts)
-    if (markResult.isFailure) return Fail(markResult.error)
+    // Retry-safe: state already advanced, only the workflow projection may lag.
+    const alreadyVerified = detail.census_state === 'VERIFICATION'
 
-    // Reconstitute with updated state
-    const family = PafFamily.reconstitute({
-      ...detail,
-      pan_verified: true,
-      pan_verified_by: request.actor_user_id,
-      pan_verified_ts: ts,
-      
-      
-    })
+    if (!alreadyVerified) {
+      // Mark PAN verified first
+      const ts = nowEpoch()
+      const markResult = await this.repo.markPanVerified(
+        request.paf_id,
+        request.actor_user_id,
+        ts,
+      )
+      if (markResult.isFailure) return Fail(markResult.error)
 
-    const verifyResult = family.verify(request.actor_user_id)
-    if (verifyResult.isFailure) return Fail(verifyResult.error)
+      // Reconstitute with updated state
+      const family = PafFamily.reconstitute({
+        ...detail,
+        pan_verified: true,
+        pan_verified_by: request.actor_user_id,
+        pan_verified_ts: ts,
+      })
 
-    const updateResult = await this.repo.updateCensusState(request.paf_id, 'VERIFICATION', request.actor_user_id)
-    if (updateResult.isFailure) return Fail(updateResult.error)
+      const verifyResult = family.verify(request.actor_user_id)
+      if (verifyResult.isFailure) return Fail(verifyResult.error)
 
-    await pafWorkflowService.verifyPaf(request.paf_id, request.actor_user_id)
+      const updateResult = await this.repo.updateCensusState(
+        request.paf_id,
+        'VERIFICATION',
+        request.actor_user_id,
+      )
+      if (updateResult.isFailure) return Fail(updateResult.error)
+    }
+
+    // Workflow transition — its Result is authoritative, never discarded.
+    const workflowResult = await pafWorkflowService.verifyPaf(
+      request.paf_id,
+      request.actor_user_id,
+    )
+    if (workflowResult.isFailure) return Fail(workflowResult.error)
+
     await pafWorkflowService.onPhaseTransitioned(request.paf_id)
 
     return Ok({ new_state: 'VERIFICATION' })

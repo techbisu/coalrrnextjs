@@ -904,3 +904,103 @@
   - Guarantees fail-closed guard evaluation and atomic audit trail persistence.
   - Paves the clean decommissioning path for legacy workflow tables (`workflow_states`, `workflow_transitions`, `process_step_definition`, `process_instance`).
 
+
+---
+
+### DEC-41: Area-Dispatched Cross-Colliery Verification Architecture & Reconciled State Decommissioning
+- **Date**: 2026-11-02
+- **Status**: **RATIFIED & BINDING** (User Directive; implemented across `landAcquisition.flow.ts`, `proposal_checklist.seed.ts`, `GetChecklistStatusUseCase.ts`, `ChecklistVerificationService.ts`, and `TransitionRouter.ts`)
+- **Context**:
+  Under the historical unit-level routing model, Cross-Colliery Verification was triggered directly from the unit level (`UnitSubmitted` $\to$ `CrossCollieryVerification` / `Reconciled` $\to$ `AreaVetting`). This suffered from several architectural deficiencies:
+  1. Unit offices lack statutory authority to commission or mandate boundary verifications from adjacent collieries that may belong to different operational areas or administrative jurisdictions.
+  2. The legacy `RECONCILED` state was an artificial intermediate hop that complicated reachability, desk routing, and task allocation.
+  3. Form-VII (Cross-Colliery Boundary Reconciliation) was evaluated prematurely during `Drafting` (`INIT`), blocking the initial unit-level submission even before boundary survey data had reached the Area Office for vetting.
+- **Decision**:
+  1. **Direct Unit Forwarding to Area Vetting**:
+     - `UnitSubmitted` transitions directly to `AreaVetting` (`action: 'FORWARD'`, `requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin']`, `guards: ['checklistComplete']`).
+     - At `Drafting` (`INIT`), only Form-XVI (Five-Point Certificate) is mandatory for unblocking the unit-level forward; Form-VII is strictly excluded from gating `Drafting`.
+  2. **Area-Dispatched Cross-Colliery Verification**:
+     - `AreaVetting` serves as the sole administrative dispatch point when adjacent mines are impacted (`cross_colliery_cds.length > 0`).
+     - Forward edge: `AreaVetting` $\to$ `CrossCollieryVerification` (`requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaOffice', 'Admin']`, `variant: 'secondary'`).
+     - Concurrence return edge: `CrossCollieryVerification` $\to$ `AreaVetting` (`action: 'FORWARD'`, `requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin']`, `variant: 'primary'`, label: "Concurrence Granted / Return to Area Vetting").
+     - Overlap flagged edge: `CrossCollieryVerification` $\to$ `AreaVetting` (`action: 'RETURN'`, `requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin']`, `variant: 'danger'`, label: "Boundary Overlap Flagged / Return to Area Office").
+     - Discrepancy return edge: `AreaVetting` $\to$ `UnitSubmitted` (`action: 'RETURN'`, `requiredRoles: ['AreaLandOfficer', 'AreaOffice', 'Admin']`, `variant: 'warning'`, label: "Return to Unit for Discrepancy Rectification").
+  3. **Decommissioning of `RECONCILED` State**:
+     - The unreachable `RECONCILED` state is permanently excised from all three land acquisition FSM flow definitions (`landAcquisitionCbaFlow`, `landAcquisitionDPFlow`, `landAcquisitionRfctlarrFlow`).
+     - Total active states in `FLOWS` are realigned from 141 to 138 (18 CBA, 16 Direct Purchase, 22 RFCTLARR), maintaining 100% reachability across all state graphs.
+  4. **Form-VII Checklist Scoping**:
+     - Form-VII evaluation is strictly scoped to `current_state IN ('CrossCollieryVerification', 'AreaVetting')` and `is_cross_colliery = true`.
+     - In `GetChecklistStatusUseCase` and `ChecklistVerificationService`, initial stage checks skip statutory section items (including Form-VII) during unit drafting and unit review.
+  5. **Dynamic MULTI_TARGET Desk Routing & Return Pinning**:
+     - When dispatching from `AreaVetting` to `CrossCollieryVerification`, `TransitionRouter.resolveRoute` detects `targetState === 'CrossCollieryVerification'` with non-empty `crossCollieryCds`, generating `MULTI_TARGET` desks scoped to each adjacent colliery surveyor (`mine.area_cd`, `mine_cd`).
+     - When returning from `CrossCollieryVerification` to `AreaVetting`, the route automatically re-scopes to `AreaLandOfficer` on the originating proposal's `area_cd`, with timeline-pinned suggestion priority for the dispatching officer.
+- **Consequences**:
+  - Aligns workflow dispatch authority with corporate governance hierarchy (Area Office coordinates inter-colliery verification).
+  - Eliminates premature checklist blockers at unit proposal origination.
+  - Guarantees fail-loud, deterministic routing for adjacent colliery concurrence and return loops.
+
+---
+
+### DEC-42: Role-Wise Staged Document Signatures, Fail-Closed Pre-Forward Drafting Gate & Document STALE Return Invalidation
+- **Date**: 2026-11-03
+- **Status**: **RATIFIED & BINDING** (User Directive; implemented in `landAcquisition.guards.ts`, `guards.ts`, `DocumentSignatureRequirementResolver.ts`, `GetChecklistStatusUseCase.ts`, `GeneratedDocumentField.tsx`, and `WorkflowReturnInvalidationService.ts`)
+- **Context**:
+  1. Proposal progression from `Drafting` previously lacked hard, fail-closed programmatic verification that statutory plot schedules adhered to BR-9 ($B + C \equiv T$), that cost sheet valuation rates were locked, that initiation checklist items were complete, and that Form-XVI Five-Point Certificate bore the Unit Surveyor's cryptographic signature.
+  2. Multi-party statutory documents (such as Form-VII Cross-Colliery Boundary Reconciliation) require signatures from both the originating Purchasing Unit Office and external Adjacent Colliery officers. Requiring all signatures up front blocked the unit-level forward, whereas omitting unit signatures allowed unverified drafts to reach Area Office.
+  3. Workflow return transitions previously queried deprecated database tables (`workflow_transitions`, `workflow_states`) and risked either obliterating user-entered document form data or leaving downstream signed PDFs valid when upstream boundary/cost data changed.
+- **Decision**:
+  1. **Fail-Closed Pre-Forward Drafting Gate (`draftingRequirementsCleared`)**:
+     - At `Drafting` pre-forward, `landAcquisitionGuards.draftingRequirementsCleared` enforces:
+       - Active plot schedules exist (`del_ts: null`).
+       - BR-9 Golden Invariant holds across all plots: $|(B + C) - T| \le 0.0001$.
+       - Cost sheet rates are frozen/locked (`cost_sheet_locked` / `freeze_dt` / `grand_total_cost_est`).
+       - Initiation checklist (`chk_stage = 'INIT'`) is 100% satisfied.
+       - Form-XVI (Five-Point Certificate) is completed and carries the Unit Surveyor's digital signature.
+       - Declared adjacent colliery codes are verified against `master.mine`.
+  2. **Role-Wise Staged Signatures & Form-VII Scoping**:
+     - When adjacent mines are declared (`cross_colliery_cds.length > 0`), Form-VII is generated at Unit level.
+     - The purchasing unit officers sign their own unit's signature slots: `form_vii.sign.purchasing_land_clerk` and `form_vii.sign.purchasing_survey_officer` (subject to `SIGNATURE_SEQUENCE_POLICY` supremacy waiver).
+     - Gating invariant: The purchasing unit forward is strictly gated ONLY by purchasing unit signatures. Downstream adjacent colliery signatures (`adjacent_land_clerk`, `adjacent_survey_officer`) are evaluated later at `CrossCollieryVerification` / `AreaVetting`.
+     - In UI and checklist status resolvers, signatures are segmented role-wise:
+       - *Actionable by You*: directly actionable by the logged-in user's canonical role.
+       - *Pending Other Roles*: pending current-stage officers (e.g. Colliery Manager).
+       - *Downstream Slots*: pending future stages (e.g. Adjacent Colliery Surveyor).
+  3. **Downstream Document STALE Return Invalidation**:
+     - `WorkflowReturnInvalidationService` consumes code-defined `FlowDefinition` graphs via `FLOWS` registry (zero legacy table queries).
+     - Return transitions bypass forward checklist guards and enforce BR-29 ($\ge 20$ trimmed characters justification).
+     - Downstream generated document instances have `status` reset to `DRAFT`, `pdf_status` set to `'STALE'`, and `signature_data_json` cleared to `[]`.
+     - User `form_data` is preserved 100% intact, appending `_invalidated_due_to_return` audit metadata.
+     - Downstream checklist submissions are reverted to `PENDING`.
+     - Previous forwarder is memory-pinned (`pinned_user_id`) from `workflow_action` history.
+- **Consequences**:
+  - Eliminates premature forward transitions with incomplete plot schedules or unverified acreage balances.
+  - Enables intuitive multi-party signing across administrative boundaries without artificial forward deadlocks.
+  - Guarantees complete data retention on returns while preventing stale signatures from surviving workflow reversions.
+
+---
+
+### DEC-50: Terminal M2 to M3 Hand-off Gate, Annexure B Exclusion Invariant, and Automated Share Register Population and Lock
+- **Date**: 2026-11-03
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/land-acquisition/workflow/index.ts`, `ReleasePlotsToM3UseCase.ts`, `PopulateShareRegisterUseCase.ts`, `LockShareRegisterUseCase.ts`, and verified in `tests/integration/workflow/m2-to-m3-handoff.test.ts`)
+- **Context**:
+  1. Completion of Land Acquisition in Module 2 culminates in terminal publication (`Published` / `APPROVED` under CBA Act 1957, Direct Purchase, and RFCTLARR Act 2013).
+  2. Verified parcels must immediately transition into claimable state for displaced citizens in Module 3 (Claims & Share Register) without manual re-entry or administrative lag.
+  3. Company-owned historical parcels (Annexure B, where previously purchased area $P \ge \text{Total Area } T$) must be strictly barred from entering the compensation pipeline (BR-9 / Contract C3).
+  4. Regime-aware share register initialization: Mode 1 (CBA) and Mode 2 (RFCTLARR) populate RoR co-sharers into `claims.share_register` and lock them atomically (`is_locked = true`, stamped with `register_locked_ts`), whereas Mode 6 (Direct Purchase) remains claim-first and locks an empty register until registered sale deeds are verified.
+- **Decision**:
+  1. **Terminal Transition Lifecycle Hook**:
+     In `src/modules/land-acquisition/workflow/index.ts`, `handleLandAcquisitionTerminalTransition` is wired into `landAcquisitionCbaPlugin`, `landAcquisitionDpPlugin`, and `landAcquisitionRfctlarrPlugin` for transitions entering `toState === 'Published'` or `toState === 'APPROVED'`.
+  2. **Plot Schedule Activation & Strict Annexure B Exclusion**:
+     All active plot schedules (`del_ts IS NULL`) with `NOT: { annexure_state: 'B' }` and positive available area ($A > 0$) are transitioned to `acq_status = 'PUBLISHED'` with `updt_ts` set using `nowEpoch()`. Annexure B plots are strictly excluded from state advancement and share register population.
+  3. **Atomic Share Register Population & Lock**:
+     Executes `PopulateShareRegisterUseCase` and `LockShareRegisterUseCase` within the transaction boundary. Only proposals with active eligible plots populate and lock share registers. `register_locked_ts` is stamped with canonical epoch seconds (`nowEpoch()`).
+  4. **Proposal Status Synchronization**:
+     `acq_proposal.overall_status` is updated to `'PUBLISHED'`.
+  5. **Transactional Outbox Event Dispatch**:
+     Dispatches `PLOTS_RELEASED_TO_M3` via `EventBus` to notify downstream Module 3 (Form-I Claim) subscribers.
+  6. **Empirical Verification**:
+     End-to-end integration test `tests/integration/workflow/m2-to-m3-handoff.test.ts` validates the complete CBA proposal lifecycle, pre-forward drafting gates, multi-tier administration routing, statutory gazette milestones (S4, S7, S9, S11, MutationPending), terminal hand-off, Direct Purchase Mode 6 claim-first behavior, and mathematical closure under BR-30.
+- **Consequences**:
+  - Seamless statutory transition from land acquisition completion to displaced citizen entitlement intake.
+  - Zero risk of company-owned land leaking into claims or compensation payrolls.
+  - Full auditability via outbox event logging and timeline tracking.

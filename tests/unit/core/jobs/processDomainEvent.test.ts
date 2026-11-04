@@ -44,6 +44,93 @@ vi.mock('@/core/jobs/handlers/onClaimPaymentEligible.reaction', () => ({
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
     logCustomAction: vi.fn().mockResolvedValue(undefined),
+    // Document lifecycle sync calls updateRecord; the mock previously omitted it,
+    // which surfaced as "Audit.updateRecord is not a function" for
+    // DOCUMENT_REVISION_REQUESTED / DOCUMENT_VOIDED / DOCUMENT_DELETED.
+    updateRecord: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
+// ---------------------------------------------------------------------------
+// Bound the dependency-injection graphs.
+//
+// This suite verifies the domain-event *routing contract* (every published event
+// resolves to a handler that returns Result.ok). Handlers reach real DI modules
+// through dynamic import(); under jsdom the first import of e.g. project.di /
+// proposal.di transitively transforms thousands of modules and then falls through
+// to an unmocked Prisma model. That made a single routing test take ~16s of
+// non-deterministic wall-clock. These stubs keep the same contract exercise while
+// making each event pure in-memory.
+// ---------------------------------------------------------------------------
+vi.mock('@/infrastructure/di/modules/workflow.di', () => ({
+  workflowSpineEngine: {
+    createProcess: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { id: 'proc-1' } }),
+    route: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: {} }),
+    getProcessByEntity: vi.fn().mockResolvedValue({ isSuccess: false, isFailure: true, error: 'NONE' }),
+  },
+  workflowFlowRegistry: {},
+}))
+
+vi.mock('@/infrastructure/di/modules/land.di', () => ({
+  claimRepository: {
+    ensureClaimIntakePublication: vi.fn().mockResolvedValue(undefined),
+  },
+}))
+
+vi.mock('@/infrastructure/di/modules/project.di', () => ({
+  projectRepository: { findById: vi.fn().mockResolvedValue(null) },
+}))
+
+vi.mock('@/infrastructure/di/modules/proposal.di', () => ({
+  acqProposalRepository: {
+    findById: vi.fn().mockResolvedValue(null),
+    save: vi.fn().mockResolvedValue(undefined),
+  },
+  projectLimitService: {
+    checkProposalLimits: vi.fn().mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { isLimitBreached: false },
+    }),
+  },
+}))
+
+vi.mock('@/infrastructure/di/modules/finance.di', () => ({
+  rnrPayrollRepository: {
+    findByProposalAndState: vi.fn().mockResolvedValue({ id: 'payroll-1', state: 'Drafting' }),
+  },
+  populateRnrPayrollLinesUseCase: {
+    execute: vi.fn().mockResolvedValue({
+      isSuccess: true,
+      isFailure: false,
+      value: { payroll_id: 'payroll-1', families_processed: 1, families_skipped: 0, lines_created: 3, total_materialized: '0.00', lines: [] },
+    }),
+  },
+  generateVulnerabilityLinesUseCase: {
+    execute: vi.fn().mockResolvedValue({ isSuccess: true, isFailure: false, value: { count: 1 } }),
+  },
+}))
+
+// Prevents importing the whole job-handler registry (18 handler modules) and
+// stops real jobs from executing synchronously for citizen-facing events.
+vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
+  jobDispatcher: { dispatch: vi.fn().mockResolvedValue(undefined) },
+  JobDispatcherService: class {
+    dispatch = vi.fn().mockResolvedValue(undefined)
+  },
+}))
+
+// EventBus.publish() lazily imports '@/infrastructure/di/Container' to reach the
+// outbox repository and job dispatcher. That single import pulls the entire
+// application graph and cost ~22s of jsdom transform for the
+// DOCUMENT_REVISION_REQUESTED branch of handleDocumentLifecycleSync.
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: { publish: vi.fn().mockResolvedValue(undefined) },
+}))
+
+vi.mock('@/infrastructure/di/modules/core.di', () => ({
+  generatedDocumentChecklistAdapter: {
+    syncDocumentLifecycleToChecklist: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -197,7 +284,9 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
           expect(result.value.action).toBeDefined()
         }
       }
-    }, 30000)
+      // Runs under the suite's default timeout: all DI graphs are stubbed above,
+      // so this is pure in-memory routing with no I/O to wait on.
+    })
   })
 
   describe('2. Validation & Error Handling', () => {
@@ -328,7 +417,21 @@ describe('processDomainEvent & Outbox Subscriber Resolution', () => {
       expect(result.isSuccess).toBe(true)
       if (result.isSuccess) {
         expect(result.value.action).toBe('CENSUS_LOCKED_RNR_PRIMED')
+        // Contract C10b: the lock must actually materialize R&R entitlement lines
+        // for the proposal, not merely top up vulnerability lines.
+        expect(result.value.details?.lines_created).toBe(3)
       }
+
+      const { populateRnrPayrollLinesUseCase, generateVulnerabilityLinesUseCase } =
+        await import('@/infrastructure/di/modules/finance.di')
+      expect(populateRnrPayrollLinesUseCase.execute).toHaveBeenCalledWith({
+        payroll_id: 'payroll-1',
+        proposal_id: 'prop-001',
+      })
+      expect(generateVulnerabilityLinesUseCase.execute).toHaveBeenCalledWith({
+        payroll_id: 'payroll-1',
+        paf_id: '4101847293051647',
+      })
     })
 
     it('executes POOL_THRESHOLD_MET and synchronizes pool status with notification', async () => {

@@ -14,6 +14,7 @@ import { ScheduleDetail } from '../types'
 import { AcquisitionDetailTabs } from './AcquisitionDetailTabs'
 import { ProposalHeaderBar } from './sections/ProposalHeaderBar'
 import { ProposalHeaderSection } from './sections/ProposalHeaderSection'
+import { ProposalWorkflowActionsBanner } from './sections/ProposalWorkflowActionsBanner'
 import { ProposalKpiStrip } from './sections/ProposalKpiStrip'
 
 export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
@@ -62,6 +63,9 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
 
       {/* Surface 6.1: Proposal Workspace Header (Canonical StateBadge, Holder Strip, Review-Out, SLA) */}
       <ProposalHeaderSection schedule={schedule} />
+
+      {/* Surface 6.2: Workflow Actions Banner (1-Click Forward, Return, Advisory Review & Readiness) */}
+      <ProposalWorkflowActionsBanner schedule={schedule} />
 
       {/* KPI strip: gross RoR, net Annexure-C acres + invariant, plots, cost, quota */}
       <ProposalKpiStrip schedule={schedule} />

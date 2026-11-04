@@ -22,7 +22,7 @@
  */
 import type { IDocumentTemplateRepository } from '@/modules/document-engine/domain/IDocumentTemplateRepository'
 import { isPrivileged } from '@/core/authorization/privilege'
-import { extractModePrefix } from '@/core/config/workflow-mapping.config'
+import { extractModePrefix, SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
 
 export interface SignatureRule {
   sig_permission: string
@@ -46,6 +46,8 @@ export interface DocumentSignatureRequirement {
   allRules: SignatureRule[]
   /** Rules scoped to the CURRENT workflow state (workflow_state === currentState OR workflow_state IS NULL) */
   currentStageRequiredRules: SignatureRule[]
+  /** Rules scoped to DOWNSTREAM stages (not required for current stage transition) */
+  downstreamStageRules?: SignatureRule[]
   /** How many of the current-stage-required rules are satisfied */
   completedCount: number
   totalRequired: number
@@ -57,6 +59,14 @@ export interface DocumentSignatureRequirement {
   nextPendingRule: SignatureRule | null
   /** Applied signatures (normalized) */
   appliedSignatures: SignatureStatus[]
+  /** Segmented signature status for UI and audit */
+  segmentedRules?: {
+    currentStagePending: SignatureRule[]
+    downstreamPending: SignatureRule[]
+    applied: SignatureRule[]
+    myPendingSignatures: SignatureRule[]
+    otherPendingSignatures: SignatureRule[]
+  }
   /** Whether the user with the given permissions can sign the next pending signature */
   currentUserCanSign: (userPermissions: string[], userRoles: string[]) => boolean
 }
@@ -140,7 +150,8 @@ export class DocumentSignatureRequirementResolver {
     signatureDataJson: any,
     currentState: string,
     fallbackRules?: any[],
-    modeOverride?: string
+    modeOverride?: string,
+    currentUser?: { permissions?: string[]; roles?: string[] }
   ): Promise<DocumentSignatureRequirement> {
     let allRules = await this.getSignatureRules(templateCode)
 
@@ -264,12 +275,35 @@ export class DocumentSignatureRequirementResolver {
       return false
     })
 
+    // Upper-Level Signature Supremacy: configurable via SIGNATURE_SEQUENCE_POLICY
+    // When enabled, finding maximum display_order among applied signatures allows preceding lower-level steps to become optional
+    const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' || SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
+    let maxAppliedOrder = -1
+    if (allowSuperiorBypass) {
+      for (const rule of allRules) {
+        const ruleNorm = normalizePerm(rule.sig_permission)
+        const isApplied = appliedSigs.some(s => {
+          const sNorm = normalizePerm(s.sig_permission || s.permission || s.role)
+          return sNorm === ruleNorm
+        })
+        if (isApplied && (rule.display_order ?? 0) > maxAppliedOrder) {
+          maxAppliedOrder = rule.display_order ?? 0
+        }
+      }
+    }
+
     const completedCount = currentStageRequiredRules.filter(rule => {
       const ruleNorm = normalizePerm(rule.sig_permission)
-      return appliedSigs.some(s => {
+      const isApplied = appliedSigs.some(s => {
         const sNorm = normalizePerm(s.sig_permission || s.permission || s.role)
         return sNorm === ruleNorm
       })
+      if (isApplied) return true
+      // Preceding lower-level signatures become optional / satisfied when upper-level signature is submitted
+      if (maxAppliedOrder >= 0 && (rule.display_order ?? 0) < maxAppliedOrder) {
+        return true
+      }
+      return false
     }).length
 
     const totalRequired = currentStageRequiredRules.length
@@ -277,34 +311,89 @@ export class DocumentSignatureRequirementResolver {
 
     const fullyCompleted = allRules.length > 0 && allRules.every(rule => {
       const ruleNorm = normalizePerm(rule.sig_permission)
-      return appliedSigs.some(s => {
+      const isApplied = appliedSigs.some(s => {
         const sNorm = normalizePerm(s.sig_permission || s.permission || s.role)
         return sNorm === ruleNorm
       })
+      if (isApplied) return true
+      if (maxAppliedOrder >= 0 && (rule.display_order ?? 0) < maxAppliedOrder) {
+        return true
+      }
+      return false
     })
 
     // Find next pending rule in current stage
     const nextPendingRule = currentStageRequiredRules.find(rule => {
       const ruleNorm = normalizePerm(rule.sig_permission)
-      return !appliedSigs.some(s => {
+      const isApplied = appliedSigs.some(s => {
         const sNorm = normalizePerm(s.sig_permission || s.permission || s.role)
         return sNorm === ruleNorm
       })
+      return !isApplied
     }) || null
+
+    // Downstream stage rules: rules not scoped to the current stage (e.g. cross-colliery adjacent signatures)
+    const downstreamStageRules = allRules.filter(
+      r => !currentStageRequiredRules.some(c => normalizePerm(c.sig_permission) === normalizePerm(r.sig_permission))
+    )
+
+    const currentStagePending = currentStageRequiredRules.filter(rule => {
+      const ruleNorm = normalizePerm(rule.sig_permission)
+      return !appliedSigs.some(s => normalizePerm(s.sig_permission || s.permission || s.role) === ruleNorm)
+    })
+
+    const downstreamPending = downstreamStageRules.filter(rule => {
+      const ruleNorm = normalizePerm(rule.sig_permission)
+      return !appliedSigs.some(s => normalizePerm(s.sig_permission || s.permission || s.role) === ruleNorm)
+    })
+
+    const appliedRules = allRules.filter(rule => {
+      const ruleNorm = normalizePerm(rule.sig_permission)
+      return appliedSigs.some(s => normalizePerm(s.sig_permission || s.permission || s.role) === ruleNorm)
+    })
+
+    const myPendingSignatures = currentUser
+      ? currentStagePending.filter(rule =>
+          userHasPerm(currentUser.permissions || [], currentUser.roles || [], rule.sig_permission)
+        )
+      : []
+
+    const otherPendingSignatures = currentUser
+      ? currentStagePending.filter(
+          rule => !userHasPerm(currentUser.permissions || [], currentUser.roles || [], rule.sig_permission)
+        )
+      : currentStagePending
 
     return {
       hasSignatureRules: allRules.length > 0,
       allRules,
       currentStageRequiredRules,
+      downstreamStageRules,
       completedCount,
       totalRequired,
       allCurrentStageSatisfied,
       fullyCompleted,
       nextPendingRule,
       appliedSignatures,
+      segmentedRules: {
+        currentStagePending,
+        downstreamPending,
+        applied: appliedRules,
+        myPendingSignatures,
+        otherPendingSignatures,
+      },
       currentUserCanSign: (userPermissions: string[], userRoles: string[]) => {
-        if (!nextPendingRule) return false
-        return userHasPerm(userPermissions, userRoles, nextPendingRule.sig_permission)
+        // Upper-level signature supremacy: any user holding permission for ANY unapplied
+        // signature rule in the current stage can sign — never blocked by lower-level rules!
+        return currentStageRequiredRules.some(rule => {
+          const ruleNorm = normalizePerm(rule.sig_permission)
+          const isApplied = appliedSigs.some(s => {
+            const sNorm = normalizePerm(s.sig_permission || s.permission || s.role)
+            return sNorm === ruleNorm
+          })
+          if (isApplied) return false
+          return userHasPerm(userPermissions, userRoles, rule.sig_permission)
+        })
       },
     }
   }

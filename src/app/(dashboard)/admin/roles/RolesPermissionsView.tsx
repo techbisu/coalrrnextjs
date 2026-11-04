@@ -77,8 +77,8 @@ export function RolesPermissionsView({
             }
           />
           <RolePermissionsDialog
-            roleId={(row as any).role_id || row.id}
-            roleName={row.display_name || row.name}
+            roleId={(row as any).role_id || row.id || (row as any).name || ''}
+            roleName={row.display_name || row.name || ''}
             onSuccess={handleMutationSuccess}
           />
           {!row.is_system && (
@@ -158,7 +158,7 @@ export function RolesPermissionsView({
           <DataTable
             columns={roleColumns}
             data={initialRoles}
-            getRowId={(r) => (r as any).role_id || (r as any).id}
+            getRowId={(r) => (r as any).role_id || (r as any).id || (r as any).name || ''}
             pageSize={15}
           />
         </SectionCard>
@@ -174,7 +174,7 @@ export function RolesPermissionsView({
           <DataTable
             columns={permissionColumns}
             data={initialPermissions}
-            getRowId={(r) => (r as any).permission_id || (r as any).id}
+            getRowId={(r) => (r as any).permission_id || (r as any).id || (r as any).name || ''}
             pageSize={20}
           />
         </SectionCard>

@@ -82,7 +82,8 @@ describe('Phase 4: API & Security Corrections', () => {
       expect(workflowSpineEngine.createProcess).toHaveBeenCalledWith(
         expect.objectContaining({
           entityId: 'PAF/ECL/0001',
-          initialState: 'PAF_REGISTRATION',
+          flowCode: 'PAF_FAMILY_CENSUS',
+          initialState: 'PAF_INTAKE',
         })
       )
     })

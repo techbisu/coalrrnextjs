@@ -36,23 +36,73 @@ const handleCensusLockedReaction: DomainEventHandler = async (payload: any): Pro
   const proposalId = String(payload.data?.proposal_id || payload.proposal_id || '')
   const pafId = String(payload.entity_id || payload.data?.paf_id || payload.paf_id || '')
 
-  if (proposalId && pafId) {
-    try {
-      const { rnrPayrollRepository, generateVulnerabilityLinesUseCase } = await import('@/infrastructure/di/modules/finance.di')
-      const activePayroll = await rnrPayrollRepository.findByProposalAndState?.(proposalId, 'Drafting').catch(() => null)
+  const details: Record<string, unknown> = {}
 
-      if (activePayroll) {
-        await generateVulnerabilityLinesUseCase.execute({
+  if (proposalId) {
+    try {
+      const {
+        rnrPayrollRepository,
+        populateRnrPayrollLinesUseCase,
+        generateVulnerabilityLinesUseCase,
+      } = await import('@/infrastructure/di/modules/finance.di')
+
+      const activePayroll =
+        (await rnrPayrollRepository
+          .findByProposalAndState?.(proposalId, 'Drafting')
+          .catch(() => null)) ?? null
+
+      if (!activePayroll) {
+        // No draft R&R payroll exists yet for this proposal. The census is still
+        // locked and remains available; the payroll builder picks the family up
+        // on its next populate call. Recorded rather than swallowed.
+        details.rnr_payroll = 'NO_DRAFTING_PAYROLL'
+      } else {
+        // Contract C10b: materialize entitlement lines for every locked family
+        // on this proposal. Idempotent per paf_id, so replays and the per-family
+        // nature of CENSUS_LOCKED cannot duplicate lines.
+        const populated = await populateRnrPayrollLinesUseCase.execute({
           payroll_id: activePayroll.id,
-          paf_id: pafId,
-        }).catch(() => {})
+          proposal_id: proposalId,
+        })
+
+        if (populated.isFailure) {
+          console.error(
+            '[handleCensusLockedReaction] Failed to populate R&R payroll lines:',
+            populated.error
+          )
+          details.lines_created = 0
+          details.populate_error = populated.error
+        } else {
+          details.lines_created = populated.value.lines_created
+          details.families_processed = populated.value.families_processed
+          details.families_skipped = populated.value.families_skipped ?? 0
+        }
+
+        if (pafId) {
+          const vuln = await generateVulnerabilityLinesUseCase.execute({
+            payroll_id: activePayroll.id,
+            paf_id: pafId,
+          })
+          if (vuln.isFailure) {
+            console.error(
+              '[handleCensusLockedReaction] Failed to generate vulnerability lines:',
+              vuln.error
+            )
+            details.vulnerability_error = vuln.error
+          } else {
+            details.vulnerability_count = vuln.value.count
+          }
+        }
       }
     } catch (err: any) {
-      console.warn('[handleCensusLockedReaction] Error priming R&R payroll:', err?.message)
+      console.error('[handleCensusLockedReaction] Error priming R&R payroll:', err?.message)
+      details.error = err?.message ?? 'UNKNOWN'
     }
+  } else {
+    details.rnr_payroll = 'NO_PROPOSAL_ID_IN_EVENT'
   }
 
-  return { handled: true, action: 'CENSUS_LOCKED_RNR_PRIMED' }
+  return { handled: true, action: 'CENSUS_LOCKED_RNR_PRIMED', details }
 }
 
 const handlePoolThresholdMetReaction: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {

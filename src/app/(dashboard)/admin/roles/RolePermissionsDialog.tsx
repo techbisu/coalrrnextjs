@@ -20,13 +20,16 @@ import { cn } from '@/lib/utils'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 
 interface Permission {
-  id: string
+  id?: string
+  permission_id?: string
   name: string
   display_name: string | null
   module: string | null
   group: string | null
   description: string | null
 }
+
+const getPermId = (p: Permission): string => p.permission_id || p.id || p.name
 
 interface RolePermissionsDialogProps {
   roleId: string
@@ -70,7 +73,7 @@ export function RolePermissionsDialog({
   // Pre-select current permissions once loaded
   React.useEffect(() => {
     if (open && rolePermissions.length >= 0 && !loadingRole) {
-      setSelected(new Set(rolePermissions.map(p => p.id)))
+      setSelected(new Set(rolePermissions.map(p => getPermId(p)).filter(Boolean)))
     }
   }, [open, rolePermissions, loadingRole])
 
@@ -115,7 +118,10 @@ export function RolePermissionsDialog({
     setSelected(prev => {
       const next = new Set(prev)
       for (const p of perms) {
-        checked ? next.add(p.id) : next.delete(p.id)
+        const id = getPermId(p)
+        if (id) {
+          checked ? next.add(id) : next.delete(id)
+        }
       }
       return next
     })
@@ -148,8 +154,8 @@ export function RolePermissionsDialog({
             </div>
           ) : (
             grouped.map(([module, perms]) => {
-              const allChecked = perms.every(p => selected.has(p.id))
-              const someChecked = perms.some(p => selected.has(p.id))
+              const allChecked = perms.every(p => selected.has(getPermId(p)))
+              const someChecked = perms.some(p => selected.has(getPermId(p)))
               return (
                 <div key={module} className="rounded-lg border">
                   {/* Module header with select-all */}
@@ -161,27 +167,30 @@ export function RolePermissionsDialog({
                     />
                     <span className="text-sm font-semibold capitalize">{module}</span>
                     <Badge variant="secondary" className="ml-auto text-xs h-5">
-                      {perms.filter(p => selected.has(p.id)).length}/{perms.length}
+                      {perms.filter(p => selected.has(getPermId(p))).length}/{perms.length}
                     </Badge>
                   </div>
                   {/* Permissions grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4">
-                    {perms.map(p => (
-                      <label
-                        key={p.id}
-                        className="flex items-start gap-3 p-2 rounded-md cursor-pointer hover:bg-muted/50 transition-colors border border-transparent hover:border-border"
-                      >
-                        <Checkbox
-                          checked={selected.has(p.id)}
-                          onCheckedChange={() => togglePermission(p.id)}
-                          className="mt-0.5"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium leading-none text-foreground">{p.display_name || p.name}</p>
-                          <p className="text-xs font-mono text-muted-foreground mt-1 truncate">{p.name}</p>
-                        </div>
-                      </label>
-                    ))}
+                    {perms.map((p, idx) => {
+                      const permId = getPermId(p) || `perm-${idx}`
+                      return (
+                        <label
+                          key={`${module || 'general'}-${permId}`}
+                          className="flex items-start gap-3 p-2 rounded-md cursor-pointer hover:bg-muted/50 transition-colors border border-transparent hover:border-border"
+                        >
+                          <Checkbox
+                            checked={selected.has(permId)}
+                            onCheckedChange={() => togglePermission(permId)}
+                            className="mt-0.5"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium leading-none text-foreground">{p.display_name || p.name}</p>
+                            <p className="text-xs font-mono text-muted-foreground mt-1 truncate">{p.name}</p>
+                          </div>
+                        </label>
+                      )
+                    })}
                   </div>
                 </div>
               )

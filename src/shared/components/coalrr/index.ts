@@ -124,3 +124,6 @@ export { UnifiedWorkflowTimeline } from './workflow/UnifiedWorkflowTimeline'
 export type { UnifiedWorkflowTimelineProps } from './workflow/UnifiedWorkflowTimeline'
 export { ReadinessStatusCard } from './workflow/ReadinessStatusCard'
 export type { ReadinessStatusCardProps } from './workflow/ReadinessStatusCard'
+
+export { StatutoryDeclarationDialog } from './proposals/StatutoryDeclarationDialog'
+export type { StatutoryDeclarationDialogProps } from './proposals/StatutoryDeclarationDialog'

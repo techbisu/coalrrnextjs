@@ -48,9 +48,15 @@ import {
   FileCheck,
   PenTool,
   Eye,
+  Coins,
 } from "lucide-react";
 
 import { useAppTranslation } from "@/localization/hooks/useAppTranslation";
+import { ACQ_MODE_ID } from "@/core/config/module-codes.config";
+import { LandLoserKycStep } from "./LandLoserKycStep";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { submitClaimSchema, type SubmitClaimInput } from "@/shared/schemas/claim.schema";
 
 export function Wizard({
   plots,
@@ -229,8 +235,49 @@ export function Wizard({
     opted_monetary_in_lieu_of_employment: false,
     monetary_opt_reason: "",
 
+    deed_reg_no: "",
+    deed_date: "",
+    deed_seller_name: "",
+
     certified_accurate: false,
   });
+
+  // Mode-Aware Plot & Deed Discovery States (CBA=1, RFCTLARR=2, Direct Purchase=6)
+  const [selectedRegime, setSelectedRegime] = React.useState<number>(ACQ_MODE_ID.CBA);
+  const [candidatePlots, setCandidatePlots] = React.useState<any[]>([]);
+  const [isSearchingPlots, setIsSearchingPlots] = React.useState(false);
+
+  // React Hook Form with strict onTouched + onChange Zod validation
+  const rhf = useForm<SubmitClaimInput>({
+    resolver: zodResolver(submitClaimSchema as any),
+    mode: "onTouched",
+    reValidateMode: "onChange",
+  });
+
+  const handleSearchPlots = React.useCallback(async (overrideQuery?: string, overrideRegime?: number) => {
+    const q = overrideQuery !== undefined ? overrideQuery : plotSearchQuery;
+    const reg = overrideRegime !== undefined ? overrideRegime : selectedRegime;
+    setIsSearchingPlots(true);
+    try {
+      const params = new URLSearchParams();
+      if (reg) params.set("mode_id", reg.toString());
+      if (q.trim()) params.set("query", q.trim());
+      const res = await fetch(`/api/claims/plot-search?${params.toString()}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.plots)) {
+        setCandidatePlots(data.plots);
+        if (data.plots.length === 0 && q.trim()) {
+          toast.info("No matching notified plots or registered deeds found.");
+        }
+      } else {
+        setCandidatePlots([]);
+      }
+    } catch (err: any) {
+      toast.error("Failed to search plots", { description: err?.message });
+    } finally {
+      setIsSearchingPlots(false);
+    }
+  }, [selectedRegime, plotSearchQuery]);
 
   // Track blurred fields so validation errors don't appear on initial load
   const [touched, setTouched] = React.useState<Record<string, boolean>>({});
@@ -484,13 +531,13 @@ export function Wizard({
     {
       key: "identity",
       title: t("wizard.step1_nav", "Personal & KYC"),
-      description: "Q1 - Q11 Profile & Master Lookup",
+      description: "Q1 - Q7 Profile & Master Lookup",
       icon: ShieldCheck,
     },
     {
       key: "plot",
-      title: t("wizard.step2_nav", "Land Schedule"),
-      description: "Location & Multi-Plot Table",
+      title: t("wizard.step2_nav", "Plot & Share Discovery"),
+      description: "Regime-Aware Schedule & Slices",
       icon: MapPin,
     },
     {
@@ -501,20 +548,14 @@ export function Wizard({
     },
     {
       key: "declarations",
-      title: t("wizard.step3_nav", "Declarations & Bank"),
-      description: "Q9 - Q15 Statutory Declarations",
+      title: t("wizard.step3_nav", "Documents & Declarations"),
+      description: "Uploads, Q9 - Q14 & Field 15",
       icon: FileCheck,
     },
     {
-      key: "uploads",
-      title: t("wizard.documents_title", "Document Uploads"),
-      description: "Mandatory Self-Attested Docs",
-      icon: Camera,
-    },
-    {
       key: "review",
-      title: t("wizard.step4_nav", "Documents & Submit"),
-      description: "Digital Signature & Submit",
+      title: t("wizard.step4_nav", "Review & Submit"),
+      description: "Form-V Badge & Submit",
       icon: CheckCircle2,
     },
   ];
@@ -619,6 +660,61 @@ export function Wizard({
 
       return updated;
     });
+  };
+
+  const handleSelectCandidatePlot = (plot: any) => {
+    const rawPlotNo = plot.plot_no;
+    const cleanNo = getDisplayPlotNo(rawPlotNo, plot.state_lgd, plot.mouza_lgd);
+
+    if (
+      plotEntries.some((p) => p.plot_id === plot.schedule_id || p.plot_no === rawPlotNo)
+    ) {
+      toast.warning(`${cleanNo} is already added in the schedule table`);
+      return;
+    }
+
+    setPlotEntries((prev) => [
+      ...prev,
+      {
+        plot_id: String(plot.schedule_id),
+        plot_schedule_id: String(plot.schedule_id),
+        plot_no: rawPlotNo,
+        mouza_name: plot.mouza_name || "N/A",
+        state_lgd: plot.state_lgd || "19",
+        mouza_lgd: plot.mouza_lgd || "",
+        khatian_no: plot.khatian_no || (plot.deed_reg_no ? `DEED-${plot.deed_reg_no}` : "101"),
+        khatian_type: plot.khatian_type || "TENANCY",
+        own_share_acres: plot.available_area ? String(plot.available_area) : "1.0000",
+        total_ror_area: plot.total_ror_area ? String(plot.total_ror_area) : String(plot.available_area || "1.0000"),
+        link_deed_no: plot.deed_reg_no || undefined,
+        opted_monetary_in_lieu_of_employment: false,
+      },
+    ]);
+    toast.success(`${cleanNo} Added to Schedule`);
+  };
+
+  const handleSelectCandidateSlice = (plot: any, slice: any) => {
+    const rawPlotNo = plot.plot_no;
+    const cleanNo = getDisplayPlotNo(rawPlotNo, plot.state_lgd, plot.mouza_lgd);
+
+    setPlotEntries((prev) => [
+      ...prev,
+      {
+        plot_id: String(plot.schedule_id),
+        plot_schedule_id: String(plot.schedule_id),
+        plot_no: rawPlotNo,
+        mouza_name: plot.mouza_name || "N/A",
+        state_lgd: plot.state_lgd || "19",
+        mouza_lgd: plot.mouza_lgd || "",
+        khatian_no: slice.khatian_no || plot.khatian_no || "101",
+        khatian_type: slice.khatian_type || plot.khatian_type || "TENANCY",
+        own_share_acres: slice.share_acres ? String(slice.share_acres) : String(plot.available_area || "1.0000"),
+        total_ror_area: plot.total_ror_area ? String(plot.total_ror_area) : String(plot.available_area || "1.0000"),
+        share_reg_id: slice.share_reg_id,
+        opted_monetary_in_lieu_of_employment: false,
+      },
+    ]);
+    toast.success(`${cleanNo} Slice (${slice.share_acres} ac) Added`);
   };
 
   const handleSelectPlotFromSearch = (plot: PlotItem) => {
@@ -791,8 +887,31 @@ export function Wizard({
       }
     }
 
+    if (step === 1 && next > 1) {
+      if (plotEntries.length === 0) {
+        toast.error("Please add at least one plot to the schedule table before proceeding.");
+        return;
+      }
+    }
+
+    if (step === 2 && next > 2) {
+      if (!form.bank_account_number?.trim() || !form.bank_ifsc?.trim()) {
+        toast.error("Bank Account Number and IFSC Code are required.");
+        return;
+      }
+    }
+
     if (step === 3 && next > 3) {
       if (!validateStep3()) {
+        return;
+      }
+      const missing = DOC_TYPES.filter(
+        (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
+      );
+      if (missing.length > 0) {
+        toast.error(
+          `Please upload all mandatory documents: ${missing.map((m) => m.label).join(", ")}`
+        );
         return;
       }
     }
@@ -1081,7 +1200,7 @@ export function Wizard({
           }
           submit.mutate();
         }}
-        isSubmitDisabled={step === 5 && !form.certified_accurate}
+        isSubmitDisabled={step === 4 && !form.certified_accurate}
         submitting={submitting}
         submitLabel={
           initialClaim
@@ -1092,6 +1211,23 @@ export function Wizard({
         {/* Step 0: PAN Identity Card + Demographics (Q1 - Q7) */}
         {step === 0 && (
           <div className="space-y-5">
+            <LandLoserKycStep
+              authType={authType}
+              setAuthType={setAuthType}
+              identifier={identifier}
+              setIdentifier={setIdentifier}
+              onProfileDetected={handleProfileDetected}
+              otpVerified={otpVerified}
+              setOtpVerified={setOtpVerified}
+              citizenProfile={citizenProfile}
+              claimantName={form.claimant_name}
+              fatherHusbandName={form.father_husband_name}
+              dob={form.date_of_birth}
+              mobile={form.primary_mobile_no}
+              aadhaarLast4={form.aadhaarNumber?.slice(-4)}
+              permanentAddress={form.permanent_address}
+              hmacVerified={true}
+            />
             {/* Authenticated Citizen Verified Identity Card (Clean, Soft Light Theme) */}
             <div className="rounded-xl border border-border bg-gradient-to-r from-emerald-50/60 via-slate-50/50 to-blue-50/60 dark:from-slate-900/50 dark:via-slate-900/30 dark:to-slate-900/50 p-4 sm:p-5 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-3 mb-4">
@@ -1776,15 +1912,220 @@ export function Wizard({
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <MapPin className="h-5 w-5 text-emerald-600" />
-                {t("wizard.plot_schedule_title", "Step 2: Multi-Plot Schedule Selection")}
+                {t("wizard.plot_schedule_title", "Step 2: Mode-Aware Plot & Share Discovery")}
               </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Discover notified land parcels and pre-populated share slices strictly by acquisition regime.
+              </p>
+            </div>
+
+            {/* Regime Selection: CBA (Mode 1), RFCTLARR (Mode 2), Direct Purchase (Mode 6) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRegime(ACQ_MODE_ID.CBA);
+                  setCandidatePlots([]);
+                  setPlotSearchQuery("");
+                }}
+                className={cn(
+                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
+                  selectedRegime === ACQ_MODE_ID.CBA
+                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
+                    : "border-border hover:bg-muted/30"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">CBA (A&amp;D) Act 1957</span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Mode 1</Badge>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
+                  Section 9 Gazette Notified plots &amp; pre-populated RoR slices
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRegime(ACQ_MODE_ID.RFCTLARR);
+                  setCandidatePlots([]);
+                  setPlotSearchQuery("");
+                }}
+                className={cn(
+                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
+                  selectedRegime === ACQ_MODE_ID.RFCTLARR
+                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
+                    : "border-border hover:bg-muted/30"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">RFCTLARR 2013</span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Mode 2</Badge>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
+                  Section 19 Declaration plots &amp; pre-populated RoR slices
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRegime(ACQ_MODE_ID.DIRECT_PURCHASE);
+                  setCandidatePlots([]);
+                  setPlotSearchQuery("");
+                }}
+                className={cn(
+                  "p-3 rounded-lg border text-left transition-all cursor-pointer",
+                  selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
+                    ? "border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-600/30 font-semibold"
+                    : "border-border hover:bg-muted/30"
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">Direct Purchase</span>
+                  <Badge variant="outline" className="text-[10px] font-mono">Mode 6</Badge>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-1 font-normal">
+                  Search by Registered Deed No. (deed_reg_no) &amp; seller name
+                </div>
+              </button>
+            </div>
+
+            {/* Regime-Aware Search Card */}
+            <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs border-emerald-500/30">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Search className="h-4 w-4 text-emerald-600" />
+                  {selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
+                    ? "Registered Sale Deed Lookup (Mode 6)"
+                    : selectedRegime === ACQ_MODE_ID.RFCTLARR
+                    ? "Section 19 Notification Lookup (Mode 2)"
+                    : "Section 9 Gazette Notification Lookup (Mode 1)"}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Contract C3/BR-9 Verified: del_ts IS NULL, acq_status = 'PUBLISHED', annexure_state != 'B'
+                </span>
+              </div>
+
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Input
+                    type="text"
+                    value={plotSearchQuery}
+                    onChange={(e) => setPlotSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSearchPlots();
+                      }
+                    }}
+                    placeholder={
+                      selectedRegime === ACQ_MODE_ID.DIRECT_PURCHASE
+                        ? "Enter Registered Sale Deed No. (e.g. DEED-2026-WB...)"
+                        : "Search by Plot No., JL No., or Mouza Name..."
+                    }
+                    className="h-10 text-xs font-mono font-medium pl-3 pr-8"
+                  />
+                  {plotSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlotSearchQuery("");
+                        setCandidatePlots([]);
+                      }}
+                      className="absolute right-2.5 top-2.5 text-xs text-muted-foreground hover:text-foreground font-bold"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  onClick={() => handleSearchPlots()}
+                  disabled={isSearchingPlots || !plotSearchQuery.trim()}
+                  className="bg-emerald-600 hover:bg-emerald-700 h-10 px-4 text-xs font-semibold gap-1.5 shrink-0"
+                >
+                  {isSearchingPlots ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Search className="h-3.5 w-3.5" />
+                  )}
+                  {isSearchingPlots ? "Searching..." : "Search Plots"}
+                </Button>
+              </div>
+
+              {/* Candidate Plot Results */}
+              {candidatePlots.length > 0 && (
+                <div className="space-y-2 pt-2 border-t">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      Found {candidatePlots.length} candidate notified plot(s)
+                    </span>
+                    <span className="text-[11px]">Click to add plot or select pre-populated slice</span>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-2 divide-y divide-border/60">
+                    {candidatePlots.map((cand) => {
+                      const isAdded = plotEntries.some(
+                        (p) => p.plot_id === cand.schedule_id || p.plot_no === cand.plot_no
+                      );
+                      return (
+                        <div key={cand.schedule_id} className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs bg-muted/20 p-2.5 rounded-md">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-sm text-foreground">{cand.plot_no}</span>
+                              <Badge variant="outline" className="text-[10px] font-mono">
+                                {cand.mouza_name} (JL: {cand.jl_no || "N/A"})
+                              </Badge>
+                              {cand.deed_reg_no && (
+                                <Badge variant="secondary" className="text-[10px] font-mono bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                                  Deed: {cand.deed_reg_no}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Available: <strong className="font-mono text-emerald-700 dark:text-emerald-400">{cand.available_area} ac</strong> | Total ROR: {cand.total_ror_area} ac
+                              {cand.deed_seller_name && ` | Seller: ${cand.deed_seller_name}`}
+                              {cand.deed_date && ` | Reg Date: ${cand.deed_date}`}
+                            </div>
+                            {cand.slices?.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className="text-[10px] text-muted-foreground font-semibold">Share Slices:</span>
+                                {cand.slices.map((sl: any) => (
+                                  <button
+                                    key={sl.share_reg_id}
+                                    type="button"
+                                    onClick={() => handleSelectCandidateSlice(cand, sl)}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 text-[10px] hover:bg-emerald-200 transition-colors cursor-pointer"
+                                  >
+                                    <span>Kh {sl.khatian_no || "N/A"}: {sl.share_acres} ac ({sl.owner_name || "Owner"})</span>
+                                    <span className="font-bold">+</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isAdded}
+                            onClick={() => handleSelectCandidatePlot(cand)}
+                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 shrink-0 font-medium cursor-pointer"
+                          >
+                            {isAdded ? "Added" : "+ Add Full Plot"}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-4 space-y-3 border-amber-200 shadow-2xs">
               <div className="flex items-center justify-between border-b pb-2 border-amber-200">
                 <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
                   <Search className="h-4 w-4 text-amber-600" />
-                  {t("wizard.master_location_filter", "Search & Select Approved Plots (Master Location Filter)")}
+                  {t("wizard.master_location_filter", "Alternative: Filter by Location Hierarchy (Master LGD)")}
                 </div>
                 {(plotFilterNotification ||
                   plotFilterState ||
@@ -2328,27 +2669,314 @@ export function Wizard({
               disabled={!form.bank_account_number || !form.bank_ifsc}
               className="bg-emerald-600 hover:bg-emerald-700"
             >
-              {t("wizard.btn_next", "Next: Statutory Declarations (Q9 - Q15) →")}
+              {t("wizard.btn_next", "Next: Documents & Declarations →")}
             </Button>
           </div>
         )}
 
-        {/* Step 3: Statutory Declarations (Q9, Q11 - Q15) */}
+        {/* Step 3: Statutory Documents & Declarations (Q9 - Q15) */}
         {step === 3 && (
           <div className="space-y-6">
             <div>
               <h3 className="text-base font-semibold flex items-center gap-2">
                 <FileCheck className="h-5 w-5 text-emerald-600" />
-                {t("wizard.statutory_declarations", "Step 4: Statutory Declarations (Questions 9, 11 - 15)")}
+                {t("wizard.documents_and_declarations", "Step 4: Statutory Documents & Declarations")}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Please answer all statutory declarations truthfully regarding prior compensation, encumbrances, disputes, and employment options.
+                {t(
+                  "wizard.documents_and_declarations_desc",
+                  "Upload mandatory documents, answer statutory declarations regarding prior benefits/disputes, and declare per-plot monetary compensation preferences."
+                )}
               </p>
             </div>
 
+            {/* Section A: Mandatory Document Uploads */}
+            <div className="space-y-4">
+              <Alert className="border-sky-200 bg-sky-50 dark:bg-sky-950/30">
+                <ShieldCheck className="h-4 w-4 text-sky-600" />
+                <AlertDescription className="text-sky-800 dark:text-sky-300">
+                  Select a document category from the dropdown below to upload self-attested Passport Photo, Magistrate Affidavit, Bank Passbook, and Title Deeds / Registered Deeds.
+                </AlertDescription>
+              </Alert>
+
+              <div className="rounded-lg border bg-card p-4 space-y-4 shadow-2xs border-border/80">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3">
+                  <div>
+                    <Label className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                      {t("wizard.upload_category_select", "Select Document Category to Upload")}
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {t("wizard.upload_category_desc", "Choose document type to activate file browse box.")}
+                    </p>
+                  </div>
+
+                  <select
+                    value={selectedUploadDocType}
+                    onChange={(e) => setSelectedUploadDocType(e.target.value)}
+                    className="h-9 w-full sm:w-80 rounded-md border border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 text-xs font-bold text-emerald-900 dark:text-emerald-200"
+                  >
+                    <option value="">— Select Document Type to Upload —</option>
+                    {DOC_TYPES.map((type) => {
+                      const count = uploadedDocs[type.key]?.length ?? 0;
+                      return (
+                        <option key={type.key} value={type.key}>
+                          {type.label}{" "}
+                          {type.isMandatory ? "(Mandatory)" : "(Optional)"}{" "}
+                          {count > 0 ? `✓ (${count} uploaded)` : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {selectedUploadDocType ? (
+                  <div className="group relative overflow-hidden rounded-xl border-2 border-dashed border-emerald-400/80 dark:border-emerald-700/60 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-background p-3 sm:p-3.5 shadow-2xs hover:shadow-md transition-all duration-200">
+                    {(() => {
+                      const activeType = DOC_TYPES.find(
+                        (d) => d.key === selectedUploadDocType
+                      );
+                      if (!activeType) return null;
+                      return (
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                              <UploadCloud className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                                  {activeType.label}
+                                </span>
+                                {activeType.isMandatory ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono py-0 h-4"
+                                  >
+                                    Mandatory
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] border-slate-300 text-slate-600 font-mono py-0 h-4"
+                                  >
+                                    Optional
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                                PDF, JPG, PNG, DOCX (Self-Attested Max 10MB)
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 w-full sm:w-auto">
+                            {(uploadedDocs[activeType.key]?.length ?? 0) > 0 ? (
+                              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-3 py-1.5 rounded-md border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5 shadow-2xs">
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                                  1 File Uploaded
+                                </span>
+                                <span className="text-[10px] text-muted-foreground italic">
+                                  (Delete in table below to re-upload)
+                                </span>
+                              </div>
+                            ) : (
+                              <DocumentUploader
+                                checklist_item_key={activeType.key}
+                                label=""
+                                mode="single"
+                                documents={uploadedDocs[activeType.key] ?? []}
+                                onChange={(docs) => {
+                                  const newDocs = Array.isArray(docs)
+                                    ? docs
+                                    : [docs];
+                                  setUploadedDocs((prev) => ({
+                                    ...prev,
+                                    [activeType.key]: [
+                                      newDocs[newDocs.length - 1],
+                                    ],
+                                  }));
+                                  toast.success(
+                                    `${activeType.label} uploaded successfully`
+                                  );
+                                }}
+                                onRemove={(doc) =>
+                                  setUploadedDocs((prev) => ({
+                                    ...prev,
+                                    [activeType.key]: (
+                                      prev[activeType.key] ?? []
+                                    ).filter(
+                                      (d) => d.file_name !== doc.file_name
+                                    ),
+                                  }))
+                                }
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="p-3 text-center text-xs italic text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
+                    Select a document category from the dropdown menu above to
+                    activate file browser.
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs border-border/80">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <FileCheck className="h-4 w-4 text-emerald-600" />
+                    {t("wizard.uploaded_checklist_table", "Uploaded Documents Checklist Table")}
+                  </h4>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {t("wizard.total_files_uploaded", "Total Files Uploaded")}:{" "}
+                    <strong className="text-emerald-700">
+                      {DOC_TYPES.reduce(
+                        (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
+                        0
+                      )}{" "}
+                      file(s)
+                    </strong>
+                  </span>
+                </div>
+
+                {DOC_TYPES.every(
+                  (t) => (uploadedDocs[t.key]?.length || 0) === 0
+                ) ? (
+                  <div className="p-4 text-center text-xs text-muted-foreground italic border border-dashed rounded-md bg-muted/20">
+                    No documents uploaded yet. Choose a document category from
+                    the dropdown above to upload.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-md border border-border">
+                    <table className="w-full text-xs text-left border-collapse">
+                      <thead>
+                        <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border">
+                          <th className="p-2.5 text-center w-12">Status</th>
+                          <th className="p-2.5 min-w-[220px]">Document Type</th>
+                          <th className="p-2.5 min-w-[220px]">
+                            File Name & Size
+                          </th>
+                          <th className="p-2.5 text-center min-w-[100px]">
+                            View
+                          </th>
+                          <th className="p-2.5 text-center w-14">{t("wizard.remove_col", "Remove")}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {DOC_TYPES.map((type) => {
+                          const docs = uploadedDocs[type.key] || [];
+                          if (docs.length === 0) return null;
+                          return docs.map((doc, idx) => (
+                            <tr
+                              key={`${type.key}-${idx}`}
+                              className="hover:bg-muted/30 transition-colors"
+                            >
+                              <td className="p-2.5 text-center">
+                                <div
+                                  className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600"
+                                  title="Self-Attested Upload Verified"
+                                >
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                </div>
+                              </td>
+
+                              <td className="p-2.5">
+                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                                  {type.label}
+                                  {type.isMandatory ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono"
+                                    >
+                                      Mandatory
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-[10px] border-slate-300 text-slate-600 font-mono"
+                                    >
+                                      Optional
+                                    </Badge>
+                                  )}
+                                </div>
+                                <span className="font-mono text-[10px] text-muted-foreground">
+                                  {type.key}
+                                </span>
+                              </td>
+
+                              <td className="p-2.5 font-mono text-xs">
+                                <div
+                                  className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[240px]"
+                                  title={doc.file_name}
+                                >
+                                  {doc.file_name}
+                                </div>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {doc.file_size_kb || 0} KB
+                                </span>
+                              </td>
+
+                              <td className="p-2.5 text-center">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    if (doc.id) {
+                                      window.open(
+                                        `/api/files/${doc.id}/download`,
+                                        "_blank"
+                                      );
+                                    } else {
+                                      window.open(
+                                        `/api/files/download/${doc.file_name}`,
+                                        "_blank"
+                                      );
+                                    }
+                                  }}
+                                  className="h-7 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 gap-1 font-medium"
+                                >
+                                  <Eye className="h-3.5 w-3.5" /> View
+                                </Button>
+                              </td>
+
+                              <td className="p-2.5 text-center">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setUploadedDocs((prev) => ({
+                                      ...prev,
+                                      [type.key]: (prev[type.key] ?? []).filter(
+                                        (d) => d.file_name !== doc.file_name
+                                      ),
+                                    }))
+                                  }
+                                  className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 rounded"
+                                  title="Delete uploaded file"
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </td>
+                            </tr>
+                          ));
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section B: Statutory Declarations (Questions 9, 11 - 14) */}
             <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs">
               <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 border-b pb-2">
-                {t("wizard.statutory_declarations", "Statutory Declarations (Questions 9, 11 - 15)")}
+                {t("wizard.statutory_declarations", "Statutory Declarations (Questions 9, 11 - 14)")}
               </h4>
 
               <div className="space-y-2 border-b pb-3">
@@ -2822,387 +3450,86 @@ export function Wizard({
                 )}
               </div>
 
+            </div>
+
+            {/* Section C: Field 15 (Per-Plot Monetary Election - BR-2 XOR Burn) */}
+            <div className="space-y-4 rounded-lg border p-4 bg-card shadow-2xs border-emerald-600/30">
+              <div className="border-b pb-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300 flex items-center gap-2">
+                  <Coins className="h-4 w-4 text-emerald-600" />
+                  {t("wizard.field15_title", "15. Statutory Election: One-Time Monetary Compensation in Lieu of Employment (BR-2)")}
+                </h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {t(
+                    "wizard.field15_subtext",
+                    "Under CIL R&R Policy & ECL Annuity Scheme, choosing monetary compensation for a plot share irrevocably extinguishes (burns) statutory employment entitlement for that plot share."
+                  )}
+                </p>
+              </div>
+
               <div className="space-y-2">
-                <Label className="text-xs font-bold text-slate-800">
-                  {t("wizard.q15_label", "15. Has he/she agreed to accept 'One time Monetary compensation of CIL R&R Policy / One Time lumpsum / modified annuity scheme of ECL in lieu of employment' against above land? If not, give reason:")}
-                </Label>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                    <input
-                      type="radio"
-                      name="q15"
-                      checked={
-                        form.opted_monetary_in_lieu_of_employment === true
-                      }
-                      onChange={() => {
-                        setForm({
-                          ...form,
-                          opted_monetary_in_lieu_of_employment: true,
-                          monetary_opt_reason: "",
-                        });
-                        setPlotEntries((prev) =>
-                          prev.map((pe) => ({
-                            ...pe,
-                            opted_monetary_in_lieu_of_employment: true,
-                          }))
-                        );
-                      }}
-                      className="accent-emerald-600"
-                    />
-                    <span>{t("wizard.yes", "YES")}</span>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                    <input
-                      type="radio"
-                      name="q15"
-                      checked={
-                        form.opted_monetary_in_lieu_of_employment === false
-                      }
-                      onChange={() => {
-                        setForm({
-                          ...form,
-                          opted_monetary_in_lieu_of_employment: false,
-                        });
-                        setPlotEntries((prev) =>
-                          prev.map((pe) => ({
-                            ...pe,
-                            opted_monetary_in_lieu_of_employment: false,
-                          }))
-                        );
-                      }}
-                      className="accent-emerald-600"
-                    />
-                    <span>{t("wizard.no", "NO")}</span>
-                  </label>
-                </div>
-                {!form.opted_monetary_in_lieu_of_employment && (
-                  <Input
-                    value={form.monetary_opt_reason}
-                    onChange={(e) =>
-                      setForm({ ...form, monetary_opt_reason: e.target.value })
-                    }
-                    placeholder="Reason for preferring employment over cash..."
-                    className="text-xs mt-1"
-                  />
-                )}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button
-                onClick={() => {
-                  if (validateStep3()) {
-                    onStepChange(4);
-                  }
-                }}
-                className="bg-emerald-600 hover:bg-emerald-700 font-medium px-5"
-              >
-                {t("wizard.btn_next", "Next: Upload Mandatory Documents →")}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Mandatory Document Uploads */}
-        {step === 4 && (
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-base font-semibold flex items-center gap-2">
-                <Camera className="h-5 w-5 text-emerald-600" />
-                {t("wizard.documents_title", "Step 5: Mandatory Document Uploads")}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Upload self-attested Passport Photo, Magistrate Affidavit, Bank Passbook, and Title Deeds / Parcha.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <Alert className="border-sky-200 bg-sky-50 dark:bg-sky-950/30">
-                <ShieldCheck className="h-4 w-4 text-sky-600" />
-                <AlertDescription className="text-sky-800 dark:text-sky-300">
-                  Select a document type from the dropdown below to open the
-                  file uploader. Upload self-attested Passport Photo, Magistrate
-                  Affidavit, Bank Passbook, and Title Deeds.
-                </AlertDescription>
-              </Alert>
-
-              <div className="rounded-lg border bg-card p-4 space-y-4 shadow-2xs border-border/80">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3">
-                  <div>
-                    <Label className="text-xs font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                      {t("wizard.upload_category_select", "Select Document Category to Upload")}
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {t("wizard.upload_category_desc", "Choose document type to activate file browse box.")}
-                    </p>
-                  </div>
-
-                  <select
-                    value={selectedUploadDocType}
-                    onChange={(e) => setSelectedUploadDocType(e.target.value)}
-                    className="h-9 w-full sm:w-80 rounded-md border border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/40 px-3 text-xs font-bold text-emerald-900 dark:text-emerald-200"
+                {plotEntries.map((pe, idx) => (
+                  <div
+                    key={pe.plot_id || idx}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-md border bg-muted/20"
                   >
-                    <option value="">— Select Document Type to Upload —</option>
-                    {DOC_TYPES.map((type) => {
-                      const count = uploadedDocs[type.key]?.length ?? 0;
-                      return (
-                        <option key={type.key} value={type.key}>
-                          {type.label}{" "}
-                          {type.isMandatory ? "(Mandatory)" : "(Optional)"}{" "}
-                          {count > 0 ? `✓ (${count} uploaded)` : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {selectedUploadDocType ? (
-                  <div className="group relative overflow-hidden rounded-xl border-2 border-dashed border-emerald-400/80 dark:border-emerald-700/60 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-background p-3 sm:p-3.5 shadow-2xs hover:shadow-md transition-all duration-200">
-                    {(() => {
-                      const activeType = DOC_TYPES.find(
-                        (d) => d.key === selectedUploadDocType
-                      );
-                      if (!activeType) return null;
-                      return (
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                              <UploadCloud className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                                  {activeType.label}
-                                </span>
-                                {activeType.isMandatory ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono py-0 h-4"
-                                  >
-                                    Mandatory
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[10px] border-slate-300 text-slate-600 font-mono py-0 h-4"
-                                  >
-                                    Optional
-                                  </Badge>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                PDF, JPG, PNG, DOCX (Self-Attested Max 10MB)
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 w-full sm:w-auto">
-                            {(uploadedDocs[activeType.key]?.length ?? 0) > 0 ? (
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/80 px-3 py-1.5 rounded-md border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5 shadow-2xs">
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                                  1 File Uploaded
-                                </span>
-                                <span className="text-[10px] text-muted-foreground italic">
-                                  (Delete in table below to re-upload)
-                                </span>
-                              </div>
-                            ) : (
-                              <DocumentUploader
-                                checklist_item_key={activeType.key}
-                                label=""
-                                mode="single"
-                                documents={uploadedDocs[activeType.key] ?? []}
-                                onChange={(docs) => {
-                                  const newDocs = Array.isArray(docs)
-                                    ? docs
-                                    : [docs];
-                                  setUploadedDocs((prev) => ({
-                                    ...prev,
-                                    [activeType.key]: [
-                                      newDocs[newDocs.length - 1],
-                                    ],
-                                  }));
-                                  toast.success(
-                                    `${activeType.label} uploaded successfully`
-                                  );
-                                }}
-                                onRemove={(doc) =>
-                                  setUploadedDocs((prev) => ({
-                                    ...prev,
-                                    [activeType.key]: (
-                                      prev[activeType.key] ?? []
-                                    ).filter(
-                                      (d) => d.file_name !== doc.file_name
-                                    ),
-                                  }))
-                                }
-                              />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-slate-900 dark:text-slate-100 font-mono">
+                          {getDisplayPlotNo(pe.plot_no)}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          ({pe.mouza_name || "Mouza"}, Khatian: {pe.khatian_no || "N/A"})
+                        </span>
+                        <Badge variant="outline" className="text-[10px] font-mono">
+                          {pe.own_share_acres} ac
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {pe.opted_monetary_in_lieu_of_employment
+                          ? "Monetary Compensation Selected — Employment claim extinguished for this plot share (BR-2)."
+                          : "Employment Nomination Retained — Contributes towards Form-V Nominee Pool eligibility (≥ 2.0000 ac)."}
+                      </p>
+                    </div>
+                    <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(pe.opted_monetary_in_lieu_of_employment)}
+                        onChange={(e) =>
+                          updatePlotEntry(idx, "opted_monetary_in_lieu_of_employment", e.target.checked)
+                        }
+                        className="h-4 w-4 rounded border-border text-emerald-600 accent-emerald-600"
+                      />
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Opt for Cash Payout
+                      </span>
+                    </label>
                   </div>
-                ) : (
-                  <div className="p-3 text-center text-xs italic text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
-                    Select a document category from the dropdown menu above to
-                    activate file browser.
-                  </div>
-                )}
+                ))}
               </div>
 
-              <div className="rounded-lg border bg-card p-4 space-y-3 shadow-2xs border-border/80">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <FileCheck className="h-4 w-4 text-emerald-600" />
-                    {t("wizard.uploaded_checklist_table", "Uploaded Documents Checklist Table")}
-                  </h4>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    {t("wizard.total_files_uploaded", "Total Files Uploaded")}:{" "}
-                    <strong className="text-emerald-700">
-                      {DOC_TYPES.reduce(
-                        (sum, t) => sum + (uploadedDocs[t.key]?.length || 0),
-                        0
-                      )}{" "}
-                      file(s)
-                    </strong>
-                  </span>
-                </div>
-
-                {DOC_TYPES.every(
-                  (t) => (uploadedDocs[t.key]?.length || 0) === 0
-                ) ? (
-                  <div className="p-4 text-center text-xs text-muted-foreground italic border border-dashed rounded-md bg-muted/20">
-                    No documents uploaded yet. Choose a document category from
-                    the dropdown above to upload.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto rounded-md border border-border">
-                    <table className="w-full text-xs text-left border-collapse">
-                      <thead>
-                        <tr className="bg-muted/60 text-muted-foreground uppercase text-[10px] font-bold tracking-wider border-b border-border">
-                          <th className="p-2.5 text-center w-12">Status</th>
-                          <th className="p-2.5 min-w-[220px]">Document Type</th>
-                          <th className="p-2.5 min-w-[220px]">
-                            File Name & Size
-                          </th>
-                          <th className="p-2.5 text-center min-w-[100px]">
-                            View
-                          </th>
-                          <th className="p-2.5 text-center w-14">{t("wizard.remove_col", "Remove")}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {DOC_TYPES.map((type) => {
-                          const docs = uploadedDocs[type.key] || [];
-                          if (docs.length === 0) return null;
-                          return docs.map((doc, idx) => (
-                            <tr
-                              key={`${type.key}-${idx}`}
-                              className="hover:bg-muted/30 transition-colors"
-                            >
-                              <td className="p-2.5 text-center">
-                                <div
-                                  className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600"
-                                  title="Self-Attested Upload Verified"
-                                >
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                                </div>
-                              </td>
-
-                              <td className="p-2.5">
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                                  {type.label}
-                                  {type.isMandatory ? (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px] border-rose-300 bg-rose-50 text-rose-700 font-mono"
-                                    >
-                                      Mandatory
-                                    </Badge>
-                                  ) : (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px] border-slate-300 text-slate-600 font-mono"
-                                    >
-                                      Optional
-                                    </Badge>
-                                  )}
-                                </div>
-                                <span className="font-mono text-[10px] text-muted-foreground">
-                                  {type.key}
-                                </span>
-                              </td>
-
-                              <td className="p-2.5 font-mono text-xs">
-                                <div
-                                  className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[240px]"
-                                  title={doc.file_name}
-                                >
-                                  {doc.file_name}
-                                </div>
-                                <span className="text-[11px] text-muted-foreground">
-                                  {doc.file_size_kb || 0} KB
-                                </span>
-                              </td>
-
-                              <td className="p-2.5 text-center">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    if (doc.id) {
-                                      window.open(
-                                        `/api/files/${doc.id}/download`,
-                                        "_blank"
-                                      );
-                                    } else {
-                                      window.open(
-                                        `/api/files/download/${doc.file_name}`,
-                                        "_blank"
-                                      );
-                                    }
-                                  }}
-                                  className="h-7 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 gap-1 font-medium"
-                                >
-                                  <Eye className="h-3.5 w-3.5" /> View
-                                </Button>
-                              </td>
-
-                              <td className="p-2.5 text-center">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setUploadedDocs((prev) => ({
-                                      ...prev,
-                                      [type.key]: (prev[type.key] ?? []).filter(
-                                        (d) => d.file_name !== doc.file_name
-                                      ),
-                                    }))
-                                  }
-                                  className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50 rounded"
-                                  title="Delete uploaded file"
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </td>
-                            </tr>
-                          ));
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+              <div className="pt-2 border-t space-y-1">
+                <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {t(
+                    "wizard.monetary_opt_reason_label",
+                    "If employment preferred for any plot, state nomination reason / particulars (Optional):"
+                  )}
+                </Label>
+                <Input
+                  value={form.monetary_opt_reason}
+                  onChange={(e) =>
+                    setForm({ ...form, monetary_opt_reason: e.target.value })
+                  }
+                  placeholder="e.g. Seeking Form-V nominee pool employment for son/daughter"
+                  className="text-xs"
+                />
               </div>
             </div>
 
             <div className="flex justify-end pt-2">
               <Button
                 onClick={() => {
+                  if (!validateStep3()) return;
                   const missing = DOC_TYPES.filter(
                     (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
                   );
@@ -3212,7 +3539,7 @@ export function Wizard({
                     );
                     return;
                   }
-                  onStepChange(5);
+                  onStepChange(4);
                 }}
                 disabled={DOC_TYPES.some(
                   (d) => d.isMandatory && (uploadedDocs[d.key]?.length ?? 0) === 0
@@ -3225,14 +3552,14 @@ export function Wizard({
           </div>
         )}
 
-        {/* Step 5: Final Review & Certification Agreement */}
-        {step === 5 && (
+        {/* Step 4: Final Review & Certification Agreement */}
+        {step === 4 && (
           <div className="space-y-3">
             <Alert className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 py-2">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               <AlertDescription className="text-emerald-900 dark:text-emerald-200 text-xs">
                 <strong>{t("wizard.review_title", "Final Review Before Submission")}:</strong>{" "}
-                {t("wizard.review_desc", "Please carefully review all entered particulars below from Step 1 through Step 5 before certifying & locking your digital Form-I claim.")}
+                {t("wizard.review_desc", "Please carefully review all entered particulars below from Step 1 through Step 4 before certifying & locking your digital Form-I claim.")}
               </AlertDescription>
             </Alert>
 
@@ -3694,7 +4021,7 @@ export function Wizard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => onStepChange(4)}
+                  onClick={() => onStepChange(3)}
                   className="h-6 text-[11px] text-emerald-700 hover:bg-emerald-50"
                 >
                   Manage Files →

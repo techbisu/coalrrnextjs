@@ -20,7 +20,8 @@ import { Loader2, KeyRound, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface Role {
-  id: string
+  id?: string
+  role_id?: string
   name: string
   display_name: string | null
   description: string | null
@@ -28,12 +29,16 @@ interface Role {
 }
 
 interface Permission {
-  id: string
+  id?: string
+  permission_id?: string
   name: string
   display_name: string | null
   module: string | null
   group: string | null
 }
+
+const getRoleId = (r: Role): string => r.role_id || r.id || r.name
+const getPermId = (p: Permission): string => p.permission_id || p.id || p.name
 
 interface UserAccessDialogProps {
   userId: string
@@ -103,13 +108,13 @@ export function UserAccessDialog({
   // Seed selections once data is loaded
   React.useEffect(() => {
     if (open && !loadingUserRoles) {
-      setSelectedRoles(new Set(userRoles.map(r => r.id)))
+      setSelectedRoles(new Set(userRoles.map(r => getRoleId(r)).filter(Boolean)))
     }
   }, [open, userRoles, loadingUserRoles])
 
   React.useEffect(() => {
     if (open && !loadingUserPerms) {
-      setSelectedPerms(new Set(userPermissions.map(p => p.id)))
+      setSelectedPerms(new Set(userPermissions.map(p => getPermId(p)).filter(Boolean)))
     }
   }, [open, userPermissions, loadingUserPerms])
 
@@ -162,7 +167,12 @@ export function UserAccessDialog({
   })
   const toggleModulePerms = (perms: Permission[], checked: boolean) => setSelectedPerms(prev => {
     const next = new Set(prev)
-    for (const p of perms) { checked ? next.add(p.id) : next.delete(p.id) }
+    for (const p of perms) {
+      const id = getPermId(p)
+      if (id) {
+        checked ? next.add(id) : next.delete(id)
+      }
+    }
     return next
   })
 
@@ -210,24 +220,27 @@ export function UserAccessDialog({
               </div>
             ) : (
               <div className="rounded-lg border divide-y">
-                {allRoles.map(role => (
-                  <label key={role.id} className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors">
-                    <Checkbox
-                      checked={selectedRoles.has(role.id)}
-                      onCheckedChange={() => toggleRole(role.id)}
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold">{role.display_name || role.name}</p>
-                        {role.is_system && (
-                          <Badge variant="outline" className="text-xs h-4 px-1">System</Badge>
-                        )}
+                {allRoles.map((role, idx) => {
+                  const roleId = getRoleId(role) || `role-${idx}`
+                  return (
+                    <label key={roleId} className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors">
+                      <Checkbox
+                        checked={selectedRoles.has(roleId)}
+                        onCheckedChange={() => toggleRole(roleId)}
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold">{role.display_name || role.name}</p>
+                          {role.is_system && (
+                            <Badge variant="outline" className="text-xs h-4 px-1">System</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs font-mono text-muted-foreground">{role.name}</p>
                       </div>
-                      <p className="text-xs font-mono text-muted-foreground">{role.name}</p>
-                    </div>
-                  </label>
-                ))}
+                    </label>
+                  )
+                })}
                 {allRoles.length === 0 && (
                   <p className="text-sm text-muted-foreground text-center py-8">No roles found.</p>
                 )}
@@ -243,8 +256,8 @@ export function UserAccessDialog({
               </div>
             ) : (
               groupedPerms.map(([module, perms]) => {
-                const allChecked = perms.every(p => selectedPerms.has(p.id))
-                const someChecked = perms.some(p => selectedPerms.has(p.id))
+                const allChecked = perms.every(p => selectedPerms.has(getPermId(p)))
+                const someChecked = perms.some(p => selectedPerms.has(getPermId(p)))
                 return (
                   <div key={module} className="rounded-lg border">
                     <div className="flex items-center gap-3 px-4 py-2.5 bg-muted/40 rounded-t-lg border-b">
@@ -255,25 +268,28 @@ export function UserAccessDialog({
                       />
                       <span className="text-sm font-semibold">{module}</span>
                       <Badge variant="outline" className="ml-auto text-xs h-5">
-                        {perms.filter(p => selectedPerms.has(p.id)).length}/{perms.length}
+                        {perms.filter(p => selectedPerms.has(getPermId(p))).length}/{perms.length}
                       </Badge>
                     </div>
                     <div className="divide-y">
-                      {perms.map(p => (
-                        <label key={p.id} className="flex items-start gap-3 px-4 py-2 cursor-pointer hover:bg-muted/30 transition-colors">
-                          <Checkbox
-                            checked={selectedPerms.has(p.id)}
-                            onCheckedChange={() => togglePerm(p.id)}
-                            className="mt-0.5"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-sm font-mono leading-none">{p.name}</p>
-                            {p.display_name && (
-                              <p className="text-xs text-muted-foreground mt-0.5">{p.display_name}</p>
-                            )}
-                          </div>
-                        </label>
-                      ))}
+                      {perms.map((p, idx) => {
+                        const permId = getPermId(p) || `perm-${idx}`
+                        return (
+                          <label key={`${module || 'general'}-${permId}`} className="flex items-start gap-3 px-4 py-2 cursor-pointer hover:bg-muted/30 transition-colors">
+                            <Checkbox
+                              checked={selectedPerms.has(permId)}
+                              onCheckedChange={() => togglePerm(permId)}
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-mono leading-none">{p.name}</p>
+                              {p.display_name && (
+                                <p className="text-xs text-muted-foreground mt-0.5">{p.display_name}</p>
+                              )}
+                            </div>
+                          </label>
+                        )
+                      })}
                     </div>
                   </div>
                 )

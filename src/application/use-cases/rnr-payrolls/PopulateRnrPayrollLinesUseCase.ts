@@ -23,6 +23,8 @@ export interface PopulateRnrPayrollLinesDto extends PopulateRnrPayrollLinesInput
 export interface PopulateRnrPayrollLinesResult {
   payroll_id: string;
   families_processed: number;
+  /** Families already materialized on this payroll and therefore skipped. */
+  families_skipped?: number;
   lines_created: number;
   total_materialized: string;
   lines: RnrPayrollLineData[];
@@ -103,8 +105,23 @@ export class PopulateRnrPayrollLinesUseCase
     // 3. Calculate and Materialize Entitlement Lines
     const materializedLines: RnrPayrollLineData[] = [];
     let totalMaterialized = new Decimal(0);
+    let familiesSkipped = 0;
 
     for (const family of families) {
+      // Idempotency (Contract C10b): CENSUS_LOCKED fires once per family, so this
+      // use case may run repeatedly for the same proposal. Never duplicate a
+      // family's entitlement lines on replay.
+      if (this.rnrPayrollRepo.countLinesForPaf) {
+        const existing = await this.rnrPayrollRepo.countLinesForPaf(
+          input.payroll_id,
+          family.paf_id
+        );
+        if (existing > 0) {
+          familiesSkipped += 1;
+          continue;
+        }
+      }
+
       const entitlementPkg = RnrEntitlementCalculationService.calculateEntitlements(family);
 
       // Compute or resolve PAN hash
@@ -163,7 +180,8 @@ export class PopulateRnrPayrollLinesUseCase
 
     return Ok({
       payroll_id: input.payroll_id,
-      families_processed: families.length,
+      families_processed: families.length - familiesSkipped,
+      families_skipped: familiesSkipped,
       lines_created: materializedLines.length,
       total_materialized: totalMaterialized.toFixed(2),
       lines: materializedLines,

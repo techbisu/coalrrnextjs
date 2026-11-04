@@ -271,3 +271,96 @@ npx vitest run tests/unit/paf/paf-format-guarantee.test.ts
 # Full PAF Suite Execution:
 npx vitest run tests/unit/utils/verhoeff.test.ts tests/unit/domain/PafId.test.ts tests/unit/domain/PafId-property.test.ts tests/unit/paf/paf-digital-card.test.ts tests/unit/application/use-cases/paf/importAgencyCensus.job.test.ts tests/unit/application/use-cases/paf/PafApiAndSecurity.test.ts tests/unit/paf/paf-format-guarantee.test.ts
 ```
+
+---
+
+## Census Lock Flow & M7 Availability (current)
+
+This section documents the corrected end-to-end path from census submission to
+R&R payroll availability. It supersedes any earlier description of a single
+`PAF_CENSUS` state machine covering both the census **roll** and a single
+**family** record.
+
+### Two distinct machines
+
+| Flow code | Scope | States |
+|---|---|---|
+| `PAF_CENSUS` | Census **roll** publication | `Draft`, `EnumerationStarted`, …, `CardsIssued`, `Locked`, `Superseded` |
+| `PAF_FAMILY_CENSUS` | One `paf.paf_family` record (**used by the app**) | `PAF_INTAKE` → `PAF_FIELDSURVEY` → `PAF_VERIFICATION` → `PAF_LOCKED` |
+
+`PafWorkflowService` drives `PAF_FAMILY_CENSUS`. Authorization is enforced at the
+API layer with the canonical `paf.*` permissions; the family flow deliberately
+declares no role names, so the workflow cannot invent a second RBAC vocabulary.
+
+### Per-family lifecycle
+
+```
+INTAKE ──submit──> FIELDSURVEY ──verify──> VERIFICATION ──lock──> LOCKED
+   │                    │                        │
+   │                    └──PAF_RETURN_TO_INTAKE──┘
+   │                                             │
+   └── AWAITING_CENSUS (Form-I promotion)        └──PAF_RETURN_TO_SURVEY──> FIELDSURVEY
+        └── merge ──> VERIFICATION
+```
+
+`AWAITING_CENSUS` is accepted by `PafFamily.canSubmit()`, so a promoted claimant
+can either be enriched via `MergeCensusIntoPafUseCase` (straight to
+`VERIFICATION`) or completed through the field-survey stepper. `VERIFIED` remains
+in the state constant for legacy reads only; no code path writes it.
+
+### Lock prerequisites (fail-closed)
+
+`LockPafCensusUseCase` — Contract C9:
+
+1. `pan_verified = TRUE` for the family head.
+2. No `FLAGGED` asset without an officer justification.
+3. Domain aggregate must be in `VERIFICATION`.
+
+The workflow edge adds the completeness guards `pafMembersVerified`,
+`pafAssetsRecorded` (no `PENDING` freeze status) and `pafNoUnresolvedFlaggedAssets`.
+These are DB-backed and fail closed; they gate the spine projection, never M7.
+
+### Atomicity (Contract C9b)
+
+The census state flip, the `FULL` PAF card creation, the supersession of the
+previous card, and the `PafCensusLockedEvent` outbox row commit in **one**
+transaction via `IPafFamilyRepository.transaction`. A family can never be
+observed as `LOCKED` without exactly one `ACTIVE` non-superseded `FULL` card.
+`updateCensusState` fails when `updateMany().count = 0`.
+
+Locking an already-`LOCKED` family holding an `ACTIVE` `FULL` card is an
+idempotent success (`workflow_synced: true`).
+
+### M7 hand-off
+
+`PafCensusLockedEvent` → `handleCensusLockedReaction`:
+
+1. Finds the proposal's `Drafting` R&R payroll. If none exists, it records
+   `details.rnr_payroll = 'NO_DRAFTING_PAYROLL'` and does **not** block the lock.
+2. Calls `PopulateRnrPayrollLinesUseCase` for every locked family on the proposal.
+   Population is idempotent per `(payroll_id, paf_id)`.
+3. Tops up vulnerability lines for the locking family.
+
+M7 reads `paf_family.census_state = 'LOCKED'` ∧ `pan_verified = TRUE`. It does
+**not** read `process.state`, so a workflow projection failure can never hold up
+payroll compilation (`workflow_synced` reports it instead).
+
+### Migration
+
+Run `db/migrations/M72_paf_census_lock_flow.sql` manually (review-only) to:
+
+- re-home existing per-family `process` rows onto `PAF_FAMILY_CENSUS`;
+- normalise legacy `PAF_REGISTRATION` states;
+- align `process.state` with `paf_family.census_state`;
+- retire duplicate `ACTIVE` cards and add `uq_paf_card_active_per_family`.
+
+Then `npx prisma db pull && npx prisma generate`.
+
+### Related tests
+
+```bash
+npx vitest run tests/unit/application/use-cases/paf \
+               tests/unit/workflow/flows.test.ts \
+               tests/unit/core/jobs/processDomainEvent.test.ts \
+               tests/unit/rnr-payrolls/populate-rnr-payroll-lines.test.ts
+```

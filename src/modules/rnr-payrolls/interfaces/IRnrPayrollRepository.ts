@@ -69,6 +69,8 @@ export interface IRnrPayrollRepository {
   addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData>;
   findLineById(lineId: string, payroll_id?: string): Promise<RnrPayrollLineData | null>;
   findLineByAssetId(assetId: string): Promise<RnrPayrollLineData | null>;
+  /** Number of existing lines for a family on a payroll — makes CENSUS_LOCKED population idempotent. */
+  countLinesForPaf?(payrollId: string, pafId: string): Promise<number>;
   updateLine(lineId: string, data: Partial<Omit<RnrPayrollLineData, 'id' | 'entry_ts' | 'payroll_id'>>): Promise<RnrPayrollLineData>;
   deleteLine(lineId: string, payroll_id?: string): Promise<void>;
   generateVulnerabilityLines(payrollId: string, pafId: string): Promise<{ count: number; total_extra?: string }>;

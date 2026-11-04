@@ -322,16 +322,34 @@ export class WorkflowSpineEngine {
     }
 
     // 8. Update process: advance state, auto-release claimed_by (BR-30), update timestamp
+    let nextClaimedBy: number | null = null
+    const isRequestReview = params.action.toUpperCase() === 'REQUEST_REVIEW'
+    if (isRequestReview) {
+      const target =
+        params.meta?.targetUserId ??
+        params.meta?.target_user_id ??
+        params.meta?.assigneeId ??
+        params.meta?.assignee_id ??
+        params.meta?.claimedBy
+      if (typeof target === 'number' && Number.isFinite(target)) {
+        nextClaimedBy = target
+      } else if (typeof target === 'string' && !isNaN(parseInt(target, 10))) {
+        nextClaimedBy = parseInt(target, 10)
+      }
+    }
+
     await txClient.process.update({
       where: { id: params.processId },
       data: {
         state: params.toState,
-        claimed_by: null, // BR-30: auto-released on state hop
-        state_entered_at: new Date(),
+        claimed_by: isRequestReview ? nextClaimedBy : null, // BR-30: auto-released on state hop; set to reviewer desk on REQUEST_REVIEW
+        state_entered_at: params.toState === proc.state ? proc.state_entered_at : new Date(),
         pending_review:
-          edge.metadata?.requiresRecommendation && params.meta
-            ? params.meta
-            : undefined,
+          isRequestReview
+            ? params.meta ?? {}
+            : edge.metadata?.requiresRecommendation && params.meta
+              ? params.meta
+              : undefined,
       },
     })
 

@@ -84,12 +84,29 @@ export class ReleasePlotsToM3UseCase
     }
 
     // 2. Query verified plot schedules (excluding Annexure B per BR-9 Golden Invariant)
-    const schedules = await client.plot_schedule.findMany({
+    const rawSchedules = await client.plot_schedule.findMany({
       where: {
         proposal_id: proposalId,
         del_ts: null,
-        NOT: { annexure_state: 'B' },
+        NOT: [
+          { annexure_state: 'B' },
+          { annexure_state: 'ANNEXURE_B' },
+        ],
       },
+    })
+
+    const schedules = (rawSchedules || []).filter((sched: any) => {
+      if (sched.acq_status === 'DROPPED') return false
+      if (sched.annexure_state === 'B' || sched.annexure_state === 'ANNEXURE_B') return false
+      const totalRor = Number(sched.total_ror_area || 0)
+      const prevPurchased = Number(sched.previously_purchased_area || 0)
+      if (prevPurchased >= totalRor && totalRor > 0) return false
+      const availArea = Number(
+        sched.available_area !== null && sched.available_area !== undefined
+          ? sched.available_area
+          : totalRor - prevPurchased
+      )
+      return availArea > 0
     })
 
     if (!schedules || schedules.length === 0) {
@@ -138,14 +155,14 @@ export class ReleasePlotsToM3UseCase
         totalSlicesCreated++
       }
 
-      // Mark plot schedule as CLAIMABLE in Module 3
+      // Mark plot schedule as PUBLISHED in Module 3
       if (client.plot_schedule?.update) {
         await client.plot_schedule.update({
           where: { schedule_id: sched.schedule_id },
           data: {
-            acq_status: 'CLAIMABLE',
+            acq_status: 'PUBLISHED',
             updt_by: actor,
-            updt_ts: new Date(),
+            updt_ts: epoch,
           },
         })
       }
@@ -159,7 +176,7 @@ export class ReleasePlotsToM3UseCase
         data: {
           overall_status: updatedStatus,
           updt_by: actor,
-          updt_ts: new Date(),
+          updt_ts: epoch,
         },
       })
     }

@@ -268,6 +268,7 @@ export function AcquisitionDetailTabs({ schedule }: { schedule: ScheduleDetail }
         targetPhase={selectedTransition?.toState}
         targetTransitionLabel={(selectedTransition as any)?.toStateLabel || selectedTransition?.destination?.label || selectedTransition?.toState}
         onSuccess={handleProcessUpdated}
+        onNavigateTab={(tab) => chooseTab(tab as any)}
       />
 
       {/* Mobile: compact jump bar to the sidebar action panel — navigation only;
@@ -737,6 +738,8 @@ function MilestonesTab({ schedule }: { schedule: ScheduleDetail }) {
           <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
         ) : (
           <ManualMilestonePanel
+            entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+            entityId={schedule.id}
             milestones={milestones || []}
             readOnly={false}
             config={modeMilestoneDefinitions}

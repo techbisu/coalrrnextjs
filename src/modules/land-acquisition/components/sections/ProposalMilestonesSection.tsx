@@ -57,6 +57,8 @@ export function ProposalMilestonesSection({
   return (
     <div className="space-y-4">
       <ManualMilestonePanel
+        entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+        entityId={proposalId}
         milestones={milestones}
         config={milestoneDefinitions}
         onAddSubmit={async (ms) => {

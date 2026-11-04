@@ -8,27 +8,25 @@ updated: 2026-11-03T15:02:00+05:30
 
 **Milestone:** module-3-claims-and-share-register
 **Phase:** 9 - Module 3 Claims & Share Register: Statutory Trigger from M2, Mode-Aware Population, Citizen Intake, Title Scrutiny, Publication & Payroll Read
-**Status:** in_progress
-**Plan:** Plans 9.01, 9.02, and 9.03 executed and verified; Plans 9.04 through 9.08 ready
+**Status:** complete
+**Plan:** Plans 9.01 through 9.08 all executed and verified
 
 ## Last Action
 
-Plan 9.05 executed: Title Scrutiny Tally Engine Remediation & First-Write-Wins Backfill.
-- `src/modules/claims/services/ShareMatchService.ts`: Refactored lines 360–375 to evaluate exact hard statutory keys (`khatianExact && isExactArea && !isInherited && !isPurchased`) as Tier 1 MATCH (`tally_score = 1.0000`). Removed `nameSimilarity >= 0.9` as a hard blocking gate; recorded minor name variations (< 0.90) as informational triage notes. Inherited and purchased claims remain strictly Tier 2 `PENDING_REVIEW`. Direct Purchase claims support registered deed matching.
-- `src/domain/services/claims/ClaimTallyService.ts`: Aligned domain service to reflect hard keys as primary determinants of Tier 1 MATCH with informational name similarity metrics.
-- `src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts`: Enforced statutory legal heir documentation guard for `INHERITED` claims with `ERR_HEIR_DOCUMENT_REQUIRED`. Enforced First-Write-Wins PAN backfill under BR-31 on `master.land_owner` in place without duplicate entity creation, and failing loud on PAN collisions with `ERR_IDENTITY_CONFLICT`.
-- `src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts`: Ensured `khatian_id = NULL` on materialized `claims.share_register` and `claims.form_i_claim_plot` rows for Direct Purchase (`mode_id = 6`).
+Plan 9.08 executed: M4 Compensation Payroll Read Integration & Truth-Table Matrix.
+- `src/modules/payrolls/interfaces/IPayrollsRepository.ts`: Extended `findClaimStateForCompensation` to return `share_reg_id` and Field 15 `opted_monetary_in_lieu_of_employment`.
+- `src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts`: Implemented query extensions and fail-closed anti-double-award checks (BR-3).
+- `src/application/use-cases/payrolls/AddPayrollLineUseCase.ts`: Enforced Gate R-5 (`PAY-CLAIM-NOT-ELIGIBLE`), capacity guard (`PAY-EXCEEDS-AVAILABLE-AREA` on Annexure C plots), Field 15 preservation, and batch duplicate rejection (`PAY-ALREADY-AWARDED`).
+- `tests/integration/claims/m3-claims-e2e.test.ts`: Authored comprehensive end-to-end integration test suite verifying cradle-to-grave lifecycle across Track 1 (CBA Act Mode 1), Track 2 (Direct Purchase Mode 6), and Track 3 (Government Holding Mode 3).
 - Verification:
-  - `tests/unit/claims/title-scrutiny-tally.test.ts`: 10/10 passed.
-  - `tests/unit/domain/services/ClaimTallyService.test.ts`: 4/4 passed.
-  - `tests/unit/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.test.ts`: 5/5 passed.
-  - `tests/unit/claims/plot-search-route.test.ts`: 3/3 passed.
-  - `tests/unit/application/use-cases/land-acquisition/claims/SubmitClaimUseCase.test.ts`: 2/2 passed.
-  - TypeScript compilation: 0 errors across modified files.
+  - `tests/integration/claims/m3-claims-e2e.test.ts`: 3/3 passed (100%).
+  - `tests/unit/payrolls/AddPayrollLineUseCase.test.ts`: 8/8 passed (100%).
+  - `tests/unit/jobs/form3WindowExpirySweep.test.ts`: 6/6 passed (100%).
+  - TypeScript compilation: 0 errors across codebase.
 
 ## Next Steps
 
-1. Execute Plan 9.06: Claims Scrutiny & Objections Workbench with Real-Time Mutation Invariants.
+1. Phase 9 is fully executed. Move to Phase 10 / Milestone review.
 
 ## Active Decisions
 
@@ -57,6 +55,9 @@ None.
 
 ## Session Context
 
+Plan 9.08 executed with atomic git commits (`53f8d55`, `248108f`).
+Plan 9.07 executed with atomic git commits (`172d2b2`, `27ca2ea`).
+Plan 9.06 executed with atomic git commits (`8466e23`).
 Plan 9.05 executed with atomic git commits (`5efa760`, `ab1831f`).
 Plan 9.04 executed with atomic git commit (`0e74f9d`).
 Plan 9.03 executed with atomic git commits (`2b76a7b`, `55bc9be`).

@@ -131,8 +131,18 @@ export interface IPafFamilyRepository {
   /** Partial update (draft save) */
   saveDraft(pafId: string, patch: Partial<PafFamilyProps>): Promise<Result<void, string>>
 
-  /** Update census_state */
-  updateCensusState(pafId: string, state: PafCensusState, updtBy: string): Promise<Result<void, string>>
+  /**
+   * Update census_state.
+   * `tx` lets the caller run the flip inside `db.$transaction` so the census lock
+   * (state + FULL card + outbox event) commits or rolls back as one unit.
+   * Implementations MUST fail when no non-superseded row was updated.
+   */
+  updateCensusState(
+    pafId: string,
+    state: PafCensusState,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>>
 
   /** Mark pan_verified = true */
   markPanVerified(pafId: string, verifiedBy: string, verifiedTs: bigint): Promise<Result<void, string>>
@@ -180,11 +190,23 @@ export interface IPafFamilyRepository {
   /** Supersede a family (soft delete) */
   supersede(pafId: string, newPafId: string, updtBy: string): Promise<Result<void, string>>
 
+  /**
+   * Runs `fn` inside a single database transaction, passing the transaction
+   * client so multi-step writes (census lock set) commit or roll back atomically.
+   * Keeps UseCases free of direct Prisma imports.
+   */
+  transaction?<T>(fn: (tx: unknown) => Promise<T>): Promise<T>
+
   /** Card operations */
-  getActiveCard(pafId: string): Promise<PafCardRow | null>
-  getActiveCardByPafId(pafId: string): Promise<PafCardRow | null>
-  createCard(dto: CreatePafCardDto): Promise<Result<PafCardRow, string>>
-  supersedeCard(oldCardId: string, newCardId: string, updtBy: string): Promise<Result<void, string>>
+  getActiveCard(pafId: string, tx?: unknown): Promise<PafCardRow | null>
+  getActiveCardByPafId(pafId: string, tx?: unknown): Promise<PafCardRow | null>
+  createCard(dto: CreatePafCardDto, tx?: unknown): Promise<Result<PafCardRow, string>>
+  supersedeCard(
+    oldCardId: string,
+    newCardId: string,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>>
 }
 
 export interface PafCardRow {

@@ -1,8 +1,20 @@
+/**
+ * src/core/workflow/services/WorkflowReturnInvalidationService.ts
+ *
+ * Evaluates workflow return transitions using code-defined FlowDefinition state machines (DEC-40).
+ * Eliminates legacy database queries (workflow_transitions, workflow_states).
+ * Atomically marks downstream documents STALE (status='DRAFT', pdf_status='STALE', signature_data_json=[])
+ * while strictly preserving user form_data (D9, K16).
+ * Resets downstream checklist submissions to PENDING and memory-pins previous forwarder.
+ */
+
 import { db } from '@/lib/db'
 import { Result, Ok, Fail } from '@/core'
-import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES, normalizeCheckableEntityType, MODULE_CODES } from '@/core/config/module-codes.config'
 import { EventBus } from '@/core/notifications/EventBus'
 import { Audit } from '@/core/audit/services/AuditService'
+import { FLOWS } from '@/core/workflow/spine/registry'
+import type { FlowDefinition } from '@/core/workflow/spine/types'
 
 export interface PhaseTransitionParams {
   processInstanceId: string
@@ -12,62 +24,126 @@ export interface PhaseTransitionParams {
   toPhase: string
   workflowCode: string
   actorUserId: string | number
+  justification?: string
 }
 
 export interface InvalidationResult {
   invalidatedSubmissions: number
   invalidatedDocuments: number
+  pinnedUserId?: number | string | null
 }
 
 export class WorkflowReturnInvalidationService {
   constructor(private readonly dbClient: any = db) {}
 
   /**
-   * Evaluates if a phase transition is a backward transition or return,
+   * Helper to resolve the code-defined FlowDefinition for a given workflow code or entity.
+   */
+  private resolveFlowDefinition(workflowCode: string): FlowDefinition | null {
+    if (!workflowCode) return null
+
+    // 1. Exact match in registry
+    if (FLOWS[workflowCode]) return FLOWS[workflowCode]
+    const upper = workflowCode.toUpperCase()
+    if (FLOWS[upper]) return FLOWS[upper]
+
+    // 2. Keyword matching for common workflow prefixes and aliases
+    if (/CBA/i.test(workflowCode)) return FLOWS[MODULE_CODES.LAND_SCHEDULE_CBA] || null
+    if (/DP/i.test(workflowCode)) return FLOWS[MODULE_CODES.LAND_SCHEDULE_DP] || null
+    if (/RFCTLARR/i.test(workflowCode)) return FLOWS[MODULE_CODES.LAND_SCHEDULE_RFCTLARR] || null
+    if (/PAYROLL/i.test(workflowCode)) return FLOWS[MODULE_CODES.COMPENSATION_PAYROLL] || null
+    if (/CLAIM/i.test(workflowCode)) return FLOWS[MODULE_CODES.FORM_I_CLAIM] || null
+    if (/EMPLOY/i.test(workflowCode)) return FLOWS[MODULE_CODES.EMPLOYMENT_APP] || null
+    if (/POSS/i.test(workflowCode)) return FLOWS[MODULE_CODES.POSSESSION] || null
+    if (/PROJ/i.test(workflowCode)) return FLOWS[MODULE_CODES.PROJECT_MASTER] || null
+
+    // 3. Search across all flows for matching state names
+    for (const flow of Object.values(FLOWS)) {
+      if (flow && flow.flowCode === workflowCode) return flow
+    }
+
+    return null
+  }
+
+  /**
+   * Evaluates if a phase transition is a backward transition or return using FlowDefinition,
    * and cleanly invalidates downstream generated documents and checklist proofs (D9, K16).
    */
   async handlePhaseTransition(params: PhaseTransitionParams): Promise<Result<InvalidationResult>> {
     try {
-      const { processInstanceId, entityType, entityId, fromPhase, toPhase, workflowCode, actorUserId } = params
+      const {
+        processInstanceId,
+        entityType,
+        entityId,
+        fromPhase,
+        toPhase,
+        workflowCode,
+        actorUserId,
+        justification,
+      } = params
 
       if (!workflowCode || !fromPhase || !toPhase) {
         return Ok({ invalidatedSubmissions: 0, invalidatedDocuments: 0 })
       }
 
-      // 1. Detect if transition is a return
-      const transition = await this.dbClient.workflow_transitions.findFirst({
-        where: {
-          workflow_code: workflowCode,
-          from_state: fromPhase,
-          to_state: toPhase,
-          is_active: true,
-        },
-      })
+      // 1. Detect if transition is a return using code-defined FlowDefinition
+      const flow = this.resolveFlowDefinition(workflowCode)
 
-      const isReturnRouting =
-        transition?.routing_type === 'RETURN' ||
-        (transition as any)?.is_return === true
+      let isReturn = false
+      let fromIdx = -1
+      let toIdx = -1
 
-      // Also check step_order from workflow_states
-      const states = await this.dbClient.workflow_states.findMany({
-        where: {
-          workflow_code: workflowCode,
-          state_code: { in: [fromPhase, toPhase] },
-        },
-      })
+      if (flow) {
+        // Match edge in flow.transitions
+        const edge = flow.transitions.find((t) => {
+          const fromMatch = t.from.toLowerCase() === fromPhase.toLowerCase()
+          const toMatch = t.to.toLowerCase() === toPhase.toLowerCase()
+          return fromMatch && toMatch
+        })
 
-      const fromStateObj = states.find((s: any) => s.state_code === fromPhase)
-      const toStateObj = states.find((s: any) => s.state_code === toPhase)
+        const isReturnAction = edge?.action === 'RETURN' || (edge as any)?.is_return === true
 
-      const isStepOrderBackward =
-        fromStateObj &&
-        toStateObj &&
-        Number(toStateObj.step_order) < Number(fromStateObj.step_order)
+        // Match state indices in flow.states
+        const stateKeys = Object.keys(flow.states)
+        fromIdx = stateKeys.findIndex(
+          (k) =>
+            k.toLowerCase() === fromPhase.toLowerCase() ||
+            flow.states[k]?.code.toLowerCase() === fromPhase.toLowerCase() ||
+            flow.states[k]?.label.toLowerCase() === fromPhase.toLowerCase()
+        )
+        toIdx = stateKeys.findIndex(
+          (k) =>
+            k.toLowerCase() === toPhase.toLowerCase() ||
+            flow.states[k]?.code.toLowerCase() === toPhase.toLowerCase() ||
+            flow.states[k]?.label.toLowerCase() === toPhase.toLowerCase()
+        )
 
-      const isReturn = Boolean(isReturnRouting || isStepOrderBackward)
+        const isStepOrderBackward = fromIdx !== -1 && toIdx !== -1 && toIdx < fromIdx
+        const isToInitialState =
+          (toIdx === 0 ||
+            flow.initialState?.toLowerCase() === toPhase.toLowerCase() ||
+            toPhase.toLowerCase().includes('draft')) &&
+          fromPhase.toLowerCase() !== toPhase.toLowerCase()
+
+        isReturn = Boolean(isReturnAction || isStepOrderBackward || isToInitialState)
+      } else {
+        // Heuristic fallback when flow is not found in registry:
+        // 'Drafting' or lower stages indicate a return
+        const isBackwardToDraft =
+          toPhase.toLowerCase().includes('draft') && !fromPhase.toLowerCase().includes('draft')
+        isReturn = isBackwardToDraft
+      }
 
       if (!isReturn) {
         return Ok({ invalidatedSubmissions: 0, invalidatedDocuments: 0 })
+      }
+
+      // 2. BR-29: Assert justification length >= 20 characters on return
+      if (justification !== undefined) {
+        const trimmed = justification.trim()
+        if (trimmed.length < 20) {
+          return Fail('BR-29: Return actions require a justification of at least 20 characters')
+        }
       }
 
       let canonicalType: string = entityType
@@ -81,96 +157,132 @@ export class WorkflowReturnInvalidationService {
       let invalidatedSubmissions = 0
       let invalidatedDocuments = 0
 
-      // 2. Invalidate checklist submissions at or downstream of returned phase
-      const submissions = await this.dbClient.checklist_submission.findMany({
-        where: {
-          checkable_type: { in: candidateTypes },
-          checkable_id: entityId,
-          status: { not: 'PENDING' },
-        },
-      })
+      // 3. Memory-pin previous forwarder
+      let pinnedUserId: number | string | null = null
+      try {
+        if (this.dbClient?.workflow_action?.findFirst) {
+          const prevAction = await this.dbClient.workflow_action.findFirst({
+            where: processInstanceId
+              ? {
+                  process_id: processInstanceId,
+                  to_state: toPhase,
+                }
+              : {
+                  process: {
+                    entity_id: entityId,
+                  },
+                  to_state: toPhase,
+                },
+            orderBy: { created_at: 'desc' },
+            select: { actor_id: true },
+          })
+          if (prevAction?.actor_id) {
+            pinnedUserId = prevAction.actor_id
+          }
+        }
+      } catch {
+        // best-effort lookup
+      }
 
-      const toStateOrder = toStateObj ? Number(toStateObj.step_order) : 0
-
-      for (const sub of submissions) {
-        // Query the rule to check display/stage order
-        const rule = await this.dbClient.checklist_requirement_rule.findFirst({
+      // 4. Invalidate checklist submissions at or downstream of returned phase
+      if (this.dbClient?.checklist_submission?.findMany) {
+        const rawSubmissions = await this.dbClient.checklist_submission.findMany({
           where: {
-            OR: [
-              { chk_id: sub.chk_id },
-              { chk_code: sub.chk_id },
-            ],
+            checkable_type: { in: candidateTypes },
+            checkable_id: entityId,
+            status: { not: 'PENDING' },
           },
         })
+        const submissions = Array.isArray(rawSubmissions) ? rawSubmissions : []
 
-        // Invalidate if downstream of or equal to returned stage, or by default on return
-        const ruleOrder = rule ? Number(rule.display_order ?? 0) : 0
-        const shouldInvalidate = !toStateObj || ruleOrder >= toStateOrder || sub.status === 'SUBMITTED' || sub.status === 'APPROVED'
+        const toStateOrder = toIdx >= 0 ? toIdx + 1 : 0
 
-        if (shouldInvalidate) {
-          const uInput = (sub.user_input as any) || {}
-          await this.dbClient.checklist_submission.update({
-            where: { checklist_submission_id: sub.checklist_submission_id },
-            data: {
-              status: 'PENDING',
-              document_id: null,
-              user_input: {
-                ...uInput,
-                invalidated_due_to_return: toPhase,
-                returned_at: new Date().toISOString(),
-                returned_by: String(actorUserId),
+        for (const sub of submissions) {
+          let shouldInvalidate = true
+          if (this.dbClient?.checklist_requirement_rule?.findFirst) {
+            const rule = await this.dbClient.checklist_requirement_rule.findFirst({
+              where: {
+                OR: [{ chk_id: sub.chk_id }, { chk_code: sub.chk_id }],
               },
-              updt_ts: new Date(),
-              updt_by: String(actorUserId),
-            },
-          })
-          invalidatedSubmissions++
+            })
+            const ruleOrder = rule ? Number(rule.display_order ?? 0) : 0
+            shouldInvalidate =
+              toStateOrder === 0 ||
+              ruleOrder >= toStateOrder ||
+              sub.status === 'SUBMITTED' ||
+              sub.status === 'APPROVED'
+          }
+
+          if (shouldInvalidate && this.dbClient?.checklist_submission?.update) {
+            const uInput = (sub.user_input as any) || {}
+            await this.dbClient.checklist_submission.update({
+              where: { checklist_submission_id: sub.checklist_submission_id },
+              data: {
+                status: 'PENDING',
+                document_id: null,
+                user_input: {
+                  ...uInput,
+                  invalidated_due_to_return: toPhase,
+                  returned_at: new Date().toISOString(),
+                  returned_by: String(actorUserId),
+                  pinned_user_id: pinnedUserId ? String(pinnedUserId) : undefined,
+                },
+                updt_ts: new Date(),
+                updt_by: String(actorUserId),
+              },
+            })
+            invalidatedSubmissions++
+          }
         }
       }
 
-      // 3. Invalidate generated document instances
-      const documentInstances = await this.dbClient.document_instance.findMany({
-        where: {
-          application_id: entityId,
-        },
-      })
+      // 5. Invalidate generated document instances atomically while preserving form_data
+      if (this.dbClient?.document_instance?.findMany) {
+        const rawDocs = await this.dbClient.document_instance.findMany({
+          where: {
+            application_id: entityId,
+          },
+        })
+        const documentInstances = Array.isArray(rawDocs) ? rawDocs : []
 
-      for (const doc of documentInstances) {
-        const isDocEligible =
-          doc.status === 'COMPLETED' ||
-          (Array.isArray(doc.signature_data_json) && doc.signature_data_json.length > 0) ||
-          doc.pdf_status === 'READY' ||
-          doc.pdf_status === 'COMPLETED'
+        for (const doc of documentInstances) {
+          const isDocEligible =
+            doc.status === 'COMPLETED' ||
+            (Array.isArray(doc.signature_data_json) && doc.signature_data_json.length > 0) ||
+            doc.pdf_status === 'READY' ||
+            doc.pdf_status === 'COMPLETED'
 
-        if (isDocEligible) {
-          const fData = (doc.form_data as any) || {}
-          await this.dbClient.document_instance.update({
-            where: { document_instance_id: doc.document_instance_id },
-            data: {
-              status: 'DRAFT',
-              pdf_status: 'STALE',
-              signature_data_json: [],
-              form_data: {
-                ...fData,
-                _invalidated_due_to_return: toPhase,
-                _invalidated_at: new Date().toISOString(),
-                _invalidated_by: String(actorUserId),
+          if (isDocEligible && this.dbClient?.document_instance?.update) {
+            const fData = (doc.form_data as any) || {}
+            await this.dbClient.document_instance.update({
+              where: { document_instance_id: doc.document_instance_id },
+              data: {
+                status: 'DRAFT',
+                pdf_status: 'STALE',
+                signature_data_json: [],
+                form_data: {
+                  ...fData,
+                  _invalidated_due_to_return: toPhase,
+                  _invalidated_at: new Date().toISOString(),
+                  _invalidated_by: String(actorUserId),
+                  _pinned_user_id: pinnedUserId ? String(pinnedUserId) : undefined,
+                },
+                updt_ts: new Date(),
+                updt_by: String(actorUserId),
               },
-              updt_ts: new Date(),
-              updt_by: String(actorUserId),
-            },
-          })
-          invalidatedDocuments++
+            })
+            invalidatedDocuments++
+          }
         }
       }
 
-      // 4. Audit Log
+      // 6. Audit Log
       await Audit.logCustomAction({
         activity: `Workflow return to ${toPhase} on ${entityType}:${entityId} invalidated ${invalidatedSubmissions} submissions and ${invalidatedDocuments} documents`,
         userId: String(actorUserId),
       }).catch(() => {})
 
-      // 5. Notify connected clients via SSE
+      // 7. Notify connected clients via SSE
       await EventBus.publish({
         event_name: 'CHECKLIST_UPDATED',
         module: entityType,
@@ -182,6 +294,7 @@ export class WorkflowReturnInvalidationService {
           toPhase,
           invalidatedSubmissions,
           invalidatedDocuments,
+          pinned_user_id: pinnedUserId,
           timestamp: Date.now(),
         },
       }).catch(() => {})
@@ -189,6 +302,7 @@ export class WorkflowReturnInvalidationService {
       return Ok({
         invalidatedSubmissions,
         invalidatedDocuments,
+        pinnedUserId,
       })
     } catch (error: any) {
       console.error('[WorkflowReturnInvalidationService] Error:', error)
@@ -198,4 +312,3 @@ export class WorkflowReturnInvalidationService {
 }
 
 export const workflowReturnInvalidationService = new WorkflowReturnInvalidationService()
-

@@ -8,6 +8,107 @@
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import type { FlowDefinition } from '../spine/types'
 
+/**
+ * Flow code for the per-family PAF census record machine.
+ *
+ * Distinct from the roll-level `PAF_CENSUS` machine below: that one models the
+ * publication of a census roll (draft publication, objection window, final
+ * sanction), while this one models a single `paf.paf_family` record moving
+ * INTAKE -> FIELDSURVEY -> VERIFICATION -> LOCKED.
+ *
+ * The state codes here are the canonical vocabulary already used by the
+ * database (`workflow_state`, `process_step_group`, `paf_family.census_state`),
+ * by `PafWorkflowService`, and by `resolveCurrentState`.
+ */
+export const PAF_FAMILY_FLOW_CODE = 'PAF_FAMILY_CENSUS'
+
+export const PAF_FAMILY_STATES = {
+  INTAKE: 'PAF_INTAKE',
+  FIELDSURVEY: 'PAF_FIELDSURVEY',
+  VERIFICATION: 'PAF_VERIFICATION',
+  LOCKED: 'PAF_LOCKED',
+} as const
+
+export type PafFamilyWorkflowState =
+  (typeof PAF_FAMILY_STATES)[keyof typeof PAF_FAMILY_STATES]
+
+/**
+ * Canonical per-family PAF census machine.
+ *
+ * Authorization is deliberately NOT encoded as `requiredRoles` here: the API
+ * layer already enforces the canonical `paf.*` permissions via `authorizeApi`,
+ * and duplicating role names in a second vocabulary is exactly the drift this
+ * fix removes. Guards are DB-backed and fail closed.
+ */
+export const pafFamilyFlow: FlowDefinition = {
+  flowCode: PAF_FAMILY_FLOW_CODE,
+  moduleCode: MODULE_CODES.PAF_CENSUS,
+  initialState: PAF_FAMILY_STATES.INTAKE,
+  states: {
+    [PAF_FAMILY_STATES.INTAKE]: {
+      code: PAF_FAMILY_STATES.INTAKE,
+      label: 'PAF Intake',
+      isInitial: true,
+    },
+    [PAF_FAMILY_STATES.FIELDSURVEY]: {
+      code: PAF_FAMILY_STATES.FIELDSURVEY,
+      label: 'Field Survey Submitted',
+    },
+    [PAF_FAMILY_STATES.VERIFICATION]: {
+      code: PAF_FAMILY_STATES.VERIFICATION,
+      label: 'Area Officer Verification',
+    },
+    [PAF_FAMILY_STATES.LOCKED]: {
+      code: PAF_FAMILY_STATES.LOCKED,
+      label: 'Census Locked',
+      isTerminal: true,
+    },
+  },
+  transitions: [
+    {
+      action: 'PAF_SUBMIT_FIELD_SURVEY',
+      from: PAF_FAMILY_STATES.INTAKE,
+      to: PAF_FAMILY_STATES.FIELDSURVEY,
+      metadata: { label: 'Submit Biometric & Structure Field Survey', variant: 'primary' },
+    },
+    {
+      action: 'PAF_RETURN_TO_INTAKE',
+      from: PAF_FAMILY_STATES.FIELDSURVEY,
+      to: PAF_FAMILY_STATES.INTAKE,
+      metadata: { label: 'Return Survey for Correction', variant: 'warning' },
+    },
+    {
+      action: 'PAF_FORWARD_VERIFICATION',
+      from: PAF_FAMILY_STATES.FIELDSURVEY,
+      to: PAF_FAMILY_STATES.VERIFICATION,
+      guards: ['pafPanVerified', 'pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets'],
+      metadata: { label: 'Forward for Area Officer Statutory Verification', variant: 'primary' },
+    },
+    {
+      action: 'PAF_RETURN_TO_SURVEY',
+      from: PAF_FAMILY_STATES.VERIFICATION,
+      to: PAF_FAMILY_STATES.FIELDSURVEY,
+      metadata: { label: 'Return Verification for Discrepancy Survey', variant: 'warning' },
+    },
+    {
+      action: 'PAF_LOCK_CENSUS_RECORD',
+      from: PAF_FAMILY_STATES.VERIFICATION,
+      to: PAF_FAMILY_STATES.LOCKED,
+      guards: [
+        'pafPanVerified',
+        'pafMembersVerified',
+        'pafAssetsRecorded',
+        'pafNoUnresolvedFlaggedAssets',
+      ],
+      metadata: { label: 'GM Final Review & Seal PAF Card', variant: 'secondary' },
+    },
+  ],
+}
+
+/**
+ * Roll-level census publication machine (draft publish -> objections -> sanction).
+ * Retained for the roll lifecycle; NOT used for per-family records.
+ */
 export const PAF_CENSUS_STATES = {
   DRAFT: 'Draft',
   ENUMERATION_STARTED: 'EnumerationStarted',

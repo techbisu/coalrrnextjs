@@ -423,11 +423,11 @@ describe('Apex Sanction Dossier Sealing Gate & M3 Plot Release', () => {
       expect(data.totalAcreageLocked).toBe(8.5)
       expect(data.status).toBe('RELEASED')
 
-      // Verify plots are marked CLAIMABLE in Module 3
+      // Verify plots are marked PUBLISHED in Module 3
       const sched1 = memDb.plotSchedules.get('sched-01')
       const sched2 = memDb.plotSchedules.get('sched-02')
-      expect(sched1.acq_status).toBe('CLAIMABLE')
-      expect(sched2.acq_status).toBe('CLAIMABLE')
+      expect(sched1.acq_status).toBe('PUBLISHED')
+      expect(sched2.acq_status).toBe('PUBLISHED')
 
       // Verify Annexure B plot was NOT altered
       const sched3 = memDb.plotSchedules.get('sched-03-annex-b')

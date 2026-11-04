@@ -99,18 +99,51 @@ updated: 2026-10-28T16:10:00+05:30
 - [ ] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
 
 ### Phase 7: Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
-**Status:** 🔄 Ready for Execution
+**Status:** ✅ Complete
 **Objective:** Replace fragmented legacy workflow state machines with a unified, single-writer workflow spine (`public.process` and `public.workflow_action`), integrate 100% of all 10 modules across 11 discrete state machines (117 states), deliver a modernized responsive UI/UX (routing action dialog, real-time readiness cards, unified timeline, live inbox), and decommission all obsolete legacy workflow tables and engines with zero regressions.
 **Requirements:** WF-SPINE-GOVERNANCE, WF-M80-MIGRATION, WF-CORE-ENGINE, WF-10-MODULE-FLOWS, WF-DERIVED-ENDPOINTS, WF-OPERATIONAL-INTEGRATION, WF-ENTITLEMENT-INTEGRATION, WF-STATUTORY-ACQUISITION-INTEGRATION, WF-APEX-DOSSIER-SEAL, WF-UI-MODERNIZATION, WF-LEGACY-M81-DECOMMISSION, WF-ZERO-LEGACY-CLEANUP
 **Depends on:** Phase 6
 
 **Plans:**
-- [ ] Plan 7.1: Workflow Spine Governance, Raw SQL Migration M80 & Core Engine (Wave 1)
-- [ ] Plan 7.2: 10-Module Flow Definitions (117 States), Flow Registry & Derived Endpoints (Wave 2)
-- [ ] Plan 7.3: Operational, Master & Entitlement Module Integration (Wave 3)
-- [ ] Plan 7.4: Statutory Land Acquisition Multi-Regime Integration & Dossier Sealing (Wave 4)
-- [ ] Plan 7.5: Unified UI/UX Modernization: Dialogs, Timelines, Cards & Dynamic Inbox (Wave 5)
-- [ ] Plan 7.6: Full Legacy Decommissioning, Raw SQL Migration M81 & Zero-Legacy Cleanup (Wave 6)
+- [x] Plan 7.1: Workflow Spine Governance, Raw SQL Migration M80 & Core Engine (Wave 1)
+- [x] Plan 7.2: 10-Module Flow Definitions (117 States), Flow Registry & Derived Endpoints (Wave 2)
+- [x] Plan 7.3: Operational, Master & Entitlement Module Integration (Wave 3)
+- [x] Plan 7.4: Statutory Land Acquisition Multi-Regime Integration & Dossier Sealing (Wave 4)
+- [x] Plan 7.5: Unified UI/UX Modernization: Dialogs, Timelines, Cards & Dynamic Inbox (Wave 5)
+- [x] Plan 7.6: Full Legacy Decommissioning, Raw SQL Migration M81 & Zero-Legacy Cleanup (Wave 6)
+
+---
+
+### Phase 8: Module 2 End-to-End Workflow Service, Fail-Closed Gates, External Milestones, UI/UX Integration & M3 Hand-off
+**Status:** 🔄 Ready for Execution
+**Objective:** Deliver complete end-to-end workflow service functionality and UI/UX integration for Module 2 (Land Acquisition Proposals). Implement universal multi-tier routing with a typed mapping configuration and strict user/tier scoping; enforce fail-closed requirement gates at Drafting and Form-VII with document STALE return invalidation; implement external/offline milestone lifecycles with automatic state advancement and the CBA notification staircase; modernize dialogs, milestone panels, and header action banners; and complete the terminal publication hand-off gate to Module 3 (Claims & Share Register).
+**Requirements:** M2-WF-ROUTER, M2-WF-FAILCLOSED-GATES, M2-WF-MILESTONES, M2-WF-CBA-STAIRCASE, M2-WF-UIUX, M2-WF-M3-HANDOFF
+**Depends on:** Phase 7
+
+**Plans:**
+- [ ] Plan 8.01: Configurable Workflow Mapping & Universal Multi-Tier Routing Service (Wave 1)
+- [ ] Plan 8.02: Fail-Closed Requirement Gates & Return State Invalidation (Wave 1)
+- [ ] Plan 8.03: External/Offline Milestone Lifecycle Engine & CBA Notification Staircase (Wave 2)
+- [ ] Plan 8.04: UI/UX Modernization: Actionable Routing Dialog, Milestone Panel & Actions Banner (Wave 3)
+- [ ] Plan 8.05: Terminal Hand-off Gate to Module 3 (Claims & Citizen Integration) & End-to-End Verification (Wave 4)
+
+---
+
+### Phase 9: Module 3 Claims & Share Register: Statutory Trigger from M2, Mode-Aware Population, Citizen Intake, Title Scrutiny, Publication & Payroll Read
+**Status:** ✅ Complete
+**Objective:** Deliver complete end-to-end functionality for Module 3 (Claims & Share Register). Implement the Area-level statutory trigger from Module 2 (Section 9/19 publication, registered deed execution) with statutory declaration dialog, BR-9/Contract C3 plot filtering, satellite freeze baseline capture, and PAF census event spawning; support multi-regime share register population patterns (Register-First for CBA/RFCTLARR, Claim-First for DP, Auto-Claim for Govt/Forest); enforce DPDP Act 2023 consent, HMAC-SHA256 PAN hashing, and strict realm isolation; deliver the Form-I 5-step wizard with mode-aware plot discovery and per-plot Field 15; remediate the title scrutiny tally engine (exact khatian + acreage => Tier 1 MATCH); implement Form-II digital signature and Form-III 21-day public notice with dual freezes; execute nightly Form-III window expiry sweeps with grievance objection blocking; and verify downstream M4 compensation payroll read integration.
+**Requirements:** M3-STATUTORY-TRIGGER, M3-SHARE-REG-PATTERNS, M3-CITIZEN-REALM, M3-FORMI-WIZARD, M3-TITLE-SCRUTINY, M3-FORMII-III-PUBLICATION, M3-WINDOW-EXPIRY-SWEEP, M3-M4-PAYROLL-READ
+**Depends on:** Phase 8
+
+**Plans:**
+- [x] Plan 9.01: M2 Statutory Trigger & Claims Availability Dialog (Wave 1)
+- [x] Plan 9.02: Mode-Aware Share Register Population & Auto-Claim Lifecycle (Wave 2)
+- [x] Plan 9.03: Citizen Authentication, DPDP Consent & Realm Isolation (Wave 2)
+- [x] Plan 9.04: Form-I 5-Step Citizen Wizard & Mode-Aware Plot Discovery (Wave 3)
+- [x] Plan 9.05: Title Scrutiny Tally Engine Remediation & First-Write-Wins Backfill (Wave 3)
+- [x] Plan 9.06: Form-II Digital Signature & Form-III 21-Day Publication Window (Wave 4)
+- [x] Plan 9.07: Form-III Window Expiry Nightly Sweep Job & Grievance Clear (Wave 4)
+- [x] Plan 9.08: M4 Compensation Payroll Read Integration & Truth-Table Matrix (Wave 5)
 
 ---
 
@@ -123,5 +156,7 @@ updated: 2026-10-28T16:10:00+05:30
 | 3 | ✅ | 3/3 | 100% |
 | 4 | ✅ | 2/2 | 100% |
 | 5 | ✅ | 2/2 | 100% |
-| 6 | 🔄 | 0/5 | 0% |
-| 7 | 🔄 | 0/6 | 0% |
+| 6 | ✅ | 5/5 | 100% |
+| 7 | ✅ | 6/6 | 100% |
+| 8 | 🔄 | 0/5 | 0% |
+| 9 | ✅ | 8/8 | 100% |

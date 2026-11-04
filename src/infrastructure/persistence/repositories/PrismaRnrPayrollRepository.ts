@@ -434,6 +434,12 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     };
   }
 
+  async countLinesForPaf(payrollId: string, pafId: string): Promise<number> {
+    return db.payroll_line.count({
+      where: { payroll_id: payrollId, paf_id: pafId },
+    })
+  }
+
   async addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData> {
     // Invariant check: one asset, one payment, ever
     if (data.paf_asset_id) {
@@ -927,10 +933,14 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
   }
 
   async findLockedFamiliesForProposal(proposalId: string): Promise<any[]> {
+    // Contract C10: a family is payable only when the census is LOCKED, the head
+    // PAN is verified, and the record is not superseded. Filtering here (not just
+    // at lock time) keeps stale/imported rows out of payroll compilation.
     return db.paf_family.findMany({
       where: {
         proposal_id: proposalId,
         census_state: 'LOCKED',
+        pan_verified: true,
         superseded_by: null,
       },
       include: {

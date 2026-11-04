@@ -385,8 +385,9 @@ async function walkCba(): Promise<boolean> {
   if (!id) return false
   try {
     ok = await forward(id, 'clerk', 'CBA-01-submit') && ok                       // Drafting → UnitSubmitted
-    ok = await forward(id, 'clerk', 'CBA-02-unit') && ok                         // UnitSubmitted → CrossCollieryVerification
-    ok = await forward(id, 'manager', 'CBA-03-cross') && ok                      // CrossColliery (adj tasks drained) → AreaVetting
+    ok = await forward(id, 'clerk', 'CBA-02-unit') && ok                         // UnitSubmitted → AreaVetting
+    ok = await forward(id, 'area', 'CBA-03-cross-dispatch', 'CrossCollieryVerification') && ok // AreaVetting → CrossCollieryVerification (Area-dispatched)
+    ok = await forward(id, 'manager', 'CBA-03b-cross-concurrence') && ok         // CrossColliery → AreaVetting (Concurrence Granted)
     ok = await forward(id, 'area', 'CBA-04-area') && ok                          // AreaVetting → HqVetting
     ok = (await populateDossier(id, 'CBA-04b-dossier')) && ok                    // seal needs a non-empty dossier (BR-21)
     // CBA topology (probe-fsm): NO CmdSanctionPending stop on the spine — the
@@ -450,8 +451,8 @@ async function walkDp(): Promise<boolean> {
   const id = await createProposal(6, `${PROPOSAL_NO_PREFIX}DP-${Date.now()}`)
   if (!id) return false
   try {
-    ok = await forward(id, 'clerk', 'DP-01-submit') && ok
-    ok = await forward(id, 'clerk', 'DP-02-unit') && ok
+    ok = await forward(id, 'clerk', 'DP-01-submit') && ok                       // Drafting → UnitSubmitted
+    ok = await forward(id, 'clerk', 'DP-02-unit') && ok                         // UnitSubmitted → AreaVetting (direct forward)
     // Dossier MUST be populated before the forward that ENTERS CmdSanctionPending
     // (DP-03-area, from DP_HQ_REVIEW) — the CR4 seal fires on apex entry and
     // refuses an empty dossier (walk-verified topology: DP has no separate
@@ -488,8 +489,8 @@ async function walkRf(): Promise<boolean> {
   const id = await createProposal(2, `${PROPOSAL_NO_PREFIX}RF-${Date.now()}`)
   if (!id) return false
   try {
-    ok = await forward(id, 'clerk', 'RF-01-submit') && ok
-    ok = await forward(id, 'clerk', 'RF-02-unit') && ok
+    ok = await forward(id, 'clerk', 'RF-01-submit') && ok                       // Drafting → UnitSubmitted
+    ok = await forward(id, 'clerk', 'RF-02-unit') && ok                         // UnitSubmitted → AreaVetting (direct forward)
     // Same CR4 ordering + topology as DP: RF-03-area (from RFCTLARR_HQ_REVIEW)
     // is the apex-entering forward — populate the dossier BEFORE it, the seal
     // fires on entry to CmdSanctionPending and refuses an empty dossier.
@@ -542,10 +543,11 @@ async function t3Negatives(): Promise<boolean> {
   if (!id) return false
   try {
     // Bring it to HqVetting (stable mid-flow state for routing negatives).
-    ok = await forward(id, 'clerk', 'T3-00-submit') && ok
-    ok = await forward(id, 'clerk', 'T3-00-unit') && ok
-    ok = await forward(id, 'manager', 'T3-00-cross') && ok
-    ok = await forward(id, 'area', 'T3-00-area') && ok
+    ok = await forward(id, 'clerk', 'T3-00-submit') && ok                       // Drafting → UnitSubmitted
+    ok = await forward(id, 'clerk', 'T3-00-unit') && ok                         // UnitSubmitted → AreaVetting
+    ok = await forward(id, 'area', 'T3-00-cross', 'CrossCollieryVerification') && ok // AreaVetting → CrossCollieryVerification
+    ok = await forward(id, 'manager', 'T3-00-cross-return') && ok              // CrossColliery → AreaVetting
+    ok = await forward(id, 'area', 'T3-00-area') && ok                          // AreaVetting → HqVetting
     const st = await currentState(id)
     record('T3-setup', st === 'HqVetting' || st === 'CmdSanctionPending', `parked at ${st}`)
 

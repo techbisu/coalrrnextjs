@@ -112,9 +112,19 @@ export class PafFamily extends AggregateRoot<string> {
   get isLocked(): boolean { return this._props.census_state === 'LOCKED' }
   get panVerified(): boolean { return this._props.pan_verified }
 
-  /** Guard: can the family be submitted for verification? */
+  /**
+   * Guard: can the family be submitted for verification?
+   *
+   * `AWAITING_CENSUS` is accepted because a family promoted from a verified
+   * Form-I claim enters there; it may either be enriched via the merge path
+   * (which jumps straight to VERIFICATION) or completed through the field-survey
+   * stepper. Without this, promoted claimants could never be locked.
+   */
   canSubmit(): Result<true, string> {
-    if (this._props.census_state !== 'INTAKE') {
+    if (
+      this._props.census_state !== 'INTAKE' &&
+      this._props.census_state !== 'AWAITING_CENSUS'
+    ) {
       return Fail('paf.already_submitted')
     }
     if (!this._props.pan_hash || this._props.pan_last4 === 'LGCY') {
@@ -128,7 +138,7 @@ export class PafFamily extends AggregateRoot<string> {
     return Ok(true)
   }
 
-  /** Transition: INTAKE → FIELDSURVEY */
+  /** Transition: INTAKE | AWAITING_CENSUS → FIELDSURVEY */
   submitForVerification(actorUserId: string): Result<PafFamily, string> {
     const guard = this.canSubmit()
     if (guard.isFailure) return Fail(guard.error)

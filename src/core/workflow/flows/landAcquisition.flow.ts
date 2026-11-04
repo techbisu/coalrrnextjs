@@ -47,7 +47,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     [LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       label: 'Cross-Colliery Verification',
-      assignedRole: 'AdjacentCollierySurveyor',
+      assignedRole: 'Surveyor',
     },
     [LA_CBA_STATES.AREA_VETTING]: {
       code: LA_CBA_STATES.AREA_VETTING,
@@ -166,6 +166,13 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
+      action: 'PEER_FORWARD',
+      from: LA_CBA_STATES.UNIT_SUBMITTED,
+      to: LA_CBA_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Peer Review (Colliery Unit)', variant: 'secondary' },
+    },
+    {
       action: 'RETURN',
       from: LA_CBA_STATES.UNIT_SUBMITTED,
       to: LA_CBA_STATES.DRAFTING,
@@ -174,6 +181,13 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
     },
 
     // 2. Area Vetting & Cross-Colliery Verification Chain
+    {
+      action: 'PEER_FORWARD',
+      from: LA_CBA_STATES.AREA_VETTING,
+      to: LA_CBA_STATES.AREA_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaFinanceManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Peer Review (Area Office)', variant: 'secondary' },
+    },
     {
       action: 'FORWARD',
       from: LA_CBA_STATES.AREA_VETTING,
@@ -185,14 +199,15 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_CBA_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
+      guards: ['adjacentConcurrenceSigned'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_CBA_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_CBA_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
       metadata: { label: 'Boundary Overlap Flagged / Return to Area Office', variant: 'danger' },
     },
     {
@@ -286,7 +301,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       from: LA_CBA_STATES.CMD_SANCTION_PENDING,
       to: LA_CBA_STATES.ADMINISTRATIVE_APPROVAL,
       requiredRoles: ['CMD', 'GMLre', 'Admin'],
-      guards: ['dossierSealed'],
+      guards: ['dossierSealed', 'cmdSanctionCompleted'],
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
 
@@ -424,6 +439,16 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'Admin'],
       metadata: { label: 'Complete Mutation & Finalize Vesting', variant: 'secondary' },
     },
+
+    // 5. Self-loop Review & Delegation Transitions (Directives 1 & 4)
+    ...Object.values(LA_CBA_STATES)
+      .filter((st) => st !== (LA_CBA_STATES as any).RECONCILED && st !== (LA_CBA_STATES as any).LIMIT_BREACHED && st !== LA_CBA_STATES.PUBLISHED && st !== LA_CBA_STATES.REJECTED)
+      .map((st) => ({
+        action: 'REQUEST_REVIEW',
+        from: st,
+        to: st,
+        metadata: { label: 'Request Review / Delegate Desk', variant: 'secondary' as const },
+      })),
   ],
 }
 
@@ -450,7 +475,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     [LA_DP_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       label: 'Cross-Colliery Verification',
-      assignedRole: 'AdjacentCollierySurveyor',
+      assignedRole: 'Surveyor',
     },
     [LA_DP_STATES.AREA_VETTING]: {
       code: LA_DP_STATES.AREA_VETTING,
@@ -549,6 +574,13 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
+      action: 'PEER_FORWARD',
+      from: LA_DP_STATES.UNIT_SUBMITTED,
+      to: LA_DP_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Peer Review (Colliery Unit)', variant: 'secondary' },
+    },
+    {
       action: 'RETURN',
       from: LA_DP_STATES.UNIT_SUBMITTED,
       to: LA_DP_STATES.DRAFTING,
@@ -557,6 +589,13 @@ export const landAcquisitionDPFlow: FlowDefinition = {
     },
 
     // 2. Area Vetting & Cross-Colliery Verification Chain
+    {
+      action: 'PEER_FORWARD',
+      from: LA_DP_STATES.AREA_VETTING,
+      to: LA_DP_STATES.AREA_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaFinanceManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Peer Review (Area Office)', variant: 'secondary' },
+    },
     {
       action: 'FORWARD',
       from: LA_DP_STATES.AREA_VETTING,
@@ -568,14 +607,15 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
+      guards: ['adjacentConcurrenceSigned'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_DP_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
       metadata: { label: 'Boundary Overlap Flagged / Return to Area Office', variant: 'danger' },
     },
     {
@@ -669,7 +709,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       from: LA_DP_STATES.CMD_SANCTION_PENDING,
       to: LA_DP_STATES.ADMINISTRATIVE_APPROVAL,
       requiredRoles: ['CMD', 'GMLre', 'Admin'],
-      guards: ['dossierSealed'],
+      guards: ['dossierSealed', 'cmdSanctionCompleted'],
       metadata: { label: 'Record CMD Sanction (Administrative Approval)', variant: 'primary' },
     },
 
@@ -812,7 +852,7 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     [LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION]: {
       code: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
       label: 'Cross-Colliery Verification',
-      assignedRole: 'AdjacentCollierySurveyor',
+      assignedRole: 'Surveyor',
     },
     [LA_RFCTLARR_STATES.AREA_VETTING]: {
       code: LA_RFCTLARR_STATES.AREA_VETTING,
@@ -901,6 +941,13 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
+      action: 'PEER_FORWARD',
+      from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      to: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Peer Review (Colliery Unit)', variant: 'secondary' },
+    },
+    {
       action: 'RETURN',
       from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
       to: LA_RFCTLARR_STATES.DRAFTING,
@@ -909,6 +956,13 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
     },
 
     // 2. Area Vetting & Cross-Colliery Verification Chain
+    {
+      action: 'PEER_FORWARD',
+      from: LA_RFCTLARR_STATES.AREA_VETTING,
+      to: LA_RFCTLARR_STATES.AREA_VETTING,
+      requiredRoles: ['AreaLandOfficer', 'AreaGeneralManager', 'AreaFinanceManager', 'AreaOffice', 'Admin'],
+      metadata: { label: 'Peer Review (Area Office)', variant: 'secondary' },
+    },
     {
       action: 'FORWARD',
       from: LA_RFCTLARR_STATES.AREA_VETTING,
@@ -920,14 +974,15 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       action: 'FORWARD',
       from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
+      guards: ['adjacentConcurrenceSigned'],
       metadata: { label: 'Concurrence Granted / Return to Area Vetting', variant: 'primary' },
     },
     {
       action: 'RETURN',
       from: LA_RFCTLARR_STATES.CROSS_COLLIERY_VERIFICATION,
       to: LA_RFCTLARR_STATES.AREA_VETTING,
-      requiredRoles: ['AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+      requiredRoles: ['AreaGeneralManager', 'AreaLandOfficer', 'Admin'],
       metadata: { label: 'Boundary Overlap Flagged / Return to Area Office', variant: 'danger' },
     },
     {

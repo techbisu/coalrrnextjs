@@ -70,18 +70,24 @@ vi.mock('@/lib/db', () => {
       },
       model_has_role: {
         findMany: vi.fn(async ({ where }: any) => {
-          const role = where.role?.name
-          if (
-            role === 'Surveyor' ||
-            role === 'Colliery Manager' ||
-            role === 'Project Agent' ||
-            role === 'UnitOffice' ||
-            role === 'Unit Office' ||
-            role === 'Unit Officer'
-          ) {
+          const roleNames = where.role?.in ? where.role.in : [where.role?.name].filter(Boolean)
+          const isUnitMatch = roleNames.some((r: string) =>
+            [
+              'Surveyor',
+              'Colliery Manager',
+              'Project Agent',
+              'UnitOffice',
+              'Unit Office',
+              'Unit Officer',
+              'AdjacentCollierySurveyor',
+              'Unit Surveyor',
+              'Colliery Surveyor',
+            ].includes(r)
+          )
+          if (isUnitMatch) {
             return [{ model_id: '1' }, { model_id: '3' }, { model_id: '4' }] // holders on both mines
           }
-          if (role === 'AreaLandOfficer' || role === 'Area Land Officer') return [{ model_id: '2' }]
+          if (roleNames.some((r: string) => r === 'AreaLandOfficer' || r === 'Area Land Officer')) return [{ model_id: '2' }]
           return []
         }),
       },
@@ -110,7 +116,7 @@ vi.mock('@/lib/db', () => {
 })
 
 import { TransitionRouter } from '@/core/workflow/services/TransitionRouter'
-const clearWorkflowAuthorityCaches = () => {}
+const clearWorkflowAuthorityCaches = () => { }
 
 describe('TransitionRouter (Section 4.1)', () => {
   let router: TransitionRouter
@@ -187,9 +193,9 @@ describe('TransitionRouter (Section 4.1)', () => {
 
   it('RETURN: last forward-INTO actor is pinned as the top suggestion', async () => {
     const { db } = await import('@/lib/db')
-    ;(db.timeline_event.findMany as any).mockResolvedValueOnce([
-      { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
-    ])
+      ; (db.timeline_event.findMany as any).mockResolvedValueOnce([
+        { to_phase: 'AreaVetting', actor_user_id: 2, actor_role: 'AreaLandOfficer' },
+      ])
     const route = await router.resolveReturnRoute({
       entityId: 'p1',
       targetStateOrPhase: 'AreaVetting',
@@ -200,6 +206,35 @@ describe('TransitionRouter (Section 4.1)', () => {
     // Full computed desk set stays intact — the pin is display parity only.
     expect(route.desks).toHaveLength(1)
     expect(route.desks[0].role).toBe('AreaLandOfficer')
+  })
+
+  it('dispatch from AreaVetting to CrossCollieryVerification resolves as MULTI_TARGET to adjacent colliery surveyor(s)', async () => {
+    const route = await router.resolveRoute({
+      entityType: 'acq_land_schedule',
+      entityId: 'p1',
+      targetStateOrPhase: 'CrossCollieryVerification',
+      actorUserId: 2, // Area Land Officer
+    })
+    expect(route.targetState).toBe('CrossCollieryVerification')
+    expect(route.scopeMode).toBe('MULTI_TARGET')
+    expect(['Surveyor', 'AdjacentCollierySurveyor']).toContain(route.desks[0].role)
+    expect(route.desks[0].scope).toEqual({ level: 'UNIT', areaCd: '4999', mineCd: 'M999' })
+    expect(route.desks[0].assignees.map(a => a.userId)).toEqual([4])
+    expect(route.assignees.map(a => a.userId)).toEqual([4])
+  })
+
+  it('return from CrossCollieryVerification to AreaVetting routes to AreaLandOfficer on originating proposal area_cd', async () => {
+    const route = await router.resolveReturnRoute({
+      entityId: 'p1',
+      targetStateOrPhase: 'AreaVetting',
+      actorUserId: 4, // Adjacent Colliery Surveyor
+    })
+    expect(route.targetState).toBe('AreaVetting')
+    expect(route.scopeMode).toBe('RETURN')
+    expect(route.desks).toHaveLength(1)
+    expect(route.desks[0].role).toBe('AreaLandOfficer')
+    expect(route.desks[0].scope).toEqual({ level: 'AREA', areaCd: '4101', mineCd: null })
+    expect(route.desks[0].assignees.map(a => a.userId)).toEqual([2])
   })
 
   it('BR-21: proposal missing area/mine fails loud, never silently unscoped', async () => {

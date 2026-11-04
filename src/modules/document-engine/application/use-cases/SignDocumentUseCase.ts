@@ -6,6 +6,7 @@ import { ResolverRegistry } from '../ResolverRegistry'
 import { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
 import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 
 export interface SignDocumentRequest {
@@ -90,30 +91,36 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
         return Fail(`Signature '${targetPerm}' is not configured for this document template`)
       }
 
-      // 4. Sequential Step Validation — enforce display_order ordering
-      const targetRuleIndex = sortedRules.findIndex((r) => {
-        const rNorm = r.sig_permission.includes('.')
-          ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
-        return r.sig_permission === targetPerm || rNorm === targetRuleNorm
-      })
+      // 4. Sequence policy check: Upper-Level Signature Supremacy vs Strict Sequential
+      const allowSuperiorBypass = SIGNATURE_SEQUENCE_POLICY.mode === 'SUPERIOR_SUPREMACY' || SIGNATURE_SEQUENCE_POLICY.allowSuperiorBypassByDefault
 
-      if (targetRuleIndex > 0) {
-        for (let k = 0; k < targetRuleIndex; k++) {
-          const prev = sortedRules[k]
-          const prevNorm = prev.sig_permission.includes('.')
-            ? prev.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-            : prev.sig_permission.replace(/[-_]/g, '').toLowerCase()
-          const isPrevSigned = existingSigs.some((s) => {
+      if (!allowSuperiorBypass) {
+        // Enforce STRICT_SEQUENTIAL: all preceding required rules must have been signed
+        const currentTargetRule = sortedRules.find((r) => {
+          const rNorm = r.sig_permission.includes('.')
+            ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+            : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
+          return r.sig_permission === targetPerm || rNorm === targetRuleNorm
+        })
+        const targetOrder = currentTargetRule?.display_order ?? 0
+
+        const missingPreceding = sortedRules.some((r) => {
+          if ((r.display_order ?? 0) >= targetOrder || !r.is_required) return false
+          const rNorm = r.sig_permission.includes('.')
+            ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
+            : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
+          const isSigned = existingSigs.some((s: any) => {
             const sPerm = s.sig_permission || s.role || ''
             const sNorm = sPerm.includes('.')
               ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
               : sPerm.replace(/[-_]/g, '').toLowerCase()
-            return sPerm === prev.sig_permission || sNorm === prevNorm
+            return sPerm === r.sig_permission || sNorm === rNorm
           })
-          if (prev.is_required && !isPrevSigned) {
-            return Fail(`Sequential error: Step ${k + 1} (${prev.sig_permission}) must be signed before step ${targetRuleIndex + 1}`)
-          }
+          return !isSigned
+        })
+
+        if (missingPreceding) {
+          return Fail('Preceding signatures must be completed before applying this signature')
         }
       }
 

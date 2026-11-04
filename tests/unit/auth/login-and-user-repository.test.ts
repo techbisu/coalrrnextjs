@@ -1,0 +1,165 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PrismaAdminUserRepository } from '@/modules/admin/users/infrastructure/persistence/PrismaAdminUserRepository'
+import { db } from '@/lib/db'
+import { POST } from '@/app/api/auth/login/route'
+import { NextRequest } from 'next/server'
+import bcrypt from 'bcrypt'
+
+describe('PrismaAdminUserRepository & POST /api/auth/login', () => {
+  let repo: PrismaAdminUserRepository
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    repo = new PrismaAdminUserRepository()
+  })
+
+  it('findByEmail executes with user_org_scopes include and maps scope fields correctly', async () => {
+    const mockUserRecord = {
+      user_id: 42,
+      tenant_id: 'coalrr-ecl',
+      tenant: { tenantName: 'ECL Central' },
+      name: 'Bisu Sharma',
+      email: 'bisu@ecl.gov.in',
+      mobile: '9876543210',
+      designation: 'Area General Manager',
+      password_hash: 'hashed-password-123',
+      aadhaar_hash: 'hash-aadhaar',
+      verified_at: new Date('2026-01-01'),
+      is_active: true,
+      auth_session: [],
+      entry_by: 'system',
+      updt_by: 'system',
+      entry_ts: new Date('2026-01-01'),
+      updt_ts: new Date('2026-01-01'),
+      otp_enabled: false,
+      user_org_scopes: [
+        {
+          id: 'scope-1',
+          scope_level: 'AREA',
+          area_cd: '4101',
+          mine_cd: null,
+          effective_to: null,
+        },
+      ],
+    }
+
+    vi.spyOn(db.user, 'findUnique').mockResolvedValue(mockUserRecord as any)
+    vi.spyOn(db.model_has_role, 'findMany').mockResolvedValue([
+      {
+        model_id: '42',
+        model_type: 'user',
+        role: { name: 'AreaGM', display_name: 'Area General Manager' },
+      } as any,
+    ])
+
+    const user = await repo.findByEmail('bisu@ecl.gov.in')
+
+    expect(user).not.toBeNull()
+    expect(user?.id).toBe(42)
+    expect(user?.email).toBe('bisu@ecl.gov.in')
+    expect(user?.name).toBe('Bisu Sharma')
+    expect(user?.role).toBe('Area General Manager')
+    expect(user?.scope).toEqual({
+      scopeLevel: 'AREA',
+      areaCd: '4101',
+      mineCd: null,
+    })
+
+    expect(db.user.findUnique).toHaveBeenCalledWith({
+      where: { email: 'bisu@ecl.gov.in' },
+      include: expect.objectContaining({
+        auth_session: expect.any(Object),
+        tenant: true,
+        user_org_scopes: {
+          where: { effective_to: null },
+          take: 1,
+        },
+      }),
+    })
+  })
+
+  it('findById executes with user_org_scopes include correctly', async () => {
+    const mockUserRecord = {
+      user_id: 10,
+      tenant_id: 'coalrr-ecl',
+      tenant: { tenantName: 'ECL Central' },
+      name: 'Colliery Manager',
+      email: 'manager@ecl.gov.in',
+      mobile: '9876543211',
+      designation: 'Colliery Manager',
+      password_hash: 'hash',
+      verified_at: new Date('2026-01-01'),
+      is_active: true,
+      auth_session: [],
+      entry_by: 'system',
+      updt_by: 'system',
+      entry_ts: new Date('2026-01-01'),
+      updt_ts: new Date('2026-01-01'),
+      otp_enabled: false,
+      user_org_scopes: [
+        {
+          id: 'scope-2',
+          scope_level: 'UNIT',
+          area_cd: '4101',
+          mine_cd: '4103',
+          effective_to: null,
+        },
+      ],
+    }
+
+    vi.spyOn(db.user, 'findUnique').mockResolvedValue(mockUserRecord as any)
+    vi.spyOn(db.model_has_role, 'findMany').mockResolvedValue([])
+
+    const user = await repo.findById(10)
+
+    expect(user).not.toBeNull()
+    expect(user?.id).toBe(10)
+    expect(user?.scope).toEqual({
+      scopeLevel: 'UNIT',
+      areaCd: '4101',
+      mineCd: '4103',
+    })
+  })
+
+  it('POST /api/auth/login validates ECL portal login without Prisma include errors', async () => {
+    const passwordHash = await bcrypt.hash('Secret123!', 10)
+    const mockUser = {
+      id: 42,
+      name: 'Bisu Sharma',
+      email: 'bisu@ecl.gov.in',
+      passwordHash,
+      otpEnabled: false,
+    }
+
+    vi.spyOn(repo, 'findByEmail').mockResolvedValue(mockUser as any)
+    vi.spyOn(repo, 'updatePasswordHash').mockResolvedValue()
+    vi.spyOn(db.sys_config, 'findUnique').mockResolvedValue({
+      id: 'cfg-1',
+      key: 'global_otp_enabled',
+      value: 'false',
+    } as any)
+    vi.spyOn(db.auth_session, 'create').mockResolvedValue({
+      auth_session_id: 'sess-1',
+      token: 'mock-token',
+      user_id: 42,
+      expires_at: new Date(Date.now() + 86400000),
+    } as any)
+
+    const req = new NextRequest('http://localhost:3000/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        portal: 'ecl',
+        email: 'bisu@ecl.gov.in',
+        password: 'Secret123!',
+      }),
+    })
+
+    const res = await POST(req)
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body.user.name).toBe('Bisu Sharma')
+    expect(body.user.email).toBe('bisu@ecl.gov.in')
+  })
+})

@@ -21,6 +21,9 @@ import {
   Check,
   Eye,
   FileUp,
+  FileSignature,
+  ArrowRight,
+  ExternalLink,
 } from 'lucide-react'
 import {
   Dialog,
@@ -35,14 +38,13 @@ import { Label } from '@/shared/components/ui/label'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { Input } from '@/shared/components/ui/input'
 import { Badge } from '@/shared/components/ui/badge'
-import { Switch } from '@/shared/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { useRole } from '@/core/authorization/hooks/useRole'
 import { usePermission } from '@/core/authorization/hooks/usePermission'
-import { isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import {
   WorkflowActionSchema,
   type WorkflowActionInput,
@@ -59,6 +61,7 @@ export interface UnifiedRoutingActionDialogProps {
   targetPhase?: string
   targetTransitionLabel?: string
   onSuccess?: () => void
+  onNavigateTab?: (tab: string) => void
 }
 
 interface SpineRouteResponse {
@@ -96,6 +99,52 @@ interface DeskAssignee {
   name: string
   email: string | null
   role: string
+  scopeLabel?: string
+}
+
+interface DeskGroup {
+  role: string
+  scopeMode?: string
+  assignees: DeskAssignee[]
+}
+
+interface SpineReadinessResponse {
+  ok: boolean
+  data: {
+    processId: string
+    flowCode: string
+    state: string
+    isReady: boolean
+    forwardTargetState?: string
+    gates: Array<{
+      gate: string
+      name: string
+      passed: boolean
+      reason?: string
+      metadata?: Record<string, any>
+    }>
+  }
+}
+
+interface ProposalSectionsResponse {
+  data: {
+    allowsEdit: boolean
+    allowsPlotEdit: boolean
+    plotsCount: number
+    totalAcres: number
+    sections: Array<{
+      key: string
+      label: string
+      isEditable: boolean
+      isComplete: boolean
+      errors: string[]
+      summary?: string
+    }>
+    gate: {
+      canForward: boolean
+      incompleteSectionNames: string[]
+    }
+  }
 }
 
 export function UnifiedRoutingActionDialog({
@@ -108,6 +157,7 @@ export function UnifiedRoutingActionDialog({
   targetPhase,
   targetTransitionLabel,
   onSuccess,
+  onNavigateTab,
 }: UnifiedRoutingActionDialogProps) {
   const t = useAppTranslation('workflow')
   const queryClient = useQueryClient()
@@ -129,7 +179,7 @@ export function UnifiedRoutingActionDialog({
     setValue,
     watch,
     reset,
-    formState: { errors, isValid },
+    formState: { errors },
   } = useForm<WorkflowActionInput>({
     resolver: zodResolver(WorkflowActionSchema),
     mode: 'onTouched',
@@ -148,7 +198,6 @@ export function UnifiedRoutingActionDialog({
   const watchedAction = watch('action')
   const watchedComments = watch('comments') || ''
   const watchedToState = watch('toState')
-  const watchedProcessId = watch('processId')
   const watchedTargetUserId = watch('targetUserId')
 
   const trimmedJustification = watchedComments.trim()
@@ -160,8 +209,6 @@ export function UnifiedRoutingActionDialog({
   const {
     data: spineData,
     isLoading: isSpineLoading,
-    isError: isSpineError,
-    error: spineError,
   } = useQuery<SpineRouteResponse>({
     queryKey: spineRouteQueryKey,
     queryFn: async () => {
@@ -196,6 +243,64 @@ export function UnifiedRoutingActionDialog({
     staleTime: 15 * 1000,
   })
 
+  // 3. Fetch Pre-flight Readiness from Spine
+  const { data: readinessData, isLoading: isReadinessLoading } = useQuery<SpineReadinessResponse>({
+    queryKey: ['workflow-spine-readiness', entityType, entityId],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/workflow/spine/readiness?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(
+          entityId
+        )}`
+      )
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: open,
+    staleTime: 10 * 1000,
+  })
+
+  // 4. Fetch Proposal Section Breakdown (when applicable)
+  const isAcqProposal = entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
+  const { data: sectionData } = useQuery<ProposalSectionsResponse>({
+    queryKey: ['proposal-section-status', entityId],
+    queryFn: async () => {
+      const res = await fetch(`/api/proposals/${entityId}/sections`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: open && isAcqProposal,
+    staleTime: 10 * 1000,
+  })
+
+  // Available routes from Spine
+  const spineRoutes = spineData?.data?.routes || []
+  const currentProcessState = spineData?.data?.process?.state || 'Drafting'
+
+  // Dynamic Return Destinations derived from Spine RETURN transitions (zero hardcoding)
+  const dynamicReturnTargets = useMemo(() => {
+    const returnRoutes = spineRoutes.filter((r) => r.action === 'RETURN')
+    if (returnRoutes.length > 0) {
+      return returnRoutes.map((r) => ({
+        code: r.to,
+        label: r.targetStateLabel || r.to,
+        allowed: r.allowed,
+        blockedReason: r.blockedReason,
+      }))
+    }
+    // Fallback if at later stages
+    if (currentProcessState !== 'Drafting') {
+      return [
+        {
+          code: 'Drafting',
+          label: t('state_drafting_prior', 'Unit Initiation & Drafting (Prior Stage)'),
+          allowed: true,
+          blockedReason: undefined,
+        },
+      ]
+    }
+    return []
+  }, [spineRoutes, currentProcessState, t])
+
   // Sync processId and default toState when spine data loads
   useEffect(() => {
     if (open && spineData?.data) {
@@ -211,9 +316,11 @@ export function UnifiedRoutingActionDialog({
         setValue('toState', targetPhase, { shouldValidate: true })
       } else if (matchingRoute) {
         setValue('toState', matchingRoute.to, { shouldValidate: true })
+      } else if (defaultAction === 'RETURN') {
+        setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: true })
       }
     }
-  }, [open, spineData, defaultAction, targetPhase, setValue])
+  }, [open, spineData, defaultAction, targetPhase, dynamicReturnTargets, setValue])
 
   // Reset on open change
   useEffect(() => {
@@ -228,34 +335,124 @@ export function UnifiedRoutingActionDialog({
         supportingFileId: undefined,
       })
     }
-  }, [open, defaultAction, targetPhase, initialProcessId, reset])
+  }, [open, defaultAction, targetPhase, initialProcessId, resolvedDefaultAction, reset])
 
-  // Extract candidate users matching target desk role (excluding current actor)
-  const candidateUsers = useMemo<DeskAssignee[]>(() => {
-    const list: DeskAssignee[] = []
-    const seen = new Set<number>()
+  // Group candidate users by operational role and filter out current acting user
+  const groupedCandidates = useMemo<DeskGroup[]>(() => {
     const currentUserId = user?.id ? Number(user.id) : null
+    const roleMap = new Map<string, DeskAssignee[]>()
 
     const routeDesks = routePreviewData?.route?.desks || []
     for (const d of routeDesks) {
+      const roleName = d.role || 'Unspecified Role'
+      if (!roleMap.has(roleName)) {
+        roleMap.set(roleName, [])
+      }
+      const targetList = roleMap.get(roleName)!
+      const scopeLabel = d.scope?.mineCd
+        ? `Unit: ${d.scope.mineCd}`
+        : d.scope?.areaCd
+          ? `Area: ${d.scope.areaCd}`
+          : d.scope?.level
+            ? `Level: ${d.scope.level}`
+            : undefined
+
       for (const a of d.assignees || []) {
-        if (!seen.has(a.userId) && (currentUserId === null || a.userId !== currentUserId)) {
-          seen.add(a.userId)
-          list.push({ ...a, role: d.role })
+        if (currentUserId !== null && a.userId === currentUserId) continue
+        if (!targetList.some((existing) => existing.userId === a.userId)) {
+          targetList.push({
+            userId: a.userId,
+            name: a.name,
+            email: a.email,
+            role: roleName,
+            scopeLabel,
+          })
         }
       }
     }
 
-    const routeAssignees = routePreviewData?.route?.assignees || []
-    for (const a of routeAssignees) {
-      if (!seen.has(a.userId) && (currentUserId === null || a.userId !== currentUserId)) {
-        seen.add(a.userId)
-        list.push(a)
+    // Direct route assignees fallback
+    const directAssignees = routePreviewData?.route?.assignees || []
+    for (const a of directAssignees) {
+      if (currentUserId !== null && a.userId === currentUserId) continue
+      const roleName = a.role || 'Operational Officer'
+      if (!roleMap.has(roleName)) {
+        roleMap.set(roleName, [])
+      }
+      const targetList = roleMap.get(roleName)!
+      if (!targetList.some((existing) => existing.userId === a.userId)) {
+        targetList.push({
+          userId: a.userId,
+          name: a.name,
+          email: a.email,
+          role: roleName,
+        })
       }
     }
 
-    return list
+    const groups: DeskGroup[] = []
+    for (const [role, assignees] of roleMap.entries()) {
+      if (assignees.length > 0) {
+        groups.push({ role, assignees })
+      }
+    }
+    return groups
   }, [routePreviewData, user])
+
+  // Flat list for value lookup
+  const allCandidateUsers = useMemo<DeskAssignee[]>(() => {
+    return groupedCandidates.flatMap((g) => g.assignees)
+  }, [groupedCandidates])
+
+  // Selected candidate details
+  const selectedCandidate = useMemo(() => {
+    if (!watchedTargetUserId) return null
+    return allCandidateUsers.find((u) => u.userId === watchedTargetUserId) || null
+  }, [watchedTargetUserId, allCandidateUsers])
+
+  // Parse Pre-Flight Badges and Invariants
+  const preflightGates = useMemo(() => {
+    const gates = readinessData?.data?.gates || []
+    const sections = sectionData?.data?.sections || []
+
+    // 1. BR-9 Golden Invariant (B + C == T)
+    const plotsGate = gates.find((g) => g.gate === 'plotsValidated')
+    const plotSection = sections.find((s) => s.key === 'PLOT_SCHEDULE')
+    const br9Passed = plotsGate ? plotsGate.passed : plotSection ? plotSection.isComplete : true
+    const br9Reason = plotsGate?.reason || (plotSection?.errors?.[0] ?? undefined)
+
+    // 2. Cost Sheet & Rates
+    const costSection = sections.find((s) => s.key === 'CALCULATION_SHEET')
+    const ratesSection = sections.find((s) => s.key === 'RATES')
+    const costSheetPassed = costSection ? costSection.isComplete : true
+    const costSheetReason = costSection?.errors?.[0]
+    const ratesPassed = ratesSection ? ratesSection.isComplete : true
+    const ratesReason = ratesSection?.errors?.[0]
+
+    // 3. Mandatory Checklist
+    const checklistGate = gates.find((g) => g.gate === 'checklistComplete')
+    const checklistPassed = checklistGate ? checklistGate.passed : true
+    const checklistReason = checklistGate?.reason
+
+    // 4. Form-XVI / Form-VII Attestation & Signatures
+    const docsGate = gates.find((g) => g.gate === 'documentsSigned')
+    const docsPassed = docsGate ? docsGate.passed : true
+    const docsReason = docsGate?.reason
+
+    // 5. Adjacent Colliery Tagging
+    const adjacentSection = sections.find((s) => s.key === 'ADJACENT_MINES')
+    const adjacentPassed = adjacentSection ? adjacentSection.isComplete : true
+    const adjacentReason = adjacentSection?.errors?.[0]
+
+    return {
+      br9: { passed: br9Passed, reason: br9Reason },
+      costSheet: { passed: costSheetPassed, reason: costSheetReason },
+      rates: { passed: ratesPassed, reason: ratesReason },
+      checklist: { passed: checklistPassed, reason: checklistReason },
+      attestation: { passed: docsPassed, reason: docsReason },
+      adjacentMines: { passed: adjacentPassed, reason: adjacentReason },
+    }
+  }, [readinessData, sectionData])
 
   // Execute Route Mutation calling POST /api/workflow/spine/route
   const executeMutation = useMutation({
@@ -289,7 +486,7 @@ export function UnifiedRoutingActionDialog({
       queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-history'] })
-      queryClient.invalidateQueries({ queryKey: ['workflow-readiness'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-readiness'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-workflow-header'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-section-status'] })
       onOpenChange(false)
@@ -304,28 +501,21 @@ export function UnifiedRoutingActionDialog({
     executeMutation.mutate(data)
   }
 
-  // Available routes from Spine
-  const spineRoutes = spineData?.data?.routes || []
-  const currentProcessState = spineData?.data?.process?.state || 'Unknown'
-
-  // Backward targets for return mode
-  const backwardTargets = [
-    { code: 'Drafting', label: 'Unit Initiation & Drafting' },
-    { code: 'UnitSubmitted', label: 'Unit Verification' },
-    { code: 'AreaVetting', label: 'Area Level Review' },
-    { code: 'HqVetting', label: 'Headquarters Review' },
-  ]
-
   const handleActionChange = (newAction: WorkflowActionType) => {
     setValue('action', newAction, { shouldValidate: true })
     if (newAction === 'RETURN') {
-      setValue('toState', 'Drafting', { shouldValidate: true })
+      setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: true })
     } else if (newAction === 'REQUEST_REVIEW') {
       setValue('toState', currentProcessState, { shouldValidate: true })
     } else {
       const forwardRoute = spineRoutes.find((r) => r.action !== 'RETURN')
       setValue('toState', forwardRoute?.to || targetPhase || '', { shouldValidate: true })
     }
+  }
+
+  const handleNavigateToRequirement = (tabName: string) => {
+    onOpenChange(false)
+    onNavigateTab?.(tabName)
   }
 
   return (
@@ -407,37 +597,190 @@ export function UnifiedRoutingActionDialog({
             </div>
           </div>
 
-          {/* STEP 1: Target State & Desk Recipient Resolution */}
+          {/* ACTIONABLE PRE-FLIGHT READINESS BADGES */}
+          {watchedAction === 'FORWARD' && (
+            <div className="rounded-xl border bg-card p-3.5 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+                  {t('preflight_readiness_title', 'Actionable Pre-Flight Readiness')}
+                </span>
+                {isReadinessLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {/* 1. BR-9 Golden Invariant Badge */}
+                {preflightGates.br9.passed ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{t('br9_balanced', 'BR-9 Balanced (B + C ≡ T)')}</span>
+                  </Badge>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateToRequirement('plots')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25 transition-colors cursor-pointer"
+                    title={preflightGates.br9.reason || 'Click to view and correct plot schedule areas'}
+                  >
+                    <XCircle className="h-3.5 w-3.5 text-destructive" />
+                    <span>{t('br9_breached', 'BR-9 Invariant Breached')}</span>
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </button>
+                )}
+
+                {/* 2. Cost Sheet & Rates Badge */}
+                {preflightGates.costSheet.passed && preflightGates.rates.passed ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{t('cost_sheet_finalized', 'Cost Sheet & Rates Confirmed')}</span>
+                  </Badge>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateToRequirement('plots')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                    title={preflightGates.costSheet.reason || preflightGates.rates.reason || 'Click to complete cost sheet calculation'}
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 text-amber-600" />
+                    <span>
+                      {!preflightGates.costSheet.passed
+                        ? t('cost_sheet_pending', 'Cost Sheet Not Finalized')
+                        : t('rates_pending', 'Per-Acre Rates Missing')}
+                    </span>
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </button>
+                )}
+
+                {/* 3. Mandatory Checklist Badge */}
+                {preflightGates.checklist.passed ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{t('checklist_satisfied', 'Mandatory Checklist Cleared')}</span>
+                  </Badge>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateToRequirement('checklist')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                    title={preflightGates.checklist.reason || 'Click to review required statutory checklist items'}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    <span>{t('checklist_pending', 'Pending Initiation Checklist')}</span>
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </button>
+                )}
+
+                {/* 4. Form-XVI / Form-VII Attestation Badge */}
+                {preflightGates.attestation.passed ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 px-2.5 py-1 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{t('form_xvi_signed', 'Form-XVI & VII Attested')}</span>
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 px-2.5 py-1 text-xs bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30"
+                    title={preflightGates.attestation.reason}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
+                    <span>{t('missing_signatures', 'Missing Surveyor Signature on Form-XVI')}</span>
+                  </Badge>
+                )}
+              </div>
+
+              {/* Role-Wise Signature & Concurrence Task Strip */}
+              <div className="mt-2 pt-2 border-t border-border/50 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                {/* 1. Your Signatures */}
+                <div className="p-2 rounded-lg bg-muted/40 border border-border/50 space-y-1">
+                  <div className="flex items-center gap-1 font-semibold text-foreground">
+                    <FileSignature className="h-3 w-3 text-primary" />
+                    <span>{t('your_signatures', 'Your Signatures')}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {hasRole('Surveyor') && !preflightGates.attestation.passed
+                      ? t('your_signature_needed', 'Surveyor attestation required on Form-XVI')
+                      : t('your_signatures_cleared', 'Desk signatures up to date')}
+                  </p>
+                </div>
+
+                {/* 2. Pending for Colleague */}
+                <div className="p-2 rounded-lg bg-muted/40 border border-border/50 space-y-1">
+                  <div className="flex items-center gap-1 font-semibold text-foreground">
+                    <Users className="h-3 w-3 text-muted-foreground" />
+                    <span>{t('colleague_signatures', 'Peer Desk Status')}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {!preflightGates.attestation.passed
+                      ? t('unit_officers_review', 'Pending Colliery Manager review')
+                      : t('peer_cleared', 'Colliery & Agent verifications cleared')}
+                  </p>
+                </div>
+
+                {/* 3. Downstream Adjacent Colliery */}
+                <div className="p-2 rounded-lg bg-muted/40 border border-border/50 space-y-1">
+                  <div className="flex items-center gap-1 font-semibold text-foreground">
+                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                    <span>{t('adjacent_colliery', 'Adjacent Colliery')}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {preflightGates.adjacentMines.passed
+                      ? t('adjacent_cleared', 'Cross-mine concurrence: Cleared / NA')
+                      : t('adjacent_pending', 'Adjacent colliery concurrence required')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 1: Target State & Operational Recipient Resolution */}
           <div className="rounded-xl border bg-card p-3.5 space-y-3">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-primary" />
-              {t('step_1_destination', 'Destination Desk & Recipient Resolution')}
+              {t('step_1_destination', 'Destination Desk & Operational Recipient')}
             </span>
 
             {/* Target selection based on action */}
             {watchedAction === 'RETURN' ? (
               <div className="space-y-2">
                 <Label className="text-xs font-semibold">{t('return_destination', 'Return Destination Stage')}</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {backwardTargets.map((target) => (
-                    <button
-                      key={target.code}
-                      type="button"
-                      onClick={() => setValue('toState', target.code, { shouldValidate: true })}
-                      className={`p-2 rounded-lg border text-left text-xs transition-all ${
-                        watchedToState === target.code
-                          ? 'border-amber-600 bg-amber-500/10 font-bold text-foreground'
-                          : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span>{target.label}</span>
-                        {watchedToState === target.code && <Check className="h-3.5 w-3.5 text-amber-600" />}
-                      </div>
-                      <span className="text-[10px] opacity-70 block mt-0.5 font-mono">{target.code}</span>
-                    </button>
-                  ))}
-                </div>
+                {dynamicReturnTargets.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {dynamicReturnTargets.map((target) => (
+                      <button
+                        key={target.code}
+                        type="button"
+                        onClick={() => setValue('toState', target.code, { shouldValidate: true })}
+                        className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
+                          watchedToState === target.code
+                            ? 'border-amber-600 bg-amber-500/10 font-bold text-foreground'
+                            : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-foreground">{target.label}</span>
+                          {watchedToState === target.code && <Check className="h-3.5 w-3.5 text-amber-600" />}
+                        </div>
+                        <span className="text-[10px] opacity-70 block mt-0.5 font-mono">{target.code}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-lg border bg-muted/20 text-xs text-muted-foreground">
+                    {t('no_return_targets', 'Current stage has no prior return destinations available.')}
+                  </div>
+                )}
               </div>
             ) : watchedAction === 'REQUEST_REVIEW' ? (
               <div className="p-3 rounded-lg border border-blue-500/20 bg-blue-500/5 text-xs text-muted-foreground space-y-1">
@@ -493,10 +836,10 @@ export function UnifiedRoutingActionDialog({
               </div>
             )}
 
-            {/* Candidate Recipient Resolution Dropdown */}
+            {/* Operational Candidate Recipient Resolution Dropdown */}
             <div className="space-y-1.5 pt-1 border-t border-border/50">
               <Label htmlFor="desk-recipient-select" className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
-                <span>{t('desk_recipient_label', 'Designated Desk Recipient (Optional)')}</span>
+                <span>{t('desk_recipient_label', 'Designated Desk Recipient (Operational Role)')}</span>
                 {isDesksLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
               </Label>
               <select
@@ -505,18 +848,35 @@ export function UnifiedRoutingActionDialog({
                 onChange={(e) => {
                   const val = e.target.value ? Number(e.target.value) : undefined
                   setValue('targetUserId', val, { shouldValidate: true })
-                  const chosen = candidateUsers.find((u) => u.userId === val)
+                  const chosen = allCandidateUsers.find((u) => u.userId === val)
                   setValue('targetRole', chosen?.role, { shouldValidate: true })
                 }}
                 className="w-full h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="">{t('auto_desk_routing', '-- Automatic Desk Assignment (Unpinned) --')}</option>
-                {candidateUsers.map((u) => (
-                  <option key={u.userId} value={u.userId}>
-                    {u.name} ({u.role})
-                  </option>
+                {groupedCandidates.map((group) => (
+                  <optgroup key={group.role} label={group.role}>
+                    {group.assignees.map((u) => (
+                      <option key={u.userId} value={u.userId}>
+                        {u.name} ({u.role}){u.scopeLabel ? ` — [${u.scopeLabel}]` : ''}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
+
+              {/* Selected Candidate Scope Pill */}
+              {selectedCandidate && (
+                <div className="flex items-center gap-2 mt-1.5 px-2.5 py-1 rounded-md bg-muted/50 border border-border/60 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{selectedCandidate.name}</span>
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/40 text-primary">
+                    {selectedCandidate.role}
+                  </Badge>
+                  {selectedCandidate.scopeLabel && (
+                    <span className="text-[11px] font-mono opacity-80">[{selectedCandidate.scopeLabel}]</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

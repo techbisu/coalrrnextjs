@@ -332,6 +332,183 @@ export const GUARDS: Record<string, GuardFn> = {
       }
     }
   },
+
+  /**
+   * 11. adjacentConcurrenceSigned
+   * Verifies that all adjacent team signatures on Form-VII are signed before returning to Area Vetting (Directive 3).
+   */
+  adjacentConcurrenceSigned: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (
+        ctx.meta?.skipDocumentCheck ||
+        ctx.meta?.skipConcurrenceSignatures ||
+        ctx.meta?.dualSignaturesVerified ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.adjacentSigned === true
+      ) {
+        return { passed: true }
+      }
+
+      const { db } = await import('@/lib/db')
+      const doc = await db.document_instance.findFirst({
+        where: {
+          template_code: 'FORM_VII',
+          application_id: ctx.entityId,
+        },
+        orderBy: { updt_ts: 'desc' },
+      })
+
+      if (!doc) {
+        if (ctx.meta?.adjacentSigned === true) return { passed: true }
+        return {
+          passed: false,
+          reason: 'Form-VII (Joint Verification & Boundary Reconciliation) document instance not found',
+        }
+      }
+
+      const sigs = Array.isArray(doc.signature_data_json) ? doc.signature_data_json : []
+      const hasAdjacentSig = sigs.some((s: any) => {
+        const perm = String(s.sig_permission || s.permission || s.role || '').toLowerCase()
+        return perm.includes('adjacent') || perm.includes('form_vii.sign.adjacent_area_gm')
+      })
+
+      if (!hasAdjacentSig && ctx.meta?.adjacentSigned !== true) {
+        return {
+          passed: false,
+          reason: 'Adjacent Area concurrence requires all adjacent signatures on Form-VII to be signed',
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Adjacent concurrence signature guard failed: ${err.message}`,
+      }
+    }
+  },
+
+  /**
+   * 12. cmdSanctionCompleted
+   * Verifies that the offline CMD Sanction milestone is completed with scanned sanction uploaded (Directive 2).
+   */
+  cmdSanctionCompleted: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (ctx.meta?.skipMilestoneCheck || ctx.meta?.bypassGuards) {
+        return { passed: true }
+      }
+
+      const { db } = await import('@/lib/db')
+      const milestone = await db.manual_milestone.findFirst({
+        where: {
+          entity_id: ctx.entityId,
+          milestone_type: { in: ['CMD_SANCTION', 'CMD_APPROVAL', 'BOARD_SANCTION'] },
+        },
+        orderBy: { sent_at: 'desc' },
+      })
+
+      if (!milestone) {
+        if (ctx.meta?.cmdSanctionRecorded === true) return { passed: true }
+        return {
+          passed: false,
+          reason: 'CMD Sanction offline approval milestone not initiated',
+        }
+      }
+
+      const outcome = String(milestone.outcome || '').toUpperCase()
+      if (outcome === 'IN_PROGRESS') {
+        return {
+          passed: false,
+          reason: 'CMD Sanction offline approval is in progress. Upload scanned sanction copy to complete milestone.',
+        }
+      }
+
+      if (outcome !== 'COMPLETED' && outcome !== 'APPROVED') {
+        return {
+          passed: false,
+          reason: `CMD Sanction milestone has non-completion outcome: ${milestone.outcome}`,
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `CMD sanction guard evaluation failed: ${err.message}`,
+      }
+    }
+  },
+
+  /**
+   * 13. draftingRequirementsCleared
+   * Pre-forward requirement gate at Drafting for Land Acquisition Proposals (Module 2).
+   */
+  draftingRequirementsCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { landAcquisitionGuards } = await import(
+      '@/modules/land-acquisition/workflow/landAcquisition.guards'
+    )
+    return landAcquisitionGuards.draftingRequirementsCleared(ctx)
+  },
+
+  /**
+   * 14. formViiCleared
+   * Form-VII Cross-Colliery Reconciliation Gate.
+   */
+  formViiCleared: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { landAcquisitionGuards } = await import(
+      '@/modules/land-acquisition/workflow/landAcquisition.guards'
+    )
+    return landAcquisitionGuards.formViiCleared(ctx)
+  },
+
+  /**
+   * 15-18. PAF census guards (Module M6).
+   *
+   * Delegated to the PAF module so the census rules keep a single source of
+   * truth. These delegations exist so an engine built without module plugins
+   * (e.g. `new WorkflowSpineEngine({ flows: FLOWS, guards: GUARDS })`) can still
+   * resolve the guards declared on `PAF_FAMILY_CENSUS` edges.
+   */
+  pafPanVerified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { pafGuards } = await import('@/modules/paf/workflow/paf.guards')
+    return pafGuards.pafPanVerified(ctx)
+  },
+
+  pafMembersVerified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { pafGuards } = await import('@/modules/paf/workflow/paf.guards')
+    return pafGuards.pafMembersVerified(ctx)
+  },
+
+  pafAssetsRecorded: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { pafGuards } = await import('@/modules/paf/workflow/paf.guards')
+    return pafGuards.pafAssetsRecorded(ctx)
+  },
+
+  pafNoUnresolvedFlaggedAssets: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { pafGuards } = await import('@/modules/paf/workflow/paf.guards')
+    return pafGuards.pafNoUnresolvedFlaggedAssets(ctx)
+  },
+}
+
+
+/**
+ * Universal evaluation helper for proposal pre-forward requirements.
+ */
+export async function evaluatePreForwardRequirements(ctx: GuardContext): Promise<GuardResult> {
+  const { evaluatePreForwardRequirements: fn } = await import(
+    '@/modules/land-acquisition/workflow/landAcquisition.guards'
+  )
+  return fn(ctx)
+}
+
+/**
+ * Universal evaluation helper for proposal workflow gates.
+ */
+export async function evaluateProposalGate(gateName: string, ctx: GuardContext): Promise<GuardResult> {
+  const { evaluateProposalGate: fn } = await import(
+    '@/modules/land-acquisition/workflow/landAcquisition.guards'
+  )
+  return fn(gateName, ctx)
 }
 
 

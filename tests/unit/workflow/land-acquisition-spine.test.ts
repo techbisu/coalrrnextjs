@@ -208,6 +208,12 @@ const mockFinanceUser: AuthUserSubject = {
   permissions: ['land_acquisition.payment'],
 }
 
+const mockAdjacentSurveyorUser: AuthUserSubject = {
+  id: 112,
+  roles: ['AdjacentAreaGeneralManager', 'AreaGeneralManager', 'AdjacentCollierySurveyor', 'Surveyor', 'CollieryManager', 'UnitOffice', 'Admin'],
+  permissions: ['land_acquisition.forward'],
+}
+
 describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
   let mockPrisma: ReturnType<typeof createMockPrisma>
   let mockEventBus: { publish: any }
@@ -242,7 +248,7 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(res.error).toContain('JUSTIFICATION_TOO_SHORT')
     })
 
-    it('should advance from Drafting to UnitSubmitted and through Reconciled to AreaVetting', async () => {
+    it('should advance from Drafting to UnitSubmitted and directly to AreaVetting, and support Area-dispatched CrossCollieryVerification', async () => {
       // Step 1: Drafting -> UnitSubmitted
       const step1 = await useCase.execute({
         proposalId,
@@ -255,29 +261,42 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(step1.isSuccess).toBe(true)
       expect(step1.value!.toState).toBe(LA_DP_STATES.UNIT_SUBMITTED)
 
-      // Step 2: UnitSubmitted -> Reconciled
+      // Step 2: UnitSubmitted -> AreaVetting (Direct forward from Unit to Area)
       const step2 = await useCase.execute({
-        proposalId,
-        action: 'FORWARD',
-        toState: LA_DP_STATES.RECONCILED,
-        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
-        user: mockUnitOfficeUser,
-        justification: 'Completed unit verification and title search reconciliation with revenue maps.',
-      })
-      expect(step2.isSuccess).toBe(true)
-      expect(step2.value!.toState).toBe(LA_DP_STATES.RECONCILED)
-
-      // Step 3: Reconciled -> AreaVetting
-      const step3 = await useCase.execute({
         proposalId,
         action: 'FORWARD',
         toState: LA_DP_STATES.AREA_VETTING,
         acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
         user: mockUnitOfficeUser,
-        justification: 'Forwarding reconciled direct purchase proposal to Area Office for formal vetting.',
+        justification: 'Completed unit verification and title search; submitting to Area Office for vetting.',
+      })
+      expect(step2.isSuccess).toBe(true)
+      expect(step2.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
+
+      // Step 3: AreaVetting -> CrossCollieryVerification (Area-dispatched)
+      const step3 = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.CROSS_COLLIERY_VERIFICATION,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAreaOfficerUser,
+        justification: 'Dispatching to adjacent colliery surveyor for boundary reconciliation.',
       })
       expect(step3.isSuccess).toBe(true)
-      expect(step3.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
+      expect(step3.value!.toState).toBe(LA_DP_STATES.CROSS_COLLIERY_VERIFICATION)
+
+      // Step 4: CrossCollieryVerification -> AreaVetting (Concurrence granted / return to Area)
+      const step4 = await useCase.execute({
+        proposalId,
+        action: 'FORWARD',
+        toState: LA_DP_STATES.AREA_VETTING,
+        acqModeId: ACQ_MODE_ID.DIRECT_PURCHASE,
+        user: mockAdjacentSurveyorUser,
+        justification: 'Adjacent colliery verified; no boundary overlap detected; concurrence granted.',
+        meta: { adjacentSigned: true },
+      })
+      expect(step4.isSuccess).toBe(true)
+      expect(step4.value!.toState).toBe(LA_DP_STATES.AREA_VETTING)
     })
 
     it('should strictly enforce deed registration number before entering DeedExecuted', async () => {

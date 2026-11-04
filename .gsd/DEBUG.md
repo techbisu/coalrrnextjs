@@ -149,3 +149,115 @@ User raised 3 specific questions:
 - `tests/unit/workflow/RoutingHistoryRoute.test.ts` — 5/5 passing (100% green)
 - `tests/unit/workflow/spine-endpoints.test.ts` — 12/12 passing (100% green)
 - `npx tsc --noEmit` — 0 errors (clean compilation)
+
+## Issue: React duplicate key console error "audit-undefined"
+
+### Observed Problem
+Console error:
+`Encountered two children with the same key, 'audit-undefined'. Keys should be unique so that components maintain their identity across updates.`
+Stack trace:
+- at `label` (`RolePermissionsDialog.tsx:171`)
+- at `Object.render` (`RolesPermissionsView.tsx:79`)
+- at `DataTable.tsx:252`
+
+### Findings & Root Cause Analysis
+1. In PostgreSQL and Prisma, the `permission` model primary key column is `permission_id` (`IPermission { permission_id: string; id?: string }`).
+2. The endpoint `/api/authorization/permissions` and repository calls return permission objects with property `permission_id`.
+3. `RolePermissionsDialog.tsx` typed the `Permission` interface with `id: string` (assuming `p.id` was populated) and accessed `p.id` directly:
+   - Key generation: `key={`${module}-${p.id}`}`.
+   - For any permission from the database, `p.id` was `undefined`.
+   - When multiple permissions under module `"audit"` (e.g. `audit.view`, `audit.export`) were rendered, every label element received key `"audit-undefined"`, triggering the React duplicate key console warning.
+   - Selection state (`selected.has(p.id)`) and save mutations (`selected.map(p.id)`) also operated on `undefined`, breaking checkbox selection and syncing.
+4. Identical pattern affected `UserAccessDialog.tsx`, where `Role` and `Permission` interfaces expected `r.id` and `p.id` while Prisma records hold `r.role_id` and `p.permission_id`.
+5. In `RolesPermissionsView.tsx`, `roleId` and `getRowId` lacked resilient multi-property fallbacks (`role_id || id || name`).
+
+### Fix
+1. **`RolePermissionsDialog.tsx`**:
+   - Updated `Permission` interface to support both `id?: string` and `permission_id?: string`.
+   - Introduced canonical identifier extractor: `const getPermId = (p: Permission): string => p.permission_id || p.id || p.name`.
+   - Updated selection sets, module-level select-all toggles, badge counters, and checkboxes to query `getPermId(p)`.
+   - Updated JSX keys to `key={`${module || 'general'}-${permId}`}` where `permId = getPermId(p) || `perm-${idx}``, guaranteeing 100% unique, defined keys.
+2. **`UserAccessDialog.tsx`**:
+   - Introduced `getRoleId` and `getPermId` helpers supporting both `role_id`/`id` and `permission_id`/`id`.
+   - Updated role and permission selection sets and key generation to guarantee unique keys and robust selection toggling.
+3. **`RolesPermissionsView.tsx`**:
+   - Added robust fallback ID extraction (`role_id || id || name`) for `roleId`, `roleName`, delete handlers, and DataTable `getRowId`.
+4. **`RoleFormDialog.tsx` & `PermissionFormDialog.tsx`**:
+   - Ensured update actions resolve `initialData.role_id || initialData.id` and `initialData.permission_id || initialData.id`.
+
+### Verification
+- `tests/unit/core/authorization/role-permissions-dialog.test.tsx` — 1/1 passing (asserts zero `audit-undefined` or duplicate key console errors).
+- `tests/unit/core/authorization/admin-access-guard.test.tsx` — 5/5 passing.
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passing.
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
+## Issue: `db/seed_demo_paf_data.sql` — relation "paf.paf_id_sequence" does not exist
+
+### Observed Problem
+Running `db/seed_demo_paf_data.sql` failed with:
+`ERROR: relation "paf.paf_id_sequence" does not exist`
+`LINE 121: INSERT INTO paf.paf_id_sequence (proposal_id, last_seq)`
+
+### Findings & Root Cause Analysis
+1. `.agent-memory/schema-map.md` and `prisma/schema.prisma` confirm the `paf` schema has exactly 4 base tables (`paf_asset`, `paf_card`, `paf_family`, `paf_family_member`) and 2 views (`asset`, `family`). There is no table named `paf.paf_id_sequence`.
+2. Migration `db/migrations/M68_drop_paf_id_sequence.sql` explicitly dropped `paf.paf_id_sequence` and `paf.id_sequence` compatibility view because PAF identification transitioned from legacy sequential format (`PAF/<PROJ_CD>/<SEQ>`) to 16-digit CSPRNG Verhoeff codes (DEC-31 / BR-36: 4 area digits + 11 CSPRNG digits + 1 Verhoeff checksum digit) managed collision-free in `src/domain/value-objects/PafId.ts`.
+3. `db/seed_demo_paf_data.sql` contained a vestigial block (lines 120-125) attempting to insert into `paf.paf_id_sequence`. Furthermore, M63 had earlier rekeyed `paf_id_sequence` to `proj_cd` before M68 dropped the table entirely, confirming the `(proposal_id, last_seq)` insert was completely obsolete.
+4. Comprehensive verification of all other tables in `db/seed_demo_paf_data.sql` (`acquisition.acq_proposal`, `master.project`, `paf.paf_card`, `paf.paf_asset`, `paf.paf_family_member`, `public.process`, and `paf.paf_family`) confirmed exact column alignment, constraint compliance (`chk_paf_dep`, `chk_project_status`, `chk_paf_card_type`, `chk_paf_card_status`, `uq_paf_member`, `uq_paf_card_active_per_family`, and `uq_process_entity_flow`), and valid Verhoeff-computed PAF IDs.
+
+### Fix
+- Removed the obsolete `INSERT INTO paf.paf_id_sequence` block (lines 120-125) from `db/seed_demo_paf_data.sql`.
+- Verified that all remaining table operations in `db/seed_demo_paf_data.sql` target valid, existing tables in PostgreSQL / Prisma schema.
+
+### Verification
+- `tests/unit/migrations/migration-status-gate.test.ts` — 8 passed | 2 skipped.
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped.
+- Verhoeff validity check on all 5 demo PAF IDs — all 5 evaluate to `true`.
+
+## Issue: Unit Officer role user not able to see M6 module (PAF Census Register) in login
+
+### Observed Problem
+- Users logged in with "Unit Officer" or operational unit roles (Surveyor, Land Clerk, Colliery Manager, Project Agent) cannot see the M6 module ("PAF Census Register") in their sidebar navigation.
+
+### Findings & Root Cause Analysis
+1. **Sidebar Navigation Definition (`src/lib/constants/navigation.ts` & `src/shared/components/layout/EnterpriseShell.tsx`)**:
+   - `NAV_ITEMS` in `src/lib/constants/navigation.ts` configured item `paf-census` (module `M06`) with `requiredPermission: 'census.view'`.
+   - `EnterpriseShell.tsx` filters `visibleNav`:
+     `if (item.requiredPermission && !hasPermission(user, item.requiredPermission)) return false;`
+   - There is NO permission named `'census.view'` anywhere in the database schema, Prisma migrations, role seeds, or API routes.
+   - The canonical permission defined across the PAF Census module (in `src/core/config/paf.config.ts`, `docs/paf.md`, `db/migrations/M16_paf.sql`, and `src/app/api/paf-census/route.ts`) is `'paf.view'`.
+   - Because `requiredPermission` checked `'census.view'`, `hasPermission(user, 'census.view')` always returned `false` for every non-superadmin user, permanently hiding M06 from the navigation.
+2. **Role Seeds & RBAC Matrix (`prisma/seed/role.seed.ts` & DB State)**:
+   - In PostgreSQL `public.role_has_permission`, the `Unit Officer` role already possessed `paf.view`, but was blocked solely by the navigation mismatch on `'census.view'`.
+   - Operational unit roles (`Surveyor`, `Land Clerk`, `Colliery Manager`, `Project Agent`), however, lacked `paf.view` in `prisma/seed/role.seed.ts` because `baseViewPerms` and `unitOperatorPerms` omitted PAF permissions entirely.
+
+### Fix
+1. **Navigation Configuration (`src/lib/constants/navigation.ts`)**:
+   - Updated `paf-census` `requiredPermission` from `'census.view'` to canonical `'paf.view'`.
+2. **Role Seed Permissions Matrix (`prisma/seed/role.seed.ts`)**:
+   - Added canonical PAF permissions (`paf.view`, `paf.create`, `paf.edit`, `paf.delete`, `paf.census`, `paf.verify`, `paf.lock`, `paf.file.workspace.view`, `paf.file.workspace.upload`, `paf.file.workspace.unlink`) to `CANONICAL_PERMS`.
+   - Added `paf.view` and `paf.file.workspace.view` to `baseViewPerms`.
+   - Added `paf.view`, `paf.create`, `paf.edit`, `paf.census`, `paf.file.workspace.view`, `paf.file.workspace.upload` to `unitOperatorPerms`.
+   - Added `paf.view`, `paf.verify`, `paf.file.workspace.view`, `paf.file.workspace.upload` to `areaReviewerPerms`.
+   - Added `paf.view`, `paf.lock`, `paf.file.workspace.view`, `paf.file.workspace.upload` to `hqApproverPerms`.
+3. **Database Migration Script (`db/migrations/M82_paf_role_permission_alignment.sql`)**:
+   - Created idempotent migration ensuring all 10 canonical PAF permissions exist in `public.permission`.
+   - Granted `paf.view` and unit operational PAF permissions to `Unit Officer`, `Land Clerk`, `Surveyor`, `Colliery Manager`, and `Project Agent`.
+   - Granted `paf.view` and verification permissions to Area roles (`Area Land Officer`, `Area General Manager`, `Area Land Cell Member`, `Area Officer`).
+   - Granted `paf.view` and lock/oversight permissions to HQ and Director roles.
+   - Added validation assertion blocks and registered in `db/migrations/README.md`.
+4. **Unit Test Suite (`tests/unit/core/authorization/navigation-paf-access.test.ts`)**:
+   - Validates that `NAV_ITEMS` assigns `requiredPermission: 'paf.view'` to M06.
+   - Asserts that `Unit Officer` users holding `paf.view` can see M06 in the sidebar.
+   - Asserts that operational unit roles (`Surveyor`, `Land Clerk`, etc.) holding `paf.view` see M06.
+   - Asserts that unpermitted users (e.g. `Citizen` without `paf.view`) and public portal users cannot see M06.
+   - Asserts that `Super Administrator` holding `*` can see M06.
+
+### Verification
+- `tests/unit/core/authorization/navigation-paf-access.test.ts` — 6/6 passed (100% green).
+- `tests/unit/core/authorization/auth-user-guards.test.ts` — 9/9 passed.
+- `tests/unit/core/authorization/admin-access-guard.test.tsx` — 5/5 passed.
+- `tests/unit/core/authorization/rbac-invariants.test.ts` — 13/13 passed.
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8/8 passed.
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
+

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
+import {
+  resolveModeFromWorkflowCode,
+  resolveModeFromAcqModeId,
+  extractModePrefix,
+} from '@/core/config/workflow-mapping.config';
 
 const ok = (data: any) => NextResponse.json(data, { status: 200 });
 const badRequest = (error: string) => NextResponse.json({ error }, { status: 400 });
@@ -123,10 +128,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       currentState = targetStatus.currentStateCode;
     }
     if (targetStatus?.workflowCode) {
-      const wf = targetStatus.workflowCode.toUpperCase();
-      if (wf.includes('_DP') || wf.endsWith('_DP')) modeCode = 'dp';
-      else if (wf.includes('_CBA') || wf.endsWith('_CBA')) modeCode = 'cba';
-      else if (wf.includes('_RFCTLARR') || wf.endsWith('_RFCTLARR')) modeCode = 'rfctlarr';
+      modeCode = resolveModeFromWorkflowCode(targetStatus.workflowCode);
     }
   } catch (err) {
     console.warn('[WorkspaceRoute] Could not resolve current workflow state:', err);
@@ -138,16 +140,10 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
       const proposal = await documentQueryService.getProposal(applicationId, false);
       if (proposal) {
         if (proposal.workflow_code) {
-          const wf = String(proposal.workflow_code).toUpperCase();
-          if (wf.includes('_DP') || wf.endsWith('_DP')) modeCode = 'dp';
-          else if (wf.includes('_CBA') || wf.endsWith('_CBA')) modeCode = 'cba';
-          else if (wf.includes('_RFCTLARR') || wf.endsWith('_RFCTLARR')) modeCode = 'rfctlarr';
+          modeCode = resolveModeFromWorkflowCode(proposal.workflow_code);
         }
         if (!modeCode && proposal.acq_mode_id) {
-          const modeNum = Number(proposal.acq_mode_id);
-          if (modeNum === 6) modeCode = 'dp';
-          else if (modeNum === 1) modeCode = 'cba';
-          else if (modeNum === 2) modeCode = 'rfctlarr';
+          modeCode = resolveModeFromAcqModeId(proposal.acq_mode_id);
         }
       }
     } catch (err) {
@@ -160,7 +156,7 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     if (!state) return null;
     const norm = state.trim().toLowerCase();
     if (norm === 'drafting') return modeCode;
-    return norm.split('_')[0] || null;
+    return extractModePrefix(state)?.replace(/[-_]/g, '') || null;
   };
   const currentMode = stateMode(currentState) || modeCode;
   const stateRank = (state: string | null | undefined): number => {
