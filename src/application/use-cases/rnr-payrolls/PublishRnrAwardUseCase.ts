@@ -37,7 +37,7 @@ export class PublishRnrAwardUseCase implements IUseCase<PublishRnrAwardDto, RnrP
 
     // Concurrency-safe allocation of permanent R&R award number (RNR/<projCd>/<seq>)
     const awardNo =
-      payroll.rr_award_no || (await this.rnrPayrollRepo.allocateAwardNo(payroll.project_id));
+      payroll.rr_award_no || (await this.rnrPayrollRepo.allocateAwardNo(payroll.proposal_id || payroll.project_id || ''));
 
     // Parse existing meta or initialize
     let metaObj: any = {};

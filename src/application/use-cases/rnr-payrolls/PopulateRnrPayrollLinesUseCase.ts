@@ -69,6 +69,7 @@ export class PopulateRnrPayrollLinesUseCase
 
         families = dbFamilies.map((f) => ({
           paf_id: f.paf_id,
+          supersedes_id: f.supersedes_id ?? null,
           proposal_id: f.proposal_id,
           proj_cd: f.proj_cd,
           family_head_name: f.family_head_name,
@@ -122,6 +123,50 @@ export class PopulateRnrPayrollLinesUseCase
         }
       }
 
+      // Supersession & Downstream Referential Integrity (Area 1)
+      let predecessorLines: RnrPayrollLineData[] = [];
+      let predecessorSnapshot: Record<string, unknown> | null = null;
+
+      if (family.supersedes_id && this.rnrPayrollRepo.findLinesByPafId) {
+        predecessorLines = await this.rnrPayrollRepo.findLinesByPafId(
+          input.payroll_id,
+          family.supersedes_id
+        );
+
+        if (predecessorLines.length > 0) {
+          const predecessorTotalValuation = predecessorLines.reduce(
+            (sum, l) => sum.plus(new Decimal(String(l.amount || '0'))),
+            new Decimal(0)
+          ).toFixed(2);
+
+          predecessorSnapshot = {
+            paf_id: family.supersedes_id,
+            head_name: predecessorLines[0]?.payee_name || 'N/A',
+            pan_last4: predecessorLines[0]?.payee_pan_last4 || null,
+            line_ids: predecessorLines.map((l) => l.id),
+            total_valuation: predecessorTotalValuation,
+            asset_count: predecessorLines.filter((l) => l.paf_asset_id).length,
+            superseded_at: new Date().toISOString(),
+          };
+
+          // Retire predecessor lines from this draft payroll
+          for (const oldLine of predecessorLines) {
+            await this.rnrPayrollRepo.deleteLine(oldLine.id, input.payroll_id);
+          }
+        }
+      }
+
+      const pafSnapshot = {
+        paf_id: family.paf_id,
+        family_head_name: family.family_head_name,
+        pan_last4: family.pan_last4 || null,
+        category: family.category,
+        census_state: 'LOCKED',
+        asset_count: family.paf_assets?.length ?? 0,
+        timestamp: new Date().toISOString(),
+        ...(predecessorSnapshot ? { predecessor: predecessorSnapshot } : {}),
+      };
+
       const entitlementPkg = RnrEntitlementCalculationService.calculateEntitlements(family);
 
       // Compute or resolve PAN hash
@@ -130,7 +175,7 @@ export class PopulateRnrPayrollLinesUseCase
         payeePanHash = IdentityCryptoService.hashPAN(family.pan_no);
       }
 
-      for (const item of entitlementPkg.items) {
+      for (const [idx, item] of entitlementPkg.items.entries()) {
         // Map item code to line_kind
         let lineKind: string = item.code;
         if (item.code === 'HOUSE_PLOT') {
@@ -140,6 +185,8 @@ export class PopulateRnrPayrollLinesUseCase
 
         const itemAmountStr = item.amount.toFixed(2);
         totalMaterialized = totalMaterialized.plus(item.amount);
+
+        const supersedesLineId = predecessorLines[idx]?.id || predecessorLines[0]?.id || null;
 
         const line = await this.rnrPayrollRepo.addLine({
           payroll_id: input.payroll_id,
@@ -169,6 +216,8 @@ export class PopulateRnrPayrollLinesUseCase
             amount: itemAmountStr,
           },
           vulnerability_flag: item.code === 'VULNERABLE' ? 'VULNERABLE_GRANT' : null,
+          supersedes_id: supersedesLineId,
+          paf_snapshot: pafSnapshot,
         });
 
         materializedLines.push(line);

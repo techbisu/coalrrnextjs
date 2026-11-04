@@ -1275,6 +1275,7 @@ model acq_proposal {
   compensation_payroll       compensation_payroll[]
   record                     record[]
   payroll                    payroll[]
+  import_quarantine          import_quarantine[]
 
   @@index([area_cd, mine_cd], map: "idx_acq_proposal_area_mine")
   @@index([proj_cd], map: "idx_acq_proposal_proj", where: raw("(del_ts IS NULL)"))
@@ -1648,6 +1649,7 @@ model paf_family {
   client_ts            BigInt?
   sync_id              String?             @db.Uuid
   superseded_by        String?
+  supersedes_id        String?             @db.VarChar(64)
   entry_by             String              @db.VarChar(64)
   entry_ts             BigInt
   updt_by              String?             @db.VarChar(64)
@@ -1690,6 +1692,29 @@ model paf_family_member {
   @@unique([paf_id, member_name, relation], map: "uq_paf_member")
   @@index([paf_id], map: "idx_paf_member_family")
   @@index([owner_id], map: "idx_paf_family_member_owner_id")
+  @@schema("paf")
+}
+
+model import_quarantine {
+  quarantine_id String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id   String       @db.Uuid
+  row_number    Int
+  raw_payload   Json
+  error_code    String       @db.VarChar(50)
+  error_message String
+  pan_hash      String?      @db.Char(64)
+  pan_last4     String?      @db.VarChar(4)
+  source        String       @default("AGENCY_IMPORT") @db.VarChar(50)
+  status        String       @default("QUARANTINED") @db.VarChar(30)
+  entry_by      String       @db.VarChar(64)
+  entry_ts      BigInt       @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
+  resolved_by   String?      @db.VarChar(64)
+  resolved_ts   BigInt?
+  acq_proposal  acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_import_quarantine_proposal")
+
+  @@index([proposal_id], map: "idx_quarantine_proposal")
+  @@index([pan_hash], map: "idx_quarantine_pan", where: raw("(pan_hash IS NOT NULL)"))
+  @@index([status], map: "idx_quarantine_status")
   @@schema("paf")
 }
 
@@ -1974,7 +1999,6 @@ model sor_rate {
 model payroll {
   id               String        @id
   payroll_code     String
-  project_id       String
   state            String        @default("Drafting") @db.VarChar(30)
   family_count     Int           @default(0)
   total_award      Decimal       @default(0.00) @db.Decimal(18, 2)
@@ -1990,7 +2014,6 @@ model payroll {
   acqu_mode        acqu_mode?    @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
   acq_proposal     acq_proposal? @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@index([project_id], map: "idx_rp_project")
   @@index([state], map: "idx_rp_state")
   @@index([proposal_id], map: "idx_rp_proposal", where: raw("(proposal_id IS NOT NULL)"))
   @@schema("rnr")
@@ -2026,6 +2049,8 @@ model payroll_line {
   expert_amount           Decimal?    @db.Decimal(18, 2)
   valuation_cert_file_ids String[]    @default([])
   vulnerability_flag      String?     @db.VarChar(30)
+  supersedes_id           String?     @db.VarChar(64)
+  paf_snapshot            Json?
   asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([payroll_id, line_kind], map: "idx_rnl_kind")

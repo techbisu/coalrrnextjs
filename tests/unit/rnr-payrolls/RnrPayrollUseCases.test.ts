@@ -143,19 +143,19 @@ describe('R&R Payroll Use Cases', () => {
     it('creates payroll with validated schema inputs', async () => {
       const useCase = new CreateRnrPayrollUseCase(repo);
       const res = await useCase.execute({
-        project_id: 'PRJ001',
+        proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
         is_rfctlarr_mode: true,
       });
       expect(res.isSuccess).toBe(true);
-      expect(res.value!.project_id).toBe('PRJ001');
+      expect(res.value!.proposal_id).toBe('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
       expect(res.value!.is_rfctlarr_mode).toBe(true);
       expect(res.value!.state).toBe('Drafting');
     });
 
-    it('rejects if project_id is missing', async () => {
+    it('rejects if proposal_id is missing', async () => {
       const useCase = new CreateRnrPayrollUseCase(repo);
       const res = await useCase.execute({
-        project_id: '',
+        proposal_id: '',
       });
       expect(res.isFailure).toBe(true);
       expect(res.error).toContain('Validation failed');

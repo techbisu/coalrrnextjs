@@ -1,6 +1,7 @@
 export interface RnrPayrollData {
   id: string;
-  project_id: string;
+  project_id?: string;
+  proj_cd?: string;
   projectName?: string;
   payroll_code: string;
   proposal_id?: string | null;
@@ -47,6 +48,8 @@ export interface RnrPayrollLineData {
   rate_snapshot?: any;
   valuation_cert_file_ids?: string[] | null;
   vulnerability_flag?: string | null;
+  supersedes_id?: string | null;
+  paf_snapshot?: any;
   entry_by?: string | null;
   entry_ts: string;
   updt_ts?: string;
@@ -59,23 +62,25 @@ export interface IRnrPayrollRepository {
   count(): Promise<number>;
   findBuilderData(proposalId: string): Promise<any[]>;
   create(data: {
-    project_id: string;
-    payroll_code?: string;
     proposal_id?: string | null;
+    payroll_code?: string;
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
+    project_id?: string | null;
   }): Promise<RnrPayrollData>;
   addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData>;
   findLineById(lineId: string, payroll_id?: string): Promise<RnrPayrollLineData | null>;
   findLineByAssetId(assetId: string): Promise<RnrPayrollLineData | null>;
   /** Number of existing lines for a family on a payroll — makes CENSUS_LOCKED population idempotent. */
   countLinesForPaf?(payrollId: string, pafId: string): Promise<number>;
+  /** Find lines for a family on a specific payroll */
+  findLinesByPafId?(payrollId: string, pafId: string): Promise<RnrPayrollLineData[]>;
   updateLine(lineId: string, data: Partial<Omit<RnrPayrollLineData, 'id' | 'entry_ts' | 'payroll_id'>>): Promise<RnrPayrollLineData>;
   deleteLine(lineId: string, payroll_id?: string): Promise<void>;
   generateVulnerabilityLines(payrollId: string, pafId: string): Promise<{ count: number; total_extra?: string }>;
   updateState(id: string, state: string, rrAwardNo?: string, meta?: any): Promise<RnrPayrollData>;
-  allocateAwardNo(projectId: string): Promise<string>;
+  allocateAwardNo(identifier: string): Promise<string>;
   recomputeTotal(payrollId: string): Promise<{ family_count: number; total_award: string }>;
   delete(id: string): Promise<void>;
   getSorRates?(): Promise<Array<{ code: string; label: string; rate_per_unit: number; unit: string }>>;

@@ -19,9 +19,12 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         ? String(p.total_value)
         : '0.00';
 
+    const projCd = p.proj_cd ? String(p.proj_cd) : p.project_id ? String(p.project_id) : undefined;
+
     return {
       id: String(p.id),
-      project_id: String(p.project_id),
+      project_id: projCd,
+      proj_cd: projCd,
       projectName: p.projectName || p.projNm || undefined,
       payroll_code: String(p.payroll_code),
       proposal_id: p.proposal_id ? String(p.proposal_id) : null,
@@ -78,6 +81,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       rate_snapshot: l.rate_snapshot ?? null,
       valuation_cert_file_ids: Array.isArray(l.valuation_cert_file_ids) ? l.valuation_cert_file_ids : null,
       vulnerability_flag: l.vulnerability_flag ? String(l.vulnerability_flag) : null,
+      supersedes_id: l.supersedes_id ? String(l.supersedes_id) : null,
+      paf_snapshot: l.paf_snapshot ?? null,
       entry_by: l.entry_by ? String(l.entry_by) : null,
       entry_ts: l.entry_ts instanceof Date ? l.entry_ts.toISOString() : l.entry_ts ? new Date(l.entry_ts).toISOString() : new Date().toISOString(),
       updt_ts: l.updt_ts instanceof Date ? l.updt_ts.toISOString() : l.updt_ts ? new Date(l.updt_ts).toISOString() : undefined,
@@ -89,12 +94,14 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       const rows = await db.$queryRaw<any[]>`
         SELECT 
           p.*,
+          ap.proj_cd,
           pr.proj_nm AS "projectName",
           COUNT(l.id)::int AS "lineCount"
         FROM rnr.payroll p
-        LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
+        LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
+        LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
         LEFT JOIN rnr.payroll_line l ON l.payroll_id = p.id
-        GROUP BY p.id, pr.proj_nm
+        GROUP BY p.id, ap.proj_cd, pr.proj_nm
         ORDER BY p.entry_ts DESC
       `;
       if (rows && rows.length >= 0) {
@@ -106,17 +113,25 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     const payrolls = await db.payroll.findMany({
       orderBy: { entry_ts: 'desc' },
+      include: {
+        acq_proposal: {
+          select: {
+            proj_cd: true,
+            project: { select: { projNm: true } },
+          },
+        },
+      },
     });
-
-    const projectIds = [...new Set(payrolls.map((p) => p.project_id))];
-    const projects = await db.project.findMany({ where: { projCd: { in: (projectIds as string[]) } } });
-    const projectMap = new Map(projects.map((p) => [p.projCd, p]));
 
     return payrolls.map((p) => ({
       id: p.id.toString(),
-      project_id: p.project_id.toString(),
-      projectName: projectMap.get(p.project_id)?.projNm || undefined,
+      project_id: p.acq_proposal?.proj_cd || undefined,
+      proj_cd: p.acq_proposal?.proj_cd || undefined,
+      projectName: p.acq_proposal?.project?.projNm || undefined,
       payroll_code: p.payroll_code,
+      proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
+      acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      rr_award_no: p.rr_award_no ?? null,
       state: p.state,
       total_award: p.total_award.toString(),
       total_value: p.total_award.toString(),
@@ -132,9 +147,11 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       const pRows = await db.$queryRaw<any[]>`
         SELECT 
           p.*,
+          ap.proj_cd,
           pr.proj_nm AS "projectName"
         FROM rnr.payroll p
-        LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
+        LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
+        LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
         WHERE p.id = ${id}
         LIMIT 1
       `;
@@ -161,6 +178,14 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     const p = await db.payroll.findUnique({
       where: { id },
+      include: {
+        acq_proposal: {
+          select: {
+            proj_cd: true,
+            project: { select: { projNm: true } },
+          },
+        },
+      },
     });
     if (!p) return null;
 
@@ -169,13 +194,15 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       orderBy: { entry_ts: 'asc' },
     });
 
-    const project = await db.project.findUnique({ where: { projCd: p.project_id } });
-
     return {
       id: p.id.toString(),
-      project_id: p.project_id.toString(),
-      projectName: project?.projNm || undefined,
+      project_id: p.acq_proposal?.proj_cd || undefined,
+      proj_cd: p.acq_proposal?.proj_cd || undefined,
+      projectName: p.acq_proposal?.project?.projNm || undefined,
       payroll_code: p.payroll_code,
+      proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
+      acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      rr_award_no: p.rr_award_no ?? null,
       state: p.state,
       total_award: p.total_award.toString(),
       total_value: p.total_award.toString(),
@@ -208,9 +235,11 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
       const pRows = await db.$queryRaw<any[]>`
         SELECT 
           p.*,
+          ap.proj_cd,
           pr.proj_nm AS "projectName"
         FROM rnr.payroll p
-        LEFT JOIN master.project pr ON pr.proj_cd = p.project_id
+        LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
+        LEFT JOIN master.project pr ON pr.proj_cd = ap.proj_cd
         WHERE p.proposal_id = ${proposalId}::uuid AND p.state = ${state}
         ORDER BY p.entry_ts DESC
         LIMIT 1
@@ -227,10 +256,34 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         proposal_id: proposalId,
         state,
       },
+      include: {
+        acq_proposal: {
+          select: {
+            proj_cd: true,
+            project: { select: { projNm: true } },
+          },
+        },
+      },
     });
     if (!p) return null;
 
-    return this.mapPayrollRow(p);
+    return {
+      id: p.id.toString(),
+      project_id: p.acq_proposal?.proj_cd || undefined,
+      proj_cd: p.acq_proposal?.proj_cd || undefined,
+      projectName: p.acq_proposal?.project?.projNm || undefined,
+      payroll_code: p.payroll_code,
+      proposal_id: p.proposal_id ? p.proposal_id.toString() : null,
+      acq_mode_id: p.acq_mode_id != null ? Number(p.acq_mode_id) : null,
+      rr_award_no: p.rr_award_no ?? null,
+      state: p.state,
+      total_award: p.total_award.toString(),
+      total_value: p.total_award.toString(),
+      family_count: p.family_count,
+      lineCount: 0,
+      entry_ts: p.entry_ts?.toISOString() ?? new Date().toISOString(),
+      updt_ts: p.updt_ts?.toISOString() ?? new Date().toISOString(),
+    };
   }
 
   async count(): Promise<number> {
@@ -307,28 +360,49 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
   }
 
   async create(data: {
-    project_id: string;
+    proposal_id: string;
     payroll_code?: string;
-    proposal_id?: string | null;
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
+    project_id?: string;
   }): Promise<RnrPayrollData> {
     const id = randomUUID();
     const payrollCode = data.payroll_code || `RNR-${new Date().getFullYear()}-${id.slice(0, 4).toUpperCase()}`;
     const now = new Date();
 
+    let projCd = data.project_id;
+    let projNm: string | undefined;
+    let acqModeId = data.acq_mode_id ?? null;
+
+    if (data.proposal_id) {
+      try {
+        const proposal = await db.acq_proposal.findUnique({
+          where: { proposal_id: data.proposal_id },
+          include: { project: true },
+        });
+        if (proposal) {
+          projCd = projCd || proposal.proj_cd;
+          projNm = proposal.project?.projNm;
+          if (acqModeId == null && proposal.acq_mode_id != null) {
+            acqModeId = Number(proposal.acq_mode_id);
+          }
+        }
+      } catch {
+        // Fallback or ignore
+      }
+    }
+
     try {
       await db.$executeRaw`
         INSERT INTO rnr.payroll (
-          id, payroll_code, proposal_id, project_id, acq_mode_id,
+          id, payroll_code, proposal_id, acq_mode_id,
           state, family_count, total_award, is_rfctlarr_mode, meta, entry_ts, updt_ts
         ) VALUES (
           ${id},
           ${payrollCode},
-          ${data.proposal_id ? data.proposal_id : null}::uuid,
-          ${data.project_id},
-          ${data.acq_mode_id ? BigInt(data.acq_mode_id) : null},
+          ${data.proposal_id}::uuid,
+          ${acqModeId ? BigInt(acqModeId) : null},
           'Drafting',
           0,
           0.00,
@@ -339,15 +413,14 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         )
       `;
 
-      const project = await db.project.findUnique({ where: { projCd: data.project_id } });
-
       return {
         id,
-        project_id: data.project_id,
-        projectName: project?.projNm || undefined,
+        project_id: projCd,
+        proj_cd: projCd,
+        projectName: projNm,
         payroll_code: payrollCode,
-        proposal_id: data.proposal_id ?? null,
-        acq_mode_id: data.acq_mode_id ?? null,
+        proposal_id: data.proposal_id,
+        acq_mode_id: acqModeId,
         state: 'Drafting',
         family_count: 0,
         total_award: '0.00',
@@ -366,22 +439,23 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     const payroll = await db.payroll.create({
       data: {
         id,
-        project_id: data.project_id,
+        proposal_id: data.proposal_id,
         payroll_code: payrollCode,
+        acq_mode_id: acqModeId ? BigInt(acqModeId) : null,
         state: 'Drafting',
         total_award: new Decimal('0.00'),
         updt_ts: now,
       },
     });
-    const project = await db.project.findUnique({ where: { projCd: payroll.project_id } });
 
     return {
       id: payroll.id,
-      project_id: payroll.project_id,
-      projectName: project?.projNm || undefined,
+      project_id: projCd,
+      proj_cd: projCd,
+      projectName: projNm,
       payroll_code: payroll.payroll_code,
-      proposal_id: data.proposal_id ?? null,
-      acq_mode_id: data.acq_mode_id ?? null,
+      proposal_id: data.proposal_id,
+      acq_mode_id: acqModeId,
       state: payroll.state,
       total_award: payroll.total_award.toString(),
       total_value: payroll.total_award.toString(),
@@ -440,6 +514,13 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     })
   }
 
+  async findLinesByPafId(payrollId: string, pafId: string): Promise<RnrPayrollLineData[]> {
+    const rows = await db.payroll_line.findMany({
+      where: { payroll_id: payrollId, paf_id: pafId },
+    });
+    return rows.map((r: any) => this.mapLineRow(r));
+  }
+
   async addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData> {
     // Invariant check: one asset, one payment, ever
     if (data.paf_asset_id) {
@@ -462,6 +543,7 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           asset_class, asset_type_id, asset_description, plot_no,
           quantity, unit, sor_rate_code, rate_per_unit, amount,
           rate_snapshot, valuation_cert_file_ids, vulnerability_flag,
+          supersedes_id, paf_snapshot,
           entry_by, entry_ts, updt_ts
         ) VALUES (
           ${id},
@@ -486,6 +568,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
           ${data.rate_snapshot ? JSON.stringify(data.rate_snapshot) : null}::jsonb,
           ${data.valuation_cert_file_ids ?? []},
           ${data.vulnerability_flag ?? null},
+          ${data.supersedes_id ?? null},
+          ${data.paf_snapshot ? JSON.stringify(data.paf_snapshot) : null}::jsonb,
           ${data.entry_by ?? null},
           ${now},
           ${now}
@@ -519,6 +603,8 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         unit: data.unit ?? null,
         amount: new Decimal(amountDec).toNumber(),
         rate_snapshot: data.rate_snapshot ? JSON.parse(JSON.stringify(data.rate_snapshot)) : undefined,
+        supersedes_id: data.supersedes_id ?? null,
+        paf_snapshot: data.paf_snapshot ? JSON.parse(JSON.stringify(data.paf_snapshot)) : undefined,
         entry_ts: now,
         updt_ts: now,
       },
@@ -778,10 +864,26 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     return { count, total_extra: totalExtra.toFixed(2) };
   }
 
-  async allocateAwardNo(projectId: string): Promise<string> {
+  async allocateAwardNo(identifier: string): Promise<string> {
+    let projCd = identifier;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
+    if (isUuid) {
+      try {
+        const proposal = await db.acq_proposal.findUnique({
+          where: { proposal_id: identifier },
+          select: { proj_cd: true },
+        });
+        if (proposal?.proj_cd) {
+          projCd = proposal.proj_cd;
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const rows = await db.$queryRaw<any[]>`
-        SELECT rnr.allocate_rr_award_no(${projectId}) AS award_no
+        SELECT rnr.allocate_rr_award_no(${projCd}) AS award_no
       `;
       if (rows && rows[0]?.award_no) {
         return rows[0].award_no;
@@ -791,10 +893,10 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     }
 
     const count = await db.payroll.count({
-      where: { project_id: projectId },
+      where: isUuid ? { proposal_id: identifier } : undefined,
     });
     const seq = String(count + 1).padStart(4, '0');
-    return `RNR/${projectId}/${seq}`;
+    return `RNR/${projCd}/${seq}`;
   }
 
   async updateState(

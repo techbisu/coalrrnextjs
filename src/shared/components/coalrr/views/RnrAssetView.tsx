@@ -167,7 +167,8 @@ export interface RnrPayroll {
   id: string
   payroll_code: string
   projectName?: string
-  project_id: string
+  project_id?: string
+  proj_cd?: string
   proposal_id?: string | null
   state: string
   total_award?: string
@@ -189,10 +190,11 @@ export interface RnrPayroll {
   updt_ts: string
 }
 
-interface ProjectOption {
+interface ProposalOption {
   id: string
-  name: string
-  mine_cd: string
+  proposal_no: string
+  proj_cd?: string
+  project_name?: string
 }
 
 interface PafRecord {
@@ -223,11 +225,17 @@ async function fetchDynamicRates(): Promise<DynamicRateItem[]> {
   return r.json()
 }
 
-async function fetchProjects(): Promise<ProjectOption[]> {
-  const r = await fetch('/api/projects')
-  if (!r.ok) throw new Error('Failed to load projects')
+async function fetchProposals(): Promise<ProposalOption[]> {
+  const r = await fetch('/api/proposals')
+  if (!r.ok) return []
   const json = await r.json()
-  return json?.data || json
+  const list = Array.isArray(json) ? json : json?.data || []
+  return list.map((p: any) => ({
+    id: p.id || p.proposal_id,
+    proposal_no: p.proposal_no || p.acq_proposal_no || p.id,
+    proj_cd: p.proj_cd || p.project_id || '',
+    project_name: p.project_name || p.projectName || p.proj_cd || '',
+  }))
 }
 
 async function fetchPafRecords(): Promise<PafRecord[]> {
@@ -250,7 +258,7 @@ export function RnrAssetView() {
   const [explicitPayrollId, setExplicitPayrollId] = React.useState<string | null>(null)
   const [activeTab, setActiveTab] = React.useState<string>('payee-schedule')
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
-  const [selectedProjectId, setSelectedProjectId] = React.useState('')
+  const [selectedProposalId, setSelectedProposalId] = React.useState('')
   const [actorRole, setActorRole] = React.useState('unit_office')
 
   // Modals state
@@ -272,9 +280,9 @@ export function RnrAssetView() {
     queryFn: fetchRnrPayrolls,
   })
 
-  const { data: projects } = useQuery({
-    queryKey: ['projects-rnr'],
-    queryFn: fetchProjects,
+  const { data: proposals = [] } = useQuery({
+    queryKey: ['proposals-rnr'],
+    queryFn: fetchProposals,
   })
 
   const { data: pafRecords = [] } = useQuery({
@@ -298,11 +306,11 @@ export function RnrAssetView() {
 
   // ── Mutations ──
   const createMutation = useMutation({
-    mutationFn: async (project_id: string) => {
+    mutationFn: async (proposal_id: string) => {
       const r = await fetch('/api/rnr-payrolls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id, is_rfctlarr_mode: true }),
+        body: JSON.stringify({ proposal_id, is_rfctlarr_mode: true }),
       })
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
@@ -311,10 +319,10 @@ export function RnrAssetView() {
       return r.json()
     },
     onSuccess: (p: RnrPayroll) => {
-      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to project ${p.projectName || p.project_id}` })
+      toast.success(`R&R Payroll ${p.payroll_code} created`, { description: `Linked to ${p.projectName || p.proposal_id || 'Proposal'}` })
       setExplicitPayrollId(p.id)
       setCreateDialogOpen(false)
-      setSelectedProjectId('')
+      setSelectedProposalId('')
       qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
     },
     onError: (e: Error) => toast.error('Creation failed', { description: e.message }),
@@ -474,7 +482,7 @@ export function RnrAssetView() {
           <div className="flex items-center gap-4">
             <div className="text-right">
               <p className="font-mono text-base font-semibold">{payroll.payroll_code}</p>
-              <p className="text-xs text-muted-foreground">{payroll.projectName || `Project ${payroll.project_id}`}</p>
+              <p className="text-xs text-muted-foreground">{payroll.projectName || (payroll.proposal_id ? `Proposal ${payroll.proposal_id}` : `Batch ${payroll.id}`)}</p>
             </div>
             <StateBadge state={payroll.state} meta={RNR_STATE_META[payroll.state]} size="md" />
           </div>
@@ -698,20 +706,20 @@ export function RnrAssetView() {
           <DialogHeader>
             <DialogTitle>Create New R&amp;R Payroll Batch</DialogTitle>
             <DialogDescription>
-              Initialize a clean M7 statutory payroll batch under an active project.
+              Initialize a clean M7 statutory payroll batch under an active acquisition proposal.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Acquisition Project</Label>
-              <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+              <Label className="text-xs font-medium text-muted-foreground">Acquisition Proposal</Label>
+              <Select value={selectedProposalId} onValueChange={setSelectedProposalId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a project…" />
+                  <SelectValue placeholder="Select a proposal…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {projects?.map((p) => (
+                  {proposals?.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.name} ({p.mine_cd})
+                      {p.proposal_no} {p.project_name ? `(${p.project_name})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -724,8 +732,8 @@ export function RnrAssetView() {
             </Button>
             <Button
               className="bg-brand hover:bg-brand/90 text-white"
-              disabled={!selectedProjectId || createMutation.isPending}
-              onClick={() => createMutation.mutate(selectedProjectId)}
+              disabled={!selectedProposalId || createMutation.isPending}
+              onClick={() => createMutation.mutate(selectedProposalId)}
             >
               {createMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Create Batch

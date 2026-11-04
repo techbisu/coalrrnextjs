@@ -12,9 +12,9 @@
 - **Highest Applied Migration**: `20260814170000_move_proposal_flags_to_entity_flag`
 - **Unexecuted Migration Files Count**: `3` (20260814143000_create_entity_flag, 20260923000054_auth_session_last_activity_at, 20260925140000_add_ecl_approval_columns_to_form_i_claim)
 - **Total Schemas**: `13`
-- **Total Base Tables**: `121`
+- **Total Base Tables**: `122`
 - **Total Views**: `8`
-- **Total Foreign Keys**: `102`
+- **Total Foreign Keys**: `103`
 
 ## Schema Overview
 
@@ -28,12 +28,12 @@
 | `edx` | 1 | 0 | 1 | External data exchange with state revenue, forest departments, and lawyers |
 | `employment` | 3 | 0 | 3 | Nominee pooling, statutory employment applications, and atomic appointment sequences |
 | `master` | 39 | 2 | 41 | Enterprise master data, mining hierarchies, geography, rates, and checklist rules |
-| `paf` | 4 | 2 | 6 | Project Affected Family (PAF) census, family structures, asset records, and cards |
+| `paf` | 5 | 2 | 7 | Project Affected Family (PAF) census, family structures, asset records, and cards |
 | `payroll` | 2 | 1 | 3 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 3 | 0 | 3 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
 | `public` | 42 | 3 | 45 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
 | `rnr` | 3 | 0 | 3 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **121** | **8** | **129** | Complete Database Topology |
+| **Total (13 Schemas)** | **122** | **8** | **130** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
@@ -132,8 +132,9 @@
 - `master.mine_master` [VIEW] | model: NO-MODEL | read-only database view
 - `master.project_quota_status` [VIEW] | model: NO-MODEL | read-only database view
 
-### Schema: `paf` (4 tables, 2 views)
+### Schema: `paf` (5 tables, 2 views)
 
+- `paf.import_quarantine` | PK: quarantine_id | FKs: proposal_id -> acquisition.acq_proposal.proposal_id | model: import_quarantine | rows: empty (0) | -
 - `paf.paf_asset` | PK: asset_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_asset.asset_id | model: paf_asset | rows: empty (0) | -
 - `paf.paf_card` | PK: card_id | FKs: paf_id -> paf.paf_family.paf_id, superseded_by -> paf.paf_card.card_id | model: paf_card | rows: empty (0) | unique: [paf_card_card_no_key]; check: [chk_paf_card_status, chk_paf_card_type]
 - `paf.paf_family` | PK: paf_id | FKs: owner_id -> master.land_owner.owner_id, proj_cd -> master.project.proj_cd, proposal_id -> acquisition.acq_proposal.proposal_id, superseded_by -> paf.paf_family.paf_id | model: paf_family | rows: empty (0) | check: [chk_paf_dep]
@@ -273,6 +274,7 @@
 | `master.project.gis_plot_id` | `master.gis_plot.gis_plot_id` | `project_gis_plot_id_fkey` | COMPLIANT |
 | `master.project.tenant_id` | `master.tenant.tenant_id` | `fk_project_tenant` | COMPLIANT |
 | `master.sor_rate.asset_type_id` | `master.asset_type.asset_type_id` | `sor_rate_asset_type_id_fkey` | COMPLIANT |
+| `paf.import_quarantine.proposal_id` | `acquisition.acq_proposal.proposal_id` | `fk_import_quarantine_proposal` | COMPLIANT |
 | `paf.paf_asset.paf_id` | `paf.paf_family.paf_id` | `paf_asset_paf_id_fkey` | COMPLIANT |
 | `paf.paf_asset.superseded_by` | `paf.paf_asset.asset_id` | `paf_asset_superseded_by_fkey` | APPROVED_EXCEPTION (self-referential hierarchy / versioning chain) |
 | `paf.paf_card.paf_id` | `paf.paf_family.paf_id` | `paf_card_paf_id_fkey` | COMPLIANT |
@@ -322,7 +324,7 @@
 | `rnr.payroll.acq_mode_id` | `master.acqu_mode.acq_mode_id` | `payroll_acq_mode_id_fkey` | COMPLIANT |
 | `rnr.payroll.proposal_id` | `acquisition.acq_proposal.proposal_id` | `payroll_proposal_id_fkey` | COMPLIANT |
 
-- **FK Audit Summary**: 102 total FKs | 82 Compliant | 8 Approved Whitelist Exceptions | 12 Violations
+- **FK Audit Summary**: 103 total FKs | 83 Compliant | 8 Approved Whitelist Exceptions | 12 Violations
 
 ## Appendix B: Anomaly Appendix
 
@@ -359,4 +361,5 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.employment_application.nominee_pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 66a01cc2cf26b667a9826511984fb0bf5eb655707f6249c7093642d7922603dd -->
+
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 010d3b76ae648cc549e351e89c59d6375188b62eb958261c87ae744d119829b6 -->

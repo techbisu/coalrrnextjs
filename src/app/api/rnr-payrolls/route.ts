@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     
     if (result.isSuccess) {
       await Container.auditService.logCustomAction({
-        activity: `Created R&R payroll ${result.value.payroll_code || result.value.id} for project ${result.value.project_id}`,
+        activity: `Created R&R payroll ${result.value.payroll_code || result.value.id} for proposal ${result.value.proposal_id || result.value.projectName || result.value.project_id || ''}`,
         userId: auth.user.id,
       })
       return ok(result.value, { status: 201 })

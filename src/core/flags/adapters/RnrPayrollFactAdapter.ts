@@ -19,7 +19,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
         p.id,
         p.payroll_code,
         p.proposal_id,
-        p.project_id,
+        ap.proj_cd AS project_id,
         p.acq_mode_id,
         p.rr_award_no,
         p.state,
@@ -31,10 +31,11 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
         COALESCE(SUM(l.amount), 0)::numeric AS line_total,
         COUNT(CASE WHEN l.payee_pan_hash IS NULL OR pf.pan_verified IS NOT TRUE THEN 1 END)::int AS unverified_pan_count
       FROM rnr.payroll p
+      LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
       LEFT JOIN rnr.payroll_line l ON l.payroll_id = p.id
       LEFT JOIN paf.paf_family pf ON l.paf_id = pf.paf_id
       WHERE p.id = ${entityId}
-      GROUP BY p.id, p.payroll_code, p.proposal_id, p.project_id, p.acq_mode_id, p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
+      GROUP BY p.id, p.payroll_code, p.proposal_id, ap.proj_cd, p.acq_mode_id, p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
     `.catch(() => [] as any[])
 
     if (rawRows.length > 0) {
@@ -92,6 +93,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
     try {
       const payroll = await db.payroll.findUnique({
         where: { id: entityId },
+        include: { acq_proposal: { select: { proj_cd: true } } },
       })
 
       if (payroll) {
@@ -135,7 +137,7 @@ export class RnrPayrollFactAdapter implements IFactSourceAdapter {
           payroll_id: payroll.id,
           payroll_code: payroll.payroll_code,
           proposal_id: payroll.proposal_id,
-          project_id: payroll.project_id,
+          project_id: payroll.acq_proposal?.proj_cd || undefined,
           state: payroll.state,
           status: payroll.state,
           current_stage_cd: payroll.state,

@@ -9,6 +9,10 @@ import {
   RnrPayrollData,
   RnrPayrollLineData,
 } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+import {
+  RnrEntitlementCalculationService,
+  PafFamilyCensusInput,
+} from '@/domain/services/rnr/RnrEntitlementCalculationService';
 
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
@@ -449,5 +453,68 @@ describe('R&R Calculation Engine & Invariants', () => {
       const finalPayroll = await repo.findById(payrollId);
       expect(finalPayroll?.state).toBe('RnRAwardApproved');
     });
+  });
+
+  describe('BR-46 Displaced vs. Affected Entitlement Classification', () => {
+    it('confirms family with verified residential structure loss as Displaced', () => {
+      const familyWithDwelling: PafFamilyCensusInput = {
+        paf_id: 'PAF_DISPLACED_RES',
+        family_head_name: 'Birsa Oraon',
+        category: 'HOMESTEAD_LOSER',
+        paf_assets: [
+          {
+            asset_id: 'AST_HOUSE_01',
+            asset_class: 'STRUCTURE',
+            asset_type: 'HOMESTEAD_PUCCA',
+            description: 'Pucca residential dwelling house',
+            asset_state: 'ACTIVE',
+          },
+        ],
+      };
+
+      const isDisplaced = RnrEntitlementCalculationService.isDisplaced(familyWithDwelling);
+      expect(isDisplaced).toBe(true);
+
+      const pkg = RnrEntitlementCalculationService.calculateEntitlements(familyWithDwelling);
+      expect(pkg.is_displaced).toBe(true);
+      expect(pkg.items.some((i) => i.code === 'HOUSE_CASH_IN_LIEU')).toBe(true);
+      expect(pkg.items.some((i) => i.code === 'SHIFTING')).toBe(true);
+      expect(pkg.items.some((i) => i.code === 'SUBSISTENCE')).toBe(true);
+    });
+
+    it('strictly classifies farmland/tree/crop-only families as Affected (not Displaced) regardless of metadata', () => {
+      const farmlandOnlyFamily: PafFamilyCensusInput = {
+        paf_id: 'PAF_AFFECTED_LAND',
+        family_head_name: 'Somra Soren',
+        category: 'DISPLACED', // Metadata claims displaced
+        is_displaced: true, // Metadata flag claims displaced
+        paf_assets: [
+          {
+            asset_id: 'AST_PADDY_01',
+            asset_class: 'LAND',
+            asset_type: 'AGRICULTURAL_LAND',
+            description: '3.5 acres irrigated agricultural land',
+            asset_state: 'ACTIVE',
+          },
+          {
+            asset_id: 'AST_TREE_01',
+            asset_class: 'TREES',
+            asset_type: 'TIMBER',
+            description: '15 sal trees',
+            asset_state: 'ACTIVE',
+          },
+        ],
+      };
+
+      const isDisplaced = RnrEntitlementCalculationService.isDisplaced(farmlandOnlyFamily);
+      expect(isDisplaced).toBe(false);
+
+      const pkg = RnrEntitlementCalculationService.calculateEntitlements(farmlandOnlyFamily);
+      expect(pkg.is_displaced).toBe(false);
+      expect(pkg.items.some((i) => i.code === 'HOUSE_CASH_IN_LIEU')).toBe(false);
+      expect(pkg.items.some((i) => i.code === 'SHIFTING')).toBe(false);
+      expect(pkg.items.some((i) => i.code === 'SUBSISTENCE')).toBe(false);
+    });
+
   });
 });

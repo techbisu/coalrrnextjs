@@ -12,6 +12,7 @@ import Decimal from 'decimal.js';
 class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
   payrolls: Map<string, RnrPayrollData> = new Map();
   lines: Map<string, RnrPayrollLineData> = new Map();
+  private lineSeq = 0;
 
   findAll = vi.fn().mockImplementation(async () => Array.from(this.payrolls.values()));
   findById = vi.fn().mockImplementation(async (id: string) => this.payrolls.get(id) || null);
@@ -34,7 +35,7 @@ class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
     return p;
   });
   addLine = vi.fn().mockImplementation(async (data) => {
-    const id = `line-${this.lines.size + 1}`;
+    const id = `line-${++this.lineSeq}`;
     const line: RnrPayrollLineData = {
       ...data,
       id,
@@ -60,6 +61,18 @@ class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
     if (!l) throw new Error('Not found');
     Object.assign(l, data);
     return l;
+  });
+  findLinesByPafId = vi.fn().mockImplementation(async (payrollId: string, pafId: string) => {
+    return Array.from(this.lines.values()).filter(
+      (l) => l.payroll_id === payrollId && l.paf_id === pafId
+    );
+  });
+  countLinesForPaf = vi.fn().mockImplementation(async (payrollId: string, pafId: string) => {
+    let cnt = 0;
+    for (const l of this.lines.values()) {
+      if (l.payroll_id === payrollId && l.paf_id === pafId) cnt++;
+    }
+    return cnt;
   });
   deleteLine = vi.fn().mockImplementation(async (id: string) => {
     this.lines.delete(id);
@@ -243,5 +256,93 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     expect(result.isSuccess).toBe(false);
     expect(result.error).toContain('not found');
+  });
+
+  it('stamps paf_snapshot on newly materialized lines', async () => {
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: [mockFamilies[0]],
+    });
+
+    expect(result.isSuccess).toBe(true);
+    const lines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_DISPLACED_01');
+    expect(lines.length).toBeGreaterThan(0);
+
+    for (const line of lines) {
+      expect(line.paf_snapshot).toBeDefined();
+      expect(line.paf_snapshot).toMatchObject({
+        paf_id: 'PAF_DISPLACED_01',
+        family_head_name: 'Doman Mahto',
+        pan_last4: '1234',
+        census_state: 'LOCKED',
+        asset_count: 2,
+      });
+      expect(typeof (line.paf_snapshot as any).timestamp).toBe('string');
+    }
+  });
+
+  it('handles supersession: retires predecessor lines on drafting payroll, links new lines with supersedes_id, and records predecessor snapshot', async () => {
+    // 1. Pre-seed predecessor family lines on draft payroll
+    const predecessorLine = await repo.addLine({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      line_kind: 'VULNERABLE',
+      paf_id: 'PAF_PREDECESSOR_01',
+      payee_name: 'Original Predecessor Head',
+      beneficiary_name: 'Original Predecessor Head',
+      payee_pan_last4: '9999',
+      amount: '50000.00',
+      valuation_amount: '50000.00',
+    });
+
+    expect(repo.lines.has(predecessorLine.id)).toBe(true);
+
+    // 2. Successor family with supersedes_id pointing to PAF_PREDECESSOR_01
+    const successorFamily: PafFamilyCensusInput = {
+      paf_id: 'PAF_SUCCESSOR_02',
+      supersedes_id: 'PAF_PREDECESSOR_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      family_head_name: 'Successor Legal Head',
+      pan_last4: '8888',
+      sc_st_obc: 'SC',
+      category: 'VULNERABLE',
+      paf_assets: [],
+    };
+
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: [successorFamily],
+    });
+
+    expect(result.isSuccess).toBe(true);
+
+    // 3. Verify predecessor line was retired/deleted
+    expect(repo.lines.has(predecessorLine.id)).toBe(false);
+
+    // 4. Verify successor line was materialized
+    const successorLines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_SUCCESSOR_02');
+    expect(successorLines.length).toBe(1);
+    const line = successorLines[0];
+
+    // 5. Verify supersedes_id links to old line ID
+    expect(line.supersedes_id).toBe(predecessorLine.id);
+
+    // 6. Verify paf_snapshot contains predecessor snapshot
+    expect(line.paf_snapshot).toBeDefined();
+    const snapshot = line.paf_snapshot as any;
+    expect(snapshot.paf_id).toBe('PAF_SUCCESSOR_02');
+    expect(snapshot.predecessor).toBeDefined();
+    expect(snapshot.predecessor).toMatchObject({
+      paf_id: 'PAF_PREDECESSOR_01',
+      head_name: 'Original Predecessor Head',
+      pan_last4: '9999',
+      total_valuation: '50000.00',
+      line_ids: [predecessorLine.id],
+    });
+    expect(typeof snapshot.predecessor.superseded_at).toBe('string');
+
+    // 7. Verify recomputeTotal was called
+    expect(repo.recomputeTotal).toHaveBeenCalledWith('PAYROLL_DRAFT_01');
   });
 });

@@ -105,6 +105,40 @@ describe('Resettlement Colony Plot Allotment Domain & Use Case', () => {
     expect(result.error).toContain('PAF_NOT_DISPLACED');
   });
 
+  it('strictly bars farmland-only families even if metadata claims displaced (BR-46)', async () => {
+    const farmlandOnlyClaimingDisplaced: PafFamilyCensusInput = {
+      paf_id: 'PAF_CLAIM_DISPLACED_003',
+      family_head_name: 'Farmland Only Head',
+      category: 'DISPLACED',
+      is_displaced: true,
+      paf_assets: [
+        {
+          asset_id: 'AST_FARM_01',
+          asset_class: 'LAND',
+          asset_type: 'AGRICULTURAL_LAND',
+          description: '5 acres fertile paddy land',
+        },
+        {
+          asset_id: 'AST_TREES_01',
+          asset_class: 'TREES',
+          asset_type: 'MANGO_GROVE',
+          description: '20 fruit trees',
+        },
+      ],
+    };
+
+    const result = await useCase.execute({
+      paf_id: farmlandOnlyClaimingDisplaced.paf_id,
+      colony_code: 'COL01',
+      plot_no: 'A-101',
+      year: 2026,
+      pafFamily: farmlandOnlyClaimingDisplaced,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('PAF_NOT_DISPLACED');
+  });
+
   it('enforces 1-Plot-per-Displaced-PAF: rejects double allotment with ALREADY_ALLOTTED', async () => {
     // 1st allotment succeeds
     const firstAllotment = await useCase.execute({

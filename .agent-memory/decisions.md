@@ -1004,3 +1004,32 @@
   - Seamless statutory transition from land acquisition completion to displaced citizen entitlement intake.
   - Zero risk of company-owned land leaking into claims or compensation payrolls.
   - Full auditability via outbox event logging and timeline tracking.
+
+
+---
+
+### DEC-51: PAF Supersession Integrity, Ingestion Quarantine Logging, and BR-46 Residential Dwelling Invariant
+- **Date**: 2026-11-04
+- **Status**: **RATIFIED & BINDING** (Migration `M73_paf_supersession_and_quarantine.sql` applied; Prisma models synced; implemented in `PopulateRnrPayrollLinesUseCase.ts`, `AgencyImportValidator.ts`, `importAgencyCensus.job.ts`, `RnrEntitlementCalculationService.ts`, and workflow guards; verified in unit test suites)
+- **Context**:
+  1. **PAF Supersession & Payroll Referential Integrity**: When a PAF family is superseded post-census lock, downstream R&R payroll lines on active drafting payrolls must not retain stale awards or duplicate entitlements.
+  2. **Bulk Agency Census Import Quarantine**: Ingestion of bulk agency census batches previously risked unmonitored failures or partial imports without audit traces. Malformed, duplicate, or non-compliant records (e.g. invalid Verhoeff checksums, duplicate PANs, dependency < 3 years for non-landowners) must be atomically quarantined rather than swallowed or aborting clean rows.
+  3. **Displaced vs. Affected Entitlement Boundary (BR-46)**: Entitlement to housing packages (colony plot allotment or cash-in-lieu) and shifting grants is statutorily restricted under the RFCTLARR Act 2013 and CIL R&R Policy 2012 strictly to families experiencing actual residential dwelling/homestead loss. Farmland/crop/tree loss alone qualifies solely as Affected, irrespective of metadata claims.
+- **Decision**:
+  1. **Referential Supersession in Payroll Population**:
+     - `paf.paf_family.supersedes_id` and `rnr.payroll_line.supersedes_id` establish an explicit lineage.
+     - `PopulateRnrPayrollLinesUseCase` inspects `family.supersedes_id`. If active lines exist on a `Drafting` payroll for the predecessor, they are retired (`deleteLine`) and replaced with successor lines linked via `supersedes_id: oldLine.id`.
+     - Stamped with `paf_snapshot` (snapshotting predecessor PAF ID, head name, PAN last4, total valuation, asset counts, and supersession timestamp). Fresh lines are stamped with active family snapshot.
+     - Automatically invokes `recomputeTotal()` to ensure mathematical consistency.
+  2. **Agency Census Batch Quarantine Logging**:
+     - Introduced `paf.import_quarantine` table (`quarantine_id`, `proposal_id`, `batch_id`, `row_payload`, `error_code`, `error_message`, `attempted_at`).
+     - `AgencyImportValidator.validateAgencyImportBatch` partitions records with zero side-effects, verifying 16-digit Verhoeff PAF IDs, PAN regex + 4th character identity, 12-digit Aadhaar, non-landowner dependency $\ge 3$ years, and intra-batch duplicates.
+     - `importAgencyCensus.job.ts` bulk-inserts quarantined rows into `paf.import_quarantine` and executes valid rows inside per-family atomic `$transaction` boundaries. Rollbacks log with `TRANSACTION_ABORTED`.
+  3. **BR-46 Residential Dwelling Invariant Enforcement**:
+     - `RnrEntitlementCalculationService.isDisplaced(family)` strictly verifies active `STRUCTURE` or `HOMESTEAD` assets matching residential dwelling patterns. Farmland-only families return `isDisplaced = false`.
+     - In `rnr.flow.ts`, `pafEligibilityVerified` guard is bound to `CONFIRM_DISPLACED` and `SANCTION` transitions, failing closed if `ctx.meta?.isDisplaced !== true`.
+     - `AllotColonyPlotUseCase` strictly rejects non-displaced families with `PAF_NOT_DISPLACED`.
+- **Consequences**:
+  - Full auditability and historical tracking across PAF supersession in downstream R&R payrolls.
+  - Zero loss of malformed import data; quarantined records are queryable and resolvable.
+  - Strict statutory compliance: farmland-only PAFs cannot receive residential housing allotments or cash-in-lieu grants.

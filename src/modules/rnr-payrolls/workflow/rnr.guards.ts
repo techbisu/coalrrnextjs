@@ -27,7 +27,7 @@ export const rnrGuards: Record<string, GuardFn> = {
    * Verifies that the family is confirmed as displaced (not merely affected) in the approved census.
    */
   pafEligibilityVerified: async (ctx: GuardContext): Promise<GuardResult> => {
-    if (ctx.meta?.isDisplaced === false) {
+    if (ctx.meta?.isDisplaced !== true) {
       return {
         passed: false,
         reason: 'Colony plot allotment is restricted to Category-1 (Displaced) PAFs whose homestead was acquired',

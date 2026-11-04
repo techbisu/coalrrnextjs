@@ -39,12 +39,15 @@ export const RnrVulnerabilityFlagEnum = z.enum([
 export type RnrVulnerabilityFlag = z.infer<typeof RnrVulnerabilityFlagEnum>;
 
 export const CreateRnrPayrollSchema = z.object({
-  project_id: z.string().min(1, 'validation.required'),
-  payroll_code: z.string().optional(),
   proposal_id: z.string().uuid('validation.invalid_uuid').optional().nullable(),
+  payroll_code: z.string().optional(),
+  project_id: z.string().optional().nullable(),
   is_rfctlarr_mode: z.boolean().default(false),
   acq_mode_id: z.number().int().positive('validation.required').optional().nullable(),
   meta: z.string().optional().nullable(),
+}).refine((data) => Boolean(data.proposal_id || data.project_id), {
+  message: 'validation.proposal_or_project_required',
+  path: ['proposal_id'],
 });
 
 export type CreateRnrPayrollInput = z.input<typeof CreateRnrPayrollSchema>;

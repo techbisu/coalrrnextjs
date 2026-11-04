@@ -751,8 +751,8 @@
 ### BR-46: Displaced Family Homestead Loss Invariant & 1-Plot-per-Displaced-PAF Resettlement Colony Allotment Invariant
 - **Category**: Statutory R&R / Entitlement Invariant
 - **Rule Statement**:
-  1. **Displaced Family Classification**:
-     A Project Affected Family (PAF) is classified as **Displaced** strictly upon the loss of their residential dwelling / homestead structure. Families losing only agricultural or tenancy land are classified as **Affected** and are statutorily barred from housing packages and shifting allowances.
+  1. **Displaced Family Classification (Residential Dwelling Invariant)**:
+     A Project Affected Family (PAF) is classified as **Displaced** strictly upon verified active loss of a residential dwelling or homestead structure (active asset in asset class `STRUCTURE` or `HOMESTEAD` matching residential dwelling patterns: pucca/kutcha house, residential building, dwelling). Families losing only agricultural farmland, crops, or trees are strictly classified as **Affected** (`isDisplaced = false`) regardless of any metadata flags or self-reported category, and are statutorily barred from housing packages, shifting allowances, and the `RNR_ALLOTMENT` housing queue (`PAF_NOT_DISPLACED`).
   2. **Statutory Housing Entitlement Scale**:
      Displaced families receive:
      - Developed Resettlement Colony House Plot: $100\text{ m}^2$ in rural areas, $50\text{ m}^2$ in urban areas, OR
@@ -763,16 +763,19 @@
      - Cattle Shed / Artisan Grant: ₹25,000 for families owning livestock, dairy, cattle shed, or artisan equipment.
      - Additional Vulnerability Grant: ₹50,000 for SC, ST, BPL, female-headed, or disabled families.
   4. **Strict 1-Plot-per-Displaced-PAF Colony Allotment Invariant**:
-     Exactly one developed resettlement colony plot (`rnr.colony_plot`) may be allotted per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `FAMILY_ALREADY_ALLOTTED`.
+     Exactly one developed resettlement colony plot (`rnr.colony_plot`) may be allotted per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `ALREADY_ALLOTTED`.
   5. **Banker's Rounding (`HALF_EVEN`)**:
      All cash entitlements materialize into `rnr.payroll_line` computed via arbitrary-precision `decimal.js` with Banker's Rounding (`ROUND_HALF_EVEN`) to exactly 2 decimal places.
-- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/rnr-payrolls/rnr-entitlement-calculation.test.ts`, `colony-plot-allotment.test.ts`, `populate-rnr-payroll-lines.test.ts`)
+  6. **Workflow Guard Enforcement**:
+     In `rnr.flow.ts`, the `pafEligibilityVerified` guard is bound to `CONFIRM_DISPLACED` and `SANCTION` transitions, failing closed if `ctx.meta?.isDisplaced !== true`.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/rnr-payrolls/rnr-calculation.test.ts`, `colony-plot-allotment.test.ts`, `populate-rnr-payroll-lines.test.ts`, `rnr-entitlement-calculation.test.ts`)
 - **Code & Catalog Evidence**:
-  - Domain Service: `src/domain/services/rnr/RnrEntitlementCalculationService.ts`
+  - Domain Service: `src/domain/services/rnr/RnrEntitlementCalculationService.ts` (`isDisplaced`)
+  - Workflow Guards: `src/modules/rnr-payrolls/workflow/rnr.guards.ts` (`pafEligibilityVerified`), `src/core/workflow/flows/rnr.flow.ts`
   - Use Cases: `src/application/use-cases/rnr-payrolls/AllotColonyPlotUseCase.ts`, `PopulateRnrPayrollLinesUseCase.ts`
   - Database Table: `rnr.colony_plot` (`uq_colony_plot_allotment`), `rnr.payroll_line`
 - **Enforcement Layer**: Domain Entitlement Engine + Use Case Verification Gate + Database Unique Constraints
-- **Last Verified**: 2026-10-27
+- **Last Verified**: 2026-11-04
 
 ---
 

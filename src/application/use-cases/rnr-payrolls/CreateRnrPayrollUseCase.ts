@@ -1,4 +1,4 @@
-﻿import { IUseCase } from '../../../core/interfaces/UseCase.interface';
+import { IUseCase } from '../../../core/interfaces/UseCase.interface';
 import { Result, Ok, Fail } from '../../../core/result/Result';
 import { IRnrPayrollRepository, RnrPayrollData } from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { CreateRnrPayrollSchema, CreateRnrPayrollInput } from '@/shared/schemas/rnr-payroll.schema';
@@ -20,9 +20,9 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
       input.payroll_code || `RNR-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
 
     const payroll = await this.rnrPayrollRepo.create({
-      project_id: input.project_id,
+      proposal_id: input.proposal_id,
       payroll_code,
-      proposal_id: input.proposal_id ?? null,
+      project_id: input.project_id ?? undefined,
       is_rfctlarr_mode: input.is_rfctlarr_mode ?? false,
       acq_mode_id: input.acq_mode_id ?? null,
       meta: input.meta ?? null,
