@@ -12,7 +12,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
     event: OutboxEventDTO,
     tx?: Prisma.TransactionClient
   ): Promise<OutboxEventRecord> {
-    const client: any = tx ?? db;
+    const client: any = (tx as any) ?? db;
     const record = await client.outbox_events.create({
       data: {
         event_name: event.event_name,

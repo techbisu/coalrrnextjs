@@ -5,6 +5,7 @@ import type { JobDispatcherService } from '@/core/jobs/services/JobDispatcherSer
 
 export interface GenerateDocumentInstanceDTO {
   instanceId: string
+  userId?: string | number
 }
 
 export interface GenerateDocumentInstanceResult {
@@ -12,6 +13,8 @@ export interface GenerateDocumentInstanceResult {
   status: string
   alreadyInProgress: boolean
   message?: string
+  pdfStatus?: string | null
+  fileId?: string | null
 }
 
 export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumentInstanceDTO, GenerateDocumentInstanceResult> {
@@ -36,9 +39,12 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
           return Fail('Document instance not found')
         }
         if (['QUEUED', 'GENERATING'].includes(claimResult.currentStatus || '')) {
+          const inProgress = await this.instanceRepository.findById(instanceId)
           return Ok({
             instanceId,
             status: claimResult.currentStatus || 'QUEUED',
+            pdfStatus: (inProgress as any)?.pdf_status || null,
+            fileId: (inProgress as any)?.pdf_file_id || inProgress?.generated_docx_path || null,
             alreadyInProgress: true,
             message: 'Document generation is already in progress'
           })
@@ -47,7 +53,10 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
 
       // 2. Dispatch background generation job via JobDispatcherService
       try {
-        await this.jobDispatcher.dispatch('generateDocument', { instanceId })
+        await this.jobDispatcher.dispatch('generateDocument', {
+          instanceId,
+          userId: request.userId,
+        })
       } catch (dispatchErr: any) {
         console.error(`[GenerateDocumentInstanceUseCase] Dispatch failed for ${instanceId}:`, dispatchErr)
         // Rollback ONLY if still QUEUED (do not overwrite if worker already moved to GENERATING)
@@ -55,11 +64,15 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
         return Fail(`Failed to queue document generation: ${dispatchErr.message}`)
       }
 
-      // 3. Return immediately without waiting for DOCX rendering
+      // 3. Fetch refreshed instance to capture synchronously completed jobs (e.g. dev mode)
+      const refreshed = await this.instanceRepository.findById(instanceId)
+
       return Ok({
         instanceId,
-        status: 'QUEUED',
-        alreadyInProgress: false
+        status: refreshed?.status || 'QUEUED',
+        pdfStatus: (refreshed as any)?.pdf_status || null,
+        fileId: (refreshed as any)?.pdf_file_id || refreshed?.generated_docx_path || null,
+        alreadyInProgress: false,
       })
     } catch (error: any) {
       console.error('[GenerateDocumentInstanceUseCase] Error:', error)

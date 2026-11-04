@@ -50,28 +50,133 @@ export function FormIUploadWorkspaceModal({
     }
   }, [claim.signed_form_i_doc_id, claim.claim_code]);
 
+  const isPollingRef = React.useRef(false);
+  const pollTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const stopPolling = React.useCallback(() => {
+    isPollingRef.current = false;
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  const pollWorkspace = React.useCallback(
+    async (targetInstanceId?: string | null) => {
+      if (!claim.id) return;
+      stopPolling();
+      isPollingRef.current = true;
+      setIsGenerating(true);
+      let attempts = 0;
+      const maxAttempts = 20; // 20 * 1500ms = 30s
+
+      const check = async () => {
+        if (!isPollingRef.current) return;
+        attempts++;
+        try {
+          const params: Record<string, string> = {
+            templateCode: "FORM_I",
+            applicationId: claim.id,
+          };
+          if (targetInstanceId) {
+            params.instanceId = targetInstanceId;
+          }
+          const queryParams = new URLSearchParams(params);
+          const res = await fetch(`/api/document-engine/workspace?${queryParams.toString()}`);
+          if (!res.ok) {
+            throw new Error(`Workspace poll error (${res.status})`);
+          }
+          const data = await res.json();
+          const instance = data.instance;
+          if (instance) {
+            if (instance.id) {
+              setInstanceId(instance.id);
+            }
+            const readyFile =
+              instance.pdf_file_id ||
+              instance.generated_pdf_path ||
+              instance.generated_docx_path;
+            const isReady =
+              instance.pdf_status === "READY" ||
+              instance.status === "READY" ||
+              (readyFile && !["QUEUED", "GENERATING"].includes(instance.status));
+            const isFailed =
+              instance.status === "FAILED" ||
+              instance.pdf_status === "FAILED" ||
+              instance.status === "ERROR";
+
+            if (isReady) {
+              if (readyFile) setFileId(readyFile);
+              setIsGenerating(false);
+              stopPolling();
+              toast.success(`Form-I document is ready for download (${claim.claim_code})`);
+              return;
+            }
+            if (isFailed) {
+              setIsGenerating(false);
+              stopPolling();
+              toast.error(
+                "Document generation failed: " +
+                  (instance.pdf_error_details || instance.error_message || "Unknown error")
+              );
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn("[pollWorkspace] Poll attempt error:", err);
+        }
+
+        if (attempts >= maxAttempts) {
+          setIsGenerating(false);
+          stopPolling();
+          toast.error("Document generation timed out. Please try again.");
+          return;
+        }
+
+        if (isPollingRef.current) {
+          pollTimerRef.current = setTimeout(check, 1500);
+        }
+      };
+
+      check();
+    },
+    [claim.id, claim.claim_code, stopPolling]
+  );
+
   // Check on mount if a generated Form-I document already exists (READ-ONLY instance check)
   React.useEffect(() => {
     if (!claim.id) return;
-    fetch("/api/document-engine/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        templateCode: "FORM_I",
-        applicationId: claim.id,
-      }),
-    })
+    const queryParams = new URLSearchParams({
+      templateCode: "FORM_I",
+      applicationId: claim.id,
+    });
+    fetch(`/api/document-engine/workspace?${queryParams.toString()}`)
       .then((res) => res.json())
       .then((res) => {
         if (res.success && res.instance) {
           setInstanceId(res.instance.id);
-          if (res.instance.generated_docx_path) {
-            setFileId(res.instance.generated_docx_path);
+          const readyFile =
+            res.instance.pdf_file_id ||
+            res.instance.generated_pdf_path ||
+            res.instance.generated_docx_path;
+          if (readyFile) {
+            setFileId(readyFile);
+          }
+          const isReady =
+            res.instance.pdf_status === "READY" ||
+            res.instance.status === "READY" ||
+            (readyFile && !["QUEUED", "GENERATING"].includes(res.instance.status));
+          if (!isReady && ["QUEUED", "GENERATING"].includes(res.instance.status)) {
+            pollWorkspace(res.instance.id);
           }
         }
       })
       .catch(() => {});
-  }, [claim.id]);
+
+    return () => {
+      stopPolling();
+    };
+  }, [claim.id, pollWorkspace, stopPolling]);
 
   // Real Document Engine Generation — ONLY on explicit user button click!
   const handleRealGenerate = async () => {
@@ -119,13 +224,38 @@ export function FormIUploadWorkspaceModal({
         throw new Error(`Generation server error (${genRes.status})`);
       }
 
-      if (genRes.ok && (genData.success || genData.fileId)) {
-        const generatedFileId =
-          genData.fileId || genData.instance?.generated_docx_path;
-        setFileId(generatedFileId);
-        toast.success(
-          `Form-I Statutory Document ${fileId ? "Re-Generated" : "Generated"} for ${claim.claim_code}`
-        );
+      if (genRes.ok) {
+        if (genData.alreadyInProgress) {
+          toast.info("Document generation is in progress. Waiting for completion...");
+          pollWorkspace(targetInstanceId);
+          return;
+        }
+
+        // Do NOT overwrite fileId with undefined when genData.fileId is absent
+        const immediateFileId =
+          genData.fileId ||
+          genData.instance?.pdf_file_id ||
+          genData.instance?.generated_pdf_path ||
+          genData.instance?.generated_docx_path;
+        if (immediateFileId) {
+          setFileId(immediateFileId);
+        }
+
+        const isReadyImmediately =
+          genData.pdfStatus === "READY" ||
+          genData.status === "READY" ||
+          (immediateFileId && !["QUEUED", "GENERATING"].includes(genData.status));
+
+        if (isReadyImmediately) {
+          setIsGenerating(false);
+          toast.success(
+            `Form-I Statutory Document ${fileId ? "Re-Generated" : "Generated"} for ${claim.claim_code}`
+          );
+        } else {
+          // Status is genuinely QUEUED or GENERATING -> start polling
+          toast.info(`Generating Form-I for ${claim.claim_code}...`);
+          pollWorkspace(genData.instanceId || targetInstanceId);
+        }
       } else {
         throw new Error(
           genData.error ||
@@ -135,27 +265,47 @@ export function FormIUploadWorkspaceModal({
       }
     } catch (e: any) {
       toast.error("Document Engine Generation failed: " + e.message);
-    } finally {
       setIsGenerating(false);
     }
   };
 
   // Real PDF Download
   const handleDownloadPdf = async () => {
-    if (!fileId) {
-      window.open(
-        `/api/claims/${claim.id || claim.claim_code}/download?format=pdf`,
-        "_blank"
-      );
-      return;
-    }
     try {
       setIsDownloadingPdf(true);
-      const response = await fetch(`/api/files/${fileId}/download?format=pdf`);
+      if (!fileId) {
+        // Fallback: claim download endpoint
+        const downloadUrl = `/api/claims/${claim.id || claim.claim_code}/download?format=pdf`;
+        const res = await fetch(downloadUrl);
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          throw new Error(errText || `Failed to download Form-I PDF (${res.status})`);
+        }
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) {
+          throw new Error("Downloaded PDF is empty. Please generate Form-I first.");
+        }
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Form-I_${claim.claim_code}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        toast.success("PDF downloaded successfully");
+        return;
+      }
+
+      const response = await fetch(`/api/files/${encodeURIComponent(fileId)}/download?format=pdf`);
       if (!response.ok) {
-        throw new Error("Failed to download PDF");
+        const errorText = await response.text().catch(() => "");
+        throw new Error(errorText || `Failed to download PDF (${response.status})`);
       }
       const blob = await response.blob();
+      if (!blob || blob.size === 0) {
+        throw new Error("Downloaded PDF is empty. Please regenerate the document.");
+      }
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -247,12 +397,12 @@ export function FormIUploadWorkspaceModal({
 
           <Button
             onClick={handleRealGenerate}
-            disabled={isGenerating}
+            disabled={isGenerating || isDownloadingPdf}
             className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 font-bold shadow-2xs"
           >
             {isGenerating ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Generating...
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Generating Form-I...
               </>
             ) : (
               <>
@@ -266,7 +416,12 @@ export function FormIUploadWorkspaceModal({
         {/* Action Status & Download Form-I Button */}
         <div className="flex items-center justify-between bg-white p-3 rounded border border-slate-200 text-xs">
           <span className="font-bold text-slate-900 flex items-center gap-1.5 text-[11px]">
-            {fileId ? (
+            {isGenerating ? (
+              <span className="text-amber-600 font-bold flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
+                Generating Form-I Document...
+              </span>
+            ) : fileId ? (
               <span className="text-emerald-700 font-bold flex items-center gap-1">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Form-I Ready
                 for Download
@@ -281,7 +436,7 @@ export function FormIUploadWorkspaceModal({
               variant="outline"
               size="sm"
               onClick={handleDownloadPdf}
-              disabled={!fileId || isDownloadingPdf}
+              disabled={isGenerating || isDownloadingPdf}
               className="h-8 text-xs gap-1.5 border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-bold shadow-2xs"
             >
               {isDownloadingPdf ? (

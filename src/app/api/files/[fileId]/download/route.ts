@@ -84,10 +84,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       if (currentUser) {
         user = currentUser;
         user_id = currentUser.id;
-        user_name = currentUser.name;
+        user_name = currentUser.name || currentUser.email || 'Authorized User';
       } else if (citizen) {
         user_id = citizen.id;
-        user_name = citizen.full_name;
+        user_name = citizen.full_name || 'Citizen';
         user = {
           id: citizen.id,
           name: citizen.full_name,
@@ -135,7 +135,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
 
     // 2.5 Serve Pre-baked PDF if available, or convert if non-instance document
     if (isPreview || forcePdf) {
-      const pdfTarget = docInstance?.generated_pdf_id || docInstance?.generated_pdf_path;
+      const pdfTarget = (docInstance as any)?.pdf_file_id || docInstance?.generated_pdf_id || docInstance?.generated_pdf_path;
       if (pdfTarget) {
         // Version-keyed immutable artifact: Serve pre-baked PDF directly from storage
         if (pdfTarget !== file_id) {
@@ -161,9 +161,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
       }
     }
 
-    // 4. Dynamic Watermarking & QR Code for PDFs (skipped if preview OR if already baked into instance)
-    const isPreBakedInstancePdf = docInstance && (docInstance.generated_pdf_id === file_id || docInstance.generated_pdf_path === file_id);
-    if (mime_type === 'application/pdf' && !isPreview && !isPreBakedInstancePdf) {
+    // 4. Dynamic Watermarking & QR Code for PDFs (skipped if preview)
+
+    if (mime_type === 'application/pdf' && !isPreview) {
       try {
         const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
         const pdfDoc = await PDFDocument.load(buffer);
@@ -177,7 +177,50 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         const qrDims = qrImage.scale(0.28); // scale down the QR code
 
         // Use real user details if authenticated, fallback for tokens
-        const downloaderName = user_name;
+        let downloaderName = user_name;
+        const isGenericName = !downloaderName || ['Authorized User', 'Anonymous User', 'External Guest', 'COALRR User'].includes(downloaderName);
+
+        if (isGenericName && docInstance) {
+          if (docInstance.entry_by) {
+            try {
+              const { db } = await import('@/lib/db');
+              const strEntry = String(docInstance.entry_by).trim();
+              const numEntry = Number(strEntry);
+              if (!isNaN(numEntry) && Number.isInteger(numEntry) && numEntry > 0) {
+                const u = await ((db as any).auth_user || (db as any).user)?.findUnique({
+                  where: { user_id: numEntry },
+                  select: { name: true, email: true },
+                }).catch(() => null);
+                if (u?.name) downloaderName = u.name;
+                else if (u?.email) downloaderName = u.email;
+              }
+              if ((!downloaderName || ['Authorized User', 'Anonymous User', 'External Guest', 'COALRR User'].includes(downloaderName)) && (db as any).account) {
+                const acc = await (db as any).account.findUnique({
+                  where: { id: strEntry },
+                  select: { full_name: true },
+                }).catch(() => null);
+                if (acc?.full_name) downloaderName = acc.full_name;
+              }
+            } catch (err) {
+              console.warn('[download/route] Fallback user lookup non-fatal error:', err);
+            }
+          }
+          if ((!downloaderName || ['Authorized User', 'Anonymous User', 'External Guest', 'COALRR User'].includes(downloaderName)) && docInstance.application_id) {
+            try {
+              const { db } = await import('@/lib/db');
+              if ((db as any).form_i_claim) {
+                const claim = await (db as any).form_i_claim.findUnique({
+                  where: { id: docInstance.application_id },
+                  select: { claimant_name: true },
+                }).catch(() => null);
+                if (claim?.claimant_name) downloaderName = claim.claimant_name;
+              }
+            } catch {}
+          }
+        }
+        if (!downloaderName) {
+          downloaderName = 'Authorized User';
+        }
         const timestamp = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
         const footerText = `Downloaded By: ${downloaderName} | Date: ${timestamp} | File ID: ${file_id} | COALRR System`;
 

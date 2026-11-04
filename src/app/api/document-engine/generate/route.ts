@@ -17,7 +17,10 @@ export async function POST(req: NextRequest) {
       return badRequest('instanceId is required')
     }
 
-    const result = await generateDocumentInstanceUseCase.execute({ instanceId })
+    const result = await generateDocumentInstanceUseCase.execute({
+      instanceId,
+      userId: auth.user?.id,
+    })
 
     if (result.isFailure) {
       const err = result.error as string
@@ -33,6 +36,8 @@ export async function POST(req: NextRequest) {
         success: true,
         instanceId: val.instanceId,
         status: val.status,
+        pdfStatus: val.pdfStatus,
+        fileId: val.fileId,
         message: val.message || 'Document generation is already in progress'
       })
     }
@@ -40,7 +45,9 @@ export async function POST(req: NextRequest) {
     return ok({
       success: true,
       instanceId: val.instanceId,
-      status: val.status
+      status: val.status,
+      pdfStatus: val.pdfStatus,
+      fileId: val.fileId
     })
   } catch (error: any) {
     console.error('Error in POST /api/document-engine/generate:', error)

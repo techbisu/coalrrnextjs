@@ -8,6 +8,8 @@ import { claimRepository } from '@/infrastructure/di/Container'
 
 type Ctx = { params: Promise<{ id: string }> }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { id } = await ctx.params
@@ -23,9 +25,14 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       authUser = auth.user
     }
 
+    const isUuid = UUID_REGEX.test(id)
+    const claim = isUuid
+      ? await claimRepository.findById(id)
+      : await claimRepository.findByClaimCode(id)
+
+    if (!claim) return new NextResponse('Claim not found', { status: 404 })
+
     if (citizen || (authUser && hasRole(authUser, 'citizen') && !isPrivileged(authUser))) {
-      const claim = await claimRepository.findById(id)
-      if (!claim) return new NextResponse('Claim not found', { status: 404 })
       const matches = citizen
         ? (claim.citizen_id_hash && claim.citizen_id_hash === citizen.pan_hash) ||
           (claim.entry_by && claim.entry_by === citizen.id)
@@ -38,7 +45,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const format = url.searchParams.get('format') || 'docx' // 'docx' or 'pdf'
 
     const resolver = new FormIResolver()
-    const resolved = await resolver.resolve(id)
+    const resolved = await resolver.resolve(claim.id)
 
     if (!resolved.fields || !resolved.fields.ClaimCode) {
       return new NextResponse('Claim not found', { status: 404 })
@@ -51,7 +58,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 
     // Generate exact docx buffer from Form-I-Template.docx
     const docxBuffer = DocxGeneratorEngine.generate('Form-I-Template.docx', payload)
-    const claimCode = String(resolved.fields.ClaimCode || id).replace(/[^a-zA-Z0-9_-]/g, '_')
+    const claimCode = String(resolved.fields.ClaimCode || claim.claim_code || id).replace(/[^a-zA-Z0-9_-]/g, '_')
 
     if (format === 'pdf') {
       try {

@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts, degrees } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { uploadConfig } from '@/core/config/upload.config';
 
@@ -8,13 +8,13 @@ export interface WatermarkQrBakeOptions {
   applicationId?: string;
   verificationUrl?: string;
   actorName?: string;
+  downloaderName?: string;
   timestamp?: Date | string | number;
 }
 
 export class WatermarkQrBakingService {
   /**
-   * Bakes statutory watermarks, footer metadata, and verification QR code
-   * into a PDF buffer.
+   * Bakes statutory footer metadata and verification QR code into a PDF buffer.
    */
   static async bake(pdfBuffer: Buffer, options: WatermarkQrBakeOptions): Promise<Buffer> {
     if (!pdfBuffer || pdfBuffer.length === 0) {
@@ -26,6 +26,7 @@ export class WatermarkQrBakingService {
       instanceId,
       verificationUrl = `${uploadConfig.qrBaseUrl}/verify/${instanceId}`,
       actorName,
+      downloaderName,
       timestamp = new Date(),
     } = options;
 
@@ -48,27 +49,9 @@ export class WatermarkQrBakingService {
     const qrDims = qrImage.scale(0.28); // Standard compact QR dimension ~28-35pt
 
     for (const page of pages) {
-      const { width, height } = page.getSize();
+      const { width } = page.getSize();
 
-      // 1. Watermark: If document is NOT yet sealed (e.g. DRAFT / UNDER_REVIEW), draw semi-transparent watermark
-      if (!isStatutorilySealed) {
-        const watermarkText = 'DRAFT — FOR REVIEW ONLY';
-        const fontSize = 42;
-        const textWidth = helveticaBold.widthOfTextAtSize(watermarkText, fontSize);
-        const textHeight = helveticaBold.heightAtSize(fontSize);
-
-        page.drawText(watermarkText, {
-          x: width / 2 - textWidth / 3,
-          y: height / 2 - textHeight / 2,
-          size: fontSize,
-          font: helveticaBold,
-          color: rgb(0.85, 0.2, 0.2), // Light red
-          opacity: 0.18,
-          rotate: degrees(35),
-        });
-      }
-
-      // 2. Footer container: Draw solid white background block to hide any page bleed-through
+      // 1. Footer container: Draw solid white background block to hide any page bleed-through
       page.drawRectangle({
         x: 0,
         y: 0,
@@ -77,42 +60,20 @@ export class WatermarkQrBakingService {
         color: rgb(1, 1, 1),
       });
 
-      // 3. Top rule separating content from statutory footer
-      page.drawLine({
-        start: { x: 30, y: 52 },
-        end: { x: width - 30, y: 52 },
-        thickness: 0.75,
-        color: isStatutorilySealed ? rgb(0.2, 0.5, 0.2) : rgb(0.75, 0.75, 0.75),
-      });
-
-      // 4. Footer Metadata text
-      const statusPrefix = isStatutorilySealed
-        ? `DIGITALLY ATTESTED & STATUTORILY SEALED [${normalizedStatus}]`
-        : `DRAFT ARTIFACT [${normalizedStatus}]`;
-
-      const auditTrail = actorName ? ` | Actor: ${actorName}` : '';
-      const footerLine1 = `${statusPrefix} | Instance: ${instanceId}`;
-      const footerLine2 = `Generated: ${formattedDate} | SSoT Verified via COALRR Statutory Engine${auditTrail}`;
+      // 2. Footer Metadata text
+      const downloader = actorName || downloaderName || 'COALRR User';
+      const footerLine1 = `Downloaded By: ${downloader} | Date: ${formattedDate} | File ID: ${instanceId} | COALRR System`;
 
       page.drawText(footerLine1, {
         x: 35,
-        y: 34,
+        y: 24,
         size: 7.5,
-        font: helveticaBold,
-        color: isStatutorilySealed ? rgb(0.1, 0.4, 0.1) : rgb(0.4, 0.4, 0.4),
-        maxWidth: width - qrDims.width - 60,
-      });
-
-      page.drawText(footerLine2, {
-        x: 35,
-        y: 20,
-        size: 6.5,
         font: helvetica,
-        color: rgb(0.45, 0.45, 0.45),
+        color: rgb(0.3, 0.3, 0.3),
         maxWidth: width - qrDims.width - 60,
       });
 
-      // 5. Verification QR Code
+      // 4. Verification QR Code
       const qrX = width - qrDims.width - 35;
       page.drawImage(qrImage, {
         x: qrX,

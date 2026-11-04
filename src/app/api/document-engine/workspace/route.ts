@@ -1,35 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { startDocumentWorkspaceUseCase, documentTemplateRepository, documentQueryService } from '@/infrastructure/di/modules/document-engine.di';
+import {
+  startDocumentWorkspaceUseCase,
+  documentInstanceRepository,
+  documentTemplateRepository,
+  documentQueryService,
+} from '@/infrastructure/di/modules/document-engine.di';
 
 const ok = (data: any) => NextResponse.json(data, { status: 200 });
 const badRequest = (error: string) => NextResponse.json({ error }, { status: 400 });
 const serverError = (error: string) => NextResponse.json({ error }, { status: 500 });
 
-async function handleWorkspace(templateCode: string, applicationId: string, extraData: any, user: any, contextId?: string) {
-  if (!templateCode || !applicationId) {
-    return badRequest('templateCode and applicationId are required');
-  }
+function formatInstance(instance: any) {
+  if (!instance) return null;
+  return {
+    id: (instance as any).document_instance_id || instance.id,
+    template_code: instance.template_code,
+    application_id: instance.application_id,
+    generated_docx_path: instance.generated_docx_path || null,
+    generated_pdf_path: (instance as any).generated_pdf_path || null,
+    pdf_file_id: (instance as any).pdf_file_id || null,
+    pdf_status: (instance as any).pdf_status || null,
+    pdf_error_details: (instance as any).pdf_error_details || null,
+    form_data: instance.form_data ?? {},
+    signature_data_json: instance.signature_data_json ?? [],
+    signature_data: instance.signature_data_json ?? [],
+    review_data_json: (instance as any).review_data_json ?? [],
+    review_data: (instance as any).review_data_json ?? [],
+    final_fields: (instance as any).final_fields_json ?? {},
+    status: instance.status,
+  };
+}
 
-  // 1. Execute Clean Architecture Use Case
-  const result = await startDocumentWorkspaceUseCase.execute({
-    templateCode,
-    applicationId,
-    extraData: extraData || {},
-    userId: user?.id || 'system',
-    contextId,
-  });
+async function buildWorkspacePayload(
+  templateCode: string,
+  applicationId: string,
+  instance: any,
+  user: any
+) {
+  // 1. Fetch template with fields via repository
+  const template = templateCode ? await documentTemplateRepository.findByCode(templateCode) : null;
 
-  if (result.isFailure) {
-    return serverError(result.error as string);
-  }
-
-  const instance = result.value;
-
-  // 2. Fetch template with fields via repository
-  const template = await documentTemplateRepository.findByCode(templateCode);
-
-  // 3. Process template fields
+  // 2. Process template fields
   const fields = template?.fields || [];
 
   let parsedFields = fields.map((f: any) => ({
@@ -101,31 +113,33 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     });
   }
 
-  // 4. Fetch & Deduplicate signature rules for template via repository
-  const rawSigRules = templateCode === 'FORM_III' 
+  // 3. Fetch & Deduplicate signature rules for template via repository
+  const rawSigRules = (!templateCode || templateCode === 'FORM_III')
     ? [] 
     : (await documentTemplateRepository.findSignatureRules(templateCode)).filter((r: any) => r.is_required);
 
-  // 4b. Resolve current workflow state BEFORE signature selection — signature rules
+  // 3b. Resolve current workflow state BEFORE signature selection — signature rules
   // are keyed by process phase codes (e.g. DP_PREPARATION), so the mode-aware dedup
   // below must rank candidates against the entity's current phase.
   let currentState = 'Drafting';
-  try {
-    const { workflowTargetResolverRegistry } = await import('@/core/workflow/resolvers/WorkflowTargetResolverRegistry');
-    const { MODULE_CODES, CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config');
-    const targetStatus = await workflowTargetResolverRegistry.resolveStatus(
-      MODULE_CODES.LAND_SCHEDULE,
-      CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-      applicationId
-    );
-    if (targetStatus?.currentStateCode) {
-      currentState = targetStatus.currentStateCode;
+  if (applicationId) {
+    try {
+      const { workflowTargetResolverRegistry } = await import('@/core/workflow/resolvers/WorkflowTargetResolverRegistry');
+      const { MODULE_CODES, CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config');
+      const targetStatus = await workflowTargetResolverRegistry.resolveStatus(
+        MODULE_CODES.LAND_SCHEDULE,
+        CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+        applicationId
+      );
+      if (targetStatus?.currentStateCode) {
+        currentState = targetStatus.currentStateCode;
+      }
+    } catch (err) {
+      console.warn('[WorkspaceRoute] Could not resolve current workflow state:', err);
     }
-  } catch (err) {
-    console.warn('[WorkspaceRoute] Could not resolve current workflow state:', err);
   }
 
-  // 4c. Mode-aware dedup
+  // 3c. Mode-aware dedup
   const stateMode = (state: string | null | undefined): string | null => {
     if (!state) return null;
     return state.trim().toLowerCase().split('_')[0] || null;
@@ -173,24 +187,10 @@ async function handleWorkspace(templateCode: string, applicationId: string, extr
     placeholders: s.placeholders,
   }));
 
-  const activeGeneratedFileId: string | null = instance.generated_docx_path || null;
-
   return ok({
     success: true,
     currentState,
-    instance: {
-      id: (instance as any).document_instance_id || instance.id,
-      template_code: instance.template_code,
-      application_id: instance.application_id,
-      generated_docx_path: activeGeneratedFileId,
-      form_data: instance.form_data ?? {},
-      signature_data_json: instance.signature_data_json ?? [],
-      signature_data: instance.signature_data_json ?? [],
-      review_data_json: (instance as any).review_data_json ?? [],
-      review_data: (instance as any).review_data_json ?? [],
-      final_fields: instance.final_fields_json ?? {},
-      status: instance.status,
-    },
+    instance: formatInstance(instance),
     template: {
       template_code: template?.template_code || templateCode,
       template_name: template?.template_name || templateCode,
@@ -213,12 +213,29 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const templateCode = searchParams.get('templateCode') || searchParams.get('template_code') || '';
-  const applicationId = searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || '';
+  const rawTemplateCode = searchParams.get('templateCode') || searchParams.get('template_code') || '';
+  const templateCode = rawTemplateCode === 'FORM_I_LAND_APPLICATION' ? 'FORM_I' : rawTemplateCode;
+  const applicationId = searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || searchParams.get('entityId') || searchParams.get('entity_id') || '';
   const contextId = searchParams.get('contextId') || searchParams.get('context_id') || undefined;
+  const instanceId = searchParams.get('instanceId') || searchParams.get('instance_id') || undefined;
+
+  if (!templateCode && !instanceId) {
+    return badRequest('templateCode or instanceId is required');
+  }
 
   try {
-    return await handleWorkspace(templateCode, applicationId, {}, auth.user, contextId);
+    let instance = instanceId
+      ? await documentInstanceRepository.findById(instanceId)
+      : null;
+
+    if (!instance && templateCode && applicationId) {
+      instance = await documentInstanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId);
+    }
+
+    const effectiveTemplateCode = templateCode || instance?.template_code || '';
+    const effectiveAppId = applicationId || instance?.application_id || '';
+
+    return await buildWorkspacePayload(effectiveTemplateCode, effectiveAppId, instance, auth.user);
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI GET] Error:', err);
     return serverError(err.message || 'Failed to fetch document workspace');
@@ -235,12 +252,31 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const { searchParams } = new URL(req.url);
 
-    const templateCode = body.templateCode || body.template_code || searchParams.get('templateCode') || '';
-    const applicationId = body.applicationId || body.application_id || searchParams.get('applicationId') || searchParams.get('scheduleId') || '';
+    const rawTemplateCode = body.templateCode || body.template_code || searchParams.get('templateCode') || searchParams.get('template_code') || '';
+    const templateCode = rawTemplateCode === 'FORM_I_LAND_APPLICATION' ? 'FORM_I' : rawTemplateCode;
+    const applicationId = body.applicationId || body.application_id || searchParams.get('applicationId') || searchParams.get('application_id') || searchParams.get('scheduleId') || searchParams.get('entityId') || searchParams.get('entity_id') || '';
     const contextId = body.contextId || body.context_id || searchParams.get('contextId') || searchParams.get('context_id') || undefined;
     const extraData = body.extraData || body.extra_data || {};
 
-    return await handleWorkspace(templateCode, applicationId, extraData, auth.user, contextId);
+    if (!templateCode || !applicationId) {
+      return badRequest('templateCode and applicationId are required');
+    }
+
+    // 1. Execute Clean Architecture Use Case for starting/initiating workspace
+    const result = await startDocumentWorkspaceUseCase.execute({
+      templateCode,
+      applicationId,
+      extraData,
+      userId: auth.user?.id || 'system',
+      contextId,
+    });
+
+    if (result.isFailure) {
+      return serverError(result.error as string);
+    }
+
+    const instance = result.value;
+    return await buildWorkspacePayload(templateCode, applicationId, instance, auth.user);
   } catch (err: any) {
     console.error('[DocumentWorkspaceAPI POST] Error:', err);
     return serverError(err.message || 'Failed to process document workspace');

@@ -9,9 +9,11 @@ import { IPdfConversionAdapter, LibreOfficeConversionAdapter, WatermarkQrBakingS
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
 import { EventBus } from '@/core/notifications/EventBus'
 import { nowEpoch } from '@/shared/utils/epoch'
+import { db } from '@/lib/db'
 
 export interface GenerateDocumentDTO {
   instanceId: string
+  userId?: string | number
 }
 
 export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, any> {
@@ -178,12 +180,74 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
       let pdfStatus: 'READY' | 'FAILED' = 'FAILED'
       let pdfErrorDetails: string | null = null
 
+      // Resolve actorName for statutory watermark & verification QR footer
+      let actorName: string | undefined
+      const potentialActorId = request.userId || instance.entry_by
+      if (potentialActorId) {
+        try {
+          const strId = String(potentialActorId).trim()
+          const numId = Number(strId)
+          if (!isNaN(numId) && Number.isInteger(numId) && numId > 0) {
+            const userModel = (db as any).auth_user || (db as any).user
+            if (userModel) {
+              const u = await userModel.findUnique({
+                where: { user_id: numId },
+                select: { name: true, email: true },
+              }).catch(() => null)
+              if (u?.name) actorName = u.name
+              else if (u?.email) actorName = u.email
+            }
+          }
+          if (!actorName && (db as any).account) {
+            const acc = await (db as any).account.findUnique({
+              where: { id: strId },
+              select: { full_name: true },
+            }).catch(() => null)
+            if (acc?.full_name) actorName = acc.full_name
+          }
+        } catch (actorLookupErr) {
+          console.warn('[GenerateDocumentUseCase] Actor name lookup non-fatal error:', actorLookupErr)
+        }
+      }
+
+      if (!actorName || actorName === 'N/A') {
+        const candidate =
+          (resolvedData?.fields as any)?.LandOwnerName ||
+          (resolvedData?.fields as any)?.ClaimantName ||
+          (resolvedData?.fields as any)?.ApplicantName ||
+          (resolvedData?.fields as any)?.LandLoserName ||
+          (resolvedData?.fields as any)?.FullName ||
+          (resolvedData?.fields as any)?.owner_name ||
+          (resolvedData?.fields as any)?.ownerName
+        if (candidate && candidate !== 'N/A') {
+          actorName = candidate
+        }
+      }
+
+      const isClaimTemplate =
+        instance.template_code === 'FORM_I' ||
+        instance.template_code === 'FORM_I_LAND_APPLICATION' ||
+        instance.context_type === 'claim'
+
+      if ((!actorName || actorName === 'N/A') && isClaimTemplate && instance.application_id && (db as any).form_i_claim) {
+        try {
+          const claim = await (db as any).form_i_claim.findUnique({
+            where: { id: instance.application_id },
+            select: { claimant_name: true },
+          }).catch(() => null)
+          if (claim?.claimant_name) {
+            actorName = claim.claimant_name
+          }
+        } catch {}
+      }
+
       try {
         const rawPdfBuf = await this.pdfAdapter.convert(docxBuf)
         const bakedPdfBuf = await WatermarkQrBakingService.bake(rawPdfBuf, {
           status: signatureDriftDetected ? 'DRAFT' : instance.status,
           instanceId: instance.document_instance_id,
           applicationId: instance.application_id,
+          actorName: actorName && actorName !== 'N/A' ? actorName : undefined,
         })
 
         const pdfFileName = `${template.template_code}_${instance.application_id}.pdf`
@@ -220,6 +284,7 @@ export class GenerateDocumentUseCase implements IUseCase<GenerateDocumentDTO, an
           pdf_status: 'READY',
           pdf_generated_ts: nowEpoch(),
           pdf_error_details: null,
+          ...(request.userId && !instance.entry_by ? { entry_by: String(request.userId) } : {}),
         } as any)
       } else {
         // PDF failed: preserve existing stale pdf_file_id for viewing continuity

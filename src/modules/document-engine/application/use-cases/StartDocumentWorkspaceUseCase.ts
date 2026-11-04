@@ -39,7 +39,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
           // Dispatch background docx generation via JobDispatcherService
           const { jobDispatcher } = await import('@/infrastructure/di/Container')
           await this.instanceRepository.update(existingInstance.document_instance_id, { status: 'QUEUED' })
-          await jobDispatcher.dispatch('generateDocument', { instanceId: existingInstance.document_instance_id })
+          await jobDispatcher.dispatch('generateDocument', { instanceId: existingInstance.document_instance_id, userId })
           
           const refreshedDraft = await this.instanceRepository.findById(existingInstance.document_instance_id)
           return Ok(refreshedDraft || existingInstance)
@@ -88,7 +88,8 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         resolver_signatures_json: pendingSignatures as any,
         resolver_version: null,
         context_id: contextId || null,
-        context_type: contextId ? 'proposal' : null
+        context_type: contextId ? 'proposal' : null,
+        entry_by: userId,
       })
 
       // 6. Audit Log
@@ -116,7 +117,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
 
       // Auto-generate docx on new instance creation so preview is immediately ready
       const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-      await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id })
+      await generateDocumentUseCase.execute({ instanceId: instance.document_instance_id, userId })
       
       const refreshedInstance = await this.instanceRepository.findById(instance.document_instance_id)
 

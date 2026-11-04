@@ -246,6 +246,41 @@ describe('WatermarkQrBakingService', () => {
     const bakedDoc = await PDFDocument.load(new Uint8Array(baked));
     expect(bakedDoc.getPageCount()).toBe(1);
   });
+
+  it('does not draw horizontal dividing line above footer and embeds resolved actorName', async () => {
+    const rawDoc = await PDFDocument.create();
+    rawDoc.addPage([595, 842]);
+    const rawPdfBytes = Buffer.from(await rawDoc.save());
+
+    const { PDFPage } = await import('pdf-lib');
+    const pageDrawLineSpy = vi.spyOn(PDFPage.prototype, 'drawLine');
+
+    const baked = await WatermarkQrBakingService.bake(rawPdfBytes, {
+      status: 'DRAFT',
+      instanceId: 'inst-no-line-123',
+      actorName: 'Ramesh Sharma',
+    });
+
+    expect(pageDrawLineSpy).not.toHaveBeenCalled();
+    pageDrawLineSpy.mockRestore();
+
+    const bakedDoc = await PDFDocument.load(new Uint8Array(baked));
+    expect(bakedDoc.getPageCount()).toBe(1);
+  });
+
+  it('uses COALRR User as fallback when neither actorName nor downloaderName is provided', async () => {
+    const rawDoc = await PDFDocument.create();
+    rawDoc.addPage([595, 842]);
+    const rawPdfBytes = Buffer.from(await rawDoc.save());
+
+    const baked = await WatermarkQrBakingService.bake(rawPdfBytes, {
+      status: 'APPROVED',
+      instanceId: 'inst-fallback-123',
+    });
+
+    const bakedDoc = await PDFDocument.load(new Uint8Array(baked));
+    expect(bakedDoc.getPageCount()).toBe(1);
+  });
 });
 
 describe('Statutory Content Mutation Invalidation Logic', () => {

@@ -249,6 +249,41 @@ describe('GET /api/files/[fileId]/download — Raw DOCX Permission & Token Polic
       expect(res.status).toBe(200);
       expect(res.headers.get('Content-Type')).toBe('application/pdf');
     });
+
+    it('serves pre-baked PDF directly when docInstance has pdf_file_id', async () => {
+      setupFileMock();
+      vi.mocked(getCurrentUser).mockResolvedValue({
+        id: 'usr-preview',
+        name: 'Preview User',
+        roles: ['viewer'],
+        permissions: [],
+      } as any);
+
+      const { Container } = await import('@/infrastructure/di/Container');
+      vi.mocked(Container.documentInstanceRepository.findByFileId).mockResolvedValueOnce({
+        id: 'inst-1',
+        pdf_file_id: 'pdf-baked-101',
+      } as any);
+
+      vi.mocked(downloadFileUseCase.execute).mockResolvedValueOnce({
+        isSuccess: true,
+        value: {
+          buffer: Buffer.from('%PDF-prebaked-binary'),
+          mimeType: 'application/pdf',
+          originalName: 'document.pdf',
+        },
+      } as any);
+
+      const req = new Request('http://localhost:3000/api/files/file-101/download?format=pdf');
+      const res = await GET(req, { params: Promise.resolve({ fileId: 'file-101' }) });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Content-Type')).toBe('application/pdf');
+      expect(downloadFileUseCase.execute).toHaveBeenCalledWith({
+        fileId: 'pdf-baked-101',
+        userId: 'usr-preview',
+      });
+    });
   });
 
   describe('4. Cryptographic Signature Verification & Scoped Authorization', () => {

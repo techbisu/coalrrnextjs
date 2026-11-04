@@ -197,12 +197,31 @@ export class PrismaClaimRepository implements IClaimRepository {
   }
 
   async findById(id: string): Promise<any | null> {
-    const claim = await db.form_i_claim.findUnique({
-      where: { id },
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const claim = isUuid
+      ? await db.form_i_claim.findUnique({
+          where: { id },
+          include: { form_i_claim_plot: true },
+        })
+      : await db.form_i_claim.findFirst({
+          where: { claim_code: id },
+          include: { form_i_claim_plot: true },
+        });
+    if (!claim) return null;
+    return this.enrichClaim(claim);
+  }
+
+  async findByClaimCode(claimCode: string): Promise<any | null> {
+    const claim = await db.form_i_claim.findFirst({
+      where: { claim_code: claimCode },
       include: { form_i_claim_plot: true },
     });
     if (!claim) return null;
+    return this.enrichClaim(claim);
+  }
 
+  private async enrichClaim(claim: any): Promise<any> {
+    const id = claim.id;
     let citizenAcc: any = null;
     if (claim.citizen_id) {
       citizenAcc = await db.account.findUnique({ where: { id: claim.citizen_id } }).catch(() => null);

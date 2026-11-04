@@ -169,7 +169,8 @@ describe('Agent Memory System — Cryptographic Freshness & Live DB Invariants',
     expect(shaMatch, 'Snapshot descriptor must contain SHA256 checksum in HTML comment footer').not.toBeNull()
 
     const recordedHash = shaMatch![1]
-    const contentWithoutFooter = raw.replace(/\n<!-- SNAPSHOT_DESCRIPTOR_SHA256:[^\n]+-->\n?$/, '')
+    const normalized = raw.replace(/\r\n/g, '\n');
+    const contentWithoutFooter = normalized.replace(/\n<!-- SNAPSHOT_DESCRIPTOR_SHA256:[^\n]+-->\n?$/, '')
     const computedHash = createHash('sha256').update(contentWithoutFooter, 'utf8').digest('hex')
 
     expect(computedHash).toBe(recordedHash)

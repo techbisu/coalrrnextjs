@@ -2,10 +2,11 @@ import { db } from '@/lib/db'
 
 export interface GenerateDocumentJobPayload {
   instanceId: string
+  userId?: string | number
 }
 
 export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): Promise<void> => {
-  const { instanceId } = payload
+  const { instanceId, userId } = payload
   if (!instanceId) {
     console.warn('[generateDocumentJob] Missing instanceId in payload')
     return
@@ -40,7 +41,7 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
   try {
     // 4. Delegate execution to GenerateDocumentUseCase (pure domain business logic)
     const { generateDocumentUseCase } = await import('@/infrastructure/di/Container')
-    const result = await generateDocumentUseCase.execute({ instanceId })
+    const result = await generateDocumentUseCase.execute({ instanceId, userId })
 
     if (result.isFailure) {
       console.error(`[generateDocumentJob] Generation failed for ${instanceId}:`, result.error)
