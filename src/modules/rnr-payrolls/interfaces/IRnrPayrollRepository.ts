@@ -1,6 +1,5 @@
 export interface RnrPayrollData {
   id: string;
-  project_id?: string;
   proj_cd?: string;
   projectName?: string;
   payroll_code: string;
@@ -62,12 +61,11 @@ export interface IRnrPayrollRepository {
   count(): Promise<number>;
   findBuilderData(proposalId: string): Promise<any[]>;
   create(data: {
-    proposal_id?: string | null;
+    proposal_id: string;
     payroll_code?: string;
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
-    project_id?: string | null;
   }): Promise<RnrPayrollData>;
   addLine(data: Omit<RnrPayrollLineData, 'id' | 'entry_ts'>): Promise<RnrPayrollLineData>;
   findLineById(lineId: string, payroll_id?: string): Promise<RnrPayrollLineData | null>;

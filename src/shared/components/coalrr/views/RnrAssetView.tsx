@@ -167,7 +167,6 @@ export interface RnrPayroll {
   id: string
   payroll_code: string
   projectName?: string
-  project_id?: string
   proj_cd?: string
   proposal_id?: string | null
   state: string
@@ -233,7 +232,7 @@ async function fetchProposals(): Promise<ProposalOption[]> {
   return list.map((p: any) => ({
     id: p.id || p.proposal_id,
     proposal_no: p.proposal_no || p.acq_proposal_no || p.id,
-    proj_cd: p.proj_cd || p.project_id || '',
+    proj_cd: p.proj_cd || '',
     project_name: p.project_name || p.projectName || p.proj_cd || '',
   }))
 }

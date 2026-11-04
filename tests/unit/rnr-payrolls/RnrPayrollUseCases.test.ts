@@ -51,7 +51,6 @@ class MockRnrPayrollRepository implements IRnrPayrollRepository {
     const id = `payroll-${Date.now()}`;
     const p: RnrPayrollData = {
       id,
-      project_id: data.project_id,
       payroll_code: data.payroll_code || 'RNR-2026-0001',
       proposal_id: data.proposal_id ?? null,
       is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
@@ -165,7 +164,7 @@ describe('R&R Payroll Use Cases', () => {
   describe('AddRnrPayrollLineUseCase', () => {
     it('calculates amount via Decimal.js and attaches rate_snapshot', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
@@ -191,7 +190,7 @@ describe('R&R Payroll Use Cases', () => {
 
     it('enforces anti-double-award invariant (rejects duplicate asset)', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
@@ -222,7 +221,7 @@ describe('R&R Payroll Use Cases', () => {
 
     it('handles expert certificate amount without SOR rate lookup', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const addLineUseCase = new AddRnrPayrollLineUseCase(repo);
@@ -245,7 +244,7 @@ describe('R&R Payroll Use Cases', () => {
   describe('GenerateVulnerabilityLinesUseCase', () => {
     it('generates vulnerability lines and recomputes total', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const vulnUseCase = new GenerateVulnerabilityLinesUseCase(repo);
@@ -264,7 +263,7 @@ describe('R&R Payroll Use Cases', () => {
   describe('PublishRnrAwardUseCase', () => {
     it('rejects publish unless payroll is in CmdSanction state (M7-5 gate)', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const publishUseCase = new PublishRnrAwardUseCase(repo);
@@ -279,7 +278,7 @@ describe('R&R Payroll Use Cases', () => {
 
     it('allocates award number and advances state to RnRAwardApproved', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Walk the canonical machine up to the publish precondition stage (rnrConfig SSoT)
@@ -306,7 +305,7 @@ describe('R&R Payroll Use Cases', () => {
 
       expect(res.isSuccess).toBe(true);
       expect(res.value!.state).toBe('RnRAwardApproved');
-      expect(res.value!.rr_award_no).toBe('RNR/PRJ001/0001');
+      expect(res.value!.rr_award_no).toBe('RNR/a0000000-0000-4000-8000-000000000001/0001');
       expect(res.value!.meta).toContain('award_publication');
     });
   });
@@ -314,7 +313,7 @@ describe('R&R Payroll Use Cases', () => {
   describe('UpdateRnrPayrollStateUseCase', () => {
     it('allows valid transition Drafting -> UnitSubmitted', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);
@@ -329,7 +328,7 @@ describe('R&R Payroll Use Cases', () => {
 
     it('rejects invalid transition Drafting -> RnRAwardApproved directly', async () => {
       const createUseCase = new CreateRnrPayrollUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const updateUseCase = new UpdateRnrPayrollStateUseCase(repo);

@@ -58,8 +58,8 @@ class MockRnrRepositoryForCalc implements IRnrPayrollRepository {
     const id = `payroll-${Date.now()}`;
     const p: RnrPayrollData = {
       id,
-      project_id: data.project_id,
       payroll_code: data.payroll_code || 'RNR-2026-CALC',
+      proposal_id: data.proposal_id,
       state: 'Drafting',
       total_award: '0.00',
       total_value: '0.00',
@@ -194,7 +194,7 @@ describe('R&R Calculation Engine & Invariants', () => {
 
   describe('Quantity x Rate Math Precision (Decimal.js)', () => {
     it('calculates fractional quantities and rates without IEEE-754 binary floating-point errors', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // In binary IEEE-754: 0.1 * 0.2 === 0.020000000000000004
@@ -235,7 +235,7 @@ describe('R&R Calculation Engine & Invariants', () => {
 
   describe('Immutable rate_snapshot Preservation', () => {
     it('preserves initial rate_snapshot immutably even if external rate catalog evolves', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const initialRate = repo.rateCatalog.get('PWD_MASONRY')!; // '2500.50'
@@ -271,7 +271,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     });
 
     it('creates immutable snapshot for expert certificate valuation', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const addRes = await addLineUseCase.execute({
@@ -296,7 +296,7 @@ describe('R&R Calculation Engine & Invariants', () => {
 
   describe('Vulnerability Benefits Auto-Generation Amounts', () => {
     it('verifies exact statutory grant amounts: Female-headed ₹25k, Disabled ₹30k, SC/ST ₹20k, BPL ₹15k', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Configure a family that meets all 4 statutory vulnerability criteria
@@ -331,7 +331,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     });
 
     it('generates only applicable vulnerability grants for targeted criteria', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Family with only Female-Headed + BPL
@@ -356,7 +356,7 @@ describe('R&R Calculation Engine & Invariants', () => {
 
   describe('Anti-Double-Award Invariant (uq_rnr_line_asset)', () => {
     it('prevents adding a duplicate line for the same paf_asset_id', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Add asset line initially
@@ -388,7 +388,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     });
 
     it('rejects manual creation of VULNERABLE lines per Design Rule #2', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       const vulnManualAttempt = await addLineUseCase.execute({
@@ -405,7 +405,7 @@ describe('R&R Calculation Engine & Invariants', () => {
     });
 
     it('rejects ASSET line creation when paf_asset_id is omitted or empty', async () => {
-      const pRes = await createUseCase.execute({ project_id: 'PRJ001' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Omitted paf_asset_id completely
@@ -426,7 +426,7 @@ describe('R&R Calculation Engine & Invariants', () => {
   describe('Fork-Join Parallelism Guarantee (Design Rule #4)', () => {
     it('approves M7 R&R payroll completely independent of M4 land compensation status', async () => {
       const updateStateUseCase = new UpdateRnrPayrollStateUseCase(repo);
-      const pRes = await createUseCase.execute({ project_id: 'PRJ-PARALLEL-01' });
+      const pRes = await createUseCase.execute({ proposal_id: 'a0000000-0000-4000-8000-000000000001' });
       const payrollId = pRes.value!.id;
 
       // Simulate M4 Land Compensation being in 'Drafting' or completely uninitialized.

@@ -19,11 +19,10 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
         ? String(p.total_value)
         : '0.00';
 
-    const projCd = p.proj_cd ? String(p.proj_cd) : p.project_id ? String(p.project_id) : undefined;
+    const projCd = p.proj_cd ? String(p.proj_cd) : undefined;
 
     return {
       id: String(p.id),
-      project_id: projCd,
       proj_cd: projCd,
       projectName: p.projectName || p.projNm || undefined,
       payroll_code: String(p.payroll_code),
@@ -125,7 +124,6 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     return payrolls.map((p) => ({
       id: p.id.toString(),
-      project_id: p.acq_proposal?.proj_cd || undefined,
       proj_cd: p.acq_proposal?.proj_cd || undefined,
       projectName: p.acq_proposal?.project?.projNm || undefined,
       payroll_code: p.payroll_code,
@@ -196,7 +194,6 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     return {
       id: p.id.toString(),
-      project_id: p.acq_proposal?.proj_cd || undefined,
       proj_cd: p.acq_proposal?.proj_cd || undefined,
       projectName: p.acq_proposal?.project?.projNm || undefined,
       payroll_code: p.payroll_code,
@@ -269,7 +266,6 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     return {
       id: p.id.toString(),
-      project_id: p.acq_proposal?.proj_cd || undefined,
       proj_cd: p.acq_proposal?.proj_cd || undefined,
       projectName: p.acq_proposal?.project?.projNm || undefined,
       payroll_code: p.payroll_code,
@@ -365,13 +361,12 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
     is_rfctlarr_mode?: boolean;
     acq_mode_id?: number | null;
     meta?: string | null;
-    project_id?: string;
   }): Promise<RnrPayrollData> {
     const id = randomUUID();
     const payrollCode = data.payroll_code || `RNR-${new Date().getFullYear()}-${id.slice(0, 4).toUpperCase()}`;
     const now = new Date();
 
-    let projCd = data.project_id;
+    let projCd: string | undefined;
     let projNm: string | undefined;
     let acqModeId = data.acq_mode_id ?? null;
 
@@ -415,7 +410,6 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
       return {
         id,
-        project_id: projCd,
         proj_cd: projCd,
         projectName: projNm,
         payroll_code: payrollCode,
@@ -450,7 +444,6 @@ export class PrismaRnrPayrollRepository implements IRnrPayrollRepository {
 
     return {
       id: payroll.id,
-      project_id: projCd,
       proj_cd: projCd,
       projectName: projNm,
       payroll_code: payroll.payroll_code,

@@ -22,7 +22,6 @@ export class CreateRnrPayrollUseCase implements IUseCase<CreateRnrPayrollDto, Rn
     const payroll = await this.rnrPayrollRepo.create({
       proposal_id: input.proposal_id,
       payroll_code,
-      project_id: input.project_id ?? undefined,
       is_rfctlarr_mode: input.is_rfctlarr_mode ?? false,
       acq_mode_id: input.acq_mode_id ?? null,
       meta: input.meta ?? null,

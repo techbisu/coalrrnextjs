@@ -1033,3 +1033,31 @@
   - Full auditability and historical tracking across PAF supersession in downstream R&R payrolls.
   - Zero loss of malformed import data; quarantined records are queryable and resolvable.
   - Strict statutory compliance: farmland-only PAFs cannot receive residential housing allotments or cash-in-lieu grants.
+
+---
+
+### DEC-52: Complete Elimination of `project_id` from R&R Payroll Schemas and Domain Interfaces
+- **Date**: 2026-11-04
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/shared/schemas/rnr-payroll.schema.ts`, `IRnrPayrollRepository.ts`, `PrismaRnrPayrollRepository.ts`, `CreateRnrPayrollUseCase.ts`, `PublishRnrAwardUseCase.ts`, and verified in test suites)
+- **Context**:
+  1. Following the physical column removal of `project_id` from PostgreSQL `rnr.payroll` and Prisma schema, residual optional `project_id` definitions remained in `CreateRnrPayrollSchema`, `RnrPayrollData`, and `IRnrPayrollRepository.create()`.
+  2. R&R Payrolls are proposal-scoped domain entities bound directly to an acquisition proposal via required foreign key `proposal_id: string` (UUID). Project identity is canonically resolved via relation `proposal -> project` (`proj_cd` / `projectName`), eliminating redundancy and potential multi-source drift.
+- **Decision**:
+  1. **Validation Schema SSoT**:
+     - Completely removed `project_id` from `CreateRnrPayrollSchema`.
+     - Made `proposal_id` strictly required as a valid UUID: `proposal_id: z.string().uuid('validation.invalid_uuid')`.
+     - Removed obsolete `.refine()` check asserting either `proposal_id` or `project_id`.
+  2. **Domain Repository Contract & Implementation**:
+     - Removed `project_id?: string;` from `RnrPayrollData` in `IRnrPayrollRepository.ts`, retaining canonical `proj_cd?: string;` and `projectName?: string;`.
+     - Made `proposal_id: string;` strictly required in `IRnrPayrollRepository.create(...)`.
+     - Cleaned up `PrismaRnrPayrollRepository.ts` across `mapPayrollRow`, `findAll`, `findById`, `findByProposalAndState`, and `create` to eliminate any residual `project_id` assignments or fallback checks.
+  3. **Use Cases, Callers, and Flag Resolvers**:
+     - `CreateRnrPayrollUseCase.ts` passes required `proposal_id` without `project_id`.
+     - `PublishRnrAwardUseCase.ts` allocates award number using `payroll.proposal_id || ''`.
+     - `RnrAssetView.tsx` interface and fetchers purged of `project_id`.
+     - `RnrPayrollFactAdapter.ts` and `RnrPayrollChecklistResolver.ts` query and expose `proj_cd` instead of `project_id`.
+  4. **Test Suite Modernization**:
+     - Updated all unit test cases in `tests/unit/rnr-payrolls/` to pass canonical RFC 4122 v4 UUID `proposal_id`s rather than legacy project IDs.
+- **Consequences**:
+  - Zero phantom fields or schema discrepancies across client validation, domain interfaces, and database persistence.
+  - Consistent single-hierarchy alignment: proposals own R&R payrolls; projects own proposals.

@@ -54,7 +54,7 @@ describe('RnrPayrollFactAdapter', () => {
       id: 'rnr-p-123',
       payroll_code: 'RNR-2026-001',
       proposal_id: 'prop-uuid-1',
-      project_id: 'PRJ001',
+      proj_cd: 'PRJ001',
       acq_mode_id: 2,
       rr_award_no: 'RNR/PRJ001/0001',
       state: 'RnRAwardApproved',
@@ -74,7 +74,7 @@ describe('RnrPayrollFactAdapter', () => {
 
     expect(facts.payroll_id).toBe('rnr-p-123')
     expect(facts.payroll_code).toBe('RNR-2026-001')
-    expect(facts.project_id).toBe('PRJ001')
+    expect(facts.proj_cd).toBe('PRJ001')
     expect(facts.state).toBe('RnRAwardApproved')
     expect(facts.status).toBe('RnRAwardApproved')
     expect(facts.current_stage_cd).toBe('RnRAwardApproved')
@@ -99,7 +99,6 @@ describe('RnrPayrollFactAdapter', () => {
       id: 'rnr-p-456',
       payroll_code: 'RNR-2026-002',
       proposal_id: 'prop-uuid-2',
-      project_id: 'PRJ002',
       state: 'Drafting',
       total_award: '200000.00',
       family_count: 2,

@@ -36,7 +36,7 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
     // First try raw query on rnr.payroll
     const rawRows = await db.$queryRaw<any[]>`
       SELECT 
-        p.id, p.payroll_code, p.proposal_id, ap.proj_cd AS project_id, p.acq_mode_id,
+        p.id, p.payroll_code, p.proposal_id, ap.proj_cd, p.acq_mode_id,
         p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
       FROM rnr.payroll p
       LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
@@ -57,7 +57,7 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
       return {
         payroll_id: p.id,
         payroll_code: p.payroll_code,
-        project_id: p.project_id,
+        proj_cd: p.proj_cd,
         proposal_id: p.proposal_id,
         state: p.state,
         current_stage_cd: p.state,
@@ -100,7 +100,7 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
     return {
       payroll_id: prismaPayroll.id,
       payroll_code: prismaPayroll.payroll_code,
-      project_id: prismaPayroll.acq_proposal?.proj_cd || undefined,
+      proj_cd: prismaPayroll.acq_proposal?.proj_cd || undefined,
       proposal_id: (prismaPayroll as any).proposal_id,
       state: prismaPayroll.state,
       current_stage_cd: prismaPayroll.state,

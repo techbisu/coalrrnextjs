@@ -21,8 +21,9 @@ class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
   create = vi.fn().mockImplementation(async (data) => {
     const p: RnrPayrollData = {
       id: `p-${Date.now()}`,
-      project_id: data.project_id,
+      proj_cd: 'PROJ_01',
       payroll_code: data.payroll_code || 'RNR-P-01',
+      proposal_id: data.proposal_id,
       state: 'Drafting',
       family_count: 0,
       total_award: '0.00',
@@ -159,7 +160,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     repo.payrolls.set('PAYROLL_DRAFT_01', {
       id: 'PAYROLL_DRAFT_01',
-      project_id: 'PROJ_01',
+      proj_cd: 'PROJ_01',
       payroll_code: 'RNR-2026-DRAFT',
       proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       state: 'Drafting',
@@ -172,7 +173,7 @@ describe('PopulateRnrPayrollLinesUseCase', () => {
 
     repo.payrolls.set('PAYROLL_SUBMITTED_02', {
       id: 'PAYROLL_SUBMITTED_02',
-      project_id: 'PROJ_01',
+      proj_cd: 'PROJ_01',
       payroll_code: 'RNR-2026-SUBMITTED',
       proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
       state: 'UnitSubmitted',

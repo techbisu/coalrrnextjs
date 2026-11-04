@@ -41,7 +41,6 @@ class InMemoryRnrPayrollRepository implements IRnrPayrollRepository {
     const id = `rnr-payroll-${Date.now()}-${Math.random()}`;
     const p: RnrPayrollData = {
       id,
-      project_id: data.project_id,
       payroll_code: data.payroll_code || 'RNR-2026-0001',
       proposal_id: data.proposal_id ?? null,
       is_rfctlarr_mode: Boolean(data.is_rfctlarr_mode),
@@ -138,7 +137,6 @@ describe('Parallel Tracks: M4 Land Payroll vs M7 R&R Asset Payroll (Fork-Join Pa
 
     // 2. Initialize M7 R&R Asset Payroll for the same project/proposal
     const m7CreateResult = await createRnrUseCase.execute({
-      project_id: projectId,
       proposal_id: proposalId,
       payroll_code: 'RNR-2026-001',
       is_rfctlarr_mode: true,
@@ -222,7 +220,7 @@ describe('Parallel Tracks: M4 Land Payroll vs M7 R&R Asset Payroll (Fork-Join Pa
       id: 'rnr-p-independent',
       payroll_code: 'RNR-2026-002',
       proposal_id: 'prop-uuid-99',
-      project_id: 'PRJ002',
+      proj_cd: 'PRJ002',
       acq_mode_id: 2,
       rr_award_no: 'RNR/PRJ002/0001',
       state: 'RnRAwardApproved',
