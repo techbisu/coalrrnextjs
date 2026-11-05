@@ -42,6 +42,9 @@ import {
 import { Textarea } from '@/shared/components/ui/textarea'
 import { StateBadge, CollapsibleSectionCard } from '@/shared/components/coalrr'
 import { ProcessActionCenter, type AvailableTransition } from '@/shared/components/coalrr/ProcessActionCenter'
+import { GenericWorkflowActionCenter, UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow'
+import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { EntityFileManagerTrigger } from '@/shared/components/coalrr/file-manager/EntityFileManagerTrigger'
 import { PAF_FILE_ENTITY_TYPES } from '@/core/config/paf.config'
 import { PafCardModal } from '@/modules/paf/components/card'
@@ -60,6 +63,8 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
   // State for Justification Modal
   const [justificationModalOpen, setJustificationModalOpen] = useState(false)
   const [cardModalOpen, setCardModalOpen] = useState(false)
+  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = useState(false)
+  const [routingAction, setRoutingAction] = useState<'FORWARD' | 'RETURN'>('FORWARD')
   const [selectedAsset, setSelectedAsset] = useState<any | null>(null)
   const [justificationText, setJustificationText] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
@@ -316,7 +321,18 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         </div>
       </div>
 
-      {/* 2. ProcessActionCenter: Area Officer Workflow Transitions */}
+      {/* 2. Universal Workflow Action Center (Spine Routing & Unified Dialog) */}
+      <GenericWorkflowActionCenter
+        entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+        entityId={family.paf_id}
+        onActionSuccess={() => {
+          refetch()
+          queryClient.invalidateQueries({ queryKey: ['paf-family-detail', pafId] })
+          queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+        }}
+      />
+
+      {/* Process Action Center: Area Officer Workflow Transitions */}
       <ProcessActionCenter
         entityId={family.paf_id}
         entityCode={family.paf_id}
@@ -327,8 +343,12 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         onAction={(action) => {
           if (action === 'VIEW_CARD') {
             setCardModalOpen(true)
+          } else if (action === 'RETURN' || action.includes('RETURN')) {
+            setRoutingAction('RETURN')
+            setIsRoutingDialogOpen(true)
           } else {
-            handleWorkflowAction(action)
+            setRoutingAction('FORWARD')
+            setIsRoutingDialogOpen(true)
           }
         }}
       />
@@ -681,6 +701,28 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         </div>
       </CollapsibleSectionCard>
 
+      {/* 7. Statutory Checklist & Clearances */}
+      <CollapsibleSectionCard
+        title={t('checklist.title', { defaultMessage: 'Statutory Intake & Census Checklist' })}
+        subtitle={t('checklist.subtitle', { defaultMessage: 'Mandatory documentation and verification gates required prior to census locking' })}
+        badge={<Badge variant="outline" className="text-xs bg-muted">M6 CENSUS CLEARANCES</Badge>}
+        icon={FileCheck}
+        defaultOpen={true}
+      >
+        <GenericChecklistWorkspace
+          moduleCode={MODULE_CODES.PAF_CENSUS}
+          checkableType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+          checkableId={family.paf_id}
+          title={t('checklist.workspace_title', { defaultMessage: 'PAF Census Clearances & Verification' })}
+          description={t('checklist.workspace_desc', { defaultMessage: 'Dynamic verification rules engine validating identity proofs, land dependency, and BPL certifications' })}
+          readonly={family.census_state === 'PAF_LOCKED' || family.census_state === 'LOCKED'}
+          onChanged={() => {
+            refetch()
+            queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+          }}
+        />
+      </CollapsibleSectionCard>
+
       {/* Officer Justification Dialog for FLAGGED assets */}
       <Dialog open={justificationModalOpen} onOpenChange={setJustificationModalOpen}>
         <DialogContent>
@@ -744,6 +786,20 @@ export function PafFamilyDetailView({ proposalId, pafId }: PafFamilyDetailViewPr
         onOpenChange={setCardModalOpen}
         family={family}
         card={card}
+      />
+
+      {/* Universal Routing Action Dialog */}
+      <UnifiedRoutingActionDialog
+        open={isRoutingDialogOpen}
+        onOpenChange={setIsRoutingDialogOpen}
+        entityType={CHECKABLE_ENTITY_TYPES.PAF_FAMILY}
+        entityId={family.paf_id}
+        defaultAction={routingAction}
+        onSuccess={() => {
+          refetch()
+          queryClient.invalidateQueries({ queryKey: ['paf-family-detail', pafId] })
+          queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+        }}
       />
     </div>
   )

@@ -11,6 +11,7 @@ import {
   UnifiedWorkflowTimeline,
 } from '@/shared/components/coalrr'
 import type { Column, AvailableTransition, ReviewTaskView, StageStep, StateMeta } from '@/shared/components/coalrr'
+import { GenericWorkflowActionCenter, UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
 import { formatINR, formatNumber, maskPan } from '@/lib/utils/formatters'
 import { routes } from '@/lib/url/UrlService'
@@ -259,6 +260,8 @@ export function RnrAssetView() {
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [selectedProposalId, setSelectedProposalId] = React.useState('')
   const [actorRole, setActorRole] = React.useState('unit_office')
+  const [isRoutingDialogOpen, setIsRoutingDialogOpen] = React.useState(false)
+  const [routingAction, setRoutingAction] = React.useState<'FORWARD' | 'RETURN'>('FORWARD')
 
   // Modals state
   const [selectedSnapshot, setSelectedSnapshot] = React.useState<any | null>(null)
@@ -445,7 +448,13 @@ export function RnrAssetView() {
 
   const handleTransition = (transitionName: string) => {
     if (!selectedId) return
-    transitionMutation.mutate({ id: selectedId, transition: transitionName })
+    const upper = transitionName.toUpperCase()
+    if (upper.includes('RETURN') || upper.startsWith('RETURN_')) {
+      setRoutingAction('RETURN')
+    } else {
+      setRoutingAction('FORWARD')
+    }
+    setIsRoutingDialogOpen(true)
   }
 
   const handlePublishSubmit = () => {
@@ -643,15 +652,20 @@ export function RnrAssetView() {
               </Select>
             </SectionCard>
 
-            {/* Process Action Center */}
-            <ProcessActionCenter
+            {/* Universal Workflow Action Center (Spine Routing & Unified Dialog) */}
+            <GenericWorkflowActionCenter
+              entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
               entityId={payroll.id}
-              entityCode={payroll.payroll_code}
-              entityTypeLabel="R&R Asset Payroll"
-              currentStage={payroll.state}
-              userRole={actorRole}
-              availableTransitions={transitions}
-              onAction={handleTransition}
+              onNavigateTab={(tab) => {
+                if (tab === 'statutory-checklist' || tab === 'checklist') {
+                  setActiveTab('statutory-checklist')
+                }
+              }}
+              onActionSuccess={() => {
+                qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+                qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+                qc.invalidateQueries({ queryKey: ['workflow-header'] })
+              }}
             />
 
             {/* Approval Panel */}
@@ -911,6 +925,27 @@ export function RnrAssetView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Unified Routing Action Dialog for Forward / Return */}
+      {payroll && (
+        <UnifiedRoutingActionDialog
+          open={isRoutingDialogOpen}
+          onOpenChange={setIsRoutingDialogOpen}
+          entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+          entityId={payroll.id}
+          defaultAction={routingAction}
+          onNavigateTab={(tab) => {
+            if (tab === 'statutory-checklist' || tab === 'checklist') {
+              setActiveTab('statutory-checklist')
+            }
+          }}
+          onSuccess={() => {
+            qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+            qc.invalidateQueries({ queryKey: ['rnr-payrolls'] })
+            qc.invalidateQueries({ queryKey: ['workflow-header'] })
+          }}
+        />
+      )}
     </div>
   )
 }
