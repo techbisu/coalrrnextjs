@@ -778,3 +778,41 @@ CONTEXT: SQL statement "INSERT INTO master.khatian_plot (
 - `tests/unit/core/authorization/rbac-invariants.test.ts` — 13/13 passed (100% green).
 - `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped (100% green).
 - `npx tsc --noEmit` — 0 errors (clean compilation).
+
+## Issue: `db/migrations/M84_compensation_payroll_checklist_rules.sql` — column "stage_code" of relation "checklist_requirement_rule" does not exist
+
+### Observed Problem
+Executing `M84_compensation_payroll_checklist_rules.sql` failed with:
+```
+ERROR: column "stage_code" of relation "checklist_requirement_rule" does not exist
+LINE 4: chk_id, chk_code, module_code, stage_code, title, descript...
+                                         ^
+SQL state: 42703
+Character: 90
+```
+
+### Findings & Root Cause Analysis
+1. **Schema Mismatch on `master.checklist_requirement_rule`**:
+   - `master.checklist_requirement_rule` in PostgreSQL and `prisma/schema.prisma` (lines 1132–1158) does NOT contain `stage_code`, `auto_eval_expr`, `doc_template_code`, `fallback_behavior`, or `sort_order`.
+   - The actual column name for sorting is `display_order` (`INT`).
+   - The actual column for rule classification is `requirement_type` (`VARCHAR(30)`), which accepts `'DOCUMENT_UPLOAD'`, `'BOOLEAN_DECLARATION'`, or `'DATA_FORM'` per canonical seeds and schema.
+   - The table requires columns `input_schema` (`jsonb`) and `min_responses_required` (`int`).
+2. **Migration & Seed Alignment**:
+   - `db/migrations/M84_compensation_payroll_checklist_rules.sql` and `prisma/seed/compensation_payroll_checklist.seed.ts` used non-canonical lowercase types (`'boolean'`, `'document_upload'`), omitted `input_schema`, and omitted `min_responses_required`.
+   - The conflict update clause did not update `input_schema` or `min_responses_required`.
+
+### Fix
+1. **`db/migrations/M84_compensation_payroll_checklist_rules.sql`**:
+   - Corrected columns to match physical PostgreSQL schema:
+     `chk_id, chk_code, module_code, requirement_type, title, description, input_schema, show_if, min_responses_required, is_mandatory, display_order, is_active, entry_by, entry_ts, updt_ts`.
+   - Used canonical requirement types (`'BOOLEAN_DECLARATION'`, `'DOCUMENT_UPLOAD'`) and rich JSONB schemas with proper control types.
+   - Set `min_responses_required = 1`.
+   - Updated `ON CONFLICT (chk_code) DO UPDATE` to target all real columns including `input_schema` and `min_responses_required`.
+2. **`prisma/seed/compensation_payroll_checklist.seed.ts`**:
+   - Synchronized rule objects to use `chk_code`, canonical requirement types, `input_schema`, and `min_responses_required: 1`.
+   - Included `input_schema` and `min_responses_required` in both `update` and `create` blocks of `checklist_requirement_rule.upsert`.
+
+### Verification
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+- `tests/unit/workflow/` (all 24 test suites) — 250/250 passed (100% green).
+

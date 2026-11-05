@@ -20,12 +20,13 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
 
   const rules = [
     {
-      id: 'COMP_PAYROLL_VALUATION_RECONCILED',
+      chk_code: 'COMP_PAYROLL_VALUATION_RECONCILED',
       module_code: MODULE_CODES.COMPENSATION_PAYROLL,
-      requirement_type: 'boolean',
+      requirement_type: 'BOOLEAN_DECLARATION',
       title: 'Valuation Reconciliation Clearance',
       description: 'Verify compensation payroll line items total matches the payroll total award amount without discrepancy.',
       is_mandatory: true,
+      min_responses_required: 1,
       display_order: 10,
       show_if: {
         or: [
@@ -33,16 +34,22 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
           { op: 'eq', field: 'state', value: 'UnitSubmitted' },
         ],
       },
-      input_schema: null,
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        form_fields: [
+          { name: 'valuation_reconciled', type: 'boolean', label: 'Line items match total award without discrepancy', required: true }
+        ],
+      },
       inherit_from: null,
     },
     {
-      id: 'COMP_PAYROLL_ANTI_DUP_SIGNED',
+      chk_code: 'COMP_PAYROLL_ANTI_DUP_SIGNED',
       module_code: MODULE_CODES.COMPENSATION_PAYROLL,
-      requirement_type: 'document_upload',
+      requirement_type: 'DOCUMENT_UPLOAD',
       title: 'Anti-Duplication Certificate (4-Signature Ceremony)',
       description: 'Mandatory 4-signature anti-duplication affidavit signed by Surveyor, Land Dealing Official, Mine Manager, and Project Officer.',
       is_mandatory: true,
+      min_responses_required: 1,
       display_order: 20,
       show_if: {
         or: [
@@ -50,16 +57,22 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
           { op: 'eq', field: 'state', value: 'UnitSubmitted' },
         ],
       },
-      input_schema: null,
+      input_schema: {
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+      },
       inherit_from: null,
     },
     {
-      id: 'COMP_PAYROLL_PAN_VERIFIED',
+      chk_code: 'COMP_PAYROLL_PAN_VERIFIED',
       module_code: MODULE_CODES.COMPENSATION_PAYROLL,
-      requirement_type: 'boolean',
+      requirement_type: 'BOOLEAN_DECLARATION',
       title: 'Payee PAN Verification & Deduplication',
       description: 'Verify valid Income Tax PAN last-4 and hash on all compensation payroll line items.',
       is_mandatory: true,
+      min_responses_required: 1,
       display_order: 30,
       show_if: {
         or: [
@@ -67,16 +80,22 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
           { op: 'eq', field: 'state', value: 'AreaVetting' },
         ],
       },
-      input_schema: null,
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        form_fields: [
+          { name: 'pan_dedup_verified', type: 'boolean', label: 'Valid PAN last-4 and hash verified on all line items', required: true }
+        ],
+      },
       inherit_from: null,
     },
     {
-      id: 'COMP_PAYROLL_SOLATIUM_MULTIPLIER',
+      chk_code: 'COMP_PAYROLL_SOLATIUM_MULTIPLIER',
       module_code: MODULE_CODES.COMPENSATION_PAYROLL,
-      requirement_type: 'boolean',
+      requirement_type: 'BOOLEAN_DECLARATION',
       title: 'Statutory Solatium & Multiplier Audit',
       description: 'Statutory solatium audit compliance (RFCTLARR 2013 100% solatium / CBA Act 1957 30% solatium and rural/urban market value multiplication factor).',
       is_mandatory: true,
+      min_responses_required: 1,
       display_order: 40,
       show_if: {
         or: [
@@ -84,16 +103,22 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
           { op: 'eq', field: 'state', value: 'HqVetting' },
         ],
       },
-      input_schema: null,
+      input_schema: {
+        control_type: 'BOOLEAN_DECLARATION',
+        form_fields: [
+          { name: 'solatium_multiplier_verified', type: 'boolean', label: 'Statutory solatium and multiplier compliance audited', required: true }
+        ],
+      },
       inherit_from: null,
     },
     {
-      id: 'COMP_PAYROLL_CMD_SANCTION_RECORD',
+      chk_code: 'COMP_PAYROLL_CMD_SANCTION_RECORD',
       module_code: MODULE_CODES.COMPENSATION_PAYROLL,
-      requirement_type: 'document_upload',
+      requirement_type: 'DOCUMENT_UPLOAD',
       title: 'CMD Administrative Sanction Order',
       description: 'Scanned copy of the CMD administrative sanction order approving the land compensation award.',
       is_mandatory: true,
+      min_responses_required: 1,
       display_order: 50,
       show_if: {
         or: [
@@ -101,32 +126,41 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
           { op: 'eq', field: 'state', value: 'CmdSanction' },
         ],
       },
-      input_schema: null,
+      input_schema: {
+        control_type: 'DOCUMENT_UPLOAD',
+        requires_page_no: true,
+        allowed_file_types: ['pdf'],
+        max_size_mb: 25,
+      },
       inherit_from: null,
     },
   ]
 
   for (const rule of rules) {
     await db.checklist_requirement_rule.upsert({
-      where: { chk_code: rule.id },
+      where: { chk_code: rule.chk_code },
       update: {
         module_code: rule.module_code,
         title: rule.title,
         description: rule.description,
         requirement_type: rule.requirement_type,
+        input_schema: rule.input_schema as any,
         is_mandatory: rule.is_mandatory,
+        min_responses_required: rule.min_responses_required,
         display_order: rule.display_order,
         show_if: rule.show_if as any,
         is_active: true,
         updt_by: 'system',
       },
       create: {
-        chk_code: rule.id,
+        chk_code: rule.chk_code,
         module_code: rule.module_code,
         requirement_type: rule.requirement_type,
         title: rule.title,
         description: rule.description,
+        input_schema: rule.input_schema as any,
         is_mandatory: rule.is_mandatory,
+        min_responses_required: rule.min_responses_required,
         display_order: rule.display_order,
         show_if: rule.show_if as any,
         is_active: true,
