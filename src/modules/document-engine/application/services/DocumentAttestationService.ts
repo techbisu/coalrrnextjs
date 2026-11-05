@@ -51,15 +51,25 @@ export class DocumentAttestationService {
           status: { in: ['DRAFT', 'PENDING_SIGNATURE'] },
         },
         select: {
-          instance_id: true,
+          document_instance_id: true,
           template_code: true,
           status: true,
+          document_template: {
+            select: {
+              template_name: true,
+            },
+          },
         },
       })
 
       if (unsignedDocs && unsignedDocs.length > 0) {
         const pendingNames = unsignedDocs.map(
-          (d: any) => d.template_code || d.instance_id || 'Unsigned document'
+          (d: any) =>
+            d.document_template?.template_name ||
+            d.template_code ||
+            d.document_instance_id ||
+            d.instance_id ||
+            'Unsigned document'
         )
 
         return {
@@ -82,6 +92,37 @@ export class DocumentAttestationService {
         pendingDocuments: [`Document attestation error: ${err.message}`],
       }
     }
+  }
+
+  /**
+   * Evaluates if the application has any pending document attestations.
+   *
+   * @param applicationId ID of the entity/application
+   * @param targetState Optional target state for stage-specific document checking
+   * @param tx Optional transactional Prisma client
+   */
+  async hasPendingAttestation(
+    applicationId: string,
+    targetState?: string,
+    tx?: any
+  ): Promise<boolean> {
+    const res = await this.verifyRequiredSignatures(applicationId, targetState, tx)
+    return !res.allSigned
+  }
+
+  /**
+   * Alias for verifyRequiredSignatures.
+   *
+   * @param applicationId ID of the entity/application
+   * @param targetState Optional target state for stage-specific document checking
+   * @param tx Optional transactional Prisma client
+   */
+  async checkDocumentAttestation(
+    applicationId: string,
+    targetState?: string,
+    tx?: any
+  ): Promise<DocumentAttestationResult> {
+    return this.verifyRequiredSignatures(applicationId, targetState, tx)
   }
 }
 

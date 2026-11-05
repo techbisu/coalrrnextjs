@@ -294,6 +294,7 @@ describe('Generic Modular Workflow Engine & Plugin SPI', () => {
       document_instance: {
         findMany: vi.fn(async () => [
           {
+            document_instance_id: 'doc-inst-1',
             instance_id: 'doc-inst-1',
             template_code: 'FORM_IV_POSSESSION_CERT',
             status: 'PENDING_SIGNATURE',

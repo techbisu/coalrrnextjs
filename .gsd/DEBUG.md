@@ -23,3 +23,74 @@
 - `npx vitest run tests/unit/core/checklist/CompensationPayrollChecklist.test.ts`: 3 passed.
 - `npx vitest run tests/unit/workflow/`: 250 passed across 24 test files.
 - `npx tsc --noEmit`: zero compilation errors.
+
+# Debug Session: pafRepository.findByCitizen is not a function
+
+## Issue
+`pafRepository.findByCitizen is not a function at CitizenFamilyPage (src\app\citizen\family\page.tsx:22:36)`
+
+## Root Cause
+1. In `src/infrastructure/di/modules/paf.di.ts`, `pafRepository` was cached as a singleton on `globalThis.pafRepository`. When `findByCitizen` was newly added to `PrismaPafFamilyRepository.ts`, the Next.js dev server retained the stale in-memory class instance without the method.
+2. `src/infrastructure/di/modules/paf.di.ts` only exported `pafRepository` without exporting `pafFamilyRepository`, causing ambiguity between `IPafFamilyRepository` / `PrismaPafFamilyRepository` and DI bindings.
+3. `PrismaPafFamilyRepository.findByCitizen` did not guard against empty/blank `panHash` and `ownerId` inputs, risking malformed `OR` array queries in Prisma when unauthenticated or empty parameters were received.
+4. `src/app/citizen/family/page.tsx` passed `families` with raw domain `BigInt` values (`entry_ts`, `paf_card.issued_ts`, etc.) to the client component `CitizenFamilyView`, which violates Next.js RSC JSON serialization.
+
+## Fix
+1. Modified `src/infrastructure/di/modules/paf.di.ts`:
+   - Exported both `pafFamilyRepository` and `pafRepository` (aliased).
+   - Added self-healing hot-reload logic checking `typeof (cachedRepo as any).findByCitizen === 'function'`; if missing (stale dev cache), a fresh `PrismaPafFamilyRepository` instance is instantiated.
+   - Preserved both in `globalForPafDI` dev singletons.
+2. Modified `src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts`:
+   - Safely built `orConditions` and guarded early return `[]` if both `panHash` and `ownerId` are absent or whitespace.
+3. Modified `src/app/citizen/family/page.tsx`:
+   - Imported `pafFamilyRepository, pafRepository` from `@/infrastructure/di/Container`.
+   - Serialized BigInt values into JSON-safe primitives prior to passing into `CitizenFamilyView`.
+4. Modified `src/app/api/citizen/capabilities/route.ts`:
+   - Imported `pafFamilyRepository, pafRepository` from `@/infrastructure/di/Container`.
+   - Used `(pafFamilyRepository || pafRepository).findByCitizen(...)`.
+5. Created unit test `tests/unit/paf/paf-di-repository.test.ts` verifying:
+   - Both `pafFamilyRepository` and `pafRepository` exports are defined and equal.
+   - `findByCitizen` exists and is a callable function on both exports.
+   - Empty/blank inputs return `[]` immediately without DB call.
+   - Self-healing dev cache re-instantiation works as expected.
+
+## Verification
+- `npx vitest run tests/unit/paf/paf-di-repository.test.ts`: 4 passed (100%).
+- `npx vitest run tests/unit/paf/`: 4 test files passed (34 tests).
+- `npx vitest run tests/unit/modules/paf/`: 2 test files passed (17 tests).
+- `npx tsc --noEmit`: 0 TypeScript errors.
+
+# Debug Session: DocumentAttestationService Schema Mismatch in M10 Document Signing Check
+
+## Issue
+```
+Mandatory documents pending signature: 1 document(s) unsigned (Document attestation error: Invalid client.document_instance.findMany() invocation:
+Unknown field instance_id for select statement on model document_instance. Available options are marked with ?.)
+```
+
+## Root Cause
+In `src/modules/document-engine/application/services/DocumentAttestationService.ts` (lines 48-58), the Prisma query for `client.document_instance.findMany` requested `select: { instance_id: true, template_code: true, status: true }`.
+Per `prisma/schema.prisma` (lines 551-587), the primary key column on model `document_instance` is `document_instance_id`, NOT `instance_id`.
+When `CheckReadinessUseCase` evaluates workflow stage readiness gates (`GUARDS.documentsSigned` in `src/core/workflow/spine/guards.ts`), it delegates to `DocumentAttestationService.verifyRequiredSignatures`.
+Prisma threw an `Unknown field instance_id` exception, which was caught by `catch (err)` and returned as `Document attestation error: ...`, causing the UI gate check to fail.
+
+## Fix
+1. Modified `src/modules/document-engine/application/services/DocumentAttestationService.ts`:
+   - Updated `select` in `client.document_instance.findMany` to query `document_instance_id: true` instead of `instance_id: true`.
+   - Included nested relation `document_template: { select: { template_name: true } }` so UI displays human-friendly document template names.
+   - Updated mapping chain to: `d.document_template?.template_name || d.template_code || d.document_instance_id || d.instance_id || 'Unsigned document'`.
+   - Added helper / alias methods `hasPendingAttestation` and `checkDocumentAttestation`.
+2. Modified `tests/unit/workflow/generic-module-plugin.test.ts`:
+   - Updated mock document instance in test to include `document_instance_id: 'doc-inst-1'`.
+3. Created unit test `tests/unit/modules/document-engine/DocumentAttestationService.test.ts`:
+   - Validated `document_instance_id` selection and fallback hierarchy.
+   - Verified `allSigned: true` when 0 pending instances exist.
+   - Verified `allSigned: false` with template_name mapping.
+   - Verified transactional `tx` support, `hasPendingAttestation` boolean helper, `checkDocumentAttestation` alias, and error handling.
+
+## Verification
+- `npx vitest run tests/unit/modules/document-engine/DocumentAttestationService.test.ts`: 8 passed (100%).
+- `npx vitest run tests/unit/workflow/generic-module-plugin.test.ts`: 3 passed (100%).
+- `npx vitest run tests/unit/workflow/`: 25 test files passed (256 tests).
+- `npx tsc --noEmit`: 0 TypeScript errors.
+
