@@ -78,11 +78,12 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
     }
 
     // Fallback to typed Prisma model rnr.payroll (`payroll`).
-    // The previous `(db as any).rnr_asset_payroll` delegate never existed (view-as-table) and crashed.
-    const prismaPayroll = await db.payroll.findUnique({
-      where: { id: entityId },
-      include: { acq_proposal: { select: { proj_cd: true } } },
-    }).catch(() => null)
+    const prismaPayroll = typeof (db as any)?.payroll?.findUnique === 'function'
+      ? await db.payroll.findUnique({
+          where: { id: entityId },
+          include: { acq_proposal: { select: { proj_cd: true } } },
+        }).catch(() => null)
+      : null
 
     if (!prismaPayroll) {
       throw new Error(`R&R Payroll ${entityId} not found`)
