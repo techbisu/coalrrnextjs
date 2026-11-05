@@ -37,7 +37,7 @@ export class CompensationPayrollFactAdapter implements IFactSourceAdapter {
     let project: any = null
     if (payroll.project_id) {
       project = await db.project.findUnique({
-        where: { projCd: payroll.project_id, proj_cd: payroll.project_id } as any,
+        where: { projCd: String(payroll.project_id) },
       })
     }
 

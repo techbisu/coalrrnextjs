@@ -28,12 +28,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 10,
-      show_if: {
-        or: [
-          { op: 'eq', field: 'current_stage_cd', value: 'UnitSubmitted' },
-          { op: 'eq', field: 'state', value: 'UnitSubmitted' },
-        ],
-      },
+      show_if: null,
       input_schema: {
         control_type: 'BOOLEAN_DECLARATION',
         form_fields: [
@@ -51,12 +46,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 20,
-      show_if: {
-        or: [
-          { op: 'eq', field: 'current_stage_cd', value: 'UnitSubmitted' },
-          { op: 'eq', field: 'state', value: 'UnitSubmitted' },
-        ],
-      },
+      show_if: null,
       input_schema: {
         control_type: 'DOCUMENT_UPLOAD',
         requires_page_no: true,
@@ -74,12 +64,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 30,
-      show_if: {
-        or: [
-          { op: 'eq', field: 'current_stage_cd', value: 'AreaVetting' },
-          { op: 'eq', field: 'state', value: 'AreaVetting' },
-        ],
-      },
+      show_if: null,
       input_schema: {
         control_type: 'BOOLEAN_DECLARATION',
         form_fields: [
@@ -97,12 +82,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 40,
-      show_if: {
-        or: [
-          { op: 'eq', field: 'current_stage_cd', value: 'HqVetting' },
-          { op: 'eq', field: 'state', value: 'HqVetting' },
-        ],
-      },
+      show_if: null,
       input_schema: {
         control_type: 'BOOLEAN_DECLARATION',
         form_fields: [
@@ -120,12 +100,7 @@ export async function seedCompensationPayrollChecklist(db: PrismaClient) {
       is_mandatory: true,
       min_responses_required: 1,
       display_order: 50,
-      show_if: {
-        or: [
-          { op: 'eq', field: 'current_stage_cd', value: 'CmdSanction' },
-          { op: 'eq', field: 'state', value: 'CmdSanction' },
-        ],
-      },
+      show_if: null,
       input_schema: {
         control_type: 'DOCUMENT_UPLOAD',
         requires_page_no: true,
