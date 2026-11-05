@@ -1,10 +1,10 @@
 // GET /api/citizen/capabilities — what the logged-in citizen can do in the portal.
-// Preferred path: citizen.get_capabilities(PAN hash) — the M33 SQL function.
-// Falls back to direct queries when the function is not installed on the DB yet.
+// Computes persona-adaptive metadata: DUAL, PURE_NOMINEE, PURE_LANDOWNER, PAF_MEMBER, UNLINKED.
 import { ok, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
-import { claimRepository, shareRegisterRepository } from '@/infrastructure/di/Container'
+import { claimRepository, shareRegisterRepository, pafFamilyRepository, pafRepository } from '@/infrastructure/di/Container'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export async function GET() {
   try {
@@ -12,21 +12,15 @@ export async function GET() {
     if (!citizen) return ok({ citizen: null, capabilities: null })
 
     const pan_hash = citizen.pan_hash
+    const pafRepo = pafFamilyRepository || pafRepository
 
-    // Try the SQL function first (single round-trip, one source of truth).
-    try {
-      const rows = await db.$queryRaw<{ get_capabilities: any }[]>`
-        SELECT citizen.get_capabilities(${pan_hash}::char(64)) AS get_capabilities
-      `
-      if (rows?.[0]?.get_capabilities) {
-        return ok({ citizen, capabilities: rows[0].get_capabilities })
-      }
-    } catch {
-      // Function missing (migration not run) — fall through to TS fallback.
+    const orPoolConditions: any[] = [{ nominee_pan_hash: pan_hash }]
+    if (citizen.owner_id) {
+      orPoolConditions.push({ owner_id: citizen.owner_id })
+      orPoolConditions.push({ nominee_pool_contribution: { some: { owner_id: citizen.owner_id } } })
     }
 
-    // TS fallback: same shape as the SQL function, keyed by the caller's own citizen_id.
-    const [claims, shareEntries, pafFamilies] = await Promise.all([
+    const [claims, shareEntries, pafFamilies, rawNomineePools, rawApplications] = await Promise.all([
       claimRepository.findByCitizen({
         pan_hash: citizen.pan_hash,
         citizen_id: citizen.id,
@@ -34,24 +28,36 @@ export async function GET() {
       citizen.owner_id
         ? shareRegisterRepository.findByOwnerId(citizen.owner_id)
         : Promise.resolve([]),
-      db.paf_family.findMany({
+      pafRepo.findByCitizen(citizen.pan_hash, citizen.owner_id),
+      db.employment_nominee_pool.findMany({
         where: {
-          OR: [
-            { pan_hash: citizen.pan_hash },
-            ...(citizen.owner_id ? [{ owner_id: citizen.owner_id }] : []),
-          ],
+          OR: orPoolConditions,
         },
         include: {
-          paf_family_member: true,
-          paf_card: {
-            where: { card_status: 'ACTIVE' },
-            orderBy: { issued_ts: 'desc' },
-            take: 1,
+          project: { select: { projCd: true, projNm: true } },
+          land_owner: { select: { full_name: true, pan_last4: true } },
+          nominee_pool_contribution: {
+            include: {
+              share_register: true,
+            },
           },
-          paf_asset: {
-            where: { asset_state: 'ACTIVE' },
+          application: true,
+        },
+        orderBy: { entry_ts: 'desc' },
+      }),
+      db.application.findMany({
+        where: {
+          nominee_pan_hash: pan_hash,
+        },
+        include: {
+          project: { select: { projCd: true, projNm: true } },
+          nominee_pool: {
+            include: {
+              land_owner: { select: { full_name: true, pan_last4: true } },
+            },
           },
         },
+        orderBy: { entry_ts: 'desc' },
       }),
     ])
 
@@ -71,6 +77,129 @@ export async function GET() {
         })
       } catch {}
     }
+
+    // Attach physically signed Form-A document instance IDs if uploaded
+    const poolIds = rawNomineePools.map((p) => p.pool_id)
+    const signedAttachments = poolIds.length > 0
+      ? await db.file_attachment.findMany({
+          where: {
+            entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
+            entity_id: { in: poolIds },
+          },
+          select: { entity_id: true, file_id: true },
+        })
+      : []
+    const signedAttachmentMap = new Map(signedAttachments.map((a) => [a.entity_id, a.file_id]))
+
+    const nominee_pools = rawNomineePools.map((p) => {
+      const isCandidate = p.nominee_pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()
+      const isGrantor = citizen.owner_id ? p.owner_id === citizen.owner_id : false
+
+      return {
+        id: p.pool_id,
+        pool_id: p.pool_id,
+        nominee_name: p.nominee_name,
+        nominee_pan_hash: p.nominee_pan_hash,
+        nominee_pan_last4: p.nominee_pan_last4,
+        proj_cd: p.proj_cd,
+        project_name: p.project?.projNm || p.proj_cd,
+        pooled_acreage: Number(p.pooled_acreage ?? 0),
+        status: p.status,
+        threshold_met: p.threshold_met,
+        apply_button_unlocked: p.apply_button_unlocked,
+        relationship_with_landloser: p.relationship_with_landloser || 'Nominee',
+        owner_id: p.owner_id,
+        landowner_name: p.land_owner?.full_name || 'Landowner / PAF Head',
+        signed_form_a_doc_id: signedAttachmentMap.get(p.pool_id) || null,
+        role_in_pool: isCandidate ? 'NOMINEE' : (isGrantor ? 'LANDOWNER' : 'CONTRIBUTOR'),
+        has_application: (p.application || []).length > 0,
+        contributions: (p.nominee_pool_contribution || []).map((c) => ({
+          id: c.id,
+          share_acres: Number(c.share_acres ?? 0),
+          status: c.status,
+          share_reg_id: c.share_reg_id,
+          owner_id: c.owner_id,
+          form_i_claim_id: c.form_i_claim_id,
+        })),
+        applications: (p.application || []).map((a) => ({
+          application_id: a.application_id,
+          application_code: a.application_code,
+          state: a.state,
+          job_serial_code: a.job_serial_code,
+          job_serial_no: a.job_serial_no,
+        })),
+      }
+    })
+
+    const employment_applications = rawApplications.map((a) => ({
+      application_id: a.application_id,
+      application_code: a.application_code,
+      proj_cd: a.proj_cd,
+      project_name: a.project?.projNm || a.proj_cd,
+      pool_id: a.pool_id,
+      nominee_pan_hash: a.nominee_pan_hash,
+      nominee_name: a.nominee_name,
+      nominee_gender: a.nominee_gender,
+      nominee_category: a.nominee_category,
+      nominee_dob: a.nominee_dob ? a.nominee_dob.toISOString().split('T')[0] : null,
+      nominee_education: a.nominee_education,
+      nominee_address: a.nominee_address,
+      nominee_phone: a.nominee_phone,
+      state: a.state,
+      form_v_data: a.form_v_data,
+      form_vi_data: a.form_vi_data,
+      form_c_data: a.form_c_data,
+      screening_data: a.screening_data,
+      female_counselling_data: a.female_counselling_data,
+      publication_data: a.publication_data,
+      appointment_data: a.appointment_data,
+      job_serial_no: a.job_serial_no,
+      job_serial_code: a.job_serial_code,
+      quota_total_at_appointment: a.quota_total_at_appointment,
+      pooled_acreage: Number(a.nominee_pool?.pooled_acreage ?? 0),
+      landowner_name: a.nominee_pool?.land_owner?.full_name || 'Landowner / PAF Head',
+      relationship_with_landloser: a.nominee_pool?.relationship_with_landloser || 'Nominee',
+      entry_ts: a.entry_ts ? Number(a.entry_ts) : null,
+      updt_ts: a.updt_ts ? Number(a.updt_ts) : null,
+    }))
+
+    // Compute Persona Flags
+    const is_head_of_paf = pafFamilies.some(
+      (pf: any) =>
+        (pf.pan_hash && pf.pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()) ||
+        (citizen.owner_id && pf.owner_id === citizen.owner_id)
+    )
+
+    const is_landowner_paf = claims.length > 0 || shareEntries.length > 0 || is_head_of_paf
+
+    const is_paf_member = pafFamilies.some((pf: any) =>
+      (pf.members || pf.paf_family_member || []).some(
+        (m: any) => m.pan_hash && m.pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()
+      )
+    )
+
+    const candidatePools = nominee_pools.filter(
+      (p) => p.nominee_pan_hash.toLowerCase().trim() === pan_hash.toLowerCase().trim()
+    )
+    const is_nominee = candidatePools.length > 0 || employment_applications.length > 0
+
+    const is_both = is_landowner_paf && is_nominee
+
+    type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
+    let persona: CitizenPersona = 'UNLINKED'
+    if (is_both) {
+      persona = 'DUAL'
+    } else if (is_nominee) {
+      persona = 'PURE_NOMINEE'
+    } else if (is_landowner_paf) {
+      persona = 'PURE_LANDOWNER'
+    } else if (is_paf_member) {
+      persona = 'PAF_MEMBER'
+    } else {
+      persona = 'UNLINKED'
+    }
+
+    const already_employed = employment_applications.some((a) => a.state === 'APPOINTED')
 
     const capabilities = {
       land_owner_id: citizen.owner_id,
@@ -98,25 +227,23 @@ export async function GET() {
           transparency_window_ends_at: twEndsDate ? twEndsDate.toISOString() : null,
           daysRemaining,
           signed_form_i_doc_id: (c as any).signed_form_i_doc_id || null,
-        form_v_eligible: (c as any).form_v_eligible ?? null,
-        ecl_approval_status: (c as any).ecl_approval_status ?? null,
-        bank_name: c.bank_name || null,
-        bank_branch: c.bank_branch || null,
-        bank_account_number: c.bank_account_number || null,
-        bank_ifsc: c.bank_ifsc || null,
-        plots: c.form_i_claim_plot.map((p) => ({
-          id: p.id,
-          plot_no: p.plot_no,
-          khatian_no: p.khatian_no,
-          own_share_acres: p.own_share_acres,
-          total_ror_area: p.total_ror_area,
-          // Plot-level Field 15 column is opted_monetary_in_lieu (the claim-level
-          // name opted_monetary_in_lieu_of_employment does not exist on plots).
-          opted_monetary: p.opted_monetary_in_lieu,
-          title_approval_status: p.title_approval_status,
-        })),
-      }
-    }),
+          form_v_eligible: (c as any).form_v_eligible ?? null,
+          ecl_approval_status: (c as any).ecl_approval_status ?? null,
+          bank_name: c.bank_name || null,
+          bank_branch: c.bank_branch || null,
+          bank_account_number: c.bank_account_number || null,
+          bank_ifsc: c.bank_ifsc || null,
+          plots: c.form_i_claim_plot.map((p) => ({
+            id: p.id,
+            plot_no: p.plot_no,
+            khatian_no: p.khatian_no,
+            own_share_acres: p.own_share_acres,
+            total_ror_area: p.total_ror_area,
+            opted_monetary: p.opted_monetary_in_lieu,
+            title_approval_status: p.title_approval_status,
+          })),
+        }
+      }),
       share_register_entries: shareEntries.map((s) => ({
         share_reg_id: s.share_reg_id,
         schedule_id: s.schedule_id,
@@ -124,14 +251,15 @@ export async function GET() {
         share_status: s.share_status,
         acq_mode_id: s.acq_mode_id,
       })),
-      paf_families: pafFamilies.map((pf) => ({
+      paf_families: pafFamilies.map((pf: any) => ({
         paf_id: pf.paf_id,
         family_head_name: pf.family_head_name,
         category: pf.category,
         census_state: pf.census_state,
         proj_cd: pf.proj_cd,
         proposal_id: pf.proposal_id,
-        members: pf.paf_family_member.map((m) => ({
+        pan_hash: pf.pan_hash || null,
+        members: (pf.members || pf.paf_family_member || []).map((m: any) => ({
           member_id: m.member_id,
           member_name: m.member_name,
           relation: m.relation,
@@ -139,10 +267,11 @@ export async function GET() {
           gender: m.gender,
           aadhaar_last4: m.aadhaar_last4,
           pan_last4: m.pan_last4,
+          pan_hash: m.pan_hash || null,
           is_dependent: m.is_dependent,
         })),
-        card: pf.paf_card[0] || null,
-        assets: pf.paf_asset.map((a) => ({
+        card: pf.card || pf.paf_card?.[0] || null,
+        assets: (pf.assets || pf.paf_asset || []).map((a: any) => ({
           asset_id: a.asset_id,
           asset_class: a.asset_class,
           asset_type: a.asset_type,
@@ -152,8 +281,14 @@ export async function GET() {
           dimensions: a.dimensions,
         })),
       })),
-      nominee_pools: [],
-      already_employed: false,
+      nominee_pools,
+      employment_applications,
+      already_employed,
+      persona,
+      is_landowner_paf,
+      is_paf_member,
+      is_nominee,
+      is_both,
     }
 
     return ok({ citizen, capabilities })

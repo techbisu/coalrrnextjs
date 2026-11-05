@@ -115,7 +115,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.NOMINEE_POOLED,
       to: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
       requiredRoles: ['RevenueOfficer', 'PersonnelOfficer', 'Admin'],
-      guards: ['oneJobPerPanCleared'],
+      guards: ['oneJobPerPanCleared', 'checklistComplete'],
       metadata: { label: 'Clear PAN De-duplication', variant: 'primary' },
     },
     {
@@ -123,7 +123,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.NOMINEE_POOLED,
       to: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
       requiredRoles: ['RevenueOfficer', 'PersonnelOfficer', 'Admin'],
-      guards: ['oneJobPerPanCleared'],
+      guards: ['oneJobPerPanCleared', 'checklistComplete'],
       metadata: { label: 'Clear PAN De-duplication', variant: 'primary' },
     },
     {
@@ -145,6 +145,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
       to: EMPLOYMENT_STATES.SCRUTINY_PASSED,
       requiredRoles: ['CommitteeMember', 'PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Approve Scrutiny', variant: 'primary' },
     },
     {
@@ -152,6 +153,7 @@ export const employmentFlow: FlowDefinition = {
       from: EMPLOYMENT_STATES.ONE_JOB_PER_PAN_CLEARED,
       to: EMPLOYMENT_STATES.SCRUTINY_PASSED,
       requiredRoles: ['CommitteeMember', 'PersonnelOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Approve Scrutiny', variant: 'primary' },
     },
     {

@@ -85,6 +85,7 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.DRAFTING,
       to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
       requiredRoles: ['tier.unit_office', 'Surveyor', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for Unit Review', variant: 'primary' },
     },
     {
@@ -92,6 +93,7 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.DRAFTING,
       to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
       requiredRoles: ['tier.unit_office', 'Surveyor', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Submit for Unit Review', variant: 'primary' },
     },
 
@@ -133,6 +135,7 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.AREA_VETTING,
       to: RNR_PAYROLL_STATES.HQ_VETTING,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Forward to HQ for Vetting', variant: 'primary' },
     },
     {
@@ -140,6 +143,7 @@ export const rnrPayrollFlow: FlowDefinition = {
       from: RNR_PAYROLL_STATES.AREA_VETTING,
       to: RNR_PAYROLL_STATES.HQ_VETTING,
       requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      guards: ['checklistComplete'],
       metadata: { label: 'Forward to HQ for Vetting', variant: 'primary' },
     },
 

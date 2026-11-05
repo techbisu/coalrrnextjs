@@ -39,7 +39,7 @@ export class WorkflowHeaderService {
     // 1. Resolve Canonical State
     let stateCode = 'Drafting'
     try {
-      stateCode = await resolveCurrentState(entityId)
+      stateCode = await resolveCurrentState(entityId, entityType)
     } catch {
       stateCode = 'Drafting'
     }

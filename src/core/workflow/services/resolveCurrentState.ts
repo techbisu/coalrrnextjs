@@ -153,7 +153,7 @@ export function resolveCurrentStateSync(proposal: ProposalWithInstanceInput): st
  * Queries active process_instance -> process_step_group -> canonical state_code.
  * Fails loud on missing instance (BR-21).
  */
-export async function resolveCurrentState(proposalInput: ProposalOrId): Promise<string> {
+export async function resolveCurrentState(proposalInput: ProposalOrId, entityType?: string): Promise<string> {
   const proposalId = typeof proposalInput === 'string'
     ? proposalInput
     : proposalInput.id || proposalInput.proposal_id
@@ -174,7 +174,7 @@ export async function resolveCurrentState(proposalInput: ProposalOrId): Promise<
   // Query database for active process (DEC-40)
   const proc = await db.process.findFirst({
     where: {
-      entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      entity_type: entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
       entity_id: proposalId,
     },
     select: {

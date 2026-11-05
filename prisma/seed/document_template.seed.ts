@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@/lib/generated/prisma/client'
 import { randomUUID } from 'crypto'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
 
 export async function seedDocumentTemplate(db: PrismaClient) {
   console.log('🌱 Seeding document_template and document_template_field...')
@@ -240,7 +241,7 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       template_name: 'Form-A: Project Affected Family (PAF) Baseline Survey',
       description: 'Comprehensive socio-economic census form for PAFs.',
       storage_path: 'Form-A-Template.docx',
-      config: { category: 'CENSUS', module_code: 'EMPLOYMENT_APP' },
+      config: { category: 'CENSUS', module_code: MODULE_CODES.PAF_CENSUS },
     },
 
     // ── Form-B: Nominee Entitlement Sheet ─────────────────────────────────

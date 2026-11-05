@@ -34,14 +34,16 @@ export class RnrPayrollChecklistResolver implements IChecklistContextResolver {
 
     // Direct fallback from DB if fact adapter didn't return facts
     // First try raw query on rnr.payroll
-    const rawRows = await db.$queryRaw<any[]>`
-      SELECT 
-        p.id, p.payroll_code, p.proposal_id, ap.proj_cd, p.acq_mode_id,
-        p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
-      FROM rnr.payroll p
-      LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
-      WHERE p.id = ${entityId}
-    `.catch(() => [] as any[])
+    const rawRows = typeof (db as any)?.$queryRaw === 'function'
+      ? await db.$queryRaw<any[]>`
+          SELECT 
+            p.id, p.payroll_code, p.proposal_id, ap.proj_cd, p.acq_mode_id,
+            p.rr_award_no, p.state, p.family_count, p.total_award, p.is_rfctlarr_mode, p.meta
+          FROM rnr.payroll p
+          LEFT JOIN acquisition.acq_proposal ap ON ap.proposal_id = p.proposal_id
+          WHERE p.id = ${entityId}
+        `.catch(() => [] as any[])
+      : []
 
     if (rawRows.length > 0) {
       const p = rawRows[0]

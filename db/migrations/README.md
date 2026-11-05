@@ -97,6 +97,7 @@ Parallel agents coordinate through this table (M##a/M##b sub-numbers) - never re
 | M83 | M83_remove_rnr_payroll_project_id.sql | ⏳ READY FOR EXECUTION — Drops redundant project_id column and index from rnr.payroll. | M7 (R&R) |
 | M84 | M84_compensation_payroll_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for Module 4 (COMPENSATION_PAYROLL) across the 7-tier statutory lifecycle (valuation reconciliation, anti-duplication 4-signature ceremony, PAN verification, solatium multiplier, CMD administrative sanction). | M4 (Compensation Payroll) / Checklist |
 | M85 | M85_rnr_role_permission_alignment.sql | ⏳ READY FOR EXECUTION — R&R Asset Proposal (M07) RBAC alignment: ensures canonical rnr.* permissions exist in public.permission and grants rnr.view + operational R&R permissions to Unit Officer, operational Unit roles (Surveyor, Land Clerk, Colliery Manager, Project Agent), Area roles, and HQ roles. Aligns with src/lib/constants/navigation.ts requiredPermission: 'rnr.view'. | M7 (R&R) / RBAC |
+| M85 | M85_m7_m6_m10_statutory_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for M10 (EMPLOYMENT_APP: EMP_CL_001..005) and M7 (RNR_PAYROLL: RNR_CL_001..004), and resets show_if = NULL on M6 (PAF_CENSUS: PAF_CL_*) rules to eliminate intake filtering. | M7, M6, M10 / Statutory Checklist |
 
 LESSON LEARNED (4 collisions: M41, M43, M44, M45): parallel workstreams picked numbers
 without a registry. The M41 collision also shipped an unqualified nominee_pool ALTER
