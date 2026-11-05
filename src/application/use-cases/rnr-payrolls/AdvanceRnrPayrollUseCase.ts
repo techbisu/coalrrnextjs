@@ -137,6 +137,26 @@ export class AdvanceRnrPayrollUseCase
         meta: roundedMeta,
       })
 
+      if (routeResult.isSuccess) {
+        try {
+          const { db } = await import('@/lib/db')
+          const client = (this.engine as any).prismaClient ?? db
+          if (client.payroll?.update) {
+            await client.payroll.update({
+              where: { id: payrollId },
+              data: {
+                state: toState,
+                ...(toState === RNR_PAYROLL_STATES.RNR_AWARD_APPROVED && meta?.rr_award_no
+                  ? { rr_award_no: meta.rr_award_no }
+                  : {}),
+              },
+            })
+          }
+        } catch (syncErr) {
+          console.error('[AdvanceRnrPayrollUseCase] failed to sync rnr.payroll.state:', syncErr)
+        }
+      }
+
       return routeResult
     } catch (err: any) {
       return Fail(`ADVANCE_RNR_PAYROLL_FAILED: ${err.message}`)

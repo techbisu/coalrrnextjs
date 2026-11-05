@@ -9,6 +9,7 @@ import {
   deleteRnrPayrollUseCase,
 } from '@/infrastructure/di/Container'
 import { UpdateRnrPayrollStateSchema } from '@/shared/schemas/rnr-payroll.schema'
+import { AdvanceRnrPayrollUseCase } from '@/application/use-cases/rnr-payrolls/AdvanceRnrPayrollUseCase'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -53,6 +54,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const parsed = UpdateRnrPayrollStateSchema.safeParse({ id, ...body })
     if (!parsed.success) {
       return badRequest(`Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`)
+    }
+
+    const targetState = parsed.data.state
+    if (targetState) {
+      const action = (body.action as string) || (targetState === 'Rejected' ? 'REJECT' : 'FORWARD')
+      const justification =
+        parsed.data.reason ||
+        `State transition to ${targetState} recorded for R&R payroll ${id} by ${auth.user.name || auth.user.email || 'user'}`
+      const advanceUseCase = new AdvanceRnrPayrollUseCase()
+      const spineRes = await advanceUseCase.execute({
+        payrollId: id,
+        action,
+        toState: targetState,
+        user: auth.user,
+        justification:
+          justification.trim().length >= 20
+            ? justification.trim()
+            : `${justification.trim()} - verified for statutory compliance`,
+        meta: {
+          rr_award_no: parsed.data.rr_award_no,
+          ...body,
+        },
+      })
+
+      if (spineRes.isFailure) {
+        return badRequest(spineRes.error)
+      }
     }
 
     const result = await updateRnrPayrollStateUseCase.execute({

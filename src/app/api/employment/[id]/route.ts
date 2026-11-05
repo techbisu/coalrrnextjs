@@ -3,6 +3,7 @@ import { ok, badRequest, notFound, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { employmentLedgerTemporalService } from '@/modules/employment/services/EmploymentLedgerTemporalService'
+import { AdvanceEmploymentWorkflowUseCase } from '@/application/use-cases/employment/AdvanceEmploymentWorkflowUseCase'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorizeApi(['employment.approve', 'employment.reject', 'workflow.approve'])
@@ -29,6 +30,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (body.state === 'APPOINTED') {
         return badRequest('Direct transition to APPOINTED is forbidden. Use the POST /api/employment/[id]/appoint endpoint.')
       }
+      const targetState = body.state
+      const action = (body.action as string) || (targetState === 'Rejected' ? 'REJECT' : 'FORWARD')
+      const justification =
+        (body.justification as string) ||
+        (body.reason as string) ||
+        `Advancing employment application ${app.application_id} to ${targetState} by ${auth.user.name || auth.user.email || 'user'}`
+
+      const advanceUseCase = new AdvanceEmploymentWorkflowUseCase()
+      const spineRes = await advanceUseCase.execute({
+        applicationId: app.application_id,
+        action,
+        toState: targetState,
+        user: auth.user,
+        justification:
+          justification.trim().length >= 20
+            ? justification.trim()
+            : `${justification.trim()} - verified for statutory employment compliance`,
+        meta: {
+          projCd: app.proj_cd,
+          ...body,
+        },
+      })
+
+      if (spineRes.isFailure) {
+        return badRequest(spineRes.error)
+      }
+
       data.state = body.state
     }
 

@@ -130,6 +130,40 @@ export class PafWorkflowService {
   }
 
   /**
+   * VERIFICATION -> FIELDSURVEY (return).
+   */
+  async returnToSurvey(
+    pafId: string,
+    actorUserId: string,
+    justification?: string
+  ): Promise<Result<void>> {
+    return this.advance(pafId, actorUserId, {
+      initialState: PAF_FAMILY_STATES.VERIFICATION,
+      action: 'PAF_RETURN_TO_SURVEY',
+      toState: PAF_FAMILY_STATES.FIELDSURVEY,
+      justification: justification || 'Returned for discrepancy survey & field resurvey',
+      milestone: 'RETURNED_TO_SURVEY',
+    })
+  }
+
+  /**
+   * FIELDSURVEY -> INTAKE (return).
+   */
+  async returnToIntake(
+    pafId: string,
+    actorUserId: string,
+    justification?: string
+  ): Promise<Result<void>> {
+    return this.advance(pafId, actorUserId, {
+      initialState: PAF_FAMILY_STATES.FIELDSURVEY,
+      action: 'PAF_RETURN_TO_INTAKE',
+      toState: PAF_FAMILY_STATES.INTAKE,
+      justification: justification || 'Returned for family intake data correction',
+      milestone: 'RETURNED_TO_INTAKE',
+    })
+  }
+
+  /**
    * Shared hop: ensure the process exists, record the statutory milestone,
    * then hand the transition to the single-writer engine.
    *
@@ -177,6 +211,21 @@ export class PafWorkflowService {
       })
 
       if (routeRes.isFailure) return Fail(routeRes.error as string)
+
+      // Sync domain table paf_family.census_state
+      try {
+        await db.paf_family.update({
+          where: { paf_id: pafId },
+          data: {
+            census_state: hop.toState.replace('PAF_', ''),
+            updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+            updt_by: actorUserId,
+          },
+        })
+      } catch (syncErr) {
+        console.error('[PafWorkflowService] failed to sync paf_family.census_state:', syncErr)
+      }
+
       return Ok(undefined)
     } catch (e: any) {
       console.error('[PafWorkflowService] advance error:', e)

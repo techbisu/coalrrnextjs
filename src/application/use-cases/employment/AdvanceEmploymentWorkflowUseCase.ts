@@ -132,6 +132,26 @@ export class AdvanceEmploymentWorkflowUseCase
         meta: enrichedMeta,
       })
 
+      if (routeResult.isSuccess) {
+        try {
+          const { db } = await import('@/lib/db')
+          const client = (this.engine as any).prismaClient ?? db
+          if (client.application?.update) {
+            await client.application.update({
+              where: { application_id: applicationId },
+              data: {
+                state: toState,
+                ...(allocatedSerialCode ? { job_serial_code: allocatedSerialCode } : {}),
+                updt_ts: BigInt(Math.floor(Date.now() / 1000)),
+                updt_by: String(user.id || 'system'),
+              },
+            })
+          }
+        } catch (syncErr) {
+          console.error('[AdvanceEmploymentWorkflowUseCase] failed to sync application.state:', syncErr)
+        }
+      }
+
       return routeResult
     } catch (err: any) {
       return Fail(`ADVANCE_EMPLOYMENT_FAILED: ${err.message}`)

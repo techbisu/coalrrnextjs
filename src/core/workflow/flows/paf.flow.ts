@@ -72,7 +72,19 @@ export const pafFamilyFlow: FlowDefinition = {
       metadata: { label: 'Submit Biometric & Structure Field Survey', variant: 'primary' },
     },
     {
+      action: 'FORWARD',
+      from: PAF_FAMILY_STATES.INTAKE,
+      to: PAF_FAMILY_STATES.FIELDSURVEY,
+      metadata: { label: 'Submit Biometric & Structure Field Survey', variant: 'primary' },
+    },
+    {
       action: 'PAF_RETURN_TO_INTAKE',
+      from: PAF_FAMILY_STATES.FIELDSURVEY,
+      to: PAF_FAMILY_STATES.INTAKE,
+      metadata: { label: 'Return Survey for Correction', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
       from: PAF_FAMILY_STATES.FIELDSURVEY,
       to: PAF_FAMILY_STATES.INTAKE,
       metadata: { label: 'Return Survey for Correction', variant: 'warning' },
@@ -85,13 +97,38 @@ export const pafFamilyFlow: FlowDefinition = {
       metadata: { label: 'Forward for Area Officer Statutory Verification', variant: 'primary' },
     },
     {
+      action: 'FORWARD',
+      from: PAF_FAMILY_STATES.FIELDSURVEY,
+      to: PAF_FAMILY_STATES.VERIFICATION,
+      guards: ['pafPanVerified', 'pafAssetsRecorded', 'pafNoUnresolvedFlaggedAssets'],
+      metadata: { label: 'Forward for Area Officer Statutory Verification', variant: 'primary' },
+    },
+    {
       action: 'PAF_RETURN_TO_SURVEY',
       from: PAF_FAMILY_STATES.VERIFICATION,
       to: PAF_FAMILY_STATES.FIELDSURVEY,
       metadata: { label: 'Return Verification for Discrepancy Survey', variant: 'warning' },
     },
     {
+      action: 'RETURN',
+      from: PAF_FAMILY_STATES.VERIFICATION,
+      to: PAF_FAMILY_STATES.FIELDSURVEY,
+      metadata: { label: 'Return Verification for Discrepancy Survey', variant: 'warning' },
+    },
+    {
       action: 'PAF_LOCK_CENSUS_RECORD',
+      from: PAF_FAMILY_STATES.VERIFICATION,
+      to: PAF_FAMILY_STATES.LOCKED,
+      guards: [
+        'pafPanVerified',
+        'pafMembersVerified',
+        'pafAssetsRecorded',
+        'pafNoUnresolvedFlaggedAssets',
+      ],
+      metadata: { label: 'GM Final Review & Seal PAF Card', variant: 'secondary' },
+    },
+    {
+      action: 'FORWARD',
       from: PAF_FAMILY_STATES.VERIFICATION,
       to: PAF_FAMILY_STATES.LOCKED,
       guards: [
