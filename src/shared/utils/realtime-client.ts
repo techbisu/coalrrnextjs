@@ -29,7 +29,7 @@ export class RealtimeConnectionPool {
   private connections = new Map<string, ConnectionEntry>();
 
   subscribe(url: string, eventName: string, handler: EventHandler): () => void {
-    if (typeof window === 'undefined') return () => {};
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return () => {};
 
     let entry = this.connections.get(url);
     if (!entry) {

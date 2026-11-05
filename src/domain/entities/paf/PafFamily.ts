@@ -64,6 +64,7 @@ export interface PafFamilyProps {
   census_state: PafCensusState
   source: string
   superseded_by?: string | null
+  supersedes_id?: string | null
   cut_off_date?: string | null
   entry_by: string
   entry_ts: bigint
@@ -111,6 +112,7 @@ export class PafFamily extends AggregateRoot<string> {
   get censusState(): PafCensusState { return this._props.census_state }
   get isLocked(): boolean { return this._props.census_state === 'LOCKED' }
   get panVerified(): boolean { return this._props.pan_verified }
+  get supersedesId(): string | null | undefined { return this._props.supersedes_id }
 
   /**
    * Guard: can the family be submitted for verification?

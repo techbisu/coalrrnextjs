@@ -146,9 +146,19 @@ The legacy M37 vocabulary (`Submitted`, `UnderReview`, `Approved`, `Returned`, `
 
 ---
 
-## 4. API Authorization & Publication Boundary
+## 4. API Authorization & RBAC Permissions Matrix
 
-- All R&R payroll endpoints enforce `authorizeApi()` **before any business logic**: reads require `payroll.view`, creation requires `payroll.create`, and state transitions require appropriate stage-specific permissions (`rnr.assemble`, `rnr.area_vet`, `rnr.hq_vet`, `rnr.award.publish`).
+- **Canonical Permissions**:
+  - `rnr.view`: Sidebar navigation visibility (`M07: R&R Asset Proposal`) and read access across all R&R endpoints (`GET /api/rnr-payrolls`, `GET /api/rnr-payrolls/[id]`, etc.)
+  - `rnr.create`: Drafting new R&R asset proposal batches (`POST /api/rnr-payrolls`)
+  - `rnr.assemble`: Assembling entitlement lines, populating statutory lines from locked PAF census (`POST /api/rnr-payrolls/[id]/populate-lines`), allocating colony plots
+  - `rnr.area_vet`: Area Office vetting and recommendation (`PATCH /api/rnr-payrolls/[id]` from `UnitSubmitted` to `AreaVetting`)
+  - `rnr.hq_vet`: HQ review and concurrence (`PATCH /api/rnr-payrolls/[id]` from `AreaVetting` to `HqVetting`)
+  - `rnr.award.publish`: CMD award sanction and statutory award publication (`POST /api/rnr-payrolls/[id]/publish`)
+- **Role Alignment**:
+  - **Unit Roles** (`Unit Officer`, `Surveyor`, `Land Clerk`, `Colliery Manager`, `Project Agent`): `rnr.view`, `rnr.create`, `rnr.assemble`
+  - **Area Roles** (`Area Land Officer`, `Area General Manager`, `Area Land Cell Member`, `Area Officer`, `Area Finance Manager`): `rnr.view`, `rnr.area_vet`
+  - **HQ & Apex Roles** (`Land Officer LRE`, `GM LRE`, `GM Planning`, `GM Finance`, `GM Safety`, `Director`, `Super Administrator`): `rnr.view`, `rnr.create`, `rnr.hq_vet`, `rnr.award.publish`
 - Line updates are strictly validated via `UpdateRnrPayrollLineSchema.safeParse()`.
 - **Publication Channels**: Unlike M4 (which requires Gazette, 2 newspapers, and beat of drum per Section 19/23), M7 award publication is simplified and strictly limited to **Website notice (signed URL)** + **Village notice pasting (geotagged photos)**. Gazette and newspaper citations do not apply to M7.
 - Statutory identities (`published_by`) are asserted **server-side from the authenticated session** — the request body cannot override the actor identity.

@@ -34,6 +34,7 @@ import { AssetId } from '@/domain/value-objects/PafId'
 import { PafCodeSchema } from '@/shared/schemas/paf-code.schema'
 import { MergeCensusIntoPafUseCase } from '@/application/use-cases/paf/MergeCensusIntoPafUseCase'
 import { GeneratePafCardUseCase } from '@/application/use-cases/paf/GeneratePafCardUseCase'
+import { AgencyImportValidator } from '@/modules/paf/services/AgencyImportValidator'
 import { randomUUID } from 'crypto'
 
 export interface AgencyCensusMemberInput {
@@ -296,6 +297,8 @@ export async function importAgencyCensusJob(
     })
   }
 
+  const { validRows, quarantinedRows } = AgencyImportValidator.validateAgencyImportBatch(rows)
+
   let createdCount = 0
   let mergedCount = 0
   let updatedCount = 0
@@ -303,73 +306,55 @@ export async function importAgencyCensusJob(
   const errors: ImportAgencyCensusRowError[] = []
   const pafIds: string[] = []
 
-  const seenPanHashesInBatch = new Set<string>()
+  // Record quarantined rows
+  if (quarantinedRows.length > 0) {
+    for (const q of quarantinedRows) {
+      if (q.errorMessage === 'duplicate_in_batch') {
+        skippedCount++
+      }
+      errors.push({
+        row: q.rowNumber,
+        error: q.errorMessage,
+        headPan: q.panLast4 ?? undefined,
+      })
+    }
+
+    if (dbClient?.import_quarantine?.createMany) {
+      try {
+        await dbClient.import_quarantine.createMany({
+          data: quarantinedRows.map((q) => ({
+            proposal_id: proposalId,
+            row_number: q.rowNumber,
+            raw_payload: q.rawRow as any,
+            error_code: q.errorCode,
+            error_message: q.errorMessage,
+            pan_hash: q.panHash ?? null,
+            pan_last4: q.panLast4 ?? null,
+            source: 'AGENCY_IMPORT',
+            status: 'QUARANTINED',
+            entry_by: uploadedBy,
+            entry_ts: nowEpoch(),
+          })),
+        })
+      } catch (qErr: any) {
+        console.warn('[importAgencyCensusJob] Failed to log quarantined rows to import_quarantine:', qErr.message)
+      }
+    }
+  }
+
   const seenPafIdsInBatch = new Set<string>()
-  const validCategories = new Set<string>(PAF_CATEGORIES)
   const validRelations = new Set<string>(PAF_MEMBER_RELATIONS)
   const validAssetClasses = new Set<string>(PAF_ASSET_CLASSES)
 
-  for (let idx = 0; idx < rows.length; idx++) {
-    const row = rows[idx]
-    const rowNum = idx + 1
-
-    // 2. Validate Family Head
+  for (const validItem of validRows) {
+    const row = validItem.row
+    const rowNum = validItem.rowNumber
+    const pan_hash = validItem.panHash
+    const pan_last4 = validItem.panLast4
     const headName = (row.family_head_name ?? (row as any).familyHeadName ?? '').trim()
-    if (!headName || headName.length < 2) {
-      errors.push({ row: rowNum, error: 'validation.head_name_required' })
-      continue
-    }
-
-    const rawPan = (row.pan ?? (row as any).pan_no ?? '').trim()
-    if (!rawPan) {
-      errors.push({ row: rowNum, error: 'validation.pan_required' })
-      continue
-    }
-
-    const panRes = PanNumber.create(rawPan)
-    if (panRes.isFailure) {
-      errors.push({ row: rowNum, error: panRes.error })
-      continue
-    }
-    const { pan_hash, pan_last4 } = panRes.value.toStorable()
-
-    // 2b. If row specifies a family identifier, validate format, Verhoeff checksum, and in-batch uniqueness
-    const rawRowPafId = String((row as any).paf_id ?? (row as any).pafId ?? '').trim()
-    if (rawRowPafId) {
-      const pafIdParse = PafCodeSchema.safeParse(rawRowPafId)
-      if (!pafIdParse.success) {
-        errors.push({
-          row: rowNum,
-          error: pafIdParse.error.issues[0]?.message || 'validation.paf_code_checksum',
-          headPan: pan_last4,
-        })
-        continue
-      }
-      const canonicalPafId = pafIdParse.data
-      if (seenPafIdsInBatch.has(canonicalPafId)) {
-        errors.push({
-          row: rowNum,
-          error: 'validation.duplicate_paf_id_in_batch',
-          headPan: pan_last4,
-        })
-        continue
-      }
-      seenPafIdsInBatch.add(canonicalPafId)
-    }
-
-    // 3. Category Validation
-    const category = (row.category ?? '').trim().toUpperCase()
-    if (!validCategories.has(category)) {
-      errors.push({ row: rowNum, error: 'validation.invalid_category', headPan: pan_last4 })
-      continue
-    }
-
+    let category = (row.category ?? '').trim().toUpperCase()
+    if (category === 'AGRICULTURAL_LABOURER') category = 'AGRILABOUR'
     const catDesc = (row.category_description ?? (row as any).categoryDescription ?? '').trim()
-    if (category === 'OTHER' && !catDesc) {
-      errors.push({ row: rowNum, error: 'validation.category_description_required', headPan: pan_last4 })
-      continue
-    }
-
     const dependencyYears =
       row.dependency_years !== undefined && row.dependency_years !== null
         ? Number(row.dependency_years)
@@ -377,22 +362,8 @@ export async function importAgencyCensusJob(
           ? Number((row as any).dependencyYears)
           : null
 
-    if (PAF_DEPENDENCY_REQUIRED_CATEGORIES.has(category as PafCategory)) {
-      if (dependencyYears == null || dependencyYears < PAF_MIN_DEPENDENCY_YEARS) {
-        errors.push({ row: rowNum, error: 'validation.dependency_years_required', headPan: pan_last4 })
-        continue
-      }
-    }
-
-    // 4. Batch Deduplication
-    if (seenPanHashesInBatch.has(pan_hash)) {
-      skippedCount++
-      errors.push({ row: rowNum, error: 'duplicate_in_batch', headPan: pan_last4 })
-      continue
-    }
-    seenPanHashesInBatch.add(pan_hash)
-
-    // 5. Normalize Bank Details
+    const executeFamilyWork = async () => {
+      // 5. Normalize Bank Details
     const bankName = (row.bank_name ?? (row as any).bankName ?? '').trim() || null
     const accNum = (row.account_number ?? (row as any).accountNumber ?? '').trim() || null
     const ifsc = (row.ifsc_code ?? (row as any).ifscCode ?? '').trim() || null
@@ -481,7 +452,7 @@ export async function importAgencyCensusJob(
     }
 
     if (memberValidationFailed) {
-      continue
+      return
     }
 
     // 7. Normalize Assets
@@ -544,7 +515,7 @@ export async function importAgencyCensusJob(
     }
 
     if (assetValidationFailed) {
-      continue
+      return
     }
 
     // 8. Deduplication against existing proposal records
@@ -554,11 +525,11 @@ export async function importAgencyCensusJob(
 
       if (existing) {
         // Case A: FORM_I_VERIFIED → Merge census survey details into existing PAF
-        if (existing.source === 'FORM_I_VERIFIED') {
+          if (existing.source === 'FORM_I_VERIFIED') {
           if (existing.census_state === 'LOCKED') {
             skippedCount++
             errors.push({ row: rowNum, error: 'existing_form_i_already_locked', headPan: pan_last4 })
-            continue
+            return
           }
 
           const mergeRes = await mergeUseCase.execute({
@@ -608,14 +579,14 @@ export async function importAgencyCensusJob(
           } else {
             errors.push({ row: rowNum, error: `merge_failed: ${mergeRes.error}`, headPan: pan_last4 })
           }
-          continue
+          return
         }
 
         // Case B: Existing FIELD_APP or AGENCY_IMPORT
         if (existing.census_state === 'LOCKED') {
           skippedCount++
           errors.push({ row: rowNum, error: 'existing_paf_locked', headPan: pan_last4 })
-          continue
+          return
         }
 
         // Update draft / census details
@@ -654,7 +625,7 @@ export async function importAgencyCensusJob(
 
         updatedCount++
         pafIds.push(existing.paf_id)
-        continue
+        return
       }
     }
 
@@ -662,8 +633,7 @@ export async function importAgencyCensusJob(
     // Allocate unique Card-style PAF ID with embedded area code
     const allocRes = await repo.allocatePafId(proposalId)
     if (allocRes.isFailure) {
-      errors.push({ row: rowNum, error: allocRes.error, headPan: pan_last4 })
-      continue
+      throw new Error(allocRes.error)
     }
     let newPafId = allocRes.value
     let retryAlloc = 0
@@ -714,8 +684,7 @@ export async function importAgencyCensusJob(
 
     const createRes = await repo.create(familyProps)
     if (createRes.isFailure) {
-      errors.push({ row: rowNum, error: createRes.error, headPan: pan_last4 })
-      continue
+      throw new Error(createRes.error)
     }
 
     // Save members if provided
@@ -758,6 +727,40 @@ export async function importAgencyCensusJob(
     createdCount++
     pafIds.push(newPafId)
   }
+
+  try {
+    if (typeof dbClient?.$transaction === 'function') {
+      await dbClient.$transaction(async () => {
+        await executeFamilyWork()
+      })
+    } else {
+      await executeFamilyWork()
+    }
+  } catch (txErr: any) {
+    errors.push({ row: rowNum, error: txErr.message || 'TRANSACTION_ABORTED', headPan: pan_last4 })
+    if (dbClient?.import_quarantine?.create) {
+      try {
+        await dbClient.import_quarantine.create({
+          data: {
+            proposal_id: proposalId,
+            row_number: rowNum,
+            raw_payload: row as any,
+            error_code: 'TRANSACTION_ABORTED',
+            error_message: txErr.message || 'Transaction aborted during family import',
+            pan_hash,
+            pan_last4,
+            source: 'AGENCY_IMPORT',
+            status: 'QUARANTINED',
+            entry_by: uploadedBy,
+            entry_ts: nowEpoch(),
+          },
+        })
+      } catch (logErr: any) {
+        console.warn('[importAgencyCensusJob] Failed to log abort to import_quarantine:', logErr.message)
+      }
+    }
+  }
+}
 
   // 10. Ingest for EDX Exchange 'AGENCY_CENSUS'
   if (dbClient?.exchange) {

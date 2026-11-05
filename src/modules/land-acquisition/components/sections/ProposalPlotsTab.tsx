@@ -440,153 +440,37 @@ export function ProposalPlotsTab({
 
   return (
     <div className="space-y-4">
-      {/* ─── Three Statement Cards (Annexure A, B, C) ────────────────────── */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {/* Annexure A Card */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={activeTab === 'A'}
-          onClick={() => toggleFilter('A')}
-          onKeyDown={(e) => onCardKeyDown(e, 'A')}
-          className={cn(
-            'cursor-pointer rounded-lg border p-3 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring',
-            'border-success/40 bg-success-soft/20 text-success-soft-foreground dark:bg-success-soft/10',
-            activeTab === 'A' && 'ring-2 ring-success'
-          )}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="border-success/60 bg-success/20 font-bold text-xs">
-                  ANX A
-                </Badge>
-                <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  {t('plots.card_a_head')}
-                </p>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('annexures.statement_a_desc')}
-              </p>
-            </div>
-            <span className="font-mono text-xl font-extrabold text-foreground tabular-nums">
-              {summary.a.plot_count}
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between border-t border-success/20 pt-2 font-mono text-xs">
-            <span className="text-muted-foreground">{t('plots.card_a_foot')}</span>
-            <span className="text-sm font-bold text-foreground">{formatNumber(summary.a.total_acres, 4)} Ac</span>
-          </div>
-        </div>
-
-        {/* Annexure B Card */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={activeTab === 'B'}
-          onClick={() => toggleFilter('B')}
-          onKeyDown={(e) => onCardKeyDown(e, 'B')}
-          className={cn(
-            'cursor-pointer rounded-lg border p-3 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring',
-            'border-destructive/40 bg-destructive-soft/20 text-destructive-soft-foreground dark:bg-destructive-soft/10',
-            activeTab === 'B' && 'ring-2 ring-destructive'
-          )}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="border-destructive/60 bg-destructive/20 font-bold text-xs">
-                  ANX B
-                </Badge>
-                <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  {t('plots.card_b_head')}
-                </p>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('annexures.statement_b_desc')}
-              </p>
-            </div>
-            <span className="font-mono text-xl font-extrabold text-foreground tabular-nums">
-              {summary.b.plot_count}
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between border-t border-destructive/20 pt-2 font-mono text-xs">
-            <span className="text-muted-foreground">{t('plots.card_b_foot')}</span>
-            <span className="text-sm font-bold text-destructive font-mono">{formatNumber(summary.b.total_acres, 4)} Ac</span>
-          </div>
-        </div>
-
-        {/* Annexure C Card */}
-        <div
-          role="button"
-          tabIndex={0}
-          aria-pressed={activeTab === 'C'}
-          onClick={() => toggleFilter('C')}
-          onKeyDown={(e) => onCardKeyDown(e, 'C')}
-          className={cn(
-            'cursor-pointer rounded-lg border p-3 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring',
-            'border-info/40 bg-info-soft/20 text-info-soft-foreground dark:bg-info-soft/10',
-            activeTab === 'C' && 'ring-2 ring-info'
-          )}
-        >
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="border-info/60 bg-info/20 font-bold text-xs">
-                  ANX C
-                </Badge>
-                <p className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  {t('plots.card_c_head')}
-                </p>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('annexures.statement_c_desc')}
-              </p>
-            </div>
-            <span className="font-mono text-xl font-extrabold text-foreground tabular-nums">
-              {summary.c.plot_count}
-            </span>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between border-t border-info/20 pt-2 font-mono text-xs">
-            <span className="text-muted-foreground">{t('plots.card_c_foot')}</span>
-            <span className="text-sm font-bold text-info font-mono">{formatNumber(summary.c.total_acres, 4)} Ac</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ─── Golden Invariant Verification Strip ───────────────────────── */}
+      {/* ─── Golden Invariant Verification Pill ───────────────────────── */}
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs font-mono',
+          'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-mono',
           summary.invariant.is_valid
             ? 'border-success/40 bg-success-soft/10 text-success-soft-foreground'
             : 'border-destructive/40 bg-destructive-soft/10 text-destructive-soft-foreground'
         )}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 truncate">
           {summary.invariant.is_valid ? (
-            <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+            <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
           )}
-          <span className="font-bold text-foreground font-sans">
-            {t('plots.invariant_label')}
+          <span className="font-semibold text-foreground font-sans text-xs">
+            {t('plots.invariant_label', 'BR-9 Golden Invariant')}:
           </span>
-          <span className="text-muted-foreground font-mono">
-            Total B ({formatNumber(summary.invariant.total_b, 4)} Ac) + Total C ({formatNumber(summary.invariant.total_c, 4)} Ac) = Gross RoR ({formatNumber(summary.invariant.gross_ror, 4)} Ac)
+          <span className="text-muted-foreground font-mono text-xs truncate">
+            Total B ({formatNumber(summary.invariant.total_b, 4)} Ac) + Total C ({formatNumber(summary.invariant.total_c, 4)} Ac) &equiv; Gross ({formatNumber(summary.invariant.gross_ror, 4)} Ac)
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Badge
-            variant={summary.invariant.is_valid ? 'outline' : 'destructive'}
-            className="text-xs font-mono font-bold"
-          >
-            {summary.invariant.is_valid
-              ? t('plots.invariant_ok')
-              : t('plots.invariant_err', { delta: formatNumber(summary.invariant.discrepancy, 4) })}
-          </Badge>
-        </div>
+        <Badge
+          variant={summary.invariant.is_valid ? 'outline' : 'destructive'}
+          className="text-[11px] font-mono font-bold shrink-0 h-5 px-1.5"
+        >
+          {summary.invariant.is_valid
+            ? t('plots.invariant_ok', 'VERIFIED')
+            : t('plots.invariant_err', { delta: formatNumber(summary.invariant.discrepancy, 4) })}
+        </Badge>
       </div>
 
       {/* Cost sheet first while its submission is the pending stage task */}
@@ -600,27 +484,81 @@ export function ProposalPlotsTab({
       <MouzaAbstractSection proposalId={schedule.id} />
 
       {/* ─── Plots Data Table Section ──────────────────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-border/40">
-          <div>
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Layers className="h-4 w-4 text-info dark:text-info" /> {t('plots.section_title')}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-border/40">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h3 className="text-sm font-semibold flex items-center gap-1.5">
+              <Layers className="h-4 w-4 text-info dark:text-info" /> {t('plots.section_title', 'Plot Schedule')}
             </h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {isEditable
-                ? t('plots.subtitle_editable', {
-                    count: schedule.items.length,
-                    gross: formatNumber(summary.gross_ror_area, 4),
-                    net: formatNumber(summary.c.total_acres, 4),
-                  })
-                : isLocked
-                ? t('plots.subtitle_locked', {
-                    count: schedule.items.length,
-                    net: formatNumber(summary.c.total_acres, 4),
-                  })
-                : t('plots.subtitle_readonly', { state: schedule.state })}
-            </p>
+
+            {/* Compact Filter Pills: [ All (12) | Statement A (8) | Statement B (2) | Statement C (2) ] */}
+            <div className="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Statement Filter">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'ALL'}
+                onClick={() => setActiveTab('ALL')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  activeTab === 'ALL'
+                    ? 'bg-foreground text-background shadow-xs'
+                    : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/50'
+                )}
+              >
+                <span>All</span>
+                <span className="font-mono text-[11px] opacity-80">({schedule.items.length})</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'A'}
+                onClick={() => setActiveTab('A')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  activeTab === 'A'
+                    ? 'bg-success text-white shadow-xs'
+                    : 'bg-success-soft/30 text-success-soft-foreground hover:bg-success-soft/50 border border-success/30'
+                )}
+              >
+                <span>Statement A</span>
+                <span className="font-mono text-[11px]">({summary.a.plot_count})</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'B'}
+                onClick={() => setActiveTab('B')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  activeTab === 'B'
+                    ? 'bg-destructive text-white shadow-xs'
+                    : 'bg-destructive-soft/30 text-destructive-soft-foreground hover:bg-destructive-soft/50 border border-destructive/30'
+                )}
+              >
+                <span>Statement B</span>
+                <span className="font-mono text-[11px]">({summary.b.plot_count})</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'C'}
+                onClick={() => setActiveTab('C')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  activeTab === 'C'
+                    ? 'bg-info text-white shadow-xs'
+                    : 'bg-info-soft/30 text-info-soft-foreground hover:bg-info-soft/50 border border-info/30'
+                )}
+              >
+                <span>Statement C</span>
+                <span className="font-mono text-[11px]">({summary.c.plot_count})</span>
+              </button>
+            </div>
           </div>
+
           <div className="flex items-center gap-2">
             <PlotScheduleManager
               proposalId={schedule.id}
@@ -636,30 +574,6 @@ export function ProposalPlotsTab({
             />
           </div>
         </div>
-
-        {/* Locked banner */}
-        {isLocked && (
-          <div className="flex items-center gap-2.5 p-3 rounded-lg bg-success-soft border border-success text-success-soft-foreground text-xs dark:bg-success-soft/30 dark:border-success dark:text-success-soft-foreground">
-            <Lock className="h-4 w-4 shrink-0 text-success" />
-            <div>
-              <span className="font-semibold">{t('plots.lock_title')}</span>
-              <span className="ml-1 text-muted-foreground">
-                {' '}{t('plots.lock_desc', {
-                  count: schedule.items.length,
-                  net: formatNumber(summary.c.total_acres, 4),
-                })}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {activeTab !== 'ALL' && (
-          <div className="flex justify-end">
-            <Button variant="ghost" size="sm" className="h-9 text-xs font-semibold text-brand" onClick={() => setActiveTab('ALL')}>
-              {t('plots.show_all')}
-            </Button>
-          </div>
-        )}
 
         <DataTable
           columns={columns}

@@ -1,25 +1,60 @@
 'use client'
 
 import * as React from 'react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, AlertCircle, Layers } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Layers,
+  ClipboardList,
+  FileCheck2,
+  Landmark,
+  Calendar,
+  AlertCircle,
+  History,
+} from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Alert, AlertTitle, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
-import { CollapsibleSectionCard } from '@/shared/components/coalrr'
-import { DocumentWorkspaceModal } from '@/shared/components/coalrr/DocumentWorkspaceModal'
+import {
+  GenericWorkflowWorkspace,
+  StatutoryDeclarationDialog,
+  DocumentWorkspaceModal,
+  CollapsibleSectionCard,
+  UnifiedWorkflowTimeline,
+  type WorkflowWorkspaceTab,
+  type AdditionalWorkflowAction,
+  type StageStep,
+} from '@/shared/components/coalrr'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-import { ScheduleDetail } from '../types'
-import { AcquisitionDetailTabs } from './AcquisitionDetailTabs'
-import { ProposalHeaderBar } from './sections/ProposalHeaderBar'
-import { ProposalHeaderSection } from './sections/ProposalHeaderSection'
-import { ProposalWorkflowActionsBanner } from './sections/ProposalWorkflowActionsBanner'
+import { useAuth } from '@/authorization/providers/AuthProvider'
+import { useRole, usePermission } from '@/core/authorization/hooks'
+import { CHECKABLE_ENTITY_TYPES, MODULE_CODES, resolveWorkflowCode } from '@/core/config/module-codes.config'
+import { useWorkflowSnapshot } from '@/shared/hooks/useWorkflowSnapshot'
+import { ScheduleDetail, MODE_META } from '../types'
 import { ProposalKpiStrip } from './sections/ProposalKpiStrip'
+import { ProposalMetaBreakdownCard } from './sections/ProposalMetaBreakdownCard'
+import { ProposalPlotsTab } from './sections/ProposalPlotsTab'
+import { SectionStatusCards } from './sections/SectionStatusCards'
+import { sortPendingActions, resolveFocusTarget } from './sections/proposal-focus'
+import { STATUTORY_VESTING_STATES } from './sections/ProposalHeaderBar'
+import {
+  ChecklistTab,
+  MilestonesTab,
+  StageProgressLine,
+  ProposalFormsTab,
+  ProposalRatesTab,
+  mapUserRole,
+} from './AcquisitionDetailTabs'
 
 export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
   const t = useAppTranslation('land_acquisition')
   const router = useRouter()
+  const qc = useQueryClient()
+  const { user } = useAuth()
+  const { hasRole, hasAnyRole } = useRole()
+  const { hasPermission } = usePermission()
+
   const [formXXIIStatus, setFormXXIIStatus] = useState<{
     exists: boolean
     status?: string
@@ -40,125 +75,310 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
       total_employment_quota: number
     } | null
   } | null>(null)
-  
+
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
+  const [isStatutoryDialogOpen, setIsStatutoryDialogOpen] = useState(false)
+  const [chosenTab, setChosenTab] = useState<string | null>(null)
+
+  const actorRole = mapUserRole(user?.roles?.[0])
+
+  const { data: snapshot } = useWorkflowSnapshot(
+    MODULE_CODES.LAND_SCHEDULE,
+    CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+    schedule.id,
+    actorRole
+  )
+
+  const currentState = snapshot?.currentState?.stateCode || schedule.overall_status || schedule.state || 'Drafting'
 
   useEffect(() => {
-    if (schedule.state !== 'Drafting') {
+    if (currentState !== 'Drafting') {
       fetch(`/api/proposals/${schedule.id}/form-xxii`)
-        .then(res => res.json())
-        .then(data => setFormXXIIStatus(data))
+        .then((res) => res.json())
+        .then((data) => setFormXXIIStatus(data))
         .catch(console.error)
     }
-  }, [schedule.id, schedule.state, isWorkspaceOpen])
+  }, [schedule.id, currentState, isWorkspaceOpen])
 
   const handleGenerateForm = () => {
     setIsWorkspaceOpen(true)
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Hero Header & Collapsible Metadata */}
-      <ProposalHeaderBar schedule={schedule} />
+  const handleProcessUpdated = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ['schedules'] })
+    qc.invalidateQueries({ queryKey: ['schedule', schedule.id] })
+    qc.invalidateQueries({ queryKey: ['workflow', 'history', MODULE_CODES.LAND_SCHEDULE, schedule.id] })
+    qc.invalidateQueries({ queryKey: ['proposals', schedule.id, 'milestones'] })
+    qc.invalidateQueries({ queryKey: ['schedules', schedule.id, 'checklist-status'] })
+    qc.invalidateQueries({
+      queryKey: ['workflow-snapshot', MODULE_CODES.LAND_SCHEDULE, CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, schedule.id],
+    })
+    qc.invalidateQueries({
+      queryKey: ['workflow-header', CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, schedule.id],
+    })
+    qc.invalidateQueries({
+      queryKey: ['workflow-spine-readiness', CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, schedule.id],
+    })
+    router.refresh()
+  }, [qc, router, schedule.id])
 
-      {/* Surface 6.1: Proposal Workspace Header (Canonical StateBadge, Holder Strip, Review-Out, SLA) */}
-      <ProposalHeaderSection schedule={schedule} />
+  // Workflow states (for stage progress line)
+  const modeId = schedule.acq_mode_id ? Number(schedule.acq_mode_id) : undefined
+  const workflowCode = resolveWorkflowCode(MODULE_CODES.LAND_SCHEDULE, modeId)
+  const { data: dbStatesData, isLoading: statesLoading } = useQuery({
+    queryKey: ['workflow-states', workflowCode],
+    queryFn: async () => {
+      const res = await fetch(`/api/workflow/states?workflowCode=${workflowCode}`)
+      if (!res.ok) return []
+      const json = await res.json()
+      return (json.states || []) as Array<{
+        state_code: string
+        label: string
+        step_order: number
+        is_terminal: boolean
+      }>
+    },
+    enabled: Boolean(workflowCode),
+  })
 
-      {/* Surface 6.2: Workflow Actions Banner (1-Click Forward, Return, Advisory Review & Readiness) */}
-      <ProposalWorkflowActionsBanner schedule={schedule} />
+  // Mode resolution & badge metadata
+  const mode = MODE_META[schedule.acq_mode_id]
+  const modeLabel = mode
+    ? mode.labelKey
+      ? t(mode.labelKey, mode.label)
+      : mode.label
+    : schedule.acq_mode_id?.toString() || 'CBA 1957'
+  const checklistCode = mode?.checklistCode ?? 'CL-1'
+  const modeColor = mode?.color ?? 'border-border bg-muted text-foreground'
 
-      {/* KPI strip: gross RoR, net Annexure-C acres + invariant, plots, cost, quota */}
-      <ProposalKpiStrip schedule={schedule} />
+  // Statutory check & Open M3 Claims trigger
+  const canTriggerM3 =
+    hasPermission('claim.trigger_m3') ||
+    hasAnyRole(['AreaLandOfficer', 'AreaGeneralManager', 'Admin', 'Super Administrator'])
 
-      {/* Collapsible Board Deviation Status */}
-      {(formXXIIStatus?.exists && (formXXIIStatus?.status === 'APPROVED' || formXXIIStatus?.file)) && (
-        <CollapsibleSectionCard
-          title={t('detail.board_deviation_title')}
-          subtitle={t('detail.board_deviation_desc')}
-          icon={CheckCircle2}
-          defaultOpen={false}
-          badge={<Badge className="bg-brand text-white font-semibold">{t('detail.approved')}</Badge>}
-        >
-          <div className="space-y-4">
-            {formXXIIStatus.project_limits && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_land_limit')}</p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
-                    {Number(formXXIIStatus.project_limits.total_land_limit_acres).toLocaleString('en-IN', { maximumFractionDigits: 4 })} Ac
-                  </p>
-                </div>
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_budget_ceiling')}</p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
-                    ₹ {Number(formXXIIStatus.project_limits.total_budget_ceiling).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:bg-success-soft/20 dark:border-success">
-                  <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground dark:text-success-soft-foreground">{t('detail.revised_employment_quota')}</p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
-                    {t('detail.persons', { count: formXXIIStatus.project_limits.total_employment_quota.toLocaleString('en-IN') })}
-                  </p>
-                </div>
-              </div>
-            )}
+  const isStatutoryState = STATUTORY_VESTING_STATES.has(currentState)
 
-            {formXXIIStatus.file && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-muted/20 flex-wrap">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Layers className="h-4 w-4 shrink-0 text-success" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-foreground truncate">{formXXIIStatus.file.original_name}</p>
-                    {formXXIIStatus.file.attached_at && (
-                      <p className="text-xs text-muted-foreground">
-                        {t('detail.uploaded_at', { date: new Date(formXXIIStatus.file.attached_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) })}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Button variant="outline" size="sm" asChild className="shrink-0 bg-background text-xs">
-                  <a href={`/api/files/${formXXIIStatus.file.file_id}/download`} target="_blank" rel="noreferrer">
-                    {t('detail.download_pdf')}
-                  </a>
-                </Button>
-              </div>
-            )}
+  const additionalDropdownActions: AdditionalWorkflowAction[] = []
+  if (canTriggerM3 && isStatutoryState) {
+    additionalDropdownActions.push({
+      label: t('detail.open_m3_claims', 'Open M3 Claims'),
+      icon: FileCheck2,
+      onClick: () => setIsStatutoryDialogOpen(true),
+    })
+  }
+
+  // Pending tasks & Cost sheet prioritization
+  const pendingActions = snapshot?.currentAssignment?.pendingActions ?? []
+  const incompletePending = pendingActions.filter((a) => a.status !== 'COMPLETED')
+  const promoteCostSheet = incompletePending.some(
+    (a) =>
+      String(a.type) === 'COST_CALC' ||
+      (a.metadata as Record<string, unknown> | undefined)?.action_code === 'COST_CALC'
+  )
+
+  // Action-first default tab
+  const focusTab = useMemo<string>(() => {
+    const top = sortPendingActions(incompletePending)[0]
+    if (!top) return 'plots'
+    const target = resolveFocusTarget(top).tab
+    return target ?? 'plots'
+  }, [incompletePending])
+
+  const activeTab = chosenTab ?? focusTab
+  const handleTabChange = (tabId: string) => setChosenTab(tabId)
+
+  // Stages for timeline
+  const stages: StageStep[] =
+    snapshot?.assignments && snapshot.assignments.length > 0
+      ? snapshot.assignments.map((a) => ({
+          code: a.id.replace('assignment-', ''),
+          label: a.stageName,
+          description: a.stageDescription,
+          status: a.status === 'CURRENT' ? 'current' : a.status === 'COMPLETED' ? 'done' : 'pending',
+        }))
+      : [{ code: currentState, label: currentState, status: 'current' }]
+
+  const isLimitBreached = currentState === 'LimitBreached' || schedule.state === 'LimitBreached'
+
+  // Define the 5 canonical WorkflowWorkspaceTab items
+  const tabs: WorkflowWorkspaceTab[] = useMemo(() => {
+    return [
+      {
+        id: 'plots',
+        label: t('tabs.plots', 'Plots'),
+        icon: Layers,
+        badge: (
+          <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px] font-mono font-bold">
+            {schedule.items?.length ?? 0}
+          </Badge>
+        ),
+        content: (
+          <div className="space-y-6">
+            <SectionStatusCards
+              proposalId={schedule.id}
+              currentState={currentState}
+              onNavigateTab={(tab) => {
+                if (tab === 'plots' || tab === 'cost-sheet') handleTabChange('plots')
+                else if (tab === 'checklist') handleTabChange('checklist')
+              }}
+            />
+            <ProposalPlotsTab
+              schedule={schedule}
+              onChanged={handleProcessUpdated}
+              costSheetFirst={promoteCostSheet}
+            />
           </div>
-        </CollapsibleSectionCard>
-      )}
+        ),
+      },
+      {
+        id: 'checklist',
+        label: t('tabs.checklist', 'Checklist'),
+        icon: ClipboardList,
+        content: <ChecklistTab schedule={schedule} onChanged={handleProcessUpdated} />,
+      },
+      {
+        id: 'forms',
+        label: t('tabs.forms', 'Forms'),
+        icon: FileCheck2,
+        badge: isLimitBreached ? (
+          <span className="ml-1.5 flex h-2 w-2 rounded-full bg-destructive" />
+        ) : undefined,
+        content: (
+          <ProposalFormsTab
+            schedule={schedule}
+            formXXIIStatus={formXXIIStatus}
+            onOpenFormXXII={handleGenerateForm}
+          />
+        ),
+      },
+      {
+        id: 'rates',
+        label: t('tabs.rates', 'Rates'),
+        icon: Landmark,
+        content: <ProposalRatesTab schedule={schedule} />,
+      },
+      {
+        id: 'milestones',
+        label: t('tabs.milestones', 'Milestones'),
+        icon: Calendar,
+        content: <MilestonesTab schedule={schedule} />,
+      },
+    ]
+  }, [
+    schedule,
+    currentState,
+    t,
+    promoteCostSheet,
+    handleProcessUpdated,
+    isLimitBreached,
+    formXXIIStatus,
+  ])
 
-      {schedule.state === 'LimitBreached' && (
-        <Alert variant="destructive" className="bg-destructive-soft/70 border-destructive dark:bg-destructive-soft/30 dark:border-destructive">
-          <AlertCircle className="h-4 w-4 text-destructive" />
-          <AlertTitle className="text-destructive-soft-foreground900 dark:text-destructive-soft-foreground200 font-bold">{t('detail.limit_breached_title')}</AlertTitle>
-          <AlertDescription className="mt-2 text-destructive-soft-foreground dark:text-destructive-soft-foreground space-y-3">
-            <p className="text-xs leading-relaxed">
-              {t('detail.limit_breached_desc')}
-            </p>
-            <div className="flex items-center gap-3 flex-wrap">
-              <Button 
-                variant="destructive" 
-                size="sm" 
-                onClick={handleGenerateForm} 
-                className="shadow-xs text-xs font-semibold"
+  return (
+    <>
+      <GenericWorkflowWorkspace
+        entityType={CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}
+        entityId={schedule.id}
+        entityCode={schedule.schedule_code}
+        title={schedule.proposal_title}
+        subtitle={schedule.description}
+        initialState={currentState}
+        breadcrumbs={[
+          { label: t('detail.crumb_acquisition', 'Land Acquisition'), href: '/proposals' },
+          { label: schedule.schedule_code },
+        ]}
+        badges={
+          <Badge variant="outline" className={`font-mono text-xs font-semibold ${modeColor}`}>
+            {checklistCode} &bull; {modeLabel}
+          </Badge>
+        }
+        primaryActionLabel={t('action_forward_proposal', 'Forward Proposal')}
+        additionalDropdownActions={additionalDropdownActions}
+        onActionSuccess={handleProcessUpdated}
+        kpiSlot={
+          <div className="space-y-4">
+            {isLimitBreached && (
+              <Alert
+                variant="destructive"
+                className="bg-destructive-soft/70 border-destructive dark:bg-destructive-soft/30 dark:border-destructive"
               >
-                <Layers className="mr-1.5 h-3.5 w-3.5" />
-                {formXXIIStatus?.exists ? t('detail.view_xxii') : t('detail.generate_xxii')}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      )}
+                <AlertCircle className="h-4 w-4 text-destructive" />
+                <AlertTitle className="text-destructive-soft-foreground900 dark:text-destructive-soft-foreground200 font-bold">
+                  {t('detail.limit_breached_title', 'Project Baseline Limits Breached')}
+                </AlertTitle>
+                <AlertDescription className="mt-2 text-destructive-soft-foreground dark:text-destructive-soft-foreground space-y-3">
+                  <p className="text-xs leading-relaxed">
+                    {t(
+                      'detail.limit_breached_desc',
+                      'This land acquisition proposal exceeds authorized project limits for land area, budget, or employment quota. A Form-XXII Board Deviation Approval is required before this proposal can proceed to sanction.'
+                    )}
+                  </p>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleGenerateForm}
+                      className="shadow-xs text-xs font-semibold gap-1.5"
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      {formXXIIStatus?.exists
+                        ? t('detail.view_xxii', 'View Form-XXII Workspace')
+                        : t('detail.generate_xxii', 'Generate Form-XXII Deviation')}
+                    </Button>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
 
-      {/* Main Tabs Container */}
-      <AcquisitionDetailTabs schedule={schedule} />
-
-      <DocumentWorkspaceModal 
-        isOpen={isWorkspaceOpen} 
-        onOpenChange={setIsWorkspaceOpen} 
-        templateCode="FORM_XXII" 
-        businessId={schedule.id} 
+            <ProposalKpiStrip schedule={schedule} />
+          </div>
+        }
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        metadataSlot={<ProposalMetaBreakdownCard schedule={schedule} />}
+        sidebarSlot={
+          <div className="space-y-6">
+            <StageProgressLine
+              states={dbStatesData ?? []}
+              currentStateCode={currentState}
+              loading={statesLoading}
+            />
+            <CollapsibleSectionCard
+              title={t('sidebar.timeline_title', 'Workflow Progression')}
+              subtitle={t('sidebar.timeline_subtitle', 'Live statutory route timeline')}
+              icon={History}
+              defaultOpen={false}
+            >
+              <UnifiedWorkflowTimeline
+                moduleCode={MODULE_CODES.LAND_SCHEDULE}
+                entityId={schedule.id}
+                stages={stages}
+                maxHeight={400}
+              />
+            </CollapsibleSectionCard>
+          </div>
+        }
       />
-    </div>
+
+      <DocumentWorkspaceModal
+        isOpen={isWorkspaceOpen}
+        onOpenChange={setIsWorkspaceOpen}
+        templateCode="FORM_XXII"
+        businessId={schedule.id}
+      />
+
+      <StatutoryDeclarationDialog
+        proposalId={schedule.id}
+        proposalCode={schedule.schedule_code}
+        modeId={schedule.acq_mode_id}
+        currentState={currentState}
+        open={isStatutoryDialogOpen}
+        onOpenChange={setIsStatutoryDialogOpen}
+        onSuccess={() => {
+          handleProcessUpdated()
+        }}
+      />
+    </>
   )
 }

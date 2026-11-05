@@ -31,6 +31,7 @@ import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusB
 import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
 import { FormISubmissionSuccessDialog } from '@/shared/components/coalrr/claims/FormISubmissionSuccessDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import { CitizenPafModal } from './components/CitizenPafModal'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -94,6 +95,7 @@ interface Capabilities {
   kyc_status: string
   claims: CapabilityClaim[]
   share_register_entries: { share_reg_id: string; share_status: string }[]
+  paf_families?: any[]
   already_employed: boolean
 }
 
@@ -139,6 +141,7 @@ export function CitizenDashboard({
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
   const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
+  const [isPafModalOpen, setIsPafModalOpen] = useState(false)
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
     queryKey: ['citizen-claims'],
@@ -164,6 +167,7 @@ export function CitizenDashboard({
 
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
+  const pafFamily = (caps?.paf_families && caps.paf_families.length > 0) ? caps.paf_families[0] : null
   const isKycVerified = currentKycStatus === 'VERIFIED'
   const hasLandOwner = Boolean(caps?.land_owner_id)
 
@@ -501,20 +505,25 @@ export function CitizenDashboard({
               )}
 
               {/* Nominee / Family Census */}
-              <div className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-border/80">
+              <div
+                onClick={() => setIsPafModalOpen(true)}
+                className="group relative overflow-hidden rounded-xl border border-teal-200/80 bg-gradient-to-br from-teal-50/40 via-card to-card dark:border-teal-900/60 dark:from-teal-950/20 p-5 transition-all hover:shadow-md hover:border-teal-400 dark:hover:border-teal-700 cursor-pointer"
+              >
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-teal-50 p-2.5 dark:bg-teal-950/40 shrink-0">
-                    <Users className="h-6 w-6 text-teal-600" />
+                  <div className="rounded-lg bg-teal-100/70 p-2.5 dark:bg-teal-900/40 shrink-0">
+                    <Users className="h-6 w-6 text-teal-600 dark:text-teal-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-foreground">Family & Nominees</p>
+                    <p className="text-sm font-bold text-foreground">Family &amp; Nominees</p>
                     <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                      View your registered family members and nominee details for compensation.
+                      View your registered family members, verified assets, and digital PAF identity card.
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px]">PAF Census</Badge>
+                  <Badge variant="outline" className="text-[10px] bg-teal-50/80 text-teal-700 border-teal-300 dark:bg-teal-950/60 dark:text-teal-300">
+                    {pafFamily ? `${pafFamily.members?.length || 0} Members (PAF Card)` : 'PAF Census'}
+                  </Badge>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-teal-600 transition-colors" />
                 </div>
               </div>
@@ -1005,6 +1014,13 @@ export function CitizenDashboard({
         onOpenChange={setIsWorkspaceOpen}
         templateCode={workspaceTemplateCode}
         businessId={workspaceClaimId || ''}
+      />
+
+      {/* Citizen PAF Family Roster & Digital Card Modal */}
+      <CitizenPafModal
+        open={isPafModalOpen}
+        onOpenChange={setIsPafModalOpen}
+        pafFamily={pafFamily}
       />
     </div>
   )

@@ -1,17 +1,12 @@
-export { ProposalHeaderSection } from './ProposalHeaderSection'
-export type { ProposalHeaderSectionProps } from './ProposalHeaderSection'
+export { ProposalHeaderBar } from './ProposalHeaderBar'
+export type { ProposalHeaderBarProps } from './ProposalHeaderBar'
 
-export { ProposalOverviewSection } from './ProposalOverviewSection'
-export type { ProposalOverviewSectionProps } from './ProposalOverviewSection'
+export { ProposalKpiStrip } from './ProposalKpiStrip'
+export type { ProposalKpiStripProps } from './ProposalKpiStrip'
 
-export { ProposalChecklistSection } from './ProposalChecklistSection'
-export type { ProposalChecklistSectionProps } from './ProposalChecklistSection'
+export { ProposalPlotsTab } from './ProposalPlotsTab'
+export { SectionStatusCards } from './SectionStatusCards'
+export type { SectionStatusCardsProps } from './SectionStatusCards'
 
-export { ProposalMilestonesSection } from './ProposalMilestonesSection'
-export type { ProposalMilestonesSectionProps } from './ProposalMilestonesSection'
-
-export { ProposalPlotsSection } from './ProposalPlotsSection'
-export type { ProposalPlotsSectionProps } from './ProposalPlotsSection'
-
-export { ProposalWorkflowSidebarSection } from './ProposalWorkflowSidebarSection'
-export type { ProposalWorkflowSidebarSectionProps } from './ProposalWorkflowSidebarSection'
+export { ProposalMetaBreakdownCard } from './ProposalMetaBreakdownCard'
+export type { ProposalMetaBreakdownCardProps } from './ProposalMetaBreakdownCard'

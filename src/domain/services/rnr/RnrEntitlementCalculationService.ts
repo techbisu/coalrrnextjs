@@ -41,6 +41,7 @@ export interface PafFamilyCensusInput {
   is_displaced?: boolean | null;
   is_urban?: boolean | null;
   housing_option?: 'PLOT' | 'CASH_IN_LIEU';
+  supersedes_id?: string | null;
   paf_assets?: PafAssetInput[];
 }
 
@@ -77,49 +78,49 @@ export interface RnrEntitlementPackage {
 
 export class RnrEntitlementCalculationService {
   private static readonly DWELLING_TYPE_PATTERN =
-    /(HOMESTEAD|RESIDENTIAL|HOUSE|DWELLING|PUCCA_HOUSE|KUTCHA_HOUSE|RESIDENCE)/i;
+    /(HOMESTEAD|RESIDENTIAL|HOUSE|DWELLING|PUCCA_HOUSE|KUTCHA_HOUSE|RESIDENCE|BUILDING)/i;
 
   private static readonly CATTLE_SHED_PATTERN =
     /(CATTLE_SHED|CATTLESHED|LIVESTOCK|ARTISAN|DAIRY|ANIMAL_SHED|SHED_CATTLE|ARTISAN_EQUIPMENT)/i;
 
   /**
    * Evaluates whether family is displaced (lost homestead/residential dwelling).
+   *
+   * Hardened per BR-46 statutory requirement:
+   * A family is Displaced ONLY if they have an active STRUCTURE or HOMESTEAD asset
+   * matching residential dwelling patterns (residential building, pucca/kutcha house, dwelling).
+   * If the family only has agricultural land, trees, crops, or other non-residential assets,
+   * they are strictly classified as Affected (isDisplaced = false), regardless of any
+   * family.is_displaced flag or category metadata.
    */
   static isDisplaced(family: PafFamilyCensusInput): boolean {
-    if (family.is_displaced === true) return true;
-
-    const cat = (family.category || '').toUpperCase().trim();
-    if (cat === 'DISPLACED' || cat === 'HOMESTEAD_LOSER' || cat === 'DISPLACED_HOMESTEAD') {
-      return true;
+    if (!Array.isArray(family.paf_assets) || family.paf_assets.length === 0) {
+      return false;
     }
 
-    if (family.socioeconomic?.is_displaced === true) {
-      return true;
-    }
+    let hasResidentialDwelling = false;
 
-    if (Array.isArray(family.paf_assets)) {
-      for (const asset of family.paf_assets) {
-        if (asset.asset_state && asset.asset_state !== 'ACTIVE') continue;
+    for (const asset of family.paf_assets) {
+      if (asset.asset_state && asset.asset_state !== 'ACTIVE') continue;
 
-        const assetClass = (asset.asset_class || '').toUpperCase().trim();
-        const assetType = (asset.asset_type || '').toUpperCase().trim();
-        const desc = (asset.description || '').toUpperCase().trim();
+      const assetClass = (asset.asset_class || '').toUpperCase().trim();
+      const assetType = (asset.asset_type || '').toUpperCase().trim();
+      const desc = (asset.description || '').toUpperCase().trim();
 
-        if (assetClass === 'STRUCTURE' || assetClass === 'HOMESTEAD') {
-          if (
-            this.DWELLING_TYPE_PATTERN.test(assetType) ||
-            this.DWELLING_TYPE_PATTERN.test(desc) ||
-            assetClass === 'HOMESTEAD'
-          ) {
-            return true;
-          }
-        } else if (this.DWELLING_TYPE_PATTERN.test(assetType) || this.DWELLING_TYPE_PATTERN.test(desc)) {
-          return true;
+      // Must be STRUCTURE or HOMESTEAD asset class
+      if (assetClass === 'STRUCTURE' || assetClass === 'HOMESTEAD') {
+        if (
+          this.DWELLING_TYPE_PATTERN.test(assetType) ||
+          this.DWELLING_TYPE_PATTERN.test(desc) ||
+          assetClass === 'HOMESTEAD'
+        ) {
+          hasResidentialDwelling = true;
+          break;
         }
       }
     }
 
-    return false;
+    return hasResidentialDwelling;
   }
 
   /**

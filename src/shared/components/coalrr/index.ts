@@ -127,3 +127,21 @@ export type { ReadinessStatusCardProps } from './workflow/ReadinessStatusCard'
 
 export { StatutoryDeclarationDialog } from './proposals/StatutoryDeclarationDialog'
 export type { StatutoryDeclarationDialogProps } from './proposals/StatutoryDeclarationDialog'
+
+export {
+  GenericWorkflowHeroHeader,
+  GenericWorkflowKpiStrip,
+  GenericWorkflowActionCenter,
+  GenericWorkflowWorkspace,
+} from './workflow'
+export type {
+  GenericWorkflowHeroHeaderProps,
+  GenericWorkflowKpiStripProps,
+  WorkflowKpiTileConfig,
+  GenericWorkflowActionCenterProps,
+  GenericWorkflowWorkspaceProps,
+  WorkflowWorkspaceTab,
+  BreadcrumbItem,
+  AdditionalWorkflowAction,
+} from './workflow'
+

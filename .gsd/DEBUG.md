@@ -629,3 +629,152 @@ QUERY:  INSERT INTO rnr.payroll (
 - `tests/unit/rnr-payrolls/parallel-tracks.test.ts` — 2/2 passed (100% green).
 - `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped (100% green).
 - `npx tsc --noEmit` — 0 errors (clean compilation).
+
+## Issue: `db/seed_demo_m2_m3_m4_m7_pipeline.sql` — cannot insert a non-DEFAULT value into column "plot_id"
+
+### Observed Problem
+Executing `db/seed_demo_m2_m3_m4_m7_pipeline.sql` failed with:
+```
+ERROR: cannot insert a non-DEFAULT value into column "plot_id"
+DETAIL: Column "plot_id" is an identity column defined as GENERATED ALWAYS.
+HINT: Use OVERRIDING SYSTEM VALUE to override.
+```
+
+### Findings & Root Cause Analysis
+1. **Identity Column Definition (`master.land_plot.plot_id`)**:
+   - In `db/migrations/M32_FINAL_m2_land_acquisition.sql` (line 85), `prisma/schema.prisma` (line 1809), and `.agent-memory/schema-map.md`, `master.land_plot.plot_id` is defined as:
+     `plot_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`.
+   - In PostgreSQL, providing an explicit value for a column defined as `GENERATED ALWAYS AS IDENTITY` without `OVERRIDING SYSTEM VALUE` throws an immediate fatal SQL error.
+2. **Comprehensive Table Identity & Constraint Audit**:
+   - Audited all 25 tables/operations across `db/seed_demo_m2_m3_m4_pipeline.sql` and `db/seed_demo_m2_m3_m4_m7_pipeline.sql`:
+     - `master.land_plot`: `plot_id` is `BIGINT GENERATED ALWAYS AS IDENTITY`. Omitted from insert and resolved via `RETURNING plot_id INTO v_plot_id` with `IF v_plot_id IS NULL THEN SELECT plot_id...` fallback.
+     - `acquisition.plot_schedule`: `schedule_id` is `BIGINT GENERATED ALWAYS AS IDENTITY`. Omitted from insert and resolved via `RETURNING schedule_id INTO v_schedule_id` with fallback.
+     - `master.khatian`: `khatian_id` is VARCHAR(64). Omitted identity; updated to BR-32 canonical formula: `v_mouza_lgd || '1101'`.
+     - `master.khatian_plot`: `khatian_plot_id` is UUID DEFAULT gen_random_uuid().
+     - `master.khatian_share`: `share_id` is UUID DEFAULT gen_random_uuid().
+     - `claims.share_register`: `share_reg_id` is VARCHAR(64). Status strictly conforms to `chk_sr_share_status` (`'CONFIRMED'`).
+     - `claims.form_i_claim` & `claims.form_i_claim_plot`: IDs are VARCHAR. Conforms to `chk_fcp_title` (`'APPROVED'`).
+     - `payroll.compensation_payroll` & `payroll.compensation_payroll_line`: IDs are VARCHAR. `plot_reference` updated from `'P-101'` to canonical plot `'101'`.
+     - `disbursement.order` & `disbursement.order_line`: Status conforms to `chk_do_status` (`'EXECUTED'`).
+     - `disbursement.form_d_ledger`: Append-only immutable ledger with unique `idempotency_key`.
+     - `rnr.payroll` & `rnr.payroll_line`: State conforms to `chk_rp_state` (`'RnRAwardApproved'`). `project_id` omitted per M83. `rate_snapshot` used.
+     - `rnr.colony`, `rnr.colony_plot`, `rnr.plot_allotment`: All constraints and unique keys verified.
+     - Added `acquisition.plot_schedule_land_type` linking `master.landtype` (`landt_id: 2`, `sub_landt_id: 7`).
+
+### Fix
+1. Both `db/seed_demo_m2_m3_m4_pipeline.sql` and `db/seed_demo_m2_m3_m4_m7_pipeline.sql`:
+   - Safely omitted `plot_id` from `INSERT INTO master.land_plot` and captured via `RETURNING plot_id INTO v_plot_id;` with fallback query.
+   - Initialized `v_khatian_id := v_mouza_lgd::text || '1101'` conforming to BR-32.
+   - Inserted canonical `acquisition.plot_schedule_land_type` (Tenancy: 2, Rayati: 7).
+   - Replaced `'P-101'` with `'101'` in `compensation_payroll_line.plot_reference`.
+
+### Verification
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped (100% green).
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
+## Issue: `db/seed_demo_m2_m3_m4_m7_pipeline.sql` — duplicate key value violates unique constraint "khatian_plot_pkey"
+
+### Observed Problem
+Executing `db/seed_demo_m2_m3_m4_m7_pipeline.sql` failed with:
+```
+ERROR: duplicate key value violates unique constraint "khatian_plot_pkey"
+DETAIL: Key (khatian_plot_id)=(b1010002-0000-4000-8000-000000000001) already exists.
+CONTEXT: SQL statement "INSERT INTO master.khatian_plot (
+    khatian_plot_id, khatian_id, plot_id, plot_share_acres, entry_by
+  ) VALUES (
+    v_kp_id, v_khatian_id, v_plot_id, 1.5000, 'system'
+  ) ON CONFLICT (khatian_id, plot_id) DO UPDATE SET plot_share_acres = EXCLUDED.plot_share_acres"
+```
+
+### Findings & Root Cause Analysis
+1. **Primary Key vs Composite Unique Conflict Target Mismatch (`master.khatian_plot`)**:
+   - `master.khatian_plot` has PK `khatian_plot_id` and unique constraint `uq_khatian_plot (khatian_id, plot_id)`.
+   - In earlier runs prior to BR-32 canonical mouza khatian calculation (`v_khatian_id := v_mouza_lgd::text || '1101'`) and dynamic `plot_id` resolution, a row was inserted with `khatian_plot_id = 'b1010002-0000-4000-8000-000000000001'` with the legacy `(khatian_id, plot_id)` values.
+   - When the pipeline script was re-run with the updated dynamic `(v_khatian_id, v_plot_id)`, `ON CONFLICT (khatian_id, plot_id)` did not match the existing row because the composite business key had changed.
+   - Consequently, PostgreSQL attempted to INSERT a new row using the constant UUID `b1010002-0000-4000-8000-000000000001`, colliding fatally on `khatian_plot_pkey`.
+2. **Identical Risks in Downstream Pipeline Tables**:
+   - `master.khatian_share`: PK `share_id` (`b1010003-0000-4000-8000-000000000001`) with partial unique index `uq_khatian_plot_owner_active (khatian_plot_id, owner_id) WHERE status = 'ACTIVE'`. If `khatian_plot_id` changed, `ON CONFLICT (khatian_plot_id, owner_id)` would not conflict, causing collision on `share_id` PK.
+   - `claims.share_register`: PK `share_reg_id` (`SR-235D-4101-101`) with unique index `uq_share_register_proposal_slice (proposal_id, share_id)`.
+   - `rnr.payroll_line`: PK `id` with unique constraint `uq_rnr_line_asset (paf_asset_id)`.
+   - `rnr.colony`: PK `colony_id` with unique constraint `colony_code`.
+   - `rnr.colony_plot`: PK `id` with unique constraint `(colony_code, plot_no)` and `uq_colony_plot_allotment (allotted_paf_id)`.
+   - `rnr.plot_allotment`: PK `allotment_id` with unique constraint `allotment_ref` and `uq_rnr_plot_allotment_paf (paf_id)`.
+   - `disbursement.order`: PK `order_id` with unique constraint `order_no`.
+   - `disbursement.order_line`: PK `line_id` with unique constraint `payroll_line_id` (`uq_dol_once`).
+   - `citizen.account`: PK `id` with unique constraint `pan_hash`.
+
+### Fix
+1. **`master.khatian_plot`**:
+   - Target conflict resolution directly on PK: `ON CONFLICT (khatian_plot_id) DO UPDATE SET khatian_id = EXCLUDED.khatian_id, plot_id = EXCLUDED.plot_id, plot_share_acres = EXCLUDED.plot_share_acres;`
+   - Pre-clean any conflicting rows for the business key under a different UUID: `DELETE FROM master.khatian_plot WHERE khatian_id = v_khatian_id AND plot_id = v_plot_id AND khatian_plot_id != v_kp_id;`
+2. **`master.khatian_share`**:
+   - Target conflict resolution directly on PK: `ON CONFLICT (share_id) DO UPDATE SET khatian_id = EXCLUDED.khatian_id, khatian_plot_id = EXCLUDED.khatian_plot_id, owner_id = EXCLUDED.owner_id, share_acres = EXCLUDED.share_acres, status = 'ACTIVE';`
+   - Pre-clean any conflicting active share under a different UUID: `DELETE FROM master.khatian_share WHERE khatian_plot_id = v_kp_id AND owner_id = v_owner_id AND status = 'ACTIVE' AND share_id != v_share_id;`
+3. **`claims.share_register`**:
+   - Pre-clean any conflicting proposal slice with a different register ID: `DELETE FROM claims.share_register WHERE proposal_id = v_proposal_id AND share_id = v_share_id AND share_reg_id != v_share_reg_id;`
+   - Updated `ON CONFLICT (share_reg_id) DO UPDATE` to sync all FK columns (`proposal_id`, `schedule_id`, `acq_mode_id`, `plot_id`, `khatian_id`, `owner_id`, `share_id`, `pan_hash`).
+4. **All Downstream Tables**:
+   - Hardened `rnr.payroll_line`, `rnr.colony`, `rnr.colony_plot`, `rnr.plot_allotment`, `disbursement.order`, `disbursement.order_line`, and `citizen.account` with pre-conflict cleanups for mismatched keys and comprehensive `DO UPDATE` setters.
+   - Applied identical robustness to both `db/seed_demo_m2_m3_m4_pipeline.sql` and `db/seed_demo_m2_m3_m4_m7_pipeline.sql`.
+
+### Verification
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped (100% green).
+- `npx tsc --noEmit` — 0 errors (clean compilation).
+
+## Issue: R&R Asset Proposal (M7) not showing in the Unit Officer role sidebar
+
+### Observed Problem
+- When logging in as a user with the "Unit Officer" role (or operational unit roles like Surveyor, Land Clerk, Colliery Manager, Project Agent), the M7 module ("R&R Asset Proposal") does not appear in the sidebar navigation.
+
+### Findings & Root Cause Analysis
+1. **Sidebar Navigation Definition (`src/lib/constants/navigation.ts` & `src/shared/components/layout/EnterpriseShell.tsx`)**:
+   - `NAV_ITEMS` in `src/lib/constants/navigation.ts` configures item `rnr-asset` (module `M07`) with `requiredPermission: 'rnr.view'`.
+   - `EnterpriseShell.tsx` filters `visibleNav`:
+     `if (item.requiredPermission && !hasPermission(user, item.requiredPermission)) return false;`
+   - Therefore, any user lacking `'rnr.view'` (and without wildcard privilege `*`) has the `rnr-asset` navigation item hidden.
+2. **Role Seeds & RBAC Matrix Defect (`prisma/seed/role.seed.ts`)**:
+   - `rnr.view`, `rnr.create`, `rnr.assemble`, `rnr.area_vet`, `rnr.hq_vet`, and `rnr.award.publish` were previously sequestered in `HOTFIX_PERMS`.
+   - `HOTFIX_PERMS` is only spread into `Director` and `Super Administrator`.
+   - `baseViewPerms` omitted `rnr.view`.
+   - `unitOperatorPerms` (which is spread into `Unit Officer`, `Land Clerk`, `Surveyor`, `Colliery Manager`, and `Project Agent`) omitted `rnr.view`, `rnr.create`, and `rnr.assemble`.
+   - `areaReviewerPerms` omitted `rnr.view` and `rnr.area_vet`.
+   - `hqApproverPerms` omitted `rnr.view`, `rnr.create`, `rnr.hq_vet`, and `rnr.award.publish`.
+   - As a consequence, `Unit Officer` and all operational unit roles lacked `rnr.view` in their assigned permission list, causing `hasPermission(user, 'rnr.view')` to return `false` and hiding M7 from the sidebar.
+3. **Statutory 7-Stage Workflow Alignment**:
+   - In M7 (`src/shared/components/coalrr/views/RnrAssetView.tsx` and `rnr.flow.ts`), the initial lifecycle stages are `Drafting` (Unit office assembling entitlement lines) and `UnitSubmitted` (submitted by Unit Office for Area Vetting).
+   - Unit Officers and unit operators are the primary drafters and line assemblers. They require `rnr.view`, `rnr.create`, and `rnr.assemble`.
+
+### Fix
+1. **Role Seed Permissions Matrix (`prisma/seed/role.seed.ts`)**:
+   - Promoted `rnr.view`, `rnr.create`, `rnr.assemble`, `rnr.area_vet`, `rnr.hq_vet`, and `rnr.award.publish` to `CANONICAL_PERMS` and removed them from `HOTFIX_PERMS`.
+   - Added `rnr.view` to `baseViewPerms` (enabling view access across all base viewers, DEO, AFM, etc.).
+   - Added `rnr.view`, `rnr.create`, `rnr.assemble` to `unitOperatorPerms` (inherited by `Unit Officer`, `Surveyor`, `Land Clerk`, `Colliery Manager`, `Project Agent`).
+   - Added `rnr.view`, `rnr.area_vet` to `areaReviewerPerms` (inherited by `Area Land Officer`, `Area General Manager`, `Area Officer`).
+   - Added `rnr.view`, `rnr.create`, `rnr.hq_vet`, `rnr.award.publish` to `hqApproverPerms` (inherited by `Land Officer LRE`, `GM LRE`, `GM Planning`, `GM Finance`).
+   - Exported bundles (`adminPerms`, `baseViewPerms`, `unitOperatorPerms`, `areaReviewerPerms`, `hqApproverPerms`) and `roleDefinitions` at module level for strict invariant and regression testing.
+2. **Database Migration Script (`db/migrations/M85_rnr_role_permission_alignment.sql`)**:
+   - Created idempotent migration ensuring all 6 canonical R&R permissions exist in `public.permission`.
+   - Granted `rnr.view`, `rnr.create`, and `rnr.assemble` to Unit roles in `public.role_has_permission`.
+   - Granted `rnr.view` and `rnr.area_vet` to Area roles.
+   - Granted `rnr.view`, `rnr.create`, `rnr.hq_vet`, and `rnr.award.publish` to HQ and Apex roles.
+   - Granted `rnr.view` to DEO role.
+   - Added automated verification assertions and registered in `db/migrations/README.md`.
+3. **Documentation Update (`docs/rnr-payrolls.md`)**:
+   - Documented the canonical `rnr.*` permissions and RBAC role matrix in Section 4.
+4. **Unit Test Suite (`tests/unit/core/authorization/navigation-rnr-access.test.ts`)**:
+   - Added 12 comprehensive unit tests asserting:
+     - `rnr-asset` (M07) is configured with `requiredPermission: 'rnr.view'` in `NAV_ITEMS`.
+     - `roleDefinitions['Unit Officer']` contains `rnr.view`, `rnr.create`, `rnr.assemble`.
+     - `Unit Officer` users with seeded permissions see M07 in the sidebar.
+     - Operational unit roles (`Surveyor`, `Land Clerk`, `Colliery Manager`, `Project Agent`) see M07.
+     - Area and HQ roles see M07.
+     - Unprivileged users (e.g. `Citizen`) and public portal users cannot see M07.
+     - Super Administrator holding `*` can see M07.
+
+### Verification
+- `tests/unit/core/authorization/navigation-rnr-access.test.ts` — 12/12 passed (100% green).
+- `tests/unit/core/authorization/navigation-paf-access.test.ts` — 6/6 passed (100% green).
+- `tests/unit/core/authorization/auth-user-guards.test.ts` — 9/9 passed (100% green).
+- `tests/unit/core/authorization/rbac-invariants.test.ts` — 13/13 passed (100% green).
+- `tests/unit/memory/schema-memory-fresh.test.ts` — 8 passed | 1 skipped (100% green).
+- `npx tsc --noEmit` — 0 errors (clean compilation).

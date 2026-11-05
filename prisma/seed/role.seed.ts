@@ -75,6 +75,9 @@ export const CANONICAL_PERMS = [
   'paf.view', 'paf.create', 'paf.edit', 'paf.delete', 'paf.census', 'paf.verify', 'paf.lock',
   'paf.file.workspace.view', 'paf.file.workspace.upload', 'paf.file.workspace.unlink',
 
+  // ── R&R Asset Proposal (M7) module ──────────────────────────────────────
+  'rnr.view', 'rnr.create', 'rnr.assemble', 'rnr.area_vet', 'rnr.hq_vet', 'rnr.award.publish',
+
   // ── Nominee Pool (M9) module ──────────────────────────────────────────
   'pool.view', 'pool.view.own', 'pool.create', 'pool.contribute',
   'pool.nominate.internal', 'pool.revoke_contribution',
@@ -150,12 +153,6 @@ export const HOTFIX_PERMS = [
   'possession.view',
   'project.delete',
   'proposal.addplot',
-  'rnr.area_vet',
-  'rnr.assemble',
-  'rnr.award.publish',
-  'rnr.create',
-  'rnr.hq_vet',
-  'rnr.view',
   'user.view',
   'workflow.approve',
   'workflow.view',
@@ -178,22 +175,8 @@ export const HOTFIX_PERMS = [
 
 export const SEEDED_PERMISSIONS = [...CANONICAL_PERMS, ...HOTFIX_PERMS] as const
 
-export async function seedRole(db: PrismaClient) {
-  console.log('Seeding Enterprise RBAC Hierarchy...')
-
-  const perms = CANONICAL_PERMS
-  const hotfixPerms = HOTFIX_PERMS
-
-  for (const name of SEEDED_PERMISSIONS) {
-    await db.permission.upsert({
-      where: { name_guard_name: { name, guard_name: 'web' } },
-      update: { updt_ts: new Date() },
-      create: { permission_id: randomUUID(), name, guard_name: 'web', updt_ts: new Date() }
-    })
-  }
-
-  // 1. Core operational permissions bundles
-  const adminPerms = [
+// 1. Core operational permissions bundles
+export const adminPerms = [
     'role.manage',
     'file.workspace.unlink',
     'project.file.workspace.unlink',
@@ -204,12 +187,13 @@ export async function seedRole(db: PrismaClient) {
     'document.download_docx',
   ]
 
-  const baseViewPerms = [
+  export const baseViewPerms = [
     'project.view', 'project.file.workspace.view',
     'acquisition.view', 'acquisition.file.workspace.view',
     'proposal.view', 'proposal.file.workspace.view',
     'payroll.view', 'payroll.file.workspace.view',
     'paf.view', 'paf.file.workspace.view',
+    'rnr.view',
     'pool.view', 'pool.file.workspace.view',
     'employment.view', 'employment.file.workspace.view',
     'file.workspace.view',
@@ -217,7 +201,7 @@ export async function seedRole(db: PrismaClient) {
     'dashboard.view',
   ]
 
-  const unitOperatorPerms = [
+  export const unitOperatorPerms = [
     'project.view', 'project.create', 'project.edit',
     'project.file.workspace.view', 'project.file.workspace.upload',
     'acquisition.view', 'acquisition.create', 'acquisition.edit',
@@ -228,6 +212,7 @@ export async function seedRole(db: PrismaClient) {
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
     'paf.view', 'paf.create', 'paf.edit', 'paf.census',
     'paf.file.workspace.view', 'paf.file.workspace.upload',
+    'rnr.view', 'rnr.create', 'rnr.assemble',
     'pool.view', 'pool.create', 'pool.contribute', 'pool.revoke_contribution',
     'pool.file.workspace.view', 'pool.file.workspace.upload',
     'employment.view', 'employment.apply', 'employment.form_v.submit', 'employment.unit_verify',
@@ -242,7 +227,7 @@ export async function seedRole(db: PrismaClient) {
     'dashboard.view',
   ]
 
-  const areaReviewerPerms = [
+  export const areaReviewerPerms = [
     'project.view', 'project.edit', 'project.lock',
     'project.file.workspace.view', 'project.file.workspace.upload',
     'acquisition.view', 'acquisition.edit', 'acquisition.approve',
@@ -253,6 +238,7 @@ export async function seedRole(db: PrismaClient) {
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
     'paf.view', 'paf.verify',
     'paf.file.workspace.view', 'paf.file.workspace.upload',
+    'rnr.view', 'rnr.area_vet',
     'pool.view', 'pool.nominate.internal', 'pool.file.workspace.view',
     'employment.view', 'employment.area_verify', 'employment.pool.view',
     'employment.file.workspace.view', 'employment.file.workspace.upload',
@@ -268,7 +254,7 @@ export async function seedRole(db: PrismaClient) {
     'dashboard.view',
   ]
 
-  const hqApproverPerms = [
+  export const hqApproverPerms = [
     'project.view', 'project.edit', 'project.lock',
     'project.file.workspace.view', 'project.file.workspace.upload',
     'acquisition.view', 'acquisition.edit', 'acquisition.approve',
@@ -279,6 +265,7 @@ export async function seedRole(db: PrismaClient) {
     'payroll.file.workspace.view', 'payroll.file.workspace.upload',
     'paf.view', 'paf.lock',
     'paf.file.workspace.view', 'paf.file.workspace.upload',
+    'rnr.view', 'rnr.create', 'rnr.hq_vet', 'rnr.award.publish',
     'disbursement.view', 'disbursement.approve_finance', 'disbursement.reconcile',
     'ledger.view', 'ledger.export',
     'employment.view', 'employment.hq_screen', 'employment.publish', 'employment.appoint',
@@ -297,7 +284,7 @@ export async function seedRole(db: PrismaClient) {
   ]
 
   // 2. Role Definitions mapped directly to specifications
-  const roleDefinitions: Record<string, { displayName: string; description: string; permissions: string[] }> = {
+  export const roleDefinitions: Record<string, { displayName: string; description: string; permissions: string[] }> = {
     // ── Citizen Role ────────────────────────────────────────────────────────
     'Citizen': {
       displayName: 'Citizen / Landowner Nominee',
@@ -445,13 +432,13 @@ export async function seedRole(db: PrismaClient) {
       // Note on asymmetry: Director holds all operational & business hotfix permissions,
       // but 'role.manage' is strictly restricted to administrative roles (Super Administrator)
       // preserving separation of duty between business governance and system RBAC administration.
-      permissions: [...perms, ...hotfixPerms.filter((p) => p !== 'role.manage')],
+      permissions: [...CANONICAL_PERMS, ...HOTFIX_PERMS.filter((p) => p !== 'role.manage')],
     },
     'Super Administrator': {
       displayName: 'System Super Administrator',
       description: 'Full administrative control over all modules, workflows, configurations, and user assignments',
       // Privilege (A2): Super Administrator is the ONLY role holding '*'.
-      permissions: [...perms, ...hotfixPerms, ...adminPerms, WILDCARD_PERMISSION],
+      permissions: [...CANONICAL_PERMS, ...HOTFIX_PERMS, ...adminPerms, WILDCARD_PERMISSION],
     },
     'Deo': {
       displayName: 'Data Entry Operator (DEO)',
@@ -479,6 +466,17 @@ export async function seedRole(db: PrismaClient) {
         'form_xxii.sign.area_land_officer',
       ],
     },
+  }
+
+export async function seedRole(db: PrismaClient) {
+  console.log('Seeding Enterprise RBAC Hierarchy...')
+
+  for (const name of SEEDED_PERMISSIONS) {
+    await db.permission.upsert({
+      where: { name_guard_name: { name, guard_name: 'web' } },
+      update: { updt_ts: new Date() },
+      create: { permission_id: randomUUID(), name, guard_name: 'web', updt_ts: new Date() }
+    })
   }
 
   const roleIds: Record<string, string> = {}

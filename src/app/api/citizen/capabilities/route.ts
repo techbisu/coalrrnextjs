@@ -26,7 +26,7 @@ export async function GET() {
     }
 
     // TS fallback: same shape as the SQL function, keyed by the caller's own citizen_id.
-    const [claims, shareEntries] = await Promise.all([
+    const [claims, shareEntries, pafFamilies] = await Promise.all([
       claimRepository.findByCitizen({
         pan_hash: citizen.pan_hash,
         citizen_id: citizen.id,
@@ -34,6 +34,25 @@ export async function GET() {
       citizen.owner_id
         ? shareRegisterRepository.findByOwnerId(citizen.owner_id)
         : Promise.resolve([]),
+      db.paf_family.findMany({
+        where: {
+          OR: [
+            { pan_hash: citizen.pan_hash },
+            ...(citizen.owner_id ? [{ owner_id: citizen.owner_id }] : []),
+          ],
+        },
+        include: {
+          paf_family_member: true,
+          paf_card: {
+            where: { card_status: 'ACTIVE' },
+            orderBy: { issued_ts: 'desc' },
+            take: 1,
+          },
+          paf_asset: {
+            where: { asset_state: 'ACTIVE' },
+          },
+        },
+      }),
     ])
 
     const claimIds = claims.map((c) => c.id).filter(Boolean)
@@ -105,7 +124,34 @@ export async function GET() {
         share_status: s.share_status,
         acq_mode_id: s.acq_mode_id,
       })),
-      paf_families: [],
+      paf_families: pafFamilies.map((pf) => ({
+        paf_id: pf.paf_id,
+        family_head_name: pf.family_head_name,
+        category: pf.category,
+        census_state: pf.census_state,
+        proj_cd: pf.proj_cd,
+        proposal_id: pf.proposal_id,
+        members: pf.paf_family_member.map((m) => ({
+          member_id: m.member_id,
+          member_name: m.member_name,
+          relation: m.relation,
+          age: m.age,
+          gender: m.gender,
+          aadhaar_last4: m.aadhaar_last4,
+          pan_last4: m.pan_last4,
+          is_dependent: m.is_dependent,
+        })),
+        card: pf.paf_card[0] || null,
+        assets: pf.paf_asset.map((a) => ({
+          asset_id: a.asset_id,
+          asset_class: a.asset_class,
+          asset_type: a.asset_type,
+          description: a.description,
+          quantity: a.quantity ? Number(a.quantity) : null,
+          unit: a.unit,
+          dimensions: a.dimensions,
+        })),
+      })),
       nominee_pools: [],
       already_employed: false,
     }

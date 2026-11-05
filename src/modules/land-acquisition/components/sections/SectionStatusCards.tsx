@@ -199,48 +199,6 @@ export function SectionStatusCards({
 
   return (
     <div className="space-y-4">
-      {/* Forward Gate Summary Banner */}
-      {!gate.canForward && gate.incompleteSectionNames.length > 0 ? (
-        <Alert variant="destructive" className="bg-destructive-soft/70 border-destructive dark:bg-destructive-soft/30 dark:border-destructive">
-          <AlertCircle className="h-4 w-4 text-destructive" />
-          <AlertTitle className="text-xs font-bold uppercase tracking-wider text-destructive">
-            {t('forward_gate_blocked', 'Stage Forward Gate Blocked')}
-          </AlertTitle>
-          <AlertDescription className="text-xs space-y-1.5 mt-1 text-foreground">
-            <p>
-              {t('forward_gate_incomplete_desc', 'The following mandatory section(s) must be completed before forwarding')}:
-            </p>
-            <ul className="list-disc pl-5 font-semibold text-destructive space-y-0.5">
-              {gate.incompleteSectionNames.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <Alert className="bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertTitle className="text-xs font-bold uppercase tracking-wider">
-            {t('forward_gate_cleared', 'All Mandatory Sections Verified')}
-          </AlertTitle>
-          <AlertDescription className="text-xs flex items-center justify-between gap-2 flex-wrap mt-0.5">
-            <span>
-              {t('forward_gate_ready', 'All workspace sections satisfy stage gate invariants. Proposal is ready to route.')}
-            </span>
-            {onTriggerForward && (
-              <Button
-                size="sm"
-                onClick={onTriggerForward}
-                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs"
-              >
-                <span>{t('forward_proposal', 'Route Forward')}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
-
       {/* Grid of Section Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {sections.map((sec) => {
