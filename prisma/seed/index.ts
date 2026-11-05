@@ -25,6 +25,7 @@ import { seedAcquMode } from './acqu_mode.seed'
 import { seedMilestoneDefinitions } from './milestone_definition.seed'
 import { seedCaptchaConfig } from './captcha_config.seed'
 import { seedProposalChecklist } from './proposal_checklist.seed'
+import { seedCompensationPayrollChecklist } from './compensation_payroll_checklist.seed'
 import { seedWorkflowActionHistory } from './workflow_action_history.seed'
 import { seedDocumentTemplate } from './document_template.seed'
 import { seedDocumentTemplateSignature } from './document_template_signature.seed'
@@ -44,6 +45,7 @@ async function main() {
     await seedAcquMode(db)
     await seedMilestoneDefinitions(db)
     await seedProposalChecklist(db)
+    await seedCompensationPayrollChecklist(db)
     // Workflow state machines (LAND_SCHEDULE_CBA/_DP/_RFCTLARR + terminals) are
     // seeded exclusively by db/migrations/M32_FINAL_m2_land_acquisition.sql —
     // TS seeds here would reintroduce the retired LAND_SCHEDULE_1/2/6 vocabulary

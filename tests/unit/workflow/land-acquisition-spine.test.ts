@@ -696,9 +696,9 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(res.isSuccess).toBe(true)
       expect(res.value!.toState).toBe(LA_CBA_STATES.GAZETTE_S9_PUBLISHED)
 
-      // Verify plot schedule was marked CLAIMABLE
+      // Verify plot schedule was marked PUBLISHED
       const sched = mockPrisma.plotSchedules.get('sched-cba-1')
-      expect(sched?.acq_status).toBe('CLAIMABLE')
+      expect(sched?.acq_status).toBe('PUBLISHED')
 
       // Verify share_register slice was created
       expect(mockPrisma.shareRegisters.size).toBeGreaterThan(0)
@@ -748,9 +748,9 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(res.isSuccess).toBe(true)
       expect(res.value!.toState).toBe(LA_RFCTLARR_STATES.SEC19_PUBLISHED)
 
-      // Verify plot schedule marked CLAIMABLE
+      // Verify plot schedule marked PUBLISHED
       const sched = mockPrisma.plotSchedules.get('sched-rf-1')
-      expect(sched?.acq_status).toBe('CLAIMABLE')
+      expect(sched?.acq_status).toBe('PUBLISHED')
 
       // Verify share_register slice exists
       const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === rfctlarrPropId)
@@ -798,9 +798,9 @@ describe('Statutory Land Acquisition Multi-Regime Spine Integration', () => {
       expect(res.isSuccess).toBe(true)
       expect(res.value!.toState).toBe(LA_DP_STATES.DEED_EXECUTED)
 
-      // Verify plot schedule marked CLAIMABLE
+      // Verify plot schedule marked PUBLISHED
       const sched = mockPrisma.plotSchedules.get('sched-dp-1')
-      expect(sched?.acq_status).toBe('CLAIMABLE')
+      expect(sched?.acq_status).toBe('PUBLISHED')
 
       // Verify share_register slice created for compensation disbursement
       const entries = Array.from(mockPrisma.shareRegisters.values()).filter((e) => e.proposal_id === dpPropId)

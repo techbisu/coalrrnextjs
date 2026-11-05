@@ -255,7 +255,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(readinessRes.isSuccess).toBe(true)
     if (!readinessRes.isSuccess) return
     expect(readinessRes.value.processId).toBe(procRes.value.id)
-    expect(readinessRes.value.state).toBe('Draft')
+    expect(readinessRes.value.state).toBe('Drafting')
     expect(readinessRes.value.gates).toBeDefined()
     expect(Array.isArray(readinessRes.value.gates)).toBe(true)
   })

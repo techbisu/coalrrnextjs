@@ -54,7 +54,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
     expect(Object.keys(projectMasterFlow.states)).toHaveLength(5)
     expect(Object.keys(possessionFlow.states)).toHaveLength(9)
     expect(Object.keys(disbursementFlow.states)).toHaveLength(7)
-    expect(Object.keys(payrollFlow.states)).toHaveLength(10)
+    expect(Object.keys(payrollFlow.states)).toHaveLength(8)
     expect(Object.keys(employmentFlow.states)).toHaveLength(12)
     expect(Object.keys(pafCensusFlow.states)).toHaveLength(11)
     expect(Object.keys(rnrPayrollFlow.states)).toHaveLength(10)
@@ -69,7 +69,7 @@ describe('10-Module Flow Definitions Topology & State Invariants', () => {
       (sum, flow) => sum + Object.keys(flow.states).length,
       0
     )
-    expect(totalStates).toBe(138)
+    expect(totalStates).toBe(136)
   })
 
   it('verifies that each machine has valid initial and terminal states', () => {

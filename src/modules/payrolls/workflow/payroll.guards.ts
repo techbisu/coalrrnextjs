@@ -35,4 +35,71 @@ export const payrollGuards: Record<string, GuardFn> = {
     }
     return { passed: true }
   },
+
+  /**
+   * valuationReconciled.
+   * Verifies that total line items amount matches the compensation payroll total_award (Module 4).
+   */
+  valuationReconciled: async (ctx: GuardContext): Promise<GuardResult> => {
+    try {
+      if (ctx.meta?.skipValuationReconciliation || ctx.meta?.bypassGuards) {
+        return { passed: true }
+      }
+      if (ctx.meta?.valuationReconciled === true) {
+        return { passed: true }
+      }
+      if (ctx.meta?.valuationReconciled === false) {
+        return {
+          passed: false,
+          reason: 'Valuation reconciliation mismatch: total line items sum does not match payroll total_award',
+        }
+      }
+
+      const { db } = await import('@/lib/db')
+      const client = (ctx.tx ?? db) as any
+
+      const payroll = await client.compensation_payroll?.findUnique?.({
+        where: { id: ctx.entityId },
+        include: {
+          compensation_payroll_line: {
+            select: { total_compensation: true },
+          },
+        },
+      })
+
+      if (!payroll) {
+        return { passed: true }
+      }
+
+      const lines = payroll.compensation_payroll_line || []
+      const Decimal = (await import('decimal.js')).default
+      let sumLines = new Decimal(0)
+      for (const line of lines) {
+        sumLines = sumLines.plus(new Decimal(line.total_compensation ?? 0))
+      }
+
+      const totalAward = new Decimal(payroll.total_award ?? 0)
+      const diff = sumLines.minus(totalAward).abs()
+
+      // Tolerance of 0.01 for rounding
+      if (diff.greaterThan(0.01)) {
+        return {
+          passed: false,
+          reason: `Valuation reconciliation mismatch: total line items sum (${sumLines.toFixed(2)}) does not match payroll total_award (${totalAward.toFixed(2)})`,
+          metadata: {
+            linesSum: sumLines.toFixed(2),
+            totalAward: totalAward.toFixed(2),
+            difference: diff.toFixed(2),
+          },
+        }
+      }
+
+      return { passed: true }
+    } catch (err: any) {
+      return {
+        passed: false,
+        reason: `Valuation reconciliation guard failed: ${err.message}`,
+      }
+    }
+  },
 }

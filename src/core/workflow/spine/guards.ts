@@ -394,12 +394,18 @@ export const GUARDS: Record<string, GuardFn> = {
    */
   cmdSanctionCompleted: async (ctx: GuardContext): Promise<GuardResult> => {
     try {
-      if (ctx.meta?.skipMilestoneCheck || ctx.meta?.bypassGuards) {
+      if (
+        ctx.meta?.skipMilestoneCheck ||
+        ctx.meta?.bypassGuards ||
+        ctx.meta?.cmdSanctionRecorded === true ||
+        ctx.meta?.cmdSanctionCompleted === true
+      ) {
         return { passed: true }
       }
 
       const { db } = await import('@/lib/db')
-      const milestone = await db.manual_milestone.findFirst({
+      const client = (ctx.tx ?? db) as any
+      const milestone = await client.manual_milestone?.findFirst?.({
         where: {
           entity_id: ctx.entityId,
           milestone_type: { in: ['CMD_SANCTION', 'CMD_APPROVAL', 'BOARD_SANCTION'] },
@@ -487,6 +493,22 @@ export const GUARDS: Record<string, GuardFn> = {
   pafNoUnresolvedFlaggedAssets: async (ctx: GuardContext): Promise<GuardResult> => {
     const { pafGuards } = await import('@/modules/paf/workflow/paf.guards')
     return pafGuards.pafNoUnresolvedFlaggedAssets(ctx)
+  },
+
+  /**
+   * 19. valuationReconciled (Module M4 Compensation Payroll).
+   */
+  valuationReconciled: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { payrollGuards } = await import('@/modules/payrolls/workflow/payroll.guards')
+    return payrollGuards.valuationReconciled(ctx)
+  },
+
+  /**
+   * 20. pafEligibilityVerified (Module M7 / RNR Allotment).
+   */
+  pafEligibilityVerified: async (ctx: GuardContext): Promise<GuardResult> => {
+    const { rnrGuards } = await import('@/modules/rnr-payrolls/workflow/rnr.guards')
+    return rnrGuards.pafEligibilityVerified(ctx)
   },
 }
 

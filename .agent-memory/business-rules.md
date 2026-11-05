@@ -861,3 +861,24 @@
   - Repo: `src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts`
 - **Enforcement Layer**: Transactional outbox subscriber + use-case idempotency guard
 - **Last Verified**: 2026-11-03
+
+---
+
+### BR-51: Module 4 Statutory Compensation Award Lifecycle & 4-Way Convergence Handoff
+- **Category**: Statutory Compensation / Workflow Lifecycle & Convergence Pillar 1
+- **Rule Statement**:
+  1. **Canonical 7-Tier Statutory Lifecycle**: Land acquisition compensation payrolls (`compensation_payroll`) progress through an 8-state statutory lifecycle: `Drafting` $\rightarrow$ `UnitSubmitted` $\rightarrow$ `AreaVetting` $\rightarrow$ `HqVetting` $\rightarrow$ `DirectorConsent` $\rightarrow$ `CmdSanction` $\rightarrow$ `AwardPublished` (or terminal `Rejected`).
+  2. **Statutory Handoff to Module 8 Convergence**: Module 4 terminates exclusively upon reaching `AwardPublished`. It does NOT execute banking disbursement, payment batches, or bank transmission (which belong to Module 8 / BR-4 / BR-5 / BR-6). Reaching `AwardPublished` serves as statutory Pillar 1 (Award Pillar) of the 4-Way Convergence Gate for disbursement.
+  3. **Mandatory Anti-Duplication Ceremony Gate**: Transition from `Drafting` to `UnitSubmitted` strictly requires the statutory 4-signature anti-duplication certification ceremony (`antiDuplicationSigned` guard, BR-3), ensuring surveyor, revenue officer, finance officer, and project officer endorsements before submission to Area.
+  4. **Valuation Reconciliation Guard**: Transition from `AreaVetting` to `HqVetting` strictly requires that cumulative approved line item totals match the award header's `total_award` within 0.01 tolerance (`valuationReconciled` guard) along with mandatory checklist clearance.
+  5. **CMD Sanction Milestone & Permanent Award Number Allocation**: Transition from `CmdSanction` to `AwardPublished` strictly requires recorded CMD administrative sanction (`cmdSanctionCompleted` guard), which triggers permanent award number allocation (`allocateAwardNo`) and stamps publication metadata.
+- **Verification Status**: **HOLDS** (Verified 2026-11-05 in `tests/unit/workflow/` and `tests/unit/payrolls/`)
+- **Code & Catalog Evidence**:
+  - Workflow State Machine: `src/core/workflow/flows/payroll.flow.ts`
+  - Guards & Use Cases: `src/modules/payrolls/workflow/payroll.guards.ts`, `src/core/workflow/spine/guards.ts`, `src/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase.ts`
+  - Checklist Migration: `db/migrations/M84_compensation_payroll_checklist_rules.sql`
+  - Routing Service: `src/core/workflow/services/TransitionRouter.ts`, `UnifiedRoutingActionDialog.tsx`
+  - Unit Tests: `tests/unit/workflow/entitlement-spine-integration.test.ts`, `tests/unit/workflow/flows.test.ts`, `tests/unit/payrolls/AdvanceCompensationPayrollUseCase.test.ts`
+- **Enforcement Layer**: Workflow Spine Engine + Guards Registry + Application Use Case + Database Checklist Rules
+- **Last Verified**: 2026-11-05
+

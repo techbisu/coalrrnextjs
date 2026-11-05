@@ -1061,3 +1061,43 @@
 - **Consequences**:
   - Zero phantom fields or schema discrepancies across client validation, domain interfaces, and database persistence.
   - Consistent single-hierarchy alignment: proposals own R&R payrolls; projects own proposals.
+
+---
+
+### DEC-53: Canonical 7-Tier Statutory Workflow Harmonization for Module 4 (Land Compensation Payroll)
+- **Date**: 2026-11-05
+- **Status**: **RATIFIED & BINDING** (Implemented in `payroll.flow.ts`, `AdvanceCompensationPayrollUseCase.ts`, `guards.ts`, `payroll.guards.ts`, `UnifiedRoutingActionDialog.tsx`, `TransitionRouter.ts`, `M84_compensation_payroll_checklist_rules.sql`, and verified across unit test suites)
+- **Context**:
+  1. The compensation payroll state machine in `payroll.flow.ts` historically defined a 10-state banking lifecycle (`Draft` -> `LineCalculated` -> `AwardVerified` -> `LegalScrutinyCleared` -> `AntiDuplicationSigned` -> `DeskApproved` -> `BatchFormed` -> `TransmittedBank` -> `PaidDisbursed` -> `Closed`) which duplicated Module 8 (Disbursement).
+  2. Under the Coal India statutory framework, Module 4 terminates upon formal award publication (`AwardPublished`), handing off directly to Module 8 Convergence Pillar 1 (Award Pillar).
+  3. Pre-sanction administrative review follows the canonical 7-tier hierarchy (`Drafting` -> `UnitSubmitted` -> `AreaVetting` -> `HqVetting` -> `DirectorConsent` -> `CmdSanction` -> `AwardPublished` / `Rejected`).
+  4. Candidate desk routing and route preview in `UnifiedRoutingActionDialog.tsx` was hardcoded to `CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE`, preventing desk preview and recipient selection for compensation payrolls.
+- **Decision**:
+  1. **Canonical 7-Tier Lifecycle Alignment**:
+     - Standardized `PAYROLL_STATES` in `src/core/workflow/flows/payroll.flow.ts` to 8 canonical states matching `WORKFLOW_STATES.COMPENSATION_PAYROLL`:
+       - `Drafting` (initial)
+       - `UnitSubmitted` (4-signature ceremony and checklist verification)
+       - `AreaVetting` (Area Office scrutiny and PAN validation)
+       - `HqVetting` (HQ Finance & Legal scrutiny and valuation reconciliation)
+       - `DirectorConsent` (Director Finance and Director Technical clearance)
+       - `CmdSanction` (CMD administrative sanction order)
+       - `AwardPublished` (terminal milestone; permanent award number allocation)
+       - `Rejected` (terminal review rejection)
+  2. **Statutory Guards & Transition Governance**:
+     - Bound `antiDuplicationSigned` (BR-3 4-signature ceremony) and `checklistComplete` to `submit_unit` (`Drafting` -> `UnitSubmitted`).
+     - Bound `valuationReconciled` (asserting total lines amount matches `total_award` within 0.01 tolerance) and `checklistComplete` to `forward_hq` (`AreaVetting` -> `HqVetting`).
+     - Bound `cmdSanctionCompleted` to `publish_award` (`CmdSanction` -> `AwardPublished`).
+     - Wired `valuationReconciled` into universal `GUARDS` registry and added `pafEligibilityVerified` from R&R module.
+  3. **Milestone Award Number Allocation in AdvanceCompensationPayrollUseCase**:
+     - When advancing to `AwardPublished`, atomically allocates permanent award number via `allocateAwardNo(identifier)` and commits `award_publication` metadata and `compensation_payroll.state`.
+     - Automatically creates spine process if missing (`flowCode: 'COMPENSATION_PAYROLL'`, `initialState: 'Drafting'`).
+  4. **Universal Routing Action & Preview Parity**:
+     - In `UnifiedRoutingActionDialog.tsx`, removed hardcoded `ACQ_LAND_SCHEDULE` check, enabling route preview, desk candidate grouping, and assignee selection for `CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL`.
+     - In `TransitionRouter.ts` and `/api/workflow/route-preview/`, extended `loadEntityScope` and return routing to resolve scope and desks for compensation payrolls.
+  5. **Checklist Rule Seeding & Migration M84**:
+     - Created idempotent migration `db/migrations/M84_compensation_payroll_checklist_rules.sql` and `prisma/seed/compensation_payroll_checklist.seed.ts` seeding 5 statutory checklist rules for `module_code = 'COMPENSATION_PAYROLL'`.
+- **Consequences**:
+  - Full alignment with Coal India statutory acquisition governance.
+  - Zero duplication between Module 4 (Payroll Awarding) and Module 8 (Disbursement Banking).
+  - Robust route preview and candidate selection across both land proposals and compensation payrolls.
+

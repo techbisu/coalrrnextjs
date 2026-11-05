@@ -143,11 +143,12 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     const useCase = new AdvanceCompensationPayrollUseCase({ engine })
     const result = await useCase.execute({
       payrollId: 'PAY-001',
-      action: 'CALCULATE_LINES',
-      toState: PAYROLL_STATES.LINE_CALCULATED,
+      action: 'submit_unit',
+      toState: PAYROLL_STATES.UNIT_SUBMITTED,
       user: { id: 10, roles: ['Surveyor'] },
       justification: 'Calculating baseline land valuation entitlements with fractional shares',
       meta: {
+        antiDuplicationSigned: true,
         lines: [
           { line_id: 'L1', amount: 125000.125 }, // Banker rounds to 125000.12 (even)
           { line_id: 'L2', amount: 125000.135 }, // Banker rounds to 125000.14 (even)
@@ -156,28 +157,28 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(PAYROLL_STATES.LINE_CALCULATED)
+    expect(result.value!.toState).toBe(PAYROLL_STATES.UNIT_SUBMITTED)
     expect((result.value!.meta as any)?.lines[0].amount).toBe(125000.12)
     expect((result.value!.meta as any)?.lines[1].amount).toBe(125000.14)
   })
 
-  it('blocks DeskApproved if 4-signature anti-duplication certificate is incomplete (BR-3)', async () => {
+  it('blocks UnitSubmitted if 4-signature anti-duplication certificate is incomplete (BR-3)', async () => {
     const useCase = new AdvanceCompensationPayrollUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'COMPENSATION_PAYROLL',
         entity_id: 'PAY-001',
         flow_code: 'COMPENSATION_PAYROLL',
-        state: PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+        state: PAYROLL_STATES.DRAFTING,
       },
     })
 
     // Only 2 signatures present (Surveyor & Land Officer)
     const result = await useCase.execute({
       payrollId: 'PAY-001',
-      action: 'DESK_APPROVE',
-      toState: PAYROLL_STATES.DESK_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      action: 'submit_unit',
+      toState: PAYROLL_STATES.UNIT_SUBMITTED,
+      user: { id: 20, roles: ['Surveyor'] },
       justification: 'Sanctioning compensation roll without project officer counter-signature',
       meta: {
         anti_duplication_signatures: ['SURVEYOR', 'LAND_OFFICER'],
@@ -188,22 +189,22 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     expect(result.error).toContain('ANTI_DUPLICATION_REQUIRED')
   })
 
-  it('successfully reaches DeskApproved when all 4 statutory anti-dup signatures are verified', async () => {
+  it('successfully reaches UnitSubmitted when all 4 statutory anti-dup signatures are verified', async () => {
     const useCase = new AdvanceCompensationPayrollUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'COMPENSATION_PAYROLL',
         entity_id: 'PAY-001',
         flow_code: 'COMPENSATION_PAYROLL',
-        state: PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+        state: PAYROLL_STATES.DRAFTING,
       },
     })
 
     const result = await useCase.execute({
       payrollId: 'PAY-001',
-      action: 'DESK_APPROVE',
-      toState: PAYROLL_STATES.DESK_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      action: 'submit_unit',
+      toState: PAYROLL_STATES.UNIT_SUBMITTED,
+      user: { id: 20, roles: ['Surveyor'] },
       justification: 'Sanctioning compensation roll with all 4 anti-duplication signatures verified',
       meta: {
         anti_duplication_signatures: [
@@ -216,7 +217,58 @@ describe('AdvanceCompensationPayrollUseCase (Module 4 Integration)', () => {
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(PAYROLL_STATES.DESK_APPROVED)
+    expect(result.value!.toState).toBe(PAYROLL_STATES.UNIT_SUBMITTED)
+  })
+
+  it('allocates award_no and updates state when reaching AwardPublished', async () => {
+    const mockRepo: any = {
+      findPayrollById: vi.fn().mockResolvedValue({
+        id: 'PAY-001',
+        project_id: 'PROJ-01',
+        state: PAYROLL_STATES.CMD_SANCTION,
+        meta: '{}',
+      }),
+      allocateAwardNo: vi.fn().mockResolvedValue('AWD/PROJ-01/2026/001'),
+      updatePayrollState: vi.fn().mockResolvedValue({
+        id: 'PAY-001',
+        state: PAYROLL_STATES.AWARD_PUBLISHED,
+        award_no: 'AWD/PROJ-01/2026/001',
+      }),
+    }
+    const useCase = new AdvanceCompensationPayrollUseCase({ engine, payrollRepo: mockRepo })
+    await mockPrisma.client.process.create({
+      data: {
+        entity_type: 'COMPENSATION_PAYROLL',
+        entity_id: 'PAY-001',
+        flow_code: 'COMPENSATION_PAYROLL',
+        state: PAYROLL_STATES.CMD_SANCTION,
+      },
+    })
+
+    const result = await useCase.execute({
+      payrollId: 'PAY-001',
+      action: 'publish_award',
+      toState: PAYROLL_STATES.AWARD_PUBLISHED,
+      user: { id: 1, roles: ['CMD'] },
+      justification: 'Publishing formal compensation award following CMD administrative sanction approval',
+      meta: {
+        cmdSanctionRecorded: true,
+      },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(result.value!.toState).toBe(PAYROLL_STATES.AWARD_PUBLISHED)
+    expect(mockRepo.allocateAwardNo).toHaveBeenCalledWith('PROJ-01')
+    expect(mockRepo.updatePayrollState).toHaveBeenCalledWith(
+      'PAY-001',
+      PAYROLL_STATES.AWARD_PUBLISHED,
+      expect.objectContaining({
+        award_publication: expect.objectContaining({
+          award_no: 'AWD/PROJ-01/2026/001',
+        }),
+      }),
+      'AWD/PROJ-01/2026/001'
+    )
   })
 })
 

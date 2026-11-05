@@ -228,19 +228,27 @@ export function UnifiedRoutingActionDialog({
   })
 
   // 2. Fetch Desk preview and assignees from Route Preview
+  const isRoutingPreviewSupported =
+    entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
+    entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+
   const { data: routePreviewData, isLoading: isDesksLoading } = useQuery({
-    queryKey: ['workflow-route-preview', entityId, watchedAction, watchedToState],
+    queryKey: ['workflow-route-preview', entityType, entityId, watchedAction, watchedToState],
     queryFn: async () => {
       const transitionParam = watchedAction === 'RETURN' ? 'return' : watchedToState || 'forward'
+      const moduleParam =
+        entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+          ? 'COMPENSATION_PAYROLL'
+          : 'LAND_SCHEDULE'
       const res = await fetch(
-        `/api/workflow/route-preview/LAND_SCHEDULE/${encodeURIComponent(entityType)}/${encodeURIComponent(
+        `/api/workflow/route-preview/${moduleParam}/${encodeURIComponent(entityType)}/${encodeURIComponent(
           entityId
         )}?transition=${encodeURIComponent(transitionParam)}`
       )
       if (!res.ok) return null
       return res.json()
     },
-    enabled: open && entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+    enabled: open && isRoutingPreviewSupported,
     placeholderData: keepPreviousData,
     staleTime: 15 * 1000,
   })

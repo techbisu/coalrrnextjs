@@ -67,9 +67,39 @@ export interface EntityScope {
   crossCollieryCds: string[]
 }
 
-/** Entity scope facts for land-schedule proposals (fail-loud on missing row). */
-export async function loadEntityScope(entityId: string): Promise<EntityScope> {
-  const proposal = await db.acq_proposal.findUnique({
+/** Entity scope facts for proposals and compensation payrolls (fail-loud on missing row). */
+export async function loadEntityScope(entityId: string, entityType?: string): Promise<EntityScope> {
+  if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+    const payroll = await db.compensation_payroll?.findUnique({
+      where: { id: entityId },
+      include: {
+        acq_proposal: { select: { area_cd: true, mine_cd: true, cross_colliery_cds: true } },
+      },
+    })
+    if (payroll?.acq_proposal) {
+      return {
+        areaCd: payroll.acq_proposal.area_cd,
+        mineCd: payroll.acq_proposal.mine_cd,
+        crossCollieryCds: (payroll.acq_proposal.cross_colliery_cds as string[] | null) ?? [],
+      }
+    }
+    if (payroll?.project_id) {
+      const pm = await db.project_mine?.findFirst({
+        where: { proj_cd: payroll.project_id },
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        return {
+          areaCd: pm.mine.area_cd,
+          mineCd: pm.mine.mine_cd,
+          crossCollieryCds: [],
+        }
+      }
+    }
+    throw new Error(`TransitionRouter: payroll ${entityId} not found (entity_id)`)
+  }
+
+  const proposal = await db.acq_proposal?.findUnique({
     where: { proposal_id: entityId },
     select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
   })
@@ -87,9 +117,15 @@ export async function loadEntityScope(entityId: string): Promise<EntityScope> {
 async function loadLastForwardIntoActor(
   entityId: string,
   targetState: string,
+  entityType?: string
 ): Promise<{ userId: number; role: string | null } | null> {
   const instance = await db.process.findFirst({
-    where: { entity_type: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, entity_id: entityId },
+    where: {
+      entity_type: entityType || {
+        in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL],
+      },
+      entity_id: entityId,
+    },
     select: { id: true },
   })
   if (!instance) return null
@@ -104,7 +140,7 @@ async function loadLastForwardIntoActor(
   })
   // The most recent move INTO the target state (or into the phase group that
   // maps to it) defines the desk the proposal returned FROM last time.
-  const hit = events.find(e => e.to_phase === targetState || e.to_phase != null)
+  const hit = events.find((e) => e.to_phase === targetState || e.to_phase != null)
   if (!hit?.actor_user_id) return null
   return { userId: Number(hit.actor_user_id), role: hit.actor_role ?? null }
 }
@@ -366,7 +402,11 @@ export class TransitionRouter {
       where: { entity_type: entityType, entity_id: entityId },
       select: { flow_code: true },
     })
-    const machineCode = proc?.flow_code || 'LAND_SCHEDULE_CBA'
+    const machineCode =
+      proc?.flow_code ||
+      (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+        ? 'COMPENSATION_PAYROLL'
+        : 'LAND_SCHEDULE_CBA')
     const targetState = targetStateOrPhase
 
     const targetGroups = [targetState]
@@ -381,7 +421,7 @@ export class TransitionRouter {
     const assignedRole = stateDef.assignedRole || 'Surveyor'
     const roles = [assignedRole]
 
-    const entityScope = await loadEntityScope(entityId)
+    const entityScope = await loadEntityScope(entityId, entityType)
     const warnings: string[] = []
     const desks: RouteDesk[] = []
     const isMultiTarget =
@@ -535,15 +575,17 @@ export class TransitionRouter {
     entityId: string
     targetStateOrPhase: string
     actorUserId: number | string
+    entityType?: string
   }): Promise<ResolvedRoute> {
+    const entityType = params.entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE
     const route = await this.resolveRoute({
-      entityType: CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      entityType,
       entityId: params.entityId,
       targetStateOrPhase: params.targetStateOrPhase,
       actorUserId: params.actorUserId,
       intent: 'return',
     })
-    const lastActor = await loadLastForwardIntoActor(params.entityId, route.targetState)
+    const lastActor = await loadLastForwardIntoActor(params.entityId, route.targetState, entityType)
     if (lastActor) {
       // The desk that last forwarded INTO the returned-to state gets the
       // return first: pin that user as the top suggestion (display parity),

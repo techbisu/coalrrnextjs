@@ -25,33 +25,66 @@ export async function GET(
   try {
     const { moduleCode, entityType, entityId } = await params
     const transition = req.nextUrl.searchParams.get('transition') ?? 'forward'
-    const auth = await authorizeApi('proposal.view')
+    const auth = await authorizeApi(['proposal.view', 'payroll.view'])
     if (!auth.success) return auth.response
 
     const canonicalEntity = normalizeCheckableEntityType(entityType)
-    if (canonicalEntity !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE) {
+    if (
+      canonicalEntity !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE &&
+      canonicalEntity !== CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+    ) {
       return NextResponse.json(
-        { error: `route-preview supports entity_type '${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}' only` },
+        {
+          error: `route-preview supports entity_type '${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}' and '${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}' only`,
+        },
         { status: 400 }
       )
     }
 
-    // DB scope (BR-23): the caller must hold the proposal within scope.
-    const proposal = await acqProposalRepository.getProposalById(entityId)
-    if (!proposal) {
-      return NextResponse.json({ error: `Proposal ${entityId} not found` }, { status: 404 })
+    let areaCd: string | null = null
+    let mineCd: string | null = null
+
+    if (canonicalEntity === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+      const payroll = await db.compensation_payroll.findUnique({
+        where: { id: entityId },
+        include: { acq_proposal: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (!payroll) {
+        return NextResponse.json({ error: `Compensation payroll ${entityId} not found` }, { status: 404 })
+      }
+      if (payroll.acq_proposal) {
+        areaCd = payroll.acq_proposal.area_cd
+        mineCd = payroll.acq_proposal.mine_cd
+      } else if (payroll.project_id) {
+        const pm = await db.project_mine.findFirst({
+          where: { proj_cd: payroll.project_id },
+          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+        })
+        if (pm?.mine) {
+          areaCd = pm.mine.area_cd
+          mineCd = pm.mine.mine_cd
+        }
+      }
+    } else {
+      // DB scope (BR-23): the caller must hold the proposal within scope.
+      const proposal = await acqProposalRepository.getProposalById(entityId)
+      if (!proposal) {
+        return NextResponse.json({ error: `Proposal ${entityId} not found` }, { status: 404 })
+      }
+      areaCd = (proposal as any).areaOffice || (proposal as any).area_cd
+      mineCd = (proposal as any).collieryCode || (proposal as any).mine_cd
     }
+
     const userScopes = await userOrgScopeRepositoryExport.getScopeHistory(auth.user.id)
     const scope = UserScopeService.buildEffectiveScope(userScopes)
-    const areaCd = (proposal as any).areaOffice || (proposal as any).area_cd
-    const mineCd = (proposal as any).collieryCode || (proposal as any).mine_cd
     const inScope =
       scope.level === 'HQ' ||
+      !areaCd ||
       (scope.level === 'AREA' && scope.areaIds.includes(areaCd)) ||
-      (scope.level === 'UNIT' && (scope.unitsByArea[areaCd] ?? []).includes(mineCd))
+      (scope.level === 'UNIT' && (!mineCd || (scope.unitsByArea[areaCd] ?? []).includes(mineCd)))
     if (!inScope) {
       return NextResponse.json(
-        { error: `Proposal ${entityId} is outside your org scope` },
+        { error: `Entity ${entityId} is outside your org scope` },
         { status: 403 }
       )
     }
@@ -74,6 +107,7 @@ export async function GET(
         entityId,
         targetStateOrPhase: target,
         actorUserId: Number(auth.user.id),
+        entityType,
       })
       return NextResponse.json({ success: true, route: serializeRoute(route) })
     }
