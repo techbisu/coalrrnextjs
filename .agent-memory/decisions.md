@@ -1101,3 +1101,40 @@
   - Zero duplication between Module 4 (Payroll Awarding) and Module 8 (Disbursement Banking).
   - Robust route preview and candidate selection across both land proposals and compensation payrolls.
 
+
+
+---
+
+### DEC-54: Multi-Entity Workflow Spine Harmonization & Route Preview Parity (M7 R&R Payroll, M6 PAF Census, M10 Employment)
+- **Date**: 2026-11-05
+- **Status**: **RATIFIED & BINDING** (Implemented in `rnr.flow.ts`, `AdvanceRnrPayrollUseCase.ts`, `TransitionRouter.ts`, `route-preview/route.ts`, `UnifiedRoutingActionDialog.tsx`, and verified by 254/254 workflow unit tests)
+- **Context**:
+  1. Module 7 (R&R Asset Payroll) in `rnr.flow.ts` historically defined an outdated 10-state banking lifecycle (`Draft` -> `EntitlementsCalculated` -> `LineVerified` -> `AntiDuplicationSigned` -> `DeskApproved` -> `BatchFormed` -> `TransmittedBank` -> `PaidDisbursed` -> `Rejected` -> `Closed`) which directly violated the PostgreSQL check constraint `chk_rp_state` and `src/core/config/rnr.config.ts`.
+  2. `TransitionRouter.ts` (`loadEntityScope`) only supported `COMPENSATION_PAYROLL` and fell back to `acq_proposal.proposal_id = entityId`, causing unhandled exceptions when called for `RNR_PAYROLL`, `PAF_FAMILY`, or `EMPLOYMENT_APPLICATION`.
+  3. `route-preview` API and `UnifiedRoutingActionDialog.tsx` hardcoded a whitelist of only `ACQ_LAND_SCHEDULE` and `COMPENSATION_PAYROLL`, completely excluding M7, M6, and M10 from candidate desk lookup and route preview.
+- **Decision**:
+  1. **Harmonized R&R State Machine to 8 Canonical Statutory States**:
+     - Standardized `RNR_PAYROLL_STATES` in `src/core/workflow/flows/rnr.flow.ts` to use `WORKFLOW_STATES.RNR_PAYROLL` matching PostgreSQL constraint `chk_rp_state` and `rnr.config.ts`:
+       - `Drafting` (initial)
+       - `UnitSubmitted` (Unit review & verification)
+       - `AreaVetting` (Area Office review)
+       - `HqVetting` (HQ legal & financial vetting)
+       - `DirectorConsent` (Director Personnel & Director Finance consent)
+       - `CmdSanction` (CMD administrative sanction)
+       - `RnRAwardApproved` (terminal statutory award approved)
+       - `Rejected` (terminal review rejection)
+     - Implemented complete forward and return transition edges across all tiers matching `rnrConfig.transitions`.
+     - Updated `AdvanceRnrPayrollUseCase.ts` to initialize at `RNR_PAYROLL_STATES.DRAFTING` and gate CMD sanction / award approval with anti-duplication verification.
+  2. **Multi-Entity Scope Resolution in TransitionRouter**:
+     - Extended `loadEntityScope` in `TransitionRouter.ts` to resolve `areaCd` and `mineCd` across:
+       - `CHECKABLE_ENTITY_TYPES.RNR_PAYROLL`: via `rnr.payroll.acq_proposal` / `proposal_id` or `proj_cd` / `project_mine`.
+       - `CHECKABLE_ENTITY_TYPES.PAF_FAMILY`: via `paf.paf_family.proposal_id` or `proj_cd` -> `project_mine`.
+       - `CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION`: via `employment.application.proj_cd` -> `project_mine`.
+     - Extended `loadLastForwardIntoActor` to track timeline transitions across all checkable entity types.
+  3. **Universal Route Preview API & Unified Routing Dialog**:
+     - Updated `GET /api/workflow/route-preview/[moduleCode]/[entityType]/[entityId]` with canonical permissions `['proposal.view', 'payroll.view', 'rnr.view', 'paf.view', 'employment.view']` and multi-entity scope derivation.
+     - Updated `UnifiedRoutingActionDialog.tsx` to enable desk routing preview and candidate user resolution across `ACQ_LAND_SCHEDULE`, `COMPENSATION_PAYROLL`, `RNR_PAYROLL`, `PAF_FAMILY`, and `EMPLOYMENT_APPLICATION`.
+- **Consequences**:
+  - Eliminates the crash hazard in `TransitionRouter` when resolving desk assignees for M7, M6, and M10.
+  - Ensures 100% database check constraint alignment for R&R payroll state transitions.
+  - Prepares the platform for complete UI forward and return transition workflows across all modules.

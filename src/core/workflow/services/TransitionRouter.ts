@@ -83,9 +83,10 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
         crossCollieryCds: (payroll.acq_proposal.cross_colliery_cds as string[] | null) ?? [],
       }
     }
-    if (payroll?.project_id) {
+    const projCd = (payroll as any)?.proj_cd || (payroll as any)?.project_id
+    if (projCd) {
       const pm = await db.project_mine?.findFirst({
-        where: { proj_cd: payroll.project_id },
+        where: { proj_cd: projCd },
         include: { mine: { select: { area_cd: true, mine_cd: true } } },
       })
       if (pm?.mine) {
@@ -97,6 +98,91 @@ export async function loadEntityScope(entityId: string, entityType?: string): Pr
       }
     }
     throw new Error(`TransitionRouter: payroll ${entityId} not found (entity_id)`)
+  }
+
+  if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
+    const rnr = await db.payroll?.findUnique({
+      where: { id: entityId },
+      include: {
+        acq_proposal: { select: { area_cd: true, mine_cd: true, cross_colliery_cds: true } },
+      },
+    })
+    if (rnr?.acq_proposal) {
+      return {
+        areaCd: rnr.acq_proposal.area_cd,
+        mineCd: rnr.acq_proposal.mine_cd,
+        crossCollieryCds: (rnr.acq_proposal.cross_colliery_cds as string[] | null) ?? [],
+      }
+    }
+    if (rnr?.proposal_id) {
+      const prop = await db.acq_proposal?.findUnique({
+        where: { proposal_id: rnr.proposal_id },
+        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+      })
+      if (prop) {
+        return {
+          areaCd: prop.area_cd,
+          mineCd: prop.mine_cd,
+          crossCollieryCds: (prop.cross_colliery_cds as string[] | null) ?? [],
+        }
+      }
+    }
+    throw new Error(`TransitionRouter: R&R payroll ${entityId} not found (entity_id)`)
+  }
+
+  if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+    const paf = await db.paf_family?.findUnique({
+      where: { paf_id: entityId },
+      select: { proposal_id: true, proj_cd: true },
+    })
+    if (paf?.proposal_id) {
+      const prop = await db.acq_proposal?.findUnique({
+        where: { proposal_id: paf.proposal_id },
+        select: { area_cd: true, mine_cd: true, cross_colliery_cds: true },
+      })
+      if (prop) {
+        return {
+          areaCd: prop.area_cd,
+          mineCd: prop.mine_cd,
+          crossCollieryCds: (prop.cross_colliery_cds as string[] | null) ?? [],
+        }
+      }
+    }
+    if (paf?.proj_cd) {
+      const pm = await db.project_mine?.findFirst({
+        where: { proj_cd: paf.proj_cd },
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        return {
+          areaCd: pm.mine.area_cd,
+          mineCd: pm.mine.mine_cd,
+          crossCollieryCds: [],
+        }
+      }
+    }
+    throw new Error(`TransitionRouter: PAF record ${entityId} not found (entity_id)`)
+  }
+
+  if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+    const app = await db.application?.findUnique({
+      where: { application_id: entityId },
+      select: { proj_cd: true },
+    })
+    if (app?.proj_cd) {
+      const pm = await db.project_mine?.findFirst({
+        where: { proj_cd: app.proj_cd },
+        include: { mine: { select: { area_cd: true, mine_cd: true } } },
+      })
+      if (pm?.mine) {
+        return {
+          areaCd: pm.mine.area_cd,
+          mineCd: pm.mine.mine_cd,
+          crossCollieryCds: [],
+        }
+      }
+    }
+    throw new Error(`TransitionRouter: Employment application ${entityId} not found (entity_id)`)
   }
 
   const proposal = await db.acq_proposal?.findUnique({
@@ -122,7 +208,13 @@ async function loadLastForwardIntoActor(
   const instance = await db.process.findFirst({
     where: {
       entity_type: entityType || {
-        in: [CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE, CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL],
+        in: [
+          CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+          CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+          CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+          CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
+          CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+        ],
       },
       entity_id: entityId,
     },

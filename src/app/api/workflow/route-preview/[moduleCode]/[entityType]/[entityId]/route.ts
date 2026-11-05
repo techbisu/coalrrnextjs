@@ -25,17 +25,21 @@ export async function GET(
   try {
     const { moduleCode, entityType, entityId } = await params
     const transition = req.nextUrl.searchParams.get('transition') ?? 'forward'
-    const auth = await authorizeApi(['proposal.view', 'payroll.view'])
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'rnr.view', 'paf.view', 'employment.view'])
     if (!auth.success) return auth.response
 
     const canonicalEntity = normalizeCheckableEntityType(entityType)
-    if (
-      canonicalEntity !== CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE &&
-      canonicalEntity !== CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
-    ) {
+    const allowedEntities = [
+      CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
+      CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL,
+      CHECKABLE_ENTITY_TYPES.RNR_PAYROLL,
+      CHECKABLE_ENTITY_TYPES.PAF_FAMILY,
+      CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION,
+    ]
+    if (!allowedEntities.includes(canonicalEntity as any)) {
       return NextResponse.json(
         {
-          error: `route-preview supports entity_type '${CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE}' and '${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}' only`,
+          error: `route-preview supports entity_type: ${allowedEntities.join(', ')}`,
         },
         { status: 400 }
       )
@@ -55,9 +59,77 @@ export async function GET(
       if (payroll.acq_proposal) {
         areaCd = payroll.acq_proposal.area_cd
         mineCd = payroll.acq_proposal.mine_cd
-      } else if (payroll.project_id) {
+      } else if (payroll.proj_cd) {
         const pm = await db.project_mine.findFirst({
-          where: { proj_cd: payroll.project_id },
+          where: { proj_cd: payroll.proj_cd },
+          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+        })
+        if (pm?.mine) {
+          areaCd = pm.mine.area_cd
+          mineCd = pm.mine.mine_cd
+        }
+      }
+    } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
+      const rnr = await db.payroll?.findUnique({
+        where: { id: entityId },
+        include: {
+          acq_proposal: { select: { area_cd: true, mine_cd: true } },
+        },
+      })
+      if (!rnr) {
+        return NextResponse.json({ error: `R&R payroll ${entityId} not found` }, { status: 404 })
+      }
+      if (rnr.acq_proposal) {
+        areaCd = rnr.acq_proposal.area_cd
+        mineCd = rnr.acq_proposal.mine_cd
+      } else if (rnr.proposal_id) {
+        const prop = await db.acq_proposal?.findUnique({
+          where: { proposal_id: rnr.proposal_id },
+          select: { area_cd: true, mine_cd: true },
+        })
+        if (prop) {
+          areaCd = prop.area_cd
+          mineCd = prop.mine_cd
+        }
+      }
+    } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+      const paf = await db.paf_family?.findUnique({
+        where: { paf_id: entityId },
+        select: { proposal_id: true, proj_cd: true },
+      })
+      if (!paf) {
+        return NextResponse.json({ error: `PAF record ${entityId} not found` }, { status: 404 })
+      }
+      if (paf.proposal_id) {
+        const prop = await db.acq_proposal?.findUnique({
+          where: { proposal_id: paf.proposal_id },
+          select: { area_cd: true, mine_cd: true },
+        })
+        if (prop) {
+          areaCd = prop.area_cd
+          mineCd = prop.mine_cd
+        }
+      } else if (paf.proj_cd) {
+        const pm = await db.project_mine?.findFirst({
+          where: { proj_cd: paf.proj_cd },
+          include: { mine: { select: { area_cd: true, mine_cd: true } } },
+        })
+        if (pm?.mine) {
+          areaCd = pm.mine.area_cd
+          mineCd = pm.mine.mine_cd
+        }
+      }
+    } else if (canonicalEntity === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+      const app = await db.application?.findUnique({
+        where: { application_id: entityId },
+        select: { proj_cd: true },
+      })
+      if (!app) {
+        return NextResponse.json({ error: `Employment application ${entityId} not found` }, { status: 404 })
+      }
+      if (app.proj_cd) {
+        const pm = await db.project_mine?.findFirst({
+          where: { proj_cd: app.proj_cd },
           include: { mine: { select: { area_cd: true, mine_cd: true } } },
         })
         if (pm?.mine) {

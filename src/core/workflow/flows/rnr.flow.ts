@@ -2,28 +2,29 @@
  * src/core/workflow/flows/rnr.flow.ts
  *
  * Rehabilitation & Resettlement (R&R) State Machines
- * 1. RNR_PAYROLL: Monetary Entitlements & Annuity Payouts (10 states)
+ * 1. RNR_PAYROLL: Monetary Entitlements & Statutory Award (8 canonical states)
  * 2. RNR_ALLOTMENT: Resettlement Colony Plot Allotment (10 states)
  */
 
 import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
 import type { FlowDefinition } from '../spine/types'
 
 // ============================================================================
-// 1. RNR Payroll State Machine (10 states)
+// 1. RNR Payroll State Machine (8 canonical states)
 // ============================================================================
 
 export const RNR_PAYROLL_STATES = {
-  DRAFT: 'Draft',
-  ENTITLEMENTS_CALCULATED: 'EntitlementsCalculated',
-  LINE_VERIFIED: 'LineVerified',
-  ANTI_DUPLICATION_SIGNED: 'AntiDuplicationSigned',
-  DESK_APPROVED: 'DeskApproved',
-  BATCH_FORMED: 'BatchFormed',
-  TRANSMITTED_BANK: 'TransmittedBank',
-  PAID_DISBURSED: 'PaidDisbursed',
-  REJECTED: 'Rejected',
-  CLOSED: 'Closed',
+  DRAFTING: WORKFLOW_STATES.RNR_PAYROLL.DRAFTING,
+  UNIT_SUBMITTED: WORKFLOW_STATES.RNR_PAYROLL.UNIT_SUBMITTED,
+  AREA_VETTING: WORKFLOW_STATES.RNR_PAYROLL.AREA_VETTING,
+  HQ_VETTING: WORKFLOW_STATES.RNR_PAYROLL.HQ_VETTING,
+  DIRECTOR_CONSENT: WORKFLOW_STATES.RNR_PAYROLL.DIRECTOR_CONSENT,
+  CMD_SANCTION: WORKFLOW_STATES.RNR_PAYROLL.CMD_SANCTION,
+  RNR_AWARD_APPROVED: WORKFLOW_STATES.RNR_PAYROLL.RNR_AWARD_APPROVED,
+  REJECTED: WORKFLOW_STATES.RNR_PAYROLL.REJECTED,
+  // Backward compatibility alias
+  DRAFT: WORKFLOW_STATES.RNR_PAYROLL.DRAFTING,
 } as const
 
 export type RnrPayrollState = (typeof RNR_PAYROLL_STATES)[keyof typeof RNR_PAYROLL_STATES]
@@ -31,140 +32,236 @@ export type RnrPayrollState = (typeof RNR_PAYROLL_STATES)[keyof typeof RNR_PAYRO
 export const rnrPayrollFlow: FlowDefinition = {
   flowCode: 'RNR_PAYROLL',
   moduleCode: MODULE_CODES.RNR_PAYROLL,
-  initialState: RNR_PAYROLL_STATES.DRAFT,
+  initialState: RNR_PAYROLL_STATES.DRAFTING,
   states: {
-    [RNR_PAYROLL_STATES.DRAFT]: {
-      code: RNR_PAYROLL_STATES.DRAFT,
+    [RNR_PAYROLL_STATES.DRAFTING]: {
+      code: RNR_PAYROLL_STATES.DRAFTING,
       label: 'Draft R&R Grant Package',
       assignedRole: 'Surveyor',
       isInitial: true,
     },
-    [RNR_PAYROLL_STATES.ENTITLEMENTS_CALCULATED]: {
-      code: RNR_PAYROLL_STATES.ENTITLEMENTS_CALCULATED,
-      label: 'CIL R&R Policy 2012 Entitlements Computed',
+    [RNR_PAYROLL_STATES.UNIT_SUBMITTED]: {
+      code: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      label: 'Unit Submitted & Verified',
       assignedRole: 'RevenueOfficer',
     },
-    [RNR_PAYROLL_STATES.LINE_VERIFIED]: {
-      code: RNR_PAYROLL_STATES.LINE_VERIFIED,
-      label: 'PAF Beneficiary Entitlements Verified',
-      assignedRole: 'ProjectOfficer',
+    [RNR_PAYROLL_STATES.AREA_VETTING]: {
+      code: RNR_PAYROLL_STATES.AREA_VETTING,
+      label: 'Area Office Vetting',
+      assignedRole: 'AreaRevenueOfficer',
     },
-    [RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED]: {
-      code: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
-      label: 'Anti-Duplication Undertaking Signed',
-      assignedRole: 'RevenueOfficer',
-    },
-    [RNR_PAYROLL_STATES.DESK_APPROVED]: {
-      code: RNR_PAYROLL_STATES.DESK_APPROVED,
-      label: 'General Manager Desk Sanctioned',
+    [RNR_PAYROLL_STATES.HQ_VETTING]: {
+      code: RNR_PAYROLL_STATES.HQ_VETTING,
+      label: 'HQ Vetting & Legal Review',
       assignedRole: 'GeneralManager',
     },
-    [RNR_PAYROLL_STATES.BATCH_FORMED]: {
-      code: RNR_PAYROLL_STATES.BATCH_FORMED,
-      label: 'Disbursement Batch Order Formed',
-      assignedRole: 'FinanceManager',
+    [RNR_PAYROLL_STATES.DIRECTOR_CONSENT]: {
+      code: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      label: 'Director Consent (Personnel & Finance)',
+      assignedRole: 'DirectorPersonnel',
     },
-    [RNR_PAYROLL_STATES.TRANSMITTED_BANK]: {
-      code: RNR_PAYROLL_STATES.TRANSMITTED_BANK,
-      label: 'Transmitted to Host Bank Gateway',
-      assignedRole: 'DirectorFinance',
+    [RNR_PAYROLL_STATES.CMD_SANCTION]: {
+      code: RNR_PAYROLL_STATES.CMD_SANCTION,
+      label: 'CMD Administrative Sanction',
+      assignedRole: 'CMD',
     },
-    [RNR_PAYROLL_STATES.PAID_DISBURSED]: {
-      code: RNR_PAYROLL_STATES.PAID_DISBURSED,
-      label: 'R&R Allowances Disbursed',
-      assignedRole: 'AccountsOfficer',
+    [RNR_PAYROLL_STATES.RNR_AWARD_APPROVED]: {
+      code: RNR_PAYROLL_STATES.RNR_AWARD_APPROVED,
+      label: 'Statutory R&R Award Approved',
+      assignedRole: 'CMD',
+      isTerminal: true,
     },
     [RNR_PAYROLL_STATES.REJECTED]: {
       code: RNR_PAYROLL_STATES.REJECTED,
-      label: 'R&R Claim Rejected',
-      assignedRole: 'ProjectOfficer',
-      isTerminal: true,
-    },
-    [RNR_PAYROLL_STATES.CLOSED]: {
-      code: RNR_PAYROLL_STATES.CLOSED,
-      label: 'R&R Payroll Closed',
+      label: 'R&R Payroll Rejected',
       assignedRole: 'GeneralManager',
       isTerminal: true,
     },
   },
   transitions: [
+    // 1. Drafting -> UnitSubmitted
     {
-      action: 'CALCULATE_ENTITLEMENTS',
-      from: RNR_PAYROLL_STATES.DRAFT,
-      to: RNR_PAYROLL_STATES.ENTITLEMENTS_CALCULATED,
-      requiredRoles: ['Surveyor', 'RevenueOfficer', 'Admin'],
-      metadata: { label: 'Compute R&R Packages', variant: 'primary' },
+      action: 'submit_unit',
+      from: RNR_PAYROLL_STATES.DRAFTING,
+      to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['tier.unit_office', 'Surveyor', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Submit for Unit Review', variant: 'primary' },
     },
     {
-      action: 'VERIFY_LINE',
-      from: RNR_PAYROLL_STATES.ENTITLEMENTS_CALCULATED,
-      to: RNR_PAYROLL_STATES.LINE_VERIFIED,
-      requiredRoles: ['RevenueOfficer', 'ProjectOfficer', 'Admin'],
-      metadata: { label: 'Verify Entitlement Line', variant: 'primary' },
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.DRAFTING,
+      to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['tier.unit_office', 'Surveyor', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Submit for Unit Review', variant: 'primary' },
+    },
+
+    // 2. UnitSubmitted -> AreaVetting
+    {
+      action: 'forward_area',
+      from: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      to: RNR_PAYROLL_STATES.AREA_VETTING,
+      requiredRoles: ['tier.area_office', 'AreaRevenueOfficer', 'AreaSurveyor', 'Admin'],
+      metadata: { label: 'Forward to Area Office for Vetting', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      to: RNR_PAYROLL_STATES.AREA_VETTING,
+      requiredRoles: ['tier.area_office', 'AreaRevenueOfficer', 'AreaSurveyor', 'Admin'],
+      metadata: { label: 'Forward to Area Office for Vetting', variant: 'primary' },
+    },
+
+    // 3. UnitSubmitted -> Drafting (return)
+    {
+      action: 'return_draft',
+      from: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      to: RNR_PAYROLL_STATES.DRAFTING,
+      requiredRoles: ['tier.unit_office', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Return to Drafting', variant: 'warning' },
     },
     {
       action: 'RETURN',
-      from: RNR_PAYROLL_STATES.LINE_VERIFIED,
-      to: RNR_PAYROLL_STATES.DRAFT,
-      requiredRoles: ['ProjectOfficer', 'Admin'],
-      metadata: { label: 'Return for Recalculation', variant: 'warning' },
+      from: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      to: RNR_PAYROLL_STATES.DRAFTING,
+      requiredRoles: ['tier.unit_office', 'RevenueOfficer', 'ProjectOfficer', 'Admin'],
+      metadata: { label: 'Return to Drafting', variant: 'warning' },
     },
+
+    // 4. AreaVetting -> HqVetting
+    {
+      action: 'forward_hq',
+      from: RNR_PAYROLL_STATES.AREA_VETTING,
+      to: RNR_PAYROLL_STATES.HQ_VETTING,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Forward to HQ for Vetting', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.AREA_VETTING,
+      to: RNR_PAYROLL_STATES.HQ_VETTING,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Forward to HQ for Vetting', variant: 'primary' },
+    },
+
+    // 5. AreaVetting -> UnitSubmitted (return)
+    {
+      action: 'return_unit',
+      from: RNR_PAYROLL_STATES.AREA_VETTING,
+      to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['tier.area_office', 'AreaRevenueOfficer', 'Admin'],
+      metadata: { label: 'Return to Unit Submitted', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: RNR_PAYROLL_STATES.AREA_VETTING,
+      to: RNR_PAYROLL_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['tier.area_office', 'AreaRevenueOfficer', 'Admin'],
+      metadata: { label: 'Return to Unit Submitted', variant: 'warning' },
+    },
+
+    // 6. HqVetting -> DirectorConsent
+    {
+      action: 'consent_director',
+      from: RNR_PAYROLL_STATES.HQ_VETTING,
+      to: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'DirectorPersonnel', 'DirectorFinance', 'Admin'],
+      metadata: { label: 'Forward for Director Consent', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.HQ_VETTING,
+      to: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'DirectorPersonnel', 'DirectorFinance', 'Admin'],
+      metadata: { label: 'Forward for Director Consent', variant: 'primary' },
+    },
+
+    // 7. HqVetting -> AreaVetting (return)
+    {
+      action: 'return_area',
+      from: RNR_PAYROLL_STATES.HQ_VETTING,
+      to: RNR_PAYROLL_STATES.AREA_VETTING,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Return to Area Office', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: RNR_PAYROLL_STATES.HQ_VETTING,
+      to: RNR_PAYROLL_STATES.AREA_VETTING,
+      requiredRoles: ['tier.hq_office', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Return to Area Office', variant: 'warning' },
+    },
+
+    // 8. DirectorConsent -> CmdSanction
+    {
+      action: 'sanction_cmd',
+      from: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      to: RNR_PAYROLL_STATES.CMD_SANCTION,
+      requiredRoles: ['tier.board', 'DirectorPersonnel', 'DirectorFinance', 'CMD', 'Admin'],
+      metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      to: RNR_PAYROLL_STATES.CMD_SANCTION,
+      requiredRoles: ['tier.board', 'DirectorPersonnel', 'DirectorFinance', 'CMD', 'Admin'],
+      metadata: { label: 'Submit for CMD Sanction', variant: 'primary' },
+    },
+
+    // 9. DirectorConsent -> HqVetting (return)
+    {
+      action: 'return_hq',
+      from: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      to: RNR_PAYROLL_STATES.HQ_VETTING,
+      requiredRoles: ['tier.hq_office', 'DirectorPersonnel', 'DirectorFinance', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Return to HQ Vetting', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      to: RNR_PAYROLL_STATES.HQ_VETTING,
+      requiredRoles: ['tier.hq_office', 'DirectorPersonnel', 'DirectorFinance', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Return to HQ Vetting', variant: 'warning' },
+    },
+
+    // 10. CmdSanction -> RnRAwardApproved
+    {
+      action: 'approve_award',
+      from: RNR_PAYROLL_STATES.CMD_SANCTION,
+      to: RNR_PAYROLL_STATES.RNR_AWARD_APPROVED,
+      requiredRoles: ['tier.board', 'CMD', 'Admin'],
+      metadata: { label: 'Approve Statutory R&R Award', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: RNR_PAYROLL_STATES.CMD_SANCTION,
+      to: RNR_PAYROLL_STATES.RNR_AWARD_APPROVED,
+      requiredRoles: ['tier.board', 'CMD', 'Admin'],
+      metadata: { label: 'Approve Statutory R&R Award', variant: 'primary' },
+    },
+
+    // 11. CmdSanction -> DirectorConsent (return)
+    {
+      action: 'return_director',
+      from: RNR_PAYROLL_STATES.CMD_SANCTION,
+      to: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      requiredRoles: ['tier.board', 'CMD', 'DirectorPersonnel', 'DirectorFinance', 'Admin'],
+      metadata: { label: 'Return to Director Consent', variant: 'warning' },
+    },
+    {
+      action: 'RETURN',
+      from: RNR_PAYROLL_STATES.CMD_SANCTION,
+      to: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
+      requiredRoles: ['tier.board', 'CMD', 'DirectorPersonnel', 'DirectorFinance', 'Admin'],
+      metadata: { label: 'Return to Director Consent', variant: 'warning' },
+    },
+
+    // 12. CmdSanction -> Rejected
     {
       action: 'REJECT',
-      from: RNR_PAYROLL_STATES.LINE_VERIFIED,
+      from: RNR_PAYROLL_STATES.CMD_SANCTION,
       to: RNR_PAYROLL_STATES.REJECTED,
-      requiredRoles: ['ProjectOfficer', 'GeneralManager', 'Admin'],
-      metadata: { label: 'Reject Ineligible R&R Claim', variant: 'danger' },
-    },
-    {
-      action: 'SIGN_ANTI_DUPLICATION',
-      from: RNR_PAYROLL_STATES.LINE_VERIFIED,
-      to: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
-      requiredRoles: ['RevenueOfficer', 'Admin'],
-      guards: ['antiDuplicationSigned'],
-      metadata: { label: 'Sign Anti-Duplication Undertaking', variant: 'primary' },
-    },
-    {
-      action: 'DESK_APPROVE',
-      from: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
-      to: RNR_PAYROLL_STATES.DESK_APPROVED,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Sanction R&R Payout Desk', variant: 'primary' },
-    },
-    {
-      action: 'RETURN',
-      from: RNR_PAYROLL_STATES.DESK_APPROVED,
-      to: RNR_PAYROLL_STATES.ENTITLEMENTS_CALCULATED,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Return for Re-calculation', variant: 'warning' },
-    },
-    {
-      action: 'FORM_BATCH',
-      from: RNR_PAYROLL_STATES.DESK_APPROVED,
-      to: RNR_PAYROLL_STATES.BATCH_FORMED,
-      requiredRoles: ['FinanceManager', 'Admin'],
-      metadata: { label: 'Form Payment Batch', variant: 'primary' },
-    },
-    {
-      action: 'TRANSMIT_BANK',
-      from: RNR_PAYROLL_STATES.BATCH_FORMED,
-      to: RNR_PAYROLL_STATES.TRANSMITTED_BANK,
-      requiredRoles: ['DirectorFinance', 'FinanceManager', 'Admin'],
-      metadata: { label: 'Transmit to Bank', variant: 'primary' },
-    },
-    {
-      action: 'DISBURSE',
-      from: RNR_PAYROLL_STATES.TRANSMITTED_BANK,
-      to: RNR_PAYROLL_STATES.PAID_DISBURSED,
-      requiredRoles: ['AccountsOfficer', 'FinanceManager', 'Admin'],
-      metadata: { label: 'Confirm Payment Settlement', variant: 'primary' },
-    },
-    {
-      action: 'CLOSE',
-      from: RNR_PAYROLL_STATES.PAID_DISBURSED,
-      to: RNR_PAYROLL_STATES.CLOSED,
-      requiredRoles: ['GeneralManager', 'Admin'],
-      metadata: { label: 'Close Ledger Roll', variant: 'secondary' },
+      requiredRoles: ['tier.board', 'CMD', 'GeneralManager', 'Admin'],
+      metadata: { label: 'Reject R&R Payroll', variant: 'danger' },
     },
   ],
 }

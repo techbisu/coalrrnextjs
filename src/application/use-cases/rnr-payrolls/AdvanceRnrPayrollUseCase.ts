@@ -79,8 +79,12 @@ export class AdvanceRnrPayrollUseCase
         roundedMeta.lines = roundedLines
       }
 
-      // 3. Gate DeskApproved: Anti-duplication undertaking verification (BR-3)
-      if (toState === RNR_PAYROLL_STATES.DESK_APPROVED) {
+      // 3. Gate CMD Sanction / Desk Sanction: Anti-duplication undertaking verification (BR-3)
+      if (
+        toState === RNR_PAYROLL_STATES.CMD_SANCTION ||
+        toState === RNR_PAYROLL_STATES.RNR_AWARD_APPROVED ||
+        (toState as string) === 'DeskApproved'
+      ) {
         const isAntiDupSigned =
           meta?.antiDuplicationSigned === true ||
           meta?.anti_duplication_signed === true
@@ -108,7 +112,7 @@ export class AdvanceRnrPayrollUseCase
             entityType: MODULE_CODES.RNR_PAYROLL,
             entityId: payrollId,
             flowCode: 'RNR_PAYROLL',
-            initialState: RNR_PAYROLL_STATES.DRAFT,
+            initialState: RNR_PAYROLL_STATES.DRAFTING,
           })
           if (createResult.isFailure) {
             return Fail(createResult.error)

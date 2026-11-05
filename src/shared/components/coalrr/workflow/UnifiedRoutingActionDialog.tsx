@@ -230,16 +230,25 @@ export function UnifiedRoutingActionDialog({
   // 2. Fetch Desk preview and assignees from Route Preview
   const isRoutingPreviewSupported =
     entityType === CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE ||
-    entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
+    entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL ||
+    entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL ||
+    entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY ||
+    entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION
 
   const { data: routePreviewData, isLoading: isDesksLoading } = useQuery({
     queryKey: ['workflow-route-preview', entityType, entityId, watchedAction, watchedToState],
     queryFn: async () => {
       const transitionParam = watchedAction === 'RETURN' ? 'return' : watchedToState || 'forward'
-      const moduleParam =
-        entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL
-          ? 'COMPENSATION_PAYROLL'
-          : 'LAND_SCHEDULE'
+      let moduleParam = 'LAND_SCHEDULE'
+      if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+        moduleParam = 'COMPENSATION_PAYROLL'
+      } else if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
+        moduleParam = 'RNR_PAYROLL'
+      } else if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+        moduleParam = 'PAF_CENSUS'
+      } else if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+        moduleParam = 'EMPLOYMENT_APP'
+      }
       const res = await fetch(
         `/api/workflow/route-preview/${moduleParam}/${encodeURIComponent(entityType)}/${encodeURIComponent(
           entityId
