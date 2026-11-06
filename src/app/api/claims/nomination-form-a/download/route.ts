@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const poolId = url.searchParams.get('pool_id') || url.searchParams.get('id') || ''
-    const format = (url.searchParams.get('format') || 'docx').toLowerCase() // 'docx' or 'pdf'
+    const format = (url.searchParams.get('format') || 'pdf').toLowerCase() // 'docx' or 'pdf'
 
     if (!poolId) {
       return new NextResponse('Missing required query parameter: pool_id', { status: 400 })

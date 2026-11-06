@@ -19,7 +19,6 @@ import {
   ExternalLink,
   Check,
   Sparkles,
-  FileDown,
   Eye,
   CheckSquare,
   Stethoscope,
@@ -603,16 +602,6 @@ export function NomineeDashboardView({
                     rel="noopener noreferrer"
                   >
                     <Download className="h-3.5 w-3.5" /> Form-A (PDF)
-                  </a>
-                </Button>
-
-                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
-                  <a
-                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <FileDown className="h-3.5 w-3.5" /> Word Format
                   </a>
                 </Button>
 
