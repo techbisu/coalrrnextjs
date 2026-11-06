@@ -17,6 +17,7 @@ export interface NomineePoolListItem {
     state: string;
     job_serial_code?: string | null;
   } | null;
+  m10_navigation_url: string | null;
   entry_ts: number;
 }
 

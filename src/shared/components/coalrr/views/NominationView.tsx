@@ -660,7 +660,7 @@ function EclListView() {
       header: 'M10 Employment Link',
       render: (row) => {
         if (row.application) {
-          const navUrl = `/employment?id=${row.application.application_id}`
+          const navUrl = row.m10_navigation_url || `/employment?id=${row.application.application_id}`
           return (
             <div className="flex flex-col items-start gap-1.5">
               <StateBadge state={row.application.state} />

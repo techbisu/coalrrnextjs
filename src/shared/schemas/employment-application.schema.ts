@@ -12,9 +12,35 @@ export const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
 export const PHONE_REGEX = /^[6-9]\d{9}$/
 export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
+export const RelativeEclEmployeeSchema = z
+  .object({
+    name: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    designation: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    colliery: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    relationship: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+  })
+  .strict()
+
+export type RelativeEclEmployeeInput = z.infer<typeof RelativeEclEmployeeSchema>
+
+export const EclWitnessSchema = z
+  .object({
+    name: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    designation: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    um_no: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+    place_of_posting: z.string({ message: 'validation.required' }).trim().min(1, { message: 'validation.required' }),
+  })
+  .strict()
+
+export type EclWitnessInput = z.infer<typeof EclWitnessSchema>
+
 export const FormVSchema = z
   .object({
     nominee_name: z
+      .string({ message: 'validation.required' })
+      .trim()
+      .min(1, { message: 'validation.required' }),
+    nominee_father_name: z
       .string({ message: 'validation.required' })
       .trim()
       .min(1, { message: 'validation.required' }),
@@ -24,10 +50,30 @@ export const FormVSchema = z
     nominee_dob: z
       .string({ message: 'validation.required' })
       .regex(DATE_REGEX, { message: 'validation.invalid_date' }),
+    nominee_category: z
+      .string({ message: 'validation.required' })
+      .trim()
+      .min(1, { message: 'validation.required' }),
     nominee_education: z
       .string({ message: 'validation.required' })
       .trim()
       .min(1, { message: 'validation.required' }),
+    technical_skills: z.string().trim().optional().nullable(),
+    work_experience: z.string().trim().optional().nullable(),
+    identification_mark_1: z
+      .string({ message: 'validation.required' })
+      .trim()
+      .min(1, { message: 'validation.required' }),
+    identification_mark_2: z.string().trim().optional().nullable(),
+    voter_epic: z
+      .string()
+      .trim()
+      .refine(
+        (val) => !val || (val.length >= 10 && val.length <= 20 && /^[A-Z0-9\/-]+$/i.test(val)),
+        { message: 'validation.invalid_voter_id' }
+      )
+      .optional()
+      .nullable(),
     nominee_pan: z
       .string({ message: 'validation.required' })
       .trim()
@@ -43,12 +89,10 @@ export const FormVSchema = z
       .string({ message: 'validation.required' })
       .trim()
       .regex(PHONE_REGEX, { message: 'validation.invalid_phone' }),
-    technical_skills: z.string().trim(),
-    work_experience: z.string().trim(),
-    nominee_category: z
-      .string({ message: 'validation.required' })
-      .trim()
-      .min(1, { message: 'validation.required' }),
+    marital_status: z.enum(['Single', 'Married', 'Divorced', 'Widowed'], {
+      message: 'validation.required',
+    }),
+    relative_ecl_employee: RelativeEclEmployeeSchema.optional().nullable(),
     medical_fitness: z
       .boolean({ message: 'validation.required' })
       .refine((val) => val === true, {
@@ -57,7 +101,8 @@ export const FormVSchema = z
   })
   .strict()
 
-export type FormVInput = z.infer<typeof FormVSchema>
+export type FormVInput = z.input<typeof FormVSchema>
+export type FormVOutput = z.output<typeof FormVSchema>
 
 export const FormVISchema = z
   .object({
@@ -75,10 +120,24 @@ export const FormVISchema = z
       .refine((val) => val === true, {
         message: 'validation.xor_acknowledgment_required',
       }),
+    witness_1: EclWitnessSchema.optional().nullable(),
+    witness_2: EclWitnessSchema.optional().nullable(),
   })
   .strict()
 
-export type FormVIInput = z.infer<typeof FormVISchema>
+export type FormVIInput = z.input<typeof FormVISchema>
+export type FormVIOutput = z.output<typeof FormVISchema>
+
+export const CitizenEmploymentApplySchema = z
+  .object({
+    pool_id: z.string().uuid({ message: 'validation.invalid_uuid' }),
+    form_v: FormVSchema,
+    form_vi: FormVISchema,
+  })
+  .strict()
+
+export type CitizenEmploymentApplyInput = z.input<typeof CitizenEmploymentApplySchema>
+export type CitizenEmploymentApplyOutput = z.output<typeof CitizenEmploymentApplySchema>
 
 export const AppointNomineeSchema = z
   .object({

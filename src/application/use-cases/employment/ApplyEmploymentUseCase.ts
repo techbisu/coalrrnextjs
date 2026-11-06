@@ -1,23 +1,136 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result } from '@/core/result/Result'
 import { IEmploymentRepository, ApplicationDTO } from '@/modules/employment/interfaces/IEmploymentRepository'
+import { FormVInput, FormVIInput } from '@/shared/schemas/employment-application.schema'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { employmentConfig } from '@/core/config/employment.config'
+import { Audit } from '@/core/audit/services/AuditService'
 
-export interface ApplyEmploymentRequest {
+export interface ApplyEmploymentDTO {
   pool_id: string
   actor_id: string
+  citizen_pan?: string
+  is_citizen_submission?: boolean
+  form_v_data?: FormVInput
+  form_vi_data?: FormVIInput
 }
 
-export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentRequest, ApplicationDTO, string> {
+export type ApplyEmploymentRequest = ApplyEmploymentDTO
+
+export class ApplyEmploymentUseCase implements IUseCase<ApplyEmploymentDTO, ApplicationDTO, string> {
   constructor(private readonly employmentRepo: IEmploymentRepository) {}
 
-  async execute(request: ApplyEmploymentRequest): Promise<Result<ApplicationDTO, string>> {
-    const { pool_id, actor_id } = request
+  async execute(request: ApplyEmploymentDTO): Promise<Result<ApplicationDTO, string>> {
+    const { pool_id, actor_id, citizen_pan, is_citizen_submission, form_v_data, form_vi_data } = request
     if (!pool_id) {
       return Result.fail('pool_id is required')
     }
 
     try {
-      const application = await this.employmentRepo.createApplicationForPool(pool_id, actor_id)
+      // Fallback for repositories only implementing legacy createApplicationForPool
+      if (typeof this.employmentRepo.findPoolById !== 'function') {
+        const application = await this.employmentRepo.createApplicationForPool(pool_id, actor_id)
+        return Result.ok(application)
+      }
+
+      // a. Lookup employment.nominee_pool by pool_id with nominee_pool_contribution
+      const pool = await this.employmentRepo.findPoolById(pool_id)
+      if (!pool) {
+        return Result.fail('POOL_NOT_FOUND')
+      }
+
+      // c. Validate pool status and statutory threshold (min 2.0000 acres)
+      const pooledAcreage = Number(pool.pooled_acreage || 0)
+      const thresholdMet =
+        (pool.status === 'THRESHOLD_MET' && pool.apply_button_unlocked === true) ||
+        pooledAcreage >= employmentConfig.minPoolAcreage
+
+      if (!thresholdMet) {
+        return Result.fail('POOL_THRESHOLD_NOT_MET')
+      }
+
+      // d. Verify Candidate Identity:
+      // When is_citizen_submission === true, verify candidate's PAN hash matches pool.nominee_pan_hash.
+      // Reject if not matching with UNAUTHORIZED_NOMINEE_IDENTITY.
+      if (is_citizen_submission) {
+        let candidatePanHash: string | null = null
+        if (citizen_pan) {
+          candidatePanHash = IdentityCryptoService.hashPAN(citizen_pan.trim().toUpperCase())
+        }
+        if (form_v_data?.nominee_pan) {
+          const formPanHash = IdentityCryptoService.hashPAN(form_v_data.nominee_pan.trim().toUpperCase())
+          if (candidatePanHash && candidatePanHash !== formPanHash) {
+            return Result.fail('UNAUTHORIZED_NOMINEE_IDENTITY')
+          }
+          if (!candidatePanHash) {
+            candidatePanHash = formPanHash
+          }
+        }
+
+        if (!candidatePanHash || candidatePanHash !== pool.nominee_pan_hash) {
+          return Result.fail('UNAUTHORIZED_NOMINEE_IDENTITY')
+        }
+      }
+
+      // e. Single Job per PAN Gate (BR-1):
+      // Check entitlement_ledger for prior consumed job
+      if (typeof this.employmentRepo.getExistingJobConsumption === 'function') {
+        const consumedJob = await this.employmentRepo.getExistingJobConsumption(pool.nominee_pan_hash, '')
+        if (consumedJob) {
+          return Result.fail('SINGLE_JOB_PER_PAN_VIOLATION')
+        }
+      }
+
+      // Query employment.application for any existing record with same nominee_pan_hash
+      // having state in ['APPOINTED', 'JOB_SERIAL_LOCKED'] or already active in scrutiny/medical
+      const existingApps = typeof this.employmentRepo.findApplicationsByPanHash === 'function'
+        ? await this.employmentRepo.findApplicationsByPanHash(pool.nominee_pan_hash)
+        : []
+      const hasPriorAppointment = existingApps.some((app: any) =>
+        ['APPOINTED', 'JOB_SERIAL_LOCKED'].includes(app.state)
+      )
+      if (hasPriorAppointment) {
+        return Result.fail('SINGLE_JOB_PER_PAN_VIOLATION')
+      }
+
+      // f. Upsert employment.application with state 'SUBMITTED'
+      const v = form_v_data || ({} as Partial<FormVInput>)
+      const nomineeDob = v.nominee_dob ? new Date(v.nominee_dob) : null
+
+      const application = await this.employmentRepo.upsertApplication({
+        poolId: pool_id,
+        projCd: pool.proj_cd,
+        nomineePanHash: pool.nominee_pan_hash,
+        nomineeName: v.nominee_name || pool.nominee_name,
+        nomineeGender: v.nominee_gender,
+        nomineeDob,
+        nomineeCategory: v.nominee_category,
+        nomineeEducation: v.nominee_education,
+        nomineeAddress: v.nominee_address,
+        nomineePhone: v.nominee_phone,
+        formVData: form_v_data ? (form_v_data as Record<string, any>) : null,
+        formVIData: form_vi_data ? (form_vi_data as Record<string, any>) : null,
+        state: is_citizen_submission ? 'SUBMITTED' : (form_v_data ? 'SUBMITTED' : (pool.application?.[0]?.state || 'POOLING')),
+        actorId: actor_id,
+        nomineeOwnerId: pool.owner_id || null,
+      })
+
+      // g. Update employment.nominee_pool status
+      if ((is_citizen_submission || form_v_data) && typeof this.employmentRepo.updatePoolStatus === 'function') {
+        await this.employmentRepo.updatePoolStatus(pool_id, 'APPLICATION_SUBMITTED', actor_id).catch(() => {})
+      }
+
+      // h. Emit audit log / timeline event recording candidate submission
+      try {
+        await Audit.logCustomAction({
+          activity: `Employment Application Submitted: ${application.application_code}`,
+          userId: actor_id,
+        }).catch(() => {})
+      } catch {
+        // Non-blocking audit
+      }
+
+      // i. Return Result.ok(application)
       return Result.ok(application)
     } catch (e: any) {
       return Result.fail(e.message || String(e))
