@@ -57,3 +57,4 @@ This wave strictly implements the **Mandatory Separate Citizen Account for Nomin
   - `validation.md`: Strict Zod validation on client & server, one shared schema, translation keys.
   - `security.md`: Zero-trust identity check on server, no reliance on client claims, canonical auth guards.
   - `architecture.md`: DDD UseCase pattern, zero raw SQL outside repositories, DI resolution via `Container`.
+

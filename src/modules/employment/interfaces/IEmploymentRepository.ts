@@ -38,4 +38,24 @@ export interface IEmploymentRepository {
     unitCd: string
     joiningDate: string
   }): Promise<AppointNomineeResult>
+  findPoolById(poolId: string): Promise<any | null>
+  findApplicationsByPanHash?(panHash: string): Promise<any[]>
+  upsertApplication(params: {
+    poolId: string
+    projCd: string
+    nomineePanHash: string
+    nomineeName: string
+    nomineeGender?: string
+    nomineeDob?: Date | null
+    nomineeCategory?: string
+    nomineeEducation?: string | null
+    nomineeAddress?: string | null
+    nomineePhone?: string | null
+    formVData?: Record<string, any> | null
+    formVIData?: Record<string, any> | null
+    state: string
+    actorId: string
+    nomineeOwnerId?: string | null
+  }): Promise<ApplicationDTO>
+  updatePoolStatus(poolId: string, status: string, actorId?: string): Promise<void>
 }

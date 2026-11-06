@@ -25,7 +25,7 @@ export async function seedCompensationPayroll(db: PrismaClient) {
   const payroll = await db.compensation_payroll.create({
     data: {
       id: randomUUID(),
-      project_id: project.projCd,
+      proj_cd: project.projCd,
       payroll_code: 'PR-2026-0412',
       multiplication_factor: '1.0000',
       state: 'HqVetting',

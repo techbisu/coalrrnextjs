@@ -34,6 +34,7 @@ import { PanVerificationAdapterStub } from '@/modules/paf/interfaces/IPanVerific
 
 const globalForPafDI = globalThis as unknown as {
   pafRepository: PrismaPafFamilyRepository | undefined
+  pafFamilyRepository: PrismaPafFamilyRepository | undefined
   registerPafFamilyUseCase: RegisterPafFamilyUseCase | undefined
   registerPafCensusUseCase: RegisterPafCensusUseCase | undefined
   savePafDraftUseCase: SavePafDraftUseCase | undefined
@@ -55,9 +56,14 @@ const globalForPafDI = globalThis as unknown as {
   panVerificationAdapter: PanVerificationAdapterStub | undefined
 }
 
-// Repository
-export const pafRepository =
-  globalForPafDI.pafRepository ?? new PrismaPafFamilyRepository()
+// Repository (with hot-reload self-healing if a stale globalThis instance lacks new methods)
+const cachedPafRepo = globalForPafDI.pafFamilyRepository ?? globalForPafDI.pafRepository
+export const pafFamilyRepository =
+  cachedPafRepo && typeof (cachedPafRepo as any).findByCitizen === 'function'
+    ? cachedPafRepo
+    : new PrismaPafFamilyRepository()
+
+export const pafRepository = pafFamilyRepository
 
 // Adapters
 export const pafFamilyFactAdapter =
@@ -125,6 +131,7 @@ export { importAgencyCensusJob, importAgencyCensusHandler } from '@/core/jobs/ha
 // Freeze singletons in dev to prevent hot reload duplication
 if (process.env.NODE_ENV !== 'production') {
   globalForPafDI.pafRepository = pafRepository
+  globalForPafDI.pafFamilyRepository = pafFamilyRepository
   globalForPafDI.pafFamilyFactAdapter = pafFamilyFactAdapter
   globalForPafDI.panVerificationAdapter = panVerificationAdapter
   globalForPafDI.registerPafFamilyUseCase = registerPafFamilyUseCase

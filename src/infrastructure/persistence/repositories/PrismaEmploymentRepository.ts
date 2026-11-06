@@ -1,0 +1,359 @@
+import { db } from '@/lib/db'
+import { randomUUID } from 'crypto'
+import { IEmploymentRepository, ApplicationDTO, AppointNomineeResult } from '@/modules/employment/interfaces/IEmploymentRepository'
+import { employmentConfig } from '@/core/config/employment.config'
+import { nowEpoch } from '@/shared/utils/epoch'
+
+export class PrismaEmploymentRepository implements IEmploymentRepository {
+  async findById(id: string): Promise<ApplicationDTO | null> {
+    const app = await db.application.findUnique({
+      where: { application_id: id },
+    })
+    if (!app) return null
+    return {
+      ...app,
+      pool_id: app.pool_id,
+      proj_cd: app.proj_cd,
+      nominee_pool_id: app.pool_id,
+      project_id: app.proj_cd,
+      entry_ts: app.entry_ts ? Number(app.entry_ts) : undefined,
+      updt_ts: app.updt_ts ? Number(app.updt_ts) : undefined,
+    }
+  }
+
+  async findByPoolId(poolId: string): Promise<ApplicationDTO | null> {
+    const app = await db.application.findFirst({
+      where: { pool_id: poolId },
+    })
+    if (!app) return null
+    return {
+      ...app,
+      pool_id: app.pool_id,
+      proj_cd: app.proj_cd,
+      nominee_pool_id: app.pool_id,
+      project_id: app.proj_cd,
+      entry_ts: app.entry_ts ? Number(app.entry_ts) : undefined,
+      updt_ts: app.updt_ts ? Number(app.updt_ts) : undefined,
+    }
+  }
+
+  async createApplicationForPool(poolId: string, actorId: string): Promise<ApplicationDTO> {
+    const pool = await db.employment_nominee_pool.findUnique({
+      where: { pool_id: poolId },
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+      },
+    })
+
+    if (!pool) {
+      throw new Error('Nominee pool not found')
+    }
+
+    // Batched claim lookup: contribution.form_i_claim_id ?? share_register.claim_id
+    const poolClaimIds = [
+      ...new Set(
+        pool.nominee_pool_contribution
+          .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
+          .filter(Boolean)
+      ),
+    ] as string[]
+
+    const poolClaimRows = poolClaimIds.length
+      ? await db.form_i_claim.findMany({
+          where: { id: { in: poolClaimIds } },
+          select: { id: true, plot_id: true },
+        })
+      : []
+    const poolClaimMap = new Map(poolClaimRows.map((c) => [c.id, c]))
+
+    // Find the associated project ID from the plots
+    let projectId = pool.proj_cd || ''
+    if (!projectId) {
+      for (const contrib of pool.nominee_pool_contribution) {
+        const plotNo = poolClaimMap.get(
+          contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? ''
+        )?.plot_id
+        if (plotNo) {
+          const schedules = await db.plot_schedule.findMany({
+            where: { plot_no: plotNo },
+            include: { acq_proposal: true },
+          })
+          if (schedules.length > 0 && schedules[0].acq_proposal?.proj_cd) {
+            projectId = schedules[0].acq_proposal.proj_cd
+            break
+          }
+        }
+      }
+    }
+
+    if (!projectId) {
+      const anyProject = await db.project.findFirst()
+      if (!anyProject) {
+        throw new Error('No projects found in system')
+      }
+      projectId = anyProject.projCd
+    }
+
+    let applicationCode: string
+    try {
+      const rows = await db.$queryRawUnsafe<{ code: string }[]>(
+        `SELECT employment.allocate_application_code($1) AS code`,
+        projectId
+      )
+      applicationCode = rows[0]?.code || `EMP/${projectId}/0001`
+    } catch {
+      applicationCode = `EMP/${projectId}/${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+    }
+
+    const application = await db.application.create({
+      data: {
+        application_id: randomUUID(),
+        application_code: applicationCode,
+        pool_id: pool.pool_id,
+        proj_cd: projectId,
+        nominee_pan_hash: pool.nominee_pan_hash,
+        nominee_name: pool.nominee_name,
+        state: employmentConfig.appStates.POOLING,
+        entry_by: actorId,
+      },
+    })
+
+    return {
+      ...application,
+      pool_id: application.pool_id,
+      proj_cd: application.proj_cd,
+      nominee_pool_id: application.pool_id,
+      project_id: application.proj_cd,
+      entry_ts: application.entry_ts ? Number(application.entry_ts) : undefined,
+      updt_ts: application.updt_ts ? Number(application.updt_ts) : undefined,
+    }
+  }
+
+  async findApplicationById(id: string): Promise<any | null> {
+    return db.application.findUnique({
+      where: { application_id: id },
+      include: {
+        nominee_pool: {
+          include: {
+            nominee_pool_contribution: true,
+          },
+        },
+      },
+    })
+  }
+
+  async getProjectByCode(projCd: string): Promise<{ projCd: string; totalEmpSanctioned?: number | null } | null> {
+    return db.project.findUnique({
+      where: { projCd },
+      select: {
+        projCd: true,
+        totalEmpSanctioned: true,
+      },
+    })
+  }
+
+  async getActiveFreezesForEntity(entityType: string, entityId: string): Promise<any[]> {
+    return db.workflow_freeze.findMany({
+      where: {
+        entity_type: entityType,
+        entity_id: entityId,
+        status: 'ACTIVE',
+      },
+    })
+  }
+
+  async getExistingJobConsumption(panHash: string, excludeApplicationId: string): Promise<any | null> {
+    return db.entitlement_ledger.findFirst({
+      where: {
+        payee_pan_hash: panHash,
+        delta_type: 'JOB_CONSUMED',
+        NOT: {
+          employment_app_id: excludeApplicationId,
+        },
+      },
+    })
+  }
+
+  async countConsumedJobsForProject(projCd: string): Promise<number> {
+    return db.entitlement_ledger.count({
+      where: {
+        proj_cd: projCd,
+        delta_type: 'JOB_CONSUMED',
+      },
+    })
+  }
+
+  async getUnpossessedPlots(poolId: string): Promise<any[]> {
+    return db.$queryRawUnsafe<any[]>(
+      `SELECT 1
+       FROM employment.nominee_pool_contribution pc
+       JOIN claims.share_register sr ON sr.share_reg_id = pc.share_reg_id
+       WHERE pc.pool_id = $1::uuid
+         AND pc.status  = 'ACTIVE'
+         AND EXISTS (
+           SELECT 1 FROM acquisition.plot_schedule ps
+           WHERE ps.schedule_id   = sr.schedule_id
+             AND ps.poss_status  != 'TAKEN'
+         ) LIMIT 1`,
+      poolId
+    )
+  }
+  async appointNominee(params: {
+    applicationId: string
+    actor: string
+    postTitle: string
+    unitCd: string
+    joiningDate: string
+  }): Promise<AppointNomineeResult> {
+    const rows = await db.$queryRawUnsafe<AppointNomineeResult[]>(
+      `SELECT success, out_serial_code, error_code, error_message
+       FROM employment.appoint_nominee($1::uuid, $2, $3, $4, $5::date)`,
+      params.applicationId,
+      params.actor,
+      params.postTitle,
+      params.unitCd,
+      params.joiningDate
+    )
+    if (!rows || rows.length === 0) {
+      return {
+        success: false,
+        out_serial_code: null,
+        error_code: 'NO_RESPONSE',
+        error_message: 'employment.appointment_failed_no_response',
+      }
+    }
+    return rows[0]
+  }
+
+  async findPoolById(poolId: string): Promise<any | null> {
+    return db.employment_nominee_pool.findUnique({
+      where: { pool_id: poolId },
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+        application: true,
+        land_owner: true,
+        project: true,
+      },
+    })
+  }
+
+  async findApplicationsByPanHash(panHash: string): Promise<any[]> {
+    return db.application.findMany({
+      where: { nominee_pan_hash: panHash },
+    })
+  }
+
+  async upsertApplication(params: {
+    poolId: string
+    projCd: string
+    nomineePanHash: string
+    nomineeName: string
+    nomineeGender?: string
+    nomineeDob?: Date | null
+    nomineeCategory?: string
+    nomineeEducation?: string | null
+    nomineeAddress?: string | null
+    nomineePhone?: string | null
+    formVData?: Record<string, any> | null
+    formVIData?: Record<string, any> | null
+    state: string
+    actorId: string
+    nomineeOwnerId?: string | null
+  }): Promise<ApplicationDTO> {
+    const existing = await db.application.findFirst({
+      where: { pool_id: params.poolId },
+    })
+
+    if (existing) {
+      const updated = await db.application.update({
+        where: { application_id: existing.application_id },
+        data: {
+          nominee_name: params.nomineeName,
+          nominee_gender: params.nomineeGender || existing.nominee_gender,
+          nominee_dob: params.nomineeDob !== undefined ? params.nomineeDob : existing.nominee_dob,
+          nominee_category: params.nomineeCategory || existing.nominee_category,
+          nominee_education: params.nomineeEducation !== undefined ? params.nomineeEducation : existing.nominee_education,
+          nominee_address: params.nomineeAddress !== undefined ? params.nomineeAddress : existing.nominee_address,
+          nominee_phone: params.nomineePhone !== undefined ? params.nomineePhone : existing.nominee_phone,
+          form_v_data: (params.formVData ?? existing.form_v_data) as any,
+          form_vi_data: (params.formVIData ?? existing.form_vi_data) as any,
+          state: params.state,
+          updt_by: params.actorId,
+          updt_ts: nowEpoch(),
+        },
+      })
+      return {
+        ...updated,
+        pool_id: updated.pool_id,
+        proj_cd: updated.proj_cd,
+        nominee_pool_id: updated.pool_id,
+        project_id: updated.proj_cd,
+        entry_ts: updated.entry_ts ? Number(updated.entry_ts) : undefined,
+        updt_ts: updated.updt_ts ? Number(updated.updt_ts) : undefined,
+      }
+    }
+
+    let applicationCode: string
+    try {
+      const rows = await db.$queryRawUnsafe<{ code: string }[]>(
+        `SELECT employment.allocate_application_code($1) AS code`,
+        params.projCd
+      )
+      applicationCode = rows[0]?.code || `EMP/${params.projCd}/0001`
+    } catch {
+      applicationCode = `EMP/${params.projCd}/${String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0')}`
+    }
+
+    const created = await db.application.create({
+      data: {
+        application_id: randomUUID(),
+        application_code: applicationCode,
+        pool_id: params.poolId,
+        proj_cd: params.projCd,
+        nominee_pan_hash: params.nomineePanHash,
+        nominee_owner_id: params.nomineeOwnerId || null,
+        nominee_name: params.nomineeName,
+        nominee_gender: params.nomineeGender || 'M',
+        nominee_dob: params.nomineeDob || null,
+        nominee_category: params.nomineeCategory || 'General',
+        nominee_education: params.nomineeEducation || null,
+        nominee_address: params.nomineeAddress || null,
+        nominee_phone: params.nomineePhone || null,
+        state: params.state,
+        form_v_data: (params.formVData ?? null) as any,
+        form_vi_data: (params.formVIData ?? null) as any,
+        entry_by: params.actorId,
+        entry_ts: nowEpoch(),
+      },
+    })
+
+    return {
+      ...created,
+      pool_id: created.pool_id,
+      proj_cd: created.proj_cd,
+      nominee_pool_id: created.pool_id,
+      project_id: created.proj_cd,
+      entry_ts: created.entry_ts ? Number(created.entry_ts) : undefined,
+      updt_ts: created.updt_ts ? Number(created.updt_ts) : undefined,
+    }
+  }
+
+  async updatePoolStatus(poolId: string, status: string, actorId?: string): Promise<void> {
+    await db.employment_nominee_pool.update({
+      where: { pool_id: poolId },
+      data: {
+        status,
+        updt_by: actorId,
+        updt_ts: nowEpoch(),
+      },
+    })
+  }
+}

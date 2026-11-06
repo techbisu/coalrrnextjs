@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-06T11:25:00+05:30
+updated: 2026-11-06T13:48:00+05:30
 ---
 
 # Project State
@@ -7,26 +7,28 @@ updated: 2026-11-06T11:25:00+05:30
 ## Current Position
 
 **Milestone:** module-6-employment-and-nomination
-**Phase:** 10 - Form-V and Form-VI Document Engine Hydration & Statutory Download API
+**Phase:** 10 - Citizen Candidate Application Lifecycle & Statutory Form-V/VI Documentation
 **Status:** complete
-**Plan:** Plan 10.01 executed and verified
+**Plan:** Plans 10.01, 10.02, 10.03, and 10.04 executed and verified
 
 ## Last Action
 
-Plan 10.01 executed: Form-V and Form-VI Document Engine Hydration & Download API.
-- `src/modules/document-engine/application/resolvers/FormVResolver.ts`: Implemented `IDocumentResolver` populating all 20 statutory fields, `LandScheduleTable` with pooled land schedules, dual-persona candidate bio-data resolution (PAF vs fresh registered nominee), and anti-fraud affirmations.
-- `src/modules/document-engine/application/resolvers/FormVIResolver.ts`: Implemented `IDocumentResolver` populating candidate relationship declarations, XOR mutual exclusivity affirmations (BR-2 / BR-44), and dual permanent ECL employee witness verifications.
-- `src/lib/engines/docx/generator.ts`: Added preprocessing support for `FORM-V-Template.docx` ({NomineePhoto} image tagging, dynamic Table 1 loop) and `Form-VI-Template.docx` (second witness field disambiguation).
-- `src/modules/document-engine/application/ResolverRegistry.ts` & `src/infrastructure/di/modules/document-engine.di.ts`: Registered `FORM_V` and `FORM_VI` in registry and exposed DI resolver instances.
-- `src/app/api/employment/documents/download-form-v/route.ts` & `src/app/api/employment/documents/download-form-vi/route.ts`: Authored dual-authorized statutory download API endpoints supporting `.docx` and `.pdf` formats guarded via `authorizeApi` (internal staff) and `getCurrentCitizen()` (citizen candidate/landowner matching).
-- Verification:
-  - TypeScript compilation: 0 errors across codebase (`npx tsc --noEmit`).
-  - `ResolverRegistry.hasResolver('FORM_V')` and `ResolverRegistry.hasResolver('FORM_VI')` return `true`.
-  - DOCX generation outputs verified (>178 KB for Form-V, >60 KB for Form-VI).
+Phase 10 execution complete:
+- Wave 1 (10.01): Statutory Form-V and Form-VI Word/PDF templates and resolvers with 20 bio-data fields and plot schedules.
+- Wave 2 (10.02): `ApplyEmploymentUseCase`, citizen employment application API (`/api/citizen/employment/apply`), and Zod schemas (`CitizenEmploymentApplySchema`).
+- Wave 3 (10.03): `NomineeApplicationWizardModal.tsx`, `NomineeDocumentCenterModal.tsx`, `NomineeDashboardView.tsx`, and PDF-only anti-tampering document downloads.
+- Wave 4 (10.04): Automated Vitest test coverage:
+  - `FormVResolver.test.ts`: 4 passed.
+  - `FormVIResolver.test.ts`: 4 passed.
+  - `citizen-employment-apply.test.ts`: 5 passed.
+  - Full employment suite (`tests/unit/employment/`): 8 test files, 30 tests, 100% passed.
+  - Full citizen suite (`tests/unit/citizen/`): 2 test files, 27 tests, 100% passed.
+  - Schema memory freshness (`tests/unit/memory/schema-memory-fresh.test.ts`): 100% passed.
+  - TypeScript compiler (`npx tsc --noEmit`): 0 errors across workspace.
 
 ## Next Steps
 
-1. Proceed to Phase 10 Wave 2 or Milestone 6 continuation as planned.
+1. Phase 10 is complete. Proceed to subsequent module lifecycle or verification review as scheduled.
 
 ## Active Decisions
 
@@ -55,6 +57,8 @@ None.
 
 ## Session Context
 
+Plan 10.03 executed with atomic git commits (`69508d1`, `49b0d8b`, `b7e1c6e`).
+Plan 10.02 executed with atomic git commit (`b2bffa5`).
 Plan 10.01 executed with atomic git commits (`28bb439`, `2a4c15b`, `f211ff0`, `fa8be48`).
 Plan 9.08 executed with atomic git commits (`53f8d55`, `248108f`).
 Plan 9.07 executed with atomic git commits (`172d2b2`, `27ca2ea`).

@@ -237,15 +237,19 @@ export class FormVIResolver implements IDocumentResolver {
       const relationshipStr = (
         formVIData.Relationship ||
         formVIData.RelationshipDescription ||
+        formVIData.relationship_with_landloser ||
         pool?.relationship_with_landloser ||
         'Nominee'
       ).trim()
 
-      const relationshipDescription = formVIData.RelationshipDescription || `${relationshipStr} of Sri/Smt ${landownerNamesStr}`
+      const relationshipDescription =
+        formVIData.RelationshipDescription ||
+        formVIData.relationship_with_landloser ||
+        `${relationshipStr} of Sri/Smt ${landownerNamesStr}`
 
       // 6. Two Permanent ECL Employee Witnesses
-      const w1 = formVIData.witness1 || formVIData.Witness1 || {}
-      const w2 = formVIData.witness2 || formVIData.Witness2 || {}
+      const w1 = formVIData.witness1 || formVIData.Witness1 || formVIData.witness_1 || {}
+      const w2 = formVIData.witness2 || formVIData.Witness2 || formVIData.witness_2 || {}
 
       const witness1Name = (formVIData.Witness1Name || formVIData.WitnessName || w1.name || w1.WitnessName || '').trim() || FALLBACK_BLANK
       const witness1Designation = (formVIData.Witness1Designation || formVIData.WitnessDesignation || w1.designation || w1.WitnessDesignation || '').trim() || FALLBACK_BLANK

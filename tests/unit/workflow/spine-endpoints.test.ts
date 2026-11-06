@@ -361,9 +361,9 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
 
     expect(routesRes.isSuccess).toBe(true)
     if (!routesRes.isSuccess) return
-    expect(routesRes.value.process.state).toBe('Draft')
+    expect(routesRes.value.process.state).toBe('Drafting')
     expect(routesRes.value.routes.length).toBeGreaterThan(0)
-    expect(routesRes.value.routes[0].action).toBe('CALCULATE_ENTITLEMENTS')
+    expect(routesRes.value.routes[0].action).toBe('submit_unit')
   })
 
   it('CheckReadinessUseCase: auto-initializes missing process for entity and evaluates readiness', async () => {
@@ -378,7 +378,7 @@ describe('Workflow Spine Clean Architecture Use Cases', () => {
     expect(readinessRes.isSuccess).toBe(true)
     if (!readinessRes.isSuccess) return
     expect(readinessRes.value.flowCode).toBe('RNR_PAYROLL')
-    expect(readinessRes.value.state).toBe('Draft')
+    expect(readinessRes.value.state).toBe('Drafting')
   })
 
   it('GetInboxUseCase: retrieves paged inbox items with role/scope filtering', async () => {

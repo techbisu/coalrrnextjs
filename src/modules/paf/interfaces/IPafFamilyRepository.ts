@@ -71,6 +71,7 @@ export interface PafMemberRow {
   gender?: string | null
   aadhaar_last4?: string | null
   pan_last4?: string | null
+  pan_hash?: string | null
   is_dependent: boolean
   owner_id?: string | null
   entry_ts: bigint
@@ -152,6 +153,9 @@ export interface IPafFamilyRepository {
 
   /** Find active family by proposal and PAN hash */
   findByPanHash(proposalId: string, panHash: string): Promise<PafFamilyDetail | null>
+
+  /** Find all active families belonging to a citizen (by PAN hash or land owner ID) */
+  findByCitizen(panHash: string, ownerId?: string | null): Promise<PafFamilyDetail[]>
 
   /** Auto-link land_owner by pan_hash */
   findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null>

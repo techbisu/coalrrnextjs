@@ -1,14 +1,14 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  Landmark, FileText, LogOut, ShieldCheck, Loader2, Sprout,
+  Landmark, FileText, ShieldCheck, Loader2, Sprout,
   Plus, ChevronRight, AlertCircle, CheckCircle2, Clock, HelpCircle,
   Briefcase, Users, BarChart3, ArrowRight, ArrowLeft, Info, User, MapPin,
   FilePlus2, BookOpen, Phone, RefreshCw, Star, Eye, Pencil, UploadCloud,
-  PenTool, Search, X
+  PenTool, Search, X, Sparkles
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -31,7 +31,8 @@ import { ClaimStatusBadge } from '@/shared/components/coalrr/claims/ClaimStatusB
 import { FormIUploadWorkspaceModal } from '@/shared/components/coalrr/claims/FormIUploadWorkspaceModal'
 import { FormISubmissionSuccessDialog } from '@/shared/components/coalrr/claims/FormISubmissionSuccessDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
-import { CitizenPafModal } from './components/CitizenPafModal'
+import { citizenConfig } from '@/core/config/citizen.config'
+import { NomineeDashboardView } from './components/NomineeDashboardView'
 
 function formatNumber(value: string | number | undefined | null, decimals = 2): string {
   const num = typeof value === 'number' ? value : parseFloat(String(value || 0))
@@ -90,13 +91,22 @@ interface CapabilityClaim {
   }[]
 }
 
+export type CitizenPersona = 'DUAL' | 'PURE_NOMINEE' | 'PURE_LANDOWNER' | 'PAF_MEMBER' | 'UNLINKED'
+
 interface Capabilities {
   land_owner_id: string | null
   kyc_status: string
   claims: CapabilityClaim[]
   share_register_entries: { share_reg_id: string; share_status: string }[]
   paf_families?: any[]
+  nominee_pools?: any[]
+  employment_applications?: any[]
   already_employed: boolean
+  persona?: CitizenPersona
+  is_landowner_paf?: boolean
+  is_paf_member?: boolean
+  is_nominee?: boolean
+  is_both?: boolean
 }
 
 const CLAIM_STATE_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
@@ -132,6 +142,7 @@ export function CitizenDashboard({
   const [loading, setLoading] = useState(true)
   const [formIMode, setFormIMode] = useState<"wizard" | "view" | "ecl_view" | null>(null)
   const [selectedClaim, setSelectedClaim] = useState<any | null>(null)
+  const [dualPersonaMode, setDualPersonaMode] = useState<'LANDOWNER' | 'NOMINEE'>('LANDOWNER')
 
   // Filter & Search states for Claims Table
   const [searchQuery, setSearchQuery] = useState('')
@@ -141,7 +152,6 @@ export function CitizenDashboard({
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false)
   const [workspaceTemplateCode, setWorkspaceTemplateCode] = useState('FORM_I')
   const [workspaceClaimId, setWorkspaceClaimId] = useState<string | null>(null)
-  const [isPafModalOpen, setIsPafModalOpen] = useState(false)
 
   const { data: claimsQueryData, isLoading: isClaimsLoading, refetch: refetchClaims } = useQuery({
     queryKey: ['citizen-claims'],
@@ -159,11 +169,6 @@ export function CitizenDashboard({
   }
 
   useEffect(() => { loadCaps() }, [])
-
-  async function logout() {
-    await fetch('/api/citizen/auth/logout', { method: 'POST' })
-    window.location.href = '/'
-  }
 
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
@@ -263,91 +268,54 @@ export function CitizenDashboard({
 
   if (formIMode) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
-        <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setFormIMode(null)
-                  setSelectedClaim(null)
-                  loadCaps()
-                  refetchClaims()
-                }}
-                className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-              >
-                <ArrowLeft className="h-4 w-4" /> {t('actions.back_to_overview', 'Back to Citizen Overview')}
-              </Button>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
-                {formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view' ? t('titles.ecl_view', 'ECL Statutory View') : t('titles.claim_details', 'Form-I Claim Details')}
-              </Badge>
-              <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
-                <LogOut className="h-4 w-4" /> {t('actions.logout', 'Logout')}
-              </Button>
-            </div>
-          </div>
-        </header>
+      <div className="mx-auto max-w-7xl w-full px-4 py-6 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-border/60">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFormIMode(null)
+              setSelectedClaim(null)
+              loadCaps()
+              refetchClaims()
+            }}
+            className="gap-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" /> {t('actions.back_to_overview', 'Back to Citizen Overview')}
+          </Button>
 
-        <main className="mx-auto max-w-7xl px-4 py-6">
-          <FormIWizardView
-            initialMode={formIMode}
-            initialClaim={selectedClaim}
-            onBack={() => {
-              setFormIMode(null)
-              setSelectedClaim(null)
-              loadCaps()
-              refetchClaims()
-            }}
-            onClaimSubmitted={(newClaim) => {
-              setFormIMode(null)
-              setSelectedClaim(null)
-              loadCaps()
-              refetchClaims()
-              router.refresh()
-              setSubmittedSuccessClaim(newClaim)
-            }}
-          />
-        </main>
+          <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+            {formIMode === 'wizard' ? t('titles.claim_wizard', 'Form-I Claim Wizard') : formIMode === 'ecl_view' ? t('titles.ecl_view', 'ECL Statutory View') : t('titles.claim_details', 'Form-I Claim Details')}
+          </Badge>
+        </div>
+
+        <FormIWizardView
+          initialMode={formIMode}
+          initialClaim={selectedClaim}
+          onBack={() => {
+            setFormIMode(null)
+            setSelectedClaim(null)
+            loadCaps()
+            refetchClaims()
+          }}
+          onClaimSubmitted={(newClaim) => {
+            setFormIMode(null)
+            setSelectedClaim(null)
+            loadCaps()
+            refetchClaims()
+            router.refresh()
+            setSubmittedSuccessClaim(newClaim)
+          }}
+        />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-background to-emerald-50/30 dark:from-slate-950 dark:via-background dark:to-emerald-950/20">
+    <div className="mx-auto max-w-7xl w-full space-y-6 px-4 py-6 sm:py-8">
 
-      {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-border/60 bg-card/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 overflow-hidden shrink-0">
-              <Image src="/logo.svg" alt="COALRR" width={36} height={36} priority unoptimized className="h-full w-full object-contain" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold leading-tight">{fullName || 'Citizen'}</p>
-              <p className="text-xs text-muted-foreground leading-tight">
-                {panLast4 ? `PAN •••• ${panLast4}` : t('status.kyc_pending', 'KYC Pending')}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={loadCaps} className="text-muted-foreground h-8 w-8 p-0">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={logout} className="text-muted-foreground gap-1.5 text-xs">
-              <LogOut className="h-4 w-4" /> {t('actions.logout', 'Logout')}
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
-
-        {/* Status bar */}
-        <div className="flex flex-wrap gap-2">
+      {/* Status bar */}
+      <div className="flex flex-wrap items-center gap-2">
           <div className={cn(
             'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium',
             isKycVerified
@@ -357,6 +325,33 @@ export function CitizenDashboard({
             <ShieldCheck className="h-4 w-4" />
             {t('status.kyc', 'KYC')}: <span className="font-bold">{currentKycStatus}</span>
           </div>
+
+          {/* Persona Badge */}
+          {caps?.persona === 'DUAL' && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 font-semibold">
+              <Sparkles className="h-4 w-4 text-purple-600" />
+              Persona: <span className="font-bold">Dual Entitlement</span>
+            </div>
+          )}
+          {caps?.persona === 'PURE_NOMINEE' && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-700 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300 font-semibold">
+              <Briefcase className="h-4 w-4 text-purple-600" />
+              Persona: <span className="font-bold">Employment Nominee Candidate</span>
+            </div>
+          )}
+          {caps?.persona === 'PAF_MEMBER' && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs text-teal-700 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300 font-semibold">
+              <Users className="h-4 w-4 text-teal-600" />
+              Persona: <span className="font-bold">PAF Family Member</span>
+            </div>
+          )}
+          {caps?.persona === 'PURE_LANDOWNER' && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold">
+              <Landmark className="h-4 w-4 text-emerald-600" />
+              Persona: <span className="font-bold">Registered Landowner</span>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
             <Landmark className="h-4 w-4 text-muted-foreground" />
             {t('status.share_register_entries', 'Share register entries')}: <span className="font-semibold ml-1">{loading ? '…' : shareEntries.length}</span>
@@ -380,8 +375,267 @@ export function CitizenDashboard({
             <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
             <p className="text-sm text-muted-foreground">Loading your entitlements…</p>
           </div>
+        ) : caps?.persona === 'PURE_NOMINEE' ? (
+          <NomineeDashboardView
+            citizen={{
+              id: fullName,
+              full_name: fullName,
+              pan_last4: panLast4,
+              kyc_status: currentKycStatus,
+            }}
+            nomineePools={caps.nominee_pools || []}
+            employmentApplications={caps.employment_applications || []}
+            onRefresh={() => {
+              loadCaps()
+              refetchClaims()
+            }}
+          />
+        ) : caps?.persona === 'PAF_MEMBER' ? (
+          <div className="space-y-6">
+            {/* Member Hero Banner */}
+            <div className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-card to-card p-6 shadow-xs dark:border-teal-900/50 dark:from-teal-950/20">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                      <Users className="h-3.5 w-3.5" />
+                      Project Affected Family (PAF) Member
+                    </span>
+                    {pafFamily?.paf_id && (
+                      <Badge variant="outline" className="border-teal-300 text-teal-700 dark:border-teal-700 dark:text-teal-300 text-xs font-mono">
+                        PAF ID: {pafFamily.paf_id}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                    {fullName}
+                  </h1>
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    Registered family member under Family Head{' '}
+                    <span className="font-semibold text-foreground">
+                      {pafFamily?.family_head_name || 'PAF Head'}
+                    </span>
+                    .
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-teal-300 text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+                  >
+                    <Link href="/citizen/family">
+                      <Users className="h-3.5 w-3.5 mr-1.5" /> View Digital PAF Card
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Nomination Eligibility Guidance Banner */}
+            <div className="rounded-xl border border-teal-300/80 bg-gradient-to-r from-teal-50 to-emerald-50 p-5 dark:border-teal-800/80 dark:from-teal-950/40 dark:to-emerald-950/40">
+              <div className="flex items-start gap-4">
+                <div className="rounded-xl bg-teal-100 p-2.5 dark:bg-teal-900/40 shrink-0 text-teal-700 dark:text-teal-300">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <h3 className="text-sm font-bold text-teal-950 dark:text-teal-200">
+                    Employment Nomination Eligibility (Coal India R&amp;R Policy 2012)
+                  </h3>
+                  <p className="text-xs text-teal-800/90 dark:text-teal-300 leading-relaxed">
+                    As a registered member of this Project Affected Family, you are eligible to be nominated for permanent
+                    ECL employment by your family head (<span className="font-semibold">{pafFamily?.family_head_name || 'Head of Family'}</span>)
+                    once eligible acquired land holdings reach or exceed 2.0000 Acres under Statutory Form-A.
+                  </p>
+                  <div className="pt-2 flex flex-wrap gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Minimum 2.00 Acres Pooling Rule
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Form-A Deed Execution
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/80 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2.5 py-1 text-[11px] font-medium text-teal-800 dark:text-teal-200">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" /> Category A-1 Medical Fitness
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Family Census Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-1">
+                <p className="text-xs text-muted-foreground">Family Head</p>
+                <p className="text-base font-bold text-foreground truncate">{pafFamily?.family_head_name || '—'}</p>
+                <p className="text-[11px] text-muted-foreground">Category: {pafFamily?.category || 'Land Loser'}</p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card p-4 space-y-1">
+                <p className="text-xs text-muted-foreground">Registered Family Members</p>
+                <p className="text-base font-bold text-foreground">
+                  {pafFamily?.members?.length || 0} Members
+                </p>
+                <p className="text-[11px] text-muted-foreground">Digital PAF Census</p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card p-4 space-y-1">
+                <p className="text-xs text-muted-foreground">Verified Assets</p>
+                <p className="text-base font-bold text-foreground">
+                  {pafFamily?.assets?.length || 0} Assets Recorded
+                </p>
+                <p className="text-[11px] text-muted-foreground">Houses, Trees &amp; Wells</p>
+              </div>
+            </div>
+
+            {/* Family Member Roster List */}
+            {pafFamily?.members && pafFamily.members.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <Users className="h-4 w-4 text-teal-600" />
+                    Registered Family Members Roster
+                  </h3>
+                  <Badge variant="outline" className="text-xs">
+                    {pafFamily.members.length} Members
+                  </Badge>
+                </div>
+
+                <div className="divide-y divide-border/60">
+                  {pafFamily.members.map((m: any, idx: number) => {
+                    const isCurrent =
+                      m.member_name?.toLowerCase() === fullName.toLowerCase() ||
+                      (m.pan_last4 && panLast4 && m.pan_last4 === panLast4)
+                    return (
+                      <div
+                        key={m.member_id || idx}
+                        className={cn(
+                          'flex items-center justify-between py-2.5 px-3 rounded-lg',
+                          isCurrent ? 'bg-teal-50/60 dark:bg-teal-950/30' : ''
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={cn(
+                              'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold',
+                              isCurrent ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
+                            )}
+                          >
+                            {m.member_name?.[0] || 'M'}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                              {m.member_name}
+                              {isCurrent && (
+                                <Badge className="bg-teal-600 text-white text-[9px] px-1 py-0">You</Badge>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {m.relation} • Age: {m.age || '—'} • Gender: {m.gender || '—'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right text-xs">
+                          <span className="font-mono text-muted-foreground">
+                            {m.pan_last4
+                              ? `PAN •••• ${m.pan_last4}`
+                              : m.aadhaar_last4
+                              ? `Aadhaar •••• ${m.aadhaar_last4}`
+                              : '—'}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Help & Helpline Section */}
+            <div className="rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/80 to-indigo-50/50 p-5 dark:border-blue-900/40 dark:from-blue-950/20 dark:to-indigo-950/20">
+              <div className="flex items-start gap-4">
+                <div className="rounded-xl bg-blue-100 p-2.5 dark:bg-blue-900/40 shrink-0">
+                  <Info className="h-5 w-5 text-blue-600" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-blue-900 dark:text-blue-200">Questions about Nomination?</p>
+                  <p className="text-xs text-blue-700/80 dark:text-blue-400 leading-relaxed">
+                    For details on nomination criteria, affidavit templates, and pooling procedures, call our toll-free helpline {citizenConfig.contact.tollFreeHelpline} ({citizenConfig.contact.helplineTiming}) or visit your nearest ECL Colliery Land Office.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         ) : (
-          <>
+          <div className="space-y-6">
+            {/* Dual Entitlement Banner & Persona Switcher */}
+            {caps?.persona === 'DUAL' && (
+              <div className="rounded-2xl border border-purple-300/80 bg-gradient-to-r from-purple-50 via-indigo-50/40 to-card p-5 dark:border-purple-900/60 dark:from-purple-950/40 dark:to-card shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="bg-purple-600 text-white hover:bg-purple-700 text-xs py-0.5">
+                        Dual Entitlement
+                      </Badge>
+                      <span className="text-xs font-semibold text-purple-900 dark:text-purple-200">
+                        Dual Entitlement: Registered Landowner (PAF Head) &amp; Active Employment Nominee
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      You hold dual statutory capacities: You are a verified Landowner &amp; PAF family head with acquired land claims, and you are also an active designated nominee candidate for ECL employment.
+                    </p>
+                  </div>
+
+                  {/* Persona Switcher Buttons */}
+                  <div className="flex items-center gap-1.5 rounded-xl border border-border/80 bg-background/90 p-1.5 shadow-2xs shrink-0 self-start md:self-auto">
+                    <button
+                      onClick={() => setDualPersonaMode('LANDOWNER')}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
+                        dualPersonaMode === 'LANDOWNER'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                    >
+                      <span>🏢</span> Landowner &amp; PAF Census
+                    </button>
+
+                    <button
+                      onClick={() => setDualPersonaMode('NOMINEE')}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer',
+                        dualPersonaMode === 'NOMINEE'
+                          ? 'bg-purple-600 text-white shadow-xs'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                    >
+                      <span>👤</span> Nominee Candidate
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {caps?.persona === 'DUAL' && dualPersonaMode === 'NOMINEE' ? (
+              <NomineeDashboardView
+                citizen={{
+                  id: fullName,
+                  full_name: fullName,
+                  pan_last4: panLast4,
+                  kyc_status: currentKycStatus,
+                }}
+                nomineePools={caps.nominee_pools || []}
+                employmentApplications={caps.employment_applications || []}
+                onRefresh={() => {
+                  loadCaps()
+                  refetchClaims()
+                }}
+              />
+            ) : (
+              <div className="space-y-6">
             {/* KYC Upgrade Banner */}
             {!isKycVerified && (
               <div className="rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 p-5 dark:border-amber-800/60 dark:from-amber-950/40 dark:to-orange-950/40">
@@ -462,7 +716,10 @@ export function CitizenDashboard({
               </div>
 
               {/* Employment Status */}
-              <div className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-border/80">
+              <div
+                onClick={() => router.push('/citizen/nomination')}
+                className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 transition-all hover:shadow-md hover:border-purple-300 dark:hover:border-purple-800 cursor-pointer"
+              >
                 <div className="flex items-start gap-3">
                   <div className="rounded-lg bg-purple-50 p-2.5 dark:bg-purple-950/40 shrink-0">
                     <Briefcase className="h-6 w-6 text-purple-600" />
@@ -470,13 +727,13 @@ export function CitizenDashboard({
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-foreground">Employment Eligibility</p>
                     <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                      Check if you qualify for ECL employment as a land loser nominee.
+                      Check if you qualify for ECL employment as a land loser nominee (Form-A Nomination Act &amp; Plot Assignment).
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between">
                   <Badge variant="outline" className={cn('text-[10px]', caps?.already_employed ? 'border-purple-300 text-purple-700' : '')}>
-                    {caps?.already_employed ? 'Employed' : 'Check eligibility'}
+                    {caps?.already_employed ? 'Employed' : 'Form-A Nomination'}
                   </Badge>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-purple-600 transition-colors" />
                 </div>
@@ -506,7 +763,7 @@ export function CitizenDashboard({
 
               {/* Nominee / Family Census */}
               <div
-                onClick={() => setIsPafModalOpen(true)}
+                onClick={() => router.push('/citizen/family')}
                 className="group relative overflow-hidden rounded-xl border border-teal-200/80 bg-gradient-to-br from-teal-50/40 via-card to-card dark:border-teal-900/60 dark:from-teal-950/20 p-5 transition-all hover:shadow-md hover:border-teal-400 dark:hover:border-teal-700 cursor-pointer"
               >
                 <div className="flex items-start gap-3">
@@ -957,7 +1214,7 @@ export function CitizenDashboard({
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:text-blue-300">
-                      <Phone className="h-3 w-3" /> 1800-XXX-XXXX (Toll Free)
+                      <Phone className="h-3 w-3" /> {citizenConfig.contact.tollFreeHelpline} ({citizenConfig.contact.helplineTiming})
                     </span>
                     <span className="flex items-center gap-1.5 rounded-md bg-white/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:text-blue-300">
                       <MapPin className="h-3 w-3" /> Visit nearest ECL Unit Office
@@ -966,17 +1223,10 @@ export function CitizenDashboard({
                 </div>
               </div>
             </div>
-          </>
+              </div>
+            )}
+          </div>
         )}
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border/40 py-4 text-center text-[11px] text-muted-foreground mt-8">
-        <div className="mx-auto max-w-7xl px-4">
-          <p>{t('footer.line1', 'COALRR Citizen Portal — Coal Land Acquisition, Rehabilitation & Resettlement')}</p>
-          <p className="mt-0.5">{t('footer.line2', 'Eastern Coalfields Limited • Ministry of Coal, Govt. of India')}</p>
-        </div>
-      </footer>
 
       {/* Form-I Submission Success Dialog */}
       <FormISubmissionSuccessDialog
@@ -1014,13 +1264,6 @@ export function CitizenDashboard({
         onOpenChange={setIsWorkspaceOpen}
         templateCode={workspaceTemplateCode}
         businessId={workspaceClaimId || ''}
-      />
-
-      {/* Citizen PAF Family Roster & Digital Card Modal */}
-      <CitizenPafModal
-        open={isPafModalOpen}
-        onOpenChange={setIsPafModalOpen}
-        pafFamily={pafFamily}
       />
     </div>
   )

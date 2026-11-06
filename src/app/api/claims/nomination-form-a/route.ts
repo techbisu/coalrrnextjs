@@ -6,18 +6,27 @@ import { ok, badRequest, serverError, readJson } from '../../_lib'
 import { db } from '@/lib/db'
 import { getClaimsUseCase } from '@/infrastructure/di/Container'
 import { nomineeClaimSchema } from '@/shared/schemas/nominee-claim.schema'
-import { randomUUID, createHash } from 'crypto'
+import { randomUUID } from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { getCurrentCitizen, type CitizenAuthUser } from '@/lib/citizen-auth'
 
 export async function GET() {
   try {
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
-    if (!auth.success) return auth.response
-    const user = auth.user
+    let staffUser = auth.success ? auth.user : null
+    let citizen: CitizenAuthUser | null = null
+    if (!staffUser) {
+      citizen = await getCurrentCitizen().catch(() => null)
+      if (!citizen) {
+        if (!auth.success) return auth.response
+        return badRequest('Unauthorized')
+      }
+    }
+    const user = staffUser
 
     const claimsResult = await getClaimsUseCase.execute()
     if (!claimsResult.isSuccess) {
@@ -26,16 +35,25 @@ export async function GET() {
 
     let allClaims = claimsResult.value || []
 
-    // Privacy Scoping: If logged-in user is a Citizen (tenant_id === 'public'), return ONLY their own submitted claims!
-    if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
-      const citizenUser = user as any
-      const userEmail = (user.email || '').toLowerCase().trim()
-      const userName = (user.name || '').toLowerCase().trim()
-      const userId = (user.id || '').toLowerCase().trim()
-      let userPanHash = (citizenUser.pan_hash || citizenUser.aadhaar_hash || '').toLowerCase().trim()
+    const allowedHashes = new Set<string>()
+    let citizenOwnerId = ''
+    let citizenId = ''
 
+    if (citizen) {
+      citizenId = (citizen.id || '').toLowerCase().trim()
+      citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+      if (citizen.pan_hash) allowedHashes.add(citizen.pan_hash.toLowerCase().trim())
+      if (citizen.pan_number) {
+        const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
+        if (canonical) allowedHashes.add(canonical)
+        allowedHashes.add(citizen.pan_number.toLowerCase().trim())
+      }
+    } else if (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin'))) {
+      const citizenUser = user as any
+      citizenId = (user.id || '').toLowerCase().trim()
+      let userPanHash = (citizenUser.pan_hash || citizenUser.aadhaar_hash || '').toLowerCase().trim()
       let userPlainPan = (citizenUser.pan_number || '').trim().toUpperCase()
-      let ownerId = (citizenUser.owner_id || '').toLowerCase().trim()
+      if (citizenUser.owner_id) citizenOwnerId = citizenUser.owner_id.toLowerCase().trim()
 
       try {
         const acc = await db.account.findUnique({
@@ -43,9 +61,8 @@ export async function GET() {
           select: { id: true, owner_id: true, pan_hash: true, pan_number_enc: true },
         })
         if (acc) {
-          if (acc.owner_id) ownerId = acc.owner_id.toLowerCase().trim()
+          if (acc.owner_id) citizenOwnerId = acc.owner_id.toLowerCase().trim()
           if (acc.pan_number_enc && !userPlainPan) {
-            const { IdentityCryptoService } = await import('@/core/security/IdentityCryptoService')
             userPlainPan = IdentityCryptoService.decrypt(acc.pan_number_enc) || ''
           }
         }
@@ -54,38 +71,29 @@ export async function GET() {
       }
 
       if (userPlainPan) {
-        const { IdentityCryptoService } = await import('@/core/security/IdentityCryptoService')
         const canonicalPanHash = IdentityCryptoService.hashPAN(userPlainPan)?.toLowerCase()
-        if (canonicalPanHash) userPanHash = canonicalPanHash
+        if (canonicalPanHash) allowedHashes.add(canonicalPanHash)
+        allowedHashes.add(userPlainPan.toLowerCase())
       }
-
-      const allowedHashes = new Set<string>()
       if (userPanHash) allowedHashes.add(userPanHash)
+    }
 
-      if (userPlainPan) allowedHashes.add(userPlainPan.toLowerCase())
-
+    // Filter claims if scoped to citizen
+    if (citizen || (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin')))) {
       allClaims = allClaims.filter((c: any) => {
         const cHash = (c.citizen_id_hash || '').toLowerCase().trim()
         const cEntryBy = (c.entry_by || '').toLowerCase().trim()
         const cCitizenId = (c.citizen_id || '').toLowerCase().trim()
         const cOwnerId = (c.owner_id || '').toLowerCase().trim()
 
-        // 1. Matches PAN hash directly (legacy or std)
         if (cHash && allowedHashes.has(cHash)) return true
-
-        // 2. Matches via meta JSON
         if (c.meta && typeof c.meta === 'string') {
           for (const h of allowedHashes) {
             if (c.meta.toLowerCase().includes(h)) return true
           }
         }
-
-        // 3. Matches citizen account ID or entry_by
-        if (userId && (cCitizenId === userId || cEntryBy === userId)) return true
-
-        // 4. Matches owner_id
-        if (ownerId && cOwnerId === ownerId) return true
-
+        if (citizenId && (cCitizenId === citizenId || cEntryBy === citizenId)) return true
+        if (citizenOwnerId && cOwnerId === citizenOwnerId) return true
         return false
       })
     }
@@ -113,10 +121,9 @@ export async function GET() {
     )
 
     // Filter rule:
-    // 1. Logged-in user matching (for citizen login)
-    // 2. Approved from Form 1 (state === 'APPROVED' || ecl_approval_status === 'APPROVED')
-    // 3. Form-III (Form 3) document generated in DB
-    // 4. Monetary Cash in Lieu NOT opted for plot
+    // 1. Approved from Form 1 (state === 'APPROVED' || ecl_approval_status === 'APPROVED')
+    // 2. Form-III (Form 3) document generated in DB
+    // 3. Monetary Cash in Lieu NOT opted for plot
     const eligibleClaims = allClaims
       .filter((c: any) => {
         const isApproved = c.state === 'APPROVED' || c.ecl_approval_status === 'APPROVED' || c.is_approved === true
@@ -210,7 +217,7 @@ export async function GET() {
     const ndClaimRows = ndClaimIds.length
       ? await db.form_i_claim.findMany({
         where: { id: { in: ndClaimIds } },
-        select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+        select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true, citizen_id: true, owner_id: true },
       })
       : []
     const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
@@ -218,37 +225,73 @@ export async function GET() {
     const owners = await db.land_owner.findMany()
     const ownerMap = new Map(owners.map((o: any) => [o.pan_hash, o]))
 
-    const submittedNominations = submittedPools.map((pool) => {
-      const contributions = (pool.nominee_pool_contribution ?? []).map((c: any) => ({
-        ...c,
-        form_i_claim: ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
-      }))
-      const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
-      const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
+    const isCitizenScoped = Boolean(
+      citizen || (user && (user.tenant_id === 'public' || hasRole(user, 'citizen')) && !(isPrivileged(user) || hasRole(user, 'admin')))
+    )
 
-      const claimantNames = Array.from(new Set(claims.map((c: any) => {
-        const o: any = ownerMap.get(c.citizen_id_hash)
-        return o?.full_name || c.claimant_name
-      }).filter(Boolean))).join(', ') || 'N/A'
-      const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
-      const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
+    const submittedNominations = submittedPools
+      .filter((pool) => {
+        if (!isCitizenScoped) return true
 
-      return {
-        id: pool.pool_id,
-        nominee_name: pool.nominee_name,
-        relationship_with_landloser: pool.relationship_with_landloser || 'Son',
-        signed_form_a_doc_id: signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null,
-        pooled_acreage: Number(pool.pooled_acreage ?? 0),
-        apply_button_unlocked: pool.apply_button_unlocked,
-        claimant_name: claimantNames,
-        claim_code: claimCodes,
-        plot_numbers: plotNumbers,
-        entry_ts: pool.entry_ts,
-        updt_ts: pool.updt_ts,
-        has_application: Array.isArray(pool.application) && pool.application.length > 0,
-        plots_count: allPlots.length,
-      }
-    })
+        // 1. Is nominee candidate?
+        if (pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())) {
+          return true
+        }
+
+        // 2. Is contributing landowner?
+        if (pool.owner_id && citizenOwnerId && pool.owner_id.toLowerCase() === citizenOwnerId) {
+          return true
+        }
+
+        const poolContribs = pool.nominee_pool_contribution ?? []
+        for (const c of poolContribs) {
+          const cl = ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '')
+          if (cl) {
+            const clHash = (cl.citizen_id_hash || '').toLowerCase().trim()
+            if (clHash && allowedHashes.has(clHash)) return true
+            if (citizenId && (cl.citizen_id === citizenId)) return true
+            if (citizenOwnerId && cl.owner_id && cl.owner_id.toLowerCase() === citizenOwnerId) return true
+          }
+        }
+
+        return false
+      })
+      .map((pool) => {
+        const contributions = (pool.nominee_pool_contribution ?? []).map((c: any) => ({
+          ...c,
+          form_i_claim: ndClaimMap.get(c.form_i_claim_id ?? c.share_register?.claim_id ?? '') ?? null,
+        }))
+        const claims = contributions.map((c) => c.form_i_claim).filter(Boolean)
+        const allPlots = claims.flatMap((c: any) => c?.form_i_claim_plot || [])
+
+        const claimantNames = Array.from(new Set(claims.map((c: any) => {
+          const o: any = ownerMap.get(c.citizen_id_hash)
+          return o?.full_name || c.claimant_name
+        }).filter(Boolean))).join(', ') || 'N/A'
+        const claimCodes = Array.from(new Set(claims.map((c) => c?.claim_code).filter(Boolean))).join(', ') || 'N/A'
+        const plotNumbers = Array.from(new Set(allPlots.map((p: any) => getDisplayPlotNo(p.plot_no)).filter(Boolean))).join(', ') || 'N/A'
+
+        const isCandidate = Boolean(
+          isCitizenScoped && pool.nominee_pan_hash && allowedHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+        )
+
+        return {
+          id: pool.pool_id,
+          nominee_name: pool.nominee_name,
+          relationship_with_landloser: pool.relationship_with_landloser || 'Son',
+          signed_form_a_doc_id: signedDocMap.get(pool.pool_id) || (pool as any).signed_form_a_doc_id || null,
+          pooled_acreage: Number(pool.pooled_acreage ?? 0),
+          apply_button_unlocked: pool.apply_button_unlocked,
+          claimant_name: claimantNames,
+          claim_code: claimCodes,
+          plot_numbers: plotNumbers,
+          entry_ts: pool.entry_ts,
+          updt_ts: pool.updt_ts,
+          has_application: Array.isArray(pool.application) && pool.application.length > 0,
+          plots_count: allPlots.length,
+          role_in_pool: isCitizenScoped ? (isCandidate ? 'NOMINEE' : 'LANDOWNER') : 'STAFF',
+        }
+      })
 
     return ok({
       claims: eligibleClaims,
@@ -257,6 +300,7 @@ export async function GET() {
       total_eligible_count: eligiblePlots.length,
       nominated_count: eligiblePlots.filter((p: any) => p.nominee_info).length,
       pending_nomination_count: eligiblePlots.filter((p: any) => !p.nominee_info).length,
+      is_citizen: isCitizenScoped,
     })
   } catch (e: any) {
     return serverError('Failed to load nomination claims', e.message || String(e))
@@ -266,7 +310,15 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi(['pool.contribute', 'pool.create', 'employment.apply', '*'])
-    if (!auth.success) return auth.response
+    let staffUser = auth.success ? auth.user : null
+    let citizen: CitizenAuthUser | null = null
+    if (!staffUser) {
+      citizen = await getCurrentCitizen().catch(() => null)
+      if (!citizen) {
+        if (!auth.success) return auth.response
+        return badRequest('Unauthorized')
+      }
+    }
 
     const body = await readJson<any>(req)
     const parseResult = nomineeClaimSchema.safeParse(body)
@@ -295,6 +347,31 @@ export async function POST(req: NextRequest) {
       return badRequest('Form-I Claim not found')
     }
 
+    // If citizen, verify ownership of claim
+    if (citizen) {
+      const allowedPanHashes = new Set<string>()
+      if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
+      if (citizen.pan_number) {
+        const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
+        if (canonical) allowedPanHashes.add(canonical)
+        allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
+      }
+      const cHash = (claim.citizen_id_hash || '').toLowerCase().trim()
+      const cCitizenId = (claim.citizen_id || '').toLowerCase().trim()
+      const cOwnerId = (claim.owner_id || '').toLowerCase().trim()
+      const citizenOwnerId = (citizen.owner_id || '').toLowerCase().trim()
+      const citizenId = (citizen.id || '').toLowerCase().trim()
+
+      const isOwner =
+        (cHash && allowedPanHashes.has(cHash)) ||
+        (citizenId && cCitizenId === citizenId) ||
+        (citizenOwnerId && cOwnerId === citizenOwnerId)
+
+      if (!isOwner) {
+        return badRequest('You can only create nominations for your own verified land claims')
+      }
+    }
+
     // Calculate total available plot share area for this claim/selected plots
     const maxAvailablePlotShare = (claim.form_i_claim_plot || []).reduce(
       (sum, p) => sum + (Number(p.own_share_acres) || 0),
@@ -315,7 +392,7 @@ export async function POST(req: NextRequest) {
     const cleanNomineeId = nominee_aadhaar_epic.trim().toUpperCase()
     const nomineeHash = IdentityCryptoService.hashPAN(cleanNomineeId)!
 
-
+    const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'PORTAL')
 
     // Upsert nominee pool
     let pool = await db.employment_nominee_pool.findFirst({
@@ -329,9 +406,11 @@ export async function POST(req: NextRequest) {
           nominee_pan_hash: nomineeHash,
           proj_cd: (claim as any).proj_cd || 'DEFAULT',
           nominee_name,
+          relationship_with_landloser: relationship_with_landloser || 'Son',
+          owner_id: claim.owner_id || (citizen?.owner_id ?? null),
           pooled_acreage: totalShareAcres as any,
           apply_button_unlocked: totalShareAcres >= 2.0,
-          entry_by: 'PORTAL',
+          entry_by: actorId,
         },
       })
     } else {
@@ -341,8 +420,41 @@ export async function POST(req: NextRequest) {
         data: {
           pooled_acreage: newPooled as any,
           apply_button_unlocked: newPooled >= 2.0,
+          updt_by: actorId,
         },
       })
+    }
+
+    // Ensure share_register entry exists for FK constraint
+    let shareReg = await db.share_register.findFirst({
+      where: {
+        OR: [
+          { claim_id: claim.id },
+          { share_reg_id: claim.id },
+        ],
+      },
+    })
+
+    const shareRegId = shareReg ? shareReg.share_reg_id : claim.id
+
+    if (!shareReg) {
+      try {
+        await db.share_register.create({
+          data: {
+            share_reg_id: shareRegId,
+            proposal_id: (claim as any).proposal_id || randomUUID(),
+            schedule_id: BigInt(1),
+            acq_mode_id: BigInt(1),
+            plot_id: BigInt(1),
+            owner_id: claim.owner_id || (citizen?.owner_id ?? null),
+            claim_id: claim.id,
+            pan_hash: claim.citizen_id_hash || citizen?.pan_hash || null,
+            entry_by: actorId,
+          },
+        })
+      } catch {
+        // Ignored if already exists
+      }
     }
 
     // Create contribution link
@@ -350,19 +462,22 @@ export async function POST(req: NextRequest) {
       where: {
         pool_id_share_reg_id: {
           pool_id: pool.pool_id,
-          share_reg_id: claim.id,
+          share_reg_id: shareRegId,
         },
       },
       update: {
         share_acres: totalShareAcres as any,
+        form_i_claim_id: claim.id,
+        updt_by: actorId,
       },
       create: {
         id: randomUUID(),
         pool_id: pool.pool_id,
-        share_reg_id: claim.id,
+        share_reg_id: shareRegId,
         form_i_claim_id: claim.id,
         share_acres: totalShareAcres as any,
         nomination_source: 'PORTAL',
+        entry_by: actorId,
       },
     })
 
@@ -380,12 +495,83 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const auth = await authorizeApi(['pool.file.workspace.upload', 'pool.contribute', 'employment.apply', '*'])
-    if (!auth.success) return auth.response
+    let staffUser = auth.success ? auth.user : null
+    let citizen: CitizenAuthUser | null = null
+    if (!staffUser) {
+      citizen = await getCurrentCitizen().catch(() => null)
+      if (!citizen) {
+        if (!auth.success) return auth.response
+        return badRequest('Unauthorized')
+      }
+    }
 
     const body = await readJson<{ pool_id: string; signed_form_a_doc_id: string }>(req)
     if (!body || !body.pool_id || !body.signed_form_a_doc_id) {
       return badRequest('pool_id and signed_form_a_doc_id are required')
     }
+
+    const pool = await db.employment_nominee_pool.findUnique({
+      where: { pool_id: body.pool_id },
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+      },
+    })
+
+    if (!pool) {
+      return badRequest('Nominee pool not found')
+    }
+
+    if (citizen) {
+      const allowedPanHashes = new Set<string>()
+      if (citizen.pan_hash) allowedPanHashes.add(citizen.pan_hash.toLowerCase().trim())
+      if (citizen.pan_number) {
+        const canonical = IdentityCryptoService.hashPAN(citizen.pan_number)?.toLowerCase()
+        if (canonical) allowedPanHashes.add(canonical)
+        allowedPanHashes.add(citizen.pan_number.toLowerCase().trim())
+      }
+
+      // 1. Is nominee candidate?
+      const isNominee = pool.nominee_pan_hash && allowedPanHashes.has(pool.nominee_pan_hash.toLowerCase().trim())
+
+      // 2. Is landowner?
+      let isLandowner = false
+      if (citizen.owner_id && pool.owner_id && citizen.owner_id.toLowerCase() === pool.owner_id.toLowerCase()) {
+        isLandowner = true
+      }
+      if (!isLandowner) {
+        const contribClaimIds = (pool.nominee_pool_contribution ?? [])
+          .map((c) => c.form_i_claim_id ?? c.share_register?.claim_id)
+          .filter(Boolean) as string[]
+
+        if (contribClaimIds.length > 0) {
+          const matchedClaims = await db.form_i_claim.findMany({
+            where: { id: { in: contribClaimIds } },
+            select: { citizen_id_hash: true, citizen_id: true, owner_id: true },
+          })
+          const citizenId = (citizen.id || '').toLowerCase()
+          const citizenOwnerId = (citizen.owner_id || '').toLowerCase()
+
+          isLandowner = matchedClaims.some((c) => {
+            const cHash = (c.citizen_id_hash || '').toLowerCase()
+            return (
+              (cHash && allowedPanHashes.has(cHash)) ||
+              (c.citizen_id && c.citizen_id.toLowerCase() === citizenId) ||
+              (citizenOwnerId && c.owner_id && c.owner_id.toLowerCase() === citizenOwnerId)
+            )
+          })
+        }
+      }
+
+      if (!isNominee && !isLandowner) {
+        return badRequest('Unauthorized: You can only upload signed Form-A documents for your own nomination pool')
+      }
+    }
+
+    const actorId = staffUser?.id ? String(staffUser.id) : (citizen ? citizen.id : 'system')
 
     const existing = await db.file_attachment.findFirst({
       where: {
@@ -400,7 +586,7 @@ export async function PATCH(req: NextRequest) {
         data: {
           file_id: body.signed_form_a_doc_id,
           updt_ts: new Date(),
-          updt_by: auth.user?.id || 'system',
+          updt_by: actorId,
         },
       })
     } else {
@@ -412,7 +598,7 @@ export async function PATCH(req: NextRequest) {
           file_id: body.signed_form_a_doc_id,
           entry_ts: new Date(),
           updt_ts: new Date(),
-          entry_by: auth.user?.id || 'system',
+          entry_by: actorId,
         },
       })
     }

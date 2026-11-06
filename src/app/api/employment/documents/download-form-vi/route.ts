@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { FormVIResolver } from '@/modules/document-engine/application/resolvers/FormVIResolver'
 import { DocxGeneratorEngine, PdfService } from '@/lib/engines'
+import { uploadFileUseCase } from '@/infrastructure/di/modules/file.di'
+import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { db } from '@/lib/db'
@@ -132,7 +134,7 @@ export async function GET(req: NextRequest) {
       ...(resolved.tables as any),
     }
 
-    // 5. Generate DOCX from Form-VI-Template.docx
+    // 5. Generate document and convert strictly to immutable PDF (Statutory Anti-Tampering Rule)
     const docxBuffer = DocxGeneratorEngine.generate('Form-VI-Template.docx', payload)
 
     const nomineeName = String(resolved.fields.NomineeName || 'Nominee')
@@ -140,26 +142,29 @@ export async function GET(req: NextRequest) {
     const safeCode = String(resolved.fields.ApplicationCode || targetId)
       .replace(/[^a-zA-Z0-9_-]/g, '_')
 
-    // 6. Format selection: PDF conversion or DOCX attachment
-    if (format === 'pdf') {
-      try {
-        const pdfBuffer = await PdfService.convertToPdf(docxBuffer)
-        return new NextResponse(new Uint8Array(pdfBuffer), {
-          headers: {
-            'Content-Type': 'application/pdf',
-            'Content-Disposition': `attachment; filename="Form-VI_${nomineeName}_${safeCode}.pdf"`,
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
-        })
-      } catch (pdfErr) {
-        console.warn('[Form-VI Download] PDF conversion failed, falling back to DOCX download:', pdfErr)
-      }
+    // 6. Deliver strictly as PDF (Statutory requirement: no editable DOCX downloads allowed)
+    const pdfBuffer = await PdfService.convertToPdf(docxBuffer)
+
+    // 7. Persist generated PDF artifact in File Management Service (file_record + file_attachment)
+    try {
+      await uploadFileUseCase.execute({
+        buffer: pdfBuffer,
+        originalName: `Form-VI_${nomineeName}_${safeCode}.pdf`,
+        mimeType: 'application/pdf',
+        sizeBytes: pdfBuffer.length,
+        ownerId: app?.nominee_owner_id || pool?.owner_id || 'system',
+        entityType: app ? CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION : CHECKABLE_ENTITY_TYPES.NOMINEE_POOL,
+        entityId: app?.application_id || pool?.pool_id,
+        module: 'EMPLOYMENT_APPLICATION',
+      })
+    } catch (uploadErr) {
+      console.warn('[Download Form-VI] File manager attachment non-fatal warning:', uploadErr)
     }
 
-    return new NextResponse(new Uint8Array(docxBuffer), {
+    return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition': `attachment; filename="Form-VI_${nomineeName}_${safeCode}.docx"`,
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="Form-VI_${nomineeName}_${safeCode}.pdf"`,
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
     })
@@ -168,3 +173,4 @@ export async function GET(req: NextRequest) {
     return new NextResponse(error.message || 'Server Error generating Form-VI', { status: 500 })
   }
 }
+

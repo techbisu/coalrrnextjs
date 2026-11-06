@@ -14,6 +14,8 @@ export const Container = {
   issueEvictionNoticeUseCase: InfraContainer.issueEvictionNoticeUseCase,
   resolveEncroachmentUseCase: InfraContainer.resolveEncroachmentUseCase,
   citizenNotificationDispatcher: InfraContainer.citizenNotificationDispatcher,
+  applyEmploymentUseCase: InfraContainer.applyEmploymentUseCase,
+  employmentRepository: InfraContainer.employmentRepository,
 }
 
 export * from '@/infrastructure/di/Container'

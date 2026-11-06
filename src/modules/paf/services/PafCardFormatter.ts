@@ -24,6 +24,13 @@ export interface FormattedPafCardData {
   cardNo: string
   cardType: string
   cardStatus: string
+
+  // Statutory Card Details
+  category?: string
+  projectCode?: string
+  collieryName?: string
+  villageName?: string
+  issueDate?: string
 }
 
 export class PafCardFormatter {
@@ -167,6 +174,26 @@ export class PafCardFormatter {
 
     const consentStatement = pafCardConfig.policy.consentNoticeTemplate.replace('{datetime}', consentDateStr)
 
+    // 10. Statutory Card Details
+    const category = family.category || family.census_category || cardData.category || 'HOMESTEAD_LOSER'
+    const projectCode = family.project_code || family.project?.project_code || cardData.project_code || 'ECL-SP-01'
+    const collieryName = family.colliery_name || family.colliery?.colliery_name || cardData.colliery_name || 'Central Colliery'
+    const villageName = family.mouza?.mouza_name || family.socioeconomic?.village || family.village || cardData.village_name || 'Sitarampur'
+
+    let issueDate = '05 Nov, 2026'
+    const rawIssueDate = card?.issued_at || card?.created_at || family.entry_ts || family.created_at || new Date()
+    try {
+      const idDate = typeof rawIssueDate === 'bigint' ? new Date(Number(rawIssueDate)) : new Date(rawIssueDate)
+      if (!isNaN(idDate.getTime())) {
+        const day = String(idDate.getDate()).padStart(2, '0')
+        const month = idDate.toLocaleString('en-US', { month: 'short' })
+        const year = idDate.getFullYear()
+        issueDate = `${day} ${month}, ${year}`
+      }
+    } catch {
+      // keep fallback
+    }
+
     return {
       holderName,
       careOf,
@@ -186,6 +213,11 @@ export class PafCardFormatter {
       cardNo,
       cardType: card?.card_type || 'ORIGINAL',
       cardStatus: card?.card_status || 'ACTIVE',
+      category,
+      projectCode,
+      collieryName,
+      villageName,
+      issueDate,
     }
   }
 }

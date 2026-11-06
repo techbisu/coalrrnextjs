@@ -59,7 +59,6 @@ export class GetNomineePoolsUseCase
           status,
           contribution_count: p._count?.nominee_pool_contribution ?? 0,
           application: appDto,
-          m10_navigation_url: appDto ? `/employment?id=${appDto.application_id}` : null,
           entry_ts: typeof p.entry_ts === 'bigint' ? Number(p.entry_ts) : (p.entry_ts ? Number(p.entry_ts) : 0),
         }
       })

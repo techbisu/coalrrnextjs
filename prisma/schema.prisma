@@ -165,6 +165,7 @@ model mouza {
   gis_enable     Boolean         @default(false)
   halka_no       String?         @db.VarChar(2)
   plot_schedule  plot_schedule[]
+  rnr_colonies   colony[]         @relation("colony_mouza")
 
   @@schema("master")
 }
@@ -287,6 +288,8 @@ model Project {
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
   paf_family                paf_family[]
+  rnr_colonies              colony[]                  @relation("colony_project")
+  compensation_payroll      compensation_payroll[]
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -462,7 +465,7 @@ model captcha_config {
 
 model compensation_payroll {
   id                        String                      @id
-  project_id                String
+  proj_cd                   String                      @db.VarChar(30)
   payroll_code              String
   multiplication_factor     Decimal                     @default(1.0000) @db.Decimal(6, 4)
   state                     String                      @default("Drafting")
@@ -479,9 +482,10 @@ model compensation_payroll {
   is_s14_agreed             Boolean                     @default(false)
   acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
   acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+  project                   Project                     @relation(fields: [proj_cd], references: [projCd], onDelete: Cascade, map: "fk_compensation_payroll_project")
   compensation_payroll_line compensation_payroll_line[]
 
-  @@index([project_id], map: "idx_compensation_payroll_project")
+  @@index([proj_cd], map: "idx_compensation_payroll_project")
   @@index([state], map: "idx_compensation_payroll_state")
   @@index([proposal_id], map: "idx_compensation_payroll_proposal", where: raw("(proposal_id IS NOT NULL)"))
   @@schema("payroll")
@@ -1663,6 +1667,8 @@ model paf_family {
   paf_family           paf_family?         @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
   other_paf_family     paf_family[]        @relation("paf_familyTopaf_family")
   paf_family_member    paf_family_member[]
+  colony_plots         colony_plot[]       @relation("colony_plot_paf")
+  plot_allotments      plot_allotment[]    @relation("plot_allotment_paf")
 
   @@unique([proposal_id, pan_hash], map: "uq_paf_pan_per_proposal", where: raw("(superseded_by IS NULL)"))
   @@index([proposal_id], map: "idx_paf_proposal")
@@ -1996,6 +2002,65 @@ model sor_rate {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model colony {
+  colony_id    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  colony_code  String    @unique @db.VarChar(50)
+  colony_name  String    @db.VarChar(200)
+  proj_cd      String?   @db.VarChar(30)
+  mouza_lgd    BigInt?
+  total_plots  Int       @default(0)
+  is_urban     Boolean   @default(false)
+  status       String    @default("ACTIVE") @db.VarChar(20)
+  entry_by     String?   @default("system") @db.VarChar(64)
+  entry_ts     DateTime? @default(now()) @db.Timestamp(6)
+  project      Project?  @relation("colony_project", fields: [proj_cd], references: [projCd], onDelete: NoAction, onUpdate: NoAction, map: "colony_proj_cd_fkey")
+  mouza        mouza?    @relation("colony_mouza", fields: [mouza_lgd], references: [mouza_lgd], onDelete: NoAction, onUpdate: NoAction, map: "colony_mouza_lgd_fkey")
+
+  @@schema("rnr")
+}
+
+model colony_plot {
+  id                String    @id
+  colony_code       String    @db.VarChar(50)
+  plot_no           String    @db.VarChar(30)
+  area_sqm          Decimal   @default(100.00) @db.Decimal(10, 2)
+  status            String    @default("VACANT") @db.VarChar(20)
+  allotted_paf_id   String?   @db.VarChar(64)
+  allotment_ref     String?   @db.VarChar(100)
+  allotted_at       DateTime? @db.Timestamp(6)
+  allotted_by       String?   @db.VarChar(64)
+  possession_status String?   @default("PENDING") @db.VarChar(30)
+  possession_date   DateTime? @db.Timestamp(6)
+  entry_by          String?   @default("system") @db.VarChar(64)
+  entry_ts          DateTime? @default(now()) @db.Timestamp(6)
+  updt_ts           DateTime? @db.Timestamp(6)
+  paf_family        paf_family? @relation("colony_plot_paf", fields: [allotted_paf_id], references: [paf_id], onDelete: NoAction, onUpdate: NoAction, map: "colony_plot_allotted_paf_id_fkey")
+
+  @@unique([colony_code, plot_no], map: "uq_colony_plot")
+  @@unique([allotted_paf_id], map: "uq_colony_plot_allotment")
+  @@schema("rnr")
+}
+
+model plot_allotment {
+  allotment_id      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allotment_ref     String    @unique @db.VarChar(100)
+  paf_id            String    @db.VarChar(64)
+  colony_code       String    @db.VarChar(50)
+  plot_no           String    @db.VarChar(30)
+  plot_area_sqm     Decimal   @default(100.00) @db.Decimal(10, 2)
+  allotted_at       DateTime  @default(now()) @db.Timestamp(6)
+  allotted_by       String?   @default("system") @db.VarChar(64)
+  status            String    @default("ALLOTTED") @db.VarChar(30)
+  possession_status String?   @default("POSSESSION_GIVEN") @db.VarChar(30)
+  order_no          String?   @db.VarChar(100)
+  entry_by          String?   @default("system") @db.VarChar(64)
+  entry_ts          DateTime? @default(now()) @db.Timestamp(6)
+  paf_family        paf_family @relation("plot_allotment_paf", fields: [paf_id], references: [paf_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_allotment_paf_id_fkey")
+
+  @@unique([paf_id], map: "uq_rnr_plot_allotment_paf")
+  @@schema("rnr")
+}
+
 model payroll {
   id               String        @id
   payroll_code     String

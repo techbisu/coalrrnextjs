@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CheckNominationEligibilityUseCase } from '@/application/use-cases/employment/CheckNominationEligibilityUseCase';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
+import { PrismaNomineePoolRepository } from '@/infrastructure/persistence/repositories/PrismaNomineePoolRepository';
 import { db } from '@/lib/db';
 import { Result } from '@/core/result/Result';
 
@@ -58,10 +59,7 @@ describe('CheckNominationEligibilityUseCase', () => {
     ledgers = [];
     claimPlots = [];
 
-    mockRepo = {
-      findPoolById: vi.fn(),
-    } as unknown as INomineePoolRepository;
-
+    mockRepo = new PrismaNomineePoolRepository();
     useCase = new CheckNominationEligibilityUseCase(mockRepo);
     vi.clearAllMocks();
   });

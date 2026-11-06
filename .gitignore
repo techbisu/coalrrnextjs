@@ -71,3 +71,4 @@ db/*.txt
 .freebuff/
 .kilo/
 coalrr-pod.local.yaml
+.worktrees/

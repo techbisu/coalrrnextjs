@@ -1,0 +1,1033 @@
+/**
+ * PrismaPafFamilyRepository
+ *
+ * Implementation of IPafFamilyRepository using Prisma Client for paf.* schema tables.
+ */
+import { nowEpoch } from '@/shared/utils/epoch';
+import { db } from '@/lib/db'
+import { Prisma } from '@/lib/generated/prisma/client'
+import { Ok, Fail, type Result } from '@/core/result/Result'
+import type {
+  IPafFamilyRepository,
+  PafFamilyDetail,
+  PafFamilyListItem,
+  PafCensusStats,
+  PafAssetRow,
+  PafMemberRow,
+  CreateAssetDto,
+  CreateMemberDto,
+  PafDuplicatePanResult,
+  PafCardRow,
+  CreatePafCardDto,
+} from '@/modules/paf/interfaces/IPafFamilyRepository'
+import type { PafFamilyProps } from '@/domain/entities/paf/PafFamily'
+import type { PafCensusState } from '@/core/config/paf.config'
+import { PAF_EXEMPT_ASSET_CLASSES } from '@/core/config/paf.config'
+import { PafId } from '@/domain/value-objects/PafId'
+import { randomUUID } from 'crypto'
+
+// ============================================================
+// Helper to map raw Prisma rows
+// ============================================================
+
+function rowToFamilyDetail(row: any, assets: any[], members: any[]): PafFamilyDetail {
+  return {
+    paf_id: row.paf_id,
+    proposal_id: row.proposal_id,
+    proj_cd: row.proj_cd,
+    family_head_name: row.family_head_name,
+    pan_hash: row.pan_hash,      // NOTE: never exposed in API response
+    pan_last4: row.pan_last4,
+    pan_verified: row.pan_verified,
+    pan_verified_by: row.pan_verified_by,
+    pan_verified_ts: row.pan_verified_ts,
+    aadhaar_hash: row.aadhaar_hash,
+    aadhaar_last4: row.aadhaar_last4,
+    owner_id: row.owner_id ?? null,
+    category: row.category,
+    category_description: row.category_description,
+    dependency_years: row.dependency_years,
+    sc_st_obc: row.sc_st_obc,
+    is_bpl: row.is_bpl,
+    is_female_headed: row.is_female_headed,
+    has_disabled_member: row.has_disabled_member,
+    income_source: row.income_source,
+    occupation: row.occupation,
+    socioeconomic: (row.socioeconomic as Record<string, unknown>) ?? {},
+    census_state: row.census_state,
+    source: row.source,
+    superseded_by: row.superseded_by,
+    entry_by: row.entry_by,
+    entry_ts: BigInt(row.entry_ts ?? 0),
+    updt_by: row.updt_by,
+    updt_ts: row.updt_ts ? BigInt(row.updt_ts) : null,
+    assets: assets.map(rowToAsset),
+    members: members.map(rowToMember),
+  }
+}
+
+function rowToAsset(row: any): PafAssetRow {
+  return {
+    asset_id: row.asset_id,
+    paf_id: row.paf_id,
+    asset_class: row.asset_class,
+    asset_type: row.asset_type,
+    description: row.description,
+    schedule_id: row.schedule_id ? BigInt(row.schedule_id) : null,
+    mouza_lgd: row.mouza_lgd,
+    plot_no: row.plot_no,
+    geometry: row.geometry,
+    quantity: Number(row.quantity),
+    unit: row.unit,
+    dimensions: row.dimensions,
+    freeze_status: row.freeze_status,
+    justification: row.justification ?? null,
+    asset_state: row.asset_state,
+    entry_ts: BigInt(row.entry_ts ?? 0),
+    entry_by: row.entry_by,
+  }
+}
+
+function rowToMember(row: any): PafMemberRow {
+  return {
+    member_id: row.member_id,
+    paf_id: row.paf_id,
+    member_name: row.member_name,
+    relation: row.relation,
+    age: row.age,
+    gender: row.gender,
+    aadhaar_last4: row.aadhaar_last4,
+    pan_last4: row.pan_last4,
+    pan_hash: row.pan_hash ?? null,
+    is_dependent: row.is_dependent,
+    owner_id: row.owner_id ?? null,
+    entry_ts: BigInt(row.entry_ts ?? 0),
+  }
+}
+
+// ============================================================
+// Repository
+// ============================================================
+
+export class PrismaPafFamilyRepository implements IPafFamilyRepository {
+  /**
+   * Resolves the project code (master.project.proj_cd) for a proposal.
+   * Satisfies fk_paf_family_project foreign key constraint.
+   */
+  async findProjectCodeByProposalId(proposalId: string): Promise<string | null> {
+    try {
+      if (proposalId) {
+        const proposal = await db.acq_proposal.findUnique({
+          where: { proposal_id: proposalId },
+          select: { proj_cd: true },
+        })
+        if (proposal?.proj_cd) {
+          return proposal.proj_cd
+        }
+      }
+      const defaultProject = await db.project.findFirst({
+        where: { isActive: true },
+        select: { projCd: true },
+      })
+      return defaultProject?.projCd ?? '204999M9990001'
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Allocates a unique PAF ID matching the digital card sample code:
+   * Format: XXXX-AAAA-XXXX-XXXX (e.g. D763-4101-E9FD-ADC9)
+   * Embeds the proposal/area code inside the ID with 48 bits of cryptographic entropy.
+   * Performs collision-free database verification against paf.paf_family.
+   */
+  async allocatePafId(areaOrProposalId?: string): Promise<Result<string, string>> {
+    try {
+      let areaCd = ''
+      const param = areaOrProposalId?.trim()
+
+      if (param) {
+        // If param looks like a UUID (proposalId), query proposal's area_cd
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(param)) {
+          const proposal = await db.acq_proposal.findUnique({
+            where: { proposal_id: param },
+            select: { area_cd: true },
+          })
+          if (proposal?.area_cd) {
+            areaCd = String(proposal.area_cd)
+          }
+        } else if (/^\d{1,6}$/.test(param)) {
+          // Direct numeric area code passed (e.g. '4101' or '101')
+          areaCd = param
+        } else {
+          // Project code or string with embedded digits
+          const clean = param.replace(/[^0-9]/g, '')
+          if (clean.length > 0) {
+            areaCd = clean.slice(0, 4)
+          }
+        }
+      }
+
+      // Fail loud: missing area_cd returns named error (BR-21), never a silent default
+      if (!areaCd || !areaCd.replace(/\D/g, '')) {
+        return Fail('PAF_ID_AREA_REQUIRED')
+      }
+
+      // Generate unique 16-digit numeric PAF ID (DEC-11, BR-36) with embedded area code
+      // Retry loop to guarantee zero database collision
+      const MAX_ATTEMPTS = 5
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        const candidate = PafId.generate(areaCd)
+        const existing = await db.paf_family.findUnique({
+          where: { paf_id: candidate },
+          select: { paf_id: true },
+        })
+        if (!existing) {
+          return Ok(candidate)
+        }
+      }
+
+      return Fail(`PAF_ID_ALLOCATION_COLLISION_EXHAUSTED: Failed after ${MAX_ATTEMPTS} attempts`)
+    } catch (e) {
+      if (e instanceof Error && e.message === 'PAF_ID_AREA_REQUIRED') {
+        return Fail('PAF_ID_AREA_REQUIRED')
+      }
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async create(props: PafFamilyProps): Promise<Result<PafFamilyDetail, string>> {
+    let currentPafId = props.paf_id
+    const MAX_INSERT_ATTEMPTS = 3
+
+    // Ensure proj_cd is a valid project in master.project to satisfy fk_paf_family_project
+    let targetProjCd = props.proj_cd
+    if (!targetProjCd || targetProjCd === 'ECL') {
+      const resolved = await this.findProjectCodeByProposalId(props.proposal_id)
+      if (resolved) {
+        targetProjCd = resolved
+      } else {
+        targetProjCd = '204999M9990001'
+      }
+    }
+
+    for (let attempt = 1; attempt <= MAX_INSERT_ATTEMPTS; attempt++) {
+      try {
+        await db.paf_family.create({
+          data: {
+            paf_id: currentPafId,
+            proposal_id: props.proposal_id,
+            proj_cd: targetProjCd,
+            family_head_name: props.family_head_name,
+            pan_hash: props.pan_hash,
+            pan_last4: props.pan_last4,
+            pan_verified: props.pan_verified,
+            pan_verified_by: props.pan_verified_by ?? null,
+            pan_verified_ts: props.pan_verified_ts ?? null,
+            aadhaar_hash: props.aadhaar_hash ?? null,
+            aadhaar_last4: props.aadhaar_last4 ?? null,
+            owner_id: props.owner_id ?? null,
+            category: props.category,
+            category_description: props.category_description ?? null,
+            dependency_years: props.dependency_years ?? null,
+            sc_st_obc: props.sc_st_obc ?? null,
+            is_bpl: props.is_bpl ?? false,
+            is_female_headed: props.is_female_headed ?? false,
+            has_disabled_member: props.has_disabled_member ?? false,
+            income_source: props.income_source ?? null,
+            occupation: props.occupation ?? null,
+            socioeconomic: (props.socioeconomic ?? {}) as any,
+            census_state: props.census_state,
+            source: props.source,
+            entry_by: props.entry_by,
+            entry_ts: BigInt(props.entry_ts),
+          },
+        })
+        const detail = await this.findById(currentPafId)
+        if (!detail) return Fail('paf.create_returned_null')
+        return Ok(detail)
+      } catch (e: any) {
+        const msg = e instanceof Error ? e.message : String(e)
+
+        // Check if collision is on primary key paf_id (microsecond concurrency race)
+        const isPafIdCollision =
+          msg.includes('paf_family_pkey') ||
+          msg.includes('Key (paf_id)') ||
+          (e?.code === 'P2002' && (e?.meta?.target?.includes?.('paf_id') || msg.includes('paf_id')))
+
+        if (isPafIdCollision && attempt < MAX_INSERT_ATTEMPTS) {
+          const realloc = await this.allocatePafId(props.proposal_id)
+          if (realloc.isSuccess) {
+            currentPafId = realloc.value
+            continue
+          }
+        }
+
+        if (
+          msg.includes('uq_paf_pan_per_proposal') ||
+          msg.includes('pan_hash') ||
+          (e?.code === 'P2002' && (e?.meta?.target?.includes?.('pan_hash') || e?.meta?.target?.includes?.('proposal_id')))
+        ) {
+          return Fail('paf.duplicate_pan_in_proposal')
+        }
+
+        if (isPafIdCollision) {
+          return Fail('paf.paf_id_collision')
+        }
+
+        return Fail(msg)
+      }
+    }
+
+    return Fail('paf.create_failed_after_retries')
+  }
+
+  async saveDraft(pafId: string, patch: Partial<PafFamilyProps>): Promise<Result<void, string>> {
+    try {
+      const now = Date.now()
+      await db.$executeRaw`
+        UPDATE paf.paf_family SET
+          family_head_name  = COALESCE(${patch.family_head_name ?? null}, family_head_name),
+          owner_id          = COALESCE(${patch.owner_id ?? null}::uuid, owner_id),
+          category          = COALESCE(${patch.category ?? null}, category),
+          category_description = COALESCE(${patch.category_description ?? null}, category_description),
+          dependency_years  = COALESCE(${patch.dependency_years ?? null}, dependency_years),
+          sc_st_obc         = COALESCE(${patch.sc_st_obc ?? null}, sc_st_obc),
+          is_bpl            = COALESCE(${patch.is_bpl ?? null}, is_bpl),
+          is_female_headed  = COALESCE(${patch.is_female_headed ?? null}, is_female_headed),
+          has_disabled_member = COALESCE(${patch.has_disabled_member ?? null}, has_disabled_member),
+          income_source     = COALESCE(${patch.income_source ?? null}, income_source),
+          occupation        = COALESCE(${patch.occupation ?? null}, occupation),
+          socioeconomic     = COALESCE(${patch.socioeconomic ? JSON.stringify(patch.socioeconomic) : null}::jsonb, socioeconomic),
+          updt_by           = ${patch.updt_by ?? null},
+          updt_ts           = ${now}
+        WHERE paf_id = ${pafId}
+          AND census_state IN ('INTAKE', 'FIELDSURVEY', 'AWAITING_CENSUS')
+          AND superseded_by IS NULL
+      `
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async updateCensusState(
+    pafId: string,
+    state: PafCensusState,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>> {
+    try {
+      const client = (tx ?? db) as typeof db
+      const res = await client.paf_family.updateMany({
+        where: { paf_id: pafId, superseded_by: null },
+        data: {
+          census_state: state,
+          updt_by: updtBy,
+          updt_ts: BigInt(Date.now()),
+        },
+      })
+      // A zero-row update means the family is missing or superseded. Reporting
+      // success here would let a caller "lock" a record that no longer exists.
+      if (!res || res.count < 1) {
+        return Fail('paf.not_found_or_superseded')
+      }
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async markPanVerified(pafId: string, verifiedBy: string, verifiedTs: bigint): Promise<Result<void, string>> {
+    try {
+      await db.paf_family.updateMany({
+        where: { paf_id: pafId },
+        data: {
+          pan_verified: true,
+          pan_verified_by: verifiedBy,
+          pan_verified_ts: verifiedTs,
+          updt_by: verifiedBy,
+          updt_ts: BigInt(Date.now()),
+        },
+      })
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async findById(pafId: string): Promise<PafFamilyDetail | null> {
+    const rows = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family WHERE paf_id = ${pafId} LIMIT 1
+    `
+    if (!rows.length) return null
+    const assets = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_asset
+      WHERE paf_id = ${pafId} AND asset_state = 'ACTIVE'
+      ORDER BY entry_ts ASC
+    `
+    const members = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family_member
+      WHERE paf_id = ${pafId}
+      ORDER BY entry_ts ASC
+    `
+    let cards: any[] = []
+    try {
+      cards = (await db.$queryRaw<any[]>`
+        SELECT * FROM paf.paf_card
+        WHERE paf_id = ${pafId} AND card_status = 'ACTIVE'
+        ORDER BY entry_ts DESC
+        LIMIT 1
+      `) ?? []
+    } catch {
+      cards = []
+    }
+
+    let proposal: any = null
+    try {
+      proposal = await db.acq_proposal.findUnique({
+        where: { proposal_id: rows[0].proposal_id },
+        select: { notification_dt: true, gazette_s4_dt: true, gazette_s9_dt: true, proposal_dt: true },
+      })
+    } catch {
+      proposal = null
+    }
+
+    const cutOff = proposal?.notification_dt || proposal?.gazette_s4_dt || proposal?.gazette_s9_dt || proposal?.proposal_dt || null
+
+    const detail = rowToFamilyDetail(rows[0], assets, members)
+    detail.cut_off_date = cutOff ? (cutOff instanceof Date ? cutOff.toISOString() : String(cutOff)) : null
+    if (cards && cards.length) {
+      (detail as any).card = cards[0]
+    }
+    return detail
+  }
+
+  async listByProposal(
+    proposalId?: string,
+    page: number = 1,
+    pageSize: number = 25,
+    options?: { censusState?: string; search?: string }
+  ): Promise<{
+    items: PafFamilyListItem[]
+    total: number
+    stats: PafCensusStats
+  }> {
+    const offset = (page - 1) * pageSize
+
+    // Base WHERE conditions for item rows
+    const conditions: Prisma.Sql[] = [Prisma.sql`f.superseded_by IS NULL`]
+    if (proposalId) {
+      conditions.push(Prisma.sql`f.proposal_id = ${proposalId}::uuid`)
+    }
+    if (options?.censusState) {
+      conditions.push(Prisma.sql`f.census_state = ${options.censusState}`)
+    }
+    if (options?.search) {
+      const s = `%${options.search}%`
+      conditions.push(Prisma.sql`(f.family_head_name ILIKE ${s} OR f.paf_id ILIKE ${s})`)
+    }
+    const whereClause = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+
+    // Count query conditions (without aliases)
+    const countConditions: Prisma.Sql[] = [Prisma.sql`superseded_by IS NULL`]
+    if (proposalId) {
+      countConditions.push(Prisma.sql`proposal_id = ${proposalId}::uuid`)
+    }
+    if (options?.censusState) {
+      countConditions.push(Prisma.sql`census_state = ${options.censusState}`)
+    }
+    if (options?.search) {
+      const s = `%${options.search}%`
+      countConditions.push(Prisma.sql`(family_head_name ILIKE ${s} OR paf_id ILIKE ${s})`)
+    }
+    const countWhereClause = Prisma.sql`WHERE ${Prisma.join(countConditions, ' AND ')}`
+
+    // Stats conditions (proposal-scoped, independent of search / status filters)
+    const statsConditions: Prisma.Sql[] = [Prisma.sql`superseded_by IS NULL`]
+    if (proposalId) {
+      statsConditions.push(Prisma.sql`proposal_id = ${proposalId}::uuid`)
+    }
+    const statsWhereClause = Prisma.sql`WHERE ${Prisma.join(statsConditions, ' AND ')}`
+
+    const [rows, totRows, statRows] = await Promise.all([
+      db.$queryRaw<any[]>`
+        SELECT
+          f.paf_id, f.proposal_id, f.proj_cd, f.family_head_name,
+          f.pan_last4, f.pan_verified, f.category, f.census_state, f.entry_ts,
+          COUNT(DISTINCT a.asset_id) AS asset_count,
+          COUNT(DISTINCT m.member_id) AS member_count
+        FROM paf.paf_family f
+        LEFT JOIN paf.paf_asset a ON a.paf_id = f.paf_id AND a.asset_state = 'ACTIVE'
+        LEFT JOIN paf.paf_family_member m ON m.paf_id = f.paf_id
+        ${whereClause}
+        GROUP BY f.paf_id
+        ORDER BY f.entry_ts DESC
+        LIMIT ${pageSize} OFFSET ${offset}
+      `,
+      db.$queryRaw<{ cnt: bigint }[]>`
+        SELECT COUNT(*) AS cnt FROM paf.paf_family
+        ${countWhereClause}
+      `,
+      db.$queryRaw<{ census_state: string; count: bigint }[]>`
+        SELECT census_state, COUNT(*) AS count
+        FROM paf.paf_family
+        ${statsWhereClause}
+        GROUP BY census_state
+      `,
+    ])
+
+    let totalCount = 0
+    let verifiedCount = 0
+    let lockedCount = 0
+    let pendingCount = 0
+
+    for (const r of statRows) {
+      const c = Number(r.count)
+      totalCount += c
+      if (r.census_state === 'VERIFIED' || r.census_state === 'VERIFICATION') {
+        verifiedCount += c
+      } else if (r.census_state === 'LOCKED') {
+        lockedCount += c
+      } else {
+        pendingCount += c
+      }
+    }
+
+    return {
+      items: rows.map(r => ({
+        paf_id: r.paf_id,
+        proposal_id: r.proposal_id,
+        proj_cd: r.proj_cd,
+        family_head_name: r.family_head_name,
+        pan_last4: r.pan_last4,
+        pan_verified: r.pan_verified,
+        category: r.category,
+        census_state: r.census_state,
+        entry_ts: BigInt(r.entry_ts),
+        asset_count: Number(r.asset_count),
+        member_count: Number(r.member_count),
+      })),
+      total: Number(totRows[0]?.cnt ?? 0),
+      stats: {
+        total: totalCount,
+        verified: verifiedCount,
+        locked: lockedCount,
+        pending: pendingCount,
+      },
+    }
+  }
+
+  async findDuplicatePan(proposalId: string, panHash: string, currentPafId?: string): Promise<PafDuplicatePanResult> {
+    // Hard dedupe: same proposal
+    const hardRows = currentPafId
+      ? await db.$queryRaw<{ paf_id: string }[]>`
+          SELECT paf_id FROM paf.paf_family
+          WHERE proposal_id = ${proposalId}::uuid
+            AND pan_hash = ${panHash}::text
+            AND superseded_by IS NULL
+            AND paf_id <> ${currentPafId}::text
+          LIMIT 1
+        `
+      : await db.$queryRaw<{ paf_id: string }[]>`
+          SELECT paf_id FROM paf.paf_family
+          WHERE proposal_id = ${proposalId}::uuid
+            AND pan_hash = ${panHash}::text
+            AND superseded_by IS NULL
+          LIMIT 1
+        `
+
+    if (hardRows.length > 0) {
+      return { status: 'DUPLICATE_IN_PROPOS', existing_paf_id: hardRows[0].paf_id }
+    }
+
+    // Soft dedupe: cross-proposal
+    const softRows = await db.$queryRaw<{ paf_id: string }[]>`
+      SELECT paf_id FROM paf.paf_family
+      WHERE pan_hash = ${panHash}::text
+        AND superseded_by IS NULL
+        AND proposal_id <> ${proposalId}::uuid
+      LIMIT 5
+    `
+
+    if (softRows.length > 0) {
+      return { status: 'WARNING_CROSS_PROJECT', existing_paf_ids: softRows.map((r) => r.paf_id) }
+    }
+
+    return { status: 'ok' }
+  }
+
+  async addAsset(dto: CreateAssetDto): Promise<Result<PafAssetRow, string>> {
+    try {
+      // Crops are automatically EXEMPT from freeze
+      const freezeStatus = PAF_EXEMPT_ASSET_CLASSES.has(dto.asset_class as any) ? 'EXEMPT' : dto.freeze_status
+      await db.$queryRaw`
+        INSERT INTO paf.paf_asset (
+          asset_id, paf_id, asset_class, asset_type, description,
+          schedule_id, mouza_lgd, plot_no, geometry,
+          quantity, unit, dimensions,
+          freeze_status, asset_state, entry_by, entry_ts
+        ) VALUES (
+          ${dto.asset_id},
+          ${dto.paf_id},
+          ${dto.asset_class},
+          ${dto.asset_type},
+          ${dto.description ?? null},
+          ${dto.schedule_id ?? null},
+          ${dto.mouza_lgd ?? null},
+          ${dto.plot_no ?? null},
+          ${dto.geometry ? JSON.stringify(dto.geometry) : null}::jsonb,
+          ${dto.quantity},
+          ${dto.unit},
+          ${dto.dimensions ? JSON.stringify(dto.dimensions) : null}::jsonb,
+          ${freezeStatus},
+          'ACTIVE',
+          ${dto.entry_by},
+          ${Number(dto.entry_ts)}
+        )
+      `
+      const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_asset WHERE asset_id = ${dto.asset_id}`
+      return Ok(rowToAsset(rows[0]))
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async removeAsset(assetId: string, isLocked: boolean, removedBy: string, ts: bigint, reason?: string): Promise<Result<void, string>> {
+    try {
+      if (isLocked) {
+        // Post-lock: create supersession record (audit trail preserved)
+        const supId = `SUP/${assetId}`
+        await db.$queryRaw`
+          UPDATE paf.paf_asset
+          SET asset_state = 'SUPERSEDED', superseded_by = ${supId}, updt_by = ${removedBy}, updt_ts = ${Number(ts)}
+          WHERE asset_id = ${assetId}
+        `
+      } else {
+        // Pre-lock: hard delete (still audited via process_step_tracking)
+        await db.$queryRaw`
+          DELETE FROM paf.paf_asset WHERE asset_id = ${assetId}
+        `
+      }
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async updateAssetJustification(assetId: string, justification: string, updtBy: string): Promise<Result<void, string>> {
+    try {
+      await db.$executeRaw`
+        UPDATE paf.paf_asset
+        SET justification = ${justification}, updt_by = ${updtBy}, updt_ts = ${Date.now()}
+        WHERE asset_id = ${assetId}
+      `
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async addMember(dto: CreateMemberDto): Promise<Result<PafMemberRow, string>> {
+    try {
+      await db.$queryRaw`
+        INSERT INTO paf.paf_family_member (
+          member_id, paf_id, member_name, relation, age, gender,
+          aadhaar_hash, aadhaar_last4, pan_hash, pan_last4,
+          is_dependent, entry_by, entry_ts
+        ) VALUES (
+          ${dto.member_id},
+          ${dto.paf_id},
+          ${dto.member_name},
+          ${dto.relation},
+          ${dto.age ?? null},
+          ${dto.gender ?? null},
+          ${dto.aadhaar_hash ?? null},
+          ${dto.aadhaar_last4 ?? null},
+          ${dto.pan_hash ?? null},
+          ${dto.pan_last4 ?? null},
+          ${dto.is_dependent},
+          ${dto.entry_by},
+          ${Number(dto.entry_ts)}
+        )
+      `
+      const rows = await db.$queryRaw<any[]>`SELECT * FROM paf.paf_family_member WHERE member_id = ${dto.member_id}`
+      return Ok(rowToMember(rows[0]))
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.includes('uq_paf_member')) return Fail('paf.duplicate_member')
+      return Fail(msg)
+    }
+  }
+
+  async removeMember(memberId: string, _removedBy: string): Promise<Result<void, string>> {
+    try {
+      await db.paf_family_member.deleteMany({
+        where: { member_id: memberId },
+      })
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async saveMembers(pafId: string, members: CreateMemberDto[]): Promise<Result<void, string>> {
+    try {
+      await db.$transaction(async (tx) => {
+        const incomingIds = members.map((m) => m.member_id)
+        await tx.paf_family_member.deleteMany({
+          where: {
+            paf_id: pafId,
+            member_id: { notIn: incomingIds },
+          },
+        })
+        // Preserve upsert semantics without N round-trips: update existing rows,
+      // bulk-insert only the new ones (entry_ts is set exactly once, on create).
+      const existingMemberIds = new Set(
+        (
+          await tx.paf_family_member.findMany({
+            where: { member_id: { in: members.map((m) => m.member_id) } },
+            select: { member_id: true },
+          })
+        ).map((r) => r.member_id),
+      )
+
+      for (const m of members.filter((m) => existingMemberIds.has(m.member_id))) {
+        await tx.paf_family_member.updateMany({
+          where: { member_id: m.member_id },
+          data: {
+            member_name: m.member_name,
+            relation: m.relation,
+            age: m.age ?? null,
+            gender: m.gender ?? null,
+            aadhaar_hash: m.aadhaar_hash ?? null,
+            aadhaar_last4: m.aadhaar_last4 ?? null,
+            pan_hash: m.pan_hash ?? null,
+            pan_last4: m.pan_last4 ?? null,
+            is_dependent: m.is_dependent,
+            ...(m.owner_id !== undefined ? { owner_id: m.owner_id } : {}),
+          },
+        })
+      }
+
+      const newMembers = members.filter((m) => !existingMemberIds.has(m.member_id))
+      if (newMembers.length > 0) {
+        await tx.paf_family_member.createMany({
+          data: newMembers.map((m) => ({
+            member_id: m.member_id,
+            paf_id: m.paf_id,
+            member_name: m.member_name,
+            relation: m.relation,
+            age: m.age ?? null,
+            gender: m.gender ?? null,
+            aadhaar_hash: m.aadhaar_hash ?? null,
+            aadhaar_last4: m.aadhaar_last4 ?? null,
+            pan_hash: m.pan_hash ?? null,
+            pan_last4: m.pan_last4 ?? null,
+            is_dependent: m.is_dependent,
+            owner_id: m.owner_id ?? null,
+            entry_by: m.entry_by,
+            entry_ts: BigInt(m.entry_ts),
+          })),
+        })
+      }
+    })
+    return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to save members')
+    }
+  }
+
+  async saveAssets(pafId: string, assets: CreateAssetDto[]): Promise<Result<void, string>> {
+    try {
+      await db.$transaction(async (tx) => {
+        const incomingIds = assets.map((a) => a.asset_id)
+        await tx.paf_asset.deleteMany({
+          where: {
+            paf_id: pafId,
+            asset_id: { notIn: incomingIds },
+          },
+        })
+        // Same upsert-preserving split as saveMembers: existing rows update,
+      // new rows bulk-insert. Per-row conditional updates (freeze_status only
+      // when provided, justification only when defined) are preserved exactly.
+      const existingAssetIds = new Set(
+        (
+          await tx.paf_asset.findMany({
+            where: { asset_id: { in: assets.map((a) => a.asset_id) } },
+            select: { asset_id: true },
+          })
+        ).map((r) => r.asset_id),
+      )
+
+      for (const a of assets.filter((a) => existingAssetIds.has(a.asset_id))) {
+        const freezeStatus = PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status
+        await tx.paf_asset.updateMany({
+          where: { asset_id: a.asset_id },
+          data: {
+            asset_class: a.asset_class,
+            asset_type: a.asset_type,
+            description: a.description ?? null,
+            schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+            mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+            plot_no: a.plot_no ?? null,
+            geometry: (a.geometry ?? undefined) as any,
+            quantity: a.quantity as any,
+            unit: a.unit,
+            dimensions: (a.dimensions ?? undefined) as any,
+            ...(a.freeze_status ? { freeze_status: freezeStatus } : {}),
+            ...(a.justification !== undefined ? { justification: a.justification } : {}),
+            updt_by: a.entry_by,
+            updt_ts: nowEpoch(),
+          },
+        })
+      }
+
+      const newAssets = assets.filter((a) => !existingAssetIds.has(a.asset_id))
+      if (newAssets.length > 0) {
+        await tx.paf_asset.createMany({
+          data: newAssets.map((a) => ({
+            asset_id: a.asset_id,
+            paf_id: a.paf_id,
+            asset_class: a.asset_class,
+            asset_type: a.asset_type,
+            description: a.description ?? null,
+            schedule_id: a.schedule_id ? BigInt(a.schedule_id) : null,
+            mouza_lgd: a.mouza_lgd ? BigInt(a.mouza_lgd) : null,
+            plot_no: a.plot_no ?? null,
+            geometry: (a.geometry ?? undefined) as any,
+            quantity: a.quantity as any,
+            unit: a.unit,
+            dimensions: (a.dimensions ?? undefined) as any,
+            freeze_status: PAF_EXEMPT_ASSET_CLASSES.has(a.asset_class as any) ? 'EXEMPT' : a.freeze_status,
+            justification: a.justification ?? null,
+            entry_by: a.entry_by,
+            entry_ts: BigInt(a.entry_ts),
+          })),
+        })
+      }
+    })
+    return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to save assets')
+    }
+  }
+
+  async supersede(pafId: string, newPafId: string, updtBy: string): Promise<Result<void, string>> {
+    try {
+      await db.paf_family.updateMany({
+        where: { paf_id: pafId },
+        data: {
+          superseded_by: newPafId,
+          updt_by: updtBy,
+          updt_ts: BigInt(Date.now()),
+        },
+      })
+      return Ok(undefined)
+    } catch (e) {
+      return Fail(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  async findByPanHash(proposalId: string, panHash: string): Promise<PafFamilyDetail | null> {
+    const rows = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family
+      WHERE proposal_id = ${proposalId}::uuid
+        AND pan_hash = ${panHash}::text
+        AND superseded_by IS NULL
+      LIMIT 1
+    `
+    if (!rows.length) return null
+    const pafId = rows[0].paf_id
+    const assets = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_asset
+      WHERE paf_id = ${pafId} AND asset_state = 'ACTIVE'
+      ORDER BY entry_ts ASC
+    `
+    const members = await db.$queryRaw<any[]>`
+      SELECT * FROM paf.paf_family_member
+      WHERE paf_id = ${pafId}
+      ORDER BY entry_ts ASC
+    `
+    return rowToFamilyDetail(rows[0], assets, members)
+  }
+
+  async findByCitizen(panHash: string, ownerId?: string | null): Promise<PafFamilyDetail[]> {
+    const cleanPan = panHash?.trim()
+    const cleanOwner = ownerId?.trim()
+
+    const orConditions: any[] = []
+    if (cleanPan) {
+      orConditions.push({ pan_hash: cleanPan })
+      orConditions.push({
+        paf_family_member: {
+          some: { pan_hash: cleanPan },
+        },
+      })
+    }
+    if (cleanOwner) {
+      orConditions.push({ owner_id: cleanOwner })
+      orConditions.push({
+        paf_family_member: {
+          some: { owner_id: cleanOwner },
+        },
+      })
+    }
+    if (orConditions.length === 0) {
+      return []
+    }
+
+    const rows = await db.paf_family.findMany({
+      where: {
+        OR: orConditions,
+        superseded_by: null,
+      },
+      include: {
+        paf_family_member: {
+          orderBy: { entry_ts: 'asc' },
+        },
+        paf_card: {
+          where: { card_status: 'ACTIVE' },
+          orderBy: { issued_ts: 'desc' },
+          take: 1,
+        },
+        paf_asset: {
+          where: { asset_state: 'ACTIVE' },
+          orderBy: { entry_ts: 'asc' },
+        },
+      },
+      orderBy: { entry_ts: 'desc' },
+    })
+
+    return rows.map((r) => {
+      const detail = rowToFamilyDetail(r, r.paf_asset, r.paf_family_member)
+      if (r.paf_card?.length) {
+        (detail as any).card = r.paf_card[0]
+      }
+      return detail
+    })
+  }
+
+  async findLandOwnerByPanHash(panHash: string): Promise<{ owner_id: string } | null> {
+    try {
+      const rows = await db.$queryRaw<{ owner_id: string }[]>`
+        SELECT owner_id FROM master.land_owner
+        WHERE pan_hash = ${panHash}::text
+        LIMIT 1
+      `
+      return rows.length ? { owner_id: rows[0].owner_id } : null
+    } catch {
+      return null
+    }
+  }
+
+  async transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
+    return db.$transaction((tx) => fn(tx), { timeout: 20_000 })
+  }
+
+  async getActiveCard(pafId: string, tx?: unknown): Promise<PafCardRow | null> {
+    return this.getActiveCardByPafId(pafId, tx)
+  }
+
+  async getActiveCardByPafId(pafId: string, tx?: unknown): Promise<PafCardRow | null> {
+    try {
+      const client = (tx ?? db) as typeof db
+      const rows = await client.$queryRaw<any[]>`
+        SELECT * FROM paf.paf_card
+        WHERE paf_id = ${pafId}
+          AND card_status = 'ACTIVE'
+          AND superseded_by IS NULL
+        LIMIT 1
+      `
+      if (!rows.length) return null
+      const r = rows[0]
+      return {
+        card_id: r.card_id,
+        paf_id: r.paf_id,
+        card_no: r.card_no,
+        card_type: r.card_type,
+        card_status: r.card_status,
+        issued_ts: r.issued_ts ? BigInt(r.issued_ts) : null,
+        issued_by: r.issued_by ?? null,
+        card_data: typeof r.card_data === 'string' ? JSON.parse(r.card_data) : (r.card_data ?? {}),
+        qr_code_data: r.qr_code_data ?? null,
+        superseded_by: r.superseded_by ?? null,
+        entry_by: r.entry_by,
+        entry_ts: BigInt(r.entry_ts ?? 0),
+        updt_by: r.updt_by ?? null,
+        updt_ts: r.updt_ts ? BigInt(r.updt_ts) : null,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  async createCard(dto: CreatePafCardDto, tx?: unknown): Promise<Result<PafCardRow, string>> {
+    try {
+      const client = (tx ?? db) as typeof db
+      const cardId = dto.card_id || randomUUID()
+      const cardType = dto.card_type ?? 'ORIGINAL'
+      const cardStatus = dto.card_status ?? 'ACTIVE'
+      const issuedTs = dto.issued_ts ? Number(dto.issued_ts) : Date.now()
+      const entryTs = dto.entry_ts ? Number(dto.entry_ts) : Date.now()
+      const cardDataJson = JSON.stringify(dto.card_data ?? {})
+      const qrData = dto.qr_code_data ?? null
+
+      await client.$executeRaw`
+        INSERT INTO paf.paf_card (
+          card_id, paf_id, card_no, card_type, card_status,
+          issued_ts, issued_by, card_data, qr_code_data,
+          entry_by, entry_ts
+        ) VALUES (
+          ${cardId}::uuid, ${dto.paf_id}, ${dto.card_no}, ${cardType}, ${cardStatus},
+          ${issuedTs}, ${dto.issued_by}, ${cardDataJson}::jsonb, ${qrData},
+          ${dto.entry_by}, ${entryTs}
+        )
+      `
+
+      return Ok({
+        card_id: cardId,
+        paf_id: dto.paf_id,
+        card_no: dto.card_no,
+        card_type: cardType,
+        card_status: cardStatus,
+        issued_ts: BigInt(issuedTs),
+        issued_by: dto.issued_by,
+        card_data: dto.card_data,
+        qr_code_data: qrData,
+        superseded_by: null,
+        entry_by: dto.entry_by,
+        entry_ts: BigInt(entryTs),
+        updt_by: null,
+        updt_ts: null,
+      })
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to create PAF card')
+    }
+  }
+
+  async supersedeCard(
+    oldCardId: string,
+    newCardId: string,
+    updtBy: string,
+    tx?: unknown
+  ): Promise<Result<void, string>> {
+    try {
+      const client = (tx ?? db) as typeof db
+      const affected = await client.$executeRaw`
+        UPDATE paf.paf_card
+        SET card_status = 'REPLACED',
+            superseded_by = ${newCardId}::uuid,
+            updt_by = ${updtBy},
+            updt_ts = ${Date.now()}
+        WHERE card_id = ${oldCardId}::uuid
+      `
+      if (typeof affected === 'number' && affected < 1) {
+        return Fail('paf.card_not_found_for_supersession')
+      }
+      return Ok(undefined)
+    } catch (e: any) {
+      return Fail(e.message ?? 'Failed to supersede PAF card')
+    }
+  }
+}

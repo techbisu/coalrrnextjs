@@ -288,22 +288,22 @@ describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {
     })
   })
 
-  it('blocks DeskApproved if anti-duplication undertaking is missing', async () => {
+  it('blocks CMD Sanction if anti-duplication undertaking is missing', async () => {
     const useCase = new AdvanceRnrPayrollUseCase({ engine })
     await mockPrisma.client.process.create({
       data: {
         entity_type: 'RNR_PAYROLL',
         entity_id: 'RNR-001',
         flow_code: 'RNR_PAYROLL',
-        state: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+        state: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
       },
     })
 
     const result = await useCase.execute({
       payrollId: 'RNR-001',
-      action: 'DESK_APPROVE',
-      toState: RNR_PAYROLL_STATES.DESK_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      action: 'sanction_cmd',
+      toState: RNR_PAYROLL_STATES.CMD_SANCTION,
+      user: { id: 20, roles: ['CMD', 'Admin'] },
       justification: 'Attempting R&R desk sanction without verified anti-duplication undertaking',
       meta: { antiDuplicationSigned: false },
     })
@@ -319,21 +319,21 @@ describe('AdvanceRnrPayrollUseCase (Module 9 Integration)', () => {
         entity_type: 'RNR_PAYROLL',
         entity_id: 'RNR-001',
         flow_code: 'RNR_PAYROLL',
-        state: RNR_PAYROLL_STATES.ANTI_DUPLICATION_SIGNED,
+        state: RNR_PAYROLL_STATES.DIRECTOR_CONSENT,
       },
     })
 
     const result = await useCase.execute({
       payrollId: 'RNR-001',
-      action: 'DESK_APPROVE',
-      toState: RNR_PAYROLL_STATES.DESK_APPROVED,
-      user: { id: 20, roles: ['GeneralManager'] },
+      action: 'sanction_cmd',
+      toState: RNR_PAYROLL_STATES.CMD_SANCTION,
+      user: { id: 20, roles: ['CMD', 'Admin'] },
       justification: 'Sanctioning R&R allowance payout with verified anti-duplication certificate',
       meta: { antiDuplicationSigned: true },
     })
 
     expect(result.isSuccess).toBe(true)
-    expect(result.value!.toState).toBe(RNR_PAYROLL_STATES.DESK_APPROVED)
+    expect(result.value!.toState).toBe(RNR_PAYROLL_STATES.CMD_SANCTION)
   })
 })
 

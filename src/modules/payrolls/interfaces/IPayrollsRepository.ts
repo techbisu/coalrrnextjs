@@ -2,7 +2,8 @@ export interface PayrollHeader {
   id: string;
   payroll_code: string;
   proposal_id?: string | null;
-  project_id: string;
+  proj_cd?: string;
+  project_id?: string;
   acq_mode_id?: number | bigint | null;
   award_no?: string | null;
   multiplication_factor: string | number;

@@ -1,0 +1,3110 @@
+{
+  "snapshot_at": "2026-11-06T07:57:23.702Z",
+  "connection": {
+    "database": "coalrrnextjsv2",
+    "version": "PostgreSQL 15.15,"
+  },
+  "counts": {
+    "schemas": 13,
+    "db_tables": 125,
+    "views": 9,
+    "columns": 1949,
+    "fks": 109,
+    "constraints": 224,
+    "indexes": 358,
+    "triggers": 14,
+    "functions": 62,
+    "sequences": 9,
+    "extensions": [
+      "pgcrypto",
+      "plpgsql",
+      "uuid-ossp"
+    ],
+    "prisma_models": 124,
+    "prisma_enums": 1,
+    "models_without_map": [
+      "acqu_mode",
+      "area",
+      "block",
+      "caste",
+      "district",
+      "landclass",
+      "landtype",
+      "mine",
+      "mouza",
+      "owner_type",
+      "present_land_use",
+      "ps",
+      "state",
+      "village",
+      "auth_session",
+      "background_job",
+      "captcha_challenge",
+      "captcha_config",
+      "compensation_payroll",
+      "compensation_payroll_line",
+      "document",
+      "document_instance",
+      "document_template",
+      "document_template_field",
+      "document_template_signature",
+      "event_registry",
+      "file_attachment",
+      "file_record",
+      "file_version",
+      "form_i_claim",
+      "grievance",
+      "language",
+      "model_has_permission",
+      "model_has_role",
+      "notification_log",
+      "notification_preference",
+      "notification_rule",
+      "notification_template",
+      "permission",
+      "role",
+      "role_has_permission",
+      "user",
+      "sys_config",
+      "translation",
+      "activity_log",
+      "application_log",
+      "auth_reset_token",
+      "checklist_requirement_rule",
+      "checklist_submission",
+      "checklist_entity_context",
+      "entity_flag",
+      "acq_proposal",
+      "plot_schedule",
+      "plot_schedule_land_type",
+      "outbox_events",
+      "deadline_tracker",
+      "manual_milestone",
+      "plot_schedule_history",
+      "milestone_definition",
+      "milestone_dependency",
+      "timeline_event",
+      "app_modules",
+      "asset_type",
+      "paf_asset",
+      "paf_family",
+      "paf_family_member",
+      "import_quarantine",
+      "mode_fork_reaction",
+      "comp_rate_config",
+      "external_exchange_type",
+      "external_party",
+      "gis_plot",
+      "land_plot",
+      "plot_gis_mapping",
+      "plot_purchase_status",
+      "satellite_freeze",
+      "mobile_device",
+      "record",
+      "sync_outbox",
+      "sor_rate",
+      "colony",
+      "colony_plot",
+      "plot_allotment",
+      "payroll",
+      "payroll_line",
+      "vulnerability_rate",
+      "court_account",
+      "annuity_installment",
+      "annuity_schedule",
+      "entitlement_ledger",
+      "form_d_ledger",
+      "order",
+      "order_line",
+      "workflow_freeze",
+      "exchange",
+      "land_owner",
+      "paf_card",
+      "bank_account",
+      "account",
+      "consent",
+      "session",
+      "form_i_claim_plot",
+      "notification_publication",
+      "share_register",
+      "application",
+      "khatian",
+      "khatian_share",
+      "mutation",
+      "mutation_share",
+      "proposal_snapshot",
+      "signed_url_log",
+      "khatian_plot",
+      "entity_sequence",
+      "process",
+      "workflow_action"
+    ],
+    "datasource_schemas": [
+      "acquisition",
+      "audit",
+      "citizen",
+      "claims",
+      "disbursement",
+      "edx",
+      "employment",
+      "master",
+      "paf",
+      "payroll",
+      "possession",
+      "public",
+      "rnr"
+    ],
+    "exact_row_nonempty": 99
+  },
+  "buckets": {
+    "match_count": 83,
+    "match": [
+      "master.acqu_mode",
+      "master.area",
+      "master.block",
+      "master.caste",
+      "master.district",
+      "master.landclass",
+      "master.landtype",
+      "master.mouza",
+      "master.owner_type",
+      "master.present_land_use",
+      "master.ps",
+      "master.state",
+      "master.village",
+      "master.project",
+      "master.proj_aprv",
+      "master.proj_aprv_location",
+      "master.project_mine",
+      "master.tenant",
+      "public.background_job",
+      "public.captcha_challenge",
+      "public.captcha_config",
+      "public.document",
+      "public.document_instance",
+      "public.document_template_field",
+      "public.document_template_signature",
+      "claims.form_i_claim",
+      "claims.grievance",
+      "public.model_has_permission",
+      "public.model_has_role",
+      "public.notification_log",
+      "public.notification_rule",
+      "public.role_has_permission",
+      "audit.activity_log",
+      "audit.application_log",
+      "public.auth_reset_token",
+      "master.checklist_requirement_rule",
+      "acquisition.acq_proposal",
+      "public.outbox_events",
+      "public.deadline_tracker",
+      "public.manual_milestone",
+      "acquisition.plot_schedule_history",
+      "public.milestone_definition",
+      "public.milestone_dependency",
+      "public.timeline_event",
+      "master.app_modules",
+      "master.asset_type",
+      "paf.paf_asset",
+      "paf.paf_family_member",
+      "acquisition.mode_fork_reaction",
+      "master.comp_rate_config",
+      "master.external_party",
+      "master.satellite_freeze",
+      "possession.mobile_device",
+      "possession.record",
+      "possession.sync_outbox",
+      "master.sor_rate",
+      "rnr.colony",
+      "rnr.colony_plot",
+      "rnr.plot_allotment",
+      "rnr.payroll",
+      "rnr.vulnerability_rate",
+      "master.court_account",
+      "disbursement.annuity_installment",
+      "disbursement.annuity_schedule",
+      "disbursement.entitlement_ledger",
+      "disbursement.order",
+      "disbursement.order_line",
+      "disbursement.workflow_freeze",
+      "edx.exchange",
+      "employment.nominee_pool",
+      "paf.paf_card",
+      "citizen.account",
+      "citizen.consent",
+      "claims.form_i_claim_plot",
+      "claims.notification_publication",
+      "employment.nominee_pool_contribution",
+      "employment.application",
+      "master.khatian",
+      "master.mutation",
+      "master.mutation_share",
+      "acquisition.proposal_snapshot",
+      "master.khatian_plot",
+      "master.entity_sequence"
+    ],
+    "drift": [
+      {
+        "key": "master.mine",
+        "kind": "NULLABILITY_MISMATCH",
+        "detail": "col adjacent_mine_ids: model required vs db NULLABLE",
+        "rows": 199,
+        "code_refs": {
+          "src_files": 43,
+          "src_hits": 185,
+          "samples": [
+            "src/app/(dashboard)/admin/users/[id]/page.tsx:45",
+            "src/app/(dashboard)/profile/page.tsx:34",
+            "src/app/(dashboard)/profile/ProfileView.tsx:48"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaMasterLookupRepository.ts",
+              "line": 37,
+              "kind": "queryRaw"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 43,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 48,
+              "kind": "unsafe"
+            }
+          ]
+        }
+      },
+      {
+        "key": "master.project",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_project_status CHECK ((status = ANY (ARRAY[0, 1, 2, 3, 10]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 4,
+        "code_refs": {
+          "src_files": 172,
+          "src_hits": 942,
+          "samples": [
+            "src/app/(dashboard)/admin/settings/actions.ts:8",
+            "src/app/(dashboard)/projects/page.tsx:2",
+            "src/app/(dashboard)/projects/[...id]/page.tsx:2"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.proj_aprv",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_proj_aprv_aprv_level CHECK (((aprv_level IS NULL) OR ((aprv_level)::text = ANY (ARRAY[('CMD'::character varying)::text, ('BOARD_OF_DIRECTORS'::character varying)::text])))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.proj_aprv",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_proj_aprv_aprv_type CHECK (((aprv_type IS NULL) OR ((aprv_type)::text = ANY (ARRAY[('INITIAL_PR'::character varying)::text, ('FORM_XXII_DEVIATION'::character varying)::text])))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.auth_session",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [token] not found as DB UNIQUE constraint",
+        "rows": 530,
+        "code_refs": {
+          "src_files": 6,
+          "src_hits": 19,
+          "samples": [
+            "src/app/(dashboard)/admin/users/[id]/page.tsx:32",
+            "src/core/config/audit.config.ts:16",
+            "src/lib/auth.ts:48"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "payroll.compensation_payroll",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [award_no] not found as DB UNIQUE constraint",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 28,
+          "src_hits": 53,
+          "samples": [
+            "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:19",
+            "src/app/api/payrolls/route.ts:34",
+            "src/app/api/payrolls/[id]/export/route.ts:22"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "payroll.compensation_payroll_line",
+        "kind": "NULLABILITY_MISMATCH",
+        "detail": "col valuation_cert_file_ids: model required vs db NULLABLE",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 16,
+          "src_hits": 35,
+          "samples": [
+            "src/app/api/claims/form-ii/route.ts:46",
+            "src/app/api/payrolls/compensation/[proposal_id]/route.ts:21",
+            "src/app/api/payrolls/[id]/export/route.ts:25"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "payroll.compensation_payroll_line",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [share_reg_id] not found as DB UNIQUE constraint",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 16,
+          "src_hits": 35,
+          "samples": [
+            "src/app/api/claims/form-ii/route.ts:46",
+            "src/app/api/payrolls/compensation/[proposal_id]/route.ts:21",
+            "src/app/api/payrolls/[id]/export/route.ts:25"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.document_template",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [template_code] not found as DB UNIQUE constraint",
+        "rows": 33,
+        "code_refs": {
+          "src_files": 8,
+          "src_hits": 23,
+          "samples": [
+            "src/app/api/document-engine/instances/[instanceId]/preview/route.ts:64",
+            "src/app/api/proposals/[id]/form-xxii/route.ts:46",
+            "src/core/checklist/services/GeneratedDocumentChecklistAdapter.ts:296"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.event_registry",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [event_name] not found as DB UNIQUE constraint",
+        "rows": 10,
+        "code_refs": {
+          "src_files": 2,
+          "src_hits": 5,
+          "samples": [
+            "src/core/workflow/services/WorkflowReactionService.ts:14",
+            "src/infrastructure/persistence/repositories/PrismaNotificationStorage.ts:13"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.file_attachment",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [entity_id,entity_type,file_id] not found as DB UNIQUE constraint",
+        "rows": 273,
+        "code_refs": {
+          "src_files": 19,
+          "src_hits": 43,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:68",
+            "src/app/api/claims/nomination-form-a/route.ts:205",
+            "src/app/api/claims/route.ts:42"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.file_record",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [checksum] not found as DB UNIQUE constraint",
+        "rows": 294,
+        "code_refs": {
+          "src_files": 21,
+          "src_hits": 42,
+          "samples": [
+            "src/app/api/employment/documents/download-form-v/route.ts:148",
+            "src/app/api/employment/documents/download-form-vi/route.ts:148",
+            "src/app/api/files/entity/[entityType]/[entityId]/route.ts:49"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.file_version",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [file_id,version_number] not found as DB UNIQUE constraint",
+        "rows": 294,
+        "code_refs": {
+          "src_files": 12,
+          "src_hits": 46,
+          "samples": [
+            "src/app/api/files/entity/[entityType]/[entityId]/route.ts:50",
+            "src/app/api/projects/[id]/files/route.ts:24",
+            "src/app/api/projects/[id]/form-xxii/route.ts:35"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.form_i_claim",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_fic_intake CHECK (((intake_mode)::text = ANY (ARRAY[('PORTAL'::character varying)::text, ('ASSISTED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 45,
+          "src_hits": 107,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:111",
+            "src/app/api/claims/form-ii/route.ts:23",
+            "src/app/api/claims/nomination-form-a/route.ts:218"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.form_i_claim",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_fic_ownership CHECK (((ownership_source)::text = ANY (ARRAY[('RECORDED_OWNER'::character varying)::text, ('INHERITED'::character varying)::text, ('POST_NOTIFICATION_TRANSFEREE'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 45,
+          "src_hits": 107,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:111",
+            "src/app/api/claims/form-ii/route.ts:23",
+            "src/app/api/claims/nomination-form-a/route.ts:218"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.form_i_claim",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_fic_payee CHECK (((payee_type)::text = ANY (ARRAY[('INDIVIDUAL'::character varying)::text, ('LEGAL_HEIR'::character varying)::text, ('TRIBUNAL'::character varying)::text, ('GOVERNMENT'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 45,
+          "src_hits": 107,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:111",
+            "src/app/api/claims/form-ii/route.ts:23",
+            "src/app/api/claims/nomination-form-a/route.ts:218"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.form_i_claim",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_fic_source CHECK (((claim_source)::text = ANY (ARRAY[('CITIZEN'::character varying)::text, ('SYSTEM'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 45,
+          "src_hits": 107,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:111",
+            "src/app/api/claims/form-ii/route.ts:23",
+            "src/app/api/claims/nomination-form-a/route.ts:218"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.grievance",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_grv_capa CHECK (((capa_status)::text = ANY (ARRAY[('OPEN'::character varying)::text, ('IN_REVIEW'::character varying)::text, ('RESOLVED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 9,
+          "src_hits": 20,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:9",
+            "src/core/config/citizen.config.ts:7",
+            "src/core/jobs/handlers/form3WindowExpirySweep.job.ts:39"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.grievance",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_grv_resolution CHECK (((resolution_type IS NULL) OR ((resolution_type)::text = ANY (ARRAY[('DISMISSED'::character varying)::text, ('DISPUTED'::character varying)::text])))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 9,
+          "src_hits": 20,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:9",
+            "src/core/config/citizen.config.ts:7",
+            "src/core/jobs/handlers/form3WindowExpirySweep.job.ts:39"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.language",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [code] not found as DB UNIQUE constraint",
+        "rows": 4,
+        "code_refs": {
+          "src_files": 16,
+          "src_hits": 63,
+          "samples": [
+            "src/core/jobs/handlers/localizationImport.job.ts:12",
+            "src/core/master-lookup/types/index.ts:13",
+            "src/localization/components/LanguageSwitcher.tsx:11"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.notification_preference",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [channel,user_id] not found as DB UNIQUE constraint",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 5,
+          "samples": [
+            "src/app/(dashboard)/profile/page.tsx:44",
+            "src/app/actions/notification.actions.ts:9",
+            "src/infrastructure/persistence/repositories/PrismaNotificationStorage.ts:77"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.notification_template",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [code] not found as DB UNIQUE constraint",
+        "rows": 6,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/infrastructure/persistence/repositories/PrismaNotificationStorage.ts:18"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.permission",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [guard_name,name] not found as DB UNIQUE constraint",
+        "rows": 212,
+        "code_refs": {
+          "src_files": 78,
+          "src_hits": 254,
+          "samples": [
+            "src/app/(dashboard)/admin/roles/PermissionFormDialog.tsx:31",
+            "src/app/(dashboard)/admin/roles/RolePermissionsDialog.tsx:203",
+            "src/app/(dashboard)/admin/roles/RolesPermissionsView.tsx:10"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.role",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [guard_name,name] not found as DB UNIQUE constraint",
+        "rows": 20,
+        "code_refs": {
+          "src_files": 133,
+          "src_hits": 639,
+          "samples": [
+            "src/app/(dashboard)/admin/roles/RoleFormDialog.tsx:32",
+            "src/app/(dashboard)/admin/roles/RolePermissionsDialog.tsx:62",
+            "src/app/(dashboard)/admin/roles/RolesPermissionsView.tsx:10"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.user",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [email] not found as DB UNIQUE constraint",
+        "rows": 31,
+        "code_refs": {
+          "src_files": 281,
+          "src_hits": 1188,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:13",
+            "src/app/(dashboard)/admin/master-data/[table]/actions.ts:14",
+            "src/app/(dashboard)/admin/settings/actions.ts:11"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.user",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [mobile] not found as DB UNIQUE constraint",
+        "rows": 31,
+        "code_refs": {
+          "src_files": 281,
+          "src_hits": 1188,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:13",
+            "src/app/(dashboard)/admin/master-data/[table]/actions.ts:14",
+            "src/app/(dashboard)/admin/settings/actions.ts:11"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.user",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [aadhaar_hash] not found as DB UNIQUE constraint",
+        "rows": 31,
+        "code_refs": {
+          "src_files": 281,
+          "src_hits": 1188,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:13",
+            "src/app/(dashboard)/admin/master-data/[table]/actions.ts:14",
+            "src/app/(dashboard)/admin/settings/actions.ts:11"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.sys_config",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col id: model default \"cuid(\" vs db default none",
+        "rows": 4,
+        "code_refs": {
+          "src_files": 2,
+          "src_hits": 5,
+          "samples": [
+            "src/core/config/cache/ConfigCacheService.ts:6",
+            "src/modules/admin/settings/infrastructure/persistence/PrismaSystemConfigRepository.ts:7"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.sys_config",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [key] not found as DB UNIQUE constraint",
+        "rows": 4,
+        "code_refs": {
+          "src_files": 2,
+          "src_hits": 5,
+          "samples": [
+            "src/core/config/cache/ConfigCacheService.ts:6",
+            "src/modules/admin/settings/infrastructure/persistence/PrismaSystemConfigRepository.ts:7"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.user_org_scope",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col id: model default \"cuid(\" vs db default none",
+        "rows": 44,
+        "code_refs": {
+          "src_files": 17,
+          "src_hits": 47,
+          "samples": [
+            "src/app/(dashboard)/admin/users/[id]/page.tsx:41",
+            "src/app/(dashboard)/profile/page.tsx:30",
+            "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:55"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 23,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 24,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 35,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 48,
+              "kind": "unsafe"
+            }
+          ]
+        }
+      },
+      {
+        "key": "public.user_org_scope",
+        "kind": "TYPE_MISMATCH",
+        "detail": "col scope_level: prisma ScopeLevel vs db USER-DEFINED",
+        "rows": 44,
+        "code_refs": {
+          "src_files": 17,
+          "src_hits": 47,
+          "samples": [
+            "src/app/(dashboard)/admin/users/[id]/page.tsx:41",
+            "src/app/(dashboard)/profile/page.tsx:30",
+            "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:55"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 23,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 24,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 35,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 48,
+              "kind": "unsafe"
+            }
+          ]
+        }
+      },
+      {
+        "key": "public.user_org_scope",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_scope_consistency CHECK ((((scope_level = 'HQ'::\"ScopeLevel\") AND (area_cd IS NULL) AND (mine_cd IS NULL)) OR ((scope_level = 'AREA'::\"ScopeLevel\") AND (area_cd IS NOT NULL) AND (mine_cd IS NULL)) OR ((scope_level = 'UNIT'::\"ScopeLevel\") AND (area_cd IS NOT NULL) AND (mine_cd IS NOT NULL)))) (prisma cannot model CHECKs - ledger)",
+        "rows": 44,
+        "code_refs": {
+          "src_files": 17,
+          "src_hits": 47,
+          "samples": [
+            "src/app/(dashboard)/admin/users/[id]/page.tsx:41",
+            "src/app/(dashboard)/profile/page.tsx:30",
+            "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:55"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 23,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 24,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 35,
+              "kind": "unsafe"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 48,
+              "kind": "unsafe"
+            }
+          ]
+        }
+      },
+      {
+        "key": "public.otp_session",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col id: model default \"uuid(\" vs db default none",
+        "rows": 568,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 10,
+          "samples": [
+            "src/app/api/citizen/auth/verify/route.ts:48",
+            "src/core/config/audit.config.ts:17",
+            "src/lib/otp.ts:29"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.translation",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [key,language_id,module] not found as DB UNIQUE constraint",
+        "rows": 4133,
+        "code_refs": {
+          "src_files": 13,
+          "src_hits": 24,
+          "samples": [
+            "src/core/jobs/handlers/localizationImport.job.ts:26",
+            "src/lib/constants/navigation.ts:270",
+            "src/localization/services/ImportExportService.ts:15"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.checklist_submission",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column submission_hash character varying NULLABLE absent from model checklist_submission",
+        "rows": 82,
+        "code_refs": {
+          "src_files": 10,
+          "src_hits": 26,
+          "samples": [
+            "src/app/api/proposals/[id]/sections/route.ts:55",
+            "src/app/api/schedules/[id]/checklist/route.ts:21",
+            "src/core/checklist/services/ChecklistVerificationService.ts:130"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.checklist_submission",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [checkable_id,checkable_type,chk_id] (map uq_checklist_submission_entity_rule) not found as DB UNIQUE constraint",
+        "rows": 82,
+        "code_refs": {
+          "src_files": 10,
+          "src_hits": 26,
+          "samples": [
+            "src/app/api/proposals/[id]/sections/route.ts:55",
+            "src/app/api/schedules/[id]/checklist/route.ts:21",
+            "src/core/checklist/services/ChecklistVerificationService.ts:130"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.checklist_entity_context",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [checkable_id,checkable_type] not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 4,
+          "src_hits": 10,
+          "samples": [
+            "src/core/checklist/services/GenericEntityContextResolver.ts:9",
+            "src/core/flags/adapters/AcqLandScheduleFactAdapter.ts:30",
+            "src/core/jobs/handlers/syncChecklistContext.job.ts:20"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.entity_flag",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [entity_id,entity_type,flag_code] (map uq_entity_flag) not found as DB UNIQUE constraint",
+        "rows": 212,
+        "code_refs": {
+          "src_files": 7,
+          "src_hits": 26,
+          "samples": [
+            "src/core/flags/adapters/AcqLandScheduleFactAdapter.ts:115",
+            "src/core/flags/infrastructure/persistence/PrismaEntityFlagRepository.ts:7",
+            "src/core/flags/services/EntityFlagService.ts:63"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.acq_proposal",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pr_limit_needs_cmd_approval CHECK (((is_within_pr_limit = true) OR (cmd_admin_approval_ref IS NOT NULL))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 70,
+          "src_hits": 220,
+          "samples": [
+            "src/app/(dashboard)/paf-census/new/page.tsx:7",
+            "src/app/api/claims/plot-search/route.ts:53",
+            "src/app/api/claims/share-register/route.ts:52"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col schedule_id: model default \"autoincrement(\" vs db default none",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col available_area: model default \"dbgenerated(\\\"(total_ror_area - previously_purchased_area\" vs db default none",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "GENERATED_COLUMN_GUARDED",
+        "detail": "col available_area GENERATED ALWAYS AS ((total_ror_area - previously_purchased_area)); model field guarded via dbgenerated default",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col annexure_state: model default \"dbgenerated(\\\"\\\\nCASE\\\\n    WHEN (previously_purchased_area = (0\" vs db default none",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "GENERATED_COLUMN_GUARDED",
+        "detail": "col annexure_state GENERATED ALWAYS AS (\nCASE\n    WHEN (previously_purchased_area = (0)::numeric) THEN 'A'::text\n    WHEN (previously_purchased_area = total_ror); model field guarded via dbgenerated default",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [plot_no] not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_acq_status CHECK (((acq_status)::text = ANY (ARRAY[('PROPOSED'::character varying)::text, ('VERIFIED'::character varying)::text, ('APPROVED'::character varying)::text, ('NOTIFIED'::character varying)::text, ('CLOSED'::character varying)::text, ('DROPPED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_poss_status CHECK (((poss_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('IN_PROGRESS'::character varying)::text, ('TAKEN'::character varying)::text, ('N/A'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_previously_purchased_area_range CHECK (((previously_purchased_area >= (0)::numeric) AND (previously_purchased_area <= total_ror_area))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 47,
+          "src_hits": 149,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:110",
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:66",
+            "src/app/api/proposals/[id]/sections/route.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule_land_type",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col schedule_land_type_id: model default \"autoincrement(\" vs db default none",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 15,
+          "src_hits": 42,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:186",
+            "src/application/use-cases/proposal/GetProposalDetailsUseCase.ts:92",
+            "src/application/use-cases/proposal/GetProposalsUseCase.ts:42"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "acquisition.plot_schedule_land_type",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_slt_area CHECK (((area > (0)::numeric) AND (area_to_acquire >= (0)::numeric) AND (area_to_acquire <= area) AND (area_acquired <= area_to_acquire))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 15,
+          "src_hits": 42,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:186",
+            "src/application/use-cases/proposal/GetProposalDetailsUseCase.ts:92",
+            "src/application/use-cases/proposal/GetProposalsUseCase.ts:42"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.paf_family",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [pan_hash,proposal_id] (map uq_paf_pan_per_proposal) not found as DB UNIQUE constraint",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 63,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:96",
+            "src/app/api/paf-census/route.ts:73",
+            "src/app/api/paf-census/[id]/route.ts:22"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.paf_family",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_paf_dep CHECK (((category = 'LANDOWNER'::text) OR ((dependency_years IS NOT NULL) AND (dependency_years >= 3)))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 63,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:96",
+            "src/app/api/paf-census/route.ts:73",
+            "src/app/api/paf-census/[id]/route.ts:22"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_DB",
+        "detail": "model field pan_hash -> column pan_hash absent in DB",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_DB",
+        "detail": "model field pan_last4 -> column pan_last4 absent in DB",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_DB",
+        "detail": "model field source -> column source absent in DB",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_DB",
+        "detail": "model field entry_by -> column entry_by absent in DB",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_DB",
+        "detail": "model field entry_ts -> column entry_ts absent in DB",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column batch_id character varying NOT NULL absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column head_pan_last4 character varying NULLABLE absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column head_pan_hash character NULLABLE absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column quarantined_by character varying NOT NULL absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column quarantined_ts bigint NOT NULL absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "COLUMN_MISSING_IN_MODEL",
+        "detail": "db column resolution_notes text NULLABLE absent from model import_quarantine",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_quarantine_status CHECK (((status)::text = ANY ((ARRAY['QUARANTINED'::character varying, 'RESOLVED'::character varying, 'DISCARDED'::character varying])::text[]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.comp_rate_config",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rate_applies CHECK (((applies_to)::text = ANY (ARRAY[('LAND_BASE'::character varying)::text, ('LAND_PLUS_ASSETS'::character varying)::text, ('NONE'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 6,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 5,
+          "samples": [
+            "src/application/use-cases/payrolls/AddPayrollLineUseCase.ts:159",
+            "src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts:441",
+            "src/modules/payrolls/services/CompensationCalculationService.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.comp_rate_config",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rate_type CHECK (((rate_type)::text = ANY (ARRAY[('PERCENT'::character varying)::text, ('FACTOR'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 6,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 5,
+          "samples": [
+            "src/application/use-cases/payrolls/AddPayrollLineUseCase.ts:159",
+            "src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts:441",
+            "src/modules/payrolls/services/CompensationCalculationService.ts:24"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.external_exchange_type",
+        "kind": "NULLABILITY_MISMATCH",
+        "detail": "col reminder_days: model required vs db NULLABLE",
+        "rows": 24,
+        "code_refs": {
+          "src_files": 2,
+          "src_hits": 5,
+          "samples": [
+            "src/app/api/edx/exchanges/route.ts:100",
+            "src/infrastructure/persistence/repositories/PrismaEdxExchangeRepository.ts:12"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.gis_plot",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col gis_plot_id: model default \"autoincrement(\" vs db default none",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.land_plot",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col plot_id: model default \"autoincrement(\" vs db default none",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 11,
+          "src_hits": 24,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:186",
+            "src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts:90",
+            "src/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase.ts:105"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.land_plot",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_land_plot_area CHECK ((total_ror_area >= (0)::numeric)) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 11,
+          "src_hits": 24,
+          "samples": [
+            "src/application/use-cases/dashboard/GetSystemDashboardUseCase.ts:186",
+            "src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts:90",
+            "src/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase.ts:105"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.plot_gis_mapping",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col mapping_id: model default \"autoincrement(\" vs db default none",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.plot_gis_mapping",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pgm_fraction CHECK (((overlap_fraction > (0)::numeric) AND (overlap_fraction <= 1.0))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.plot_purchase_status",
+        "kind": "DEFAULT_MISMATCH",
+        "detail": "col purchase_status_id: model default \"autoincrement(\" vs db default none",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 6,
+          "samples": [
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:114",
+            "src/application/services/PriorPurchaseResolutionService.ts:106",
+            "src/infrastructure/persistence/repositories/PrismaPlotRepository.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.plot_purchase_status",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pps_area CHECK ((acquired_area >= (0)::numeric)) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 6,
+          "samples": [
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:114",
+            "src/application/services/PriorPurchaseResolutionService.ts:106",
+            "src/infrastructure/persistence/repositories/PrismaPlotRepository.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.plot_purchase_status",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pps_basis CHECK (((purchase_basis)::text = ANY (ARRAY[('MAIN_PLOT'::character varying)::text, ('GIS_OVERLAP'::character varying)::text, ('ANNEXURE_B'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 6,
+          "samples": [
+            "src/app/api/proposals/[id]/plots/[plot_no]/prior-purchase/route.ts:114",
+            "src/application/services/PriorPurchaseResolutionService.ts:106",
+            "src/infrastructure/persistence/repositories/PrismaPlotRepository.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.satellite_freeze",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_sf_event CHECK (((trigger_event)::text = ANY (ARRAY[('CBA_SEC_9'::character varying)::text, ('RFCTLARR_SEC_19'::character varying)::text, ('DEED_EXECUTED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 4,
+          "src_hits": 11,
+          "samples": [
+            "src/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase.ts:295",
+            "src/infrastructure/persistence/repositories/PrismaPossessionRepository.ts:528",
+            "src/modules/land-acquisition/services/SatelliteFreezeService.ts:11"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "possession.record",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_poss_collector CHECK (((collector_signed = false) OR (collector_signed_name IS NOT NULL))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 110,
+          "src_hits": 447,
+          "samples": [
+            "src/app/api/auth/register/route.ts:54",
+            "src/app/api/citizen/auth/kyc-lookup/route.ts:22",
+            "src/app/api/citizen/auth/verify/route.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "possession.record",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_poss_geofence CHECK ((((status)::text = ANY (ARRAY[('AWAITING_DISPATCH'::character varying)::text, ('DISPATCHED'::character varying)::text, ('CAPTURED'::character varying)::text, ('REJECTED'::character varying)::text])) OR (geofence_valid = true))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 110,
+          "src_hits": 447,
+          "samples": [
+            "src/app/api/auth/register/route.ts:54",
+            "src/app/api/citizen/auth/kyc-lookup/route.ts:22",
+            "src/app/api/citizen/auth/verify/route.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "possession.record",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_poss_lock CHECK ((((status)::text <> 'SIGNED_LOCKED'::text) OR (locked_ts IS NOT NULL))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 110,
+          "src_hits": 447,
+          "samples": [
+            "src/app/api/auth/register/route.ts:54",
+            "src/app/api/citizen/auth/kyc-lookup/route.ts:22",
+            "src/app/api/citizen/auth/verify/route.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "possession.record",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_poss_status CHECK (((status)::text = ANY (ARRAY[('AWAITING_DISPATCH'::character varying)::text, ('DISPATCHED'::character varying)::text, ('CAPTURED'::character varying)::text, ('GEOTAG_VERIFIED'::character varying)::text, ('SIGNED_LOCKED'::character varying)::text, ('INCOMPLETE'::character varying)::text, ('REJECTED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 110,
+          "src_hits": 447,
+          "samples": [
+            "src/app/api/auth/register/route.ts:54",
+            "src/app/api/citizen/auth/kyc-lookup/route.ts:22",
+            "src/app/api/citizen/auth/verify/route.ts:124"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "rnr.payroll",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rp_state CHECK (((state)::text = ANY (ARRAY[('Drafting'::character varying)::text, ('UnitSubmitted'::character varying)::text, ('AreaVetting'::character varying)::text, ('HqVetting'::character varying)::text, ('DirectorConsent'::character varying)::text, ('CmdSanction'::character varying)::text, ('RnRAwardApproved'::character varying)::text, ('Rejected'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 107,
+          "src_hits": 824,
+          "samples": [
+            "src/app/(dashboard)/claims/share-register/page.tsx:9",
+            "src/app/api/bank-accounts/route.ts:11",
+            "src/app/api/disbursement/convergence/validate/route.ts:1"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/application/use-cases/payrolls/AdvanceCompensationPayrollUseCase.ts",
+              "line": 227,
+              "kind": "queryRaw"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 287,
+              "kind": "queryRaw"
+            },
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1005,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "rnr.payroll_line",
+        "kind": "NULLABILITY_MISMATCH",
+        "detail": "col valuation_cert_file_ids: model required vs db NULLABLE",
+        "rows": 3,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 32,
+          "samples": [
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:16",
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:455",
+            "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts:102"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1004,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "rnr.payroll_line",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rnl_amount CHECK ((amount >= (0)::numeric)) (prisma cannot model CHECKs - ledger)",
+        "rows": 3,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 32,
+          "samples": [
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:16",
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:455",
+            "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts:102"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1004,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "rnr.payroll_line",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rnl_asset_link CHECK (((((line_kind)::text = 'ASSET'::text) AND (paf_asset_id IS NOT NULL)) OR (((line_kind)::text <> 'ASSET'::text) AND (paf_asset_id IS NULL)))) (prisma cannot model CHECKs - ledger)",
+        "rows": 3,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 32,
+          "samples": [
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:16",
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:455",
+            "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts:102"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1004,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "rnr.payroll_line",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rnl_kind CHECK (((line_kind)::text = ANY (ARRAY[('ASSET'::character varying)::text, ('SHIFTING'::character varying)::text, ('VULNERABLE'::character varying)::text, ('ANNUITY_CONVERSION'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 3,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 32,
+          "samples": [
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:16",
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:455",
+            "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts:102"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1004,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "rnr.payroll_line",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_rnl_payee CHECK (((payee_type)::text = ANY (ARRAY[('INDIVIDUAL'::character varying)::text, ('GOVERNMENT'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 3,
+        "code_refs": {
+          "src_files": 3,
+          "src_hits": 32,
+          "samples": [
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:16",
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:455",
+            "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts:102"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaRnrPayrollRepository.ts",
+              "line": 1004,
+              "kind": "executeRaw"
+            }
+          ]
+        }
+      },
+      {
+        "key": "disbursement.entitlement_ledger",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_el_delta CHECK (((delta_type)::text = ANY (ARRAY[('AREA_CONSUMED'::character varying)::text, ('JOB_CONSUMED'::character varying)::text, ('AREA_EXHAUSTED_MONETARY'::character varying)::text, ('QUOTA_REVISED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 12,
+          "src_hits": 24,
+          "samples": [
+            "src/app/api/employment/route.ts:79",
+            "src/application/use-cases/employment/ApplyEmploymentUseCase.ts:76",
+            "src/application/use-cases/employment/CreateNomineePoolUseCase.ts:71"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.form_d_ledger",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [idempotency_key] not found as DB UNIQUE constraint",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 7,
+          "src_hits": 30,
+          "samples": [
+            "src/app/api/ledger/route.ts:1",
+            "src/app/api/ledger/verify/route.ts:1",
+            "src/core/config/module-codes.config.ts:42"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_do_bank CHECK ((((payee_type)::text <> 'TRIBUNAL'::text) OR (bank_details_enc IS NULL))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 41,
+          "src_hits": 236,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterFormDialog.tsx:83",
+            "src/app/api/disbursement/orders/route.ts:2",
+            "src/app/api/disbursement/orders/[id]/approve/route.ts:30"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_do_court CHECK (((((payee_type)::text = 'TRIBUNAL'::text) AND (court_id IS NOT NULL)) OR (((payee_type)::text <> 'TRIBUNAL'::text) AND (court_id IS NULL)))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 41,
+          "src_hits": 236,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterFormDialog.tsx:83",
+            "src/app/api/disbursement/orders/route.ts:2",
+            "src/app/api/disbursement/orders/[id]/approve/route.ts:30"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_do_payee CHECK (((payee_type)::text = ANY (ARRAY[('INDIVIDUAL'::character varying)::text, ('LEGAL_HEIR'::character varying)::text, ('TRIBUNAL'::character varying)::text, ('GOVERNMENT'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 41,
+          "src_hits": 236,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterFormDialog.tsx:83",
+            "src/app/api/disbursement/orders/route.ts:2",
+            "src/app/api/disbursement/orders/[id]/approve/route.ts:30"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_do_status CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('CONVERGENCE_VERIFIED'::character varying)::text, ('FINANCE_APPROVED'::character varying)::text, ('EXECUTED'::character varying)::text, ('RECONCILED'::character varying)::text, ('FAILED_EXECUTION'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 41,
+          "src_hits": 236,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterFormDialog.tsx:83",
+            "src/app/api/disbursement/orders/route.ts:2",
+            "src/app/api/disbursement/orders/[id]/approve/route.ts:30"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_do_type CHECK (((order_type)::text = ANY (ARRAY[('LAND'::character varying)::text, ('RNR'::character varying)::text, ('COMBINED'::character varying)::text, ('TRIBUNAL'::character varying)::text, ('ANNUITY'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 41,
+          "src_hits": 236,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterFormDialog.tsx:83",
+            "src/app/api/disbursement/orders/route.ts:2",
+            "src/app/api/disbursement/orders/[id]/approve/route.ts:30"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.order_line",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_dol_source CHECK (((source_module)::text = ANY (ARRAY[('payroll.compensation'::character varying)::text, ('rnr.payroll'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 4,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts:65"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "disbursement.workflow_freeze",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_freeze_status CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('CLEARED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 6,
+          "src_hits": 15,
+          "samples": [
+            "src/app/api/claims/publish-form-iii/route.ts:133",
+            "src/core/jobs/handlers/employmentPublicationSweep.job.ts:16",
+            "src/core/jobs/handlers/form3WindowExpirySweep.job.ts:43"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "edx.exchange",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_edx_status CHECK (((status)::text = ANY (ARRAY[('DISPATCHED'::character varying)::text, ('RECORDED'::character varying)::text, ('CANCELLED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 9,
+          "src_hits": 40,
+          "samples": [
+            "src/app/api/dev/edx/mock/route.ts:25",
+            "src/app/api/edx/exchanges/route.ts:11",
+            "src/application/use-cases/edx/MockEdxOutcomeUseCase.ts:81"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "employment.nominee_pool",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pool_status CHECK (((status)::text = ANY (ARRAY[('FORMING'::character varying)::text, ('THRESHOLD_MET'::character varying)::text, ('CONSUMED'::character varying)::text, ('CANCELLED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 20,
+          "src_hits": 48,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:54",
+            "src/app/api/claims/nomination-form-a/route.ts:116",
+            "src/app/api/employment/documents/download-form-v/route.ts:35"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "employment.nominee_pool",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_threshold_met CHECK ((threshold_met = (pooled_acreage >= 2.0000))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 20,
+          "src_hits": 48,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:54",
+            "src/app/api/claims/nomination-form-a/route.ts:116",
+            "src/app/api/employment/documents/download-form-v/route.ts:35"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.land_owner",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [pan_hash] not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 29,
+          "src_hits": 132,
+          "samples": [
+            "src/app/api/citizen/auth/kyc-lookup/route.ts:42",
+            "src/app/api/citizen/capabilities/route.ts:38",
+            "src/app/api/citizen/employment/apply/route.ts:51"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.paf_card",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_paf_card_status CHECK (((card_status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('EXPIRED'::character varying)::text, ('REVOKED'::character varying)::text, ('REPLACED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 4,
+          "src_hits": 12,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:273",
+            "src/app/api/paf-census/route.ts:84",
+            "src/app/api/paf-census/[id]/route.ts:31"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.paf_card",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_paf_card_type CHECK (((card_type)::text = ANY (ARRAY[('ORIGINAL'::character varying)::text, ('DUPLICATE'::character varying)::text, ('REPLACEMENT'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 4,
+          "src_hits": 12,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:273",
+            "src/app/api/paf-census/route.ts:84",
+            "src/app/api/paf-census/[id]/route.ts:31"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.bank_account",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [account_number_mask,pan_hash] (map uq_bank_account_pan_mask_active) not found as DB UNIQUE constraint",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 7,
+          "src_hits": 24,
+          "samples": [
+            "src/app/api/bank-accounts/route.ts:11",
+            "src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts:301",
+            "src/application/use-cases/paf/RegisterPafCensusUseCase.ts:184"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "citizen.account",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_ca_kyc CHECK (((kyc_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('VERIFIED'::character varying)::text, ('MANUAL'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 38,
+          "src_hits": 166,
+          "samples": [
+            "src/app/api/auth/login/route.ts:46",
+            "src/app/api/auth/register/route.ts:38",
+            "src/app/api/auth/verify-otp/route.ts:53"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "citizen.account",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_ca_pan_hash_format CHECK ((pan_hash ~ '^[0-9a-f]{64}$'::text)) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 38,
+          "src_hits": 166,
+          "samples": [
+            "src/app/api/auth/login/route.ts:46",
+            "src/app/api/auth/register/route.ts:38",
+            "src/app/api/auth/verify-otp/route.ts:53"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "citizen.account",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_ca_status CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 5,
+        "code_refs": {
+          "src_files": 38,
+          "src_hits": 166,
+          "samples": [
+            "src/app/api/auth/login/route.ts:46",
+            "src/app/api/auth/register/route.ts:38",
+            "src/app/api/auth/verify-otp/route.ts:53"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "citizen.session",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [token] not found as DB UNIQUE constraint",
+        "rows": 21,
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 119,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:11",
+            "src/app/api/auth/logout/route.ts:1",
+            "src/app/api/auth/me/route.ts:17"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.form_i_claim_plot",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_fcp_title CHECK ((title_approval_status IS NOT NULL)) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 27,
+          "src_hits": 120,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:236",
+            "src/app/api/claims/form-ii/route.ts:27",
+            "src/app/api/claims/nomination-form-a/route.ts:132"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.notification_publication",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_pub_type CHECK (((publication_type)::text = ANY (ARRAY[('FORM_III'::character varying)::text, ('AWARD'::character varying)::text, ('EMPLOYMENT_NOTICE'::character varying)::text, ('CLAIM_INTAKE'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 5,
+          "src_hits": 24,
+          "samples": [
+            "src/app/api/claims/publish-form-iii/route.ts:96",
+            "src/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase.ts:371",
+            "src/core/jobs/handlers/form3WindowExpirySweep.job.ts:38"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.share_register",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [share_reg_id] not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 32,
+          "src_hits": 129,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:41",
+            "src/app/api/citizen/employment/apply/route.ts:44",
+            "src/app/api/claims/nomination-form-a/route.ts:195"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.share_register",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_sr_citizen CHECK (((((owner_type)::text = ANY (ARRAY[('CITIZEN'::character varying)::text, ('PATTA_HOLDER'::character varying)::text])) AND ((khatian_id IS NOT NULL) OR (owner_id IS NOT NULL))) OR (((owner_type)::text = ANY (ARRAY[('GOVT_DEPARTMENT'::character varying)::text, ('FOREST_DEPARTMENT'::character varying)::text])) AND (dept_code IS NOT NULL)))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 32,
+          "src_hits": 129,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:41",
+            "src/app/api/citizen/employment/apply/route.ts:44",
+            "src/app/api/claims/nomination-form-a/route.ts:195"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.share_register",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_sr_owner_type CHECK (((owner_type)::text = ANY (ARRAY[('CITIZEN'::character varying)::text, ('PATTA_HOLDER'::character varying)::text, ('GOVT_DEPARTMENT'::character varying)::text, ('FOREST_DEPARTMENT'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 32,
+          "src_hits": 129,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:41",
+            "src/app/api/citizen/employment/apply/route.ts:44",
+            "src/app/api/claims/nomination-form-a/route.ts:195"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "claims.share_register",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_sr_share_status CHECK (((share_status)::text = ANY (ARRAY[('UNCLAIMED'::character varying)::text, ('CLAIMED'::character varying)::text, ('AUTO_CLAIMED'::character varying)::text, ('CONFIRMED'::character varying)::text, ('DISPUTED'::character varying)::text, ('PAID'::character varying)::text, ('TRIBUNAL_DEPOSITED'::character varying)::text, ('EXHAUSTED_MONETARY'::character varying)::text, ('EXHAUSTED_EMPLOYMENT'::character varying)::text, ('SUPERSEDED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 32,
+          "src_hits": 129,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:41",
+            "src/app/api/citizen/employment/apply/route.ts:44",
+            "src/app/api/claims/nomination-form-a/route.ts:195"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "employment.nominee_pool_contribution",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_contribution_status CHECK ((status = ANY (ARRAY['ACTIVE'::text, 'REVOKED'::text, 'CONSUMED'::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 23,
+          "src_hits": 64,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:20",
+            "src/app/api/citizen/employment/apply/route.ts:42",
+            "src/app/api/claims/nomination-form-a/route.ts:193"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "employment.application",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_app_gender CHECK ((nominee_gender = ANY (ARRAY['M'::bpchar, 'F'::bpchar, 'T'::bpchar]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 228,
+          "src_hits": 647,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:5",
+            "src/app/(dashboard)/admin/roles/RolePermissionsDialog.tsx:84",
+            "src/app/(dashboard)/admin/users/UserAccessDialog.tsx:126"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "employment.application",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_app_state CHECK (((state)::text = ANY (ARRAY[('POOLING'::character varying)::text, ('THRESHOLD_MET'::character varying)::text, ('FORM_V_SUBMITTED'::character varying)::text, ('UNIT_VERIFICATION'::character varying)::text, ('AREA_VERIFICATION'::character varying)::text, ('HQ_SCREENING'::character varying)::text, ('WEBSITE_PUBLICATION'::character varying)::text, ('APPOINTED'::character varying)::text, ('REJECTED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 1,
+        "code_refs": {
+          "src_files": 228,
+          "src_hits": 647,
+          "samples": [
+            "src/app/(dashboard)/admin/localization/actions.ts:5",
+            "src/app/(dashboard)/admin/roles/RolePermissionsDialog.tsx:84",
+            "src/app/(dashboard)/admin/users/UserAccessDialog.tsx:126"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.khatian_share",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [khatian_plot_id,owner_id] (map uq_khatian_plot_owner_active) not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 14,
+          "src_hits": 45,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:158",
+            "src/application/services/PriorPurchaseResolutionService.ts:92",
+            "src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts:82"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.khatian_share",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [khatian_id,owner_id] (map uq_khatian_owner_legacy_active) not found as DB UNIQUE constraint",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 14,
+          "src_hits": 45,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:158",
+            "src/application/services/PriorPurchaseResolutionService.ts:92",
+            "src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts:82"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.khatian_share",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_khatian_share_status CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('MUTATED_TO_ECL'::character varying)::text, ('PARTIALLY_MUTATED'::character varying)::text, ('SUPERSEDED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 14,
+          "src_hits": 45,
+          "samples": [
+            "src/app/api/claims/plot-search/route.ts:158",
+            "src/application/services/PriorPurchaseResolutionService.ts:92",
+            "src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts:82"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.mutation",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_mutation_status CHECK (((status)::text = ANY (ARRAY[('APPLIED'::character varying)::text, ('PROCESSED'::character varying)::text, ('RECORDED'::character varying)::text, ('REJECTED'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 39,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterDataView.tsx:15",
+            "src/application/services/PriorPurchaseResolutionService.ts:92",
+            "src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts:62"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.mutation",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_mutation_type CHECK (((mutation_type)::text = ANY (ARRAY[('SINGLE_OWNER'::character varying)::text, ('BULK'::character varying)::text, ('PARTIAL'::character varying)::text]))) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 39,
+          "samples": [
+            "src/app/(dashboard)/admin/master-data/[table]/MasterDataView.tsx:15",
+            "src/application/services/PriorPurchaseResolutionService.ts:92",
+            "src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts:62"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "audit.signed_url_log",
+        "kind": "UNIQUE_MISMATCH",
+        "detail": "prisma unique [signature_hash] not found as DB UNIQUE constraint",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 3,
+          "samples": [
+            "src/lib/url/UrlSecurityService.ts:79"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.khatian_plot",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK khatian_plot_plot_share_acres_check CHECK ((plot_share_acres > (0)::numeric)) (prisma cannot model CHECKs - ledger)",
+        "rows": 2,
+        "code_refs": {
+          "src_files": 8,
+          "src_hits": 22,
+          "samples": [
+            "src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts:134",
+            "src/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase.ts:191",
+            "src/core/notifications/templates/citizen-notification.templates.ts:239"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.process",
+        "kind": "TYPE_MISMATCH",
+        "detail": "col claimed_by: prisma Int vs db bigint",
+        "rows": 10,
+        "code_refs": {
+          "src_files": 112,
+          "src_hits": 290,
+          "samples": [
+            "src/app/(dashboard)/error.tsx:28",
+            "src/app/api/auth/forget-password/route.ts:26",
+            "src/app/api/authorization/cache/route.ts:8"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.workflow_action",
+        "kind": "TYPE_MISMATCH",
+        "detail": "col actor_id: prisma Int vs db bigint",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 13,
+          "src_hits": 25,
+          "samples": [
+            "src/app/api/workflow/routing-action/[id]/re-execute/route.ts:41",
+            "src/app/api/workflow/routing-action/[id]/route.ts:30",
+            "src/application/use-cases/workflow/spine/GetWorkflowHistoryUseCase.ts:96"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.workflow_action",
+        "kind": "CHECK_UNMODELLED",
+        "detail": "db CHECK chk_workflow_action_justification CHECK ((length(btrim(justification)) >= 20)) (prisma cannot model CHECKs - ledger)",
+        "rows": 0,
+        "code_refs": {
+          "src_files": 13,
+          "src_hits": 25,
+          "samples": [
+            "src/app/api/workflow/routing-action/[id]/re-execute/route.ts:41",
+            "src/app/api/workflow/routing-action/[id]/route.ts:30",
+            "src/application/use-cases/workflow/spine/GetWorkflowHistoryUseCase.ts:96"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "FK_NAME_MISMATCH",
+        "detail": "proposal_id: prisma map fk_import_quarantine_proposal vs db import_quarantine_proposal_id_fkey",
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.paf_family",
+        "kind": "DB_FK_WITHOUT_PRISMA_RELATION",
+        "detail": "db FK paf_family_supersedes_id_fkey (supersedes_id -> paf_family.paf_id) not modelled",
+        "code_refs": {
+          "src_files": 24,
+          "src_hits": 63,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:96",
+            "src/app/api/paf-census/route.ts:73",
+            "src/app/api/paf-census/[id]/route.ts:22"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "INDEX_MISMATCH",
+        "detail": "prisma @@index [pan_hash] (map idx_quarantine_pan) not found in DB indexes",
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.import_quarantine",
+        "kind": "INDEX_MISMATCH",
+        "detail": "prisma @@index [status] (map idx_quarantine_status) not found in DB indexes",
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 6,
+          "samples": [
+            "src/core/jobs/handlers/importAgencyCensus.job.ts:322"
+          ],
+          "raw_sql_sites": []
+        }
+      }
+    ],
+    "db_only": [
+      {
+        "key": "public._prisma_migrations",
+        "kind": "DB_ONLY",
+        "detail": "table public._prisma_migrations has no prisma model [migration-registry]",
+        "rows": 58,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "master.mine_master",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view master.mine_master has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 1,
+          "src_hits": 3,
+          "samples": [
+            "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts:20"
+          ],
+          "raw_sql_sites": [
+            {
+              "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+              "line": 43,
+              "kind": "unsafe"
+            }
+          ]
+        }
+      },
+      {
+        "key": "master.project_quota_status",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view master.project_quota_status has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 0,
+          "src_hits": 0,
+          "samples": [],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.asset",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view paf.asset has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 32,
+          "src_hits": 88,
+          "samples": [
+            "src/app/api/rnr-payrolls/route.ts:1",
+            "src/application/use-cases/paf/GeneratePafCardUseCase.ts:8",
+            "src/application/use-cases/paf/LockPafCensusUseCase.ts:10"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "paf.family",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view paf.family has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 79,
+          "src_hits": 435,
+          "samples": [
+            "src/app/api/citizen/employment/apply/route.ts:17",
+            "src/app/api/paf/family/route.ts:24",
+            "src/app/api/paf/family/[id]/assets/route.ts:31"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "payroll.compensation",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view payroll.compensation has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 64,
+          "src_hits": 122,
+          "samples": [
+            "src/app/(dashboard)/claims/share-register/page.tsx:9",
+            "src/app/api/document-engine/workspace/route.ts:85",
+            "src/app/api/files/entity/[entityType]/[entityId]/route.ts:23"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.employment_application",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view public.employment_application has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 7,
+          "src_hits": 12,
+          "samples": [
+            "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:18",
+            "src/core/config/module-codes.config.ts:33",
+            "src/core/jobs/handlers/employmentPublicationSweep.job.ts:17"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.nominee_pool",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view public.nominee_pool has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 20,
+          "src_hits": 48,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:54",
+            "src/app/api/claims/nomination-form-a/route.ts:116",
+            "src/app/api/employment/documents/download-form-v/route.ts:35"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.nominee_pool_contribution",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view public.nominee_pool_contribution has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 23,
+          "src_hits": 64,
+          "samples": [
+            "src/app/api/citizen/capabilities/route.ts:20",
+            "src/app/api/citizen/employment/apply/route.ts:42",
+            "src/app/api/claims/nomination-form-a/route.ts:193"
+          ],
+          "raw_sql_sites": []
+        }
+      },
+      {
+        "key": "public.rnr_asset_payroll",
+        "kind": "VIEW_UNMODELLED",
+        "detail": "view public.rnr_asset_payroll has no prisma model",
+        "rows": null,
+        "code_refs": {
+          "src_files": 2,
+          "src_hits": 3,
+          "samples": [
+            "src/core/config/module-codes.config.ts:129",
+            "src/core/flags/adapters/RnrPayrollFactAdapter.ts:10"
+          ],
+          "raw_sql_sites": []
+        }
+      }
+    ],
+    "prisma_only": [],
+    "model_on_view": []
+  },
+  "tension": {
+    "k1_views": [
+      {
+        "view": "master.mine_master",
+        "base": "master.mine",
+        "model": null,
+        "src_refs": 3,
+        "src_files": 1,
+        "samples": [
+          "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts:20"
+        ],
+        "raw_sql_sites": [
+          {
+            "file": "src/infrastructure/persistence/repositories/PrismaUserOrgScopeRepository.ts",
+            "line": 43,
+            "kind": "unsafe"
+          }
+        ],
+        "hidden_base_constraints": {
+          "pk": [
+            "mine_cd"
+          ],
+          "checks": [],
+          "uniques": []
+        }
+      },
+      {
+        "view": "master.project_quota_status",
+        "base": "master.project",
+        "model": null,
+        "src_refs": 0,
+        "src_files": 0,
+        "samples": [],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "proj_cd"
+          ],
+          "checks": [
+            "chk_project_status"
+          ],
+          "uniques": []
+        }
+      },
+      {
+        "view": "paf.asset",
+        "base": "paf.paf_asset",
+        "model": null,
+        "src_refs": 88,
+        "src_files": 32,
+        "samples": [
+          "src/app/api/rnr-payrolls/route.ts:1",
+          "src/application/use-cases/paf/GeneratePafCardUseCase.ts:8",
+          "src/application/use-cases/paf/LockPafCensusUseCase.ts:10"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "asset_id"
+          ],
+          "checks": [],
+          "uniques": []
+        }
+      },
+      {
+        "view": "paf.family",
+        "base": "paf.paf_family",
+        "model": null,
+        "src_refs": 435,
+        "src_files": 79,
+        "samples": [
+          "src/app/api/citizen/employment/apply/route.ts:17",
+          "src/app/api/paf/family/route.ts:24",
+          "src/app/api/paf/family/[id]/assets/route.ts:31"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "paf_id"
+          ],
+          "checks": [
+            "chk_paf_dep"
+          ],
+          "uniques": []
+        }
+      },
+      {
+        "view": "payroll.compensation",
+        "base": "payroll.compensation_payroll",
+        "model": null,
+        "src_refs": 122,
+        "src_files": 64,
+        "samples": [
+          "src/app/(dashboard)/claims/share-register/page.tsx:9",
+          "src/app/api/document-engine/workspace/route.ts:85",
+          "src/app/api/files/entity/[entityType]/[entityId]/route.ts:23"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "id"
+          ],
+          "checks": [],
+          "uniques": []
+        }
+      },
+      {
+        "view": "public.employment_application",
+        "base": "employment.nominee_pool",
+        "model": null,
+        "src_refs": 12,
+        "src_files": 7,
+        "samples": [
+          "src/app/api/dossier/[entityType]/[entityId]/download/route.ts:18",
+          "src/core/config/module-codes.config.ts:33",
+          "src/core/jobs/handlers/employmentPublicationSweep.job.ts:17"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "pool_id"
+          ],
+          "checks": [
+            "chk_pool_status",
+            "chk_threshold_met"
+          ],
+          "uniques": [
+            "uq_nominee_pool_pan_project"
+          ]
+        }
+      },
+      {
+        "view": "public.nominee_pool",
+        "base": "employment.nominee_pool",
+        "model": null,
+        "src_refs": 48,
+        "src_files": 20,
+        "samples": [
+          "src/app/api/citizen/capabilities/route.ts:54",
+          "src/app/api/claims/nomination-form-a/route.ts:116",
+          "src/app/api/employment/documents/download-form-v/route.ts:35"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "pool_id"
+          ],
+          "checks": [
+            "chk_pool_status",
+            "chk_threshold_met"
+          ],
+          "uniques": [
+            "uq_nominee_pool_pan_project"
+          ]
+        }
+      },
+      {
+        "view": "public.nominee_pool_contribution",
+        "base": "employment.nominee_pool_contribution",
+        "model": null,
+        "src_refs": 64,
+        "src_files": 23,
+        "samples": [
+          "src/app/api/citizen/capabilities/route.ts:20",
+          "src/app/api/citizen/employment/apply/route.ts:42",
+          "src/app/api/claims/nomination-form-a/route.ts:193"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": {
+          "pk": [
+            "id"
+          ],
+          "checks": [
+            "chk_contribution_status"
+          ],
+          "uniques": [
+            "uq_contribution_pool_share"
+          ]
+        }
+      },
+      {
+        "view": "public.rnr_asset_payroll",
+        "base": null,
+        "model": null,
+        "src_refs": 3,
+        "src_files": 2,
+        "samples": [
+          "src/core/config/module-codes.config.ts:129",
+          "src/core/flags/adapters/RnrPayrollFactAdapter.ts:10"
+        ],
+        "raw_sql_sites": [],
+        "hidden_base_constraints": null
+      }
+    ],
+    "k2_legacy": [],
+    "k3_epoch": [],
+    "k4_fk_gaps": {
+      "missing_in_db": [],
+      "missing_in_prisma": [
+        {
+          "key": "paf.paf_family.supersedes_id -> paf.paf_family.paf_id",
+          "kind": "DB_FK_WITHOUT_PRISMA_RELATION",
+          "detail": "db FK paf_family_supersedes_id_fkey onDelete SET_NULL has NO prisma @relation"
+        }
+      ],
+      "name_drift": [
+        {
+          "key": "paf.import_quarantine.proposal_id -> acquisition.acq_proposal.proposal_id",
+          "kind": "FK_NAME_MISMATCH",
+          "detail": "prisma map fk_import_quarantine_proposal vs db constraint import_quarantine_proposal_id_fkey"
+        }
+      ]
+    },
+    "k5_generated": [
+      {
+        "key": "acquisition.plot_schedule",
+        "column": "available_area",
+        "expr": "(total_ror_area - previously_purchased_area)",
+        "model_field": "available_area",
+        "model_default": "dbgenerated(\"(total_ror_area - previously_purchased_area",
+        "writable": false
+      },
+      {
+        "key": "acquisition.plot_schedule",
+        "column": "annexure_state",
+        "expr": "\nCASE\n    WHEN (previously_purchased_area = (0)::numeric) THEN 'A'::text\n    WHEN (previously_purchased_area = total_ror_area) THEN 'B'::text\n    ELSE 'C'::text",
+        "model_field": "annexure_state",
+        "model_default": "dbgenerated(\"\\nCASE\\n    WHEN (previously_purchased_area = (0",
+        "writable": false
+      }
+    ],
+    "k6_dup_functions": [],
+    "k7_client": {
+      "schema_mtime": "2026-11-06T07:48:02.810Z",
+      "gen_oldest": "2026-11-05T07:59:41.867Z",
+      "gen_newest": "2026-11-05T07:59:42.103Z",
+      "generated_model_files": 120,
+      "models_without_generated_file": [
+        "colony",
+        "colony_plot",
+        "plot_allotment",
+        "notification_publication"
+      ],
+      "generated_files_without_model": []
+    },
+    "k8_permissions": {
+      "error": "Error: ENOENT: no such file or directory, open 'D:\\coalrrnextjs\\scripts\\audit\\out\\permission-diff.json'"
+    },
+    "k9_dupnames": [],
+    "k10_registry": {
+      "prisma_migration_dirs": 62,
+      "applied_rows": 58,
+      "unapplied_dirs": [
+        "20260814143000_create_entity_flag",
+        "20260923000054_auth_session_last_activity_at",
+        "20260925140000_add_ecl_approval_columns_to_form_i_claim",
+        "manual_sql"
+      ],
+      "db_migration_files": [
+        "drop_legacy_tables.sql",
+        "M16_paf.sql",
+        "M32_FINAL_m2_land_acquisition.sql",
+        "M32_fix_legacy_phase_codes.sql",
+        "M33_initial_phase_flags.sql",
+        "M34_workflow_code_consolidation.sql",
+        "M35_1_possession_form_traceability.sql",
+        "M35_land_compensation_payroll.sql",
+        "M35_physical_possession.sql",
+        "M36_checklist_submission_uuid_fix.sql",
+        "M37_rnr_asset_payroll.sql",
+        "M38_disbursement_permanent_ledger.sql",
+        "M38_payroll_sql_function_fixes.sql",
+        "M39_convergence_guard_fixes.sql",
+        "M40_employment_verification_m10.sql",
+        "M40_employment_verification_m10_aligned.sql",
+        "M40_hash_chain_scoping_and_trigger_fix.sql",
+        "M41_m2_remediation_fatal_fixes.sql",
+        "M42_compensation_payroll_m4_remediation.sql",
+        "M42_master_org_hierarchy_fks.sql",
+        "M43_fix_audit_by_columns.sql",
+        "M43_possession_workflow_transitions.sql",
+        "M44_dead_table_cleanup.sql",
+        "M44_disbursement_p0_remediation.sql",
+        "M45_possession_immutability_and_gate_remediation.sql",
+        "M46_paf_phase1_remediation.sql",
+        "M47_nominee_pool_schema_gap.sql",
+        "M48_nominee_pool_constraint_fix.sql",
+        "M49_pool_progress_trigger.sql",
+        "M50_cross_schema_fks.sql",
+        "M51_move_compensation_payroll_to_payroll_schema.sql",
+        "M52_fk_name_identity_alignment.sql",
+        "M53_annexure_abc_correction.sql",
+        "M54_fix_plot_schedule_audit_trigger.sql",
+        "M55_signature_rules_mode_phases.sql",
+        "M56_workflow_task_hygiene_and_terminal_states.sql",
+        "M57_timeline_event_semantic_dedupe.sql",
+        "M58_workflow_states_administrative_approved_insert.sql",
+        "M59_db_purge_and_reconcile_phase2.sql",
+        "M60_transition_permissions_and_chain_alignment.sql",
+        "M61_resolver_disposition_manual_upload.sql",
+        "M62_paf_family_fk_remediation.sql",
+        "M63_paf_id_sequence_rekey.sql",
+        "M64_paf_id_sequence_pk_rename.sql",
+        "M65_document_instance_pdf_pipeline.sql",
+        "M66_unit_surveyor_tier_grant.sql",
+        "M67_execution_desk_definitions.sql",
+        "M68_drop_paf_id_sequence.sql",
+        "M69_relocate_phase1_domain_and_audit_tables.sql",
+        "M70_workflow_states_capability_flags.sql",
+        "M71_seed_missing_module_transitions.sql",
+        "M72_drop_captcha_audit_log.sql",
+        "M72_one_spine_single_writer.sql",
+        "M72_paf_census_lock_flow.sql",
+        "M73_fix_gate8_patta_possession_join.sql",
+        "M73_khatian_plot_and_share_register_alignment.sql",
+        "M73_mutability_purge.sql",
+        "M73_paf_supersession_and_quarantine.sql",
+        "M74_align_khatian_share_unique_to_plot.sql",
+        "M74_unified_action_section_config.sql",
+        "M75_workflow_routing_action.sql",
+        "M76_checklist_notification_templates.sql",
+        "M76_m1_m2_production_data_cleanup.sql",
+        "M77_simplification_functions_sequences_fk.sql",
+        "M78_fix_possession_unlock_gate_schema_refs.sql",
+        "M80_normalize_checklist_ast_rules.sql",
+        "M80_workflow_spine.sql",
+        "M81_checklist_platform_hardening.sql",
+        "M81_drop_legacy_workflow_tables.sql",
+        "M82_paf_role_permission_alignment.sql",
+        "M83_remove_rnr_payroll_project_id.sql",
+        "M84_compensation_payroll_checklist_rules.sql",
+        "M85_m7_m6_m10_statutory_checklist_rules.sql",
+        "M85_rnr_role_permission_alignment.sql"
+      ],
+      "readme_awaiting_lines": [
+        "| 8 | `M38_payroll_sql_function_fixes.sql` | M4 payroll function fixes: `calculate_award` CBA-standard solatium → (Land + Assets) per M32 config (golden: ₹10L + ₹2L → ₹3.6L solatium), `get_eligible_shares` joined on `sch",
+        "| M58 | M58_workflow_states_administrative_approved_insert.sql | ⏳ awaiting manual execution — **REWRITTEN 2026-09-29 before first execution (M2 readiness mission, CR2)**: live-FSM probes proved the original INSERT desig",
+        "| M60 | M60_transition_permissions_and_chain_alignment.sql | ⏳ awaiting manual execution — **M2 readiness mission (CR1 enforcement/grant coupling)**: seeds 5 permissions (proposal.submit, payroll.forward, payroll.return,",
+        "| M61 | M61_resolver_disposition_manual_upload.sql | ⏳ awaiting manual execution — **M2 readiness mission (H7)**: converts 8 active generated_document checklist rules whose template codes have NO verified resolver (FORM_",
+        "| M72 | M72_drop_captcha_audit_log.sql | ⏳ READY FOR EXECUTION — Permanently drops orphaned \u0007udit.captcha_audit_log (and public.captcha_audit_log fallback). Replaces dedicated table with unified \u0007udit.activity_log tracki",
+        "| M80 | M80_normalize_checklist_ast_rules.sql | ⏳ READY FOR EXECUTION — Phase 1 Plan 1.3: Normalizes legacy, JsonLogic, and non-canonical condition expressions in master.checklist_requirement_rule.show_if into canonical ",
+        "| M81 | M81_checklist_platform_hardening.sql | ⏳ awaiting manual execution — Phase 5 Plan 5.2: Adds submission_hash column to checklist_submission, backfills legacy hashes, and asserts referential parity between checklis",
+        "| M82 | M82_paf_role_permission_alignment.sql | ⏳ READY FOR EXECUTION — PAF Census (M06) RBAC alignment: ensures canonical paf.* permissions exist in public.permission and grants paf.view + operational PAF permissions to",
+        "| M83 | M83_remove_rnr_payroll_project_id.sql | ⏳ READY FOR EXECUTION — Drops redundant project_id column and index from rnr.payroll. | M7 (R&R) |",
+        "| M84 | M84_compensation_payroll_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for Module 4 (COMPENSATION_PAYROLL) across the 7-tier statutory lifecycle (valuation reconciliation, ",
+        "| M85 | M85_rnr_role_permission_alignment.sql | ⏳ READY FOR EXECUTION — R&R Asset Proposal (M07) RBAC alignment: ensures canonical rnr.* permissions exist in public.permission and grants rnr.view + operational R&R permis",
+        "| M85 | M85_m7_m6_m10_statutory_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for M10 (EMPLOYMENT_APP: EMP_CL_001..005) and M7 (RNR_PAYROLL: RNR_CL_001..004), and resets show_if = "
+      ],
+      "unexecuted_creates": {
+        "20260814143000_create_entity_flag": [
+          "creates: public.entity_flag"
+        ],
+        "20260923000054_auth_session_last_activity_at": [
+          "-- M54: Add last_activity_at to auth_session for sliding-window inactivity timeout\r -- Per security plan S2: slides window is enforced in application layer (get"
+        ],
+        "20260925140000_add_ecl_approval_columns_to_form_i_claim": [
+          "-- AlterTable -- Adds ECL (Eastern Coalfields Limited) approval audit and status columns to claims.form_i_claim -- Idempotent with IF NOT EXISTS to guarantee sa"
+        ],
+        "manual_sql": [
+          "(utility dir, not a migration)"
+        ]
+      },
+      "unexecuted_mentions_nullcols": {
+        "20260814143000_create_entity_flag": [],
+        "20260923000054_auth_session_last_activity_at": [],
+        "20260925140000_add_ecl_approval_columns_to_form_i_claim": []
+      }
+    }
+  },
+  "evidence": {
+    "m38": {
+      "trg_ledger_hash_on_form_d_ledger": true,
+      "compute_ledger_hash_fn": true,
+      "ledger_grants": [
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "DELETE"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "INSERT"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "REFERENCES"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "SELECT"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "TRIGGER"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "TRUNCATE"
+        },
+        {
+          "g": "postgres",
+          "t": "entitlement_ledger",
+          "p": "UPDATE"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "DELETE"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "INSERT"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "REFERENCES"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "SELECT"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "TRIGGER"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "TRUNCATE"
+        },
+        {
+          "g": "postgres",
+          "t": "form_d_ledger",
+          "p": "UPDATE"
+        }
+      ]
+    },
+    "m50": {
+      "fk_nominee_pool_owner": true,
+      "fk_order_line_share_reg": true
+    },
+    "m62": {
+      "fk_paf_family_proposal": true,
+      "fk_paf_family_project": true,
+      "idx_paf_family_proj_cd": true
+    },
+    "m63": {
+      "paf_id_sequence_proj_cd_pk": false,
+      "fk_paf_id_sequence_project": false,
+      "id_sequence_view_present": false,
+      "legacy_shape_gone": true,
+      "pk_name_canonical": false
+    },
+    "m51": {
+      "share_register_pk": true,
+      "legacy_tables_present": [],
+      "dead_views_present": [
+        "public.rnr_asset_payroll"
+      ],
+      "project_quota_status_present": true
+    },
+    "m53": {
+      "khatian_tables": [
+        "master.khatian",
+        "master.khatian_plot",
+        "master.khatian_share",
+        "master.mutation",
+        "master.mutation_share"
+      ],
+      "previously_purchased_area": true,
+      "available_area_generated": true,
+      "annexure_state_generated": true,
+      "trg_annexure_b_gone": true,
+      "trg_annexure_c_gone": true,
+      "chk_range": true,
+      "annexure_result_gone": true
+    },
+    "share_reg_unique": [
+      {
+        "schema": "claims",
+        "table": "share_register",
+        "name": "uq_share_register_proposal_slice",
+        "kind": "u",
+        "def": "UNIQUE (proposal_id, share_id)"
+      }
+    ],
+    "share_reg_pk": [
+      "share_reg_id"
+    ]
+  },
+  "m53_rerun_safety": {
+    "risky": [
+      {
+        "section": "4. HISTORY TABLE & AUDIT TRIGGER ALIGNMENT (M41 SCD2)",
+        "line": 296,
+        "text": "CREATE TRIGGER trg_plot_schedule_audit"
+      }
+    ],
+    "guarded": 28
+  },
+  "grants": {
+    "roles": [
+      {
+        "role": "postgres",
+        "grant_rows": 536,
+        "privs": [
+          "INSERT",
+          "SELECT",
+          "UPDATE",
+          "DELETE"
+        ]
+      }
+    ],
+    "public_grant_count": 0,
+    "public_grants": []
+  },
+  "sequences": [
+    {
+      "schema": "acquisition",
+      "name": "plot_schedule_history_history_id_seq"
+    },
+    {
+      "schema": "acquisition",
+      "name": "plot_schedule_land_type_schedule_land_type_id_seq"
+    },
+    {
+      "schema": "acquisition",
+      "name": "plot_schedule_schedule_id_seq"
+    },
+    {
+      "schema": "master",
+      "name": "gis_plot_gis_plot_id_seq"
+    },
+    {
+      "schema": "master",
+      "name": "land_plot_plot_id_seq"
+    },
+    {
+      "schema": "master",
+      "name": "plot_gis_mapping_mapping_id_seq"
+    },
+    {
+      "schema": "master",
+      "name": "plot_purchase_status_purchase_status_id_seq"
+    },
+    {
+      "schema": "public",
+      "name": "seq_compensation_award_no"
+    },
+    {
+      "schema": "public",
+      "name": "user_id_seq"
+    }
+  ],
+  "enum_types": [
+    {
+      "schema": "public",
+      "name": "ScopeLevel",
+      "vals": "HQ,AREA,UNIT"
+    }
+  ],
+  "scopelevel_users": [
+    "user_org_scope"
+  ],
+  "datasource_vs_db_schemas": {
+    "in_datasource_not_db": [],
+    "in_db_not_datasource": []
+  }
+}

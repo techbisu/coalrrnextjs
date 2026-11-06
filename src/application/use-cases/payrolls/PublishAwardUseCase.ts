@@ -39,7 +39,7 @@ export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollH
       }
 
       // Allocate permanent award number
-      const awardNo = await this.repo.allocateAwardNo(payroll.project_id);
+      const awardNo = await this.repo.allocateAwardNo(payroll.proj_cd || payroll.project_id || '');
 
       // Parse metadata and append publication evidence
       let metaObj: any = {};
@@ -88,7 +88,8 @@ export class PublishAwardUseCase implements IUseCase<PublishAwardInput, PayrollH
           payroll_id: payroll.id,
           payroll_code: payroll.payroll_code,
           award_no: awardNo,
-          project_id: payroll.project_id,
+          proj_cd: payroll.proj_cd || payroll.project_id,
+          project_id: payroll.proj_cd || payroll.project_id,
           claim_window_expires_at: claimWindowDueDate.toISOString(),
         },
       });

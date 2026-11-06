@@ -164,9 +164,9 @@ export class FormVResolver implements IDocumentResolver {
 
       const claimRows = claimIds.length
         ? await db.form_i_claim.findMany({
-            where: { id: { in: claimIds } },
-            include: { form_i_claim_plot: true },
-          })
+          where: { id: { in: claimIds } },
+          include: { form_i_claim_plot: true },
+        })
         : []
       const claimMap = new Map(claimRows.map((c) => [c.id, c]))
       const primaryClaim: any = claimRows[0] || {}
@@ -183,21 +183,21 @@ export class FormVResolver implements IDocumentResolver {
       // Query land_owner if owner_id exists
       const landOwnerRec = (pool?.owner_id || app?.nominee_owner_id)
         ? await db.land_owner.findFirst({
-            where: {
-              OR: [
-                { owner_id: pool?.owner_id || app?.nominee_owner_id },
-                ...(nomineePanHash ? [{ pan_hash: nomineePanHash }] : []),
-              ],
-            },
-          })
+          where: {
+            OR: [
+              { owner_id: pool?.owner_id || app?.nominee_owner_id },
+              ...(nomineePanHash ? [{ pan_hash: nomineePanHash }] : []),
+            ],
+          },
+        })
         : (nomineePanHash ? await db.land_owner.findFirst({ where: { pan_hash: nomineePanHash } }) : null)
 
       // Query paf_family_member if applicable (without enforcing PAF-only membership)
       const pafMember = nomineePanHash
         ? await db.paf_family_member.findFirst({
-            where: { pan_hash: nomineePanHash },
-            include: { paf_family: true },
-          })
+          where: { pan_hash: nomineePanHash },
+          include: { paf_family: true },
+        })
         : null
 
       // 3.1 Field 1: Candidate / Nominee Name
@@ -218,6 +218,7 @@ export class FormVResolver implements IDocumentResolver {
         formVData.FatherHusbandName ||
         formVData.FatherName ||
         formVData.father_husband_name ||
+        formVData.nominee_father_name ||
         citizenAcc?.father_husband_name ||
         primaryClaim.father_husband_name ||
         'N/A'
@@ -226,10 +227,10 @@ export class FormVResolver implements IDocumentResolver {
       // 3.3 Field 3: Permanent Address
       const permanentAddress = (
         formVData.PermanentAddress ||
-        formVData.permanent_address ||
-        app?.nominee_address ||
-        landOwnerRec?.permanent_address ||
-        citizenAcc?.full_name ? `${citizenAcc?.father_husband_name ? 'C/O ' + citizenAcc.father_husband_name + ', ' : ''}` : ''
+          formVData.permanent_address ||
+          app?.nominee_address ||
+          landOwnerRec?.permanent_address ||
+          citizenAcc?.full_name ? `${citizenAcc?.father_husband_name ? 'C/O ' + citizenAcc.father_husband_name + ', ' : ''}` : ''
       ).trim() || landOwnerRec?.permanent_address || primaryClaim.permanent_address || primaryClaim.present_address || 'N/A'
 
       // 3.4 Field 4: Present Address
@@ -243,8 +244,8 @@ export class FormVResolver implements IDocumentResolver {
 
       // 3.5 Field 5: Date of Birth & Age
       let dobDate: Date | null = null
-      if (formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth) {
-        dobDate = new Date(formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth)
+      if (formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth || formVData.nominee_dob) {
+        dobDate = new Date(formVData.NomineeDob || formVData.NomineeDOB || formVData.date_of_birth || formVData.nominee_dob)
       } else if (app?.nominee_dob) {
         dobDate = new Date(app.nominee_dob)
       } else if (citizenAcc?.date_of_birth) {
@@ -279,6 +280,7 @@ export class FormVResolver implements IDocumentResolver {
       const nomineeEducation = (
         formVData.Education ||
         formVData.NomineeEducation ||
+        formVData.nominee_education ||
         formVData.academic_qualification ||
         app?.nominee_education ||
         'Matriculate'
@@ -288,6 +290,7 @@ export class FormVResolver implements IDocumentResolver {
       const technicalQualification = (
         formVData.TechnicalQualification ||
         formVData.technical_qualification ||
+        formVData.technical_skills ||
         'NIL'
       ).trim()
 
@@ -306,7 +309,7 @@ export class FormVResolver implements IDocumentResolver {
       ).trim()
 
       // 3.12 Field 12: Voter EPIC No
-      let voterEpicNo = formVData.VoterEpicNo || formVData.VoterCardNo || formVData.voter_id || ''
+      let voterEpicNo = formVData.VoterEpicNo || formVData.VoterCardNo || formVData.voter_epic || formVData.voter_id || ''
       if (!voterEpicNo && primaryClaim.epic_no_enc) {
         voterEpicNo = IdentityCryptoService.decrypt(primaryClaim.epic_no_enc) || ''
       }
@@ -316,7 +319,7 @@ export class FormVResolver implements IDocumentResolver {
       if (!voterEpicNo) voterEpicNo = 'N/A'
 
       // 3.13 Field 13: PAN Number
-      let nomineePan = formVData.NomineePan || formVData.PanNo || formVData.pan_number || ''
+      let nomineePan = formVData.NomineePan || formVData.PanNo || formVData.nominee_pan || formVData.pan_number || ''
       if (!nomineePan && citizenAcc?.pan_number_enc) {
         nomineePan = IdentityCryptoService.decrypt(citizenAcc.pan_number_enc) || ''
       }
@@ -394,11 +397,11 @@ export class FormVResolver implements IDocumentResolver {
       let slNo = 1
       for (const contrib of contributions) {
         const claim: any = claimMap.get(contrib.form_i_claim_id ?? contrib.share_register?.claim_id ?? '')
-        const plotNo = contrib.plot_id || claim?.form_i_claim_plot?.[0]?.plot_no || 'NA'
+        const plotNo = contrib.plot_id || contrib.share_register?.plot_no || claim?.form_i_claim_plot?.[0]?.plot_no || 'NA'
         const shareAcres = Number(contrib.share_acres || 0)
         totalPooledAcres += shareAcres
 
-        const landownerName = claim?.claimant_name || pool?.land_owner?.full_name || 'Participating Landowner'
+        const landownerName = claim?.claimant_name || contrib.share_register?.landowner_name || pool?.land_owner?.full_name || 'Participating Landowner'
         distinctLandowners.add(landownerName)
         distinctPlots.add(plotNo)
 
@@ -406,8 +409,8 @@ export class FormVResolver implements IDocumentResolver {
           (p: any) => p.plot_no === plotNo || p.id === contrib.form_i_claim_plot_id
         ) || claim?.form_i_claim_plot?.[0]
 
-        let mouzaName = matchedPlot?.mouza || claim?.mouza || 'NA'
-        let jlNo = 'NA'
+        let mouzaName = matchedPlot?.mouza || contrib.share_register?.mouza || claim?.mouza || 'NA'
+        let jlNo = contrib.share_register?.jl_no ? String(contrib.share_register.jl_no) : 'NA'
         let displayPlotNo = plotNo
         let acqMethod = 'DIRECT_PURCHASE'
 
@@ -444,7 +447,7 @@ export class FormVResolver implements IDocumentResolver {
           displayPlotNo = getDisplayPlotNo(plotNo)
         }
 
-        const khatianNo = matchedPlot?.khatian_no || claim?.khatian_no || 'NA'
+        const khatianNo = matchedPlot?.khatian_no || contrib.share_register?.khatian_no || claim?.khatian_no || 'NA'
         const totalPlotAreaVal = matchedPlot?.total_ror_area ? formatFixedNumber(Number(matchedPlot.total_ror_area), 4) : formatFixedNumber(shareAcres, 4)
         const ownShareAreaVal = matchedPlot?.own_share_acres ? formatFixedNumber(Number(matchedPlot.own_share_acres), 4) : formatFixedNumber(shareAcres, 4)
         const contributedAreaVal = formatFixedNumber(shareAcres, 4)

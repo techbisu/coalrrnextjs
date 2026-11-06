@@ -35,9 +35,10 @@ export class CompensationPayrollFactAdapter implements IFactSourceAdapter {
     }
 
     let project: any = null
-    if (payroll.project_id) {
+    const projCd = payroll.proj_cd || (payroll as any).project_id
+    if (projCd) {
       project = await db.project.findUnique({
-        where: { projCd: String(payroll.project_id) },
+        where: { projCd: String(projCd) },
       })
     }
 
@@ -89,7 +90,8 @@ export class CompensationPayrollFactAdapter implements IFactSourceAdapter {
       payroll_id: payroll.id,
       payroll_code: payroll.payroll_code,
       proposal_id: payrollAny.proposal_id,
-      project_id: payroll.project_id,
+      proj_cd: projCd,
+      project_id: projCd,
       acq_mode_id: acqModeId,
       acq_mode: acqModeId,
       status: payroll.state,

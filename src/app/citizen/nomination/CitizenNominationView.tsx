@@ -1,0 +1,1226 @@
+'use client'
+
+import React, { useState, useMemo } from 'react'
+import Link from 'next/link'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Briefcase,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Download,
+  UploadCloud,
+  FileText,
+  Check,
+  Clock,
+  ShieldCheck,
+  FileCheck,
+  Eye,
+  Landmark,
+  CheckSquare,
+  Info,
+  Lock,
+  Plus,
+  Phone,
+  Sparkles,
+  FileDown,
+  Building2,
+  MapPin,
+  Calendar,
+} from 'lucide-react'
+import { Button } from '@/shared/components/ui/button'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { Badge } from '@/shared/components/ui/badge'
+import { Progress } from '@/shared/components/ui/progress'
+import { Alert, AlertDescription } from '@/shared/components/ui/alert'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/select'
+import { formatNumber } from '@/lib/utils/formatters'
+import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
+import { citizenConfig } from '@/core/config/citizen.config'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+
+export interface CitizenNominationViewProps {
+  citizen: {
+    id: string
+    full_name: string
+    pan_last4?: string | null
+    pan_number?: string | null
+    kyc_status?: string | null
+  }
+  initialFamilyMembers: any[]
+}
+
+interface PlotRecord {
+  plot_id: string
+  claim_id: string
+  claim_code: string
+  claimant_name: string
+  father_husband_name?: string
+  plot_number: string
+  mouza?: string
+  khatian_no?: string
+  own_share_acres: number
+  can_handover_possession?: boolean
+  opted_monetary_in_lieu_of_employment: boolean
+  form3_generated: boolean
+  nominee_info?: {
+    id: string
+    pool_id: string
+    nominee_name: string
+    pooled_acreage: number
+    apply_button_unlocked: boolean
+    share_acres: number
+    status: string
+  } | null
+}
+
+interface SubmittedNomination {
+  id: string
+  nominee_name: string
+  relationship_with_landloser: string
+  signed_form_a_doc_id?: string | null
+  pooled_acreage: number
+  apply_button_unlocked: boolean
+  claimant_name: string
+  claim_code: string
+  plot_numbers: string
+  entry_ts: string
+  updt_ts: string
+  has_application: boolean
+  plots_count: number
+  role_in_pool?: 'LANDOWNER' | 'NOMINEE' | 'STAFF'
+}
+
+export function CitizenNominationView({
+  citizen,
+  initialFamilyMembers,
+}: CitizenNominationViewProps) {
+  const queryClient = useQueryClient()
+  const [activeMainTab, setActiveMainTab] = useState<'wizard' | 'list'>('wizard')
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1)
+
+  // Step 1: Selected Plots & custom shares
+  const [selectedPlotIds, setSelectedPlotIds] = useState<Set<string>>(new Set())
+  const [plotShareMap, setPlotShareMap] = useState<Record<string, string>>({})
+
+  // Step 2: Nominee Particulars
+  const [nomineeName, setNomineeName] = useState('')
+  const [relationship, setRelationship] = useState('Son')
+  const [fatherHusbandName, setFatherHusbandName] = useState('')
+  const [nomineeAadhaarEpic, setNomineeAadhaarEpic] = useState('')
+  const [nomineePan, setNomineePan] = useState('')
+  const [dob, setDob] = useState('2000-01-01')
+  const [gender, setGender] = useState('Male')
+  const [casteCategory, setCasteCategory] = useState('General')
+  const [education, setEducation] = useState('10th Pass (Matriculate)')
+  const [presentAddress, setPresentAddress] = useState('')
+  const [declarationAccepted, setDeclarationAccepted] = useState(false)
+
+  // Step 3 & 4 Active Pool ID
+  const [activePoolId, setActivePoolId] = useState<string | null>(null)
+  const [activeNomineeName, setActiveNomineeName] = useState<string>('')
+
+  // Quick upload modal for Submitted Nominations list
+  const [uploadModalOpen, setUploadModalOpen] = useState(false)
+  const [modalTargetPool, setModalTargetPool] = useState<SubmittedNomination | null>(null)
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+
+  // Fetch nomination claims & submitted pools
+  const { data, isLoading, refetch } = useQuery<{
+    claims: any[]
+    plots: PlotRecord[]
+    submitted_nominations: SubmittedNomination[]
+    total_eligible_count: number
+    nominated_count: number
+    pending_nomination_count: number
+    is_citizen: boolean
+  }>({
+    queryKey: ['citizen-nomination-data'],
+    queryFn: async () => {
+      const res = await fetch('/api/claims/nomination-form-a')
+      if (!res.ok) throw new Error('Failed to load nomination data')
+      return res.json()
+    },
+  })
+
+  const plots = data?.plots || []
+  const submittedNominations = data?.submitted_nominations || []
+
+  // Calculate pooled acreage for selected plots in Step 1
+  const selectedTotalAcres = useMemo(() => {
+    let sum = 0
+    for (const plotId of selectedPlotIds) {
+      const p = plots.find((item) => item.plot_id === plotId)
+      if (p) {
+        const customShare = parseFloat(plotShareMap[plotId] || '')
+        sum += !isNaN(customShare) && customShare > 0 ? customShare : p.own_share_acres
+      }
+    }
+    return sum
+  }, [plots, selectedPlotIds, plotShareMap])
+
+  // Identify primary claim for Step 1 selection
+  const selectedPrimaryClaimId = useMemo(() => {
+    if (selectedPlotIds.size === 0) return null
+    const firstPlotId = Array.from(selectedPlotIds)[0]
+    const p = plots.find((item) => item.plot_id === firstPlotId)
+    return p ? p.claim_id : null
+  }, [plots, selectedPlotIds])
+
+  // Toggle plot selection
+  const handleTogglePlot = (plot: PlotRecord) => {
+    const next = new Set(selectedPlotIds)
+    if (next.has(plot.plot_id)) {
+      next.delete(plot.plot_id)
+    } else {
+      next.add(plot.plot_id)
+      if (!plotShareMap[plot.plot_id]) {
+        setPlotShareMap((prev) => ({
+          ...prev,
+          [plot.plot_id]: plot.own_share_acres.toFixed(4),
+        }))
+      }
+    }
+    setSelectedPlotIds(next)
+  }
+
+  // Pre-fill from PAF Family census
+  const handleSelectFamilyMember = (memberId: string) => {
+    const m = initialFamilyMembers.find((item: any) => item.member_id === memberId || item.id === memberId)
+    if (!m) return
+    setNomineeName(m.member_name || m.name || '')
+    setRelationship(m.relation || m.relationship || 'Son')
+    if (m.gender) setGender(m.gender === 'F' || m.gender === 'Female' ? 'Female' : 'Male')
+    if (m.pan_last4 && citizen.pan_number) {
+      setNomineePan(`PAN••••${m.pan_last4}`)
+    }
+    if (m.aadhaar_last4) {
+      setNomineeAadhaarEpic(`••••••••${m.aadhaar_last4}`)
+    }
+    toast.success(`Nominee particulars loaded from PAF Census for ${m.member_name || 'family member'}`)
+  }
+
+  // Submit nomination (POST /api/claims/nomination-form-a)
+  const submitNominationMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedPrimaryClaimId) {
+        throw new Error('Please select at least one eligible plot')
+      }
+      if (!nomineeName.trim()) {
+        throw new Error('Nominee full name is required')
+      }
+      if (!nomineeAadhaarEpic.trim()) {
+        throw new Error('Aadhaar / EPIC identity is required')
+      }
+      if (!declarationAccepted) {
+        throw new Error('Please accept the statutory declaration')
+      }
+
+      const payload = {
+        claim_id: selectedPrimaryClaimId,
+        nominee_name: nomineeName.trim(),
+        relationship_with_landloser: relationship,
+        nominee_aadhaar_epic: nomineeAadhaarEpic.trim().replace(/[^a-zA-Z0-9]/g, ''),
+        nominee_pan_no: nomineePan.trim() || undefined,
+        date_of_birth: dob,
+        gender,
+        caste_category: casteCategory,
+        educational_qualification: education,
+        present_address: presentAddress.trim(),
+        nomination_share_percentage: 100,
+        total_nominated_share_acres: selectedTotalAcres,
+        nominated_share_acres: selectedTotalAcres,
+      }
+
+      const res = await fetch('/api/claims/nomination-form-a', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to submit nomination')
+      return data
+    },
+    onSuccess: (data) => {
+      toast.success('Form-A Nomination Act successfully recorded!')
+      const poolId = data.pool?.pool_id || data.contribution?.pool_id
+      if (poolId) {
+        setActivePoolId(poolId)
+        setActiveNomineeName(nomineeName)
+        setWizardStep(3)
+      }
+      refetch()
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to save nomination')
+    },
+  })
+
+  // Upload physically signed Form-A
+  const handleUploadSignedDocument = async (poolId: string, file: File) => {
+    setIsUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('entity_type', 'nominee_pool')
+      formData.append('entity_id', poolId)
+      formData.append('module', 'NOMINEE_POOL')
+
+      const uploadRes = await fetch('/api/files/upload', {
+        method: 'POST',
+        body: formData,
+      })
+      const uploadData = await uploadRes.json()
+      if (!uploadRes.ok || !uploadData.file_id) {
+        throw new Error(uploadData.error || 'File upload failed')
+      }
+
+      const patchRes = await fetch('/api/claims/nomination-form-a', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pool_id: poolId,
+          signed_form_a_doc_id: uploadData.file_id,
+        }),
+      })
+      const patchData = await patchRes.json()
+      if (!patchRes.ok) {
+        throw new Error(patchData.error || 'Failed to attach signed Form-A')
+      }
+
+      toast.success('Physically signed Form-A successfully attached!')
+      setUploadModalOpen(false)
+      setUploadFile(null)
+      refetch()
+    } catch (err: any) {
+      toast.error(err.message || 'Upload failed')
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  // Check if citizen is a nominee in any pool
+  const candidatePools = submittedNominations.filter((n) => n.role_in_pool === 'NOMINEE')
+
+  return (
+    <div className="mx-auto max-w-7xl w-full px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+      {/* Breadcrumb Navigation */}
+      <nav className="flex items-center gap-2 text-xs text-muted-foreground" aria-label="Breadcrumb">
+        <Link href="/citizen" className="hover:text-foreground transition-colors flex items-center gap-1">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Citizen Portal</span>
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <span className="text-foreground font-medium">Employment Eligibility &amp; Form-A Nomination Act</span>
+      </nav>
+
+      {/* Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-card via-card to-muted/30 p-6 sm:p-8 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="h-4 w-4" />
+                Coal India R&amp;R Policy 2012
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+                M10 Employment Module
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                2.00 Acres Requirement
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Form-A Nomination Act &amp; Plot Assignment
+            </h1>
+            <p className="max-w-2xl text-sm text-muted-foreground leading-relaxed">
+              Exercise your statutory entitlement as an affected land loser to nominate a family member for permanent
+              ECL employment, pool land holdings across acquired plots, and submit signed Form-A legal instruments.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            <div className="rounded-xl border border-border/80 bg-background/80 p-3.5 backdrop-blur-xs text-xs space-y-1">
+              <div className="flex justify-between items-center gap-4 text-muted-foreground">
+                <span>Verified Landowner:</span>
+                <span className="font-semibold text-foreground">{citizen.full_name}</span>
+              </div>
+              <div className="flex justify-between items-center gap-4 text-muted-foreground">
+                <span>PAN Identity:</span>
+                <span className="font-mono text-foreground font-semibold">•••• {citizen.pan_last4 || '—'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Nominee Candidate Notification Banner (Dual-Role Support) */}
+        {candidatePools.length > 0 && (
+          <div className="mt-6 rounded-xl border border-purple-300 bg-purple-50/80 p-4 dark:border-purple-800 dark:bg-purple-950/40">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-purple-100 p-2 dark:bg-purple-900/60 shrink-0 text-purple-700 dark:text-purple-300">
+                <Briefcase className="h-5 w-5" />
+              </div>
+              <div className="flex-1 text-xs">
+                <p className="font-bold text-purple-900 dark:text-purple-200">
+                  You are a Nominated Candidate in {candidatePools.length} Employment Application{candidatePools.length > 1 ? 's' : ''}!
+                </p>
+                <p className="text-purple-700 dark:text-purple-400 mt-0.5">
+                  A contributing landowner has designated your name under Statutory Form-A. You can review the details, download pre-filled Form-A, and upload your signed copy.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveMainTab('list')}
+                  className="mt-2.5 h-7 text-xs border-purple-400 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/50"
+                >
+                  <Eye className="h-3.5 w-3.5 mr-1" /> View My Candidate Nominations
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Tabs */}
+      <Tabs value={activeMainTab} onValueChange={(val: any) => setActiveMainTab(val)} className="w-full space-y-6">
+        <TabsList className="grid grid-cols-1 sm:grid-cols-2 w-full sm:w-auto sm:min-w-[480px] lg:max-w-xl h-auto p-1.5 gap-1.5 bg-muted/60 border border-border/70 rounded-xl shadow-2xs">
+          <TabsTrigger
+            value="wizard"
+            className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            <Plus className="h-4 w-4 mr-2 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Create Nomination Act</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="list"
+            className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            <FileText className="h-4 w-4 mr-2 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Nomination Records ({submittedNominations.length})</span>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ─── TAB 1: 4-STEP WIZARD ─── */}
+        <TabsContent value="wizard" className="space-y-6 focus-visible:outline-none">
+          {/* Stepper Header */}
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xs">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { step: 1, title: 'Plot Selection', desc: 'Pool Acquired Land' },
+                { step: 2, title: 'Nominee Details', desc: 'Select / Enter Candidate' },
+                { step: 3, title: 'Form-A Generation', desc: 'Download Pre-filled PDF' },
+                { step: 4, title: 'Physical Upload', desc: 'Signed Copy & Witnesses' },
+              ].map((s) => {
+                const isCurrent = wizardStep === s.step
+                const isDone = wizardStep > s.step
+                return (
+                  <div
+                    key={s.step}
+                    onClick={() => {
+                      if (s.step < wizardStep) setWizardStep(s.step as any)
+                    }}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl border p-3.5 transition-all',
+                      s.step < wizardStep && 'cursor-pointer hover:border-foreground/40',
+                      isCurrent
+                        ? 'border-emerald-600 bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500'
+                        : isDone
+                        ? 'border-border bg-muted/30'
+                        : 'border-border/60 bg-card opacity-60'
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold shrink-0',
+                        isCurrent
+                          ? 'bg-emerald-600 text-white'
+                          : isDone
+                          ? 'bg-emerald-500/20 text-emerald-600'
+                          : 'bg-muted text-muted-foreground'
+                      )}
+                    >
+                      {isDone ? <Check className="h-4 w-4" /> : s.step}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate text-foreground">{s.title}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{s.desc}</p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* ════ STEP 1: Plot & Acreage Selection ════ */}
+          {wizardStep === 1 && (
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+                <div>
+                  <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                    <Landmark className="h-5 w-5 text-emerald-600" />
+                    Step 1: Select Eligible Plots &amp; Pool Acreage
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Select your acquired land parcels where monetary compensation in-lieu was not opted.
+                  </p>
+                </div>
+
+                {/* Acreage Meter */}
+                <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/60 p-3 dark:border-emerald-800/80 dark:bg-emerald-950/40 text-xs shrink-0 min-w-[240px]">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-muted-foreground font-medium">Selected Acreage:</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {formatNumber(selectedTotalAcres, 4)} / 2.0000 Ac
+                    </span>
+                  </div>
+                  <Progress
+                    value={Math.min(100, (selectedTotalAcres / 2.0) * 100)}
+                    className="h-2"
+                  />
+                  <div className="flex justify-between text-[10px] mt-1 text-muted-foreground">
+                    <span>
+                      {selectedTotalAcres >= 2.0 ? (
+                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" /> 2.00-Acre Gate Met
+                        </span>
+                      ) : (
+                        <span>Short by {formatNumber(Math.max(0, 2.0 - selectedTotalAcres), 4)} Ac</span>
+                      )}
+                    </span>
+                    <span>{((selectedTotalAcres / 2.0) * 100).toFixed(0)}%</span>
+                  </div>
+                </div>
+              </div>
+
+              {isLoading ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+                  <p className="text-xs text-muted-foreground">Loading your eligible land acquisition plots...</p>
+                </div>
+              ) : plots.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border p-8 text-center space-y-2">
+                  <AlertCircle className="mx-auto h-8 w-8 text-amber-500" />
+                  <p className="text-sm font-semibold text-foreground">No Eligible Plots Available for Nomination</p>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    To be eligible for Form-A nomination, plots must have approved Form-I claims, completed possession,
+                    generated Form-III certificates, and must NOT have opted for monetary cash in lieu.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {plots.map((plot) => {
+                      const isSelected = selectedPlotIds.has(plot.plot_id)
+                      const isAlreadyNominated = !!plot.nominee_info
+
+                      return (
+                        <div
+                          key={plot.plot_id}
+                          onClick={() => !isAlreadyNominated && handleTogglePlot(plot)}
+                          className={cn(
+                            'relative rounded-xl border p-4 transition-all text-xs space-y-3',
+                            isAlreadyNominated
+                              ? 'border-border bg-muted/30 opacity-70 cursor-not-allowed'
+                              : isSelected
+                              ? 'border-emerald-600 bg-emerald-500/10 shadow-xs cursor-pointer'
+                              : 'border-border bg-card hover:border-emerald-400 cursor-pointer'
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="font-mono font-bold text-sm text-foreground">
+                                Plot #{getDisplayPlotNo(plot.plot_number)}
+                              </span>
+                              <p className="text-muted-foreground text-[11px] mt-0.5">
+                                Mouza: {plot.mouza || 'MADHAIPUR'} · Khatian: {plot.khatian_no || 'N/A'}
+                              </p>
+                            </div>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              disabled={isAlreadyNominated}
+                              onChange={() => !isAlreadyNominated && handleTogglePlot(plot)}
+                              className="h-4 w-4 rounded border-border text-emerald-600 focus:ring-emerald-500"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between text-xs pt-1 border-t border-border/50">
+                            <span className="text-muted-foreground">Available Share:</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              {formatNumber(plot.own_share_acres, 4)} Acres
+                            </span>
+                          </div>
+
+                          {isAlreadyNominated ? (
+                            <Badge variant="outline" className="w-full justify-center text-[10px] bg-amber-500/10 text-amber-700 border-amber-300">
+                              Already Nominated: {plot.nominee_info?.nominee_name}
+                            </Badge>
+                          ) : isSelected ? (
+                            <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
+                              <Label className="text-[10px] text-muted-foreground">Nominated Area Share (Acres):</Label>
+                              <Input
+                                type="number"
+                                step="0.0001"
+                                max={plot.own_share_acres}
+                                min="0.0001"
+                                value={plotShareMap[plot.plot_id] || plot.own_share_acres.toFixed(4)}
+                                onChange={(e) => {
+                                  setPlotShareMap({
+                                    ...plotShareMap,
+                                    [plot.plot_id]: e.target.value,
+                                  })
+                                }}
+                                className="h-7 text-xs font-mono"
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 1 Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-border">
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/citizen">
+                    <ArrowLeft className="h-4 w-4 mr-1.5" /> Return to Dashboard
+                  </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={selectedPlotIds.size === 0}
+                  onClick={() => setWizardStep(2)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                >
+                  Continue to Nominee Details <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ════ STEP 2: Candidate / Nominee Selection ════ */}
+          {wizardStep === 2 && (
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+                <div>
+                  <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                    <Users className="h-5 w-5 text-emerald-600" />
+                    Step 2: Candidate &amp; Nominee Particulars
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Select a dependent from your verified PAF Census roster or enter details manually.
+                  </p>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Selected Pooling: <strong className="font-mono text-foreground">{formatNumber(selectedTotalAcres, 4)} Ac</strong>
+                </div>
+              </div>
+
+              {/* Fast selector from PAF Census */}
+              {initialFamilyMembers.length > 0 && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 dark:border-purple-800 dark:bg-purple-950/20 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-purple-600" />
+                      Quick Fill from PAF Family Census ({initialFamilyMembers.length} Members Registered):
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {initialFamilyMembers.map((m: any) => (
+                      <Button
+                        key={m.member_id || m.id}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSelectFamilyMember(m.member_id || m.id)}
+                        className="h-8 text-xs bg-background/80 hover:bg-purple-100 border-purple-300 dark:border-purple-700"
+                      >
+                        {m.member_name || m.name} ({m.relation || m.relationship || 'Dependent'})
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Form fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Nominee Full Name *</Label>
+                  <Input
+                    placeholder="Full legal name as per Aadhaar"
+                    value={nomineeName}
+                    onChange={(e) => setNomineeName(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Relationship to Land Loser *</Label>
+                  <Select value={relationship} onValueChange={setRelationship}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select Relationship" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Son">Son</SelectItem>
+                      <SelectItem value="Daughter">Daughter</SelectItem>
+                      <SelectItem value="Wife">Wife</SelectItem>
+                      <SelectItem value="Husband">Husband</SelectItem>
+                      <SelectItem value="Brother">Brother</SelectItem>
+                      <SelectItem value="Grandson">Grandson</SelectItem>
+                      <SelectItem value="Self">Self (Landowner)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Nominee Aadhaar / EPIC Number *</Label>
+                  <Input
+                    placeholder="12-digit Aadhaar or Voter ID"
+                    value={nomineeAadhaarEpic}
+                    onChange={(e) => setNomineeAadhaarEpic(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Nominee PAN (Optional)</Label>
+                  <Input
+                    placeholder="e.g. ABCDE1234F"
+                    value={nomineePan}
+                    onChange={(e) => setNomineePan(e.target.value.toUpperCase())}
+                    className="h-9 font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Date of Birth (Statutory Age: 18-35) *</Label>
+                  <Input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => setDob(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Gender *</Label>
+                  <Select value={gender} onValueChange={setGender}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select Gender" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Male">Male</SelectItem>
+                      <SelectItem value="Female">Female</SelectItem>
+                      <SelectItem value="Transgender">Transgender</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Caste Category *</Label>
+                  <Select value={casteCategory} onValueChange={setCasteCategory}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select Caste" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="General">General</SelectItem>
+                      <SelectItem value="SC">Scheduled Caste (SC)</SelectItem>
+                      <SelectItem value="ST">Scheduled Tribe (ST)</SelectItem>
+                      <SelectItem value="OBC">Other Backward Class (OBC)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Educational Qualification *</Label>
+                  <Select value={education} onValueChange={setEducation}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select Education" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Below 8th">Below 8th Pass</SelectItem>
+                      <SelectItem value="8th Pass">8th Standard Pass</SelectItem>
+                      <SelectItem value="10th Pass (Matriculate)">10th Pass (Matriculate)</SelectItem>
+                      <SelectItem value="12th Pass (Higher Secondary)">12th Pass (Higher Secondary)</SelectItem>
+                      <SelectItem value="ITI / Diploma">ITI / Diploma Holder</SelectItem>
+                      <SelectItem value="Graduate / Higher">Graduate / Post-Graduate</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+                  <Label className="text-xs font-medium">Present Residential Address *</Label>
+                  <Input
+                    placeholder="Village, Post Office, Police Station, District"
+                    value={presentAddress}
+                    onChange={(e) => setPresentAddress(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+              </div>
+
+              {/* Statutory Declaration Checkbox */}
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-2 text-xs">
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="declaration"
+                    checked={declarationAccepted}
+                    onChange={(e) => setDeclarationAccepted(e.target.checked)}
+                    className="h-4 w-4 mt-0.5 rounded border-border text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <label htmlFor="declaration" className="text-muted-foreground leading-relaxed cursor-pointer">
+                    I, <strong>{citizen.full_name}</strong>, hereby solemnly declare that the land particulars
+                    pooled ({formatNumber(selectedTotalAcres, 4)} Acres) have been acquired by Eastern Coalfields
+                    Limited, and I freely designate <strong>{nomineeName || '[Nominee Name]'}</strong> as my official
+                    nominee under Statutory Form-A. I confirm no other family member has obtained employment against
+                    this specific pooled acreage.
+                  </label>
+                </div>
+              </div>
+
+              {/* Step 2 Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-border">
+                <Button variant="ghost" size="sm" onClick={() => setWizardStep(1)}>
+                  <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Plots
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={submitNominationMutation.isPending || !nomineeName.trim() || !declarationAccepted}
+                  onClick={() => submitNominationMutation.mutate()}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                >
+                  {submitNominationMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileCheck className="h-4 w-4" />
+                  )}
+                  Save Nomination &amp; Generate Form-A
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ════ STEP 3: Generate / Download Pre-filled Form-A ════ */}
+          {wizardStep === 3 && (
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+                <div>
+                  <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                    <FileDown className="h-5 w-5 text-emerald-600" />
+                    Step 3: Download Pre-filled Statutory Form-A
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Your nomination pool is registered. Download the official pre-filled document for physical signatures.
+                  </p>
+                </div>
+                <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300">
+                  Pool ID: {activePoolId?.slice(0, 8)}…
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Document Information Card */}
+                <div className="rounded-xl border border-border/80 bg-muted/10 p-5 space-y-4 text-xs">
+                  <h4 className="font-bold text-foreground flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-emerald-600" />
+                    Pre-filled Document Particulars
+                  </h4>
+
+                  <div className="space-y-2 border-t border-border/50 pt-3">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Colliery / Project:</span>
+                      <span className="font-semibold text-foreground">Madhaipur OCP / Kunustoria Area</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Landowner (Contributor):</span>
+                      <span className="font-semibold text-foreground">{citizen.full_name}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Nominated Candidate:</span>
+                      <span className="font-semibold text-foreground">{activeNomineeName || nomineeName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Relationship:</span>
+                      <span className="font-semibold text-foreground">{relationship}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Total Pooled Acreage:</span>
+                      <span className="font-mono font-bold text-emerald-600">
+                        {formatNumber(selectedTotalAcres, 4)} Acres
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Threshold Status:</span>
+                      <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-300">
+                        {selectedTotalAcres >= 2.0 ? '2.00 Acres Met' : 'Pooling Under Threshold'}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-3">
+                    <Button
+                      asChild
+                      variant="default"
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 text-xs"
+                    >
+                      <a
+                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}&format=pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download className="h-4 w-4" /> Download Form-A (PDF)
+                      </a>
+                    </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 text-xs"
+                    >
+                      <a
+                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}&format=docx`}
+                        download
+                      >
+                        <FileText className="h-4 w-4" /> Download Word (DOCX)
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Statutory Instructions */}
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 dark:border-amber-800 dark:bg-amber-950/20 space-y-3 text-xs">
+                  <h4 className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                    <Info className="h-4 w-4 text-amber-600" />
+                    Statutory Physical Execution Instructions
+                  </h4>
+                  <ol className="list-decimal list-inside space-y-2 text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                    <li>Print the pre-filled Form-A on legal/A4 paper.</li>
+                    <li>Affix a recent passport-sized photograph of the nominee in the designated box.</li>
+                    <li>Obtain physical signature / left thumb impression (LTI) of the Landowner(s).</li>
+                    <li>Obtain candidate signature / LTI.</li>
+                    <li>Obtain signatures of two local village / colliery witnesses with address.</li>
+                    <li>Scan or photograph the fully executed document and proceed to Step 4.</li>
+                  </ol>
+                </div>
+              </div>
+
+              {/* Step 3 Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-border">
+                <Button variant="ghost" size="sm" onClick={() => setWizardStep(2)}>
+                  <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Edit Particulars
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setWizardStep(4)}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                >
+                  Proceed to Upload Signed Copy <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* ════ STEP 4: Upload Physically Signed Form-A ════ */}
+          {wizardStep === 4 && (
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+                <div>
+                  <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                    <UploadCloud className="h-5 w-5 text-emerald-600" />
+                    Step 4: Upload Physically Signed Form-A
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Attach the scanned copy signed by Landowner, Nominee, and Witnesses.
+                  </p>
+                </div>
+              </div>
+
+              {/* Drag and Drop Upload Zone */}
+              <div className="rounded-2xl border-2 border-dashed border-border p-8 text-center hover:border-emerald-500 transition-colors">
+                <input
+                  type="file"
+                  id="form-a-file-input"
+                  accept=".pdf,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    if (f) setUploadFile(f)
+                  }}
+                />
+                <label
+                  htmlFor="form-a-file-input"
+                  className="cursor-pointer flex flex-col items-center justify-center gap-3"
+                >
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600">
+                    <UploadCloud className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-foreground">
+                      {uploadFile ? uploadFile.name : 'Click to Select or Drag and Drop Scanned Form-A'}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Supported formats: PDF, PNG, JPG (Maximum 10 MB)
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {uploadFile && (
+                <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 p-4 text-xs">
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-6 w-6 text-emerald-600" />
+                    <div>
+                      <p className="font-bold text-foreground">{uploadFile.name}</p>
+                      <p className="text-muted-foreground">{(uploadFile.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={isUploading || !activePoolId}
+                    onClick={() => activePoolId && handleUploadSignedDocument(activePoolId, uploadFile)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                  >
+                    {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+                    Confirm &amp; Attach to Pool
+                  </Button>
+                </div>
+              )}
+
+              {/* Step 4 Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-border">
+                <Button variant="ghost" size="sm" onClick={() => setWizardStep(3)}>
+                  <ArrowLeft className="h-4 w-4 mr-1.5" /> Back to Document Download
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveMainTab('list')}
+                >
+                  View All Nomination Records <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ─── TAB 2: SUBMITTED NOMINATIONS LIST ─── */}
+        <TabsContent value="list" className="space-y-6 focus-visible:outline-none">
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+              <div>
+                <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-emerald-600" />
+                  Registered Form-A Nomination Acts ({submittedNominations.length})
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Track status, download pre-filled copies, and attach physically signed instruments.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setActiveMainTab('wizard')
+                  setWizardStep(1)
+                }}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" /> New Nomination Act
+              </Button>
+            </div>
+
+            {submittedNominations.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-12 text-center space-y-3">
+                <Briefcase className="mx-auto h-10 w-10 text-muted-foreground/40" />
+                <h4 className="text-base font-semibold text-foreground">No Form-A Nominations Registered Yet</h4>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  Select eligible acquired plots in Step 1 to designate your first land loser employment nominee.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setActiveMainTab('wizard')
+                    setWizardStep(1)
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs mt-2"
+                >
+                  Start Form-A Nomination
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {submittedNominations.map((nom) => (
+                  <div
+                    key={nom.id}
+                    className="rounded-xl border border-border bg-card p-5 space-y-4 text-xs shadow-2xs hover:border-border/80 transition-all"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-foreground">{nom.nominee_name}</span>
+                          <Badge variant="outline" className="text-[10px]">
+                            {nom.relationship_with_landloser}
+                          </Badge>
+                          {nom.role_in_pool === 'NOMINEE' && (
+                            <Badge className="text-[10px] bg-purple-600 text-white">
+                              You are Nominee
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-muted-foreground text-[11px] mt-0.5">
+                          Landowner: {nom.claimant_name} · Claim: {nom.claim_code}
+                        </p>
+                      </div>
+
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-semibold',
+                          nom.apply_button_unlocked
+                            ? 'bg-emerald-500/10 text-emerald-600 border-emerald-300'
+                            : 'bg-amber-500/10 text-amber-700 border-amber-300'
+                        )}
+                      >
+                        {formatNumber(nom.pooled_acreage, 4)} Ac
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 border-t border-b border-border/50 py-2.5">
+                      <div>
+                        <p className="text-[11px] text-muted-foreground">Plots Included:</p>
+                        <p className="font-semibold text-foreground truncate">{nom.plot_numbers || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-muted-foreground">Signed Form-A Status:</p>
+                        {nom.signed_form_a_doc_id ? (
+                          <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Attached
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 font-semibold flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" /> Pending Upload
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <a
+                          href={`/api/claims/nomination-form-a/download?pool_id=${nom.id}&format=pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Download className="h-3.5 w-3.5" /> Pre-filled Form-A
+                        </a>
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setModalTargetPool(nom)
+                          setUploadModalOpen(true)
+                        }}
+                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                      >
+                        <UploadCloud className="h-3.5 w-3.5" />
+                        {nom.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Quick Upload Modal for List View */}
+      <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UploadCloud className="h-5 w-5 text-emerald-600" />
+              Upload Physically Signed Form-A
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Attach the scanned copy signed by Landowner, Nominee ({modalTargetPool?.nominee_name}), and 2 Witnesses.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3 text-xs">
+            <div className="rounded-xl border-2 border-dashed border-border p-6 text-center hover:border-emerald-500 transition-colors">
+              <input
+                type="file"
+                id="modal-form-a-input"
+                accept=".pdf,.png,.jpg,.jpeg"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) setUploadFile(f)
+                }}
+              />
+              <label htmlFor="modal-form-a-input" className="cursor-pointer space-y-2">
+                <UploadCloud className="mx-auto h-8 w-8 text-emerald-600" />
+                <p className="font-semibold text-foreground">
+                  {uploadFile ? uploadFile.name : 'Select or drop signed Form-A document'}
+                </p>
+                <p className="text-[11px] text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
+              </label>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" size="sm" onClick={() => setUploadModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={isUploading || !uploadFile || !modalTargetPool}
+              onClick={() => {
+                if (modalTargetPool && uploadFile) {
+                  handleUploadSignedDocument(modalTargetPool.id, uploadFile)
+                }
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+            >
+              {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+              Upload &amp; Attach
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
