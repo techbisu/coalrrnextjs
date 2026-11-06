@@ -598,7 +598,7 @@ export function NomineeDashboardView({
               <>
                 <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
                   <a
-                    href={`/api/claims/nomination-form-d/download-form-a?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
+                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -608,7 +608,7 @@ export function NomineeDashboardView({
 
                 <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
                   <a
-                    href={`/api/claims/nomination-form-d/download-form-a?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
+                    href={`/api/claims/nomination-form-a/download?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

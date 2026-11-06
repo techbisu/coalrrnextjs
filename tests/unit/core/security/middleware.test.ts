@@ -86,6 +86,7 @@ describe('Next.js Edge Middleware (src/middleware.ts)', () => {
         'http://localhost:3000/api/files/test-file-123/download',
         'http://localhost:3000/api/files/test-file-123/download?preview=true',
         'http://localhost:3000/api/claims/claim-001/download',
+        'http://localhost:3000/api/claims/nomination-form-a/download',
         'http://localhost:3000/api/claims/nomination-form-d/download-form-a',
       ]
 

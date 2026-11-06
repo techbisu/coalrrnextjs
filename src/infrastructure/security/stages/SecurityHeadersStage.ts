@@ -61,8 +61,7 @@ export function isDocumentRoute(pathname: string): boolean {
   // 3. File and claim download/preview endpoints embedded in viewer iframes
   if (
     /^\/api\/files\/[^/]+\/download(\/.*)?$/.test(normalized) ||
-    /^\/api\/claims\/[^/]+\/download(\/.*)?$/.test(normalized) ||
-    /^\/api\/claims\/[^/]+\/download-form-a(\/.*)?$/.test(normalized) ||
+    /^\/api\/claims\/[^/]+\/(download|download-form-a)(\/.*)?$/.test(normalized) ||
     normalized.endsWith('/preview') ||
     normalized.endsWith('/download')
   ) {

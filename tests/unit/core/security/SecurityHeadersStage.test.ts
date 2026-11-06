@@ -42,6 +42,8 @@ describe('SecurityHeadersStage & Clickjacking Mitigation', () => {
       expect(isDocumentRoute('/api/files/file-123/download')).toBe(true)
       expect(isDocumentRoute('/api/files/abc-def-456/download/')).toBe(true)
       expect(isDocumentRoute('/api/claims/claim-789/download')).toBe(true)
+      expect(isDocumentRoute('/api/claims/nomination-form-a/download')).toBe(true)
+      expect(isDocumentRoute('/api/claims/nomination-form-a/download-form-a')).toBe(true)
       expect(isDocumentRoute('/api/claims/nomination-form-d/download-form-a')).toBe(true)
       expect(isDocumentRoute('/some/route/preview')).toBe(true)
 
@@ -112,6 +114,7 @@ describe('SecurityHeadersStage & Clickjacking Mitigation', () => {
         'http://localhost:3000/api/files/doc-123/download',
         'http://localhost:3000/api/files/doc-123/download?preview=true',
         'http://localhost:3000/api/claims/claim-999/download',
+        'http://localhost:3000/api/claims/nomination-form-a/download',
         'http://localhost:3000/api/claims/nomination-form-d/download-form-a',
       ]
 
