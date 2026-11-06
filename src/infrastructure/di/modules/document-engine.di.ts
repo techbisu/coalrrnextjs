@@ -29,8 +29,6 @@ export const documentInstanceRepository = new PrismaDocumentInstanceRepository()
 export const documentTemplateRepository = new PrismaDocumentTemplateRepository()
 export const documentQueryService = new PrismaDocumentQueryService()
 export const resolverRegistry = new ResolverRegistry(documentQueryService)
-export const formVResolver = resolverRegistry.getResolver('FORM_V')
-export const formVIResolver = resolverRegistry.getResolver('FORM_VI')
 
 export const startDocumentWorkspaceUseCase = globalForDocEngineDI.startDocumentWorkspaceUseCase ?? new StartDocumentWorkspaceUseCase(
   documentInstanceRepository,
