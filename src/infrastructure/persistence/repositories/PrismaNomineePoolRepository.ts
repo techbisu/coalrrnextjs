@@ -21,6 +21,19 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
   async findAllPools(): Promise<any[]> {
     return db.employment_nominee_pool.findMany({
       include: {
+        project: {
+          select: { projCd: true, projNm: true }
+        },
+        application: {
+          select: {
+            application_id: true,
+            application_code: true,
+            state: true,
+            job_serial_code: true,
+            job_serial_no: true,
+          },
+          orderBy: { entry_ts: 'desc' },
+        },
         _count: {
           select: { nominee_pool_contribution: true }
         },
@@ -895,17 +908,264 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
   }
 
   async findPoolDetail(poolId: string): Promise<any | null> {
-    return db.employment_nominee_pool.findUnique({
+    const pool = await db.employment_nominee_pool.findUnique({
       where: { pool_id: poolId },
       include: {
+        project: true,
+        land_owner: true,
+        application: {
+          orderBy: { entry_ts: 'desc' },
+        },
         nominee_pool_contribution: {
           include: {
-            share_register: true,
+            share_register: {
+              include: {
+                khatian_share: {
+                  include: {
+                    khatian: true,
+                    land_owner: true,
+                  },
+                },
+              },
+            },
           },
         },
-        application: true,
       },
     })
+
+    if (!pool) return null
+
+    const contributingPlots: Array<{
+      contribution_id: string
+      plot_no: string
+      khata_no: string
+      mouza_name: string
+      village_name: string
+      share_acres: string
+      poss_status: string
+      xor_exhausted: boolean
+      status: string
+    }> = []
+
+    const nominatingPafs: Array<{
+      paf_id: string
+      family_head_name: string
+      village_name: string
+      claim_code: string
+      claimant_name: string
+      relationship: string
+    }> = []
+
+    const pafSeen = new Set<string>()
+    let anyPlotXorExhausted = false
+
+    for (const contrib of pool.nominee_pool_contribution || []) {
+      const shareReg = contrib.share_register
+      const khatianShare = shareReg?.khatian_share
+      const khatian = khatianShare?.khatian
+      const landOwner = khatianShare?.land_owner ?? pool.land_owner
+
+      let possStatus = 'NOT_INITIATED'
+      let plotNo = ''
+      let mouzaLgd: bigint | null = null
+      let villageName = ''
+      let mouzaName = ''
+
+      if (shareReg?.schedule_id) {
+        try {
+          const scheduleIdBigInt = typeof shareReg.schedule_id === 'bigint'
+            ? shareReg.schedule_id
+            : BigInt(shareReg.schedule_id)
+          const plotSchedule = await db.plot_schedule.findUnique({
+            where: { schedule_id: scheduleIdBigInt },
+          })
+          if (plotSchedule) {
+            possStatus = plotSchedule.poss_status ?? 'NOT_INITIATED'
+            plotNo = plotSchedule.plot_no ?? plotSchedule.plot_number ?? ''
+            if (plotSchedule.mouza_lgd) {
+              mouzaLgd = typeof plotSchedule.mouza_lgd === 'bigint'
+                ? plotSchedule.mouza_lgd
+                : BigInt(plotSchedule.mouza_lgd)
+            }
+          }
+        } catch {}
+      }
+
+      if (!plotNo && (contrib.plot_id || shareReg?.plot_id)) {
+        const rawPlotId = contrib.plot_id || shareReg?.plot_id
+        try {
+          const plotIdBigInt = typeof rawPlotId === 'bigint'
+            ? rawPlotId
+            : BigInt(rawPlotId!)
+          const landPlot = await db.land_plot.findUnique({
+            where: { plot_id: plotIdBigInt },
+          })
+          if (landPlot) {
+            plotNo = landPlot.plot_number ?? ''
+            if (!mouzaLgd && landPlot.mouza_lgd) {
+              mouzaLgd = typeof landPlot.mouza_lgd === 'bigint'
+                ? landPlot.mouza_lgd
+                : BigInt(landPlot.mouza_lgd)
+            }
+          }
+        } catch {}
+      }
+
+      if (!mouzaLgd && khatian?.mouza_lgd) {
+        mouzaLgd = typeof khatian.mouza_lgd === 'bigint'
+          ? khatian.mouza_lgd
+          : BigInt(khatian.mouza_lgd)
+      }
+
+      if (mouzaLgd) {
+        try {
+          const mouza = await db.mouza.findUnique({
+            where: { mouza_lgd: mouzaLgd },
+          })
+          if (mouza) {
+            mouzaName = mouza.mouza_en || mouza.mouza_loc_vern || ''
+          }
+        } catch {}
+      }
+
+      const khataNo = khatian?.khatian_no || ''
+
+      // Check XOR status: Query db.entitlement_ledger for AREA_EXHAUSTED_MONETARY, form_i_claim_plot, or isShareMonetaryExhausted
+      let xorExhausted = false
+      if (contrib.share_reg_id) {
+        const shareExhaustion = await this.isShareMonetaryExhausted(contrib.share_reg_id)
+        if (shareExhaustion.isExhausted) {
+          xorExhausted = true
+        }
+      }
+      if (!xorExhausted && pool.nominee_pan_hash) {
+        const panExhaustion = await this.isMonetaryExhausted({ nomineePanHash: pool.nominee_pan_hash })
+        if (panExhaustion) {
+          xorExhausted = true
+        }
+      }
+      if (xorExhausted) {
+        anyPlotXorExhausted = true
+      }
+
+      // Lookup claim if form_i_claim_id or shareReg.claim_id is present
+      const claimId = contrib.form_i_claim_id || shareReg?.claim_id
+      let claimCode = ''
+      let claimantName = ''
+      let claimVillageLgd: string | null = null
+
+      if (claimId) {
+        try {
+          const claim = await db.form_i_claim.findUnique({
+            where: { id: claimId },
+          })
+          if (claim) {
+            claimCode = claim.claim_code ?? ''
+            claimantName = claim.claimant_name ?? ''
+            claimVillageLgd = claim.village_lgd
+          }
+        } catch {}
+      }
+
+      if (claimVillageLgd) {
+        try {
+          const v = await db.village.findUnique({
+            where: { village_lgd: BigInt(claimVillageLgd) },
+          })
+          if (v) villageName = v.village_name || ''
+        } catch {}
+      }
+      if (!villageName) {
+        villageName = mouzaName
+      }
+
+      contributingPlots.push({
+        contribution_id: contrib.id,
+        plot_no: getDisplayPlotNo(plotNo) || 'Plot-Unassigned',
+        khata_no: khataNo || '-',
+        mouza_name: mouzaName || 'Unspecified',
+        village_name: villageName || 'Unspecified',
+        share_acres: new Decimal(contrib.share_acres.toString()).toFixed(4),
+        poss_status: possStatus,
+        xor_exhausted: xorExhausted,
+        status: contrib.status || employmentConfig.contributionStatuses.ACTIVE,
+      })
+
+      // Query paf.paf_family matching owner_id (or claimant's PAN hash) within proj_cd
+      const ownerId = contrib.owner_id || shareReg?.owner_id || landOwner?.owner_id || pool.owner_id
+      let pafFamily: any = null
+      if (ownerId) {
+        try {
+          pafFamily = await db.paf_family.findFirst({
+            where: {
+              owner_id: ownerId,
+              ...(pool.proj_cd ? { proj_cd: pool.proj_cd } : {}),
+            },
+          })
+        } catch {}
+      }
+
+      if (!pafFamily && pool.nominee_pan_hash) {
+        try {
+          pafFamily = await db.paf_family.findFirst({
+            where: {
+              pan_hash: pool.nominee_pan_hash,
+              ...(pool.proj_cd ? { proj_cd: pool.proj_cd } : {}),
+            },
+          })
+        } catch {}
+      }
+
+      if (pafFamily && !pafSeen.has(pafFamily.paf_id)) {
+        pafSeen.add(pafFamily.paf_id)
+        nominatingPafs.push({
+          paf_id: pafFamily.paf_id,
+          family_head_name: pafFamily.family_head_name,
+          village_name: villageName || mouzaName || 'Unspecified',
+          claim_code: claimCode || '-',
+          claimant_name: claimantName || landOwner?.full_name || pafFamily.family_head_name,
+          relationship: pool.relationship_with_landloser || 'PAF Member',
+        })
+      } else if (!pafFamily && landOwner && !pafSeen.has(landOwner.owner_id)) {
+        pafSeen.add(landOwner.owner_id)
+        nominatingPafs.push({
+          paf_id: `PAF-LO-${landOwner.owner_id.slice(0, 8)}`,
+          family_head_name: landOwner.full_name ?? 'Land Owner',
+          village_name: villageName || mouzaName || 'Unspecified',
+          claim_code: claimCode || '-',
+          claimant_name: claimantName || landOwner.full_name || 'Land Owner',
+          relationship: pool.relationship_with_landloser || 'Owner',
+        })
+      }
+    }
+
+    const [hasJob, hasAppointed] = await Promise.all([
+      pool.nominee_pan_hash ? this.hasJobConsumed(pool.nominee_pan_hash) : false,
+      pool.nominee_pan_hash ? this.hasAppointedApplication(pool.nominee_pan_hash) : false,
+    ])
+
+    const br1_clear = !hasJob && !hasAppointed
+    const br1_message = br1_clear
+      ? 'Nominee PAN verified: no prior job appointments or quota consumption found (BR-1 compliant)'
+      : 'Nominee PAN already has an appointed application or consumed job quota (BR-1 violation)'
+
+    const br2_clear = !anyPlotXorExhausted
+    const br2_message = br2_clear
+      ? 'All contributing plot shares cleared: no monetary exhaustion detected (BR-2 compliant)'
+      : 'One or more contributing plot shares or nominee PAN is marked as monetary exhausted (BR-2 violation)'
+
+    return {
+      ...pool,
+      project_name: pool.project?.projNm ?? '',
+      contributing_plots: contributingPlots,
+      nominating_pafs: nominatingPafs,
+      eligibility: {
+        br1_clear,
+        br1_message,
+        br2_clear,
+        br2_message,
+      },
+    }
   }
 
   async hasAppointedApplication(nomineePanHash: string): Promise<boolean> {

@@ -27,6 +27,7 @@ export const employmentConfig = {
   poolStatuses: {
     FORMING: 'FORMING',
     THRESHOLD_MET: 'THRESHOLD_MET',
+    APPLICATION_SUBMITTED: 'APPLICATION_SUBMITTED',
     CONSUMED: 'CONSUMED',
   } as const,
 

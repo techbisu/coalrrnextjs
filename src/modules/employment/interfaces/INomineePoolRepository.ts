@@ -1,5 +1,73 @@
 import { Decimal } from 'decimal.js';
 
+export interface NomineePoolListItem {
+  pool_id: string;
+  nominee_pan_hash: string;
+  nominee_pan_last4: string | null;
+  nominee_name: string;
+  proj_cd: string;
+  project_name: string;
+  pooled_acreage: string;
+  threshold_met: boolean;
+  status: string;
+  contribution_count: number;
+  application: {
+    application_id: string;
+    application_code: string;
+    state: string;
+    job_serial_code?: string | null;
+  } | null;
+  entry_ts: number;
+}
+
+export interface NomineePoolDetailDto {
+  pool_id: string;
+  nominee_pan_hash: string;
+  nominee_pan_last4: string | null;
+  nominee_name: string;
+  proj_cd: string;
+  project_name: string;
+  relationship_with_landloser: string | null;
+  pooled_acreage: string;
+  threshold_met: boolean;
+  status: string;
+  eligibility: {
+    br1_clear: boolean;
+    br1_message: string;
+    br2_clear: boolean;
+    br2_message: string;
+  };
+  contributing_plots: Array<{
+    contribution_id: string;
+    plot_no: string;
+    khata_no: string;
+    mouza_name: string;
+    village_name: string;
+    share_acres: string;
+    poss_status: string;
+    xor_exhausted: boolean;
+    status: string;
+  }>;
+  nominating_pafs: Array<{
+    paf_id: string;
+    family_head_name: string;
+    village_name: string;
+    claim_code: string;
+    claimant_name: string;
+    relationship: string;
+  }>;
+  application: {
+    application_id: string;
+    application_code: string;
+    state: string;
+    job_serial_code?: string | null;
+    job_serial_no?: number | null;
+    entry_ts: number;
+  } | null;
+  entry_ts: number;
+  threshold_met_ts: number | null;
+}
+
 export interface PoolDashboardDto {
   id: string;
   nominee_name: string;
