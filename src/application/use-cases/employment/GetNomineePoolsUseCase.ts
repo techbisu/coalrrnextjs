@@ -7,25 +7,33 @@ import {
 import { employmentConfig } from '@/core/config/employment.config'
 import { Decimal } from 'decimal.js'
 
-export class GetNomineePoolsUseCase implements IUseCase<void, NomineePoolListItem[]> {
+export interface GetNomineePoolsQuery {
+  proj_cd?: string
+  status?: string
+  search?: string
+}
+
+export class GetNomineePoolsUseCase
+  implements IUseCase<GetNomineePoolsQuery | undefined | void, NomineePoolListItem[]>
+{
   constructor(private poolRepository: INomineePoolRepository) {}
 
-  async execute(): Promise<Result<NomineePoolListItem[]>> {
+  async execute(params?: GetNomineePoolsQuery): Promise<Result<NomineePoolListItem[]>> {
     try {
-      const pools = await this.poolRepository.findAllPools()
+      const pools = await this.poolRepository.findAllPools(params)
 
-      const result: NomineePoolListItem[] = pools.map((p) => {
+      let result: NomineePoolListItem[] = pools.map((p) => {
         const pooledAcres = new Decimal(p.pooled_acreage?.toString() ?? '0')
         const isThresholdMet =
           Boolean(p.threshold_met) || pooledAcres.gte(employmentConfig.minPoolAcreage)
 
         let status: string = employmentConfig.poolStatuses.FORMING
-        if (p.application && p.application.length > 0) {
+        if (p.status === employmentConfig.poolStatuses.CONSUMED) {
+          status = employmentConfig.poolStatuses.CONSUMED
+        } else if (p.application && p.application.length > 0) {
           status = employmentConfig.poolStatuses.APPLICATION_SUBMITTED
         } else if (isThresholdMet) {
           status = employmentConfig.poolStatuses.THRESHOLD_MET
-        } else if (p.status === employmentConfig.poolStatuses.CONSUMED) {
-          status = employmentConfig.poolStatuses.CONSUMED
         }
 
         const firstApp =
@@ -45,15 +53,37 @@ export class GetNomineePoolsUseCase implements IUseCase<void, NomineePoolListIte
           nominee_pan_last4: p.nominee_pan_last4 ?? null,
           nominee_name: p.nominee_name ?? '',
           proj_cd: p.proj_cd ?? '',
-          project_name: p.project?.projNm ?? '',
+          project_name: p.project?.name ?? p.project?.projNm ?? p.proj_cd ?? '',
           pooled_acreage: pooledAcres.toFixed(4),
           threshold_met: isThresholdMet,
           status,
           contribution_count: p._count?.nominee_pool_contribution ?? 0,
           application: appDto,
-          entry_ts: p.entry_ts ? Number(p.entry_ts) : 0,
+          m10_navigation_url: appDto ? `/employment?id=${appDto.application_id}` : null,
+          entry_ts: typeof p.entry_ts === 'bigint' ? Number(p.entry_ts) : (p.entry_ts ? Number(p.entry_ts) : 0),
         }
       })
+
+      if (params?.status && params.status !== 'all') {
+        const targetStatus = params.status.toUpperCase()
+        result = result.filter((r) => r.status.toUpperCase() === targetStatus)
+      }
+
+      if (params?.proj_cd) {
+        result = result.filter((r) => r.proj_cd === params.proj_cd)
+      }
+
+      if (params?.search) {
+        const s = params.search.trim().toLowerCase()
+        if (s) {
+          result = result.filter(
+            (r) =>
+              r.nominee_name.toLowerCase().includes(s) ||
+              r.nominee_pan_hash.toLowerCase().includes(s) ||
+              (r.nominee_pan_last4 && r.nominee_pan_last4.toLowerCase().includes(s))
+          )
+        }
+      }
 
       return Result.ok(result)
     } catch (error: any) {

@@ -18,8 +18,24 @@ import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 
 export class PrismaNomineePoolRepository implements INomineePoolRepository {
-  async findAllPools(): Promise<any[]> {
+  async findAllPools(params?: { proj_cd?: string; status?: string; search?: string }): Promise<any[]> {
+    const where: any = {}
+    if (params?.proj_cd) {
+      where.proj_cd = params.proj_cd
+    }
+    if (params?.search) {
+      const s = params.search.trim()
+      if (s) {
+        where.OR = [
+          { nominee_name: { contains: s, mode: 'insensitive' } },
+          { nominee_pan_hash: { contains: s, mode: 'insensitive' } },
+          { nominee_pan_last4: { contains: s, mode: 'insensitive' } },
+        ]
+      }
+    }
+
     return db.employment_nominee_pool.findMany({
+      where: Object.keys(where).length > 0 ? where : undefined,
       include: {
         project: {
           select: { projCd: true, projNm: true }
