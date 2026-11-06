@@ -898,6 +898,19 @@ export function CitizenNominationView({
                         <Download className="h-4 w-4" /> Download Form-A (PDF)
                       </a>
                     </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 text-xs"
+                    >
+                      <a
+                        href={`/api/claims/nomination-form-a/download?pool_id=${activePoolId}&format=docx`}
+                        download
+                      >
+                        <FileText className="h-4 w-4" /> Download Word (DOCX)
+                      </a>
+                    </Button>
                   </div>
                 </div>
 
