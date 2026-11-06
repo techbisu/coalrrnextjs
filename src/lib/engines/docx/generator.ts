@@ -108,6 +108,9 @@ export class DocxGeneratorEngine {
       if (docXml.includes("{LandloserPhoto}") && !docXml.includes("{%LandloserPhoto}")) {
         docXml = docXml.replace(/\{LandloserPhoto\}/g, "{%LandloserPhoto}");
       }
+      if (docXml.includes("{NomineePhoto}") && !docXml.includes("{%NomineePhoto}")) {
+        docXml = docXml.replace(/\{NomineePhoto\}/g, "{%NomineePhoto}");
+      }
 
       // 6. Form-A Section 7: Use NomineeBlockName for block letters in Section 7 while keeping NomineeName normal in Table 1
       if (docXml.includes("Name of the Nominee (in Block Letter)")) {
@@ -115,6 +118,41 @@ export class DocxGeneratorEngine {
           /(Name of the Nominee \(in Block Letter\)[\s\S]*?)\{NomineeName\}/g,
           "$1{NomineeBlockName}"
         );
+      }
+
+      // 7. Form-V table row loop setup for Table 1 (Item 13 Land offered for employment)
+      if (docXml.includes("Details of the plots/land offered for this employment") && !docXml.includes("{#LandScheduleTable}")) {
+        const makeCell = (tag: string) => `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="16"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="16"/></w:rPr><w:t>${tag}</w:t></w:r></w:p></w:tc>`;
+        const rowTags = [
+          '{SlNo}', '{NomineeName}', '{LandOwnerName}', '{RelationWithNominee}',
+          '{Mouza}', '{PlotNo}', '{TotalPlotArea}', '{KhatianNo}',
+          '{OwnShareArea}', '{OwnershipSource}', '{DirectPurchaseArea}', '{Remarks}',
+          '{CBAArea}', '{TotalArea}', '{DirectPurchaseReference}', '{CBALAReference}'
+        ];
+        const newRow = `<w:tr><w:trPr><w:trHeight w:val="194" w:hRule="atLeast"/></w:trPr>${rowTags.map(makeCell).join('')}</w:tr>`;
+        const loopRow = `{#LandScheduleTable}${newRow}{/LandScheduleTable}`;
+        const tables = docXml.match(/<w:tbl[\s\S]*?<\/w:tbl>/g) || [];
+        if (tables.length >= 2) {
+          const rows = tables[1].match(/<w:tr[\s\S]*?<\/w:tr>/g) || [];
+          if (rows.length >= 5) {
+            docXml = docXml.replace(rows[4], loopRow);
+          }
+        }
+      }
+
+      // 8. Form-VI Witness 2 tags disambiguation (second occurrence of witness fields)
+      if (docXml.includes("SELF DECLARATION OF RELATIONSHIP CERTIFICATE") || docXml.includes("Witnesses:")) {
+        const replaceNth = (str: string, search: RegExp | string, replacement: string, nth: number) => {
+          let count = 0;
+          return str.replace(new RegExp(search, 'g'), (match) => {
+            count++;
+            return count === nth ? replacement : match;
+          });
+        };
+        docXml = replaceNth(docXml, 'WitnessName', 'Witness2Name', 2);
+        docXml = replaceNth(docXml, 'WitnessDesignation', 'Witness2Designation', 2);
+        docXml = replaceNth(docXml, 'WitnessUMNo', 'Witness2UMNo', 2);
+        docXml = replaceNth(docXml, 'WitnessPlaceOfPosting', 'Witness2PlaceOfPosting', 2);
       }
     }
 
