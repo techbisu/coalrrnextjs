@@ -65,6 +65,7 @@ export async function GET(_req: NextRequest) {
         id: a.application_id,
         application_id: a.application_id,
         application_code: a.application_code,
+        pool_id: a.pool_id ?? a.nominee_pool?.pool_id ?? null,
         proj_cd: a.proj_cd,
         project_id: a.proj_cd,
         projectName: projectMap.get(a.proj_cd)?.projNm || a.proj_cd,

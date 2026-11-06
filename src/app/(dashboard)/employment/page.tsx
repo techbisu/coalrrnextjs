@@ -8,5 +8,9 @@ export async function generateMetadata() {
 }
 
 export default function EmploymentPage() {
-  return <EmploymentView />
+  return (
+    <React.Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">Loading Employment Console...</div>}>
+      <EmploymentView />
+    </React.Suspense>
+  )
 }
