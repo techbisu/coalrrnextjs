@@ -5,6 +5,7 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { db } from '@/lib/db'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { uploadFileUseCase, prepareFileDownloadUseCase } from '@/infrastructure/di/modules/file.di'
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,6 +19,9 @@ export async function GET(req: NextRequest) {
 
     const auth = await authorizeApi(['claim.view', 'dashboard.view', 'project.view', '*'])
     let isAllowed = auth.success
+    let actorUser: { id: string; name?: string; roles?: string[]; permissions?: string[] } | null = auth.success
+      ? (auth.user as any)
+      : null
 
     if (!isAllowed) {
       const citizen = await getCurrentCitizen().catch(() => null)
@@ -67,6 +71,15 @@ export async function GET(req: NextRequest) {
               })
             }
           }
+
+          if (isAllowed) {
+            actorUser = {
+              id: citizen.id,
+              name: citizen.full_name || 'Citizen',
+              roles: ['citizen'],
+              permissions: ['claim.view', 'document.view', 'document.download_docx'],
+            }
+          }
         }
       }
     }
@@ -95,25 +108,71 @@ export async function GET(req: NextRequest) {
     const safeCode = String(resolved.fields.ApplicationCode || poolId)
       .replace(/[^a-zA-Z0-9_-]/g, '_')
 
+    let fileBuffer: Buffer = docxBuffer
+    let mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    let fileName = `Form-A_${nomineeName}_${safeCode}.docx`
+
     if (format === 'pdf') {
       try {
-        const pdfBuffer = await PdfService.convertToPdf(docxBuffer)
-        return new NextResponse(new Uint8Array(pdfBuffer), {
-          headers: {
-            'Content-Type': 'application/pdf',
-            'Content-Disposition': `attachment; filename="Form-A_${nomineeName}_${safeCode}.pdf"`,
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-          },
-        })
+        fileBuffer = await PdfService.convertToPdf(docxBuffer)
+        mimeType = 'application/pdf'
+        fileName = `Form-A_${nomineeName}_${safeCode}.pdf`
       } catch (pdfErr) {
         console.warn('[Form-A Download] PDF conversion failed, falling back to DOCX download:', pdfErr)
       }
     }
 
-    return new NextResponse(new Uint8Array(docxBuffer), {
+    // Process through the Global File Service (Upload + Prepare for Watermarking & Auditing)
+    try {
+      const uploadRes = await uploadFileUseCase.execute({
+        buffer: fileBuffer,
+        originalName: fileName,
+        mimeType,
+        sizeBytes: fileBuffer.length,
+        ownerId: actorUser?.id || 'system',
+        entityType: 'employment_nominee_pool',
+        entityId: poolId,
+        module: 'EMPLOYMENT_APPLICATION',
+        skipNotification: true,
+      })
+
+      if (uploadRes.isSuccess && uploadRes.value?.id) {
+        const fileId = uploadRes.value.id
+        const prepUser = {
+          id: actorUser?.id || 'system',
+          name: actorUser?.name || 'User',
+          roles: actorUser?.roles || ['citizen'],
+          permissions: actorUser?.permissions || ['claim.view', 'document.view', 'document.download_docx'],
+        }
+
+        const prepRes = await prepareFileDownloadUseCase.execute({
+          fileId,
+          user: prepUser,
+          isPreview: false,
+          forcePdf: format === 'pdf',
+        })
+
+        if (prepRes.isSuccess && prepRes.value?.buffer) {
+          const prep = prepRes.value
+          return new NextResponse(new Uint8Array(prep.buffer), {
+            headers: {
+              'Content-Type': prep.mimeType,
+              'Content-Disposition': `attachment; filename="${prep.originalName}"`,
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'x-coalrr-file-id': fileId,
+            },
+          })
+        }
+      }
+    } catch (fileServiceErr) {
+      console.warn('[Form-A Download] Global file service handling fallback to direct stream:', fileServiceErr)
+    }
+
+    // Direct stream fallback
+    return new NextResponse(new Uint8Array(fileBuffer), {
       headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'Content-Disposition': `attachment; filename="Form-A_${nomineeName}_${safeCode}.docx"`,
+        'Content-Type': mimeType,
+        'Content-Disposition': `attachment; filename="${fileName}"`,
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
     })

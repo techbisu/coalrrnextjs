@@ -80,7 +80,7 @@ async function main() {
     // await seedCompensationPayroll(db)
     // await seedLandSchedule(db)
     // await seedWorkflowReviewTask(db)
-    // await seedNomineePool(db)
+    await seedNomineePool(db)
     // await seedRnrAssetPayroll(db)
     // await seedEmploymentApplication(db)
     // await seedGrievance(db)

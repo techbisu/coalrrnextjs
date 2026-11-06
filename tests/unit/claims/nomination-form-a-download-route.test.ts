@@ -7,6 +7,8 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 import { FormAResolver } from '@/modules/document-engine/application/resolvers/FormAResolver'
 import { DocxGeneratorEngine, PdfService } from '@/lib/engines'
+import { uploadFileUseCase, prepareFileDownloadUseCase } from '@/infrastructure/di/modules/file.di'
+import { Ok, Fail } from '@/core/result/Result'
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn(),
@@ -23,6 +25,10 @@ vi.mock('@/lib/db', () => ({
     },
     form_i_claim: {
       findMany: vi.fn(),
+    },
+    file_record: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
     },
   },
 }))
@@ -41,6 +47,15 @@ vi.mock('@/lib/engines', () => ({
   },
   PdfService: {
     convertToPdf: vi.fn(async () => Buffer.from('%PDF-mock-buffer')),
+  },
+}))
+
+vi.mock('@/infrastructure/di/modules/file.di', () => ({
+  uploadFileUseCase: {
+    execute: vi.fn(),
+  },
+  prepareFileDownloadUseCase: {
+    execute: vi.fn(),
   },
 }))
 
@@ -91,7 +106,7 @@ describe('Form-A Download Canonical & Forwarder Routes', () => {
     expect(text).toContain('Nomination pool record not found for Form-A generation')
   })
 
-  it('generates and streams DOCX format with proper headers', async () => {
+  it('successfully serves through the Global File Service with x-coalrr-file-id and watermarked buffer', async () => {
     vi.mocked(authorizeApi).mockResolvedValue({ success: true, user: { id: 'staff-1' } } as any)
     const resolveMock = vi.fn().mockResolvedValue({
       fields: {
@@ -101,6 +116,41 @@ describe('Form-A Download Canonical & Forwarder Routes', () => {
       tables: {},
     })
     vi.mocked(FormAResolver).prototype.resolve = resolveMock
+
+    vi.mocked(uploadFileUseCase.execute).mockResolvedValue(
+      Ok({ id: 'file-global-uuid-123' } as any)
+    )
+    vi.mocked(prepareFileDownloadUseCase.execute).mockResolvedValue(
+      Ok({
+        buffer: Buffer.from('%PDF-watermarked-global-service'),
+        mimeType: 'application/pdf',
+        originalName: 'Form-A_Anita_Sharma_APP-001.pdf',
+        isPreview: false,
+      })
+    )
+
+    const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-123&format=pdf')
+    const res = await canonicalGet(req)
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe('application/pdf')
+    expect(res.headers.get('Content-Disposition')).toContain('Form-A_Anita_Sharma_APP-001.pdf')
+    expect(res.headers.get('x-coalrr-file-id')).toBe('file-global-uuid-123')
+  })
+
+  it('gracefully falls back to direct streaming if the Global File Service encounters an error', async () => {
+    vi.mocked(authorizeApi).mockResolvedValue({ success: true, user: { id: 'staff-1' } } as any)
+    const resolveMock = vi.fn().mockResolvedValue({
+      fields: {
+        NomineeName: 'Anita Sharma',
+        ApplicationCode: 'APP-001',
+      },
+      tables: {},
+    })
+    vi.mocked(FormAResolver).prototype.resolve = resolveMock
+
+    // Simulate file service failure
+    vi.mocked(uploadFileUseCase.execute).mockRejectedValue(new Error('Storage unavailable'))
 
     const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-123&format=docx')
     const res = await canonicalGet(req)
@@ -110,24 +160,6 @@ describe('Form-A Download Canonical & Forwarder Routes', () => {
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     )
     expect(res.headers.get('Content-Disposition')).toContain('Form-A_Anita_Sharma_APP-001.docx')
-  })
-
-  it('generates and streams PDF format when requested', async () => {
-    vi.mocked(authorizeApi).mockResolvedValue({ success: true, user: { id: 'staff-1' } } as any)
-    const resolveMock = vi.fn().mockResolvedValue({
-      fields: {
-        NomineeName: 'Anita Sharma',
-        ApplicationCode: 'APP-001',
-      },
-      tables: {},
-    })
-    vi.mocked(FormAResolver).prototype.resolve = resolveMock
-
-    const req = new NextRequest('http://localhost:3000/api/claims/nomination-form-a/download?pool_id=pool-123&format=pdf')
-    const res = await canonicalGet(req)
-
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('application/pdf')
-    expect(res.headers.get('Content-Disposition')).toContain('Form-A_Anita_Sharma_APP-001.pdf')
+    expect(res.headers.get('x-coalrr-file-id')).toBeNull()
   })
 })
