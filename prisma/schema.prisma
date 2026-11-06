@@ -286,14 +286,8 @@ model Project {
   tenant                    Tenant?                   @relation(fields: [tenantId], references: [tenantId], onDelete: NoAction, onUpdate: NoAction, map: "fk_project_tenant")
   gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
   project_mines             project_mine[]
-<<<<<<< HEAD
-=======
   paf_family                paf_family[]
-<<<<<<< HEAD
   paf_id_sequence           paf_id_sequence?
->>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
-=======
->>>>>>> 7ff687bc5cef20500157f35aeff5ad4ecf64c08b
 
   @@index([isActive], map: "idx_project_is_active")
   @@index([tenantId], map: "idx_project_tenant_id")
@@ -580,15 +574,8 @@ model document_instance {
   document_template        document_template @relation(fields: [template_code], references: [template_code])
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
-<<<<<<< HEAD
-=======
   @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
-<<<<<<< HEAD
-  @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY (ARRAY[('STALE'::character varying)::text, ('GENERATING'::character varying)::text]))"))
->>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
-=======
   @@index([pdf_status], map: "idx_document_instance_pdf_status", where: raw("((pdf_status)::text = ANY ((ARRAY['STALE'::character varying, 'GENERATING'::character varying])::text[]))"))
->>>>>>> 7ff687bc5cef20500157f35aeff5ad4ecf64c08b
   @@schema("public")
 }
 
@@ -1252,12 +1239,9 @@ model acq_proposal {
   total_rehab_cost_est       Decimal?               @db.Decimal(18, 2)
   total_employment_cost_est  Decimal?               @db.Decimal(18, 2)
   revenue_plan_doc_id        BigInt?
-<<<<<<< HEAD
   current_stage_cd           String                 @default("DOCKET_PREP") @db.VarChar(30)
   overall_status             String                 @default("DRAFT") @db.VarChar(20)
-=======
   overall_status             String                 @default("DRAFT") @db.VarChar(50)
->>>>>>> 7ff687bc5cef20500157f35aeff5ad4ecf64c08b
   tot_acq_area               Decimal?               @db.Decimal(12, 4)
   tot_aprv_area              Decimal?               @db.Decimal(12, 4)
   entry_by                   String                 @db.VarChar(20)
@@ -2568,7 +2552,6 @@ model employment_nominee_pool {
 }
 
 model land_owner {
-<<<<<<< HEAD
   owner_id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pan_hash          String              @unique @db.Char(64)
   pan_last4         String              @db.VarChar(4)
@@ -2577,7 +2560,6 @@ model land_owner {
   owner_code        String?             @unique @db.VarChar(30)
   entry_by          String              @db.VarChar(64)
   entry_ts          BigInt              @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
-=======
   owner_id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pan_hash          String?                   @unique(map: "uq_land_owner_pan_hash_active", where: raw("(pan_hash IS NOT NULL)")) @db.Char(64)
   pan_last4         String?                   @db.VarChar(4)
@@ -2600,7 +2582,6 @@ model land_owner {
   updt_by           String?                   @db.VarChar(64)
   updt_ts           BigInt?
   nominee_pool      employment_nominee_pool[]
->>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
   khatian_share     khatian_share[]
   mutation          mutation[]
   mutation_share    mutation_share[]
@@ -2799,13 +2780,10 @@ model share_register {
   entry_ts                  BigInt                                 @default(dbgenerated("date_part('epoch'::text, now())"))
   updt_by                   String?                                @db.VarChar(64)
   updt_ts                   BigInt?
-<<<<<<< HEAD
-=======
   khatian_share_id          String?                                @db.Uuid
   pan_hash                  String?                                @db.Char(64)
   khatian_share             khatian_share?                         @relation(fields: [khatian_share_id], references: [share_id], onDelete: Restrict, onUpdate: NoAction)
   order_line                order_line[]
->>>>>>> 7ff687bc5cef20500157f35aeff5ad4ecf64c08b
   nominee_pool_contribution employment_nominee_pool_contribution[]
 
   @@unique([proposal_id, khatian_share_id], map: "uq_share_register_proposal_slice")
@@ -2984,8 +2962,6 @@ model mutation_share {
   @@schema("master")
 }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 model checklist {
   chk_id           Int      @id(map: "chk_master_new_pkey")
   chk_description  String?
@@ -3007,14 +2983,9 @@ model checklist {
 
 model paf_id_sequence {
   proposal_id String @id @db.Uuid
-  last_seq    Int    @default(0)
-=======
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model paf_id_sequence {
   proj_cd  String  @id @db.VarChar(30)
   last_seq Int     @default(0)
   project  Project @relation(fields: [proj_cd], references: [projCd], onUpdate: NoAction, map: "fk_paf_id_sequence_project")
->>>>>>> 4ce29898506e073bafd12cbcce4c145160b73b78
 
   @@schema("paf")
 }
@@ -3033,8 +3004,6 @@ model captcha_audit_log {
   @@schema("public")
 }
 
-=======
->>>>>>> 7ff687bc5cef20500157f35aeff5ad4ecf64c08b
 model proposal_snapshot {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   proposal_id   String    @db.VarChar(64)
