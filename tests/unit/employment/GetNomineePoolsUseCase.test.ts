@@ -17,7 +17,7 @@ describe('GetNomineePoolsUseCase', () => {
     expect(mockRepo.findAllPools).toHaveBeenCalledOnce()
   })
 
-  it('formats pooled acreage, safely handles BigInt entry_ts, computes m10_navigation_url as null, and derives THRESHOLD_MET when >= 2.0000 acres', async () => {
+  it('formats pooled acreage, safely handles BigInt entry_ts, and derives THRESHOLD_MET when >= 2.0000 acres', async () => {
     const mockPools = [
       {
         pool_id: 'pool-uuid-1',
@@ -62,13 +62,12 @@ describe('GetNomineePoolsUseCase', () => {
       status: employmentConfig.poolStatuses.THRESHOLD_MET,
       contribution_count: 3,
       application: null,
-      m10_navigation_url: null,
       entry_ts: 1700000000,
     })
     expect(typeof value![0].entry_ts).toBe('number')
   })
 
-  it('derives APPLICATION_SUBMITTED when linked application exists and maps application details and m10_navigation_url', async () => {
+  it('derives APPLICATION_SUBMITTED when linked application exists and maps application details', async () => {
     const mockPools = [
       {
         pool_id: 'pool-uuid-2',
@@ -110,7 +109,6 @@ describe('GetNomineePoolsUseCase', () => {
     const value = result.value
     expect(value).toHaveLength(1)
     expect(value![0].status).toBe(employmentConfig.poolStatuses.APPLICATION_SUBMITTED)
-    expect(value![0].m10_navigation_url).toBe('/employment?id=app-uuid-1')
     expect(value![0].application).toEqual({
       application_id: 'app-uuid-1',
       application_code: 'EMP/PROJ-002/0001',
