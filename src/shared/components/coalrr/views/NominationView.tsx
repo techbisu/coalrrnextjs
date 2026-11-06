@@ -7,6 +7,9 @@ import { routes } from '@/lib/url/UrlService'
 import { SectionCard, StateBadge, DataTable } from '@/shared/components/coalrr'
 import { formatNumber } from '@/lib/utils/formatters'
 import { useAuth } from '@/authorization/providers/AuthProvider'
+import { useRole, usePermission } from '@/core/authorization/hooks'
+import { employmentConfig } from '@/core/config/employment.config'
+import type { NomineePoolListItem } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { useUiState } from '@/providers/UiStateProvider'
 import type { Column } from '@/shared/components/coalrr'
 import { PoolHeaderSection } from '@/modules/employment/components/sections/PoolHeaderSection'
@@ -57,6 +60,14 @@ import {
   Clock,
   ChevronRight,
   FileText,
+  Briefcase,
+  ExternalLink,
+  Copy,
+  Check,
+  Search,
+  X,
+  Layers,
+  Eye,
 } from 'lucide-react'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -71,17 +82,7 @@ interface Claim {
   nominated: boolean
 }
 
-interface NomineePoolSummary {
-  id: string
-  nominee_name: string
-  nominee_aadhaar_hash: string
-  pooled_acreage: string
-  contributionCount: number
-  status: 'Pooling' | 'Threshold Met' | 'Application Submitted'
-  threshold: string
-  hasCrossedThreshold: boolean
-  entry_ts: string
-}
+export type NomineePoolSummary = NomineePoolListItem
 
 interface PoolContribution {
   id: string
@@ -112,8 +113,17 @@ async function fetchClaims(): Promise<Claim[]> {
   return r.json()
 }
 
-async function fetchPools(): Promise<NomineePoolSummary[]> {
-  const r = await fetch('/api/nominee-pools')
+async function fetchPools(filters?: {
+  proj_cd?: string
+  status?: string
+  search?: string
+}): Promise<NomineePoolListItem[]> {
+  const sp = new URLSearchParams()
+  if (filters?.proj_cd && filters.proj_cd !== 'all') sp.set('proj_cd', filters.proj_cd)
+  if (filters?.status && filters.status !== 'all') sp.set('status', filters.status)
+  if (filters?.search && filters.search.trim()) sp.set('search', filters.search.trim())
+  const qs = sp.toString()
+  const r = await fetch(`/api/nominee-pools${qs ? `?${qs}` : ''}`)
   if (!r.ok) throw new Error('Failed to load nominee pools')
   return r.json()
 }
@@ -140,6 +150,22 @@ const RELATIONSHIP_OPTIONS = [
 ] as const
 
 const POOL_STATUS_META: Record<string, { label: string; color: string }> = {
+  FORMING: {
+    label: 'Forming',
+    color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground',
+  },
+  THRESHOLD_MET: {
+    label: 'Threshold Met',
+    color: 'bg-success-soft text-success-soft-foreground border-success dark:bg-success-soft dark:text-success-soft-foreground',
+  },
+  APPLICATION_SUBMITTED: {
+    label: 'Application Submitted',
+    color: 'bg-success-soft text-success-soft-foreground border-success',
+  },
+  CONSUMED: {
+    label: 'Consumed',
+    color: 'bg-emerald-500/10 text-emerald-700 border-emerald-300',
+  },
   Pooling: {
     label: 'Pooling',
     color: 'bg-warning-soft text-warning-soft-foreground border-warning dark:bg-warning-soft dark:text-warning-soft-foreground',
@@ -261,9 +287,9 @@ function PublicListView() {
     queryFn: fetchClaims,
   })
 
-  const poolsQuery = useQuery({
+  const poolsQuery = useQuery<NomineePoolListItem[]>({
     queryKey: ['nominee-pools', 'mine'],
-    queryFn: fetchPools,
+    queryFn: () => fetchPools(),
   })
 
   const claims = claimsQuery.data ?? []
@@ -392,18 +418,21 @@ function PublicListView() {
                   const pct = Math.min(100, (pooled / THRESHOLD_ACRES) * 100)
                   const meta = POOL_STATUS_META[pool.status] ?? POOL_STATUS_META.Pooling
 
+                  const poolId = pool.pool_id || (pool as any).id
+                  const count = pool.contribution_count ?? (pool as any).contributionCount ?? 0
+
                   return (
                     <button
-                      key={pool.id}
+                      key={poolId}
                       type="button"
-                      onClick={() => handleTrack(pool.id)}
+                      onClick={() => handleTrack(poolId)}
                       className="group flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4 text-left transition-colors hover:border-warning hover:bg-warning-soft/50 dark:hover:border-warning dark:hover:bg-warning-soft950/30"
                     >
                       <div className="flex items-start justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{pool.nominee_name}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {pool.contributionCount} contribution{pool.contributionCount !== 1 ? 's' : ''}
+                            {count} contribution{count !== 1 ? 's' : ''}
                           </p>
                         </div>
                         <Badge variant="outline" className={`shrink-0 border font-medium ${meta.color}`}>
@@ -440,116 +469,359 @@ function PublicListView() {
   )
 }
 
+function CopyPanButton({ panLast4, panHash }: { panLast4?: string | null; panHash: string }) {
+  const [copied, setCopied] = React.useState(false)
+  const displayPan = `****${panLast4 || (panHash ? panHash.slice(-4) : '????')}`
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (panHash) {
+      navigator.clipboard.writeText(panHash)
+      setCopied(true)
+      toast.success('PAN identifier copied to clipboard')
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title="Click to copy PAN identifier"
+      className="inline-flex items-center gap-1 rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <span>{displayPan}</span>
+      {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3 opacity-60" />}
+    </button>
+  )
+}
+
+const POOL_STATUS_STYLES: Record<string, { label: string; className: string }> = {
+  FORMING: {
+    label: 'FORMING',
+    className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700',
+  },
+  THRESHOLD_MET: {
+    label: 'THRESHOLD MET',
+    className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-700',
+  },
+  APPLICATION_SUBMITTED: {
+    label: 'APPLICATION SUBMITTED',
+    className: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-700',
+  },
+  CONSUMED: {
+    label: 'CONSUMED',
+    className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-700',
+  },
+}
+
+function PoolStatusBadge({ status }: { status: string }) {
+  const norm = (status || '').toUpperCase().replace(/\s+/g, '_')
+  const conf = POOL_STATUS_STYLES[norm] ?? {
+    label: status || 'UNKNOWN',
+    className: 'bg-muted text-muted-foreground border-border',
+  }
+  return (
+    <Badge variant="outline" className={`border font-semibold text-[11px] ${conf.className}`}>
+      {conf.label}
+    </Badge>
+  )
+}
+
 // ─── ECL List View (ERP-M9-01) ─────────────────────────────────────────────
 
 function EclListView() {
-  const { setNominationView, setSelectedPoolId } = useUiState()
+  const router = useRouter()
+  const { setSelectedPoolId } = useUiState()
+  const [search, setSearch] = React.useState('')
   const [statusFilter, setStatusFilter] = React.useState<string>('all')
+  const [projectFilter, setProjectFilter] = React.useState<string>('all')
 
   const { data: pools = [], isLoading } = useQuery({
-    queryKey: ['nominee-pools', 'ecl', statusFilter],
-    queryFn: fetchPools,
+    queryKey: ['nominee-pools', 'ecl', { statusFilter, projectFilter, search }],
+    queryFn: () =>
+      fetchPools({
+        status: statusFilter,
+        proj_cd: projectFilter,
+        search: search || undefined,
+      }),
   })
 
-  const filteredPools =
-    statusFilter === 'all'
-      ? pools
-      : pools.filter((p) => p.status === statusFilter)
+  const { data: allProjects = [] } = useQuery({
+    queryKey: ['projects', 'select-options'],
+    queryFn: async () => {
+      try {
+        const r = await fetch('/api/projects?pageSize=100')
+        if (!r.ok) return []
+        const json = await r.json()
+        if (Array.isArray(json)) return json
+        if (json && Array.isArray(json.data)) return json.data
+        return []
+      } catch {
+        return []
+      }
+    },
+  })
 
-  const columns: Column<NomineePoolSummary>[] = [
+  const projectOptions = React.useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of allProjects) {
+      const code = p.proj_cd || p.ecl_proj_cd || p.projCd || p.id
+      const name = p.name || p.projNm || code
+      if (code) map.set(code, name)
+    }
+    for (const p of pools) {
+      if (p.proj_cd && !map.has(p.proj_cd)) {
+        map.set(p.proj_cd, p.project_name || p.proj_cd)
+      }
+    }
+    return Array.from(map.entries()).map(([code, name]) => ({ code, name }))
+  }, [allProjects, pools])
+
+  const columns: Column<NomineePoolListItem>[] = [
     {
       key: 'nominee_name',
-      header: 'Nominee Name',
+      header: 'Nominee',
       sortable: true,
       render: (row) => (
-        <span className="font-medium">{row.nominee_name}</span>
+        <div className="space-y-1">
+          <span className="font-semibold text-foreground">{row.nominee_name}</span>
+          <div className="flex items-center gap-2">
+            <CopyPanButton panLast4={row.nominee_pan_last4} panHash={row.nominee_pan_hash} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'project_name',
+      header: 'Project',
+      sortable: true,
+      render: (row) => (
+        <div className="space-y-0.5">
+          <div className="text-sm font-medium">{row.project_name || row.proj_cd}</div>
+          <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
+            {row.proj_cd}
+          </Badge>
+        </div>
       ),
     },
     {
       key: 'pooled_acreage',
-      header: 'Pooled Acreage',
+      header: 'Pooled Acreage Progress',
       sortable: true,
-      align: 'right',
-      render: (row) => (
-        <span className="font-mono tabular-nums">{formatNumber(row.pooled_acreage, 4)} ac</span>
-      ),
+      render: (row) => {
+        const pooled = Number(row.pooled_acreage) || 0
+        const minAc = employmentConfig.minPoolAcreage
+        const pct = Math.min(100, (pooled / minAc) * 100)
+        const isMet = pooled >= minAc || row.threshold_met
+
+        return (
+          <div className="w-48 space-y-1.5">
+            <div className="flex items-baseline justify-between text-xs">
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {formatNumber(pooled, 4)} / {minAc.toFixed(4)} ac
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {pct.toFixed(0)}%
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isMet ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        )
+      },
     },
     {
-      key: 'hasCrossedThreshold',
-      header: 'Threshold Met',
-      align: 'center',
-      render: (row) =>
-        row.hasCrossedThreshold ? (
-          <CheckCircle2 className="mx-auto h-4 w-4 text-success" />
-        ) : (
-          <AlertCircle className="mx-auto h-4 w-4 text-brand" />
-        ),
-    },
-    {
-      key: 'contributionCount',
+      key: 'contribution_count',
       header: 'Contributions',
       sortable: true,
-      align: 'right',
+      align: 'center',
       render: (row) => (
-        <span className="font-mono tabular-nums">{row.contributionCount}</span>
+        <Badge variant="secondary" className="gap-1 font-mono text-xs">
+          <Layers className="h-3 w-3 opacity-70" />
+          {row.contribution_count}
+        </Badge>
       ),
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Pool Status',
+      sortable: true,
+      render: (row) => <PoolStatusBadge status={row.status} />,
+    },
+    {
+      key: 'm10_application',
+      header: 'M10 Employment Link',
       render: (row) => {
-        const meta = POOL_STATUS_META[row.status] ?? POOL_STATUS_META.Pooling
+        if (row.application) {
+          const navUrl = row.m10_navigation_url || `/employment?id=${row.application.application_id}`
+          return (
+            <div className="flex flex-col items-start gap-1.5">
+              <StateBadge state={row.application.state} />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1.5 px-2 text-xs font-medium hover:bg-brand hover:text-white"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  router.push(navUrl)
+                }}
+              >
+                <Briefcase className="h-3.5 w-3.5 text-brand" />
+                <span>Open in M10</span>
+                <ExternalLink className="h-3 w-3 opacity-60" />
+              </Button>
+            </div>
+          )
+        }
+
+        const isMet = row.threshold_met || Number(row.pooled_acreage) >= employmentConfig.minPoolAcreage
         return (
-          <Badge variant="outline" className={`border font-medium ${meta.color}`}>
-            {meta.label}
-          </Badge>
+          <span
+            className={`text-xs ${
+              isMet ? 'font-medium text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
+            }`}
+          >
+            {isMet ? 'Eligible to Apply' : 'Not Applied'}
+          </span>
         )
       },
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (row) => (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1.5 text-xs font-medium"
+          onClick={(e) => {
+            e.stopPropagation()
+            router.push(`/nomination/${row.pool_id}`)
+          }}
+        >
+          <Eye className="h-3.5 w-3.5" />
+          <span>Inspect Details</span>
+        </Button>
+      ),
     },
   ]
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Directory Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">ERP-M9-01 Nominee Pool Monitor</h2>
-          <p className="text-sm text-muted-foreground">
-            Module M9 · ECL internal view of all nominee pools and pooling progress
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight">ERP-M9-01 Nominee Pool Directory</h2>
+            <Badge variant="secondary" className="font-mono text-xs font-semibold">
+              {pools.length} Pools
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Module M9 · Monitor PAN-wise nominee pools, live 2.0000-acre threshold progress, and M10 employment applications
           </p>
         </div>
+      </div>
+
+      {/* Filters Bar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/60 bg-card p-3">
+        {/* Search Input */}
+        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search nominee or PAN..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9 pl-8 pr-8 text-xs"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Status Dropdown */}
         <div className="flex items-center gap-2">
-          <Label className="text-xs text-muted-foreground">Status</Label>
+          <Label className="whitespace-nowrap text-xs text-muted-foreground">Status</Label>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-8 w-[180px] text-xs">
+            <SelectTrigger className="h-9 w-[180px] text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="Pooling">Pooling</SelectItem>
-              <SelectItem value="Threshold Met">Threshold Met</SelectItem>
-              <SelectItem value="Application Submitted">Application Submitted</SelectItem>
+              <SelectItem value="FORMING">Forming</SelectItem>
+              <SelectItem value="THRESHOLD_MET">Threshold Met</SelectItem>
+              <SelectItem value="APPLICATION_SUBMITTED">Application Submitted</SelectItem>
+              <SelectItem value="CONSUMED">Consumed</SelectItem>
             </SelectContent>
           </Select>
         </div>
+
+        {/* Project Selector */}
+        <div className="flex items-center gap-2">
+          <Label className="whitespace-nowrap text-xs text-muted-foreground">Project</Label>
+          <Select value={projectFilter} onValueChange={setProjectFilter}>
+            <SelectTrigger className="h-9 w-[200px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Projects</SelectItem>
+              {projectOptions.map((opt) => (
+                <SelectItem key={opt.code} value={opt.code}>
+                  {opt.name} ({opt.code})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {(statusFilter !== 'all' || projectFilter !== 'all' || search) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setStatusFilter('all')
+              setProjectFilter('all')
+              setSearch('')
+            }}
+            className="h-9 gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+            Clear Filters
+          </Button>
+        )}
       </div>
 
+      {/* Main Table Card */}
       <SectionCard
         title="All Nominee Pools"
         icon={Users}
-        description="Comprehensive view of all nominee pools across the project area"
+        description="PAN-wise nominee pools aggregated across active projects with real-time acreage and application linkages"
       >
-        <DataTable<NomineePoolSummary>
+        <DataTable<NomineePoolListItem>
           columns={columns}
-          data={filteredPools}
-          getRowId={(row) => row.id}
+          data={pools}
+          getRowId={(row) => row.pool_id}
           loading={isLoading}
-          emptyMessage="No nominee pools match the selected filter."
+          emptyMessage="No nominee pools match the selected filter criteria."
           onRowClick={(row) => {
-            setSelectedPoolId(row.id)
-            setNominationView('tracking')
+            router.push(`/nomination/${row.pool_id}`)
           }}
-          searchPlaceholder="Search by nominee name…"
-          className="[&_td]:py-2.5"
+          searchable={false}
+          className="[&_td]:py-3"
         />
       </SectionCard>
     </div>
@@ -1024,9 +1296,10 @@ function TrackingView() {
 // ─── Main Export ────────────────────────────────────────────────────────────
 
 export function NominationView() {
-  const { user } = useAuth();
-  const {  nominationView,   } = useUiState()
-  const isEcl = user?.tenant_id === 'ecl'
+  const { hasPermission } = usePermission()
+  const { hasRole } = useRole()
+  const { nominationView } = useUiState()
+  const isEcl = hasPermission('pool.view') || !hasRole('citizen')
 
   // When ECL user is on the list sub-view, show ECL-specific list
   // When on form/tracking, share the same components (data is per-user anyway)
