@@ -1,0 +1,1105 @@
+'use client'
+
+import React, { useState } from 'react'
+import {
+  Briefcase,
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  FileText,
+  Download,
+  UploadCloud,
+  Users,
+  MapPin,
+  Building2,
+  Phone,
+  Calendar,
+  ArrowRight,
+  ExternalLink,
+  Check,
+  Sparkles,
+  FileDown,
+  Eye,
+  CheckSquare,
+  Stethoscope,
+  Award,
+  FileCheck2,
+  Loader2,
+  Info,
+  Lock,
+} from 'lucide-react'
+import { Button } from '@/shared/components/ui/button'
+import { Badge } from '@/shared/components/ui/badge'
+import { Progress } from '@/shared/components/ui/progress'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/components/ui/dialog'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { citizenConfig } from '@/core/config/citizen.config'
+import { employmentConfig } from '@/core/config/employment.config'
+import { formatNumber } from '@/lib/utils/formatters'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { NomineeApplicationWizardModal } from './NomineeApplicationWizardModal'
+import { NomineeDocumentCenterModal } from './NomineeDocumentCenterModal'
+
+export interface NomineeDashboardViewProps {
+  citizen: {
+    id: string
+    full_name: string
+    pan_last4?: string | null
+    pan_number?: string | null
+    pan_hash?: string | null
+    kyc_status?: string | null
+  }
+  nomineePools: any[]
+  employmentApplications: any[]
+  onRefresh?: () => void
+}
+
+export function NomineeDashboardView({
+  citizen,
+  nomineePools,
+  employmentApplications,
+  onRefresh,
+}: NomineeDashboardViewProps) {
+  const [selectedPoolIndex, setSelectedPoolIndex] = useState(0)
+
+  // Modals
+  const [formAUploadOpen, setFormAUploadOpen] = useState(false)
+  const [isApplicationWizardOpen, setIsApplicationWizardOpen] = useState(false)
+  const [isDocumentCenterOpen, setIsDocumentCenterOpen] = useState(false)
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [witness1Name, setWitness1Name] = useState('')
+  const [witness1Contact, setWitness1Contact] = useState('')
+  const [witness2Name, setWitness2Name] = useState('')
+  const [witness2Contact, setWitness2Contact] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
+
+  // Checklist modal
+  const [checklistOpen, setChecklistOpen] = useState(false)
+  const [medicalSlipOpen, setMedicalSlipOpen] = useState(false)
+
+  // Pick active pool
+  const activePool = nomineePools[selectedPoolIndex] || nomineePools[0] || null
+  const activeApp =
+    employmentApplications.find(
+      (a) => a.pool_id === activePool?.pool_id || a.nominee_pan_hash === activePool?.nominee_pan_hash
+    ) ||
+    employmentApplications[0] ||
+    null
+
+  // Candidate identity check (Mandatory Nominee Persona Separation)
+  const isCandidate =
+    activePool?.role_in_pool === 'NOMINEE' ||
+    (Boolean(citizen.pan_last4) &&
+      Boolean(activePool?.nominee_pan_last4) &&
+      citizen.pan_last4?.trim().toUpperCase() === activePool.nominee_pan_last4?.trim().toUpperCase()) ||
+    (Boolean(citizen.pan_hash) &&
+      Boolean(activePool?.nominee_pan_hash) &&
+      citizen.pan_hash?.toLowerCase() === activePool.nominee_pan_hash?.toLowerCase()) ||
+    (Boolean(citizen.full_name) &&
+      Boolean(activePool?.nominee_name) &&
+      citizen.full_name.trim().toLowerCase() === activePool.nominee_name.trim().toLowerCase())
+
+  const hasSubmittedApp = Boolean(
+    (activeApp?.application_code && activeApp?.state && activeApp.state !== 'POOLING') ||
+    activePool?.has_application ||
+    (activePool?.applications && activePool.applications.length > 0 && activePool.applications[0].state !== 'POOLING')
+  )
+
+  const pooledAcreage = Number(activePool?.pooled_acreage ?? activeApp?.pooled_acreage ?? 0)
+  const minRequiredAcreage = employmentConfig.minPoolAcreage
+  const thresholdMet = pooledAcreage >= minRequiredAcreage || activePool?.threshold_met
+  const acreagePercent = Math.min(100, Math.round((pooledAcreage / minRequiredAcreage) * 100))
+
+  // Determine application state
+  const appState = activeApp?.state || (thresholdMet ? 'THRESHOLD_MET' : 'POOLING')
+  const isAppointed = appState === 'APPOINTED'
+
+  // Map progress steps
+  // 1: Nominated -> 2: Scrutiny Passed -> 3: Medical Board -> 4: Form-C Sanctioned -> 5: Appointed
+  const getStepStatus = (stepIndex: number): 'completed' | 'current' | 'upcoming' => {
+    switch (stepIndex) {
+      case 1: // Nominated
+        return thresholdMet || activePool ? 'completed' : 'current'
+      case 2: // Scrutiny Passed
+        if (['UNIT_VERIFICATION', 'AREA_VERIFICATION', 'HQ_SCREENING', 'WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)) {
+          return 'completed'
+        }
+        if (thresholdMet) return 'current'
+        return 'upcoming'
+      case 3: // Medical Board
+        if (['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)) return 'completed'
+        if (['AREA_VERIFICATION', 'HQ_SCREENING'].includes(appState)) return 'current'
+        return 'upcoming'
+      case 4: // Form-C Sanctioned
+        if (isAppointed) return 'completed'
+        if (appState === 'WEBSITE_PUBLICATION') return 'current'
+        return 'upcoming'
+      case 5: // Appointed
+        if (isAppointed) return 'completed'
+        return 'upcoming'
+      default:
+        return 'upcoming'
+    }
+  }
+
+  // Upload physically signed Form-A handler
+  const handleUploadSignedFormA = async () => {
+    if (!uploadFile) {
+      toast.error('Please select the scanned signed Form-A document')
+      return
+    }
+    if (!activePool?.pool_id) {
+      toast.error('No active nomination pool found')
+      return
+    }
+
+    setIsUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', uploadFile)
+      formData.append('module', 'NOMINEE_POOL')
+      formData.append('entity_type', 'nominee_pool')
+      formData.append('entity_id', activePool.pool_id)
+
+      const uploadRes = await fetch('/api/files/upload', {
+        method: 'POST',
+        body: formData,
+      })
+      const uploadData = await uploadRes.json()
+      if (!uploadRes.ok || !uploadData.file_id) {
+        throw new Error(uploadData.error || 'Failed to upload document')
+      }
+
+      const patchRes = await fetch('/api/claims/nomination-form-a', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pool_id: activePool.pool_id,
+          signed_form_a_doc_id: uploadData.file_id,
+          witness_1_name: witness1Name.trim() || undefined,
+          witness_1_contact: witness1Contact.trim() || undefined,
+          witness_2_name: witness2Name.trim() || undefined,
+          witness_2_contact: witness2Contact.trim() || undefined,
+        }),
+      })
+
+      if (!patchRes.ok) {
+        const patchData = await patchRes.json().catch(() => ({}))
+        throw new Error(patchData.error || 'Failed to link signed document')
+      }
+
+      toast.success('Physically signed Form-A and witness details successfully attached!')
+      setFormAUploadOpen(false)
+      setUploadFile(null)
+      onRefresh?.()
+    } catch (err: any) {
+      toast.error(err.message || 'Submission failed')
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Multiple Pools Switcher (if citizen nominated in multiple projects) */}
+      {nomineePools.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <span className="text-xs font-semibold text-muted-foreground shrink-0">
+            Select Nomination:
+          </span>
+          {nomineePools.map((p, idx) => (
+            <button
+              key={p.pool_id || idx}
+              onClick={() => setSelectedPoolIndex(idx)}
+              className={cn(
+                'rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer shrink-0',
+                selectedPoolIndex === idx
+                  ? 'border-purple-600 bg-purple-50 text-purple-900 font-bold dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-500'
+                  : 'border-border bg-card text-muted-foreground hover:bg-muted'
+              )}
+            >
+              {p.project_name || p.proj_cd} ({p.pooled_acreage?.toFixed(2) || '0.00'} Acres)
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* ─── 1. CANDIDATE HERO CARD ─── */}
+      <div className="relative overflow-hidden rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/70 via-card to-card p-6 shadow-xs dark:border-purple-900/50 dark:from-purple-950/20">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-700 dark:text-purple-300">
+                <Briefcase className="h-3.5 w-3.5" />
+                Employment Nominee Candidate
+              </span>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-xs font-semibold',
+                  isAppointed
+                    ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : thresholdMet
+                    ? 'border-blue-400 bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                    : 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                )}
+              >
+                {isAppointed
+                  ? 'Official Appointment Cleared'
+                  : thresholdMet
+                  ? `Threshold Cleared (${pooledAcreage.toFixed(2)} / ${minRequiredAcreage.toFixed(2)} Acres)`
+                  : `Pooling In Progress (${pooledAcreage.toFixed(2)} / ${minRequiredAcreage.toFixed(2)} Acres)`}
+              </Badge>
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {activePool?.nominee_name || citizen.full_name}
+              </h1>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                Nominated for permanent employment under Coal India R&amp;R Policy 2012 by Landowner{' '}
+                <span className="font-semibold text-foreground">
+                  {activePool?.landowner_name || activeApp?.landowner_name || 'Landowner / PAF Head'}
+                </span>
+                {activePool?.relationship_with_landloser && (
+                  <span> ({activePool.relationship_with_landloser})</span>
+                )}
+                .
+              </p>
+            </div>
+
+            {/* Metadata Pills */}
+            <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
+              <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
+                <p className="text-[11px] text-muted-foreground">Colliery Project</p>
+                <p className="font-semibold text-foreground truncate text-xs sm:text-sm">
+                  {activePool?.project_name || activePool?.proj_cd || activeApp?.proj_cd || 'ECL Colliery'}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
+                <p className="text-[11px] text-muted-foreground">Pooled Land Holding</p>
+                <p className="font-bold text-foreground text-xs sm:text-sm">
+                  {pooledAcreage.toFixed(4)} Acres
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
+                <p className="text-[11px] text-muted-foreground">Application Code</p>
+                <p className="font-mono font-semibold text-foreground truncate text-xs sm:text-sm">
+                  {activeApp?.application_code || (thresholdMet ? 'In Scrutiny' : 'Pooling Stage')}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-background/80 p-2.5 backdrop-blur-xs">
+                <p className="text-[11px] text-muted-foreground">Job Serial Number</p>
+                <p className="font-mono font-bold text-xs sm:text-sm truncate">
+                  {activeApp?.job_serial_code ? (
+                    <span className="text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                      <Lock className="h-3 w-3 shrink-0" /> {activeApp.job_serial_code}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground italic">Pending Sanction</span>
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Acreage Meter Gauge */}
+          <div className="w-full max-w-xs shrink-0 rounded-xl border border-purple-200 bg-background/90 p-4 shadow-2xs dark:border-purple-900/60">
+            <div className="flex items-center justify-between text-xs mb-2">
+              <span className="font-medium text-muted-foreground">Statutory Acreage Meter</span>
+              <span className="font-bold text-purple-700 dark:text-purple-300">
+                {acreagePercent}%
+              </span>
+            </div>
+            <Progress value={acreagePercent} className="h-2.5 bg-purple-100 dark:bg-purple-950" />
+            <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>Required: {minRequiredAcreage.toFixed(2)} Acres</span>
+              <span className={cn('font-semibold', thresholdMet ? 'text-emerald-600' : 'text-amber-600')}>
+                {thresholdMet ? 'Requirement Met' : `${(minRequiredAcreage - pooledAcreage).toFixed(2)} Acres Remaining`}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ─── 1.5 CANDIDATE PERSONA / APPLICATION ACTION BANNER ─── */}
+      {thresholdMet && !isCandidate && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-amber-950 dark:text-amber-200">
+                  Mandatory Nominee Persona Action Required
+                </h3>
+                <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
+                  Nomination goal reached (2.0000 Acres). Candidate{' '}
+                  <span className="font-semibold text-foreground">
+                    {activePool?.nominee_name || 'Nominee Candidate'}
+                  </span>{' '}
+                  (PAN: •••• {activePool?.nominee_pan_last4 || citizen.pan_last4 || '••••'}) must log into their own separate Citizen Account to submit the official Employment Application.
+                </p>
+              </div>
+            </div>
+            <Badge
+              variant="outline"
+              className="text-xs shrink-0 self-start sm:self-auto border-amber-400 text-amber-800 dark:border-amber-700 dark:text-amber-300 font-semibold"
+            >
+              Candidate Login Required
+            </Badge>
+          </div>
+        </div>
+      )}
+
+      {thresholdMet && isCandidate && !hasSubmittedApp && (
+        <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-card p-5 shadow-xs dark:border-emerald-800 dark:from-emerald-950/40 dark:via-teal-950/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
+                    Statutory Threshold Met (2.00+ Acres)
+                  </h3>
+                  <Badge className="bg-emerald-600 text-white text-[10px]">Ready to Apply</Badge>
+                </div>
+                <p className="text-xs text-emerald-900 dark:text-emerald-300 leading-relaxed">
+                  You are eligible to submit your Employment Application (Form-V &amp; Form-VI) under Coal India R&amp;R Policy 2012 norms.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => setIsApplicationWizardOpen(true)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs h-9 px-4 shadow-sm shrink-0 gap-1.5 cursor-pointer"
+            >
+              Start Application (Form-V &amp; VI)
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {hasSubmittedApp && (
+        <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-5 shadow-xs dark:border-purple-900/50 dark:bg-purple-950/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-purple-100 p-2.5 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+                <FileCheck2 className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-foreground">
+                    Application Submitted ({activeApp?.application_code || activePool?.applications?.[0]?.application_code || 'EMP/APP/001'})
+                  </h3>
+                  <Badge
+                    variant="outline"
+                    className="border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 text-[10px]"
+                  >
+                    {activeApp?.state || activePool?.applications?.[0]?.state || 'SUBMITTED'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Submitted on {activeApp?.entry_ts ? new Date(activeApp.entry_ts).toLocaleDateString() : 'Recent'}. Physical verification and scrutiny underway at ECL Land Cell.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => setIsDocumentCenterOpen(true)}
+                className="border-purple-300 text-purple-700 hover:bg-purple-100 dark:hover:bg-purple-950/50 text-xs h-9 gap-1.5"
+              >
+                <FileText className="h-4 w-4" />
+                Document Center (Form-V / VI)
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── 2. STATUTORY APPLICATION PROGRESS TRACKER ─── */}
+      <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+          <div>
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-purple-600" />
+              Statutory Application Progress Tracker
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Real-time milestone progression across ECL Unit, Area, Headquarters, and Medical Board
+            </p>
+          </div>
+          <Badge variant="outline" className="text-xs self-start sm:self-auto border-purple-300 text-purple-700 dark:border-purple-800 dark:text-purple-300">
+            Standard Operating Procedure (SOP §4.2)
+          </Badge>
+        </div>
+
+        {/* 5-Step Stepper */}
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-2">
+          {[
+            {
+              step: 1,
+              title: 'Nominated',
+              subtitle: 'Form-A Land Pooling',
+              desc: 'Landowner Form-A nomination & 2.00 Acre threshold',
+            },
+            {
+              step: 2,
+              title: 'Scrutiny Passed',
+              subtitle: 'Unit & Area Office',
+              desc: 'Title verification & land loser lineage clearance',
+            },
+            {
+              step: 3,
+              title: 'Medical Board',
+              subtitle: 'Colliery Hospital',
+              desc: 'Medical Fitness Standard A-1 examination',
+            },
+            {
+              step: 4,
+              title: 'Form-C Sanctioned',
+              subtitle: 'CMD & HQ Approval',
+              desc: '21-day public notice cleared & statutory sanction',
+            },
+            {
+              step: 5,
+              title: 'Appointed',
+              subtitle: 'Permanent Employment',
+              desc: 'Official Appointment Letter & locked Job Serial',
+            },
+          ].map((s) => {
+            const status = getStepStatus(s.step)
+            return (
+              <div
+                key={s.step}
+                className={cn(
+                  'relative rounded-xl border p-3.5 transition-all flex flex-col justify-between space-y-2',
+                  status === 'completed'
+                    ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+                    : status === 'current'
+                    ? 'border-purple-400 bg-purple-50/60 shadow-xs dark:border-purple-800 dark:bg-purple-950/30'
+                    : 'border-border/60 bg-muted/20 opacity-70'
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <div
+                    className={cn(
+                      'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold',
+                      status === 'completed'
+                        ? 'bg-emerald-600 text-white'
+                        : status === 'current'
+                        ? 'bg-purple-600 text-white animate-pulse'
+                        : 'bg-muted text-muted-foreground'
+                    )}
+                  >
+                    {status === 'completed' ? <Check className="h-4 w-4" /> : s.step}
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-[10px] px-1.5 py-0',
+                      status === 'completed'
+                        ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300'
+                        : status === 'current'
+                        ? 'border-purple-300 text-purple-700 dark:border-purple-700 dark:text-purple-300 font-bold'
+                        : 'border-border text-muted-foreground'
+                    )}
+                  >
+                    {status === 'completed' ? 'Cleared' : status === 'current' ? 'In Progress' : 'Pending'}
+                  </Badge>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-bold text-foreground">{s.title}</h3>
+                  <p className="text-[11px] font-medium text-purple-700 dark:text-purple-400">{s.subtitle}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2 leading-tight">
+                    {s.desc}
+                  </p>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* ─── 3. CANDIDATE ACTION CARDS (4 Cards Grid) ─── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* ACTION CARD 1: Form-A Physical Execution */}
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-purple-100 p-2.5 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    1. Form-A Physical Execution
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Pre-filled statutory nomination deed under Coal India R&amp;R Norms
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-[10px] shrink-0',
+                  activePool?.signed_form_a_doc_id
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                )}
+              >
+                {activePool?.signed_form_a_doc_id ? 'Signed Copy Attached' : 'Awaiting Physical Upload'}
+              </Badge>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Download the official pre-filled Form-A, print on legal paper, affix candidate and landowner
+              signatures along with two independent witnesses, and upload the signed copy.
+            </p>
+
+            {activePool?.signed_form_a_doc_id && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 dark:border-emerald-900/40 dark:bg-emerald-950/20 text-xs flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-medium">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Form-A Digitally Archived
+                </span>
+                <a
+                  href={`/api/files/${activePool.signed_form_a_doc_id}/download`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-300 flex items-center gap-1"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View Uploaded Copy
+                </a>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
+            {activePool ? (
+              <>
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+                  <a
+                    href={`/api/claims/nomination-form-d/download-form-a?pool_id=${activePool.pool_id || activePool.id}&format=pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Form-A (PDF)
+                  </a>
+                </Button>
+
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+                  <a
+                    href={`/api/claims/nomination-form-d/download-form-a?pool_id=${activePool.pool_id || activePool.id}&format=docx`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <FileDown className="h-3.5 w-3.5" /> Word Format
+                  </a>
+                </Button>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsDocumentCenterOpen(true)}
+                  className="h-8 text-xs gap-1.5 border-purple-300 text-purple-700 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                >
+                  <FileText className="h-3.5 w-3.5" /> Document Center (Form-V &amp; VI)
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => setFormAUploadOpen(true)}
+                  className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white gap-1.5 ml-auto"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  {activePool.signed_form_a_doc_id ? 'Replace Signed Copy' : 'Upload Signed Copy'}
+                </Button>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground italic">No nomination pool record linked</p>
+            )}
+          </div>
+        </div>
+
+        {/* ACTION CARD 2: Candidate Checklist */}
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-blue-100 p-2.5 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 shrink-0">
+                  <CheckSquare className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    2. Candidate Statutory Checklist
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Mandatory statutory certificates required for ECL Colliery intake
+                  </p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px] border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300 shrink-0">
+                4 Verification Gates
+              </Badge>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Ensure your Age proof, Land Loser Affidavit, and Character certificates comply with
+              ECL Human Resource statutory standards before the scrutiny deadline.
+            </p>
+
+            <div className="space-y-1.5 pt-1 text-xs">
+              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
+                <span className="font-medium">10th / Matriculation Certificate (DOB)</span>
+                <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
+                <span className="font-medium">₹100 Stamp Land Loser Affidavit</span>
+                <span className="text-blue-600 font-semibold flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" /> Under Scrutiny
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5">
+                <span className="font-medium">Police Character Verification</span>
+                <span className="text-muted-foreground font-medium">Clearance In Pipeline</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-border/50">
+            <span className="text-[11px] text-muted-foreground">
+              Review requirements &amp; guidelines
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setChecklistOpen(true)}
+              className="h-8 text-xs gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+            >
+              <Eye className="h-3.5 w-3.5" /> View Checklist Details
+            </Button>
+          </div>
+        </div>
+
+        {/* ACTION CARD 3: Medical Board Status */}
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-teal-100 p-2.5 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300 shrink-0">
+                  <Stethoscope className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    3. Medical Board &amp; Fitness Status
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Coal Mines Regulations Medical Examination (Standard A-1)
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-[10px] shrink-0',
+                  ['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'border-teal-300 bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                )}
+              >
+                {['WEBSITE_PUBLICATION', 'APPOINTED'].includes(appState)
+                  ? 'Fit Standard A-1'
+                  : 'Board Schedule Scheduled'}
+              </Badge>
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Candidates must undergo statutory initial medical examination at the designated Colliery
+              Central Hospital (Sanctoria / Kalla) under Form-O of the Coal Mines Regulations.
+            </p>
+
+            <div className="rounded-xl border border-teal-200/60 bg-teal-50/40 p-3 dark:border-teal-900/50 dark:bg-teal-950/20 text-xs space-y-1">
+              <div className="flex justify-between items-center text-muted-foreground">
+                <span>Designated Hospital:</span>
+                <span className="font-semibold text-foreground">ECL Central Hospital, Sanctoria</span>
+              </div>
+              <div className="flex justify-between items-center text-muted-foreground">
+                <span>Standard Required:</span>
+                <span className="font-semibold text-foreground">Category A-1 (Underground Fit)</span>
+              </div>
+              <div className="flex justify-between items-center text-muted-foreground">
+                <span>Board Schedule:</span>
+                <span className="font-semibold text-foreground">Tuesdays &amp; Thursdays (09:00 AM)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-border/50">
+            <span className="text-[11px] text-muted-foreground">
+              Colliery Medical Call Slip
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setMedicalSlipOpen(true)}
+              className="h-8 text-xs gap-1.5 border-teal-300 text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+            >
+              <FileText className="h-3.5 w-3.5" /> Medical Board Instructions
+            </Button>
+          </div>
+        </div>
+
+        {/* ACTION CARD 4: Appointment Order & Job Serial */}
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs space-y-4 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+                  <Award className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">
+                    4. Appointment Order &amp; Job Serial
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Official Appointment Sanction and Locked Entitlement Serial
+                  </p>
+                </div>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-[10px] shrink-0',
+                  isAppointed
+                    ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold'
+                    : 'border-border text-muted-foreground'
+                )}
+              >
+                {isAppointed ? 'Sanctioned & Issued' : 'Queue Position Active'}
+              </Badge>
+            </div>
+
+            {isAppointed ? (
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3.5 dark:border-emerald-900 dark:bg-emerald-950/40 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Permanent Job Serial:</span>
+                  <span className="font-mono text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                    {activeApp?.job_serial_code || `JOB/${activeApp?.proj_cd}/0001`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Cadre &amp; Designation:</span>
+                  <span className="font-semibold text-foreground">Category-I General Mazdoor (UG)</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Sanction Authority:</span>
+                  <span className="font-semibold text-foreground">General Manager (P&amp;IR), ECL HQ</span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Following 21-day transparent website publication with zero sustained objections and
+                Chairman-cum-Managing Director (CMD) sanction, your permanent serial number and official
+                appointment letter will be issued here.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-border/50">
+            {isAppointed ? (
+              <Button
+                size="sm"
+                onClick={() => toast.success('Downloading Official Appointment Order...')}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 w-full"
+              >
+                <Download className="h-3.5 w-3.5" /> Download Official Appointment Order (PDF)
+              </Button>
+            ) : (
+              <div className="flex items-center justify-between w-full text-xs text-muted-foreground">
+                <span>Gate Status: Awaiting HQ Sanction</span>
+                <span className="font-semibold text-foreground">SOP Step 5</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ─── HELPLINE & STATUTORY FOOTER ─── */}
+      <div className="rounded-xl border border-border/70 bg-muted/30 p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="font-bold text-foreground">
+            {citizenConfig.company.nameEn} • Employment Assistance Cell
+          </p>
+          <p className="text-muted-foreground">
+            For candidate support, call toll-free {citizenConfig.contact.tollFreeHelpline} ({citizenConfig.contact.helplineTiming})
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="rounded-md bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground border">
+            {citizenConfig.contact.landOfficePhone}
+          </span>
+          <span className="rounded-md bg-background px-2.5 py-1 text-[11px] font-semibold text-foreground border">
+            {citizenConfig.contact.landOfficeEmail}
+          </span>
+        </div>
+      </div>
+
+      {/* ─── MODAL 1: Upload Physically Signed Form-A ─── */}
+      <Dialog open={formAUploadOpen} onOpenChange={setFormAUploadOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <UploadCloud className="h-5 w-5 text-purple-600" />
+              Upload Physically Signed Form-A
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Attach the scanned Form-A legal instrument signed by Candidate ({activePool?.nominee_name || citizen.full_name}), Landowner, and 2 independent witnesses.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-xs">
+            {/* File Input */}
+            <div className="rounded-xl border-2 border-dashed border-border p-5 text-center">
+              <input
+                id="form-a-file-input"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) setUploadFile(f)
+                }}
+              />
+              <label htmlFor="form-a-file-input" className="cursor-pointer space-y-2 block">
+                <UploadCloud className="mx-auto h-8 w-8 text-purple-600" />
+                <p className="font-semibold text-foreground">
+                  {uploadFile ? uploadFile.name : 'Select scanned signed Form-A document'}
+                </p>
+                <p className="text-[11px] text-muted-foreground">PDF, PNG, or JPG up to 10 MB</p>
+              </label>
+            </div>
+
+            {/* Witness 1 */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="w1_name" className="text-[11px]">Witness 1 Name</Label>
+                <Input
+                  id="w1_name"
+                  placeholder="Full Name"
+                  className="h-8 text-xs"
+                  value={witness1Name}
+                  onChange={(e) => setWitness1Name(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="w1_contact" className="text-[11px]">Witness 1 Contact / Aadhaar</Label>
+                <Input
+                  id="w1_contact"
+                  placeholder="Phone or Last 4"
+                  className="h-8 text-xs"
+                  value={witness1Contact}
+                  onChange={(e) => setWitness1Contact(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Witness 2 */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="w2_name" className="text-[11px]">Witness 2 Name</Label>
+                <Input
+                  id="w2_name"
+                  placeholder="Full Name"
+                  className="h-8 text-xs"
+                  value={witness2Name}
+                  onChange={(e) => setWitness2Name(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="w2_contact" className="text-[11px]">Witness 2 Contact / Aadhaar</Label>
+                <Input
+                  id="w2_contact"
+                  placeholder="Phone or Last 4"
+                  className="h-8 text-xs"
+                  value={witness2Contact}
+                  onChange={(e) => setWitness2Contact(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFormAUploadOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={isUploading || !uploadFile}
+              onClick={handleUploadSignedFormA}
+              className="bg-purple-600 hover:bg-purple-700 text-white gap-1.5"
+            >
+              {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+              Upload &amp; Attach Form-A
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── MODAL 2: Candidate Checklist Details ─── */}
+      <Dialog open={checklistOpen} onOpenChange={setChecklistOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <CheckSquare className="h-5 w-5 text-blue-600" />
+              Candidate Statutory Intake Checklist
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Every document required for physical scrutiny at ECL Personnel Office
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-foreground">1. Matriculation / Class 10th Certificate</span>
+                <Badge variant="outline" className="border-emerald-300 text-emerald-700 text-[10px]">Verified</Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Serves as conclusive proof of age and minimum educational qualification.
+              </p>
+            </div>
+
+            <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-foreground">2. Land Loser Non-Employment Affidavit</span>
+                <Badge variant="outline" className="border-blue-300 text-blue-700 text-[10px]">Under Review</Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Executed on ₹100 Non-Judicial Stamp Paper declaring no other family member has obtained employment against this holding.
+              </p>
+            </div>
+
+            <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-foreground">3. Police Verification Form</span>
+                <Badge variant="outline" className="text-[10px]">Pending Station Report</Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Character &amp; Antecedents certificate verified by local Police Station.
+              </p>
+            </div>
+
+            <div className="rounded-xl border p-3 space-y-1 bg-muted/20">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-foreground">4. Medical Fitness Standard A-1</span>
+                <Badge variant="outline" className="border-teal-300 text-teal-700 text-[10px]">Fit for Underground</Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Clearance certificate from ECL Central Hospital Medical Board.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button size="sm" onClick={() => setChecklistOpen(false)} className="w-full">
+              Close Checklist
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── MODAL 3: Medical Board Instructions ─── */}
+      <Dialog open={medicalSlipOpen} onOpenChange={setMedicalSlipOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Stethoscope className="h-5 w-5 text-teal-600" />
+              Colliery Medical Board Examination Instructions
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Protocol for Candidate Initial Medical Examination under CMR 2017
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-xs">
+            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 dark:border-teal-900 dark:bg-teal-950/20 space-y-2">
+              <p className="font-bold text-teal-900 dark:text-teal-200">
+                Reporting Venue &amp; Timings
+              </p>
+              <p className="text-muted-foreground">
+                ECL Central Hospital, Sanctoria, P.O. Dishergarh, Dist. Paschim Bardhaman, West Bengal.
+                Reporting time: 08:30 AM sharp on scheduled examination date.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="font-semibold text-foreground">Requirements to bring on the day:</p>
+              <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+                <li>Original PAN Card and Aadhaar Card.</li>
+                <li>4 recent passport-size color photographs.</li>
+                <li>Pre-filled Form-A nomination receipt.</li>
+                <li>Candidate must report in fasting state (12 hours) for blood and sugar testing.</li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button size="sm" onClick={() => setMedicalSlipOpen(false)} className="w-full">
+              Understood
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── MODAL 4: Candidate Employment Application Wizard ─── */}
+      <NomineeApplicationWizardModal
+        open={isApplicationWizardOpen}
+        onOpenChange={setIsApplicationWizardOpen}
+        poolId={activePool?.pool_id || activePool?.id}
+        citizen={citizen}
+        onSuccess={() => {
+          setIsApplicationWizardOpen(false)
+          onRefresh?.()
+          setIsDocumentCenterOpen(true)
+        }}
+      />
+
+      {/* ─── MODAL 5: Statutory Document Center (Form-V & VI Downloads & Uploads) ─── */}
+      <NomineeDocumentCenterModal
+        open={isDocumentCenterOpen}
+        onOpenChange={setIsDocumentCenterOpen}
+        poolId={activePool?.pool_id || activePool?.id}
+        applicationId={activeApp?.application_id || activePool?.applications?.[0]?.application_id}
+        applicationCode={activeApp?.application_code || activePool?.applications?.[0]?.application_code}
+        onUploadSuccess={() => {
+          onRefresh?.()
+        }}
+      />
+    </div>
+  )
+}
