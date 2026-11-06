@@ -30,7 +30,7 @@ export function ClaimReviewCertifyView({
 }: {
   claim: Claim;
   onDone: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   const plotsList =
     claim.plots && claim.plots.length > 0
@@ -101,7 +101,7 @@ export function ClaimReviewCertifyView({
         </div>
 
         <div className="flex items-center gap-2">
-          {!claim.signed_form_i_doc_id && (
+          {onEdit && !claim.signed_form_i_doc_id && (
             <Button
               variant="outline"
               size="sm"

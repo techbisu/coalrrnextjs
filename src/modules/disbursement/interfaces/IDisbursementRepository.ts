@@ -133,6 +133,23 @@ export interface FormDLedgerRecordDTO {
   entry_ts?: string | Date | null
 }
 
+export interface CreateFormDRecordDTO {
+  id?: string
+  order_id: string
+  proposal_id: string
+  line_id?: string | null
+  claim_id?: string | null
+  plot_id?: string | null
+  payee_type: string
+  payee_pan_hash?: string | null
+  payee_name?: string | null
+  amount_land: string | number
+  amount_rnr: string | number
+  idempotency_key: string
+  state?: string
+  entry_by: string
+}
+
 export interface AnnuityInstallmentDTO {
   installment_id: string
   schedule_id: string
@@ -172,7 +189,7 @@ export interface IDisbursementRepository {
   findOrdersByProposal(proposalId: string, status?: string): Promise<DisbursementOrderDTO[]>
   createOrder(data: Omit<DisbursementOrderDTO, 'order_id' | 'entry_ts'>, tx?: TxClient): Promise<DisbursementOrderDTO>
   addOrderLines(orderId: string, lines: Omit<DisbursementOrderLineDTO, 'line_id' | 'order_id'>[], tx?: TxClient): Promise<DisbursementOrderLineDTO[]>
-  updateOrderStatus(orderId: string, status: string, metadata?: Record<string, unknown>): Promise<boolean>
+  updateOrderStatus(orderId: string, status: string, metadata?: Record<string, unknown>, tx?: TxClient): Promise<boolean>
   approveOrder(orderId: string, approver: string, remarks?: string): Promise<DisbursementOrderDTO>
   checkConvergence(orderId: string): Promise<ConvergenceCheckResult>
   recordPayment(orderId: string, rtgsUrn: string, actor: string, rtgsAckFileId?: string | null, tx?: TxClient): Promise<PaymentRecordResult>
@@ -181,6 +198,11 @@ export interface IDisbursementRepository {
   exhaustForMonetary(shareRegId: string, payrollLineId: string, payeePanHash: string, actor: string, tx?: TxClient): Promise<ExhaustMonetaryResult>
   appendLedgerEntry(data: AppendLedgerEntryDTO, tx?: TxClient): Promise<AppendLedgerResult>
   findFormDLedgerEntries(proposalId?: string, limit?: number, offset?: number): Promise<FormDLedgerRecordDTO[]>
+  findFormDLedgerByBatchId?(batchId: string, tx?: TxClient): Promise<FormDLedgerRecordDTO[]>
+  findFormDLedgerByIdempotencyKey?(idempotencyKey: string, tx?: TxClient): Promise<FormDLedgerRecordDTO | null>
+  createFormDLedgerRecord?(data: CreateFormDRecordDTO, tx?: TxClient): Promise<FormDLedgerRecordDTO>
+  settleFormDLedgerRecord?(entryId: string, utr: string, actor: string, tx?: TxClient): Promise<boolean>
+  updateClaimPaymentStatus?(claimId: string, state: string, actor: string, tx?: TxClient): Promise<boolean>
   countFormDLedgerEntries(proposalId?: string): Promise<number>
   verifyLedgerChain(): Promise<ChainVerificationResult>
 

@@ -1,8 +1,6 @@
 import { IUseCase } from '@/core/interfaces/UseCase.interface';
 import { Result } from '@/core/result/Result';
 import { INomineePoolRepository } from '@/modules/employment/interfaces/INomineePoolRepository';
-import { db } from '@/lib/db';
-import { employmentConfig } from '@/core/config/employment.config';
 
 export interface EligibilityRequest {
   pool_id?: string;
@@ -30,39 +28,21 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
     }
 
     if (nomineePan) {
-      const application = await db.application.findFirst({
-        where: {
-          nominee_pan_hash: nomineePan,
-          // Canonical employment machine terminal state only (employmentConfig.appStates).
-          // APPROVED/COMPLETED never occur in this machine — dead-vocabulary check aligned.
-          state: { in: [employmentConfig.appStates.APPOINTED] }
-        }
-      });
-      if (application) {
+      const hasAppointed = await this.poolRepository.hasAppointedApplication(nomineePan);
+      if (hasAppointed) {
         return Result.ok({ eligible: false, reason: 'nomination.already_employed' });
       }
 
-      const ledger = await db.entitlement_ledger.findFirst({
-        where: {
-          payee_pan_hash: nomineePan,
-          delta_type: 'JOB_CONSUMED'
-        }
-      });
-      if (ledger) {
+      const hasJob = await this.poolRepository.hasJobConsumed(nomineePan);
+      if (hasJob) {
         return Result.ok({ eligible: false, reason: 'nomination.already_employed' });
       }
     }
 
-    const ledgerOr: any[] = [];
-    if (nomineePan) ledgerOr.push({ payee_pan_hash: nomineePan });
-    if (request.share_reg_id) ledgerOr.push({ share_reg_id: request.share_reg_id });
-
-    if (ledgerOr.length > 0) {
-      const monetaryExhausted = await db.entitlement_ledger.findFirst({
-        where: {
-          OR: ledgerOr,
-          delta_type: 'AREA_EXHAUSTED_MONETARY'
-        }
+    if (nomineePan || request.share_reg_id) {
+      const monetaryExhausted = await this.poolRepository.isMonetaryExhausted({
+        nomineePanHash: nomineePan,
+        shareRegId: request.share_reg_id,
       });
       if (monetaryExhausted) {
         return Result.ok({ eligible: false, reason: 'nomination.share_monetary_exhausted' });
@@ -70,32 +50,20 @@ export class CheckNominationEligibilityUseCase implements IUseCase<EligibilityRe
     }
 
     if (request.claim_id) {
-      // Field 15 (opted_monetary_in_lieu) lives only on claims.form_i_claim_plot pre-payment;
-      // this is the BR-2 XOR pre-check. Typed delegate — model is present in schema.prisma.
-      const monetaryPlot = await db.form_i_claim_plot.findFirst({
-        where: { form_i_claim_id: request.claim_id, opted_monetary_in_lieu: true }
-      });
-
-      if (monetaryPlot) {
+      const monetaryInLieu = await this.poolRepository.hasMonetaryInLieuOpted(request.claim_id);
+      if (monetaryInLieu) {
         return Result.ok({ eligible: false, reason: 'nomination.monetary_in_lieu_opted' });
       }
     }
 
     if (request.share_reg_id) {
-      const share = await db.share_register.findUnique({
-        where: { share_reg_id: request.share_reg_id }
-      });
-      if (share) {
-        if (!['CONFIRMED', 'PAID'].includes(share.share_status)) {
+      const shareInfo = await this.poolRepository.getShareAndPlotStatus(request.share_reg_id);
+      if (shareInfo) {
+        if (!['CONFIRMED', 'PAID'].includes(shareInfo.shareStatus)) {
           return Result.ok({ eligible: false, reason: 'nomination.share_not_confirmed' });
         }
-        if (share.schedule_id) {
-          const plot = await db.plot_schedule.findUnique({
-            where: { schedule_id: typeof share.schedule_id === 'bigint' ? share.schedule_id : BigInt(share.schedule_id) }
-          });
-          if (plot && plot.poss_status !== 'TAKEN') {
-            return Result.ok({ eligible: false, reason: 'nomination.possession_not_taken' });
-          }
+        if (shareInfo.possStatus && shareInfo.possStatus !== 'TAKEN') {
+          return Result.ok({ eligible: false, reason: 'nomination.possession_not_taken' });
         }
       }
     }

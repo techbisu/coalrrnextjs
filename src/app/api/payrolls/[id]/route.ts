@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import {
-  getPayrollByIdUseCase,
+  payrollQueryService,
   updatePayrollFactorUseCase,
   addPayrollLineUseCase,
   signAntiDuplicationCertUseCase,
@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
-    const result = await getPayrollByIdUseCase.execute(id)
+    const result = await payrollQueryService.getPayrollById(id)
 
     if (result.isFailure) {
       if (String(result.error) === 'Payroll not found') return notFound('Payroll not found')

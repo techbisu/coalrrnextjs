@@ -1,7 +1,7 @@
 // GET /api/plots — list all plots with location & search filters
 import { ok, serverError, unauthorized } from '../_lib'
 import type { NextRequest } from 'next/server'
-import { getPlotsUseCase } from '@/infrastructure/di/Container'
+import { plotQueryService } from '@/infrastructure/di/Container'
 import { getCurrentUser } from '@/lib/auth'
 import { getCurrentCitizen } from '@/lib/citizen-auth'
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search') || undefined
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined
 
-    const result = await getPlotsUseCase.execute({
+    const result = await plotQueryService.getPlots({
       userId: user?.id || citizen?.id,
       scope: user?.scope,
       state_lgd,

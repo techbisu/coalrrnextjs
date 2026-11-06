@@ -16,6 +16,25 @@ vi.mock('@/core/audit/services/AuditService', () => ({
   },
 }));
 
+vi.mock('@/lib/db', () => ({
+  db: {
+    paf_family: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        paf_id: where.paf_id,
+        census_state: 'LOCKED',
+        pan_verified: true,
+        head_name: 'Test Head',
+      })),
+    },
+    paf_asset: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        asset_id: where.asset_id,
+        paf_id: 'PAF001',
+      })),
+    },
+  },
+}));
+
 class MockRnrRepositoryForCalc implements IRnrPayrollRepository {
   payrolls: Map<string, RnrPayrollData> = new Map();
   lines: Map<string, RnrPayrollLineData> = new Map();

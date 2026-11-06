@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { assignUserScopeUseCase, listUserScopeHistoryUseCase } from '@/infrastructure/di/Container';
+import { assignUserScopeUseCase, orgQueryService } from '@/infrastructure/di/Container';
 import { getCurrentUser } from '@/lib/auth';
 import { ScopeLevel } from '@/lib/generated/prisma/client';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     
-    const result = await listUserScopeHistoryUseCase.execute({ userId: id });
+    const result = await orgQueryService.getUserScopeHistory(id);
     if (result.isFailure) return NextResponse.json({ error: result.error }, { status: 400 });
     
     return NextResponse.json(result.value);

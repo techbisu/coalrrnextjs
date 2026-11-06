@@ -1,4 +1,4 @@
-import { GpsPoint, StructureCheckItem } from '@/shared/schemas/possession.schema';
+import { GpsPoint, StructureCheckItem, PillarCoordinate, PossessionHandoverType } from '@/shared/schemas/possession.schema';
 import type { TxClient } from '@/core/database/ITransactionManager';
 
 export interface UnlockGateStatus {
@@ -38,6 +38,17 @@ export interface PossessionRecordEntity {
   form_ii_instance_id?: string | null;
   form_iii_publication_id?: string | null;
   form_iv_instance_id?: string | null;
+  handover_type?: PossessionHandoverType | string | null;
+  pillars?: PillarCoordinate[] | null;
+  demarcation_verified?: boolean;
+  closure_perimeter_meters?: number | null;
+  closure_error_meters?: number | null;
+  surveyor_name?: string | null;
+  surveyor_signature?: string | null;
+  ror_schedule_verified?: boolean;
+  deed_reference?: string | null;
+  notification_ref?: string | null;
+  gazette_ref?: string | null;
   manager_signed: boolean;
   manager_signed_by?: string | null;
   manager_signed_ts?: bigint | null;

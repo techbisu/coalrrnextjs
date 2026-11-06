@@ -106,11 +106,56 @@ export function evaluateFreezeDiff(
 
 export class PrismaPossessionRepository implements IPossessionRepository {
   async checkUnlockGate(proposalId: string): Promise<UnlockGateStatus> {
-    const rows = await db.$queryRaw<any[]>`
-      SELECT * FROM possession.check_unlock_gate(${proposalId}::uuid);
-    `;
+    try {
+      const rows = await db.$queryRaw<any[]>`
+        SELECT * FROM possession.check_unlock_gate(${proposalId}::uuid);
+      `;
 
-    if (!rows || rows.length === 0) {
+      if (!rows || rows.length === 0) {
+        return {
+          can_dispatch: false,
+          acq_mode_id: 1,
+          mode_name: 'Unknown',
+          award_published: false,
+          window_cleared: false,
+          active_grievance_count: 0,
+          deed_executed: false,
+          payment_recorded: false,
+          s11_notified: false,
+          blockers: ['PROPOSAL_NOT_FOUND'],
+        };
+      }
+
+      const r = rows[0];
+      return {
+        can_dispatch: Boolean(r.can_dispatch),
+        acq_mode_id: Number(r.acq_mode_id || 1),
+        mode_name: String(r.mode_name || ''),
+        award_published: Boolean(r.award_published),
+        window_cleared: Boolean(r.window_cleared),
+        active_grievance_count: Number(r.active_grievance_count || 0),
+        deed_executed: Boolean(r.deed_executed),
+        payment_recorded: Boolean(r.payment_recorded),
+        s11_notified: Boolean(r.s11_notified),
+        blockers: Array.isArray(r.blockers) ? r.blockers : [],
+      };
+    } catch (err: any) {
+      console.warn('[PrismaPossessionRepository.checkUnlockGate] Falling back to Prisma evaluation due to DB function error:', err?.message);
+      return this.evaluateUnlockGateFallback(proposalId);
+    }
+  }
+
+  private async evaluateUnlockGateFallback(proposalId: string): Promise<UnlockGateStatus> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id: proposalId },
+      select: {
+        acq_mode_id: true,
+        gazette_s11_dt: true,
+        deed_reg_dt: true,
+      },
+    });
+
+    if (!proposal) {
       return {
         can_dispatch: false,
         acq_mode_id: 1,
@@ -125,18 +170,96 @@ export class PrismaPossessionRepository implements IPossessionRepository {
       };
     }
 
-    const r = rows[0];
+    const modeId = Number(proposal.acq_mode_id || 1);
+    const s11Notified = Boolean(proposal.gazette_s11_dt);
+    const deedExecuted = Boolean(proposal.deed_reg_dt);
+
+    // M4 award check in payroll schema
+    const awardRecord = await db.compensation_payroll.findFirst({
+      where: {
+        proposal_id: proposalId,
+        state: 'AwardPublished',
+      },
+    }).catch(() => null);
+    const awardPublished = Boolean(awardRecord);
+
+    // Public window check (claims schema)
+    const windowClaim = await db.form_i_claim.findFirst({
+      where: {
+        proposal_id: proposalId,
+        transparency_window_ends_at: { gt: new Date() },
+      },
+    }).catch(() => null);
+    const windowCleared = !windowClaim;
+
+    // Active grievances check (claims schema)
+    const activeGrievanceCount = await db.grievance.count({
+      where: {
+        capa_status: { in: ['OPEN', 'IN_REVIEW'] },
+        OR: [
+          { related_type: 'proposal', related_id: proposalId },
+          { related_id: proposalId },
+        ],
+      },
+    }).catch(() => 0);
+
+    // M8 payment check in disbursement schema
+    const paymentRecord = await db.order.findFirst({
+      where: {
+        proposal_id: proposalId,
+        status: { in: ['EXECUTED', 'RECONCILED', 'PAID'] },
+      },
+    }).catch(() => null);
+    const paymentRecorded = Boolean(paymentRecord);
+
+    // Stage-II Forest Clearance in edx schema
+    const forestStage2 = await db.exchange.findFirst({
+      where: {
+        entity_id: proposalId,
+        exchange_type: { in: ['FCA_STAGE_II', 'FOREST_STAGE2'] },
+        outcome_code: 'APPROVED',
+      },
+    }).catch(() => null);
+
+    const blockers: string[] = [];
+
+    if (modeId === 1 || modeId === 2) {
+      if (!awardPublished) blockers.push('AWARD_NOT_PUBLISHED');
+      if (!windowCleared) blockers.push('PUBLIC_WINDOW_OPEN');
+      if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+    } else if (modeId === 6) {
+      if (!deedExecuted) blockers.push('DEED_NOT_EXECUTED');
+      if (!paymentRecorded) blockers.push('DISBURSEMENT_NOT_RECORDED');
+      if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+    } else if (modeId === 3 || modeId === 4) {
+      if (!deedExecuted) blockers.push('CONVEYANCE_NOT_EXECUTED');
+      if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+    } else if (modeId === 5) {
+      if (!deedExecuted) blockers.push('CONVEYANCE_NOT_EXECUTED');
+      if (!forestStage2) blockers.push('STAGE_II_FOREST_CLEARANCE_PENDING');
+      if (activeGrievanceCount > 0) blockers.push('ACTIVE_GRIEVANCE_PENDING');
+    }
+
+    const modeNames: Record<number, string> = {
+      1: 'CBA (A&D) Act',
+      2: 'RFCTLARR Act',
+      3: 'Govt Transfer',
+      4: 'Govt Lease',
+      5: 'Forest Diversion',
+      6: 'Direct Purchase',
+    };
+
     return {
-      can_dispatch: Boolean(r.can_dispatch),
-      acq_mode_id: Number(r.acq_mode_id || 1),
-      mode_name: String(r.mode_name || ''),
-      award_published: Boolean(r.award_published),
-      window_cleared: Boolean(r.window_cleared),
-      active_grievance_count: Number(r.active_grievance_count || 0),
-      deed_executed: Boolean(r.deed_executed),
-      payment_recorded: Boolean(r.payment_recorded),
-      s11_notified: Boolean(r.s11_notified),
-      blockers: Array.isArray(r.blockers) ? r.blockers : [],
+      can_dispatch: blockers.length === 0,
+      acq_mode_id: modeId,
+      mode_name: modeNames[modeId] || 'Unknown',
+      award_published: awardPublished,
+      window_cleared: windowCleared,
+      active_grievance_count: activeGrievanceCount,
+      deed_executed: deedExecuted,
+      payment_recorded: paymentRecorded,
+      s11_notified: s11Notified,
+      blockers,
     };
   }
 

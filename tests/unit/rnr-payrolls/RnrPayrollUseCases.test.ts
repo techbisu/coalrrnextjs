@@ -4,7 +4,7 @@ import { AddRnrPayrollLineUseCase } from '@/application/use-cases/rnr-payrolls/A
 import { GenerateVulnerabilityLinesUseCase } from '@/application/use-cases/rnr-payrolls/GenerateVulnerabilityLinesUseCase';
 import { PublishRnrAwardUseCase } from '@/application/use-cases/rnr-payrolls/PublishRnrAwardUseCase';
 import { UpdateRnrPayrollStateUseCase } from '@/application/use-cases/rnr-payrolls/UpdateRnrPayrollStateUseCase';
-import { GetEligibleRnrFamiliesUseCase } from '@/application/use-cases/rnr-payrolls/GetEligibleRnrFamiliesUseCase';
+import { RnrPayrollQueryService } from '@/application/services/RnrPayrollQueryService';
 import { IRnrPayrollRepository, RnrPayrollData, RnrPayrollLineData } from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
 import { rnrConfig } from '@/core/config/rnr.config';
 
@@ -12,6 +12,19 @@ import { rnrConfig } from '@/core/config/rnr.config';
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: {
     logCustomAction: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    paf_family: {
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        paf_id: where.paf_id,
+        census_state: 'LOCKED',
+        pan_verified: true,
+        head_name: 'Test Head',
+      })),
+    },
   },
 }));
 
@@ -318,10 +331,10 @@ describe('R&R Payroll Use Cases', () => {
     });
   });
 
-  describe('GetEligibleRnrFamiliesUseCase', () => {
+  describe('RnrPayrollQueryService', () => {
     it('returns eligible families for proposal', async () => {
-      const useCase = new GetEligibleRnrFamiliesUseCase(repo);
-      const res = await useCase.execute({ proposal_id: 'c838e154-18ef-4171-be19-86f773ecb1e7' });
+      const queryService = new RnrPayrollQueryService(repo);
+      const res = await queryService.getEligibleFamilies('c838e154-18ef-4171-be19-86f773ecb1e7');
       expect(res.isSuccess).toBe(true);
       expect(res.value!.length).toBe(1);
       expect(res.value![0].family_head_name).toBe('Test Head');

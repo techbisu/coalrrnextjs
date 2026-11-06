@@ -5,7 +5,7 @@
 
 ---
 
-## Ratified Architectural Decisions (DEC-1 through DEC-30)
+## Ratified Architectural Decisions (DEC-1 through DEC-39)
 
 ### DEC-1: Incremental Development-On without Database Wipe & Re-baseline
 - **Date**: 2026-09-23
@@ -681,5 +681,200 @@
   - Active proposals are in an unambiguous, editable `Drafting` state ready for normal operational progression.
   - UI displays and legal dossier exports reflect authentic statutory justifications and project budgets.
 
+---
 
+### DEC-31 (ADR DEC-11 Ratification): 16-Digit CSPRNG Verhoeff PAF ID Structure (4 Area, 11 Random, 1 Checksum Digit, String Representation)
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Superseding interim hex format and legacy slash format; ratified in `src/domain/value-objects/PafId.ts`, `src/lib/utils/verhoeff.ts`, and `src/shared/schemas/paf-code.schema.ts`; BR-36)
+- **Context**:
+  Project Affected Family (PAF) identification historically suffered from format fragmentation: legacy slash formats (`PAF/<PROJ_CD>/<SEQ>`) created sequence table lock contention and required fragile `decodeURIComponent` workarounds in Next.js dynamic routing paths (`[...pafId]`). An interim 16-hex format (`XXXX-AAAA-XXXX-XXXX`) lacked check-digit error detection and failed to align with standard Indian civil registry conventions (Aadhaar / PAN formats).
+- **Decision**:
+  1. **Canonical `4-11-1` 16-Digit Numeric Structure**:
+     Every PAF ID across the platform consists of exactly 16 decimal digits:
+     - **Digits 1–4**: `area_cd`, zero-padded 4-digit ECL Area Code (e.g. `'4101'`).
+     - **Digits 5–15**: 11 CSPRNG decimal digits generated via `crypto.randomInt(0, 10)` ($10^{11}$ entropy space per area).
+     - **Digit 16**: Verhoeff check digit computed over digits 1–15 using Dihedral group $D_5$ permutations, detecting 100% of single-digit substitutions and adjacent transpositions.
+  2. **Single Stored Form (SSoT)**:
+     Stored strictly as a pure 16-character numeric string (`'4101847293051647'`) in `paf.paf_family.paf_id`, API parameters, query strings, and QR codes.
+  3. **Render-Only Aadhaar Spacing**:
+     Display grouping `'4101 8472 9305 1647'` (4-4-4-4 spacing) is produced exclusively by presentation layer `PafCardFormatter.formatDisplay()`. Hyphens or spaces are never written to database tables.
+  4. **Strict String-Type Invariant**:
+     `paf_id` must remain typed strictly as `string`. Casting to JavaScript `number` via `Number()` or `parseInt()` is forbidden due to IEEE-754 53-bit integer overflow ($10^{16} > 2^{53} - 1$).
+  5. **Atomic Retry Allocation**:
+     `PrismaPafFamilyRepository.allocatePafId()` validates non-existence, and `create()` implements atomic 3-attempt retry on PK collisions.
+- **Consequences**:
+  - Eliminates URL decoding bugs and allows clean Next.js App Router folders (`[pafId]`).
+  - Guarantees zero ID collisions across colliery areas with instantaneous client and server check-digit validation.
 
+---
+
+### DEC-32 (ADR DEC-12 Ratification): Form-XXII Award Document Generation & Templating via DocxGeneratorEngine
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/lib/engines/docx/generator.ts`, `src/modules/document-engine/application/resolvers/FormXXIIResolver.ts`, and `src/application/use-cases/payrolls/PublishAwardUseCase.ts`)
+- **Context**:
+  Form-XXII represents the official statutory land acquisition award determination document under the Coal Bearing Areas (Acquisition and Development) Act 1957 and RFCTLARR Act 2013. Producing legally enforceable, court-admissible award documents requires dynamic document generation with precise table formatting, multi-party signature blocks, and exact valuation breakdowns.
+- **Decision**:
+  1. **Template-Driven Generation via `DocxGeneratorEngine`**:
+     All Form-XXII documents are generated from `src/lib/engines/docx/templates/Form-XXII-Template.docx` using `DocxGeneratorEngine` (`src/lib/engines/docx/generator.ts`) backed by `docxtemplater` and `pizzip`.
+  2. **Domain Data Resolution (`FormXXIIResolver`)**:
+     Data projection is encapsulated in `FormXXIIResolver`, integrating:
+     - Project ceilings from `master.project` (tenancy, govt, forest areas, financial budgets, sanctioned employment).
+     - Proposal plot schedules from `acquisition.plot_schedule` (mouza, khatian, plot numbers, land classification).
+     - Claimant share schedules and verified ownership proportions from `claims.share_register`.
+     - Statutory compensation breakdowns: base land value, structural/timber/crop valuations from EDX valuation certificates, solatium (30% CBA / 100% RFCTLARR), and 12% p.a. escalation.
+  3. **Permanent Award Sequence Naming (`AWD/<PROJ>/<YYYY>/<SEQ:5>`)**:
+     Permanent award numbers are allocated atomically via stored procedure `payroll.allocate_award_no(p_project_id)` from sequence table `payroll.award_sequence`. The 5-digit zero-padded sequence and 4-digit calendar year eliminate multi-year ambiguity.
+  4. **CMD Sanction Execution Gate**:
+     Permanent award allocation and document generation are gated strictly on `CmdSanction` state in `PublishAwardUseCase`. Intermediate drafts cannot mint award numbers or publish statutory Form-XXII notices.
+- **Consequences**:
+  - Consistent, tamper-evident DOCX/PDF award documentation generated on demand.
+  - Zero divergence between database financial totals and generated legal document schedules.
+
+---
+
+### DEC-33 (ADR DEC-13 Ratification): Statutory 4-Way Convergence Verification Join before Batch Allocation
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/ConvergenceGate.ts`, `ConvergenceService.ts`, and `PrismaConvergenceRepository.ts`; Contract C8, BR-4, BR-5)
+- **Context**:
+  Premature disbursement of public funds before legal title, physical possession, and census locks are achieved creates catastrophic statutory liability, risk of unlawful mining, and financial loss. Conversely, blocking an entire colliery payroll because an unrelated family has an R&R dispute stalls coal production.
+- **Decision**:
+  1. **Statutory 4-Way Convergence Invariant**:
+     No compensation payment line or disbursement batch may be created, released, or paid unless all 4 statutory pillars are verified:
+     $$\text{Convergence} \iff \text{AwardPublished} \land \text{PaymentEligible} \land (\text{Possession TAKEN} \lor \text{Mode 6 DP Bypass}) \land \text{PAF Census LOCKED}$$
+  2. **Pillar Definitions**:
+     - *Pillar 1 (Award)*: `payroll.compensation_payroll.state = 'AwardPublished'` (or `AWARD_GENERATED`).
+     - *Pillar 2 (Claim)*: `claims.form_i_claim.claim_state = 'PaymentEligible'` (or `TribunalDeposited` for court escrow).
+     - *Pillar 3 (Possession)*: `possession_status = 'TAKEN'` or `'SIGNED_LOCKED'` for CBA (Mode 1) and RFCTLARR (Mode 2) via per-payee schedule containment (`@>`). For Direct Purchase (Mode 6), physical possession is statutorily bypassed per BR-4 upon verified deed registration (`deed_reg_no IS NOT NULL`).
+     - *Pillar 4 (PAF Census)*: `paf.paf_family.census_state = 'LOCKED'`.
+  3. **Fail-Closed Diagnostics (`ConvergenceGate`)**:
+     `ConvergenceGate.assertConverged()` validates candidate items and throws `ConvergenceError` fail-closed with detailed `missing_pillars` enumeration (`AWARD_NOT_PUBLISHED`, `CLAIM_NOT_PAYMENT_ELIGIBLE`, `POSSESSION_NOT_TAKEN`, `CENSUS_NOT_LOCKED`).
+- **Consequences**:
+  - Guarantees 100% legal compliance before public funds leave CIL/ECL accounts.
+  - Per-payee isolation ensures undisputed landowners receive prompt compensation without being blocked by unrelated disputes.
+
+---
+
+### DEC-34 (ADR DEC-14 Ratification): Form-D Append-Only Ledger & Cryptographic Idempotency Key ($C9$)
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/FormDLedgerService.ts`, `BankBatchFileGenerator.ts`, and `SettleDisbursementBatchUseCase.ts`; Contract C9, BR-3, BR-6)
+- **Context**:
+  Financial transactions in statutory land acquisition require strict double-pay prevention, immutable auditability, and tamper-evident bank transmission records. Retrying network requests, accidental double-clicks, or parallel batch releases must never result in duplicate financial debits.
+- **Decision**:
+  1. **Database-Level Immutability**:
+     `REVOKE UPDATE, DELETE ON disbursement.form_d_ledger` enforced at the PostgreSQL database grant level. Financial records are permanent and append-only. Adjustments require negative-value reversal entries with `REV:` prefixed keys.
+  2. **Authoritative SHA-256 Idempotency Key**:
+     Every ledger transaction computes a cryptographic idempotency key:
+     $$\text{IdempotencyKey} = \text{SHA-256}(\text{batchId} : \text{lineId} : \text{claimId} : \text{amount.toFixed(2)} : \text{ifsc})$$
+     Backed by database constraint `CONSTRAINT form_d_ledger_idempotency_key_key UNIQUE (idempotency_key)`. Duplicate release requests return the existing ledger entry idempotently (`already_existed = true`).
+  3. **3-Stage Batch Lifecycle**:
+     `DRAFT` $\to$ `RELEASED` $\to$ `SETTLED`.
+     - *Release* (`releaseDisbursementBatchUseCase`): Authorizes release, generates Form-D ledger records in `RELEASED` status, and compiles bank transmission file.
+     - *Settle* (`settleDisbursementBatchUseCase`): Captures bank UTR references, updates ledger and batch states to `SETTLED`, and automatically promotes linked `claims.form_i_claim` to `Paid` status in the same database transaction.
+  4. **RFC 4180 Bank Batch Transmission & Whole-Batch Hash**:
+     `BankBatchFileGenerator` compiles released payment lines into standard RFC 4180 CSV format (7-column layout: Line Seq, Beneficiary Name, Account Number, IFSC, Banker's rounded Amount, Transaction Reference, Narration) and computes a whole-batch SHA-256 `batch_hash` for banking portal validation.
+- **Consequences**:
+  - Mathematical impossibility of duplicate disbursements across all colliery projects.
+  - End-to-end cryptographic traceability from award publication to bank settlement.
+
+---
+
+---
+
+### DEC-35: Boundary Demarcation Pillar Chaining, WGS84 Geodesic Closure Tolerance (≤ 0.50 m), and Form-IV Joint Certification
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/domain/services/possession/BoundaryDemarcationService.ts`, `FormIVPossessionResolver.ts`, and `GenerateFormIvCertificateUseCase.ts`; Wave 1 & 2)
+- **Context**:
+  Physical possession handover under Section 10 of the CBA Act 1957 and Section 16 of the RFCTLARR Act 2013 requires unambiguous ground boundary demarcation, perimeter closure verification, and tamper-evident joint statutory certification. Inaccurate GPS points or open polygonal traverses lead to boundary litigation, encroachment disputes, and overlapping colliery leaseholds.
+- **Decision**:
+  1. **WGS84 Spherical Geodesic Standard**:
+     Great-circle inter-pillar distances are calculated using Haversine geodesy with Earth mean radius $R = 6,371,000\text{ m}$ implemented in pure domain service `BoundaryDemarcationService`.
+  2. **Positional Accuracy Threshold**:
+     Every boundary demarcation GPS pillar coordinate must satisfy a maximum positional uncertainty threshold of $\le 3.0\text{ m}$ (`MAX_ACCURACY_THRESHOLD_METERS = 3.0`). Coordinates with $\text{accuracy} > 3.0\text{ m}$ fail validation.
+  3. **Strict Perimeter Closure Tolerance ($\le 0.50\text{ m}$)**:
+     Traverse boundary demarcation requires a minimum of 3 non-collinear pillars ($P_1, P_2, \dots, P_n$). The perimeter closure error (great-circle misclosure between terminal pillar $P_n$ and origin pillar $P_1$) must satisfy:
+     $$\Delta_{\text{closure}} = d(P_n, P_1) \le 0.50\text{ m} \quad (\text{`MAX_CLOSURE_ERROR_METERS = 0.5`})$$
+     Demarcations with $\Delta_{\text{closure}} > 0.50\text{ m}$ are rejected fail-closed.
+  4. **Pillar Structural Integrity**:
+     Every pillar records physical condition (`INSTALLED_INTACT`, `DAMAGED`, `DISPLACED`, `MISSING`). Any compromised pillar halts certification.
+  5. **Form-IV Joint Inspection Word Template Integration**:
+     Statutory Form-IV certificate generation integrates with `DocxGeneratorEngine` via `FormIVPossessionResolver` on ₹10 statutory stamp paper, featuring dual signatory blocks (Mine Manager / Project Officer and District Collector / Competent Authority) and automated injection of plot schedules and pillar coordinates.
+- **Consequences**:
+  - Eliminates geodetic ambiguity and boundary overlap disputes.
+  - Ensures legal compliance with statutory handover mandates prior to colliery ground breaking.
+
+---
+
+### DEC-36: CIL R&R Policy 2012 & RFCTLARR Schedule II Entitlement Calculation Engine and 1-Plot-per-PAF Colony Allotment Invariant
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/domain/services/rnr/RnrEntitlementCalculationService.ts`, `PopulateRnrPayrollLinesUseCase.ts`, and `AllotColonyPlotUseCase.ts`; Wave 2)
+- **Context**:
+  Rehabilitation and Resettlement entitlements for coal mining projects are governed by statutory mandates (RFCTLARR Act 2013 Schedule II and CIL R&R Policy 2012). Manual calculation or ad-hoc spreadsheet allocation leads to misclassification of displaced vs affected families, duplicate colony plot allotment, rounding discrepancies, and statutory audit failure.
+- **Decision**:
+  1. **Pure Domain Entitlement Engine**:
+     `RnrEntitlementCalculationService` encapsulates non-discretionary statutory rules:
+     - Displaced family classification strictly requires loss of residential dwelling / homestead structure.
+     - Affected families (agricultural/land loss only) are excluded from housing packages and shifting grants.
+  2. **Statutory Benefit Scale**:
+     - Housing Entitlement (Displaced): Developed house plot ($100\text{ m}^2$ rural, $50\text{ m}^2$ urban) or Cash-in-Lieu (₹3,00,000 rural / ₹5,00,000 urban).
+     - Transportation / Shifting Allowance (Displaced): Flat ₹50,000 per family.
+     - Subsistence Allowance (Displaced): Flat ₹36,000 (₹3,000/month for 12 months).
+     - Cattle Shed / Artisan Grant: ₹25,000 for families owning livestock, dairy, cattle shed, or artisan assets.
+     - Vulnerability Grant: ₹50,000 for SC, ST, BPL, female-headed, or disabled families.
+  3. **Strict 1-Plot-per-Displaced-PAF Invariant**:
+     Resettlement colony plots (`rnr.colony_plot`) are allotted strictly at most once per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `FAMILY_ALREADY_ALLOTTED`.
+  4. **Banker's Rounding (`HALF_EVEN`)**:
+     All cash entitlements are computed using `decimal.js` with Banker's Rounding (`ROUND_HALF_EVEN`) to exactly 2 decimal places, eliminating cumulative roundoff bias across payroll batches.
+- **Consequences**:
+  - Deterministic, tamper-evident R&R compensation packages.
+  - Zero duplicate resettlement colony plot allotments across colliery projects.
+
+---
+
+### DEC-37: Zero-Tolerance Active Encroachment Blocker on Statutory 4-Way Convergence Gate
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Implemented in `src/modules/disbursement/services/ConvergenceService.ts`, `ConvergenceGate.ts`, `PrismaEncroachmentRepository.ts`, and `IssueEvictionNoticeUseCase.ts`; Wave 3)
+- **Context**:
+  Releasing public compensation disbursements on parcels with active unauthorized encroachments creates acute financial loss and legal vulnerability: landowners receive compensation while unauthorized occupants retain possession, preventing mining operations.
+- **Decision**:
+  1. **Statutory Eviction Lifecycle**:
+     Encroachments progress through the Public Premises (Eviction of Unauthorised Occupants) Act 1971 / CBA Sec 10 statutory lifecycle:
+     $$\text{DETECTED} \longrightarrow \text{PP_ACT_NOTICE_1_SERVED} \longrightarrow \text{EVICTION_ORDERED} \longrightarrow \text{POLICE_REQUISITIONED} \longrightarrow \text{DEMOLISHED_VACATED} \longrightarrow \text{CLOSED}$$
+  2. **Zero-Tolerance Convergence Blocker**:
+     In `ConvergenceService.checkConvergence()` and `ConvergenceGate.evaluate()`, Pillar 3 (Physical Possession) explicitly queries active encroachments for candidate plots:
+     - Active statuses (`DETECTED`, `PP_ACT_NOTICE_1_SERVED`, `EVICTION_ORDERED`, `POLICE_REQUISITIONED`) immediately fail Pillar 3.
+     - `missing_pillars` includes `ENCROACHMENT_ACTIVE_BLOCKER`.
+     - Payment batch generation or release is strictly blocked until eviction is resolved (`DEMOLISHED_VACATED` or `CLOSED`).
+  3. **Direct Purchase Bypass**:
+     In accordance with statutory property transfer law, Direct Purchase (Mode 6) bypasses physical possession and encroachment blockers upon verified registered sale deed execution (`deed_reg_no IS NOT NULL`).
+- **Consequences**:
+  - Prevents premature public fund release on encumbered colliery land.
+  - Aligns physical clearance with legal disbursement authorization.
+
+---
+
+### DEC-38: Form-I Citizen Intake vs Internal ECL Registry Boundary
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Enforced in `src/app/(dashboard)/claims/`, `ClaimsPageClient.tsx`, `FormIWizardView.tsx`, and `ClaimECLView.tsx`)
+- **Context**:
+  Form-I claims are statutory applications filed by displaced land losers under the RFCTLARR Act 2013 / CBA Act. Internal colliery staff operating within the `/claims` dashboard previously had access to the "New Form-I Claim" button and interactive claim application wizard. Allowing internal staff to initiate or edit claim intake directly introduces severe risk of fabricated submissions, bypass of citizen mobile OTP/DPDP consent, and confusion between the citizen applicant realm and the enterprise administrative oversight realm (DEC-3).
+- **Decision**:
+  1. **Strict Intake Realm Isolation**: The Citizen Portal (`/citizen`) is strictly and exclusively the intake interface for land losers/displaced persons filing Form-I claims.
+  2. **Internal Panel is Registry Only**: The internal enterprise dashboard at `/claims` is exclusively the Claims Registry, inquiry management (Form 2 inquiry notice), allotment (Form 3 entitlement), and share register management console.
+  3. **UI Enforcement**: `FormIWizardView` accepts `allowApply?: boolean`. When embedded in the internal panel (`ClaimsPageClient.tsx`), it forces `allowApply={false}` and defaults mode to `'list'`, completely hiding the "New Form-I Claim" action and row-level edit controls, and barring non-citizen navigation into `mode === "wizard"`.
+- **Consequences**:
+  - Reinforces cryptographic and realm boundary separation between citizen self-service and enterprise administration (DEC-3).
+  - Eliminates unauthorized claim origination or modification by internal enterprise staff.
+
+---
+
+### DEC-39: Multi-Schema SQL Stored Procedure Qualification Invariant & Runtime Fallbacks
+- **Date**: 2026-10-27
+- **Status**: **RATIFIED & BINDING** (Enforced in migration `M78_fix_possession_unlock_gate_schema_refs.sql` and `PrismaPossessionRepository.ts`)
+- **Context**:
+  As the platform matured across 70+ migrations, core tables were progressively relocated from the legacy `public` schema into domain-specific schemas (e.g., `payroll.compensation_payroll` and `payroll.compensation_payroll_line` in M51). However, legacy PostgreSQL routines, triggers, and functions originally authored in earlier migrations (e.g. `possession.check_unlock_gate` in M45) continued to reference unqualified or `public.*` table paths (`public.compensation_payroll`, `public.form_i_claim`), causing PostgreSQL to throw runtime error `42P01` (`relation "public.compensation_payroll" does not exist`) upon query execution.
+- **Decision**:
+  1. **Explicit Multi-Schema Qualification**: Every table, view, or sequence referenced in a PostgreSQL routine, stored procedure, or trigger MUST be explicitly qualified with its correct schema name across all 13 PostgreSQL schemas (`acquisition`, `audit`, `citizen`, `claims`, `disbursement`, `edx`, `employment`, `master`, `paf`, `payroll`, `possession`, `public`, `rnr`). Migration `M78` repaired `possession.check_unlock_gate`.
+  2. **Domain Repository Fallbacks**: Repository implementations that invoke database stored procedures via `$queryRaw` MUST wrap calls with defensive error trapping. When an unexpected `42P01` error is trapped, the repository MUST fall back cleanly to Prisma ORM model queries (e.g., `evaluateUnlockGateFallback()`) to prevent production downtime while database schema synchronization is completed.
+- **Consequences**:
+  - Eliminates silent stored procedure breakage across database schema reorganizations.
+  - Guarantees high availability and zero runtime downtime for statutory gate checks.

@@ -103,6 +103,8 @@ export interface IPayrollsRepository {
   findProjectById(id: string): Promise<any | null>;
   createPayroll(data: Partial<PayrollHeader>): Promise<PayrollHeader>;
   findPayrollByIdWithDetails(id: string): Promise<PayrollHeader | null>;
+  findPayrollByProposalId?(proposal_id: string): Promise<PayrollHeader | null>;
+  findProposalWithSchedules?(proposal_id: string): Promise<any | null>;
   findPayrollById(id: string): Promise<PayrollHeader | null>;
   updatePayrollFactor(id: string, factor: string): Promise<PayrollHeader>;
   createPayrollLine(data: Partial<PayrollLine>): Promise<PayrollLine>;

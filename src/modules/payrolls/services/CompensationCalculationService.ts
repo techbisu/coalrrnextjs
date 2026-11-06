@@ -9,7 +9,7 @@ import { ACQ_MODE_ID } from '@/core/config/module-codes.config';
 import { CompRateConfigMap } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 
 // Configure Decimal.js precision for financial compliance
-Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
+Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_EVEN });
 
 export interface CalculateCompensationInput {
   acq_mode_id: number;
@@ -66,10 +66,10 @@ export class CompensationCalculationService {
    */
   public calculate(input: CalculateCompensationInput): CompensationCalculationOutput {
     const mode = input.acq_mode_id;
-    const baseRate = new Decimal(input.base_market_value || 0);
+    const baseRate = new Decimal(input.base_market_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     const mf = new Decimal(input.multiplication_factor || 1.0);
-    const shareAcres = new Decimal(input.share_acres || 0);
-    const assetVal = new Decimal(input.asset_value || 0);
+    const shareAcres = new Decimal(input.share_acres || 0).toDecimalPlaces(4, Decimal.ROUND_HALF_EVEN);
+    const assetVal = new Decimal(input.asset_value || 0).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     const isS14Agreed = Boolean(input.is_s14_agreed);
 
     // 1. Calculate Land Value — Multiplication Factor is a statutory coefficient of
@@ -79,14 +79,14 @@ export class CompensationCalculationService {
     let landVal: Decimal;
     if (!shouldApplyMF || isS14Agreed) {
       // RFCTLARR MF=1.0 / CBA (incl. S.14(1) agreed price) / Direct Purchase: base × acres
-      landVal = baseRate.mul(shareAcres);
+      landVal = baseRate.mul(shareAcres).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     } else {
       // RFCTLARR standard: Base Rate × Multiplication Factor × Share Acres
-      landVal = baseRate.mul(mf).mul(shareAcres);
+      landVal = baseRate.mul(mf).mul(shareAcres).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     }
 
     // 2. Base Compensation (Land + Assets)
-    const baseCompensation = landVal.add(assetVal);
+    const baseCompensation = landVal.add(assetVal).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
 
     // 3. Resolve Statutory Rates per Mode (from master.comp_rate_config if provided, else mode defaults)
     let solatiumPct = 0;
@@ -141,9 +141,9 @@ export class CompensationCalculationService {
     // 4. Calculate Solatium Amount
     let solatiumAmt = new Decimal(0);
     if (solatiumApplies === 'LAND_PLUS_ASSETS') {
-      solatiumAmt = baseCompensation.mul(new Decimal(solatiumPct).div(100));
+      solatiumAmt = baseCompensation.mul(new Decimal(solatiumPct).div(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     } else if (solatiumApplies === 'LAND_BASE') {
-      solatiumAmt = landVal.mul(new Decimal(solatiumPct).div(100));
+      solatiumAmt = landVal.mul(new Decimal(solatiumPct).div(100)).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     }
 
     // 5. Calculate Escalation Amount (with strict date validation)
@@ -172,11 +172,18 @@ export class CompensationCalculationService {
 
     let escalationAmt = new Decimal(0);
     if (escalationApplies === 'LAND_BASE' && yearsElapsed.gt(0)) {
-      escalationAmt = landVal.mul(new Decimal(escalationPct).div(100)).mul(yearsElapsed);
+      escalationAmt = landVal.mul(new Decimal(escalationPct).div(100)).mul(yearsElapsed).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
     }
 
     // 6. Total Award
-    const totalAward = baseCompensation.add(solatiumAmt).add(escalationAmt);
+    const totalAward = baseCompensation.add(solatiumAmt).add(escalationAmt).toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN);
+
+    // Statutory Invariant: Total compensation >= Base Land Value
+    if (totalAward.lt(landVal)) {
+      throw new Error(
+        `Statutory Invariant Violation: Total compensation (${totalAward.toFixed(2)}) cannot be less than Base Land Value (${landVal.toFixed(2)})`
+      );
+    }
 
     // 7. Rate Snapshot (Immutable Audit Trail)
     const nowIso = new Date().toISOString();

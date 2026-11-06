@@ -124,6 +124,7 @@ export class SectionRegistry {
         if (entity.costSheetCalculated === true || entity.cost_sheet_submitted === true) return true
         if (entity.cost_sheet_submitted_at || entity.cost_calculated_at) return true
         if (entity.revenue_plan_doc_id && Number(entity.total_compensation || 0) > 0) return true
+        if (Number(entity.grand_total_cost_est ?? entity.total_land_cost_est ?? 0) > 0) return true
         return false
       },
       summary: (entity: any): string => {
@@ -132,7 +133,9 @@ export class SectionRegistry {
         if (!complete) return 'Cost sheet not submitted'
         const ts = entity.cost_sheet_submitted_at || entity.cost_calculated_at
         const epochMs = parseTimestamp(ts)
-        return epochMs ? `Finalized at ${new Date(epochMs).toLocaleDateString()}` : 'Cost sheet finalized'
+        if (epochMs) return `Finalized at ${new Date(epochMs).toLocaleDateString()}`
+        const grandTotal = Number(entity.grand_total_cost_est ?? entity.total_land_cost_est ?? 0)
+        return grandTotal > 0 ? `Estimated (₹ ${grandTotal.toLocaleString('en-IN')})` : 'Cost sheet finalized'
       },
       lastModifiedAt: (entity: any): number | null => {
         if (!entity) return null
@@ -155,9 +158,15 @@ export class SectionRegistry {
       isComplete: (entity: any): boolean => {
         if (!entity) return false
         if (entity.ratesConfigured === true) return true
-        const tenancy = Number(entity.rate_tenancy_with_emp || entity.rate_tenancy || entity.tenancy_rate || 0)
-        const govt = Number(entity.rate_govt_land || entity.govt_rate || 0)
-        const forest = Number(entity.rate_forest_land || entity.forest_rate || 0)
+        const tenancy = Number(
+          entity.rate_tenancy_land_with_emp ??
+          entity.rate_tenancy_with_emp ??
+          entity.rate_tenancy ??
+          entity.tenancy_rate ??
+          0
+        )
+        const govt = Number(entity.rate_govt_land ?? entity.govt_rate ?? 0)
+        const forest = Number(entity.rate_forest_land ?? entity.forest_rate ?? 0)
         return tenancy > 0 && govt > 0 && forest > 0
       },
       summary: (entity: any): string => {

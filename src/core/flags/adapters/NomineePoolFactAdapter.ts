@@ -12,12 +12,12 @@ export class NomineePoolFactAdapter implements IFactSourceAdapter {
     // Try looking up by application.application_id — get pool via nominee_pool_id FK
     const app = await db.application.findUnique({
       where: { application_id: entityId },
-      select: { nominee_pool_id: true }
+      select: { pool_id: true }
     }).catch(() => null)
 
-    if (app?.nominee_pool_id) {
+    if (app?.pool_id) {
       pool = await db.employment_nominee_pool.findUnique({
-        where: { pool_id: app.nominee_pool_id },
+        where: { pool_id: app.pool_id },
         include: { nominee_pool_contribution: true }
       })
     } else {

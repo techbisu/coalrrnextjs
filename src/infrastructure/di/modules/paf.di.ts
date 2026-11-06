@@ -8,6 +8,7 @@
  */
 import { PrismaPafFamilyRepository } from '@/infrastructure/persistence/repositories/PrismaPafFamilyRepository'
 import { RegisterPafFamilyUseCase } from '@/application/use-cases/paf/RegisterPafFamilyUseCase'
+import { RegisterPafCensusUseCase } from '@/application/use-cases/paf/RegisterPafCensusUseCase'
 import { SavePafDraftUseCase } from '@/application/use-cases/paf/SavePafDraftUseCase'
 import { CheckPanDuplicateUseCase } from '@/application/use-cases/paf/CheckPanDuplicateUseCase'
 import { GetPafFamilyUseCase } from '@/application/use-cases/paf/GetPafFamilyUseCase'
@@ -34,6 +35,7 @@ import { PanVerificationAdapterStub } from '@/modules/paf/interfaces/IPanVerific
 const globalForPafDI = globalThis as unknown as {
   pafRepository: PrismaPafFamilyRepository | undefined
   registerPafFamilyUseCase: RegisterPafFamilyUseCase | undefined
+  registerPafCensusUseCase: RegisterPafCensusUseCase | undefined
   savePafDraftUseCase: SavePafDraftUseCase | undefined
   checkPanDuplicateUseCase: CheckPanDuplicateUseCase | undefined
   getPafFamilyUseCase: GetPafFamilyUseCase | undefined
@@ -67,6 +69,9 @@ export const panVerificationAdapter =
 // Use Cases
 export const registerPafFamilyUseCase =
   globalForPafDI.registerPafFamilyUseCase ?? new RegisterPafFamilyUseCase(pafRepository)
+
+export const registerPafCensusUseCase =
+  globalForPafDI.registerPafCensusUseCase ?? new RegisterPafCensusUseCase()
 
 export const savePafDraftUseCase =
   globalForPafDI.savePafDraftUseCase ?? new SavePafDraftUseCase(pafRepository)
@@ -123,6 +128,7 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPafDI.pafFamilyFactAdapter = pafFamilyFactAdapter
   globalForPafDI.panVerificationAdapter = panVerificationAdapter
   globalForPafDI.registerPafFamilyUseCase = registerPafFamilyUseCase
+  globalForPafDI.registerPafCensusUseCase = registerPafCensusUseCase
   globalForPafDI.savePafDraftUseCase = savePafDraftUseCase
   globalForPafDI.checkPanDuplicateUseCase = checkPanDuplicateUseCase
   globalForPafDI.getPafFamilyUseCase = getPafFamilyUseCase

@@ -28,6 +28,8 @@ export const disbursementConfig = {
     DRAFT: 'DRAFT',
     CONVERGENCE_VERIFIED: 'CONVERGENCE_VERIFIED',
     FINANCE_APPROVED: 'FINANCE_APPROVED',
+    RELEASED: 'RELEASED',
+    SETTLED: 'SETTLED',
     EXECUTED: 'EXECUTED',
     RECONCILED: 'RECONCILED',
     FAILED_EXECUTION: 'FAILED_EXECUTION',
@@ -36,6 +38,8 @@ export const disbursementConfig = {
   // RTGS status
   rtgsStatuses: {
     PENDING: 'PENDING',
+    RELEASED: 'RELEASED',
+    SETTLED: 'SETTLED',
     CONFIRMED: 'CONFIRMED',
     FAILED: 'FAILED',
     REVERSED: 'REVERSED',
@@ -87,12 +91,14 @@ export const disbursementConfig = {
     hashAlgorithm: 'sha256',
   },
 
-  // 6-state machine order transitions
+  // State machine transitions
   validOrderTransitions: {
     DRAFT: ['CONVERGENCE_VERIFIED'],
-    CONVERGENCE_VERIFIED: ['FINANCE_APPROVED', 'DRAFT'],
-    FINANCE_APPROVED: ['EXECUTED', 'FAILED_EXECUTION'],
-    FAILED_EXECUTION: ['FINANCE_APPROVED'],
+    CONVERGENCE_VERIFIED: ['RELEASED', 'FINANCE_APPROVED', 'DRAFT'],
+    FINANCE_APPROVED: ['EXECUTED', 'RELEASED', 'FAILED_EXECUTION'],
+    RELEASED: ['SETTLED', 'FAILED_EXECUTION'],
+    SETTLED: ['RECONCILED'],
+    FAILED_EXECUTION: ['FINANCE_APPROVED', 'CONVERGENCE_VERIFIED'],
     EXECUTED: ['RECONCILED'],
     RECONCILED: [],
   } as Record<string, readonly string[]>,
@@ -107,14 +113,24 @@ export type EntitlementDeltaType = typeof disbursementConfig.entitlementDeltaTyp
 export const VALID_ORDER_TRANSITIONS: Record<DisbursementOrderStatus, readonly DisbursementOrderStatus[]> = {
   [disbursementConfig.orderStatuses.DRAFT]: [disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED],
   [disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED]: [
+    disbursementConfig.orderStatuses.RELEASED,
     disbursementConfig.orderStatuses.FINANCE_APPROVED,
     disbursementConfig.orderStatuses.DRAFT,
   ],
   [disbursementConfig.orderStatuses.FINANCE_APPROVED]: [
     disbursementConfig.orderStatuses.EXECUTED,
+    disbursementConfig.orderStatuses.RELEASED,
     disbursementConfig.orderStatuses.FAILED_EXECUTION,
   ],
-  [disbursementConfig.orderStatuses.FAILED_EXECUTION]: [disbursementConfig.orderStatuses.FINANCE_APPROVED],
+  [disbursementConfig.orderStatuses.RELEASED]: [
+    disbursementConfig.orderStatuses.SETTLED,
+    disbursementConfig.orderStatuses.FAILED_EXECUTION,
+  ],
+  [disbursementConfig.orderStatuses.SETTLED]: [disbursementConfig.orderStatuses.RECONCILED],
+  [disbursementConfig.orderStatuses.FAILED_EXECUTION]: [
+    disbursementConfig.orderStatuses.FINANCE_APPROVED,
+    disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED,
+  ],
   [disbursementConfig.orderStatuses.EXECUTED]: [disbursementConfig.orderStatuses.RECONCILED],
   [disbursementConfig.orderStatuses.RECONCILED]: [],
 } as const

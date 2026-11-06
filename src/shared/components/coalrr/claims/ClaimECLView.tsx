@@ -40,7 +40,7 @@ export function ClaimECLView({
 }: {
   claim: Claim;
   onDone: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onOpenForm2?: (claimId: string) => void;
 }) {
   const qc = useQueryClient();
@@ -263,16 +263,18 @@ export function ClaimECLView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onEdit}
-              className="h-7 gap-1.5 text-xs border-amber-600 text-amber-700 hover:bg-amber-50 font-semibold cursor-pointer shadow-2xs"
-            >
-              <Pencil className="h-3.5 w-3.5" /> Edit Claim
-            </Button>
-          </div>
+          {onEdit && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onEdit}
+                className="h-7 gap-1.5 text-xs border-amber-600 text-amber-700 hover:bg-amber-50 font-semibold cursor-pointer shadow-2xs"
+              >
+                <Pencil className="h-3.5 w-3.5" /> Edit Claim
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Quick Executive Metric Chips */}

@@ -1,8 +1,10 @@
 export interface ApplicationDTO {
   application_id: string
   application_code: string
-  nominee_pool_id: string
-  project_id: string
+  pool_id: string
+  proj_cd: string
+  nominee_pool_id?: string
+  project_id?: string
   nominee_pan_hash: string
   nominee_name: string
   state: string

@@ -24,6 +24,8 @@ The Rehabilitation & Resettlement (R&R) Asset Payroll Module manages the end-to-
    src/application/use-cases/rnr-payrolls/CreateRnrPayrollUseCase.ts
    src/application/use-cases/rnr-payrolls/GetEligibleRnrFamiliesUseCase.ts
    src/application/use-cases/rnr-payrolls/AddRnrPayrollLineUseCase.ts
+   src/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase.ts
+   src/application/use-cases/rnr-payrolls/AllotColonyPlotUseCase.ts
    src/application/use-cases/rnr-payrolls/GenerateVulnerabilityLinesUseCase.ts
    src/application/use-cases/rnr-payrolls/UpdateRnrPayrollStateUseCase.ts
    src/application/use-cases/rnr-payrolls/PublishRnrAwardUseCase.ts
@@ -71,6 +73,56 @@ Calculations are executed with arbitrary precision using `decimal.js` with 28 di
 | `VULNERABLE` | Automated statutory grants (Female-headed ₹25k, PwD ₹30k, SC/ST ₹20k, BPL ₹15k) | M6 Census Verification Flags | `paf_id` (family head PAN) | Strictly **system-generated**. Officers cannot manually create, edit, or toggle vulnerable lines. Single DB source of truth (`rnr.vulnerability_rate`) with fail-closed repository handling. |
 | `ANNUITY_CONVERSION` | Lump-sum annuity compensation conversions elected in lieu of employment | CIL R&R Policy | `paf_id` (family head PAN) | Marks the opt-in flag only. M7 does **not** create payment schedules or recurring disbursements (handled by M8). |
 
+### Contract C7 Census Lock Gate (M6 $\to$ M7 Gate)
+In `AddRnrPayrollLineUseCase` and `PopulateRnrPayrollLinesUseCase`, payroll compensation can only be assembled for families whose census record in `paf.paf_family` satisfies:
+1. `census_state === 'LOCKED'` (Census locked by surveying officer).
+2. `pan_verified === true` (Family head identity verified).
+Attempting to assemble payroll lines for a family that is non-existent, unlocked, or lacking PAN verification fails closed with a domain error (`PAF family '<id>' not found or census not locked`).
+
+### 2.1 CIL R&R Policy 2012 / RFCTLARR Schedule II Entitlement Calculation Engine
+
+The statutory entitlement engine (`RnrEntitlementCalculationService` in `src/domain/services/rnr/RnrEntitlementCalculationService.ts`) automates the compilation of non-discretionary R&R benefits per family:
+
+#### 1. Family Classification: Displaced vs. Affected
+- **Displaced Family (Homestead Loss)**:
+  - Defined under RFCTLARR Act Sec 3(k) and CIL Policy 2012 Para 4.1 as any family whose residential house / homestead dwelling structure on acquired land has been acquired or lost.
+  - Classified if:
+    - `is_displaced === true` or category is `DISPLACED` / `HOMESTEAD_LOSER`, OR
+    - Census records show an active structure asset matching dwelling patterns (`HOMESTEAD`, `RESIDENTIAL`, `PUCCA_HOUSE`, `KUTCHA_HOUSE`, etc.).
+  - **Mandatory Entitlements**: Housing package (Plot or Cash-in-Lieu), Shifting Allowance, and Subsistence Allowance.
+- **Affected Family (Land Loss Only)**:
+  - Family losing agricultural or tenancy land but retaining homestead dwelling.
+  - Entitled to land compensation (M4) and employment/annuity (M9) under CIL norms, but **statutorily excluded** from resettlement housing and shifting grants.
+
+#### 2. Housing Entitlements (Displaced Families Only)
+Displaced families receive their statutory housing entitlement under one of two options:
+- **Resettlement Colony House Plot** (`housing_option = 'PLOT'`):
+  - **Rural Area**: Free developed house plot of **100 m²** (RFCTLARR Schedule II Para 1(a); CIL R&R Policy 2012).
+  - **Urban Area**: Free developed house plot of **50 m²** (RFCTLARR Schedule II Para 1(b)).
+  - Plot allocated from `rnr.colony_plot` with road, drainage, and electricity infrastructure.
+- **Cash-in-Lieu of House** (`housing_option = 'CASH_IN_LIEU'`):
+  - **Rural Area**: Flat grant of **₹3,00,000** (RFCTLARR Schedule II Para 1; CIL Policy).
+  - **Urban Area**: Flat grant of **₹5,00,000** (RFCTLARR Schedule II Para 1; CIL Policy).
+
+#### 3. Statutory Allowances & Grants
+- **Transportation / Shifting Allowance** (Displaced Families):
+  - Mandatory statutory grant of **₹50,000** per displaced family for shifting household goods, belongings, and cattle (RFCTLARR Schedule II Para 6; CIL Policy).
+- **Subsistence Allowance** (Displaced Families):
+  - Mandatory grant of **₹36,000** (equivalent to ₹3,000 per month for 12 months from displacement date) per RFCTLARR Schedule II Para 5.
+- **Cattle Shed / Artisan Grant** (Displaced Families owning livestock/artisan assets):
+  - One-time financial grant of **₹25,000** for construction of cattle shed or working shed for rural artisans (RFCTLARR Schedule II Para 7).
+  - Triggered automatically if family census assets contain livestock, dairy, cattle shed, or artisan equipment.
+- **Vulnerability Grant** (All Vulnerable PAFs):
+  - Additional one-time grant of **₹50,000** for vulnerable families (SC, ST, BPL, female-headed, or family with disabled member) under RFCTLARR Schedule II Para 5(2) and CIL R&R Policy.
+
+#### 4. Resettlement Colony Plot Allotment Invariant (`AllotColonyPlotUseCase`)
+- **Strict 1-Plot-per-Displaced-PAF Invariant**: Each displaced PAF family head (`paf_id`) is entitled to at most one resettlement colony plot across all colonies in the colliery project.
+- Administered via `AllotColonyPlotUseCase` and backed by `rnr.colony_plot` database constraints. Attempted re-allotment to an already-allotted family fails closed with `FAMILY_ALREADY_ALLOTTED`.
+
+#### 5. Payroll Line Materialization & Banker's Rounding
+- Materialized into `rnr.payroll_line` via `PopulateRnrPayrollLinesUseCase` (`src/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase.ts`).
+- Computed using arbitrary-precision `decimal.js` with Banker's Rounding (`HALF_EVEN` / `ROUND_HALF_EVEN`) to exactly 2 decimal places, eliminating cumulative roundoff bias.
+
 ---
 
 ## 3. Canonical 8-State Payroll Machine
@@ -110,7 +162,7 @@ The legacy M37 vocabulary (`Submitted`, `UnderReview`, `Approved`, `Returned`, `
 - Schemas: `src/shared/schemas/rnr-payroll.schema.ts`
 - Fact Adapter: `src/core/flags/adapters/RnrPayrollFactAdapter.ts`
 - Checklist Resolver: `src/modules/rnr-payrolls/services/RnrPayrollChecklistResolver.ts`
-- Use Cases: `src/application/use-cases/rnr-payrolls/*`
+- Use Cases: `src/application/use-cases/rnr-payrolls/*` (including `PopulateRnrPayrollLinesUseCase.ts` and `AllotColonyPlotUseCase.ts`)
 - UI View: `src/shared/components/coalrr/views/RnrAssetView.tsx`
 - Database Migration: `db/migrations/M37_rnr_asset_payroll.sql`
 - Tests: `tests/unit/rnr-payrolls/*` and `tests/unit/core/flags/RnrPayrollFactAdapter.test.ts`

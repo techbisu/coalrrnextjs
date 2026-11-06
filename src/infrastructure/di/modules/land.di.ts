@@ -10,7 +10,7 @@ import { PrismaShareRegisterRepository } from '@/infrastructure/persistence/repo
 import { GetClaimsUseCase } from '@/application/use-cases/land-acquisition/claims/GetClaimsUseCase'
 import { SubmitClaimUseCase } from '@/application/use-cases/land-acquisition/claims/SubmitClaimUseCase'
 import { UpdateDraftClaimUseCase } from '@/application/use-cases/land-acquisition/claims/UpdateDraftClaimUseCase'
-import { GetPlotsUseCase } from '@/application/use-cases/land-acquisition/GetPlotsUseCase'
+// (GetPlotsUseCase consolidated into PlotQueryService)
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
 import { entityPrerequisiteRegistry } from '@/core/workflow/plugins/EntityPrerequisiteRegistry'
 
@@ -62,7 +62,7 @@ const globalForLandDI = globalThis as unknown as {
   getClaimsUseCase: GetClaimsUseCase | undefined
   submitClaimUseCase: SubmitClaimUseCase | undefined
   updateDraftClaimUseCase: UpdateDraftClaimUseCase | undefined
-  getPlotsUseCase: GetPlotsUseCase | undefined
+
   transitionClaimStateUseCase: TransitionClaimStateUseCase | undefined
   approveClaimUseCase: ApproveClaimUseCase | undefined
   plotPrerequisiteRegistered: boolean | undefined
@@ -71,7 +71,7 @@ const globalForLandDI = globalThis as unknown as {
 export const getClaimsUseCase = new GetClaimsUseCase(claimRepository)
 export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
 export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
-export const getPlotsUseCase = globalForLandDI.getPlotsUseCase ?? new GetPlotsUseCase(plotRepository)
+
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)
 export const approveClaimUseCase = globalForLandDI.approveClaimUseCase ?? new ApproveClaimUseCase(transactionManager, materializeClaimUseCase)
 export const syncVerifiedLandOwnerUseCase = new SyncVerifiedLandOwnerUseCase(landOwnerRepository)
@@ -87,13 +87,13 @@ if (!globalForLandDI.plotPrerequisiteRegistered) {
 if (process.env.NODE_ENV === 'development') {
   globalForLandDI.submitClaimUseCase = undefined
   globalForLandDI.updateDraftClaimUseCase = undefined
-  globalForLandDI.getPlotsUseCase = undefined
+
   globalForLandDI.transitionClaimStateUseCase = undefined
   globalForLandDI.approveClaimUseCase = undefined
 } else if (process.env.NODE_ENV !== 'production') {
   globalForLandDI.submitClaimUseCase = submitClaimUseCase
   globalForLandDI.updateDraftClaimUseCase = updateDraftClaimUseCase
-  globalForLandDI.getPlotsUseCase = getPlotsUseCase
+
   globalForLandDI.transitionClaimStateUseCase = transitionClaimStateUseCase
   globalForLandDI.approveClaimUseCase = approveClaimUseCase
 }

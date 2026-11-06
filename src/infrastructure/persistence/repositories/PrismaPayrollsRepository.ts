@@ -155,6 +155,69 @@ export class PrismaPayrollsRepository implements IPayrollsRepository {
     };
   }
 
+  async findPayrollByProposalId(proposal_id: string): Promise<PayrollHeader | null> {
+    const payroll = await db.compensation_payroll.findFirst({
+      where: { proposal_id },
+      orderBy: { entry_ts: 'desc' },
+      include: {
+        compensation_payroll_line: { orderBy: { entry_ts: 'asc' } },
+      },
+    });
+
+    if (!payroll) return null;
+    const project = await db.project.findUnique({ where: { projCd: payroll.project_id } });
+
+    return {
+      ...payroll,
+      multiplication_factor: payroll.multiplication_factor.toString(),
+      total_award: payroll.total_award.toString(),
+      is_s14_agreed: (payroll as any).is_s14_agreed ?? false,
+      proposal_id: (payroll as any).proposal_id,
+      acq_mode_id: (payroll as any).acq_mode_id ? Number((payroll as any).acq_mode_id) : undefined,
+      award_no: (payroll as any).award_no,
+      mst_project: project || null,
+      compensation_payroll_line: payroll.compensation_payroll_line?.map((l: any) => ({
+        ...l,
+        land_value: l.land_value.toString(),
+        asset_value: l.asset_value.toString(),
+        solatium_amount: l.solatium_amount.toString(),
+        escalation_amount: l.escalation_amount.toString(),
+        total_award: l.total_award.toString(),
+        share_reg_id: l.share_reg_id,
+        claim_id: l.claim_id,
+        form_i_claim_plot_id: l.form_i_claim_plot_id,
+        owner_id: l.owner_id,
+        payee_pan_hash: l.payee_pan_hash,
+        payee_pan_last4: l.payee_pan_last4,
+        payee_type: l.payee_type,
+        monetary_in_lieu: l.monetary_in_lieu,
+        plot_no: l.plot_no,
+        khatian_no: l.khatian_no,
+        mouza_lgd: l.mouza_lgd ? Number(l.mouza_lgd) : undefined,
+        own_share_acres: l.own_share_acres ? Number(l.own_share_acres) : undefined,
+        base_market_value: l.base_market_value ? Number(l.base_market_value) : undefined,
+        escalation_from_ts: l.escalation_from_ts ? Number(l.escalation_from_ts) : undefined,
+        rate_snapshot: l.rate_snapshot,
+        valuation_cert_file_ids: l.valuation_cert_file_ids,
+      })),
+    };
+  }
+
+  async findProposalWithSchedules(proposal_id: string): Promise<any | null> {
+    const proposal = await db.acq_proposal.findUnique({
+      where: { proposal_id },
+      include: {
+        plot_schedule: true,
+      },
+    });
+    if (!proposal) return null;
+    const project = await db.project.findUnique({ where: { projCd: proposal.proj_cd } });
+    return {
+      ...proposal,
+      mst_project: project || null,
+    };
+  }
+
   async updatePayrollFactor(id: string, factor: string): Promise<PayrollHeader> {
     const updated = await db.compensation_payroll.update({
       where: { id },

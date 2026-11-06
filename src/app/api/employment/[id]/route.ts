@@ -96,7 +96,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!app) return notFound('Employment application not found')
 
     const projectClient = db.project
-    const project = await projectClient.findUnique({ where: { projCd: app.project_id } })
+    const project = await projectClient.findUnique({ where: { projCd: app.proj_cd } })
     const temporal = await employmentLedgerTemporalService.getApplicationTemporalStatus(app.application_id)
 
     return ok({

@@ -3270,6 +3270,40 @@ export async function seedTranslations(db: PrismaClient) {
       "en": "Formvi XOR Description",
       "hi": "Formvi XOR Description"
     }
+  },
+  "possession": {
+    "no_coords_title": {
+      "en": "No boundary coordinates recorded",
+      "hi": "कोई सीमा निर्देशांक दर्ज नहीं किया गया"
+    },
+    "no_coords_desc": {
+      "en": "Add points manually, import KML / GeoJSON, or detect current GPS location.",
+      "hi": "बिंदुओं को मैन्युअल रूप से जोड़ें, KML / GeoJSON आयात करें, या वर्तमान GPS स्थान का पता लगाएं।"
+    },
+    "no_photos_title": {
+      "en": "No boundary photos attached",
+      "hi": "कोई सीमा फ़ोटो संलग्न नहीं है"
+    },
+    "no_photos_desc": {
+      "en": "Attach geotagged field photos of pillars and boundary demarcation.",
+      "hi": "खंभों और सीमा सीमांकन के जियोटैग्ड फ़ील्ड फ़ोटो संलग्न करें।"
+    },
+    "no_structures_title": {
+      "en": "No PAF census structures mapped to this proposal",
+      "hi": "इस प्रस्ताव से कोई पीएएफ जनगणना संरचनाएं मैप नहीं की गई हैं"
+    },
+    "no_structures_desc": {
+      "en": "If dwellings or assets exist on ground, ensure PAF census records are uploaded and linked.",
+      "hi": "यदि जमीन पर आवास या संपत्तियां मौजूद हैं, तो सुनिश्चित करें कि पीएएफ जनगणना रिकॉर्ड अपलोड और लिंक किए गए हैं।"
+    },
+    "error.at_least_one_coord": {
+      "en": "At least one valid boundary coordinate is required",
+      "hi": "कम से कम एक मान्य सीमा निर्देशांक आवश्यक है"
+    },
+    "error.no_plot_schedule": {
+      "en": "No land schedule plots found for this proposal. Please ensure schedule plots are configured before recording field inspection.",
+      "hi": "इस प्रस्ताव के लिए कोई भूमि अनुसूची भूखंड नहीं मिला। कृपया फ़ील्ड निरीक्षण रिकॉर्ड करने से पहले सुनिश्चित करें कि अनुसूची भूखंड कॉन्फ़िगर किए गए हैं।"
+    }
   }
 }
 

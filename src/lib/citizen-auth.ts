@@ -4,11 +4,12 @@
 // citizen login can coexist in the same browser without clobbering each other.
 import { cookies, headers } from 'next/headers'
 import { randomUUID } from 'crypto'
-import { db } from '@/lib/db'
 import { authConfig } from '@/core/config/auth.config'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
+import { Container } from '@/core/di/Container'
+import { nowEpoch } from '@/shared/utils/epoch'
 
 export const CITIZEN_SESSION_COOKIE = authConfig.cookies.citizenSession
 const CITIZEN_SESSION_TTL_MS = 24 * 60 * 60 * 1000 // 24h — citizen sessions are shorter-lived than employee ones
@@ -35,10 +36,10 @@ export const getCurrentCitizen = async function (): Promise<CitizenAuthUser | nu
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (!token) return null
 
-  const session = await db.session.findUnique({ where: { token } })
+  const session = await Container.citizenRepository.findSessionByToken(token)
   if (!session || session.expires_at < new Date()) return null
 
-  const account = await db.account.findUnique({ where: { id: session.citizen_id } })
+  const account = await Container.citizenRepository.findAccountById(session.citizen_id)
   if (!account || account.status !== 'ACTIVE') return null
 
   let plainPan: string | null = null
@@ -101,10 +102,14 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
   const token = randomUUID() + randomUUID().replace(/-/g, '')
   const expires_at = new Date(Date.now() + CITIZEN_SESSION_TTL_MS)
 
-  await db.session.create({
-    data: { id: randomUUID(), citizen_id, token, expires_at },
+  await Container.citizenRepository.createSession({
+    id: randomUUID(),
+    citizen_id,
+    token,
+    expires_at,
   })
 
+  // F-07: Audit dispatch failure must be non-blocking for login session issuance
   try {
     const ipAddress = await getRealIp()
     const h = await headers()
@@ -113,8 +118,12 @@ export async function createCitizenSessionToken(citizen_id: string): Promise<{
       userId: citizen_id,
       ipAddress: ipAddress ?? undefined,
       userAgent: h.get('user-agent') ?? undefined,
-    }).catch(() => {})
-  } catch {}
+    }).catch(() => {
+      // Non-blocking: audit failure does not break citizen login
+    })
+  } catch {
+    // Non-blocking: header retrieval or audit error gracefully ignored
+  }
 
   const cookieOpts = {
     httpOnly: true as const,
@@ -150,7 +159,8 @@ export async function destroyCitizenSession(): Promise<void> {
   const cookieStore = await cookies()
   const token = cookieStore.get(CITIZEN_SESSION_COOKIE)?.value
   if (token) {
-    await db.session.deleteMany({ where: { token } }).catch(() => {})
+    // F-07: Non-blocking session destruction in DB
+    await Container.citizenRepository.deleteSessionByToken(token).catch(() => {})
   }
   cookieStore.delete(CITIZEN_SESSION_COOKIE)
   cookieStore.delete(authConfig.cookies.citizenSessionTimestamp)
@@ -182,36 +192,21 @@ export async function bindCitizenAccount(opts: {
 
   // Link to master.land_owner when this PAN already exists there (claims pipeline
   // created it), so citizen.account.owner_id reflects the temporal evolution rule.
-  const owner = await db.land_owner.findUnique({ where: { pan_hash } })
+  const owner = await Container.citizenRepository.findLandOwnerByPanHash(pan_hash)
 
-  const account = await db.account.upsert({
-    where: { pan_hash },
-    update: {
-      pan_number_enc: pan_number_enc || undefined,
-      mobile_number_enc: mobile_number_enc || undefined,
-      full_name: opts.fullName || undefined,
-      father_husband_name: opts.fatherHusbandName || undefined,
-      gender: opts.gender || undefined,
-      date_of_birth: opts.dateOfBirth || undefined,
-      kyc_status: 'VERIFIED',
-      status: 'ACTIVE',
-      owner_id: owner?.owner_id ?? undefined,
-      updt_ts: BigInt(Math.floor(Date.now() / 1000)),
-      updt_by: 'citizen-portal',
-    } as any,
-    create: {
-      pan_hash,
-      pan_number_enc,
-      mobile_number_enc,
-      full_name: opts.fullName,
-      father_husband_name: opts.fatherHusbandName || null,
-      gender: opts.gender || null,
-      date_of_birth: opts.dateOfBirth || null,
-      kyc_status: 'VERIFIED',
-      status: 'ACTIVE',
-      owner_id: owner?.owner_id ?? null,
-      updt_by: 'citizen-portal',
-    } as any,
+  const account = await Container.citizenRepository.upsertAccount({
+    pan_hash,
+    pan_number_enc,
+    mobile_number_enc,
+    full_name: opts.fullName || undefined,
+    father_husband_name: opts.fatherHusbandName || undefined,
+    gender: opts.gender || undefined,
+    date_of_birth: opts.dateOfBirth || undefined,
+    kyc_status: 'VERIFIED',
+    status: 'ACTIVE',
+    owner_id: owner?.owner_id ?? undefined,
+    updt_ts: nowEpoch(),
+    updt_by: 'citizen-portal',
   })
 
   // Record DPDP Act citizen consent
@@ -220,22 +215,31 @@ export async function bindCitizenAccount(opts: {
     const h = await headers()
     const consentText = opts.consentText || 'I confirm that the provided name, PAN, DOB and mobile details are accurate and belong to me as per official records.'
 
-    await db.$executeRawUnsafe(
-      `INSERT INTO citizen.consent (id, citizen_id, purpose, consent_text, ip_address, user_agent, granted_at)
-       VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, now())`,
-      account.id,
-      'KYC_AND_CLAIM_SUBMISSION',
-      consentText,
-      ipAddress ?? null,
-      h.get('user-agent') ?? null
-    ).catch(() => {})
+    // Record DPDP Act citizen consent using repository (F-07: non-blocking for registration flow)
+    try {
+      await Container.citizenRepository.recordConsent({
+        citizen_id: account.id,
+        purpose: 'KYC_AND_CLAIM_SUBMISSION',
+        consent_text: consentText,
+        ip_address: ipAddress ?? undefined,
+        user_agent: h.get('user-agent') ?? undefined,
+      }).catch((e) => {
+        // Non-blocking: log warning but continue without aborting KYC
+        console.warn('Citizen consent record non-fatal error:', e)
+      })
+    } catch {
+      // Guard against unexpected runtime error
+    }
 
+    // F-07: Non-blocking audit logging
     await Audit.logCustomAction({
       activity: 'Citizen KYC binding & Consent (PAN + verified mobile)',
       userId: account.id,
       ipAddress: ipAddress ?? undefined,
     }).catch(() => {})
-  } catch {}
+  } catch {
+    // Non-blocking: outer error guard
+  }
 
   return { account }
 }
@@ -247,22 +251,5 @@ export async function findCitizenByMobile(mobileDigits: string): Promise<any | n
   const cleanMobile = mobileDigits.replace(/\D/g, '')
   if (!cleanMobile || cleanMobile.length < 10) return null
 
-  // 1. Check citizen.account (active accounts)
-  const allCitizens = await db.account.findMany({
-    where: { status: 'ACTIVE' },
-  })
-
-  const matchedCitizen = allCitizens.find((c) => {
-    if (!c.mobile_number_enc) return false
-    try {
-      const dec = IdentityCryptoService.decrypt(c.mobile_number_enc)
-      return dec === cleanMobile
-    } catch {
-      return false
-    }
-  })
-
-  if (matchedCitizen) return matchedCitizen
-
-  return null
+  return await Container.citizenRepository.findAccountByMobile(cleanMobile)
 }

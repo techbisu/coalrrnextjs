@@ -16,8 +16,8 @@ export async function seedEmploymentApplication(db: PrismaClient) {
     data: {
       application_id: randomUUID(),
       application_code: 'EMP-2026-0117',
-      project_id: project.projCd,
-      nominee_pool_id: pool.pool_id,
+      proj_cd: project.projCd,
+      pool_id: pool.pool_id,
       nominee_pan_hash: pool.nominee_pan_hash,
       nominee_name: pool.nominee_name,
       state: 'POOLING',

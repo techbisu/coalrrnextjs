@@ -85,6 +85,31 @@ export class IdentityCryptoService {
   }
 
   /**
+   * Deterministic HMAC-SHA256 hash of a verified mobile number.
+   * Strips all non-digit characters, normalizes country code (+91 / 0) if present,
+   * and computes HMAC-SHA256.
+   * Used for deterministic indexed mobile lookups when supported.
+   */
+  static hashMobileNumber(mobile: string | null | undefined): string | null {
+    if (!mobile || !mobile.trim()) return null
+    let clean = mobile.replace(/\D/g, '')
+    if (!clean) return null
+    if (clean.length === 12 && clean.startsWith('91')) {
+      clean = clean.slice(-10)
+    } else if (clean.length === 11 && clean.startsWith('0')) {
+      clean = clean.slice(-10)
+    }
+    return crypto.createHmac('sha256', PAN_HASH_SECRET).update(clean).digest('hex')
+  }
+
+  /**
+   * Alias for hashMobileNumber.
+   */
+  static hashMobile(mobile: string | null | undefined): string | null {
+    return IdentityCryptoService.hashMobileNumber(mobile)
+  }
+
+  /**
    * Returns the last 4 characters of a plain-text PAN for safe display.
    * e.g., "ABCDE1234F" -> "234F"
    */

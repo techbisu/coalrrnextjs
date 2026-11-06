@@ -6,8 +6,14 @@
  */
 
 import { PrismaDisbursementRepository } from '@/infrastructure/persistence/repositories/PrismaDisbursementRepository'
+import { PrismaConvergenceRepository } from '@/infrastructure/persistence/repositories/PrismaConvergenceRepository'
+import { ConvergenceService } from '@/modules/disbursement/services/ConvergenceService'
+import { FormDLedgerService } from '@/modules/disbursement/services/FormDLedgerService'
 import { CheckConvergenceUseCase } from '@/application/use-cases/disbursement/CheckConvergenceUseCase'
 import { CreateDisbursementOrderUseCase } from '@/application/use-cases/disbursement/CreateDisbursementOrderUseCase'
+import { CreateDisbursementBatchUseCase } from '@/application/use-cases/disbursement/CreateDisbursementBatchUseCase'
+import { ReleaseDisbursementBatchUseCase } from '@/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase'
+import { SettleDisbursementBatchUseCase } from '@/application/use-cases/disbursement/SettleDisbursementBatchUseCase'
 import { ExecuteDisbursementPaymentUseCase } from '@/application/use-cases/disbursement/ExecuteDisbursementPaymentUseCase'
 import { TransformToTribunalUseCase } from '@/application/use-cases/disbursement/TransformToTribunalUseCase'
 import { ApproveDisbursementOrderUseCase } from '@/application/use-cases/disbursement/ApproveDisbursementOrderUseCase'
@@ -16,13 +22,24 @@ import { ProcessMonthlyAnnuitiesUseCase } from '@/application/use-cases/disburse
 import { TransferAnnuitySuccessorUseCase } from '@/application/use-cases/disbursement/TransferAnnuitySuccessorUseCase'
 import { ReconcileDisbursementOrderUseCase } from '@/application/use-cases/disbursement/ReconcileDisbursementOrderUseCase'
 import { ReverseLedgerEntryUseCase } from '@/application/use-cases/disbursement/ReverseLedgerEntryUseCase'
-import { DisbursementSecurityService } from '@/modules/disbursement/services/DisbursementSecurityService'
+import {
+  DisbursementSecurityService,
+  disbursementSecurityService,
+} from '@/modules/disbursement/services/DisbursementSecurityService'
 import { transactionManager } from './transaction.di'
+
+export { disbursementSecurityService }
 
 const globalForDisbursementDI = globalThis as unknown as {
   disbursementRepository?: PrismaDisbursementRepository
+  convergenceRepository?: PrismaConvergenceRepository
+  convergenceService?: ConvergenceService
+  formDLedgerService?: FormDLedgerService
   checkConvergenceUseCase?: CheckConvergenceUseCase
   createDisbursementOrderUseCase?: CreateDisbursementOrderUseCase
+  createDisbursementBatchUseCase?: CreateDisbursementBatchUseCase
+  releaseDisbursementBatchUseCase?: ReleaseDisbursementBatchUseCase
+  settleDisbursementBatchUseCase?: SettleDisbursementBatchUseCase
   executeDisbursementPaymentUseCase?: ExecuteDisbursementPaymentUseCase
   transformToTribunalUseCase?: TransformToTribunalUseCase
   approveDisbursementOrderUseCase?: ApproveDisbursementOrderUseCase
@@ -31,11 +48,21 @@ const globalForDisbursementDI = globalThis as unknown as {
   transferAnnuitySuccessorUseCase?: TransferAnnuitySuccessorUseCase
   reconcileDisbursementOrderUseCase?: ReconcileDisbursementOrderUseCase
   reverseLedgerEntryUseCase?: ReverseLedgerEntryUseCase
-  disbursementSecurityService?: DisbursementSecurityService
 }
 
 export const disbursementRepository =
   globalForDisbursementDI.disbursementRepository ?? new PrismaDisbursementRepository()
+
+export const convergenceRepository =
+  globalForDisbursementDI.convergenceRepository ?? new PrismaConvergenceRepository()
+
+export const convergenceService =
+  globalForDisbursementDI.convergenceService ??
+  new ConvergenceService(convergenceRepository)
+
+export const formDLedgerService =
+  globalForDisbursementDI.formDLedgerService ??
+  new FormDLedgerService(disbursementRepository)
 
 export const checkConvergenceUseCase =
   globalForDisbursementDI.checkConvergenceUseCase ??
@@ -44,6 +71,31 @@ export const checkConvergenceUseCase =
 export const createDisbursementOrderUseCase =
   globalForDisbursementDI.createDisbursementOrderUseCase ??
   new CreateDisbursementOrderUseCase(disbursementRepository, transactionManager)
+
+export const createDisbursementBatchUseCase =
+  globalForDisbursementDI.createDisbursementBatchUseCase ??
+  new CreateDisbursementBatchUseCase(
+    disbursementRepository,
+    convergenceService,
+    transactionManager
+  )
+
+export const releaseDisbursementBatchUseCase =
+  globalForDisbursementDI.releaseDisbursementBatchUseCase ??
+  new ReleaseDisbursementBatchUseCase(
+    disbursementRepository,
+    formDLedgerService,
+    transactionManager,
+    disbursementSecurityService
+  )
+
+export const settleDisbursementBatchUseCase =
+  globalForDisbursementDI.settleDisbursementBatchUseCase ??
+  new SettleDisbursementBatchUseCase(
+    disbursementRepository,
+    formDLedgerService,
+    transactionManager
+  )
 
 export const executeDisbursementPaymentUseCase =
   globalForDisbursementDI.executeDisbursementPaymentUseCase ??
@@ -77,14 +129,16 @@ export const reverseLedgerEntryUseCase =
   globalForDisbursementDI.reverseLedgerEntryUseCase ??
   new ReverseLedgerEntryUseCase(disbursementRepository)
 
-export const disbursementSecurityService =
-  globalForDisbursementDI.disbursementSecurityService ??
-  new DisbursementSecurityService()
-
 if (process.env.NODE_ENV !== 'production') {
   globalForDisbursementDI.disbursementRepository = disbursementRepository
+  globalForDisbursementDI.convergenceRepository = convergenceRepository
+  globalForDisbursementDI.convergenceService = convergenceService
+  globalForDisbursementDI.formDLedgerService = formDLedgerService
   globalForDisbursementDI.checkConvergenceUseCase = checkConvergenceUseCase
   globalForDisbursementDI.createDisbursementOrderUseCase = createDisbursementOrderUseCase
+  globalForDisbursementDI.createDisbursementBatchUseCase = createDisbursementBatchUseCase
+  globalForDisbursementDI.releaseDisbursementBatchUseCase = releaseDisbursementBatchUseCase
+  globalForDisbursementDI.settleDisbursementBatchUseCase = settleDisbursementBatchUseCase
   globalForDisbursementDI.executeDisbursementPaymentUseCase = executeDisbursementPaymentUseCase
   globalForDisbursementDI.transformToTribunalUseCase = transformToTribunalUseCase
   globalForDisbursementDI.approveDisbursementOrderUseCase = approveDisbursementOrderUseCase
@@ -93,5 +147,4 @@ if (process.env.NODE_ENV !== 'production') {
   globalForDisbursementDI.transferAnnuitySuccessorUseCase = transferAnnuitySuccessorUseCase
   globalForDisbursementDI.reconcileDisbursementOrderUseCase = reconcileDisbursementOrderUseCase
   globalForDisbursementDI.reverseLedgerEntryUseCase = reverseLedgerEntryUseCase
-  globalForDisbursementDI.disbursementSecurityService = disbursementSecurityService
 }

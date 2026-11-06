@@ -617,3 +617,156 @@
   - Tests: `tests/unit/workflow/simplification/section-resolution.test.ts`
 - **Enforcement Layer**: SectionRegistry Pure Evaluator Functions + Forward Transition Boundary Gates
 - **Last Verified**: 2026-10-17
+
+---
+
+### BR-42 (Statutory Invariant BR-37): Statutory Compensation Calculation Engine, CBA/RFCTLARR Award Precision & Banker's Rounding (HALF_EVEN)
+- **Category**: Financial Calculation / Statutory Compensation / Mathematical Precision (M4)
+- **Rule Statement**:
+  1. **Mode-Specific Compensation Formulations**:
+     - **RFCTLARR 2013**: Land Base Value $= \text{Circle Rate} \times \text{Multiplication Factor} \times \text{Acres}$. Solatium $= 100\%$ on $(\text{Land Base} + \text{Valuation Assets})$. Escalation $= 12\%$ per annum on Land Base only, from Section 19 notification date up to award date.
+     - **CBA Act 1957 (Standard)**: Land Base Value $= \text{Market Value at S.9 Date} \times \text{Acres}$. Solatium $= 30\%$ on $(\text{Land Base} + \text{Valuation Assets})$. Escalation $= 12\%$ per annum on Land Base only, from Section 9 Gazette publication date up to award date.
+     - **CBA Act 1957 (Section 14(1) Agreed)**: Land Base Value $= \text{Agreed Rate} \times \text{Acres}$. Implements Additive Interpretation (30% solatium and 12% p.a. escalation on agreed base) pending final statutory determination.
+     - **Direct Purchase (Mode 6)**: Negotiated Rate $\times$ Acres. 0% solatium, 0% escalation.
+  2. **Multiplication Factor Scope**:
+     Multiplication factor ($1.00$ to $2.00$) applies strictly and exclusively to RFCTLARR 2013. Bypassed ($1.00$) for CBA and Direct Purchase by statute.
+  3. **Escalation Precision**:
+     Escalation is calculated strictly on Land Base Value. Accrues at $0.12 \times \text{Years}$ from statutory notification date, computed using exact calendar day math without floating-point degradation.
+  4. **Banker's Rounding (`HALF_EVEN`)**:
+     All currency amounts, intermediate values, and line item awards are computed with arbitrary precision via `decimal.js` and rounded to 2 decimal places using Banker's Rounding (`roundToBankers(amount, 2)` / IEEE 754-2008 `HALF_EVEN`). Truncation bias is strictly eliminated to maintain exact $₹0.00$ valuation reconciliation.
+  5. **Immutable Rate Snapshot**:
+     Every compensation line item persists a complete JSONB `rate_snapshot` capturing base rates, circle rates, solatium percentage, escalation years, and timestamp for perpetual audit defense.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/payrolls/compensation-math.test.ts`)
+- **Code & Catalog Evidence**:
+  - Calculation Service: `src/modules/payrolls/services/CompensationCalculationService.ts`
+  - Formatter / Rounder: `src/lib/utils/formatters.ts` (`roundToBankers`, `formatINR`)
+  - SQL Routine: `payroll.calculate_award` (M38 parity)
+  - Unit Tests: `tests/unit/payrolls/compensation-math.test.ts`
+- **Enforcement Layer**: Pure Domain Service (`decimal.js`) + Banker's Rounding SSoT + PostgreSQL Stored Routine
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-43 (Statutory Invariant BR-38): Statutory 4-Way Convergence Gate Verification Join before Payment Allocation
+- **Category**: Statutory Disbursement / Inter-Module Boundary / Convergence Gate (M8 / C8)
+- **Rule Statement**:
+  1. **Mandatory 4-Way Convergence Invariant**:
+     No compensation payment order, disbursement batch, or RTGS transmission file may be generated or released unless all 4 statutory tracks have converged for every payee line:
+     $$\text{Convergence} \iff \text{AwardPublished} \land \text{PaymentEligible} \land (\text{Possession TAKEN} \lor \text{Mode 6 DP Bypass}) \land \text{PAF Census LOCKED}$$
+  2. **The Four Statutory Pillars**:
+     - **Pillar 1 (Award Published)**: `payroll.compensation_payroll.state = 'AwardPublished'` (or `status = 'AWARD_GENERATED'`). CMD sanction must be complete and 21-day statutory notice cleared.
+     - **Pillar 2 (Claim Payment-Eligible)**: `claims.form_i_claim.claim_state = 'PaymentEligible'` (or `TribunalDeposited` for disputed claims). Title scrutiny, khatian shares, and PAN verification confirmed.
+     - **Pillar 3 (Possession Taken or DP Bypass)**:
+       - *CBA (Mode 1) & RFCTLARR (Mode 2)*: Physical possession must be proven on the specific schedules (`poss_status = 'TAKEN'` or `'SIGNED_LOCKED'`) verified via per-payee schedule containment (`@>`).
+       - *Direct Purchase (Mode 6)*: Physical possession pre-payment is statutorily bypassed per BR-4; registered private sale deed (`deed_reg_no IS NOT NULL`) legally permits consideration payout.
+     - **Pillar 4 (PAF Census Locked)**: `paf.paf_family.census_state = 'LOCKED'` with `pan_verified = true` and zero unresolved flagged assets.
+  3. **Fail-Closed Diagnostics**:
+     Evaluation via `ConvergenceGate.evaluate()` returns `ConvergenceDiagnosis` with `missing_pillars` (`AWARD_NOT_PUBLISHED`, `CLAIM_NOT_PAYMENT_ELIGIBLE`, `POSSESSION_NOT_TAKEN`, `CENSUS_NOT_LOCKED`). `ConvergenceGate.assertConverged()` aborts fail-closed on any unsatisfied pillar.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/integration/contracts/c8-convergence-join.test.ts` & `tests/unit/disbursement/convergence-gate.test.ts`)
+- **Code & Catalog Evidence**:
+  - Gate: `src/modules/disbursement/services/ConvergenceGate.ts`
+  - Engine: `src/modules/disbursement/services/ConvergenceService.ts`
+  - Repository: `src/infrastructure/persistence/repositories/PrismaConvergenceRepository.ts`
+  - SQL Procedure: `disbursement.check_convergence`
+- **Enforcement Layer**: ConvergenceGate Boundary Validator + Stored Procedure + Ambient Transaction Manager (DEC-17)
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-44 (Financial Invariant BR-39): Form-D Append-Only Financial Ledger Immutability & Cryptographic Idempotency Key ($C9$)
+- **Category**: Financial Audit / Ledger Immutability / Double-Pay Prevention (M8 / C9)
+- **Rule Statement**:
+  1. **Append-Only Immutability**:
+     `disbursement.form_d_ledger` is strictly append-only. UPDATE and DELETE privileges are permanently revoked at the PostgreSQL database grant level. Financial corrections require append-only reversal entries with negative amounts and `REV:` prefixed keys.
+  2. **Authoritative SHA-256 Idempotency Key**:
+     Every financial ledger transaction MUST compute a cryptographic SHA-256 idempotency key:
+     $$\text{IdempotencyKey} = \text{SHA-256}(\text{batchId} : \text{lineId} : \text{claimId} : \text{amount.toFixed(2)} : \text{ifsc})$$
+     Backed by PostgreSQL unique constraint `UNIQUE (idempotency_key)`. Duplicate release requests return the existing ledger record idempotently (`already_existed = true`), guaranteeing zero duplicate payments.
+  3. **Batch Lifecycle Progression**:
+     Batches progress strictly through $\text{DRAFT} \to \text{RELEASED} \to \text{SETTLED}$.
+     - *Release* (`releaseDisbursementBatchUseCase`): Authorizes batch release, sets Form-D records to `RELEASED`, generates bank transmission file, and records whole-batch SHA-256 `batch_hash`.
+     - *Settle* (`settleDisbursementBatchUseCase`): Enforces bank UTR reference recording, sets Form-D records and batch to `SETTLED`, and automatically promotes linked `claims.form_i_claim` to `Paid` status.
+  4. **RFC 4180 Banking File Export**:
+     Bank transmission files conform strictly to RFC 4180 CSV specifications with a 7-column layout (Line Seq, Beneficiary Name, Account Number, IFSC, Banker's rounded Amount, Transaction Reference, Narration) and a whole-batch SHA-256 checksum for banking portal validation.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/disbursement/FormDLedgerService.test.ts` & `tests/unit/disbursement/BankBatchFileGenerator.test.ts`)
+- **Code & Catalog Evidence**:
+  - Service: `src/modules/disbursement/services/FormDLedgerService.ts`
+  - Generator: `src/modules/disbursement/services/BankBatchFileGenerator.ts`
+  - Use Cases: `src/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase.ts`, `SettleDisbursementBatchUseCase.ts`
+  - Database Table: `disbursement.form_d_ledger` (`form_d_ledger_idempotency_key_key`)
+- **Enforcement Layer**: PostgreSQL Schema Unique Constraints + Cryptographic SHA-256 Hasher + SettleDisbursementBatchUseCase Atomic Transaction
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-45: Boundary Demarcation Perimeter Closure Tolerance (≤ 0.50 m) & GPS Positional Accuracy (≤ 3.0 m)
+- **Category**: Physical Possession / Geodetic Boundary Invariant
+- **Rule Statement**:
+  1. **Traverse Sequence & Minimum Pillars**:
+     Boundary demarcation requires a closed traverse of at least 3 non-collinear pillars ($P_1, P_2, \dots, P_n$) enclosing the acquired land parcel.
+  2. **GPS Positional Accuracy**:
+     Every boundary demarcation GPS coordinate must satisfy an accuracy threshold of $\le 3.0\text{ m}$ (`MAX_ACCURACY_THRESHOLD_METERS = 3.0`). Any pillar exceeding $3.0\text{ m}$ positional uncertainty halts certification.
+  3. **Strict Perimeter Closure Error**:
+     Calculated using the great-circle Haversine formula on the WGS84 ellipsoid ($R = 6,371,000\text{ m}$). The perimeter closure error (geodesic distance between the final pillar $P_n$ and the origin pillar $P_1$) must satisfy:
+     $$\Delta_{\text{closure}} = d(P_n, P_1) \le 0.50\text{ m} \quad (\text{`MAX_CLOSURE_ERROR_METERS = 0.5`})$$
+     Demarcations with closure error $> 0.50\text{ m}$ are rejected fail-closed with `CLOSURE_ERROR_EXCEEDS_TOLERANCE`.
+  4. **Pillar Structural Integrity**:
+     All demarcation pillars must be in `INSTALLED_INTACT` condition. Pillars marked `DAMAGED`, `DISPLACED`, or `MISSING` immediately halt statutory Form-IV generation.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/possession/boundary-demarcation.test.ts` & `tests/unit/possession/generate-form-iv.test.ts`)
+- **Code & Catalog Evidence**:
+  - Domain Service: `src/domain/services/possession/BoundaryDemarcationService.ts`
+  - Resolver: `src/modules/document-engine/application/resolvers/FormIVPossessionResolver.ts`
+  - Use Case: `src/application/use-cases/possession/GenerateFormIvCertificateUseCase.ts`
+  - Database Table: `possession.record` (`pillars`, `gps_trace`, `geofence_valid`)
+- **Enforcement Layer**: Pure Domain Service (`BoundaryDemarcationService`) + Form-IV Resolver + Use Case Boundary Gate
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-46: Displaced Family Homestead Loss Invariant & 1-Plot-per-Displaced-PAF Resettlement Colony Allotment Invariant
+- **Category**: Statutory R&R / Entitlement Invariant
+- **Rule Statement**:
+  1. **Displaced Family Classification**:
+     A Project Affected Family (PAF) is classified as **Displaced** strictly upon the loss of their residential dwelling / homestead structure. Families losing only agricultural or tenancy land are classified as **Affected** and are statutorily barred from housing packages and shifting allowances.
+  2. **Statutory Housing Entitlement Scale**:
+     Displaced families receive:
+     - Developed Resettlement Colony House Plot: $100\text{ m}^2$ in rural areas, $50\text{ m}^2$ in urban areas, OR
+     - Cash-in-Lieu of House: ₹3,00,000 in rural areas, ₹5,00,000 in urban areas.
+  3. **Statutory Allowances**:
+     - Transportation / Shifting Allowance: Flat ₹50,000 per displaced family.
+     - Subsistence Allowance: Flat ₹36,000 (₹3,000/month for 12 months) per displaced family.
+     - Cattle Shed / Artisan Grant: ₹25,000 for families owning livestock, dairy, cattle shed, or artisan equipment.
+     - Additional Vulnerability Grant: ₹50,000 for SC, ST, BPL, female-headed, or disabled families.
+  4. **Strict 1-Plot-per-Displaced-PAF Colony Allotment Invariant**:
+     Exactly one developed resettlement colony plot (`rnr.colony_plot`) may be allotted per displaced PAF family head (`paf_id`). Re-allotment attempts fail closed with `FAMILY_ALREADY_ALLOTTED`.
+  5. **Banker's Rounding (`HALF_EVEN`)**:
+     All cash entitlements materialize into `rnr.payroll_line` computed via arbitrary-precision `decimal.js` with Banker's Rounding (`ROUND_HALF_EVEN`) to exactly 2 decimal places.
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/rnr-payrolls/rnr-entitlement-calculation.test.ts`, `colony-plot-allotment.test.ts`, `populate-rnr-payroll-lines.test.ts`)
+- **Code & Catalog Evidence**:
+  - Domain Service: `src/domain/services/rnr/RnrEntitlementCalculationService.ts`
+  - Use Cases: `src/application/use-cases/rnr-payrolls/AllotColonyPlotUseCase.ts`, `PopulateRnrPayrollLinesUseCase.ts`
+  - Database Table: `rnr.colony_plot` (`uq_colony_plot_allotment`), `rnr.payroll_line`
+- **Enforcement Layer**: Domain Entitlement Engine + Use Case Verification Gate + Database Unique Constraints
+- **Last Verified**: 2026-10-27
+
+---
+
+### BR-47: Encroachment Zero-Tolerance Blocker on Pillar 3 Physical Possession in 4-Way Convergence Join
+- **Category**: Statutory Disbursement / Convergence Gate Invariant
+- **Rule Statement**:
+  1. **Zero-Tolerance Active Encroachment Invariant**:
+     Any candidate plot carrying an active encroachment under the Public Premises (Eviction of Unauthorised Occupants) Act 1971 / CBA Act Section 10 immediately fails Pillar 3 (Physical Possession) in the statutory 4-Way Convergence Gate Join with error code `ENCROACHMENT_ACTIVE_BLOCKER`:
+     $$\text{Active Encroachment} \implies \text{Pillar 3 FAILS} \implies \text{Convergence BLOCKED}$$
+  2. **Active vs Resolved Encroachment Statuses**:
+     - **Active Statuses** (Statutory Blockers): `DETECTED`, `PP_ACT_NOTICE_1_SERVED`, `EVICTION_ORDERED`, `POLICE_REQUISITIONED`.
+     - **Resolved Statuses** (Clear Possession): `DEMOLISHED_VACATED`, `CLOSED`.
+  3. **Direct Purchase (Mode 6) Bypass**:
+     In accordance with statutory private land conveyance, Direct Purchase bypasses physical possession and encroachment blockers upon verified registered sale deed execution (`deed_reg_no IS NOT NULL`).
+- **Verification Status**: **HOLDS** (Empirically verified in `tests/unit/possession/convergence-encroachment-gate.test.ts` & `tests/unit/possession/encroachment-management.test.ts`)
+- **Code & Catalog Evidence**:
+  - Gate: `src/modules/disbursement/services/ConvergenceGate.ts`
+  - Join Engine: `src/modules/disbursement/services/ConvergenceService.ts`
+  - Repository: `src/infrastructure/persistence/repositories/PrismaEncroachmentRepository.ts`
+  - Use Cases: `RecordEncroachmentUseCase.ts`, `IssueEvictionNoticeUseCase.ts`, `ResolveEncroachmentUseCase.ts`
+- **Enforcement Layer**: ConvergenceGate Boundary Join + Encroachment Repository + Public Premises Eviction State Machine
+- **Last Verified**: 2026-10-27

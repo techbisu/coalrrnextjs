@@ -2,7 +2,7 @@
 import { ok, badRequest, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
-import { getEligibleRnrFamiliesUseCase } from '@/infrastructure/di/Container'
+import { rnrPayrollQueryService } from '@/infrastructure/di/Container'
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
       return badRequest('proposal_id query parameter is required')
     }
 
-    const result = await getEligibleRnrFamiliesUseCase.execute({ proposal_id })
+    const result = await rnrPayrollQueryService.getEligibleFamilies(proposal_id)
 
     if (result.isSuccess) {
       return ok(result.value)

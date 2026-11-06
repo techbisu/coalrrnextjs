@@ -1,9 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
-import { Container, resolverRegistry } from '@/infrastructure/di/Container'
-import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/WorkflowTargetResolverRegistry'
-import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { signDocumentUseCase } from '@/infrastructure/di/Container'
 import { hasAnyPermission } from '@/core/authorization/utils/auth-user-guards'
 
 export async function POST(req: NextRequest) {
@@ -38,174 +36,35 @@ export async function POST(req: NextRequest) {
       return badRequest('instanceId, sig_permission (or role), and signatureText are required')
     }
 
-    const instance = await Container.documentInstanceRepository.findById(instanceId)
-    if (!instance) return badRequest('Document instance not found')
-
-    // 1. Server-side Permission Validation (Strict Security Guard)
-    const isAuthorized =
-      // Exact semantics: the specific signature permission, the generic sign
-      // permission, or wildcard privilege — never a role-name heuristic.
-      hasAnyPermission(auth.user, [targetPerm, 'document.sign'])
-
+    // Server-side Permission Validation (Strict Security Guard)
+    const isAuthorized = hasAnyPermission(auth.user, [targetPerm, 'document.sign'])
     if (!isAuthorized) {
       return NextResponse.json({ error: `Forbidden: Missing signature permission ${targetPerm}` }, { status: 403 })
     }
 
-    // 2. Resolve current workflow state for the entity (generic — uses moduleCode + entityType from caller)
-    const currentState = await resolveCurrentWorkflowState(
-      moduleCode || MODULE_CODES.LAND_SCHEDULE,
-      entityType || CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE,
-      instance.application_id
-    )
-
-    // 3. Resolve signature rules from the AUTHORITATIVE document_template_signature table
-    //    (not from the stale resolver_signatures_json stored on the instance)
-    const sigReq = await Container.documentSignatureRequirementResolver.resolve(
-      instance.template_code,
-      instance.signature_data_json,
-      currentState
-    )
-
-    if (!sigReq.hasSignatureRules) {
-      return badRequest('No signature rules configured for this document template')
-    }
-
-    const sortedRules = [...sigReq.allRules].sort((a, b) => (a.display_order || 0) - (b.display_order || 0))
-    const existingSigs = Array.isArray(instance.signature_data_json) ? (instance.signature_data_json as any[]) : []
-
-    const targetRuleNorm = targetPerm.includes('.')
-      ? targetPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-      : targetPerm.replace(/[-_]/g, '').toLowerCase()
-
-    // 4. Validate that the requested signature is configured on the template
-    const isValidRule = sigReq.allRules.some(rule => {
-      const ruleNorm = rule.sig_permission.includes('.')
-        ? rule.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-        : rule.sig_permission.replace(/[-_]/g, '').toLowerCase()
-      return rule.sig_permission === targetPerm || ruleNorm === targetRuleNorm
+    const result = await signDocumentUseCase.execute({
+      instanceId,
+      targetPerm,
+      signatureText,
+      moduleCode,
+      entityType,
+      user: {
+        id: auth.user.id,
+        name: auth.user.name,
+        email: auth.user.email,
+        designation: (auth.user as any).designation,
+        roles: auth.user.roles,
+        permissions: auth.user.permissions,
+      },
     })
 
-    if (!isValidRule) {
-      return badRequest(`Signature '${targetPerm}' is not configured for this document template`)
+    if (result.isFailure) {
+      return badRequest(result.error)
     }
 
-    // 5. Sequential Step Validation — enforce display_order ordering
-    const targetRuleIndex = sortedRules.findIndex(r => {
-      const rNorm = r.sig_permission.includes('.')
-        ? r.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-        : r.sig_permission.replace(/[-_]/g, '').toLowerCase()
-      return r.sig_permission === targetPerm || rNorm === targetRuleNorm
-    })
-
-    if (targetRuleIndex > 0) {
-      for (let k = 0; k < targetRuleIndex; k++) {
-        const prev = sortedRules[k]
-        const prevNorm = prev.sig_permission.includes('.')
-          ? prev.sig_permission.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : prev.sig_permission.replace(/[-_]/g, '').toLowerCase()
-        const isPrevSigned = existingSigs.some(s => {
-          const sPerm = s.sig_permission || s.role || ''
-          const sNorm = sPerm.includes('.')
-            ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-            : sPerm.replace(/[-_]/g, '').toLowerCase()
-          return sPerm === prev.sig_permission || sNorm === prevNorm
-        })
-        if (prev.is_required && !isPrevSigned) {
-          return badRequest(`Sequential error: Step ${k + 1} (${prev.sig_permission}) must be signed before step ${targetRuleIndex + 1}`)
-        }
-      }
-    }
-
-    const userName = auth.user.name || auth.user.email || 'Authorized Signee'
-    const designation = auth.user.designation || (auth.user.roles?.[0] ? auth.user.roles[0].replace(/_/g, ' ') : 'Officer')
-    const signedAtIso = new Date().toISOString()
-    const dateStr = new Date(signedAtIso).toLocaleDateString('en-IN')
-    const formattedSignatureText = `[ DIGITALLY SIGNED &\nVERIFIED ]\nSignee: ${userName}\nDate: ${dateStr}\nRef: SEAL-${instanceId.slice(0, 8).toUpperCase()}`
-
-    let signedPayloadHash: string | undefined = undefined;
-    try {
-      const resolver = resolverRegistry.getResolver(instance.template_code);
-      const resolvedData = await resolver.resolve(instance.application_id!, {
-        form_data: (instance.form_data as any) || {},
-        context_id: instance.context_id || undefined,
-      });
-      const { DocumentFingerprintService } = await import('@/modules/document-engine/domain/services/DocumentFingerprintService');
-      signedPayloadHash = DocumentFingerprintService.computeResolverPayloadHash(resolvedData);
-    } catch (hashErr) {
-      console.warn('[sign/route] Could not compute signedPayloadHash on sign:', hashErr);
-    }
-
-    const updatedSigs = [
-      ...existingSigs.filter((s: any) => {
-        const sPerm = s.sig_permission || s.role || ''
-        const sNorm = sPerm.includes('.')
-          ? sPerm.split('.').pop()?.replace(/[-_]/g, '').toLowerCase()
-          : sPerm.replace(/[-_]/g, '').toLowerCase()
-        return sPerm !== targetPerm && sNorm !== targetRuleNorm
-      }),
-      {
-        role: targetPerm,
-        sig_permission: targetPerm,
-        signatureText: formattedSignatureText,
-        signedAt: signedAtIso,
-        userId: auth.user.id,
-        userName,
-        userDesignation: designation,
-        signedPayloadHash,
-      }
-    ]
-
-    await Container.documentInstanceRepository.update(instanceId, {
-      signature_data_json: updatedSigs,
-      status: 'QUEUED',
-    } as any)
-
-    // Queue background generation job via JobDispatcherService
-    try {
-      await Container.jobDispatcher.dispatch('generateDocument', { instanceId })
-
-      // AUTO-COMPLETE WORKFLOW TASK (Task-Driven Engine)
-      // NOTE: entityType is optional — looks up the process_instance via entity_id only.
-      if (instance.application_id) {
-        await Container.workflowTaskService.completeSignatureTaskForEntity({
-          entityId: instance.application_id,
-          templateCode: instance.template_code,
-          userId: Number(auth.user.id),
-          userName,
-        });
-      }
-
-    } catch (dispatchErr: any) {
-      console.error(`[POST /api/document-engine/sign] Dispatch failed for ${instanceId}:`, dispatchErr)
-      await Container.documentInstanceRepository.update(instanceId, { status: 'DRAFT' } as any)
-      throw dispatchErr
-    }
-
-    return ok({ success: true, status: 'QUEUED', signatures: updatedSigs })
+    return ok(result.value)
   } catch (error: any) {
     console.error('Error signing document:', error)
     return serverError('Failed to apply signature to document', error.message)
-  }
-}
-
-/**
- * Resolve the current workflow state for an entity.
- * Uses the generic workflowTargetResolverRegistry — no module-specific logic.
- * Falls back to 'Drafting' if resolution fails.
- */
-async function resolveCurrentWorkflowState(
-  moduleCode: string,
-  entityType: string,
-  applicationId: string
-): Promise<string> {
-  try {
-    const status = await workflowTargetResolverRegistry.resolveStatus(
-      moduleCode,
-      entityType,
-      applicationId
-    )
-    return status?.currentStateCode || 'Drafting'
-  } catch {
-    return 'Drafting'
   }
 }

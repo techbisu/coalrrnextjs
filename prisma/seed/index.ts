@@ -3,7 +3,8 @@ import { seedSysConfig } from './sys_config.seed'
 import { seedTranslations } from './translations.seed'
 import { seedUsers } from './user.seed'
 import { seedRole } from './role.seed'
-import { seedEventRegistry } from './event_registry.seed'
+// F-05: event_registry unwired — legacy event registry pruned; runtime events use InProcessEventBus
+// import { seedEventRegistry } from './event_registry.seed'
 import { seedNotificationTemplate } from './notification_template.seed'
 import { seedNotificationRule } from './notification_rule.seed'
 import { seedAuthOtpNotifications } from './seed-auth-otp-notification'
@@ -65,7 +66,7 @@ async function main() {
     await seedM2WalkWorld(db)
     
     // 4. Events & Notifications
-    await seedEventRegistry(db)
+    // await seedEventRegistry(db) — F-05: pruned in favor of InProcessEventBus
     // await seedNotificationTemplate(db)
     // await seedNotificationRule(db)
     await seedAuthOtpNotifications(db)

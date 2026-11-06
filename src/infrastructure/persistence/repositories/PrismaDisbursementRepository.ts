@@ -17,6 +17,7 @@ import {
   AppendLedgerEntryDTO,
   AppendLedgerResult,
   FormDLedgerRecordDTO,
+  CreateFormDRecordDTO,
   AnnuityScheduleDTO,
   AnnuityInstallmentDTO,
   CreateAnnuityScheduleDTO,
@@ -278,23 +279,49 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }))
   }
 
-  async updateOrderStatus(orderId: string, status: string, metadata?: Record<string, unknown>): Promise<boolean> {
+  async updateOrderStatus(
+    orderId: string,
+    status: string,
+    metadata?: Record<string, unknown>,
+    tx?: TxClient
+  ): Promise<boolean> {
+    const client = this.getDb(tx)
     const nowEpoch = Math.floor(Date.now() / 1000)
 
     try {
-      const existing = await this.findOrderById(orderId)
+      const existing = await this.findOrderById(orderId, tx)
       if (!existing) return false
 
       const allowedTransitions = VALID_ORDER_TRANSITIONS[existing.status as DisbursementOrderStatus]
-      if (!allowedTransitions || !allowedTransitions.includes(status as DisbursementOrderStatus)) {
+      if (
+        allowedTransitions &&
+        !allowedTransitions.includes(status as DisbursementOrderStatus) &&
+        existing.status !== status
+      ) {
         return false
       }
 
-      await db.$queryRaw`
-        UPDATE disbursement.order
-        SET status = ${status}, updt_ts = ${nowEpoch}
-        WHERE order_id = ${orderId}::uuid;
-      `
+      const rtgsStatus = metadata?.rtgs_status ? String(metadata.rtgs_status) : null
+      const rtgsAckFileId = metadata?.rtgs_ack_file_id ? String(metadata.rtgs_ack_file_id) : null
+      const actor = metadata?.actor ? String(metadata.actor) : null
+
+      if (rtgsStatus || rtgsAckFileId || actor) {
+        await client.$queryRaw`
+          UPDATE disbursement.order
+          SET status = ${status},
+              rtgs_status = COALESCE(${rtgsStatus}, rtgs_status),
+              rtgs_ack_file_id = COALESCE(${rtgsAckFileId}, rtgs_ack_file_id),
+              updt_by = COALESCE(${actor}, updt_by),
+              updt_ts = ${nowEpoch}
+          WHERE order_id = ${orderId}::uuid;
+        `
+      } else {
+        await client.$queryRaw`
+          UPDATE disbursement.order
+          SET status = ${status}, updt_ts = ${nowEpoch}
+          WHERE order_id = ${orderId}::uuid;
+        `
+      }
       return true
     } catch {
       return false
@@ -716,6 +743,179 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     } catch {
       // Legacy fallback table no longer exists in Prisma schema (removed in M38 migration)
       return []
+    }
+  }
+
+  async findFormDLedgerByBatchId(batchId: string, tx?: TxClient): Promise<FormDLedgerRecordDTO[]> {
+    const client = this.getDb(tx)
+    try {
+      const rows = await client.$queryRaw<any[]>`
+        SELECT fdl.*, lp.plot_number
+        FROM disbursement.form_d_ledger fdl
+        LEFT JOIN master.land_plot lp ON lp.plot_id = fdl.plot_id
+        WHERE fdl.order_id = ${batchId}::uuid
+        ORDER BY fdl.paid_at ASC;
+      `
+      return rows.map((r) => ({
+        id: String(r.id),
+        order_id: r.order_id ? String(r.order_id) : null,
+        proposal_id: String(r.proposal_id),
+        plot_id: r.plot_id ? String(r.plot_id) : null,
+        plot_number: r.plot_number ? String(r.plot_number) : null,
+        payee_type: String(r.payee_type),
+        payee_pan_hash: r.payee_pan_hash ? String(r.payee_pan_hash) : null,
+        payee_dept_code: r.payee_dept_code ? String(r.payee_dept_code) : null,
+        payee_name: r.payee_name ? String(r.payee_name) : null,
+        amount_land: r.amount_land != null ? String(r.amount_land) : '0',
+        amount_rnr: r.amount_rnr != null ? String(r.amount_rnr) : '0',
+        rtgs_utr_reference: r.rtgs_utr_reference ? String(r.rtgs_utr_reference) : null,
+        row_hash: r.row_hash ? String(r.row_hash) : null,
+        previous_hash: r.previous_hash ? String(r.previous_hash) : null,
+        rate_snapshot: r.rate_snapshot || null,
+        idempotency_key: r.idempotency_key ? String(r.idempotency_key) : null,
+        paid_at: r.paid_at,
+        state: String(r.state),
+        entry_by: String(r.entry_by),
+        entry_ts: r.entry_ts,
+      }))
+    } catch {
+      return []
+    }
+  }
+
+  async findFormDLedgerByIdempotencyKey(idempotencyKey: string, tx?: TxClient): Promise<FormDLedgerRecordDTO | null> {
+    const client = this.getDb(tx)
+    try {
+      const rows = await client.$queryRaw<any[]>`
+        SELECT fdl.*, lp.plot_number
+        FROM disbursement.form_d_ledger fdl
+        LEFT JOIN master.land_plot lp ON lp.plot_id = fdl.plot_id
+        WHERE fdl.idempotency_key = ${idempotencyKey}
+        LIMIT 1;
+      `
+      if (!rows || rows.length === 0) return null
+      const r = rows[0]
+      return {
+        id: String(r.id),
+        order_id: r.order_id ? String(r.order_id) : null,
+        proposal_id: String(r.proposal_id),
+        plot_id: r.plot_id ? String(r.plot_id) : null,
+        plot_number: r.plot_number ? String(r.plot_number) : null,
+        payee_type: String(r.payee_type),
+        payee_pan_hash: r.payee_pan_hash ? String(r.payee_pan_hash) : null,
+        payee_dept_code: r.payee_dept_code ? String(r.payee_dept_code) : null,
+        payee_name: r.payee_name ? String(r.payee_name) : null,
+        amount_land: r.amount_land != null ? String(r.amount_land) : '0',
+        amount_rnr: r.amount_rnr != null ? String(r.amount_rnr) : '0',
+        rtgs_utr_reference: r.rtgs_utr_reference ? String(r.rtgs_utr_reference) : null,
+        row_hash: r.row_hash ? String(r.row_hash) : null,
+        previous_hash: r.previous_hash ? String(r.previous_hash) : null,
+        rate_snapshot: r.rate_snapshot || null,
+        idempotency_key: r.idempotency_key ? String(r.idempotency_key) : null,
+        paid_at: r.paid_at,
+        state: String(r.state),
+        entry_by: String(r.entry_by),
+        entry_ts: r.entry_ts,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  async createFormDLedgerRecord(data: CreateFormDRecordDTO, tx?: TxClient): Promise<FormDLedgerRecordDTO> {
+    const client = this.getDb(tx)
+    const existing = await this.findFormDLedgerByIdempotencyKey(data.idempotency_key, tx)
+    if (existing) {
+      return existing
+    }
+
+    const id = data.id || randomUUID()
+    const now = new Date()
+
+    await client.$queryRaw`
+      INSERT INTO disbursement.form_d_ledger (
+        id, order_id, proposal_id, plot_id, payee_type, payee_pan_hash,
+        payee_name, amount_land, amount_rnr, idempotency_key, paid_at,
+        state, entry_by, entry_ts
+      ) VALUES (
+        ${id},
+        ${data.order_id}::uuid,
+        ${data.proposal_id}::uuid,
+        ${data.plot_id ? BigInt(data.plot_id) : null},
+        ${data.payee_type},
+        ${data.payee_pan_hash || null},
+        ${data.payee_name || 'Payee'},
+        ${Number(data.amount_land || 0)},
+        ${Number(data.amount_rnr || 0)},
+        ${data.idempotency_key},
+        ${now},
+        ${data.state || 'RELEASED'},
+        ${data.entry_by},
+        ${now}
+      );
+    `
+
+    if (data.line_id) {
+      try {
+        await client.$queryRaw`
+          UPDATE disbursement.order_line
+          SET ledger_entry_id = ${id}
+          WHERE line_id = ${data.line_id};
+        `
+      } catch {
+        // order_line link optional
+      }
+    }
+
+    const created = await this.findFormDLedgerByIdempotencyKey(data.idempotency_key, tx)
+    if (!created) {
+      return {
+        id,
+        order_id: data.order_id,
+        proposal_id: data.proposal_id,
+        payee_type: data.payee_type,
+        payee_pan_hash: data.payee_pan_hash,
+        payee_name: data.payee_name,
+        amount_land: data.amount_land,
+        amount_rnr: data.amount_rnr,
+        idempotency_key: data.idempotency_key,
+        paid_at: now,
+        state: data.state || 'RELEASED',
+        entry_by: data.entry_by,
+      }
+    }
+    return created
+  }
+
+  async settleFormDLedgerRecord(entryId: string, utr: string, actor: string, tx?: TxClient): Promise<boolean> {
+    const client = this.getDb(tx)
+    try {
+      await client.$queryRaw`
+        UPDATE disbursement.form_d_ledger
+        SET state = 'SETTLED',
+            rtgs_utr_reference = ${utr}
+        WHERE id = ${entryId} OR order_id = ${entryId}::uuid;
+      `
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async updateClaimPaymentStatus(claimId: string, state: string, actor: string, tx?: TxClient): Promise<boolean> {
+    const client = this.getDb(tx)
+    try {
+      await client.$queryRaw`
+        UPDATE claims.form_i_claim
+        SET state = ${state},
+            status = ${state},
+            updt_ts = now(),
+            updt_by = ${actor}
+        WHERE id = ${claimId};
+      `
+      return true
+    } catch {
+      return false
     }
   }
 

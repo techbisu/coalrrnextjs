@@ -7,6 +7,11 @@ export const Container = {
   ...InfraContainer.Container,
   workflowTaskRepository,
   getWorkflowInboxUseCase,
+  encroachmentRepository: InfraContainer.encroachmentRepository,
+  possessionRepository: InfraContainer.possessionRepository,
+  recordEncroachmentUseCase: InfraContainer.recordEncroachmentUseCase,
+  issueEvictionNoticeUseCase: InfraContainer.issueEvictionNoticeUseCase,
+  resolveEncroachmentUseCase: InfraContainer.resolveEncroachmentUseCase,
 }
 
 export * from '@/infrastructure/di/Container'

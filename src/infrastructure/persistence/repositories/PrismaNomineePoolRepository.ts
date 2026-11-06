@@ -3,13 +3,15 @@ import { Decimal } from 'decimal.js'
 import { randomUUID, createHash } from 'crypto'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { getDisplayPlotNo } from '@/shared/utils/plot.utils'
-import { 
-  INomineePoolRepository, 
-  PoolDashboardDto, 
-  CreatePoolInput, 
+import {
+  INomineePoolRepository,
+  PoolDashboardDto,
+  CreatePoolInput,
   AddContributionInput,
   NominateEmploymentInput,
-  FormDNominationInput
+  FormDNominationInput,
+  CreateNomineePoolParams,
+  PaginatedNomineePoolsResult
 } from '@/modules/employment/interfaces/INomineePoolRepository'
 import { employmentConfig } from '@/core/config/employment.config'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
@@ -425,9 +427,9 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
 
     const dbPlots = plotIds.length > 0
       ? await db.form_i_claim_plot.findMany({
-          where: { id: { in: plotIds } },
-          include: { form_i_claim: true },
-        })
+        where: { id: { in: plotIds } },
+        include: { form_i_claim: true },
+      })
       : []
 
     const validPlots = dbPlots.length > 0 ? dbPlots : (claim.form_i_claim_plot || [])
@@ -624,7 +626,7 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           p.opted_monetary_in_lieu_of_employment !== true &&
           String(p.opted_monetary_in_lieu_of_employment).toLowerCase() !== 'true'
         const unoptedPlots = rawPlots.filter(isUnopted)
-        
+
         const unoptedShareAcres = unoptedPlots.reduce((sum: number, p: any) => sum + (Number(p.own_share_acres || (p as any).share_acres) || 0), 0)
         const plotNumbersStr = unoptedPlots.map((p: any) => (p as any).display_plot_no || p.plot_no || (p as any).plot_number).filter(Boolean).join(', ')
 
@@ -637,14 +639,14 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
           form_i_claim_plot: unoptedPlots,
           nominee_info: contrib
             ? {
-                id: contrib.id,
-                pool_id: contrib.pool_id,
-                nominee_name: contrib.nominee_pool.nominee_name,
-                pooled_acreage: Number(contrib.nominee_pool.pooled_acreage ?? 0),
-                apply_button_unlocked: contrib.nominee_pool.apply_button_unlocked,
-                share_acres: Number(contrib.share_acres ?? 0),
-                status: 'NOMINATED',
-              }
+              id: contrib.id,
+              pool_id: contrib.pool_id,
+              nominee_name: contrib.nominee_pool.nominee_name,
+              pooled_acreage: Number(contrib.nominee_pool.pooled_acreage ?? 0),
+              apply_button_unlocked: contrib.nominee_pool.apply_button_unlocked,
+              share_acres: Number(contrib.share_acres ?? 0),
+              status: 'NOMINATED',
+            }
             : null,
         }
       })
@@ -687,11 +689,11 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     const poolIds = submittedPools.map((p) => p.pool_id)
     const signedAttachments = poolIds.length > 0
       ? await db.file_attachment.findMany({
-          where: {
-            entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
-            entity_id: { in: poolIds },
-          },
-        })
+        where: {
+          entity_type: { in: [CHECKABLE_ENTITY_TYPES.NOMINEE_POOL, 'NOMINEE_POOL'] },
+          entity_id: { in: poolIds },
+        },
+      })
       : []
     const signedDocMap = new Map(signedAttachments.map((a) => [a.entity_id, a.file_id]))
 
@@ -699,9 +701,9 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
     const ndClaimIds = [...new Set(ndAllContribs.map((c) => c.form_i_claim_id ?? c.share_register?.claim_id).filter(Boolean))] as string[]
     const ndClaimRows = ndClaimIds.length
       ? await db.form_i_claim.findMany({
-          where: { id: { in: ndClaimIds } },
-          select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
-        })
+        where: { id: { in: ndClaimIds } },
+        select: { id: true, claim_code: true, citizen_id_hash: true, claimant_name: true, form_i_claim_plot: true },
+      })
       : []
     const ndClaimMap = new Map(ndClaimRows.map((c) => [c.id, c]))
 
@@ -749,5 +751,223 @@ export class PrismaNomineePoolRepository implements INomineePoolRepository {
       pending_nomination_count: eligiblePlots.filter((p: any) => !p.nominee_info).length,
     }
   }
-}
 
+  async createNomineePoolWithContributions(params: CreateNomineePoolParams, tx?: any): Promise<any> {
+    const client = tx || db
+    const pool_id = params.pool_id || randomUUID()
+    const now = nowEpoch()
+
+    const pool = await client.employment_nominee_pool.create({
+      data: {
+        pool_id,
+        proj_cd: params.proj_cd,
+        nominee_pan_hash: params.nominee_pan_hash,
+        nominee_name: params.nominee_name,
+        nominee_pan_last4: params.nominee_pan_last4 || params.nominee_pan_hash.slice(-4),
+        relationship_with_landloser: params.relationship_with_landloser,
+        owner_id: params.owner_id || null,
+        pooled_acreage: params.pooled_acreage.toString(),
+        threshold_met: params.threshold_met,
+        apply_button_unlocked: params.apply_button_unlocked,
+        status: params.status,
+        threshold_met_ts: params.threshold_met ? now : null,
+        entry_by: params.entry_by,
+        entry_ts: now,
+        updt_ts: now,
+      },
+    })
+
+    const createdContributions: any[] = []
+    for (const contrib of params.contributions) {
+      const contribution = await client.employment_nominee_pool_contribution.create({
+        data: {
+          id: randomUUID(),
+          pool_id,
+          share_reg_id: contrib.share_reg_id,
+          share_acres: contrib.share_acres.toString(),
+          owner_id: contrib.owner_id || null,
+          plot_id: contrib.plot_id || null,
+          form_i_claim_id: contrib.form_i_claim_id || null,
+          status: employmentConfig.contributionStatuses.ACTIVE,
+          xor_checked: true,
+          nomination_source: employmentConfig.nominationSources.PORTAL,
+          entry_by: params.entry_by,
+          entry_ts: now,
+          updt_ts: now,
+        },
+      })
+      createdContributions.push(contribution)
+
+      // BR-2 XOR Burn: Record area consumption in entitlement ledger to block cash-in-lieu
+      await client.entitlement_ledger.create({
+        data: {
+          entry_id: randomUUID(),
+          proj_cd: params.proj_cd,
+          delta_type: 'AREA_CONSUMED',
+          payee_pan_hash: params.nominee_pan_hash,
+          share_reg_id: contrib.share_reg_id,
+          nominee_pool_id: pool_id,
+          area_delta_acres: contrib.share_acres.toString(),
+          reason: 'XOR burn: land share pledged to nominee pool for statutory employment',
+          entry_by: params.entry_by,
+          entry_ts: now,
+        },
+      })
+    }
+
+    return {
+      ...pool,
+      nominee_pool_contribution: createdContributions,
+    }
+  }
+
+  async findActiveContributionByShare(shareRegId: string, tx?: any): Promise<any | null> {
+    const client = tx || db
+    return client.employment_nominee_pool_contribution.findFirst({
+      where: {
+        share_reg_id: shareRegId,
+        status: employmentConfig.contributionStatuses.ACTIVE,
+      },
+      include: {
+        nominee_pool: true,
+      },
+    })
+  }
+
+  async verifyPool(poolId: string, actorId: string, remarks?: string, tx?: any): Promise<any> {
+    const client = tx || db
+    const now = nowEpoch()
+    return client.employment_nominee_pool.update({
+      where: { pool_id: poolId },
+      data: {
+        threshold_met: true,
+        apply_button_unlocked: true,
+        status: employmentConfig.poolStatuses.THRESHOLD_MET,
+        threshold_met_ts: now,
+        updt_by: actorId,
+        updt_ts: now,
+      },
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+      },
+    })
+  }
+
+  async findPoolsPaginated(query: { page: number; limit: number; status?: string; proj_cd?: string; search?: string }): Promise<PaginatedNomineePoolsResult> {
+    const { page, limit, status, proj_cd, search } = query
+    const skip = (page - 1) * limit
+
+    const where: any = {}
+    if (status) {
+      where.status = status
+    }
+    if (proj_cd) {
+      where.proj_cd = proj_cd
+    }
+    if (search) {
+      where.OR = [
+        { nominee_name: { contains: search, mode: 'insensitive' } },
+        { nominee_pan_hash: { contains: search } },
+      ]
+    }
+
+    const [pools, total] = await Promise.all([
+      db.employment_nominee_pool.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { entry_ts: 'desc' },
+        include: {
+          nominee_pool_contribution: true,
+          application: true,
+        },
+      }),
+      db.employment_nominee_pool.count({ where }),
+    ])
+
+    return { pools, total }
+  }
+
+  async findPoolDetail(poolId: string): Promise<any | null> {
+    return db.employment_nominee_pool.findUnique({
+      where: { pool_id: poolId },
+      include: {
+        nominee_pool_contribution: {
+          include: {
+            share_register: true,
+          },
+        },
+        application: true,
+      },
+    })
+  }
+
+  async hasAppointedApplication(nomineePanHash: string): Promise<boolean> {
+    const application = await db.application.findFirst({
+      where: {
+        nominee_pan_hash: nomineePanHash,
+        state: { in: [employmentConfig.appStates.APPOINTED] },
+      },
+      select: { application_id: true },
+    })
+    return !!application
+  }
+
+  async hasJobConsumed(nomineePanHash: string): Promise<boolean> {
+    const ledger = await db.entitlement_ledger.findFirst({
+      where: {
+        payee_pan_hash: nomineePanHash,
+        delta_type: 'JOB_CONSUMED',
+      },
+      select: { entry_id: true },
+    })
+    return !!ledger
+  }
+
+  async isMonetaryExhausted(params: { nomineePanHash?: string; shareRegId?: string }): Promise<boolean> {
+    const ledgerOr: any[] = []
+    if (params.nomineePanHash) ledgerOr.push({ payee_pan_hash: params.nomineePanHash })
+    if (params.shareRegId) ledgerOr.push({ share_reg_id: params.shareRegId })
+    if (ledgerOr.length === 0) return false
+
+    const monetaryExhausted = await db.entitlement_ledger.findFirst({
+      where: {
+        OR: ledgerOr,
+        delta_type: 'AREA_EXHAUSTED_MONETARY',
+      },
+      select: { entry_id: true },
+    })
+    return !!monetaryExhausted
+  }
+
+  async hasMonetaryInLieuOpted(claimId: string): Promise<boolean> {
+    const monetaryPlot = await db.form_i_claim_plot.findFirst({
+      where: { form_i_claim_id: claimId, opted_monetary_in_lieu: true },
+      select: { id: true },
+    })
+    return !!monetaryPlot
+  }
+
+  async getShareAndPlotStatus(shareRegId: string): Promise<{ shareStatus: string; possStatus?: string | null } | null> {
+    const share = await db.share_register.findUnique({
+      where: { share_reg_id: shareRegId },
+      select: { share_status: true, schedule_id: true },
+    })
+    if (!share) return null
+
+    let possStatus: string | null = null
+    if (share.schedule_id) {
+      const plot = await db.plot_schedule.findUnique({
+        where: { schedule_id: typeof share.schedule_id === 'bigint' ? share.schedule_id : BigInt(share.schedule_id) },
+        select: { poss_status: true },
+      })
+      possStatus = plot?.poss_status ?? null
+    }
+
+    return { shareStatus: share.share_status, possStatus }
+  }
+}

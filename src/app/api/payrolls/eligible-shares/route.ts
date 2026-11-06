@@ -1,7 +1,7 @@
 import { ok, badRequest, serverError } from '../../_lib';
 import type { NextRequest } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
-import { getEligibleSharesUseCase } from '@/infrastructure/di/Container';
+import { payrollQueryService } from '@/infrastructure/di/Container';
 
 export async function GET(req: NextRequest) {
   try {
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       return badRequest('proposal_id query parameter is required');
     }
 
-    const result = await getEligibleSharesUseCase.execute(proposalId);
+    const result = await payrollQueryService.getEligibleShares(proposalId);
     if (result.isFailure) {
       return serverError('Failed to fetch eligible shares', result.error);
     }

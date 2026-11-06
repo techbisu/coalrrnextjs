@@ -1,0 +1,247 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { PopulateRnrPayrollLinesUseCase } from '@/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase';
+import {
+  IRnrPayrollRepository,
+  RnrPayrollData,
+  RnrPayrollLineData,
+} from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+import { PafFamilyCensusInput } from '@/domain/services/rnr/RnrEntitlementCalculationService';
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService';
+import Decimal from 'decimal.js';
+
+class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
+  payrolls: Map<string, RnrPayrollData> = new Map();
+  lines: Map<string, RnrPayrollLineData> = new Map();
+
+  findAll = vi.fn().mockImplementation(async () => Array.from(this.payrolls.values()));
+  findById = vi.fn().mockImplementation(async (id: string) => this.payrolls.get(id) || null);
+  count = vi.fn().mockImplementation(async () => this.payrolls.size);
+  findBuilderData = vi.fn().mockResolvedValue([]);
+  create = vi.fn().mockImplementation(async (data) => {
+    const p: RnrPayrollData = {
+      id: `p-${Date.now()}`,
+      project_id: data.project_id,
+      payroll_code: data.payroll_code || 'RNR-P-01',
+      state: 'Drafting',
+      family_count: 0,
+      total_award: '0.00',
+      total_value: '0.00',
+      entry_ts: new Date().toISOString(),
+      updt_ts: new Date().toISOString(),
+      lines: [],
+    };
+    this.payrolls.set(p.id, p);
+    return p;
+  });
+  addLine = vi.fn().mockImplementation(async (data) => {
+    const id = `line-${this.lines.size + 1}`;
+    const line: RnrPayrollLineData = {
+      ...data,
+      id,
+      entry_ts: new Date().toISOString(),
+    };
+    this.lines.set(id, line);
+    const p = this.payrolls.get(data.payroll_id);
+    if (p) {
+      p.lines = p.lines || [];
+      p.lines.push(line);
+    }
+    return line;
+  });
+  findLineById = vi.fn().mockImplementation(async (id: string) => this.lines.get(id) || null);
+  findLineByAssetId = vi.fn().mockImplementation(async (assetId: string) => {
+    for (const l of this.lines.values()) {
+      if (l.paf_asset_id === assetId) return l;
+    }
+    return null;
+  });
+  updateLine = vi.fn().mockImplementation(async (id: string, data) => {
+    const l = this.lines.get(id);
+    if (!l) throw new Error('Not found');
+    Object.assign(l, data);
+    return l;
+  });
+  deleteLine = vi.fn().mockImplementation(async (id: string) => {
+    this.lines.delete(id);
+  });
+  generateVulnerabilityLines = vi.fn().mockResolvedValue({ count: 0, total_extra: '0.00' });
+  updateState = vi.fn().mockImplementation(async (id: string, state: string) => {
+    const p = this.payrolls.get(id);
+    if (!p) throw new Error('Not found');
+    p.state = state;
+    return p;
+  });
+  allocateAwardNo = vi.fn().mockResolvedValue('RNR/PROJ/0001');
+  recomputeTotal = vi.fn().mockImplementation(async (payrollId: string) => {
+    const p = this.payrolls.get(payrollId);
+    if (!p) return { family_count: 0, total_award: '0.00' };
+
+    const pafIds = new Set<string>();
+    let total = new Decimal(0);
+    for (const l of this.lines.values()) {
+      if (l.payroll_id === payrollId) {
+        if (l.paf_id) pafIds.add(l.paf_id);
+        total = total.plus(new Decimal(l.amount || '0'));
+      }
+    }
+    p.family_count = pafIds.size;
+    p.total_award = total.toFixed(2);
+    p.total_value = total.toFixed(2);
+    return { family_count: p.family_count, total_award: p.total_award };
+  });
+  delete = vi.fn().mockResolvedValue(undefined);
+}
+
+describe('PopulateRnrPayrollLinesUseCase', () => {
+  let repo: MockRnrPayrollRepositoryForPopulate;
+  let useCase: PopulateRnrPayrollLinesUseCase;
+
+  const mockFamilies: PafFamilyCensusInput[] = [
+    {
+      paf_id: 'PAF_DISPLACED_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      family_head_name: 'Doman Mahto',
+      pan_hash: 'd6b1d1234567890abcdef1234567890abcdef1234567890abcdef1234567890ab',
+      pan_last4: '1234',
+      is_urban: false,
+      is_female_headed: true, // Vulnerable!
+      housing_option: 'CASH_IN_LIEU',
+      paf_assets: [
+        {
+          asset_id: 'AST_HOUSE_01',
+          asset_class: 'STRUCTURE',
+          asset_type: 'HOMESTEAD',
+          description: 'Dwelling house',
+        },
+        {
+          asset_id: 'AST_SHED_01',
+          asset_class: 'STRUCTURE',
+          asset_type: 'CATTLE_SHED',
+          description: 'Cattle shed with 2 oxen',
+        },
+      ],
+    },
+    {
+      paf_id: 'PAF_AFFECTED_02',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      family_head_name: 'Budhan Manjhi',
+      pan_no: 'ABCDE1234F',
+      pan_last4: '1234',
+      is_urban: false,
+      sc_st_obc: 'ST', // Vulnerable non-displaced
+      category: 'LAND_LOSER',
+      paf_assets: [
+        {
+          asset_id: 'AST_LAND_01',
+          asset_class: 'LAND',
+          asset_type: 'AGRICULTURAL',
+        },
+      ],
+    },
+  ];
+
+  beforeEach(() => {
+    repo = new MockRnrPayrollRepositoryForPopulate();
+    useCase = new PopulateRnrPayrollLinesUseCase(repo);
+
+    repo.payrolls.set('PAYROLL_DRAFT_01', {
+      id: 'PAYROLL_DRAFT_01',
+      project_id: 'PROJ_01',
+      payroll_code: 'RNR-2026-DRAFT',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      state: 'Drafting',
+      family_count: 0,
+      total_award: '0.00',
+      total_value: '0.00',
+      entry_ts: new Date().toISOString(),
+      updt_ts: new Date().toISOString(),
+    });
+
+    repo.payrolls.set('PAYROLL_SUBMITTED_02', {
+      id: 'PAYROLL_SUBMITTED_02',
+      project_id: 'PROJ_01',
+      payroll_code: 'RNR-2026-SUBMITTED',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      state: 'UnitSubmitted',
+      family_count: 0,
+      total_award: '0.00',
+      total_value: '0.00',
+      entry_ts: new Date().toISOString(),
+      updt_ts: new Date().toISOString(),
+    });
+  });
+
+  it('materializes all statutory entitlement lines for eligible PAF census families', async () => {
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_DRAFT_01',
+      proposal_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(true);
+    if (!result.isSuccess) return;
+
+    expect(result.value.payroll_id).toBe('PAYROLL_DRAFT_01');
+    expect(result.value.families_processed).toBe(2);
+
+    // Family 1 (Displaced + Vulnerable + Cattle Shed):
+    // 1. HOUSE_CASH_IN_LIEU (300,000)
+    // 2. SHIFTING (50,000)
+    // 3. SUBSISTENCE (36,000)
+    // 4. CATTLE_SHED (25,000)
+    // 5. VULNERABLE (50,000)
+    // Subtotal = 461,000
+    //
+    // Family 2 (Non-displaced + Vulnerable ST):
+    // 1. VULNERABLE (50,000)
+    // Subtotal = 50,000
+    //
+    // Total lines = 5 + 1 = 6 lines
+    // Total amount = 461,000 + 50,000 = 511,000
+    expect(result.value.lines_created).toBe(6);
+    expect(result.value.total_materialized).toBe('511000.00');
+
+    // Verify lines saved in repo
+    expect(repo.lines.size).toBe(6);
+
+    const f1Lines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_DISPLACED_01');
+    expect(f1Lines.length).toBe(5);
+    expect(f1Lines.map((l) => l.line_kind)).toEqual(
+      expect.arrayContaining(['HOUSE_CASH_IN_LIEU', 'SHIFTING', 'SUBSISTENCE', 'CATTLE_SHED', 'VULNERABLE'])
+    );
+
+    const f2Lines = Array.from(repo.lines.values()).filter((l) => l.paf_id === 'PAF_AFFECTED_02');
+    expect(f2Lines.length).toBe(1);
+    expect(f2Lines[0].line_kind).toBe('VULNERABLE');
+    expect(f2Lines[0].amount).toBe('50000.00');
+
+    // Verify PAN hash computation for family with pan_no
+    const expectedPanHash = IdentityCryptoService.hashPAN('ABCDE1234F');
+    expect(f2Lines[0].payee_pan_hash).toBe(expectedPanHash);
+
+    // Verify payroll updated totals
+    const updatedPayroll = repo.payrolls.get('PAYROLL_DRAFT_01');
+    expect(updatedPayroll?.family_count).toBe(2);
+    expect(updatedPayroll?.total_award).toBe('511000.00');
+  });
+
+  it('rejects line population if payroll is not in Drafting state', async () => {
+    const result = await useCase.execute({
+      payroll_id: 'PAYROLL_SUBMITTED_02',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('PAYROLL_NOT_IN_DRAFTING');
+  });
+
+  it('rejects if payroll is not found', async () => {
+    const result = await useCase.execute({
+      payroll_id: 'NON_EXISTENT_PAYROLL',
+      families: mockFamilies,
+    });
+
+    expect(result.isSuccess).toBe(false);
+    expect(result.error).toContain('not found');
+  });
+});

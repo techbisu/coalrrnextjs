@@ -93,7 +93,7 @@ export class PriorPurchaseResolutionService {
             SELECT SUM(ms.mutated_acres)
             FROM master.mutation_share ms
             JOIN master.mutation m ON m.mutation_id = ms.mutation_id
-            WHERE ms.khatian_share_id = ks.share_id
+            WHERE ms.share_id = ks.share_id
               AND m.status IN ('APPLIED', 'PROCESSED')
           ), 0)::numeric as pending_mutation_acres
         FROM master.khatian_share ks

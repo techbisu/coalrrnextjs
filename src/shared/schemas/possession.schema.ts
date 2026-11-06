@@ -176,3 +176,67 @@ export const SupersedePossessionRecordSchema = z.object({
 }).strict();
 
 export type SupersedePossessionRecordInput = z.input<typeof SupersedePossessionRecordSchema>;
+
+// ==========================================
+// Statutory Demarcation & Handover Schemas
+// ==========================================
+
+export const PossessionHandoverTypeEnum = z.enum(['PHYSICAL', 'SYMBOLIC']);
+export type PossessionHandoverType = z.infer<typeof PossessionHandoverTypeEnum>;
+
+export const DemarcationPillarStatusEnum = z.enum([
+  'INSTALLED_INTACT',
+  'DAMAGED',
+  'DISPLACED',
+  'MISSING',
+]);
+export type DemarcationPillarStatus = z.infer<typeof DemarcationPillarStatusEnum>;
+
+export const PillarCoordinateSchema = z.object({
+  pillar_id: z.string().min(1, 'validation.required'),
+  sequence_no: z.number().int().nonnegative('validation.invalid_sequence'),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracy_meters: z.number().nonnegative(),
+  elevation_meters: z.number().optional().nullable(),
+  status: DemarcationPillarStatusEnum,
+  photo_file_id: z.string().optional().nullable(),
+  timestamp: z.union([z.number(), z.bigint(), z.string()]).optional().nullable(),
+}).strict();
+
+export type PillarCoordinate = z.infer<typeof PillarCoordinateSchema>;
+
+export const DemarcationSurveyInputSchema = z.object({
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  possession_id: z.string().optional().nullable(),
+  survey_date: z.string().optional().nullable(),
+  surveyor_name: z.string().optional().nullable(),
+  surveyor_license_no: z.string().optional().nullable(),
+  pillars: z.array(PillarCoordinateSchema).min(3, 'validation.at_least_three_pillars_required'),
+  total_area_acres: z.number().nonnegative().optional().nullable(),
+  total_perimeter_meters: z.number().nonnegative().optional().nullable(),
+  closure_error_meters: z.number().nonnegative().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  created_by: z.string().optional().nullable(),
+}).strict();
+
+export type DemarcationSurveyInput = z.infer<typeof DemarcationSurveyInputSchema>;
+
+export const PossessionHandoverInputSchema = z.object({
+  possession_id: z.string().min(1, 'validation.required'),
+  proposal_id: z.string().uuid('validation.invalid_uuid'),
+  handover_type: PossessionHandoverTypeEnum,
+  handover_date: z.string().optional().nullable(),
+  mine_manager_name: z.string().optional().nullable(),
+  collector_name: z.string().optional().nullable(),
+  surveyor_name: z.string().optional().nullable(),
+  surveyor_signature: z.string().optional().nullable(),
+  pillars: z.array(PillarCoordinateSchema).optional().nullable(),
+  ror_schedule_verified: z.boolean().optional().default(false),
+  deed_reference: z.string().optional().nullable(),
+  notification_ref: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+  recorded_by: z.string().optional().nullable(),
+}).strict();
+
+export type PossessionHandoverInput = z.infer<typeof PossessionHandoverInputSchema>;

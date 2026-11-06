@@ -291,14 +291,18 @@ export class LandAcqWorkflowService {
 
   // ══════════════════════════════════════════════════════════════════════════
   // 3b. Auto-Complete: ADJACENT_MINES_SELECTED → complete cross-colliery selection task
-  // ════════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * Called when the proposal's adjacent mines/collieries are selected & saved.
    * Auto-completes the ADJACENT_MINES_SELECTED DATA_ENTRY task (without this,
    * the task can never complete and the proposal can never leave PREPARATION).
    */
-  async onAdjacentMinesSelected(proposalId: string, actorUserId: number): Promise<Result<void>> {
+  async onAdjacentMinesSelected(
+    proposalId: string,
+    actorUserId: number | string,
+    options?: { user?: any; isPrivileged?: boolean }
+  ): Promise<Result<void>> {
     try {
       const instance = await db.process_instance.findFirst({
         where: {
@@ -328,9 +332,15 @@ export class LandAcqWorkflowService {
       })
       if (!task) return Ok(undefined) // Already completed or not yet spawned
 
+      const numId = typeof actorUserId === 'number'
+        ? actorUserId
+        : (!isNaN(Number(actorUserId)) ? Number(actorUserId) : actorUserId)
+
       return await taskWorkflowEngine.completeTask({
         taskId: task.workflow_task_id ?? (task as any).id,
-        completedBy: actorUserId,
+        completedBy: numId,
+        user: options?.user,
+        isPrivileged: options?.isPrivileged ?? true,
         justification: `Auto-completed: Adjacent mines selected for cross-colliery verification`,
       })
     } catch (e: any) {
@@ -339,7 +349,7 @@ export class LandAcqWorkflowService {
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════════════════════════
   // 4. Auto-Complete: COST_CALC_SUBMITTED → complete cost calculation task
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -347,7 +357,11 @@ export class LandAcqWorkflowService {
    * Called when compensation/cost calculation is calculated and saved.
    * Auto-completes the COST_CALC task so the workflow can progress to review.
    */
-  async onCostCalcSubmitted(proposalId: string, actorUserId: number): Promise<Result<void>> {
+  async onCostCalcSubmitted(
+    proposalId: string,
+    actorUserId: number | string,
+    options?: { user?: any; isPrivileged?: boolean }
+  ): Promise<Result<void>> {
     try {
       const instance = await db.process_instance.findFirst({
         where: {
@@ -379,9 +393,15 @@ export class LandAcqWorkflowService {
       })
       if (!task) return Ok(undefined)
 
+      const numId = typeof actorUserId === 'number'
+        ? actorUserId
+        : (!isNaN(Number(actorUserId)) ? Number(actorUserId) : actorUserId)
+
       return await taskWorkflowEngine.completeTask({
         taskId: task.workflow_task_id ?? (task as any).id,
-        completedBy: actorUserId,
+        completedBy: numId,
+        user: options?.user,
+        isPrivileged: options?.isPrivileged ?? true,
         justification: `Auto-completed: Cost Calculation Sheet updated`,
       })
     } catch (e: any) {

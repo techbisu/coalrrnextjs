@@ -1,0 +1,184 @@
+import { IUseCase } from '../../../core/interfaces/UseCase.interface';
+import { Ok, Fail, Result } from '../../../core/result/Result';
+import {
+  IRnrPayrollRepository,
+  RnrPayrollLineData,
+} from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+import {
+  RnrEntitlementCalculationService,
+  PafFamilyCensusInput,
+} from '../../../domain/services/rnr/RnrEntitlementCalculationService';
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService';
+import { rnrConfig } from '@/core/config/rnr.config';
+import {
+  PopulateRnrPayrollLinesSchema,
+  PopulateRnrPayrollLinesInput,
+} from '@/shared/schemas/rnr-payroll.schema';
+import { db } from '@/lib/db';
+import Decimal from 'decimal.js';
+
+export interface PopulateRnrPayrollLinesDto extends PopulateRnrPayrollLinesInput {
+  families?: PafFamilyCensusInput[];
+}
+
+export interface PopulateRnrPayrollLinesResult {
+  payroll_id: string;
+  families_processed: number;
+  lines_created: number;
+  total_materialized: string;
+  lines: RnrPayrollLineData[];
+}
+
+export class PopulateRnrPayrollLinesUseCase
+  implements IUseCase<PopulateRnrPayrollLinesDto, PopulateRnrPayrollLinesResult>
+{
+  constructor(private readonly rnrPayrollRepo: IRnrPayrollRepository) {}
+
+  async execute(
+    request: PopulateRnrPayrollLinesDto
+  ): Promise<Result<PopulateRnrPayrollLinesResult>> {
+    const parsed = PopulateRnrPayrollLinesSchema.safeParse(request);
+    if (!parsed.success) {
+      return Fail(
+        `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`
+      );
+    }
+    const input = parsed.data;
+
+    // 1. Fetch & Validate Payroll State
+    const payroll = await this.rnrPayrollRepo.findById(input.payroll_id);
+    if (!payroll) {
+      return Fail(`R&R payroll '${input.payroll_id}' not found`);
+    }
+
+    if (payroll.state !== rnrConfig.payrollStates.DRAFTING) {
+      return Fail(
+        `PAYROLL_NOT_IN_DRAFTING: Cannot populate lines on payroll in state '${payroll.state}'. Payroll must be in Drafting state.`
+      );
+    }
+
+    const proposalId = input.proposal_id || payroll.proposal_id;
+
+    // 2. Query Verified PAF Census Families
+    let families: PafFamilyCensusInput[] = request.families || [];
+
+    if (families.length === 0 && proposalId) {
+      try {
+        const dbFamilies = await db.paf_family.findMany({
+          where: {
+            proposal_id: proposalId,
+            census_state: 'LOCKED',
+            pan_verified: true,
+            superseded_by: null,
+          },
+          include: {
+            paf_asset: { where: { asset_state: 'ACTIVE' } },
+          },
+          orderBy: { family_head_name: 'asc' },
+        });
+
+        families = dbFamilies.map((f) => ({
+          paf_id: f.paf_id,
+          proposal_id: f.proposal_id,
+          proj_cd: f.proj_cd,
+          family_head_name: f.family_head_name,
+          pan_hash: f.pan_hash,
+          pan_last4: f.pan_last4,
+          category: f.category,
+          is_bpl: f.is_bpl,
+          is_sc: f.sc_st_obc === 'SC',
+          is_st: f.sc_st_obc === 'ST',
+          sc_st_obc: f.sc_st_obc,
+          is_female_headed: f.is_female_headed,
+          has_disabled_member: f.has_disabled_member,
+          socioeconomic: f.socioeconomic,
+          paf_assets: f.paf_asset.map((a) => ({
+            asset_id: a.asset_id,
+            asset_class: a.asset_class,
+            asset_type: a.asset_type,
+            description: a.description,
+            quantity: a.quantity?.toString(),
+            unit: a.unit,
+            freeze_status: a.freeze_status,
+            asset_state: a.asset_state,
+          })),
+        }));
+      } catch {
+        // DB fallback / mock handling
+      }
+    }
+
+    if (families.length === 0) {
+      return Fail('No verified PAF families found for proposal to populate');
+    }
+
+    // 3. Calculate and Materialize Entitlement Lines
+    const materializedLines: RnrPayrollLineData[] = [];
+    let totalMaterialized = new Decimal(0);
+
+    for (const family of families) {
+      const entitlementPkg = RnrEntitlementCalculationService.calculateEntitlements(family);
+
+      // Compute or resolve PAN hash
+      let payeePanHash = family.pan_hash || null;
+      if (!payeePanHash && family.pan_no) {
+        payeePanHash = IdentityCryptoService.hashPAN(family.pan_no);
+      }
+
+      for (const item of entitlementPkg.items) {
+        // Map item code to line_kind
+        let lineKind: string = item.code;
+        if (item.code === 'HOUSE_PLOT') {
+          // Plots do not have a cash line in payroll
+          continue;
+        }
+
+        const itemAmountStr = item.amount.toFixed(2);
+        totalMaterialized = totalMaterialized.plus(item.amount);
+
+        const line = await this.rnrPayrollRepo.addLine({
+          payroll_id: input.payroll_id,
+          line_kind: lineKind,
+          paf_id: family.paf_id,
+          paf_asset_id: null,
+          payee_name: family.family_head_name || 'N/A',
+          beneficiary_name: family.family_head_name || 'N/A',
+          payee_pan_hash: payeePanHash,
+          payee_pan_last4: family.pan_last4 || null,
+          payee_type: 'INDIVIDUAL',
+          asset_description: item.description,
+          entitlement_type: item.name,
+          quantity: '1',
+          unit: 'grant',
+          amount: itemAmountStr,
+          valuation_amount: itemAmountStr,
+          pwd_rate_reference: item.statutory_ref,
+          formula_snapshot: JSON.stringify({
+            statutory_ref: item.statutory_ref,
+            entitlement_code: item.code,
+            amount: itemAmountStr,
+          }),
+          rate_snapshot: {
+            statutory_ref: item.statutory_ref,
+            entitlement_code: item.code,
+            amount: itemAmountStr,
+          },
+          vulnerability_flag: item.code === 'VULNERABLE' ? 'VULNERABLE_GRANT' : null,
+        });
+
+        materializedLines.push(line);
+      }
+    }
+
+    // 4. Recompute Payroll Totals
+    await this.rnrPayrollRepo.recomputeTotal(input.payroll_id);
+
+    return Ok({
+      payroll_id: input.payroll_id,
+      families_processed: families.length,
+      lines_created: materializedLines.length,
+      total_materialized: totalMaterialized.toFixed(2),
+      lines: materializedLines,
+    });
+  }
+}

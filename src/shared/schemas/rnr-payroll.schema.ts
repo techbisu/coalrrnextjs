@@ -20,7 +20,10 @@ export type RnrPayrollState = z.infer<typeof RnrPayrollStateEnum>;
 export const RnrLineKindEnum = z.enum([
   'ASSET',
   'SHIFTING',
+  'SUBSISTENCE',
   'VULNERABLE',
+  'HOUSE_CASH_IN_LIEU',
+  'CATTLE_SHED',
   'ANNUITY_CONVERSION',
 ]);
 
@@ -127,3 +130,21 @@ export const PublishRnrAwardSchema = z.object({
 export type PublishRnrAwardInput = z.input<typeof PublishRnrAwardSchema>;
 export type PublishRnrAwardOutput = z.output<typeof PublishRnrAwardSchema>;
 
+export const PopulateRnrPayrollLinesSchema = z.object({
+  payroll_id: z.string().min(1, 'validation.required'),
+  proposal_id: z.string().optional().nullable(),
+});
+
+export type PopulateRnrPayrollLinesInput = z.input<typeof PopulateRnrPayrollLinesSchema>;
+export type PopulateRnrPayrollLinesOutput = z.output<typeof PopulateRnrPayrollLinesSchema>;
+
+export const ColonyPlotAllotmentSchema = z.object({
+  paf_id: z.string().min(1, 'validation.required'),
+  colony_code: z.string().min(1, 'validation.required'),
+  plot_no: z.string().min(1, 'validation.required'),
+  allotted_by: z.string().optional(),
+  year: z.number().int().optional(),
+});
+
+export type ColonyPlotAllotmentInput = z.input<typeof ColonyPlotAllotmentSchema>;
+export type ColonyPlotAllotmentOutput = z.output<typeof ColonyPlotAllotmentSchema>;
