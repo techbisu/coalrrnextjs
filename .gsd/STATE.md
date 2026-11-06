@@ -1,32 +1,32 @@
 ---
-updated: 2026-11-03T15:02:00+05:30
+updated: 2026-11-06T11:25:00+05:30
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** module-3-claims-and-share-register
-**Phase:** 9 - Module 3 Claims & Share Register: Statutory Trigger from M2, Mode-Aware Population, Citizen Intake, Title Scrutiny, Publication & Payroll Read
+**Milestone:** module-6-employment-and-nomination
+**Phase:** 10 - Form-V and Form-VI Document Engine Hydration & Statutory Download API
 **Status:** complete
-**Plan:** Plans 9.01 through 9.08 all executed and verified
+**Plan:** Plan 10.01 executed and verified
 
 ## Last Action
 
-Plan 9.08 executed: M4 Compensation Payroll Read Integration & Truth-Table Matrix.
-- `src/modules/payrolls/interfaces/IPayrollsRepository.ts`: Extended `findClaimStateForCompensation` to return `share_reg_id` and Field 15 `opted_monetary_in_lieu_of_employment`.
-- `src/infrastructure/persistence/repositories/PrismaPayrollsRepository.ts`: Implemented query extensions and fail-closed anti-double-award checks (BR-3).
-- `src/application/use-cases/payrolls/AddPayrollLineUseCase.ts`: Enforced Gate R-5 (`PAY-CLAIM-NOT-ELIGIBLE`), capacity guard (`PAY-EXCEEDS-AVAILABLE-AREA` on Annexure C plots), Field 15 preservation, and batch duplicate rejection (`PAY-ALREADY-AWARDED`).
-- `tests/integration/claims/m3-claims-e2e.test.ts`: Authored comprehensive end-to-end integration test suite verifying cradle-to-grave lifecycle across Track 1 (CBA Act Mode 1), Track 2 (Direct Purchase Mode 6), and Track 3 (Government Holding Mode 3).
+Plan 10.01 executed: Form-V and Form-VI Document Engine Hydration & Download API.
+- `src/modules/document-engine/application/resolvers/FormVResolver.ts`: Implemented `IDocumentResolver` populating all 20 statutory fields, `LandScheduleTable` with pooled land schedules, dual-persona candidate bio-data resolution (PAF vs fresh registered nominee), and anti-fraud affirmations.
+- `src/modules/document-engine/application/resolvers/FormVIResolver.ts`: Implemented `IDocumentResolver` populating candidate relationship declarations, XOR mutual exclusivity affirmations (BR-2 / BR-44), and dual permanent ECL employee witness verifications.
+- `src/lib/engines/docx/generator.ts`: Added preprocessing support for `FORM-V-Template.docx` ({NomineePhoto} image tagging, dynamic Table 1 loop) and `Form-VI-Template.docx` (second witness field disambiguation).
+- `src/modules/document-engine/application/ResolverRegistry.ts` & `src/infrastructure/di/modules/document-engine.di.ts`: Registered `FORM_V` and `FORM_VI` in registry and exposed DI resolver instances.
+- `src/app/api/employment/documents/download-form-v/route.ts` & `src/app/api/employment/documents/download-form-vi/route.ts`: Authored dual-authorized statutory download API endpoints supporting `.docx` and `.pdf` formats guarded via `authorizeApi` (internal staff) and `getCurrentCitizen()` (citizen candidate/landowner matching).
 - Verification:
-  - `tests/integration/claims/m3-claims-e2e.test.ts`: 3/3 passed (100%).
-  - `tests/unit/payrolls/AddPayrollLineUseCase.test.ts`: 8/8 passed (100%).
-  - `tests/unit/jobs/form3WindowExpirySweep.test.ts`: 6/6 passed (100%).
-  - TypeScript compilation: 0 errors across codebase.
+  - TypeScript compilation: 0 errors across codebase (`npx tsc --noEmit`).
+  - `ResolverRegistry.hasResolver('FORM_V')` and `ResolverRegistry.hasResolver('FORM_VI')` return `true`.
+  - DOCX generation outputs verified (>178 KB for Form-V, >60 KB for Form-VI).
 
 ## Next Steps
 
-1. Phase 9 is fully executed. Move to Phase 10 / Milestone review.
+1. Proceed to Phase 10 Wave 2 or Milestone 6 continuation as planned.
 
 ## Active Decisions
 
@@ -55,6 +55,7 @@ None.
 
 ## Session Context
 
+Plan 10.01 executed with atomic git commits (`28bb439`, `2a4c15b`, `f211ff0`, `fa8be48`).
 Plan 9.08 executed with atomic git commits (`53f8d55`, `248108f`).
 Plan 9.07 executed with atomic git commits (`172d2b2`, `27ca2ea`).
 Plan 9.06 executed with atomic git commits (`8466e23`).
