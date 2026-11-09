@@ -33,25 +33,8 @@ export class PrismaLedgerEntryRepository implements ILedgerEntryRepository {
     return row ? mapBaseToView(row) : null
   }
 
-  async create(data: Omit<FormDLedgerEntry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<FormDLedgerEntry> {
-    const row = await db.form_d_ledger.create({
-      data: {
-        id: randomUUID(),
-        proposal_id: data.project_id,
-        plot_id: data.plot_id != null && data.plot_id !== '' ? BigInt(data.plot_id) : null,
-        amount_land: toDecimal(data.amount_land),
-        amount_rnr: toDecimal(data.amount_rnr),
-        payee_type: (data.payee_type as string) ?? 'individual',
-        payee_name: data.payee_name ?? null,
-        rtgs_utr_reference: data.rtgs_utr_reference ?? null,
-        row_hash: data.row_hash ?? null,
-        previous_hash: data.previous_hash ?? null,
-        state: (data.state as string) ?? 'executed',
-        entry_by: 'system',
-        paid_at: new Date(),
-      },
-    })
-    return mapBaseToView(row)
+  async create(_data: Omit<FormDLedgerEntry, 'id' | 'paid_at' | 'entry_ts' | 'updt_ts' | 'del_ts' | 'entry_by' | 'updt_by'>): Promise<FormDLedgerEntry> {
+    throw new Error('Direct Form-D ledger inserts are disabled; use disbursement.appendLedgerEntry')
   }
 }
 

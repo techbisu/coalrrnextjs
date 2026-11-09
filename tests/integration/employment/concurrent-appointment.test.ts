@@ -31,6 +31,8 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   jobDispatcher: {
     dispatch: vi.fn().mockResolvedValue(undefined),
+    dispatchTenant: vi.fn().mockResolvedValue(undefined),
+    dispatchSystem: vi.fn().mockResolvedValue(undefined),
   },
 }))
 

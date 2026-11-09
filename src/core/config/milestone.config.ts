@@ -49,6 +49,7 @@ export function getSeedMilestoneDefinitions() {
     { id: 'SECTION_9_NOTIFICATION', label: 'Section 9 Gazette Notification', requires: ['SECTION_7_NOTIFICATION'] },
     { id: 'SECTION_11_NOTIFICATION', label: 'Section 11 Declaration', requires: ['SECTION_9_NOTIFICATION'] },
     { id: 'FORM_XXII_ISSUE', label: 'Form-XXII Public Notice', requires: [] },
+    { id: 'CMD_SANCTION', label: 'CMD Administrative Sanction Order', requires: [] },
     { id: 'OTHER_MILESTONE', label: 'Other Statutory Milestone', requires: [] },
   ];
 

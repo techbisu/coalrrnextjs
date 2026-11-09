@@ -27,6 +27,7 @@ export interface FormDTransactionPayload {
   batch_id?: string
   batchId?: string
   line_id?: string
+  payroll_line_id?: string
   lineId?: string
   claim_id?: string | null
   claimId?: string | null
@@ -187,71 +188,40 @@ export class FormDLedgerService {
       }
     }
 
-    // 2. Insert into Form-D Permanent Ledger
-    const transactionId = randomUUID()
-    const now = new Date()
-
-    if (this.disbursementRepository?.createFormDLedgerRecord) {
-      const createdRecord = await this.disbursementRepository.createFormDLedgerRecord(
-        {
-          id: transactionId,
-          order_id: batchId,
-          proposal_id: proposalId,
-          line_id: lineId,
-          claim_id: claimId,
-          plot_id: plotId,
-          payee_type: payeeType,
-          payee_pan_hash: payeePanHash,
-          payee_name: payeeName,
-          amount_land: payload.amount_land ?? normalizedAmount,
-          amount_rnr: payload.amount_rnr ?? 0,
-          idempotency_key: idempotencyKey,
-          state: payload.state || 'RELEASED',
-          entry_by: actor,
-        },
-        tx
-      )
-
-      return {
-        transaction_id: createdRecord.id,
-        batch_id: batchId,
-        line_id: lineId,
-        claim_id: claimId,
-        amount: normalizedAmount,
-        idempotency_key: idempotencyKey,
-        status: createdRecord.state,
-        created_at: epochSec,
-        already_existed: false,
-        is_duplicate: false,
-        entry: createdRecord,
-      }
+    // 2. All ledger appends must use the database procedure. It owns proposal
+    // resolution, source validation, idempotency races, and hash-chain locking.
+    if (!this.disbursementRepository?.appendLedgerEntry) {
+      throw new Error('Form-D ledger append repository is not configured')
     }
 
-    // Fallback: Direct Prisma insertion
-    const client = this.getDb(tx)
-    try {
-      await client.form_d_ledger.create({
-        data: {
-          id: transactionId,
-          order_id: batchId,
-          proposal_id: proposalId,
-          payee_type: payeeType,
-          payee_pan_hash: payeePanHash,
-          payee_name: payeeName,
-          amount_land: Number(payload.amount_land ?? normalizedAmount),
-          amount_rnr: Number(payload.amount_rnr ?? 0),
-          idempotency_key: idempotencyKey,
-          paid_at: now,
-          state: payload.state || 'RELEASED',
-          entry_by: actor,
-        },
-      })
-    } catch {
-      // Catch race conditions or mock failures
+    const payrollLineId = payload.payroll_line_id
+    if (!payrollLineId) {
+      throw new Error('payroll_line_id is required for Form-D ledger append')
+    }
+
+    const appendResult = await this.disbursementRepository.appendLedgerEntry(
+      {
+        order_id: batchId,
+        payroll_line_id: payrollLineId,
+        idempotency_key: idempotencyKey,
+        payee_type: payeeType,
+        payee_pan_hash: payeePanHash,
+        payee_name: payeeName,
+        amount_land: payload.amount_land ?? normalizedAmount,
+        amount_rnr: payload.amount_rnr ?? 0,
+        rtgs_urn: null,
+        rate_snapshot: null,
+        entry_by: actor,
+      },
+      tx
+    )
+
+    if (!appendResult.success && !appendResult.already_paid) {
+      throw new Error('Failed to append Form-D ledger entry')
     }
 
     return {
-      transaction_id: transactionId,
+      transaction_id: appendResult.entry_id ?? idempotencyKey,
       batch_id: batchId,
       line_id: lineId,
       claim_id: claimId,
@@ -259,8 +229,8 @@ export class FormDLedgerService {
       idempotency_key: idempotencyKey,
       status: payload.state || 'RELEASED',
       created_at: epochSec,
-      already_existed: false,
-      is_duplicate: false,
+      already_existed: appendResult.already_paid,
+      is_duplicate: appendResult.already_paid,
     }
   }
 

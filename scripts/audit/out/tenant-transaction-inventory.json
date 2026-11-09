@@ -1,0 +1,414 @@
+{
+  "generated_from": "src/**/*.ts",
+  "call_count": 68,
+  "callers": [
+    {
+      "file": "src/app/api/claims/publish-form-iii/route.ts",
+      "line": 72,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/CreateDisbursementBatchUseCase.ts",
+      "line": 43,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/CreateDisbursementBatchUseCase.ts",
+      "line": 87,
+      "kind": "transaction_manager",
+      "context": "const createdOrder = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/CreateDisbursementOrderUseCase.ts",
+      "line": 29,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/CreateDisbursementOrderUseCase.ts",
+      "line": 48,
+      "kind": "transaction_manager",
+      "context": "const createdOrder = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase.ts",
+      "line": 32,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/ProcessMonthlyAnnuitiesUseCase.ts",
+      "line": 62,
+      "kind": "transaction_manager",
+      "context": "const orderId = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase.ts",
+      "line": 77,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/ReleaseDisbursementBatchUseCase.ts",
+      "line": 189,
+      "kind": "transaction_manager",
+      "context": "const executionResult = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/SettleDisbursementBatchUseCase.ts",
+      "line": 53,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/disbursement/SettleDisbursementBatchUseCase.ts",
+      "line": 112,
+      "kind": "transaction_manager",
+      "context": "const settlementData = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/ImportRorScheduleUseCase.ts",
+      "line": 113,
+      "kind": "transaction_manager",
+      "context": "const result = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase.ts",
+      "line": 59,
+      "kind": "direct_prisma_transaction",
+      "context": "if (typeof client.$transaction === 'function' && !request.skipTransaction) {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/ReleasePlotsToM3UseCase.ts",
+      "line": 60,
+      "kind": "direct_prisma_transaction",
+      "context": "return await client.$transaction(async (txClient: any) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/TriggerM3ClaimsUseCase.ts",
+      "line": 216,
+      "kind": "transaction_manager",
+      "context": "const result = await this.transactionManager.runInTransaction(async (tx: any) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/claims/ApproveClaimUseCase.ts",
+      "line": 152,
+      "kind": "transaction_manager",
+      "context": "const execResult = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/claims/LockShareRegisterUseCase.ts",
+      "line": 197,
+      "kind": "transaction_manager",
+      "context": ": await this.transactionManager.runInTransaction(runLogic)"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/claims/MaterializeClaimUseCase.ts",
+      "line": 43,
+      "kind": "transaction_manager",
+      "context": "const result = await this.transactionManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/land-acquisition/claims/PopulateShareRegisterUseCase.ts",
+      "line": 308,
+      "kind": "transaction_manager",
+      "context": ": await this.transactionManager.runInTransaction(runLogic)"
+    },
+    {
+      "file": "src/application/use-cases/paf/LockPafCensusUseCase.ts",
+      "line": 120,
+      "kind": "transaction_manager",
+      "context": "const runInTransaction = <T>(fn: (tx?: unknown) => Promise<T>): Promise<T> =>"
+    },
+    {
+      "file": "src/application/use-cases/paf/LockPafCensusUseCase.ts",
+      "line": 128,
+      "kind": "transaction_manager",
+      "context": "card = await runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/application/use-cases/paf/RegisterPafCensusUseCase.ts",
+      "line": 79,
+      "kind": "direct_prisma_transaction",
+      "context": "const runner = typeof repoOrPrisma.$transaction === 'function'"
+    },
+    {
+      "file": "src/application/use-cases/paf/RegisterPafCensusUseCase.ts",
+      "line": 80,
+      "kind": "direct_prisma_transaction",
+      "context": "? (fn: any) => repoOrPrisma.$transaction(fn)"
+    },
+    {
+      "file": "src/application/use-cases/possession/SupersedePossessionRecordUseCase.ts",
+      "line": 17,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: <T>(fn: (tx: TxClient) => Promise<T>) => fn(undefined as unknown as TxClient),"
+    },
+    {
+      "file": "src/application/use-cases/possession/SupersedePossessionRecordUseCase.ts",
+      "line": 43,
+      "kind": "transaction_manager",
+      "context": "const newRecord = await this.transactionManager.runInTransaction(async (tx: TxClient) => {"
+    },
+    {
+      "file": "src/core/audit/infrastructure/persistence/PrismaAuditRepository.ts",
+      "line": 71,
+      "kind": "direct_prisma_transaction",
+      "context": "const [totalCount, filteredCount, logs] = await prisma.$transaction(["
+    },
+    {
+      "file": "src/core/checklist/usecases/UpdateChecklistSubmissionUseCase.ts",
+      "line": 59,
+      "kind": "transaction_manager",
+      "context": "runInTransaction: async <T>(fn: (tx: any) => Promise<T>): Promise<T> => fn(undefined as any)"
+    },
+    {
+      "file": "src/core/checklist/usecases/UpdateChecklistSubmissionUseCase.ts",
+      "line": 333,
+      "kind": "transaction_manager",
+      "context": "return await txManager.runInTransaction(async (tx) => {"
+    },
+    {
+      "file": "src/core/database/ITransactionManager.ts",
+      "line": 24,
+      "kind": "transaction_manager",
+      "context": "runInTransaction<T>(fn: (tx: TxClient) => Promise<T>, context?: TenantTransactionContext): Promise<T>"
+    },
+    {
+      "file": "src/core/jobs/handlers/form3WindowExpirySweep.job.ts",
+      "line": 198,
+      "kind": "direct_prisma_transaction",
+      "context": "const runTransaction = typeof db.$transaction === 'function'"
+    },
+    {
+      "file": "src/core/jobs/handlers/form3WindowExpirySweep.job.ts",
+      "line": 199,
+      "kind": "direct_prisma_transaction",
+      "context": "? db.$transaction.bind(db)"
+    },
+    {
+      "file": "src/core/jobs/handlers/generateDocument.job.ts",
+      "line": 63,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/core/jobs/handlers/importAgencyCensus.job.ts",
+      "line": 732,
+      "kind": "direct_prisma_transaction",
+      "context": "if (typeof dbClient?.$transaction === 'function') {"
+    },
+    {
+      "file": "src/core/jobs/handlers/importAgencyCensus.job.ts",
+      "line": 733,
+      "kind": "direct_prisma_transaction",
+      "context": "await dbClient.$transaction(async () => {"
+    },
+    {
+      "file": "src/core/notifications/EventBus.ts",
+      "line": 6,
+      "kind": "direct_prisma_transaction",
+      "context": "*     business operation (pass `tx` from `db.$transaction`)."
+    },
+    {
+      "file": "src/core/workflow/spine/engine.ts",
+      "line": 209,
+      "kind": "direct_prisma_transaction",
+      "context": "if (typeof client.$transaction === 'function') {"
+    },
+    {
+      "file": "src/core/workflow/spine/engine.ts",
+      "line": 210,
+      "kind": "direct_prisma_transaction",
+      "context": "return await client.$transaction(async (txClient: any) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/PrismaTransactionManager.ts",
+      "line": 12,
+      "kind": "transaction_manager",
+      "context": "async runInTransaction<T>(fn: (tx: TxClient) => Promise<T>, context?: TenantTransactionContext): Promise<T> {"
+    },
+    {
+      "file": "src/infrastructure/persistence/PrismaTransactionManager.ts",
+      "line": 13,
+      "kind": "direct_prisma_transaction",
+      "context": "return (db as any).$transaction(async (tx: TxClient) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 326,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 393,
+      "kind": "direct_prisma_transaction",
+      "context": "const result = await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 790,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 901,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaAcqProposalRepository.ts",
+      "line": 994,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaClaimRepository.ts",
+      "line": 716,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaDisbursementRepository.ts",
+      "line": 250,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction("
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaLandOwnerRepository.ts",
+      "line": 70,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaNomineePoolRepository.ts",
+      "line": 145,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaNomineePoolRepository.ts",
+      "line": 206,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaNomineePoolRepository.ts",
+      "line": 283,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaPafCensusRepository.ts",
+      "line": 42,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 676,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 743,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaPafFamilyRepository.ts",
+      "line": 925,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction((tx) => fn(tx), { timeout: 20_000 })"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaPlotRepository.ts",
+      "line": 127,
+      "kind": "direct_prisma_transaction",
+      "context": "return await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaProjectRepository.ts",
+      "line": 455,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaProjectRepository.ts",
+      "line": 494,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/infrastructure/persistence/repositories/PrismaProjectRepository.ts",
+      "line": 1005,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/lib/generated/prisma/internal/class.ts",
+      "line": 176,
+      "kind": "direct_prisma_transaction",
+      "context": "* const [george, bob, alice] = await prisma.$transaction(["
+    },
+    {
+      "file": "src/lib/generated/prisma/internal/class.ts",
+      "line": 185,
+      "kind": "direct_prisma_transaction",
+      "context": "$transaction<P extends Prisma.PrismaPromise<any>[]>(arg: [...P], options?: { maxWait?: number, timeout?: number, isolationLevel?: Prisma.TransactionIsolationLevel }): runtime.Types.Utils.JsPromise<runtime.Types.Utils.UnwrapTuple<P>>"
+    },
+    {
+      "file": "src/lib/generated/prisma/internal/class.ts",
+      "line": 187,
+      "kind": "direct_prisma_transaction",
+      "context": "$transaction<R>(fn: (prisma: Omit<PrismaClient, runtime.ITXClientDenyList>) => runtime.Types.Utils.JsPromise<R>, options?: { maxWait?: number, timeout?: number, isolationLevel?: Prisma.TransactionIsolationLevel }): runtime.Types.Utils.JsPromise<R>"
+    },
+    {
+      "file": "src/modules/admin/users/application/use-cases/ResetPasswordUseCase.ts",
+      "line": 25,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(["
+    },
+    {
+      "file": "src/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository.ts",
+      "line": 183,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository.ts",
+      "line": 217,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/modules/document-engine/infrastructure/persistence/PrismaDocumentInstanceRepository.ts",
+      "line": 265,
+      "kind": "direct_prisma_transaction",
+      "context": "return db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/modules/file-management/infrastructure/persistence/PrismaFileRepository.ts",
+      "line": 228,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(async (tx) => {"
+    },
+    {
+      "file": "src/modules/localization/application/use-cases/ManageLanguageUseCase.ts",
+      "line": 64,
+      "kind": "direct_prisma_transaction",
+      "context": "await db.$transaction(["
+    },
+    {
+      "file": "src/modules/paf/interfaces/IPafFamilyRepository.ts",
+      "line": 137,
+      "kind": "direct_prisma_transaction",
+      "context": "* `tx` lets the caller run the flip inside `db.$transaction` so the census lock"
+    }
+  ]
+}

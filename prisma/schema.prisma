@@ -285,7 +285,7 @@ model Project {
   nominee_pool              employment_nominee_pool[]
   approvals                 ProjAprv[]
   tenant                    Tenant?                   @relation(fields: [tenantId], references: [tenantId], onDelete: NoAction, onUpdate: NoAction, map: "fk_project_tenant")
-  gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
+  gis_plot                  gis_plot?                 @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction, map: "project_gis_plot_id_fkey")
   project_mines             project_mine[]
   paf_family                paf_family[]
   rnr_colonies              colony[]                  @relation("colony_project")
@@ -410,7 +410,7 @@ model auth_session {
   updt_by          String?
   user_id          Int
   last_activity_at DateTime @default(now()) @db.Timestamptz(6)
-  user             user     @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  user             user     @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction, map: "auth_session_user_id_fkey")
 
   @@schema("public")
 }
@@ -480,8 +480,8 @@ model compensation_payroll {
   acq_mode_id               BigInt?
   award_no                  String?                     @unique(map: "uq_compensation_payroll_award_no", where: raw("(award_no IS NOT NULL)")) @db.VarChar(50)
   is_s14_agreed             Boolean                     @default(false)
-  acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
-  acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction)
+  acqu_mode                 acqu_mode?                  @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "compensation_payroll_acq_mode_id_fkey")
+  acq_proposal              acq_proposal?               @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction, map: "compensation_payroll_proposal_id_fkey")
   project                   Project                     @relation(fields: [proj_cd], references: [projCd], onDelete: Cascade, map: "fk_compensation_payroll_project")
   compensation_payroll_line compensation_payroll_line[]
 
@@ -523,8 +523,8 @@ model compensation_payroll_line {
   escalation_from_ts       BigInt?
   rate_snapshot            Json?
   valuation_cert_file_ids  String[]             @default([])
-  form_i_claim             form_i_claim?        @relation(fields: [claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  compensation_payroll     compensation_payroll @relation(fields: [payroll_id], references: [id])
+  form_i_claim             form_i_claim?        @relation(fields: [claim_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "compensation_payroll_line_claim_id_fkey")
+  compensation_payroll     compensation_payroll @relation(fields: [payroll_id], references: [id], map: "compensation_payroll_line_payroll_id_fkey")
 
   @@index([payroll_id], map: "idx_compensation_payroll_line_payroll")
   @@schema("payroll")
@@ -580,7 +580,7 @@ model document_instance {
   pdf_generated_ts         BigInt?
   pdf_error_details        String?
   file_record              file_record?      @relation(fields: [pdf_file_id], references: [file_id], onUpdate: NoAction)
-  document_template        document_template @relation(fields: [template_code], references: [template_code])
+  document_template        document_template @relation(fields: [template_code], references: [template_code], map: "document_instance_template_code_fkey")
 
   @@index([application_id, context_id], map: "idx_doc_instance_context")
   @@index([document_instance_id, pdf_fingerprint], map: "idx_document_instance_pdf_lookup")
@@ -622,24 +622,24 @@ model document_template_field {
   updt_ts           DateTime          @default(now())
   entry_by          String?
   updt_by           String?
-  document_template document_template @relation(fields: [template_code], references: [template_code], onDelete: Cascade)
+  document_template document_template @relation(fields: [template_code], references: [template_code], onDelete: Cascade, map: "document_template_field_template_code_fkey")
 
   @@schema("public")
 }
 
 model document_template_signature {
-  id                String            @id @default(dbgenerated("gen_random_uuid()"))
+  id                String              @id @default(dbgenerated("gen_random_uuid()"))
   template_code     String
   sig_permission    String
   workflow_state    String?
   placeholders      Json
-  is_required       Boolean           @default(true)
-  display_order     Int               @default(0)
-  entry_ts          DateTime          @default(now())
-  updt_ts           DateTime          @default(now())
-  entry_by          String?           @default("system") @db.VarChar(64)
-  updt_by           String?           @db.VarChar(64)
-  document_template document_template @relation(fields: [template_code], references: [template_code], onDelete: Cascade)
+  is_required       Boolean             @default(true)
+  display_order     Int                 @default(0)
+  entry_ts          DateTime            @default(now())
+  updt_ts           DateTime            @default(now())
+  entry_by          String?             @default("system") @db.VarChar(64)
+  updt_by           String?             @db.VarChar(64)
+  document_template document_template @relation(fields: [template_code], references: [template_code], onDelete: Cascade, map: "document_template_signature_template_code_fkey")
 
   @@schema("public")
 }
@@ -670,7 +670,7 @@ model file_attachment {
   updt_ts            DateTime
   entry_by           String?
   updt_by            String?
-  file_record        file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade)
+  file_record        file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade, map: "file_attachment_file_id_fkey")
 
   @@unique([file_id, entity_type, entity_id])
   @@index([entity_type, entity_id], map: "idx_file_attachment_entity")
@@ -710,7 +710,7 @@ model file_version {
   entry_ts         DateTime    @default(now())
   updt_ts          DateTime
   updt_by          String?
-  file_record      file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade)
+  file_record      file_record @relation(fields: [file_id], references: [file_id], onDelete: Cascade, map: "file_version_file_id_fkey")
 
   @@unique([file_id, version_number])
   @@schema("public")
@@ -833,7 +833,7 @@ model model_has_permission {
   updt_ts       DateTime
   entry_by      String?
   updt_by       String?
-  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade)
+  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade, map: "model_has_permission_permission_id_fkey")
 
   @@id([permission_id, model_type, model_id])
   @@index([model_type, model_id])
@@ -848,7 +848,7 @@ model model_has_role {
   updt_ts    DateTime
   entry_by   String?
   updt_by    String?
-  role       role     @relation(fields: [role_id], references: [role_id], onDelete: Cascade)
+  role       role     @relation(fields: [role_id], references: [role_id], onDelete: Cascade, map: "model_has_role_role_id_fkey")
 
   @@id([role_id, model_type, model_id])
   @@index([model_type, model_id])
@@ -904,8 +904,8 @@ model notification_rule {
   updt_ts               DateTime
   entry_by              String?
   updt_by               String?
-  event_registry        event_registry        @relation(fields: [event_id], references: [id], onDelete: Cascade)
-  notification_template notification_template @relation(fields: [template_id], references: [id])
+  event_registry        event_registry        @relation(fields: [event_id], references: [id], onDelete: Cascade, map: "notification_rule_event_id_fkey")
+  notification_template notification_template @relation(fields: [template_id], references: [id], map: "notification_rule_template_id_fkey")
 
   @@schema("public")
 }
@@ -971,8 +971,8 @@ model role_has_permission {
   updt_ts       DateTime
   entry_by      String?
   updt_by       String?
-  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade)
-  role          role       @relation(fields: [role_id], references: [role_id], onDelete: Cascade)
+  permission    permission @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade, map: "role_has_permission_permission_id_fkey")
+  role          role       @relation(fields: [role_id], references: [role_id], onDelete: Cascade, map: "role_has_permission_role_id_fkey")
 
   @@id([role_id, permission_id])
   @@schema("public")
@@ -1041,9 +1041,9 @@ model user_org_scope {
   updt_ts           BigInt?    @default(dbgenerated("date_part('epoch'::text, now())"))
   entry_by          String?    @db.VarChar(64)
   updt_by           String?    @db.VarChar(64)
-  area              area?      @relation(fields: [area_cd], references: [area_cd])
-  mine              mine?      @relation(fields: [mine_cd], references: [mine_cd])
-  user              user       @relation(fields: [user_id], references: [user_id], onUpdate: NoAction)
+  area              area?      @relation(fields: [area_cd], references: [area_cd], map: "user_org_scope_area_cd_fkey")
+  mine              mine?      @relation(fields: [mine_cd], references: [mine_cd], map: "user_org_scope_mine_cd_fkey")
+  user              user       @relation(fields: [user_id], references: [user_id], onUpdate: NoAction, map: "user_org_scope_user_id_fkey")
 
   @@index([area_cd])
   @@index([mine_cd])
@@ -1066,7 +1066,7 @@ model otp_session {
   updt_ts       DateTime @default(now())
   entry_by      String?
   updt_by       String?
-  user          user?    @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  user          user?    @relation(fields: [user_id], references: [user_id], onDelete: Cascade, map: "otp_session_user_id_fkey")
 
   @@index([contact_value, purpose, expires_at], map: "idx_otp_session_lookup")
   @@map("otp_session")
@@ -1083,7 +1083,7 @@ model translation {
   entry_ts       DateTime @default(now())
   updt_by        String?
   updt_ts        DateTime @default(now())
-  language       language @relation(fields: [language_id], references: [language_id], onDelete: Cascade)
+  language       language @relation(fields: [language_id], references: [language_id], onDelete: Cascade, map: "translation_language_id_fkey")
 
   @@unique([module, key, language_id])
   @@schema("public")
@@ -1174,10 +1174,12 @@ model checklist_submission {
   entry_by                   String?                    @db.VarChar(50)
   updt_by                    String?                    @db.VarChar(50)
   chk_id                     String                     @db.Uuid
-  checklist_requirement_rule checklist_requirement_rule @relation(fields: [chk_id], references: [chk_id], onDelete: Cascade, onUpdate: NoAction)
+  submission_hash            String?                    @db.VarChar(64)
+  checklist_requirement_rule checklist_requirement_rule @relation(fields: [chk_id], references: [chk_id], onDelete: Cascade, onUpdate: NoAction, map: "checklist_submission_chk_id_fkey")
 
   @@unique([chk_id, checkable_type, checkable_id], map: "uq_checklist_submission_entity_rule")
   @@index([checkable_type, checkable_id], map: "idx_checklist_submission_entity")
+  @@index([submission_hash], map: "idx_checklist_submission_hash")
   @@schema("public")
 }
 
@@ -1331,7 +1333,7 @@ model plot_schedule {
   annexure_state            String?                   @default(dbgenerated("\nCASE\n    WHEN (previously_purchased_area = (0)::numeric) THEN 'A'::text\n    WHEN (previously_purchased_area = total_ror_area) THEN 'B'::text\n    ELSE 'C'::text\nEND")) @db.VarChar(1)
   mouza                     mouza                     @relation(fields: [mouza_lgd], references: [mouza_lgd], onDelete: NoAction, onUpdate: NoAction, map: "fk_schedule_mouza")
   acq_proposal              acq_proposal              @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_schedule_proposal")
-  land_plot                 land_plot?                @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
+  land_plot                 land_plot?                @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_schedule_plot_id_fkey")
   plot_schedule_land_type   plot_schedule_land_type[]
 
   @@unique([proposal_id, plot_no], map: "plot_schedule_uq")
@@ -1363,7 +1365,7 @@ model plot_schedule_land_type {
   updt_by               String?       @db.VarChar(64)
   updt_ts               DateTime?     @default(now()) @db.Timestamptz(6)
   plot_schedule         plot_schedule @relation(fields: [schedule_id], references: [schedule_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_slt_schedule")
-  landtype              landtype      @relation("fk_slt_landtype", fields: [landt_id], references: [landt_id], onDelete: NoAction, onUpdate: NoAction)
+  landtype              landtype      @relation("fk_slt_landtype", fields: [landt_id], references: [landt_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_schedule_land_type_landt_id_fkey")
   sub_landtype          landtype?     @relation("fk_slt_sub_landtype", fields: [sub_landt_id], references: [landt_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([schedule_id, landt_id, sub_landt_id], map: "plot_schedule_land_type_uq")
@@ -1526,8 +1528,8 @@ model milestone_dependency {
   updt_ts                                                                               BigInt?              @default(dbgenerated("date_part('epoch'::text, now())"))
   entry_by                                                                              String?              @db.VarChar(64)
   updt_by                                                                               String?              @db.VarChar(64)
-  milestone_definition_milestone_dependency_milestone_idTomilestone_definition          milestone_definition @relation("milestone_dependency_milestone_idTomilestone_definition", fields: [milestone_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition milestone_definition @relation("milestone_dependency_required_milestone_idTomilestone_definition", fields: [required_milestone_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  milestone_definition_milestone_dependency_milestone_idTomilestone_definition          milestone_definition @relation("milestone_dependency_milestone_idTomilestone_definition", fields: [milestone_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "milestone_dependency_milestone_id_fkey")
+  milestone_definition_milestone_dependency_required_milestone_idTomilestone_definition milestone_definition @relation("milestone_dependency_required_milestone_idTomilestone_definition", fields: [required_milestone_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "milestone_dependency_required_milestone_id_fkey")
 
   @@unique([milestone_id, required_milestone_id])
   @@schema("public")
@@ -1616,7 +1618,7 @@ model paf_asset {
   entry_ts        BigInt
   updt_by         String?     @db.VarChar(64)
   updt_ts         BigInt?
-  paf_family      paf_family  @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+  paf_family      paf_family  @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction, map: "paf_asset_paf_id_fkey")
   paf_asset       paf_asset?  @relation("paf_assetTopaf_asset", fields: [superseded_by], references: [asset_id], onDelete: NoAction, onUpdate: NoAction)
   other_paf_asset paf_asset[] @relation("paf_assetTopaf_asset")
 
@@ -1666,6 +1668,8 @@ model paf_family {
   acq_proposal         acq_proposal        @relation(fields: [proposal_id], references: [proposal_id], onUpdate: NoAction, map: "fk_paf_family_proposal")
   paf_family           paf_family?         @relation("paf_familyTopaf_family", fields: [superseded_by], references: [paf_id], onDelete: NoAction, onUpdate: NoAction)
   other_paf_family     paf_family[]        @relation("paf_familyTopaf_family")
+  supersedes_paf_family paf_family?        @relation("paf_familySupersedes", fields: [supersedes_id], references: [paf_id], onDelete: NoAction, onUpdate: NoAction, map: "paf_family_supersedes_id_fkey")
+  superseded_paf_families paf_family[]     @relation("paf_familySupersedes")
   paf_family_member    paf_family_member[]
   colony_plots         colony_plot[]       @relation("colony_plot_paf")
   plot_allotments      plot_allotment[]    @relation("plot_allotment_paf")
@@ -1693,7 +1697,7 @@ model paf_family_member {
   entry_ts      BigInt
   owner_id      String?     @db.Uuid
   land_owner    land_owner? @relation(fields: [owner_id], references: [owner_id], onUpdate: NoAction, map: "fk_paf_family_member_owner")
-  paf_family    paf_family  @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+  paf_family    paf_family  @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction, map: "paf_family_member_paf_id_fkey")
 
   @@unique([paf_id, member_name, relation], map: "uq_paf_member")
   @@index([paf_id], map: "idx_paf_member_family")
@@ -1702,25 +1706,26 @@ model paf_family_member {
 }
 
 model import_quarantine {
-  quarantine_id String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  proposal_id   String       @db.Uuid
-  row_number    Int
-  raw_payload   Json
-  error_code    String       @db.VarChar(50)
-  error_message String
-  pan_hash      String?      @db.Char(64)
-  pan_last4     String?      @db.VarChar(4)
-  source        String       @default("AGENCY_IMPORT") @db.VarChar(50)
-  status        String       @default("QUARANTINED") @db.VarChar(30)
-  entry_by      String       @db.VarChar(64)
-  entry_ts      BigInt       @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
-  resolved_by   String?      @db.VarChar(64)
-  resolved_ts   BigInt?
-  acq_proposal  acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_import_quarantine_proposal")
+  quarantine_id   String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposal_id     String       @db.Uuid
+  batch_id        String       @db.VarChar(100)
+  row_number      Int
+  raw_payload     Json
+  error_code      String       @db.VarChar(50)
+  error_message   String
+  head_pan_last4  String?      @db.VarChar(4)
+  head_pan_hash   String?      @db.Char(64)
+  status          String       @default("QUARANTINED") @db.VarChar(30)
+  quarantined_by  String       @db.VarChar(64)
+  quarantined_ts  BigInt
+  resolved_by     String?      @db.VarChar(64)
+  resolved_ts     BigInt?
+  resolution_notes String?
+  acq_proposal    acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: Cascade, onUpdate: NoAction, map: "import_quarantine_proposal_id_fkey")
 
-  @@index([proposal_id], map: "idx_quarantine_proposal")
-  @@index([pan_hash], map: "idx_quarantine_pan", where: raw("(pan_hash IS NOT NULL)"))
-  @@index([status], map: "idx_quarantine_status")
+  @@index([proposal_id], map: "idx_paf_import_quarantine_proposal")
+  @@index([batch_id], map: "idx_paf_import_quarantine_batch")
+  @@index([head_pan_hash], map: "idx_paf_import_quarantine_pan", where: raw("(head_pan_hash IS NOT NULL)"))
   @@schema("paf")
 }
 
@@ -1736,7 +1741,7 @@ model mode_fork_reaction {
   title_scrutiny          String    @default("FULL") @db.VarChar(15)
   public_window_days      Int       @default(21)
   public_window_statutory Boolean   @default(true)
-  acqu_mode               acqu_mode @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
+  acqu_mode               acqu_mode @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "mode_fork_reaction_acq_mode_id_fkey")
 
   @@schema("acquisition")
 }
@@ -1754,7 +1759,7 @@ model comp_rate_config {
   effective_to   DateTime? @db.Date
   entry_by       String    @db.VarChar(64)
   entry_ts       BigInt    @default(dbgenerated("date_part('epoch'::text, now())"))
-  acqu_mode      acqu_mode @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
+  acqu_mode      acqu_mode @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "comp_rate_config_acq_mode_id_fkey")
 
   @@unique([rate_code, acq_mode_id, effective_from], map: "uq_rate")
   @@schema("master")
@@ -1850,8 +1855,8 @@ model plot_gis_mapping {
   overlap_area     Decimal?  @db.Decimal(12, 4)
   entry_by         String    @db.VarChar(64)
   entry_ts         BigInt    @default(dbgenerated("date_part('epoch'::text, now())"))
-  gis_plot         gis_plot  @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
-  land_plot        land_plot @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
+  gis_plot         gis_plot  @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_gis_mapping_gis_plot_id_fkey")
+  land_plot        land_plot @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_gis_mapping_plot_id_fkey")
 
   @@unique([plot_id, gis_plot_id], map: "uq_plot_gis_mapping")
   @@index([gis_plot_id], map: "idx_pgm_gis")
@@ -1871,8 +1876,8 @@ model plot_purchase_status {
   overlap_fraction   Decimal?   @db.Decimal(6, 4)
   entry_by           String     @db.VarChar(64)
   entry_ts           BigInt     @default(dbgenerated("date_part('epoch'::text, now())"))
-  gis_plot           gis_plot   @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction)
-  land_plot          land_plot? @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction)
+  gis_plot           gis_plot   @relation(fields: [gis_plot_id], references: [gis_plot_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_purchase_status_gis_plot_id_fkey")
+  land_plot          land_plot? @relation(fields: [plot_id], references: [plot_id], onDelete: NoAction, onUpdate: NoAction, map: "plot_purchase_status_plot_id_fkey")
 
   @@index([gis_plot_id], map: "idx_pps_gis")
   @@index([plot_id], map: "idx_pps_plot", where: raw("(plot_id IS NOT NULL)"))
@@ -1951,7 +1956,7 @@ model record {
   updt_by                      String?      @db.VarChar(64)
   updt_ts                      BigInt?
   form_iii_publication_id      String?      @db.Uuid
-  acq_proposal                 acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
+  acq_proposal                 acq_proposal @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "record_proposal_id_fkey")
   record                       record?      @relation("recordTorecord", fields: [superseded_by], references: [possession_id], onDelete: NoAction, onUpdate: NoAction)
   other_record                 record[]     @relation("recordTorecord")
 
@@ -1975,7 +1980,7 @@ model sync_outbox {
   applied_ts    BigInt?
   result_ref    String?
   entry_ts      BigInt        @default(dbgenerated("date_part('epoch'::text, now())"))
-  mobile_device mobile_device @relation(fields: [device_id], references: [device_id], onDelete: NoAction, onUpdate: NoAction)
+  mobile_device mobile_device @relation(fields: [device_id], references: [device_id], onDelete: NoAction, onUpdate: NoAction, map: "sync_outbox_device_id_fkey")
 
   @@index([device_id], map: "idx_so_device")
   @@index([server_status], map: "idx_so_pending", where: raw("((server_status)::text = 'PENDING'::text)"))
@@ -1993,7 +1998,7 @@ model sor_rate {
   effective_to   DateTime?   @db.Date
   entry_by       String?     @db.VarChar(64)
   entry_ts       DateTime?   @default(now()) @db.Timestamp(6)
-  asset_type     asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction)
+  asset_type     asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction, map: "sor_rate_asset_type_id_fkey")
 
   @@index([asset_type_id, effective_from], map: "idx_sor_asset_type")
   @@index([rate_code, effective_from], map: "idx_sor_rate_code")
@@ -2076,8 +2081,8 @@ model payroll {
   proposal_id      String?       @db.Uuid
   acq_mode_id      BigInt?
   rr_award_no      String?       @db.VarChar(30)
-  acqu_mode        acqu_mode?    @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction)
-  acq_proposal     acq_proposal? @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
+  acqu_mode        acqu_mode?    @relation(fields: [acq_mode_id], references: [acq_mode_id], onDelete: NoAction, onUpdate: NoAction, map: "payroll_acq_mode_id_fkey")
+  acq_proposal     acq_proposal? @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "payroll_proposal_id_fkey")
 
   @@index([state], map: "idx_rp_state")
   @@index([proposal_id], map: "idx_rp_proposal", where: raw("(proposal_id IS NOT NULL)"))
@@ -2116,7 +2121,7 @@ model payroll_line {
   vulnerability_flag      String?     @db.VarChar(30)
   supersedes_id           String?     @db.VarChar(64)
   paf_snapshot            Json?
-  asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction)
+  asset_type              asset_type? @relation(fields: [asset_type_id], references: [asset_type_id], onDelete: NoAction, onUpdate: NoAction, map: "payroll_line_asset_type_id_fkey")
 
   @@index([payroll_id, line_kind], map: "idx_rnl_kind")
   @@index([paf_id], map: "idx_rnl_paf")
@@ -2164,8 +2169,8 @@ model annuity_installment {
   due_date         DateTime         @db.Date
   order_id         String?          @db.Uuid
   status           String           @default("PENDING") @db.VarChar(12)
-  order            order?           @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
-  annuity_schedule annuity_schedule @relation(fields: [schedule_id], references: [schedule_id], onDelete: NoAction, onUpdate: NoAction)
+  order            order?           @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction, map: "annuity_installment_order_id_fkey")
+  annuity_schedule annuity_schedule @relation(fields: [schedule_id], references: [schedule_id], onDelete: NoAction, onUpdate: NoAction, map: "annuity_installment_schedule_id_fkey")
 
   @@unique([schedule_id, seq], map: "uq_ai")
   @@index([schedule_id], map: "idx_ai_schedule")
@@ -2243,7 +2248,7 @@ model form_d_ledger {
   state               String    @default("executed") @db.VarChar(10)
   entry_by            String    @db.VarChar(64)
   entry_ts            DateTime? @default(now()) @db.Timestamp(6)
-  order               order?    @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction)
+  order               order?    @relation(fields: [order_id], references: [order_id], onDelete: NoAction, onUpdate: NoAction, map: "form_d_ledger_order_id_fkey")
 
   @@index([paid_at], map: "idx_fd_paid")
   @@index([proposal_id], map: "idx_fd_proposal")
@@ -2285,8 +2290,8 @@ model order {
   updt_ts             BigInt?
   annuity_installment annuity_installment[]
   form_d_ledger       form_d_ledger[]
-  court_account       court_account?        @relation(fields: [court_id], references: [court_id], onDelete: NoAction, onUpdate: NoAction)
-  acq_proposal        acq_proposal          @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
+  court_account       court_account?        @relation(fields: [court_id], references: [court_id], onDelete: NoAction, onUpdate: NoAction, map: "order_court_id_fkey")
+  acq_proposal        acq_proposal          @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "order_proposal_id_fkey")
   order_line          order_line[]
 
   @@index([proposal_id], map: "idx_do_proposal")
@@ -2314,7 +2319,7 @@ model order_line {
   ledger_entry_id  String?
   monetary_in_lieu Boolean         @default(false)
   share_register   share_register? @relation(fields: [share_reg_id], references: [share_reg_id], onDelete: Restrict, map: "fk_order_line_share_reg")
-  order            order           @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  order            order           @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction, map: "order_line_order_id_fkey")
 
   @@index([order_id], map: "idx_dol_order")
   @@index([payroll_line_id], map: "idx_dol_payroll_line")
@@ -2358,8 +2363,8 @@ model exchange {
   outcome_payload        Json?
   dossier_file_id        String?
   remarks                String?
-  external_exchange_type external_exchange_type @relation(fields: [exchange_type], references: [exchange_type], onDelete: NoAction, onUpdate: NoAction)
-  external_party         external_party?        @relation(fields: [party_id], references: [party_id], onDelete: NoAction, onUpdate: NoAction)
+  external_exchange_type external_exchange_type @relation(fields: [exchange_type], references: [exchange_type], onDelete: NoAction, map: "exchange_exchange_type_fkey")
+  external_party         external_party?        @relation(fields: [party_id], references: [party_id], onDelete: NoAction, map: "exchange_party_id_fkey")
 
   @@index([entity_type, entity_id], map: "idx_edx_entity")
   @@index([exchange_type], map: "idx_edx_type")
@@ -2448,7 +2453,7 @@ model paf_card {
   entry_ts       BigInt     @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
   updt_by        String?    @db.VarChar(64)
   updt_ts        BigInt?    @default(dbgenerated("(date_part('epoch'::text, now()))::bigint"))
-  paf_family     paf_family @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction)
+  paf_family     paf_family @relation(fields: [paf_id], references: [paf_id], onDelete: Cascade, onUpdate: NoAction, map: "paf_card_paf_id_fkey")
   paf_card       paf_card?  @relation("paf_cardTopaf_card", fields: [superseded_by], references: [card_id], onDelete: NoAction, onUpdate: NoAction)
   other_paf_card paf_card[] @relation("paf_cardTopaf_card")
 
@@ -2504,6 +2509,7 @@ model account {
   updt_by             String? @db.VarChar(64)
   pan_number_enc      String? @db.VarChar(500)
   mobile_number_enc   String? @db.VarChar(500)
+  mobile_hash         String? @db.Char(64)
   date_of_birth       String? @db.VarChar(20)
   father_husband_name String? @db.VarChar(200)
   gender              String? @db.VarChar(10)
@@ -2654,7 +2660,7 @@ model employment_nominee_pool_contribution {
   consumed_ts          BigInt?
   form_i_claim_plot_id String?
   share_register       share_register          @relation(fields: [share_reg_id], references: [share_reg_id], map: "fk_contribution_share_reg")
-  nominee_pool         employment_nominee_pool @relation(fields: [pool_id], references: [pool_id])
+  nominee_pool         employment_nominee_pool @relation(fields: [pool_id], references: [pool_id], map: "nominee_pool_contribution_pool_id_fkey")
 
   @@unique([pool_id, share_reg_id], map: "uq_contribution_pool_share")
   @@index([pool_id, status], map: "idx_contribution_pool_status")
@@ -2741,7 +2747,7 @@ model khatian_share {
   khatian_plot_id String?          @db.Uuid
   share_register  share_register[]
   khatian         khatian          @relation(fields: [khatian_id], references: [khatian_id], onDelete: Cascade, onUpdate: NoAction, map: "khatian_share_khatian_id_fkey")
-  khatian_plot    khatian_plot?    @relation(fields: [khatian_plot_id], references: [khatian_plot_id], onDelete: Cascade, onUpdate: NoAction)
+  khatian_plot    khatian_plot?    @relation(fields: [khatian_plot_id], references: [khatian_plot_id], onDelete: Cascade, onUpdate: NoAction, map: "khatian_share_khatian_plot_id_fkey")
   land_owner      land_owner       @relation(fields: [owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction, map: "khatian_share_owner_id_fkey")
   mutation_share  mutation_share[]
 
@@ -2769,7 +2775,7 @@ model mutation {
   updt_by                String?          @db.VarChar(64)
   updt_ts                BigInt?
   land_owner             land_owner?      @relation(fields: [ecl_owner_id], references: [owner_id], onDelete: NoAction, onUpdate: NoAction)
-  acq_proposal           acq_proposal?    @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction)
+  acq_proposal           acq_proposal?    @relation(fields: [proposal_id], references: [proposal_id], onDelete: NoAction, onUpdate: NoAction, map: "mutation_proposal_id_fkey")
   mutation_share         mutation_share[]
 
   @@schema("master")
@@ -2838,8 +2844,8 @@ model khatian_plot {
   entry_ts         BigInt          @default(dbgenerated("(EXTRACT(epoch FROM clock_timestamp()))::bigint"))
   updt_by          String?         @db.VarChar(64)
   updt_ts          BigInt?
-  khatian          khatian         @relation(fields: [khatian_id], references: [khatian_id], onDelete: Cascade, onUpdate: NoAction)
-  land_plot        land_plot       @relation(fields: [plot_id], references: [plot_id], onUpdate: NoAction)
+  khatian          khatian         @relation(fields: [khatian_id], references: [khatian_id], onDelete: Cascade, onUpdate: NoAction, map: "khatian_plot_khatian_id_fkey")
+  land_plot        land_plot       @relation(fields: [plot_id], references: [plot_id], onUpdate: NoAction, map: "khatian_plot_plot_id_fkey")
   khatian_share    khatian_share[]
 
   @@unique([khatian_id, plot_id], map: "uq_khatian_plot")
@@ -2870,7 +2876,7 @@ model process {
   pending_review   Json?
   state_entered_at DateTime          @default(now()) @db.Timestamptz(6)
   created_at       DateTime          @default(now()) @db.Timestamptz(6)
-  claimed_by_user  user?             @relation("process_claimed_by", fields: [claimed_by], references: [user_id], onDelete: SetNull)
+  claimed_by_user  user?             @relation("process_claimed_by", fields: [claimed_by], references: [user_id], onDelete: SetNull, map: "process_claimed_by_fkey")
   workflow_actions workflow_action[]
 
   @@unique([entity_type, entity_id, flow_code], map: "uq_process_entity_flow")
@@ -2892,9 +2898,9 @@ model workflow_action {
   in_reply_to    String?           @db.Uuid
   meta           Json?             @default("{}")
   created_at     DateTime          @default(now()) @db.Timestamptz(6)
-  process        process           @relation(fields: [process_id], references: [id], onDelete: Cascade)
-  actor          user              @relation("workflow_action_actor", fields: [actor_id], references: [user_id])
-  parent_action  workflow_action?  @relation("workflow_action_reply", fields: [in_reply_to], references: [id], onDelete: SetNull)
+  process        process           @relation(fields: [process_id], references: [id], onDelete: Cascade, map: "workflow_action_process_id_fkey")
+  actor          user              @relation("workflow_action_actor", fields: [actor_id], references: [user_id], map: "workflow_action_actor_id_fkey")
+  parent_action  workflow_action?  @relation("workflow_action_reply", fields: [in_reply_to], references: [id], onDelete: SetNull, map: "workflow_action_in_reply_to_fkey")
   replies        workflow_action[] @relation("workflow_action_reply")
 
   @@index([process_id, created_at(sort: Asc)], map: "idx_workflow_action_process_created")

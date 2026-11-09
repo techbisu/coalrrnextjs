@@ -162,6 +162,7 @@ export class AdvanceDisbursementUseCase
               {
                 batch_id: batchId,
                 line_id: line.line_id,
+                payroll_line_id: line.payroll_line_id,
                 claim_id: line.claim_id ?? null,
                 amount: line.amount,
                 ifsc: line.ifsc,

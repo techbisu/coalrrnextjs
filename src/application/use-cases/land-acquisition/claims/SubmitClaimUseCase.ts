@@ -10,6 +10,15 @@ import { ClaimTallyService } from '@/domain/services/claims/ClaimTallyService'
 import { ShareMatchService, ShareCandidate } from '@/modules/claims/services/ShareMatchService'
 import { ACQ_MODE_ID } from '@/core/config/module-codes.config'
 
+export interface ClaimDomainEventPublisher {
+  publish(event: {
+    event_name: string
+    module: string
+    entity_id?: string | number | null
+    data?: Record<string, unknown>
+  }): Promise<void>
+}
+
 export interface SubmitClaimDTO {
   // Auth & Identity
   share_reg_id?: string
@@ -88,7 +97,8 @@ export interface SubmitClaimDTO {
 export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
   constructor(
     private claimRepository: IClaimRepository,
-    private plotRepository: IPlotRepository
+    private plotRepository: IPlotRepository,
+    private eventPublisher?: ClaimDomainEventPublisher
   ) {}
 
   async execute(req: SubmitClaimDTO): Promise<Result<any>> {
@@ -406,6 +416,23 @@ export class SubmitClaimUseCase implements IUseCase<SubmitClaimDTO, any> {
         })
       }
       // Note: PENDING_REVIEW and MISMATCH remain UNLINKED without mutating share_register.
+
+      if (this.eventPublisher) {
+        await this.eventPublisher.publish({
+          event_name: 'CLAIM_SUBMITTED',
+          module: 'CLAIMS',
+          entity_id: claim.id,
+          data: {
+            claimId: claim.id,
+            claimCode: claim.claim_code,
+            proposalId: claim.proposal_id,
+            shareRegisterId: claim.share_reg_id,
+            state: claim.state,
+            matchStatus,
+            matchScore,
+          },
+        })
+      }
 
       return Ok({
         id: claim.id,

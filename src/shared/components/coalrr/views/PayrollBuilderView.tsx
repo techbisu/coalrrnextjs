@@ -16,6 +16,8 @@ import { BackButton } from '@/shared/components/ui/back-button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DownloadDossierButton } from '@/shared/components/coalrr/dossier/DownloadDossierButton'
+import { ManualMilestonePanel, type Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
 import { formatINR, formatNumber } from '@/lib/utils/formatters'
 import { useUiState } from '@/providers/UiStateProvider'
 import { routes } from '@/lib/url/UrlService'
@@ -295,6 +297,40 @@ export function PayrollBuilderView() {
     },
   })
 
+  // Milestones Query & Mutation
+  const { data: milestones = [], refetch: refetchMilestones } = useQuery<Milestone[]>({
+    queryKey: ['milestones', CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL, selectedPayrollId],
+    queryFn: async () => {
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}/${selectedPayrollId}`)
+      if (!res.ok) return []
+      return res.json()
+    },
+    enabled: Boolean(selectedPayrollId),
+  })
+
+  const addMilestone = useMutation({
+    mutationFn: async (data: any) => {
+      if (!payroll) return
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}/${payroll.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.message || 'Failed to record milestone')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      toast.success('Statutory milestone recorded successfully')
+      refetchMilestones()
+      qc.invalidateQueries({ queryKey: ['payroll', selectedPayrollId] })
+      qc.invalidateQueries({ queryKey: ['workflow-header'] })
+    },
+    onError: (e: any) => toast.error('Failed to record milestone', { description: e.message }),
+  })
+
   // When no payroll is selected, render list view
   if (!selectedPayrollId || !payroll) {
     return (
@@ -409,6 +445,15 @@ export function PayrollBuilderView() {
         </div>
 
         <div className="flex items-center gap-2">
+          <DownloadDossierButton
+            entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
+            entityId={payroll.id}
+            scheduleCodeOrRef={payroll.payroll_code}
+            state={payroll.state}
+            variant="outline"
+            size="sm"
+            className="h-9 text-xs"
+          />
           <Button
             size="sm"
             onClick={() => setIsWizardOpen(true)}
@@ -436,7 +481,7 @@ export function PayrollBuilderView() {
         {/* LEFT 8 COLUMNS: TABBED WORKSPACE */}
         <div className="lg:col-span-8 space-y-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5 sm:h-10 p-1">
+            <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-6 sm:h-10 p-1">
               <TabsTrigger value="overview" className="text-xs font-semibold">
                 {t('tab_overview', 'Overview')}
               </TabsTrigger>
@@ -451,6 +496,9 @@ export function PayrollBuilderView() {
               </TabsTrigger>
               <TabsTrigger value="antidup" className="text-xs font-semibold">
                 {t('tab_antidup', 'Anti-Dup (CL-1.1)')}
+              </TabsTrigger>
+              <TabsTrigger value="milestones" className="text-xs font-semibold">
+                Milestones & Sanctions
               </TabsTrigger>
             </TabsList>
 
@@ -472,6 +520,31 @@ export function PayrollBuilderView() {
 
             <TabsContent value="antidup" className="mt-4 animate-in fade-in-50 duration-200">
               <PayrollAntiDupTab payroll={payroll} />
+            </TabsContent>
+
+            <TabsContent value="milestones" className="mt-4 animate-in fade-in-50 duration-200">
+              <Card className="border-border">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    Statutory Milestones & Apex Sanctions
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Record CMD Sanction Orders and track apex administrative progression for this compensation batch.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ManualMilestonePanel
+                    entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
+                    entityId={payroll.id}
+                    milestones={milestones}
+                    readOnly={false}
+                    onAddSubmit={async (m) => {
+                      await addMilestone.mutateAsync(m)
+                    }}
+                  />
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </div>
@@ -512,7 +585,16 @@ export function PayrollBuilderView() {
                   {t('cmd_sanction_desc', 'Issue official Gazette award number and launch 60-day public objection / payout window.')}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-2">
+                <DownloadDossierButton
+                  entityType={CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL}
+                  entityId={payroll.id}
+                  scheduleCodeOrRef={payroll.payroll_code}
+                  state={payroll.state}
+                  variant="outline"
+                  size="sm"
+                  className="w-full h-8 text-xs bg-white/80 dark:bg-card"
+                />
                 <Button
                   className="w-full bg-brand hover:bg-brand/90 text-white text-xs h-9"
                   disabled={publishAward.isPending}

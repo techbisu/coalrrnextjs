@@ -1157,7 +1157,7 @@ export function NominationClaimFormAView() {
                     Submitted Form-A Nominations Register ({data?.submitted_nominations?.length || 0})
                   </CardTitle>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    View submitted statutory Form-A family nominations and generate/download official Form-A documents (DOCX & PDF).
+                    View submitted statutory Form-A family nominations and generate/download official Form-A documents (PDF).
                   </p>
                 </div>
                 <Button

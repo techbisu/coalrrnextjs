@@ -2,6 +2,7 @@
 import { db } from '@/lib/db'
 import { bindCitizenAccount, createCitizenSession } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { verifyOTP } from '@/lib/otp'
 import { ok, badRequest, serverError, readJson } from '../../_lib'
 import type { NextRequest } from 'next/server'
 
@@ -19,6 +20,10 @@ export async function POST(req: NextRequest) {
       consent_text?: string
     }>(req)
 
+    if (!body?.sessionId || !body?.otp) {
+      return badRequest('OTP session ID and verification code are required')
+    }
+
     if (!body?.mobile || !body.name) {
       return badRequest('Mobile and Name are required')
     }
@@ -33,22 +38,24 @@ export async function POST(req: NextRequest) {
       return badRequest('Valid 10-digit PAN format (e.g. ABCDE1234F) is required')
     }
 
+    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
+    const userAgent = req.headers.get('user-agent') || undefined
+
+    const verification = await verifyOTP(body.sessionId, body.otp, { ipAddress, userAgent })
+    if (!verification.success || !verification.session) {
+      return badRequest(verification.error || 'Invalid OTP')
+    }
+
+    if (verification.session.contact_value !== mobileDigits) {
+      return badRequest('OTP was not issued for this mobile number')
+    }
+
     const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
     // Check if PAN already registered and active in citizen.account
     const existingCitizen = await db.account.findUnique({ where: { pan_hash } })
     if (existingCitizen && existingCitizen.status === 'ACTIVE' && existingCitizen.kyc_status === 'VERIFIED') {
-      // If already active, create session directly
-      await createCitizenSession(existingCitizen.id)
-      return ok({
-        user: {
-          id: existingCitizen.id,
-          name: existingCitizen.full_name,
-          tenant_id: 'public',
-          roles: ['citizen'],
-        },
-        message: 'Account already registered. Logging you in.',
-      })
+      return badRequest('This PAN is already registered. Please log in with your verified mobile number.')
     }
 
     // 1. Create or bind citizen.account and record DPDP consent in citizen schema
@@ -85,4 +92,3 @@ export async function POST(req: NextRequest) {
     return serverError('Registration failed', e instanceof Error ? e.message : String(e))
   }
 }
-

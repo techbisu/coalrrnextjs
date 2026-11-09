@@ -171,6 +171,27 @@ export const HOTFIX_PERMS = [
   'user.manage',
   'edx.record',
   'proposal.reassign',
+  // Permissions enforced by current API routes and workflow guards.
+  'claim.publish_form_iii',
+  'claim.sign_form_ii',
+  'claim.trigger_m3',
+  'disbursement.export',
+  'disbursement.release',
+  'disbursement.settle',
+  'employment.failed_to_create_pool',
+  'employment.failed_to_load_pool_detail',
+  'employment.failed_to_load_pools',
+  'employment.failed_to_verify_pool',
+  'employment.nominate',
+  'employment.pool_not_found',
+  'employment.verify',
+  'payroll.award',
+  'payroll.publish',
+  'possession.admin',
+  'possession.edit',
+  'proposal.forward',
+  'proposal.return',
+  'workflow.transition',
 ] as const
 
 export const SEEDED_PERMISSIONS = [...CANONICAL_PERMS, ...HOTFIX_PERMS] as const

@@ -58,11 +58,31 @@ export class PrismaCitizenRepository implements ICitizenRepository {
   async findAccountByMobile(mobileDigits: string): Promise<CitizenAccountRecord | null> {
     const cleanMobile = mobileDigits.replace(/\D/g, '')
     if (!cleanMobile || cleanMobile.length < 10) return null
+    const normalizedMobile = cleanMobile.slice(-10)
 
-    // Optimized DB scan:
-    // 1. Utilize @@index([status], map: "idx_ca_status") partial index where status = 'ACTIVE'
-    // 2. Filter out null mobile ciphertexts directly at DB layer
-    // 3. Select only essential authentication projection columns to eliminate IO & payload overhead
+    const mobileHash = IdentityCryptoService.hashMobile(normalizedMobile)
+
+    // 1. O(1) Fast-Path: Query blind-index mobile_hash directly via SQL index (idx_ca_mobile_hash)
+    if (mobileHash) {
+      try {
+        const rows = await db.$queryRaw<Array<CitizenAccountRecord>>`
+          SELECT id, owner_id, pan_hash, full_name, kyc_status, status,
+                 consent_file_id, pan_number_enc, mobile_number_enc,
+                 mobile_hash, date_of_birth, father_husband_name, gender
+          FROM citizen.account
+          WHERE mobile_hash = ${mobileHash}
+            AND status = 'ACTIVE'
+          LIMIT 1
+        `
+        if (rows && rows.length > 0) {
+          return rows[0] as CitizenAccountRecord
+        }
+      } catch {
+        // Safe fallback: physical schema does not have mobile_hash column yet
+      }
+    }
+
+    // 2. Backward compatibility fallback: In-memory scan for pre-migration state or unbackfilled accounts
     const candidateAccounts = await db.account.findMany({
       where: {
         status: 'ACTIVE',
@@ -88,7 +108,7 @@ export class PrismaCitizenRepository implements ICitizenRepository {
       if (!account.mobile_number_enc) continue
       try {
         const decrypted = IdentityCryptoService.decrypt(account.mobile_number_enc)
-        if (decrypted === cleanMobile) {
+        if (decrypted && decrypted.replace(/\D/g, '').slice(-10) === normalizedMobile) {
           return account as unknown as CitizenAccountRecord
         }
       } catch {
@@ -129,6 +149,19 @@ export class PrismaCitizenRepository implements ICitizenRepository {
         updt_by: data.updt_by ?? 'citizen-portal',
       } as any,
     })
+
+    // If mobile_hash is available, synchronize it to citizen.account (non-blocking if column doesn't exist yet)
+    if (data.mobile_hash) {
+      try {
+        await db.$executeRaw`
+          UPDATE citizen.account
+          SET mobile_hash = ${data.mobile_hash}
+          WHERE id = ${account.id}::uuid
+        `
+      } catch {
+        // Safe: column may not exist yet prior to manual database migration
+      }
+    }
 
     return account as unknown as CitizenAccountRecord
   }

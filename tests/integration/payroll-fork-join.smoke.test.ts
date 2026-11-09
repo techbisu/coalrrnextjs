@@ -57,7 +57,11 @@ vi.mock('@/lib/db', () => ({ db: dbMock }));
 vi.mock('@/core/audit/services/AuditService', () => ({
   Audit: { logCustomAction: vi.fn().mockResolvedValue(undefined) },
   AuditService: class {},
-}));
+}))
+
+vi.mock('@/core/notifications/EventBus', () => ({
+  EventBus: { publish: vi.fn().mockResolvedValue(undefined) },
+}))
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 const TEST_PROJECT_ID = 'ECL-RAJMAHAL-OCP';

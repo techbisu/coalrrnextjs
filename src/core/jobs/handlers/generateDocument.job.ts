@@ -1,4 +1,6 @@
 import { db } from '@/lib/db'
+import type { Prisma } from '@/lib/generated/prisma/client'
+import { EventBus } from '@/core/notifications/EventBus'
 
 export interface GenerateDocumentJobPayload {
   instanceId: string
@@ -67,21 +69,19 @@ export const generateDocumentJob = async (payload: GenerateDocumentJobPayload): 
       })
 
       // 6. Emit Outbox Event for Realtime SSE & TanStack Query auto-invalidation
-      await tx.outbox_events.create({
+      await EventBus.publish({
+        event_name: 'DOCUMENT_GENERATED',
+        module: 'DOCUMENT_ENGINE',
+        entity_id: instance.application_id,
         data: {
-          event_name: 'DOCUMENT_GENERATED',
-          module: 'DOCUMENT_ENGINE',
-          payload: {
-            entity_id: instance.application_id,
-            checkable_id: instance.application_id,
-            instanceId,
-            templateCode: instance.template_code,
-            applicationId: instance.application_id,
-            fileId: result.value?.fileId,
-            status: finalStatus,
-          },
+          checkable_id: instance.application_id,
+          instanceId,
+          templateCode: instance.template_code,
+          applicationId: instance.application_id,
+          fileId: result.value?.fileId,
+          status: finalStatus,
         },
-      })
+      }, tx as Prisma.TransactionClient)
     })
 
     // 7. AUTO-COMPLETE workflow task if completion_rule = DOCUMENT_GENERATED (no signature needed)

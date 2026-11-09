@@ -1,5 +1,7 @@
 import { db } from '@/lib/db';
 import { v4 as uuidv4 } from 'uuid';
+import { getRequestContext, runWithRequestContext } from '@/core/context/RequestContext';
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager';
 
 export const JOB_TYPES = {
   FORM3_WINDOW_EXPIRY_SWEEP: 'FORM3_WINDOW_EXPIRY_SWEEP',
@@ -11,15 +13,34 @@ export const JOB_TYPES = {
 export type BackgroundJobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES] | (string & {});
 
 export class JobQueue {
+  private static readonly SYSTEM_JOB_TYPES: ReadonlySet<string> = new Set([
+    JOB_TYPES.FORM3_WINDOW_EXPIRY_SWEEP,
+    JOB_TYPES.COMPENSATION_WINDOW_SWEEP,
+    JOB_TYPES.EMPLOYMENT_PUBLICATION_SWEEP,
+  ]);
   /**
    * Enqueues a new background job to be processed.
    */
   static async enqueue(job_type: BackgroundJobType, payload: Record<string, any>) {
+    if (Object.prototype.hasOwnProperty.call(payload, '__tenant_context') || Object.prototype.hasOwnProperty.call(payload, '__execution_scope')) {
+      throw new Error('Reserved job metadata cannot be supplied in the business payload');
+    }
+    const context = getRequestContext();
+    const tenantContext: TenantTransactionContext | undefined = context.tenantId && context.userId
+      ? { tenant_id: context.tenantId, user_id: context.userId, access_mode: context.accessMode ?? 'user' }
+      : undefined;
+    const executionScope = tenantContext ? 'tenant' : JobQueue.SYSTEM_JOB_TYPES.has(job_type) ? 'system' : undefined;
+    if (!executionScope) throw new Error(`Job '${job_type}' requires tenant context before enqueue`);
+    const jobPayload = {
+      ...payload,
+      __execution_scope: executionScope,
+      ...(tenantContext ? { __tenant_context: tenantContext } : {}),
+    };
     return await db.background_job.create({
       data: {
         id: uuidv4(),
         job_type,
-        payload: JSON.stringify(payload),
+        payload: JSON.stringify(jobPayload),
         status: 'PENDING',
         updt_ts: new Date(),
       },
@@ -71,8 +92,18 @@ export class JobQueue {
     // 4. Process them
     for (const job of lockedJobs) {
       try {
-        const payload = JSON.parse(job.payload);
-        await processor(job.job_type, payload);
+        const rawPayload = JSON.parse(job.payload);
+        const tenantContext = rawPayload.__tenant_context as TenantTransactionContext | undefined;
+        const executionScope = rawPayload.__execution_scope;
+        if (executionScope !== 'tenant' && executionScope !== 'system') throw new Error('Missing background job execution scope');
+        if (executionScope === 'tenant' && (!tenantContext?.tenant_id || !tenantContext?.user_id)) throw new Error('Tenant job missing tenant context');
+        if (executionScope === 'system' && tenantContext) throw new Error('System job must not carry tenant context');
+        const { __tenant_context: _context, __execution_scope: _scope, ...payload } = rawPayload;
+        await runWithRequestContext({
+          userId: tenantContext?.user_id ?? `SYSTEM:${job.job_type}`,
+          tenantId: tenantContext?.tenant_id,
+          accessMode: tenantContext?.access_mode ?? 'admin',
+        }, async () => processor(job.job_type, payload));
         
         // Mark as completed
         await db.background_job.update({

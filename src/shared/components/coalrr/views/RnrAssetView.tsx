@@ -9,7 +9,10 @@ import {
   DataTable,
   ProcessActionCenter,
   UnifiedWorkflowTimeline,
+  ManualMilestonePanel,
+  DownloadDossierButton,
 } from '@/shared/components/coalrr'
+import type { Milestone } from '@/shared/components/coalrr'
 import type { Column, AvailableTransition, ReviewTaskView, StageStep, StateMeta } from '@/shared/components/coalrr'
 import { GenericWorkflowActionCenter, UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
@@ -400,6 +403,40 @@ export function RnrAssetView() {
     onError: (e: Error) => toast.error('Publication failed', { description: e.message }),
   })
 
+  // Milestones Query & Mutation
+  const { data: milestones = [], refetch: refetchMilestones } = useQuery<Milestone[]>({
+    queryKey: ['milestones', CHECKABLE_ENTITY_TYPES.RNR_PAYROLL, selectedId],
+    queryFn: async () => {
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}/${selectedId}`)
+      if (!res.ok) return []
+      return res.json()
+    },
+    enabled: Boolean(selectedId),
+  })
+
+  const addMilestone = useMutation({
+    mutationFn: async (data: any) => {
+      if (!payroll) return
+      const res = await fetch(`/api/milestones/${CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}/${payroll.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.message || 'Failed to record milestone')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      toast.success('Statutory milestone recorded successfully')
+      refetchMilestones()
+      qc.invalidateQueries({ queryKey: ['rnr-payroll', selectedId] })
+      qc.invalidateQueries({ queryKey: ['workflow-header'] })
+    },
+    onError: (e: any) => toast.error('Failed to record milestone', { description: e.message }),
+  })
+
   // ── Derived State ──
   const totalAwardValue = React.useMemo(() => {
     if (!payroll) return 0
@@ -529,14 +566,27 @@ export function RnrAssetView() {
           )}
         </div>
 
-        <Button
-          size="sm"
-          className="bg-brand text-white hover:bg-warning-soft700"
-          onClick={() => setCreateDialogOpen(true)}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          New R&R Payroll
-        </Button>
+        <div className="flex items-center gap-2">
+          {selectedId && payroll && (
+            <DownloadDossierButton
+              entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+              entityId={payroll.id}
+              scheduleCodeOrRef={payroll.payroll_code || payroll.id}
+              state={payroll.state}
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs"
+            />
+          )}
+          <Button
+            size="sm"
+            className="bg-brand text-white hover:bg-warning-soft700"
+            onClick={() => setCreateDialogOpen(true)}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            New R&R Payroll
+          </Button>
+        </div>
       </div>
 
       {/* ── Unified Workflow Timeline ── */}
@@ -557,7 +607,7 @@ export function RnrAssetView() {
           {/* Main 8-Column Panel */}
           <div className="col-span-12 lg:col-span-8 space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-5 sm:h-11 p-1 bg-muted/60">
+              <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-6 sm:h-11 p-1 bg-muted/60">
                 <TabsTrigger value="payee-schedule" className="text-xs">
                   Payee Schedule
                 </TabsTrigger>
@@ -572,6 +622,9 @@ export function RnrAssetView() {
                 </TabsTrigger>
                 <TabsTrigger value="publication-convergence" className="text-xs">
                   Publication &amp; M8
+                </TabsTrigger>
+                <TabsTrigger value="milestones" className="text-xs">
+                  Milestones &amp; Sanctions
                 </TabsTrigger>
               </TabsList>
 
@@ -629,6 +682,25 @@ export function RnrAssetView() {
                   payroll={payroll}
                   onOpenPublishModal={() => setPublishDialogOpen(true)}
                 />
+              </TabsContent>
+
+              {/* ──────────── TAB 6: Milestones & Sanctions ──────────── */}
+              <TabsContent value="milestones" className="mt-4 space-y-4">
+                <SectionCard
+                  title="Statutory Milestones & Sanction Orders"
+                  icon={CheckCircle2}
+                  description="Record CMD Sanction Orders and track apex administrative progression for this R&R payroll batch."
+                >
+                  <ManualMilestonePanel
+                    entityType={CHECKABLE_ENTITY_TYPES.RNR_PAYROLL}
+                    entityId={payroll.id}
+                    milestones={milestones}
+                    readOnly={false}
+                    onAddSubmit={async (m) => {
+                      await addMilestone.mutateAsync(m)
+                    }}
+                  />
+                </SectionCard>
               </TabsContent>
             </Tabs>
           </div>

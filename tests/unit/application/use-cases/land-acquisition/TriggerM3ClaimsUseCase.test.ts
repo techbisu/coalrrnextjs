@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { runWithRequestContext } from '@/core/context/RequestContext'
 import {
   TriggerM3ClaimsUseCase,
   TriggerM3ClaimsDTO,
@@ -57,9 +58,14 @@ describe('TriggerM3ClaimsUseCase', () => {
     })
   })
 
+  const executeWithTenant = (dto: TriggerM3ClaimsDTO) => runWithRequestContext(
+    { tenantId: 'tenant-test', userId: dto.actor ?? 'test-user', accessMode: 'user' },
+    () => Reflect.apply(useCase.execute, useCase, [dto])
+  )
+
   describe('Validation & Statutory Gates', () => {
     it('fails if proposal_id is missing', async () => {
-      const result = await useCase.execute({ proposal_id: '' })
+      const result = await executeWithTenant({ proposal_id: '' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('PROPOSAL_ID_REQUIRED')
     })
@@ -67,7 +73,7 @@ describe('TriggerM3ClaimsUseCase', () => {
     it('fails if proposal does not exist', async () => {
       mockTx.acq_proposal.findUnique.mockResolvedValue(null)
 
-      const result = await useCase.execute({ proposal_id: 'non-existent-uuid' })
+      const result = await executeWithTenant({ proposal_id: 'non-existent-uuid' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('PROPOSAL_NOT_FOUND')
     })
@@ -79,7 +85,7 @@ describe('TriggerM3ClaimsUseCase', () => {
         overall_status: WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S7_PUBLISHED,
       })
 
-      const result = await useCase.execute({ proposal_id: 'cba-prop-1' })
+      const result = await executeWithTenant({ proposal_id: 'cba-prop-1' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('PROPOSAL_NOT_STATUTORILY_VESTED')
       expect(result.error).toContain(WORKFLOW_STATES.LAND_SCHEDULE_CBA.GAZETTE_S9_PUBLISHED)
@@ -92,7 +98,7 @@ describe('TriggerM3ClaimsUseCase', () => {
         overall_status: WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.STATE_LA_APPLICATION_PENDING,
       })
 
-      const result = await useCase.execute({ proposal_id: 'rfctlarr-prop-1' })
+      const result = await executeWithTenant({ proposal_id: 'rfctlarr-prop-1' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('PROPOSAL_NOT_STATUTORILY_VESTED')
       expect(result.error).toContain(WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR.SEC19_PUBLISHED)
@@ -105,7 +111,7 @@ describe('TriggerM3ClaimsUseCase', () => {
         overall_status: WORKFLOW_STATES.LAND_SCHEDULE_DP.NEGOTIATION_IN_PROGRESS,
       })
 
-      const result = await useCase.execute({ proposal_id: 'dp-prop-1' })
+      const result = await executeWithTenant({ proposal_id: 'dp-prop-1' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('PROPOSAL_NOT_STATUTORILY_VESTED')
       expect(result.error).toContain(WORKFLOW_STATES.LAND_SCHEDULE_DP.DEED_EXECUTED)
@@ -179,7 +185,7 @@ describe('TriggerM3ClaimsUseCase', () => {
         declaration_certified: true,
       }
 
-      const result = await useCase.execute(dto)
+      const result = await executeWithTenant(dto)
 
       expect(result.isSuccess).toBe(true)
       const data = result.value!
@@ -248,9 +254,13 @@ describe('TriggerM3ClaimsUseCase', () => {
       )
 
       // Verify async checklist sync job queued
-      expect(jobDispatcher.dispatch).toHaveBeenCalledWith('syncChecklistContext', {
+      expect(jobDispatcher.dispatchTenant).toHaveBeenCalledWith('syncChecklistContext', {
         entityId: 'cba-prop-valid',
-      })
+      }, expect.objectContaining({
+        tenant_id: 'tenant-test',
+        user_id: 'user-alo-1',
+        access_mode: 'worker',
+      }))
     })
 
     it('fails if all plots are dropped or Annexure B', async () => {
@@ -283,7 +293,7 @@ describe('TriggerM3ClaimsUseCase', () => {
         },
       ])
 
-      const result = await useCase.execute({ proposal_id: 'cba-prop-all-dropped' })
+      const result = await executeWithTenant({ proposal_id: 'cba-prop-all-dropped' })
       expect(result.isFailure).toBe(true)
       expect(result.error).toContain('NO_ELIGIBLE_PLOTS')
     })

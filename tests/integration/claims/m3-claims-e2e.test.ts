@@ -12,6 +12,7 @@ import { form3WindowExpirySweepJob } from '@/core/jobs/handlers/form3WindowExpir
 import { AddPayrollLineUseCase } from '@/application/use-cases/payrolls/AddPayrollLineUseCase';
 import { IPayrollsRepository, PayrollHeader, CompRateConfigMap } from '@/modules/payrolls/interfaces/IPayrollsRepository';
 import { nowEpoch } from '@/shared/utils/epoch';
+import { runWithRequestContext } from '@/core/context/RequestContext';
 
 // ─── Global Mocks ─────────────────────────────────────────────────────────────
 vi.mock('@/core/notifications/EventBus', () => ({
@@ -592,7 +593,10 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       transactionManager: mockTxManager,
       dbClient: mockTx,
     });
-    const triggerRes = await triggerUseCase.execute({ proposal_id: proposalId, actor: 'surveyor-1' });
+    const triggerRes = await runWithRequestContext(
+      { tenantId: 'tenant-test', userId: 'surveyor-1', accessMode: 'user' },
+      () => triggerUseCase.execute({ proposal_id: proposalId, actor: 'surveyor-1' })
+    );
     expect(triggerRes.isSuccess).toBe(true);
     expect(triggerRes.value!.eligible_plots_count).toBe(1);
     expect(triggerRes.value!.annexure_b_plots_count).toBe(1);
@@ -875,7 +879,10 @@ describe('Phase 9 End-to-End M2 -> M3 -> M4 Truth-Table Integration Matrix', () 
       transactionManager: mockTxManager,
       dbClient: mockTx,
     });
-    const triggerRes = await triggerUseCase.execute({ proposal_id: proposalId, actor: 'colliery-manager' });
+    const triggerRes = await runWithRequestContext(
+      { tenantId: 'tenant-test', userId: 'colliery-manager', accessMode: 'user' },
+      () => triggerUseCase.execute({ proposal_id: proposalId, actor: 'colliery-manager' })
+    );
     expect(triggerRes.isSuccess).toBe(true);
 
     // 3. PopulateShareRegisterUseCase -> Archetype 2: Register remains empty prior to deed claim

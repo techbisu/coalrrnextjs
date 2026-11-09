@@ -27,6 +27,21 @@ vi.mock('@/core/jobs/handlers/onClaimPaymentEligible.reaction', () => ({
   onClaimPaymentEligibleReaction: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('@/infrastructure/di/modules/workflow.di', () => ({
+  workflowSpineEngine: {
+    getFlow: vi.fn().mockReturnValue(undefined),
+    route: vi.fn().mockResolvedValue({ isSuccess: true }),
+  },
+}))
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    process: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+  },
+}))
+
 describe('processDomainEvent Checklist Event Handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -67,6 +82,46 @@ describe('processDomainEvent Checklist Event Handlers', () => {
     )
   })
 
+  it('auto-advances an opted-in workflow only through its checklist guard transition', async () => {
+    const { db } = await import('@/lib/db')
+    const { workflowSpineEngine } = await import('@/infrastructure/di/modules/workflow.di')
+    vi.mocked(db.process.findFirst).mockResolvedValueOnce({
+      id: 'process-1',
+      entity_type: 'acq_land_schedule',
+      entity_id: 'sched-1',
+      flow_code: 'ACQ_FLOW',
+      state: 'CHECKLIST',
+    } as any)
+    vi.mocked(workflowSpineEngine.getFlow).mockReturnValueOnce({
+      flowCode: 'ACQ_FLOW',
+      moduleCode: 'ACQ',
+      initialState: 'CHECKLIST',
+      metadata: { autoAdvanceOnChecklist: true },
+      states: {},
+      transitions: [{
+        action: 'FORWARD',
+        from: 'CHECKLIST',
+        to: 'READY',
+        guards: ['ChecklistFullySatisfiedGuard'],
+      }],
+    } as any)
+
+    const result = await processDomainEventHandler({
+      event_name: 'CHECKLIST_ITEM_SUBMITTED',
+      module: 'checklist',
+      entity_id: 'sched-1',
+      user_id: '42',
+      data: { chk_id: 'chk-1', checkable_type: 'acq_land_schedule', checkable_id: 'sched-1' },
+    })
+
+    expect(result.isSuccess).toBe(true)
+    expect(workflowSpineEngine.route).toHaveBeenCalledWith(expect.objectContaining({
+      processId: 'process-1',
+      action: 'FORWARD',
+      toState: 'READY',
+    }))
+    if (result.isSuccess) expect(result.value.action).toBe('WORKFLOW_AUTO_ADVANCED:READY')
+  })
   it('processes CHECKLIST_STAGE_SATISFIED domain event successfully and audits', async () => {
     const payload = {
       event_name: 'CHECKLIST_STAGE_SATISFIED',

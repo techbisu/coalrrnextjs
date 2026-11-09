@@ -52,6 +52,14 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
     isFinanceOfficer
   const canManageAnnuity = hasPermission('disbursement.annuity.manage')
   const canTransformTribunal = hasPermission('disbursement.tribunal.record')
+  const canExport =
+    hasPermission('disbursement.export') ||
+    hasPermission('disbursement.view') ||
+    isFinanceOfficer
+  const canSettle =
+    hasPermission('disbursement.settle') ||
+    hasPermission('disbursement.execute') ||
+    isFinanceOfficer
 
   // Helper to refresh all queries
   const refreshAll = React.useCallback(() => {
@@ -132,15 +140,21 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
       orderId,
       urn,
       ackFileId,
+      utrRecords,
     }: {
       orderId: string
-      urn: string
+      urn?: string
       ackFileId?: string | null
+      utrRecords?: Array<{ line_id: string; utr_reference: string; claim_id?: string }>
     }) => {
       const res = await fetch(`/api/disbursement/orders/${encodeURIComponent(orderId)}/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rtgs_urn: urn, rtgs_ack_file_id: ackFileId ?? null }),
+        body: JSON.stringify({
+          rtgs_urn: urn,
+          rtgs_ack_file_id: ackFileId ?? null,
+          utr_records: utrRecords,
+        }),
       })
       if (!res.ok) {
         throw new Error(await parseApiError(res, 'RTGS execution failed'))
@@ -364,6 +378,43 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
     },
   })
 
+
+  // 3b. Bulk Batch Settlement
+  const settleBatchMutation = useMutation({
+    mutationFn: async ({
+      batchId,
+      batchUtr,
+      utrRecords,
+      remarks,
+    }: {
+      batchId: string
+      batchUtr?: string
+      utrRecords?: Array<{ line_id: string; utr_reference: string; claim_id?: string }>
+      remarks?: string
+    }) => {
+      const res = await fetch(`/api/disbursement/batches/${encodeURIComponent(batchId)}/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batch_utr: batchUtr,
+          utr_records: utrRecords,
+          remarks: remarks || 'Bank return settlement processed',
+        }),
+      })
+      if (!res.ok) {
+        throw new Error(await parseApiError(res, 'Batch settlement failed'))
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      toast.success('Disbursement batch settled & Form-D ledger updated!')
+      refreshAll()
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Batch settlement failed')
+    },
+  })
+
   return {
     // RBAC
     user,
@@ -379,6 +430,8 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
     canDecryptBank,
     canManageAnnuity,
     canTransformTribunal,
+    canExport,
+    canSettle,
 
     // Actions
     verifyConvergenceMutation,
@@ -392,6 +445,7 @@ export function useDisbursementActions(options: UseDisbursementActionsOptions = 
     sweepAnnuitiesMutation,
     transferSuccessorMutation,
     createAnnuityMutation,
+    settleBatchMutation,
 
     // Global refresh
     refreshAll,

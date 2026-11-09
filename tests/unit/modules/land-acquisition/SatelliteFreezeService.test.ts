@@ -17,6 +17,9 @@ vi.mock('@/lib/db', () => ({
     process_instance: {
       findFirst: vi.fn(),
     },
+    process: {
+      findFirst: vi.fn(),
+    },
   },
 }))
 

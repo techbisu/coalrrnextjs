@@ -8,6 +8,7 @@ import { workflowTargetResolverRegistry } from '@/core/workflow/resolvers/Workfl
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import { SIGNATURE_SEQUENCE_POLICY } from '@/core/config/workflow-mapping.config'
 import { DocumentFingerprintService } from '../../domain/services/DocumentFingerprintService'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 
 export interface SignDocumentRequest {
   instanceId: string
@@ -169,7 +170,12 @@ export class SignDocumentUseCase implements IUseCase<SignDocumentRequest, SignDo
 
       // 5. Dispatch background generation job & complete signature task
       try {
-        await this.jobDispatcher.dispatch('generateDocument', { instanceId })
+        const tenantContext = getTenantTransactionContext()
+        if (!tenantContext) throw new Error('Tenant context is required for document generation')
+        await this.jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
+          ...tenantContext,
+          access_mode: 'worker',
+        })
 
         // Note: Signature completion is evaluated dynamically by workflow spine guards (DEC-40)
       } catch (dispatchErr: any) {

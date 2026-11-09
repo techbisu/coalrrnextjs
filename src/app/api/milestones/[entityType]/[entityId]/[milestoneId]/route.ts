@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { db } from '@/lib/db';
 import { MILESTONE_ALLOWED_ROLES } from '@/core/config/milestone.config';
+import { normalizeCheckableEntityType } from '@/core/config/module-codes.config';
 import { withRequestContext } from '@/app/api/_server';
 import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards';
 
@@ -10,7 +11,7 @@ export async function PATCH(
   { params }: { params: Promise<{ entityType: string, entityId: string, milestoneId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.view');
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
     if (!auth.success) return auth.response;
 
     const hasAllowedRole = hasAnyRole(auth.user, MILESTONE_ALLOWED_ROLES as unknown as string[]) || isPrivileged(auth.user);
@@ -25,7 +26,9 @@ export async function PATCH(
         where: { id: milestoneId }
       });
 
-      if (!existing || existing.entity_id !== entityId || existing.entity_type !== entityType) {
+      const canonicalType = normalizeCheckableEntityType(entityType);
+      const validEntityTypes = new Set([canonicalType, entityType]);
+      if (!existing || existing.entity_id !== entityId || !validEntityTypes.has(existing.entity_type)) {
         return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
       }
 
@@ -58,7 +61,7 @@ export async function DELETE(
   { params }: { params: Promise<{ entityType: string, entityId: string, milestoneId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.view');
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
     if (!auth.success) return auth.response;
 
     const hasAllowedRole = hasAnyRole(auth.user, MILESTONE_ALLOWED_ROLES as unknown as string[]) || isPrivileged(auth.user);
@@ -73,7 +76,9 @@ export async function DELETE(
         where: { id: milestoneId }
       });
 
-      if (!existing || existing.entity_id !== entityId || existing.entity_type !== entityType) {
+      const canonicalType = normalizeCheckableEntityType(entityType);
+      const validEntityTypes = new Set([canonicalType, entityType]);
+      if (!existing || existing.entity_id !== entityId || !validEntityTypes.has(existing.entity_type)) {
         return NextResponse.json({ error: 'Not Found', message: 'Milestone not found' }, { status: 404 });
       }
 

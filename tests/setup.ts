@@ -42,6 +42,8 @@ vi.mock('@/core/jobs/services/JobDispatcherService', () => {
   const mockDispatch = vi.fn().mockResolvedValue({ success: true })
   class MockJobDispatcherService {
     dispatch = mockDispatch
+    dispatchTenant = mockDispatch
+    dispatchSystem = mockDispatch
   }
   return {
     JobDispatcherService: MockJobDispatcherService,

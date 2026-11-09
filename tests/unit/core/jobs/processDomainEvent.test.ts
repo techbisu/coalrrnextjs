@@ -114,9 +114,11 @@ vi.mock('@/infrastructure/di/modules/finance.di', () => ({
 // Prevents importing the whole job-handler registry (18 handler modules) and
 // stops real jobs from executing synchronously for citizen-facing events.
 vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
-  jobDispatcher: { dispatch: vi.fn().mockResolvedValue(undefined) },
+  jobDispatcher: { dispatch: vi.fn().mockResolvedValue(undefined), dispatchTenant: vi.fn().mockResolvedValue(undefined), dispatchSystem: vi.fn().mockResolvedValue(undefined) },
   JobDispatcherService: class {
     dispatch = vi.fn().mockResolvedValue(undefined)
+    dispatchTenant = vi.fn().mockResolvedValue(undefined)
+    dispatchSystem = vi.fn().mockResolvedValue(undefined)
   },
 }))
 

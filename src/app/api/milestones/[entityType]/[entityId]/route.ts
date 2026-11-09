@@ -26,7 +26,7 @@ export async function GET(
   { params }: { params: Promise<{ entityType: string; entityId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.view');
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;
@@ -71,7 +71,7 @@ export async function POST(
   { params }: { params: Promise<{ entityType: string; entityId: string }> }
 ) {
   return withRequestContext(request, async () => {
-    const auth = await authorizeApi('proposal.view');
+    const auth = await authorizeApi(['proposal.view', 'payroll.view', 'workflow.view', 'rnr.view']);
     if (!auth.success) return auth.response;
 
     const { entityType, entityId } = await params;

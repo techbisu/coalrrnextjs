@@ -6,11 +6,18 @@
  */
 
 import { db } from '@/lib/db'
-import type { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import type { ITransactionManager, TenantTransactionContext, TxClient } from '@/core/database/ITransactionManager'
 
 export class PrismaTransactionManager implements ITransactionManager {
-  async runInTransaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T> {
-    return (db as any).$transaction(async (tx: TxClient) => fn(tx), {
+  async runInTransaction<T>(fn: (tx: TxClient) => Promise<T>, context?: TenantTransactionContext): Promise<T> {
+    return (db as any).$transaction(async (tx: TxClient) => {
+      if (context) {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${context.tenant_id}, true)`
+        await tx.$executeRaw`SELECT set_config('app.user_id', ${context.user_id}, true)`
+        await tx.$executeRaw`SELECT set_config('app.access_mode', ${context.access_mode ?? 'user'}, true)`
+      }
+      return fn(tx)
+    }, {
       timeout: 15000,
       maxWait: 5000,
     })

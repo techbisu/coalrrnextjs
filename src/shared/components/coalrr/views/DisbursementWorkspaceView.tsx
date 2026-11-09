@@ -56,7 +56,13 @@ import {
   Check,
   Eye,
   ShieldAlert,
+  Download,
+  UploadCloud,
+  FileSpreadsheet,
+  CheckCheck,
 } from 'lucide-react'
+import { parseBankReturnCsv, type BankReturnRecord } from '@/lib/utils/csv-parser'
+import { Textarea } from '@/shared/components/ui/textarea'
 import { disbursementConfig } from '@/core/config/disbursement.config'
 import { useDisbursementActions } from '@/modules/disbursement/hooks/useDisbursementActions'
 import type { BankDetails } from '@/modules/disbursement/services/DisbursementSecurityService'
@@ -147,6 +153,153 @@ export function DisbursementWorkspaceView() {
   const [decryptedBank, setDecryptedBank] = React.useState<BankDetails | null>(null)
   const [copiedField, setCopiedField] = React.useState<string | null>(null)
 
+  // RTGS Export & Bulk CSV Settlement States
+  const [executionMode, setExecutionMode] = React.useState<'single' | 'csv'>('single')
+  const [csvRawText, setCsvRawText] = React.useState('')
+  const [csvFileName, setCsvFileName] = React.useState('')
+  const [parsedBankRecords, setParsedBankRecords] = React.useState<BankReturnRecord[]>([])
+  const [isExporting, setIsExporting] = React.useState<string | null>(null)
+
+  // Hydrate selected order lines
+  React.useEffect(() => {
+    if (!selectedOrder?.order_id) return
+    let isCancelled = false
+    fetch(`/api/disbursement/orders/${encodeURIComponent(selectedOrder.order_id)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((fullOrder) => {
+        if (!isCancelled && fullOrder && Array.isArray(fullOrder.lines)) {
+          setSelectedOrder((prev: any) =>
+            prev?.order_id === fullOrder.order_id ? { ...prev, lines: fullOrder.lines } : prev
+          )
+        }
+      })
+      .catch(() => {})
+    return () => {
+      isCancelled = true
+    }
+  }, [selectedOrder?.order_id])
+
+
+
+  // Computed matched records against selectedOrder.lines
+  const matchedSettlement = React.useMemo(() => {
+    if (parsedBankRecords.length === 0) {
+      return {
+        matchedRecords: [] as Array<{
+          line_id: string
+          utr_reference: string
+          claim_id?: string
+          status: string
+          is_success: boolean
+          ref_label: string
+        }>,
+        primaryUtr: '',
+        validCount: 0,
+        failedCount: 0,
+      }
+    }
+
+    const lines = selectedOrder?.lines || []
+    const matchedRecords: Array<{
+      line_id: string
+      utr_reference: string
+      claim_id?: string
+      status: string
+      is_success: boolean
+      ref_label: string
+    }> = []
+
+    let primaryUtr = ''
+
+    if (lines.length > 0) {
+      lines.forEach((line: any, idx: number) => {
+        const lineSeq = idx + 1
+        const txnRef = `TXN-${selectedOrder.order_id.slice(0, 8)}-${String(lineSeq).padStart(3, '0')}`
+
+        const record = parsedBankRecords.find((rec) => {
+          const r = rec.raw_reference.toLowerCase()
+          return (
+            (line.line_id && r === line.line_id.toLowerCase()) ||
+            (line.claim_id && r === line.claim_id.toLowerCase()) ||
+            (line.payroll_line_id && r === line.payroll_line_id.toLowerCase()) ||
+            r === txnRef.toLowerCase() ||
+            rec.line_seq === lineSeq ||
+            r === String(lineSeq)
+          )
+        })
+
+        if (record) {
+          if (!primaryUtr && record.is_success && record.utr_number) {
+            primaryUtr = record.utr_number
+          }
+          matchedRecords.push({
+            line_id: line.line_id,
+            utr_reference: record.utr_number,
+            claim_id: line.claim_id || undefined,
+            status: record.status,
+            is_success: record.is_success,
+            ref_label: line.claim_id ? `Claim ${line.claim_id.slice(0, 8)}` : `Line ${lineSeq}`,
+          })
+        }
+      })
+    } else {
+      parsedBankRecords.forEach((rec, idx) => {
+        if (!primaryUtr && rec.is_success && rec.utr_number) {
+          primaryUtr = rec.utr_number
+        }
+        matchedRecords.push({
+          line_id: rec.raw_reference || `line-${idx + 1}`,
+          utr_reference: rec.utr_number,
+          status: rec.status,
+          is_success: rec.is_success,
+          ref_label: rec.raw_reference || `Record #${idx + 1}`,
+        })
+      })
+    }
+
+    const validCount = matchedRecords.filter((r) => r.is_success && Boolean(r.utr_reference)).length
+    const failedCount = matchedRecords.filter((r) => !r.is_success).length
+
+    return {
+      matchedRecords,
+      primaryUtr,
+      validCount,
+      failedCount,
+    }
+  }, [parsedBankRecords, selectedOrder])
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setCsvFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const text = String(event.target?.result || '')
+      setCsvRawText(text)
+      const parsed = parseBankReturnCsv(text)
+      setParsedBankRecords(parsed)
+      if (parsed.length === 0) {
+        toast.error('No valid return records found in CSV')
+      } else {
+        toast.success(`Parsed ${parsed.length} records from ${file.name}`)
+      }
+    }
+    reader.onerror = () => {
+      toast.error('Failed to read CSV file')
+    }
+    reader.readAsText(file)
+  }
+
+  const handlePasteChange = (text: string) => {
+    setCsvRawText(text)
+    if (!text.trim()) {
+      setParsedBankRecords([])
+      return
+    }
+    const parsed = parseBankReturnCsv(text)
+    setParsedBankRecords(parsed)
+  }
+
   // Tribunal Modal State
   const [tribunalModalOpen, setTribunalModalOpen] = React.useState(false)
   const [orderToTribunal, setOrderToTribunal] = React.useState<any | null>(null)
@@ -225,9 +378,12 @@ export function DisbursementWorkspaceView() {
     canDecryptBank,
     canManageAnnuity,
     canTransformTribunal,
+    canExport,
+    canSettle,
     verifyConvergenceMutation,
     approveFinanceMutation,
     executeRtgsMutation,
+    settleBatchMutation,
     reconcileMutation,
     reverseLedgerMutation,
     decryptBankMutation,
@@ -243,6 +399,160 @@ export function DisbursementWorkspaceView() {
     refetchChain,
     refetchAnnuities,
   })
+
+  const isExportableStatus = React.useCallback(
+    (status?: string | null) =>
+      [
+        disbursementConfig.orderStatuses.FINANCE_APPROVED,
+        disbursementConfig.orderStatuses.RELEASED,
+        disbursementConfig.orderStatuses.SETTLED,
+        disbursementConfig.orderStatuses.EXECUTED,
+      ].includes(status as any),
+    []
+  )
+
+  const handleExportRtgs = async (batchId: string, orderNo?: string | null) => {
+    if (!canExport) {
+      toast.error('You do not have permission to export RTGS batch files')
+      return
+    }
+
+    setIsExporting(batchId)
+    try {
+      const res = await fetch(`/api/disbursement/batches/${encodeURIComponent(batchId)}/export`)
+      if (!res.ok) {
+        let errorMsg = 'Failed to export RTGS batch file'
+        try {
+          const json = await res.json()
+          errorMsg = json.error || json.message || errorMsg
+        } catch {
+          const text = await res.text()
+          if (text) errorMsg = text
+        }
+        toast.error(errorMsg)
+        return
+      }
+
+      const blob = await res.blob()
+      const contentDisposition = res.headers.get('content-disposition')
+      let filename = `RTGS_BATCH_${orderNo || batchId.slice(0, 8)}.csv`
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename=["']?([^"';]+)["']?/)
+        if (match && match[1]) {
+          filename = match[1]
+        }
+      }
+
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+
+      toast.success(`Exported ${filename}`)
+    } catch (err: any) {
+      toast.error(err?.message || 'Error exporting RTGS CSV')
+    } finally {
+      setIsExporting(null)
+    }
+  }
+
+  const isSubmittingExecution = executeRtgsMutation.isPending || settleBatchMutation.isPending
+
+  const handleConfirmExecution = () => {
+    if (!selectedOrder) return
+
+    if (executionMode === 'single') {
+      if (!rtgsUrn.trim()) {
+        toast.error('Please enter the RTGS UTR reference number')
+        return
+      }
+
+      if (selectedOrder.status === disbursementConfig.orderStatuses.RELEASED) {
+        settleBatchMutation.mutate(
+          {
+            batchId: selectedOrder.order_id,
+            batchUtr: rtgsUrn.trim(),
+            remarks: 'Single manual RTGS settlement',
+          },
+          {
+            onSuccess: () => {
+              setExecuteModalOpen(false)
+              setRtgsUrn('')
+            },
+          }
+        )
+      } else {
+        executeRtgsMutation.mutate(
+          { orderId: selectedOrder.order_id, urn: rtgsUrn.trim() },
+          {
+            onSuccess: () => {
+              setExecuteModalOpen(false)
+              setRtgsUrn('')
+            },
+          }
+        )
+      }
+    } else {
+      if (matchedSettlement.matchedRecords.length === 0) {
+        toast.error('No matched UTR records found to settle')
+        return
+      }
+
+      const validRecords = matchedSettlement.matchedRecords
+        .filter((r) => r.is_success && Boolean(r.utr_reference))
+        .map((r) => ({
+          line_id: r.line_id,
+          utr_reference: r.utr_reference,
+          claim_id: r.claim_id,
+        }))
+
+      if (validRecords.length === 0) {
+        toast.error('No valid successful UTR records found in return CSV')
+        return
+      }
+
+      const effectiveUtr = matchedSettlement.primaryUtr || validRecords[0]?.utr_reference || 'BULK_RETURN'
+
+      if (selectedOrder.status === disbursementConfig.orderStatuses.RELEASED) {
+        settleBatchMutation.mutate(
+          {
+            batchId: selectedOrder.order_id,
+            batchUtr: effectiveUtr,
+            utrRecords: validRecords,
+            remarks: `Bulk settlement via Bank Return CSV (${validRecords.length} records)`,
+          },
+          {
+            onSuccess: () => {
+              setExecuteModalOpen(false)
+              setCsvRawText('')
+              setCsvFileName('')
+              setParsedBankRecords([])
+            },
+          }
+        )
+      } else {
+        executeRtgsMutation.mutate(
+          {
+            orderId: selectedOrder.order_id,
+            urn: effectiveUtr,
+            utrRecords: validRecords,
+          },
+          {
+            onSuccess: () => {
+              setExecuteModalOpen(false)
+              setCsvRawText('')
+              setCsvFileName('')
+              setParsedBankRecords([])
+            },
+          }
+        )
+      }
+    }
+  }
 
   // Copy helper
   const handleCopy = (text: string, field: string) => {
@@ -474,6 +784,24 @@ export function DisbursementWorkspaceView() {
                                 </>
                               )}
 
+                              {isExportableStatus(ord.status) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs px-2 gap-1 border-primary/40 text-primary hover:bg-primary/10"
+                                  title="Export RTGS bank transmission CSV file"
+                                  disabled={!canExport || isExporting === ord.order_id}
+                                  onClick={() => handleExportRtgs(ord.order_id, ord.order_no)}
+                                >
+                                  {isExporting === ord.order_id ? (
+                                    <Loader2 className="size-3 animate-spin" />
+                                  ) : (
+                                    <Download className="size-3" />
+                                  )}
+                                  <span className="hidden sm:inline">Export RTGS</span>
+                                </Button>
+                              )}
+
                               {ord.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
                                 <Button
                                   size="sm"
@@ -552,19 +880,37 @@ export function DisbursementWorkspaceView() {
                             <div className="text-xs text-muted-foreground">Ready for UTR seal</div>
                           </div>
 
-                          <Button
-                            size="sm"
-                            className="bg-brand hover:bg-brand/90 text-white"
-                            onClick={() => {
-                              setSelectedOrder(ord)
-                              setExecuteModalOpen(true)
-                            }}
-                            disabled={!canExecute}
-                            title={canExecute ? 'Execute RTGS' : 'Requires Execution privilege'}
-                          >
-                            <Send className="size-4 mr-1.5" />
-                            Seal & Execute
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-primary/40 text-primary hover:bg-primary/10 gap-1.5 font-medium shadow-sm"
+                              onClick={() => handleExportRtgs(ord.order_id, ord.order_no)}
+                              disabled={!canExport || isExporting === ord.order_id}
+                              title="Download RTGS bank batch CSV transmission file"
+                            >
+                              {isExporting === ord.order_id ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Download className="size-3.5" />
+                              )}
+                              Export RTGS CSV
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              className="bg-brand hover:bg-brand/90 text-white"
+                              onClick={() => {
+                                setSelectedOrder(ord)
+                                setExecuteModalOpen(true)
+                              }}
+                              disabled={!canExecute}
+                              title={canExecute ? 'Execute RTGS' : 'Requires Execution privilege'}
+                            >
+                              <Send className="size-4 mr-1.5" />
+                              Seal & Execute
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -895,6 +1241,24 @@ export function DisbursementWorkspaceView() {
                       </Button>
                     )}
 
+                    {isExportableStatus(selectedOrder.status) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full gap-2 border-primary/40 text-primary hover:bg-primary/10 font-medium"
+                        onClick={() => handleExportRtgs(selectedOrder.order_id, selectedOrder.order_no)}
+                        disabled={!canExport || isExporting === selectedOrder.order_id}
+                        title="Download RTGS bank batch CSV transmission file"
+                      >
+                        {isExporting === selectedOrder.order_id ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Download className="size-3.5" />
+                        )}
+                        Export RTGS CSV
+                      </Button>
+                    )}
+
                     {selectedOrder.status === disbursementConfig.orderStatuses.FINANCE_APPROVED && (
                       <Button
                         size="sm"
@@ -1083,85 +1447,228 @@ export function DisbursementWorkspaceView() {
 
       {/* ─── Modals with Statutory Warnings & RBAC Gating ───────────────────── */}
 
-      {/* Modal 1: Execute RTGS Payment */}
+      {/* Modal 1: Execute RTGS Payment / Bank Return Settlement */}
       <Dialog open={executeModalOpen} onOpenChange={setExecuteModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="size-5 text-brand" />
-              Seal & Execute RTGS Payment
+              {selectedOrder?.status === disbursementConfig.orderStatuses.RELEASED
+                ? 'Acknowledge Bank Settlement & UTR Reference'
+                : 'Seal & Execute RTGS Payment'}
             </DialogTitle>
             <DialogDescription>
-              Enter the bank transaction RTGS UTR reference to seal order{' '}
-              <span className="font-mono font-semibold">{selectedOrder?.order_no || selectedOrder?.order_id}</span>.
+              Record bank transaction UTR numbers for order{' '}
+              <span className="font-mono font-semibold">
+                {selectedOrder?.order_no || selectedOrder?.order_id?.slice(0, 8)}
+              </span>.
             </DialogDescription>
           </DialogHeader>
 
           {/* Statutory Warning Banner */}
-          <Alert className="border-warning/30 bg-warning/10 text-warning-foreground">
+          <Alert className="border-warning/30 bg-warning/10 text-warning-foreground py-2.5">
             <AlertTriangle className="size-4 text-warning" />
             <AlertTitle className="text-xs font-semibold">Statutory Financial Commitment Warning</AlertTitle>
             <AlertDescription className="text-xs">
-              Executing this payment marks the order as <strong className="font-mono">EXECUTED</strong> and permanently
+              Settling this payment updates linked claims to <strong className="font-mono">Paid</strong> and permanently
               appends a tamper-evident SHA-256 hash-chain entry to the Form-D Ledger. This action commits public
               funds and cannot be undone.
             </AlertDescription>
           </Alert>
 
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4 p-3 bg-muted/40 rounded-md">
-              <div>
-                <Label className="text-xs text-muted-foreground">Order Amount</Label>
-                <div className="text-lg font-bold font-mono text-success">
-                  {selectedOrder ? formatINR(Number(selectedOrder.total_amount || 0)) : '—'}
-                </div>
+          {/* Order Summary & Quick Export Trigger */}
+          <div className="flex items-center justify-between p-3 bg-muted/40 rounded-lg border">
+            <div>
+              <Label className="text-xs text-muted-foreground">Order Amount</Label>
+              <div className="text-base font-bold font-mono text-success">
+                {selectedOrder ? formatINR(Number(selectedOrder.total_amount || 0)) : '—'}
               </div>
-              <div>
-                <Label className="text-xs text-muted-foreground">Payee Category</Label>
-                <div className="text-sm font-semibold">{selectedOrder?.payee_type || 'INDIVIDUAL'}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Payee: {selectedOrder?.payee_type || 'INDIVIDUAL'}
+                {selectedOrder?.lines?.length ? ` · ${selectedOrder.lines.length} lines` : ''}
               </div>
             </div>
 
-            <div>
-              <Label htmlFor="rtgs_urn" className="text-xs font-medium">
-                RTGS UTR / URN Reference Number <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="rtgs_urn"
-                placeholder="e.g. SBIN002938491823"
-                value={rtgsUrn}
-                onChange={(e) => setRtgsUrn(e.target.value.toUpperCase())}
-                className="font-mono mt-1"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Must match the official 16 or 22-character UTR recorded on the bank debit advice.
-              </p>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-medium"
+              onClick={() => selectedOrder && handleExportRtgs(selectedOrder.order_id, selectedOrder.order_no)}
+              disabled={!canExport || isExporting === selectedOrder?.order_id}
+              title="Download RTGS bank batch CSV before bank transmission"
+            >
+              {isExporting === selectedOrder?.order_id ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              Export RTGS CSV
+            </Button>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setExecuteModalOpen(false)}>
+          {/* Mode Switcher: Single UTR vs Bank Return CSV */}
+          <div className="space-y-4 pt-1">
+            <Tabs
+              value={executionMode}
+              onValueChange={(v) => setExecutionMode(v as 'single' | 'csv')}
+              className="w-full"
+            >
+              <TabsList className="grid grid-cols-2 w-full h-9">
+                <TabsTrigger value="single" className="text-xs">
+                  Manual Single UTR
+                </TabsTrigger>
+                <TabsTrigger value="csv" className="text-xs flex items-center gap-1.5">
+                  <FileSpreadsheet className="size-3.5" />
+                  Bank Return CSV
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Mode A: Single Manual UTR */}
+              <TabsContent value="single" className="space-y-3 pt-3">
+                <div>
+                  <Label htmlFor="rtgs_urn" className="text-xs font-medium">
+                    RTGS UTR / URN Reference Number <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="rtgs_urn"
+                    placeholder="e.g. SBIN002938491823"
+                    value={rtgsUrn}
+                    onChange={(e) => setRtgsUrn(e.target.value.toUpperCase())}
+                    className="font-mono mt-1"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Must match the official 16 or 22-character UTR recorded on the bank debit advice.
+                  </p>
+                </div>
+              </TabsContent>
+
+              {/* Mode B: Bank Return CSV Upload / Bulk Settlement */}
+              <TabsContent value="csv" className="space-y-3 pt-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-medium">Bank Return CSV File</Label>
+                    <span className="text-[11px] text-muted-foreground">
+                      Columns: Ref / Line ID, UTR Number, Status
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={handleFileUpload}
+                      className="text-xs file:text-xs file:h-7 file:mr-2 file:border-0 file:bg-primary file:text-primary-foreground file:rounded-sm hover:file:cursor-pointer"
+                    />
+                    {csvFileName && (
+                      <Badge variant="secondary" className="font-mono text-xs whitespace-nowrap">
+                        {csvFileName}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="pt-1">
+                    <Label className="text-xs text-muted-foreground">Or Paste CSV Content Directly:</Label>
+                    <Textarea
+                      placeholder="Transaction Reference,UTR Number,Status&#10;TXN-1001-001,SBIN002938491823,SUCCESS&#10;TXN-1001-002,SBIN002938491824,PAID"
+                      value={csvRawText}
+                      onChange={(e) => handlePasteChange(e.target.value)}
+                      className="mt-1 font-mono text-xs h-24"
+                    />
+                  </div>
+
+                  {/* Parsed & Matched Preview */}
+                  {parsedBankRecords.length > 0 && (
+                    <div className="p-3 bg-muted/40 rounded-lg border space-y-2 text-xs">
+                      <div className="flex items-center justify-between font-medium">
+                        <span className="flex items-center gap-1.5">
+                          <CheckCheck className="size-4 text-success" />
+                          Parsed {parsedBankRecords.length} CSV Record{parsedBankRecords.length > 1 ? 's' : ''}
+                        </span>
+                        <Badge
+                          variant={matchedSettlement.validCount > 0 ? 'default' : 'secondary'}
+                          className="font-mono text-xs"
+                        >
+                          {matchedSettlement.validCount} Valid / {matchedSettlement.failedCount} Failed
+                        </Badge>
+                      </div>
+
+                      {matchedSettlement.primaryUtr && (
+                        <div className="text-xs text-muted-foreground flex items-center justify-between pt-1 border-t">
+                          <span>Primary Batch UTR:</span>
+                          <span className="font-mono font-semibold text-foreground">
+                            {matchedSettlement.primaryUtr}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Preview Table of Matched Records */}
+                      <div className="max-h-36 overflow-y-auto border rounded bg-background">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="border-b bg-muted/50 text-left text-muted-foreground">
+                              <th className="py-1 px-2 font-medium">Ref / Line</th>
+                              <th className="py-1 px-2 font-medium">UTR Reference</th>
+                              <th className="py-1 px-2 font-medium text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y font-mono">
+                            {matchedSettlement.matchedRecords.slice(0, 10).map((r, idx) => (
+                              <tr key={idx} className="hover:bg-muted/30">
+                                <td className="py-1 px-2 text-foreground font-sans">{r.ref_label}</td>
+                                <td className="py-1 px-2 text-primary">{r.utr_reference || '—'}</td>
+                                <td className="py-1 px-2 text-right">
+                                  <Badge
+                                    variant={r.is_success ? 'outline' : 'destructive'}
+                                    className={`text-[10px] px-1 py-0 ${
+                                      r.is_success ? 'bg-success/10 text-success border-success/30' : ''
+                                    }`}
+                                  >
+                                    {r.status || (r.is_success ? 'SUCCESS' : 'FAILED')}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {matchedSettlement.matchedRecords.length > 10 && (
+                          <div className="py-1 text-center text-[11px] text-muted-foreground bg-muted/20">
+                            + {matchedSettlement.matchedRecords.length - 10} more records
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setExecuteModalOpen(false)
+                setCsvRawText('')
+                setCsvFileName('')
+                setParsedBankRecords([])
+              }}
+            >
               Cancel
             </Button>
             <Button
-              className="bg-brand hover:bg-brand/90 text-white"
-              onClick={() => {
-                if (selectedOrder && rtgsUrn) {
-                  executeRtgsMutation.mutate(
-                    { orderId: selectedOrder.order_id, urn: rtgsUrn },
-                    {
-                      onSuccess: () => {
-                        setExecuteModalOpen(false)
-                        setRtgsUrn('')
-                      },
-                    }
-                  )
-                }
-              }}
-              disabled={!rtgsUrn || !canExecute || executeRtgsMutation.isPending}
+              className="bg-brand hover:bg-brand/90 text-white font-medium"
+              onClick={handleConfirmExecution}
+              disabled={
+                isSubmittingExecution ||
+                (executionMode === 'single'
+                  ? !rtgsUrn.trim()
+                  : matchedSettlement.matchedRecords.length === 0 || matchedSettlement.validCount === 0)
+              }
             >
-              {executeRtgsMutation.isPending && <Loader2 className="size-4 animate-spin mr-1.5" />}
-              Confirm RTGS Execution
+              {isSubmittingExecution && <Loader2 className="size-4 animate-spin mr-1.5" />}
+              {executionMode === 'single'
+                ? 'Confirm RTGS Execution'
+                : `Submit Bulk Settlement (${matchedSettlement.validCount} records)`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -20,13 +20,21 @@ export async function POST(req: Request) {
 
     const { proposal_id, proj_cd, file_id, raw_data, rows } = parseResult.data
 
-    await jobDispatcher.dispatch('importAgencyCensus', {
+    if (!auth.user.tenant_id) {
+      return NextResponse.json({ error: 'Tenant context is required' }, { status: 403 })
+    }
+
+    await jobDispatcher.dispatchTenant('importAgencyCensus', {
       proposalId: proposal_id,
       projCd: proj_cd || '',
       uploadedBy: String(auth.user.id),
       fileId: file_id ?? undefined,
       rawData: raw_data ?? undefined,
       rows: rows ?? undefined,
+    }, {
+      tenant_id: auth.user.tenant_id,
+      user_id: String(auth.user.id),
+      access_mode: 'worker',
     })
 
     return NextResponse.json({

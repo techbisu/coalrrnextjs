@@ -24,9 +24,9 @@ export async function GET(req: Request) {
 
   try {
     // 1. Dispatch periodic sweeps via JobDispatcherService
-    await jobDispatcher.dispatch('compensationWindowSweep', {});
-    await jobDispatcher.dispatch('employmentPublicationSweep', {});
-    await jobDispatcher.dispatch('form3WindowExpirySweep', {});
+    await jobDispatcher.dispatchSystem('compensationWindowSweep', {});
+    await jobDispatcher.dispatchSystem('employmentPublicationSweep', {});
+    await jobDispatcher.dispatchSystem('form3WindowExpirySweep', {});
 
     // 2. Process asynchronous queue jobs
     const processedCount = await JobQueue.processNext(10, async (jobType, payload) => {

@@ -9,6 +9,7 @@ import { PrismaShareRegisterRepository } from '@/infrastructure/persistence/repo
 
 import { GetClaimsUseCase } from '@/application/use-cases/land-acquisition/claims/GetClaimsUseCase'
 import { SubmitClaimUseCase } from '@/application/use-cases/land-acquisition/claims/SubmitClaimUseCase'
+import { EventBus } from '@/core/notifications/EventBus'
 import { UpdateDraftClaimUseCase } from '@/application/use-cases/land-acquisition/claims/UpdateDraftClaimUseCase'
 // (GetPlotsUseCase consolidated into PlotQueryService)
 import { PlotSchedulePrerequisitePlugin } from '@/modules/land-acquisition/plugins/PlotSchedulePrerequisitePlugin'
@@ -74,7 +75,7 @@ const globalForLandDI = globalThis as unknown as {
 }
 
 export const getClaimsUseCase = new GetClaimsUseCase(claimRepository)
-export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository)
+export const submitClaimUseCase = globalForLandDI.submitClaimUseCase ?? new SubmitClaimUseCase(claimRepository, plotRepository, EventBus)
 export const updateDraftClaimUseCase = globalForLandDI.updateDraftClaimUseCase ?? new UpdateDraftClaimUseCase(claimRepository)
 
 export const transitionClaimStateUseCase = globalForLandDI.transitionClaimStateUseCase ?? new TransitionClaimStateUseCase(claimRepository)

@@ -31,6 +31,7 @@ export type LaRfctlarrState = (typeof LA_RFCTLARR_STATES)[keyof typeof LA_RFCTLA
 export const landAcquisitionCbaFlow: FlowDefinition = {
   flowCode: 'LAND_SCHEDULE_CBA',
   moduleCode: MODULE_CODES.LAND_SCHEDULE_CBA,
+  metadata: { autoAdvanceOnChecklist: true },
   initialState: LA_CBA_STATES.DRAFTING,
   states: {
     [LA_CBA_STATES.DRAFTING]: {
@@ -459,6 +460,7 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
 export const landAcquisitionDPFlow: FlowDefinition = {
   flowCode: 'LAND_SCHEDULE_DP',
   moduleCode: MODULE_CODES.LAND_SCHEDULE_DP,
+  metadata: { autoAdvanceOnChecklist: true },
   initialState: LA_DP_STATES.DRAFTING,
   states: {
     [LA_DP_STATES.DRAFTING]: {
@@ -836,6 +838,7 @@ export const landAcquisitionDPFlow: FlowDefinition = {
 export const landAcquisitionRfctlarrFlow: FlowDefinition = {
   flowCode: 'LAND_SCHEDULE_RFCTLARR',
   moduleCode: MODULE_CODES.LAND_SCHEDULE_RFCTLARR,
+  metadata: { autoAdvanceOnChecklist: true },
   initialState: LA_RFCTLARR_STATES.DRAFTING,
   states: {
     [LA_RFCTLARR_STATES.DRAFTING]: {

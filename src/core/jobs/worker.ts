@@ -3,6 +3,7 @@ import { jobConfig } from '@/core/config/job.config'
 import { env } from '@/core/config/env'
 import { jobHandlers } from './services/JobDispatcherService'
 import { runWithRequestContext } from '@/core/context/RequestContext'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 const redisUrl = env.REDIS_URL || 'redis://localhost:6379'
 
@@ -22,9 +23,33 @@ export const worker = new Worker(
     const startTime = Date.now()
 
     try {
+      const rawContext = job.data && typeof job.data === 'object' ? job.data.__tenant_context : undefined
+      const executionScope = job.data && typeof job.data === 'object' ? job.data.__execution_scope : undefined
+      if (executionScope !== 'tenant' && executionScope !== 'system') {
+        throw new Error(`Missing or invalid execution scope for job ${job.name}`)
+      }
+      const tenantContext = rawContext as TenantTransactionContext | undefined
+      const rawAccessMode = tenantContext?.access_mode
+      if (tenantContext && (typeof tenantContext.tenant_id !== 'string' || typeof tenantContext.user_id !== 'string' || (rawAccessMode !== 'user' && rawAccessMode !== 'worker' && rawAccessMode !== 'admin'))) {
+        throw new Error(`Invalid tenant context for job ${job.name}`)
+      }
+      if (executionScope === 'tenant' && !tenantContext) {
+        throw new Error(`Tenant-scoped job ${job.name} is missing tenant context`)
+      }
+      if (executionScope === 'system' && tenantContext) {
+        throw new Error(`System-scoped job ${job.name} must not carry tenant context`)
+      }
+      const accessMode = tenantContext?.access_mode ?? 'worker'
+      const handlerPayload = job.data && typeof job.data === 'object'
+        ? Object.fromEntries(Object.entries(job.data).filter(([key]) => key !== '__tenant_context' && key !== '__execution_scope'))
+        : job.data
       const result = await runWithRequestContext(
-        { userId: `WORKER:${job.name}` },
-        async () => await handler(job.data)
+        {
+          userId: tenantContext?.user_id ?? `SYSTEM:${job.name}`,
+          tenantId: tenantContext?.tenant_id,
+          accessMode,
+        },
+        async () => await handler(handlerPayload)
       )
       console.log(`[BullMQ Worker] Completed job ID=${job.id} Name=${job.name} (${Date.now() - startTime}ms)`)
       return result

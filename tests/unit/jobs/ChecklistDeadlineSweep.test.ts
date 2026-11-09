@@ -35,6 +35,8 @@ vi.mock('@/core/notifications/EventBus', () => ({
 vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   jobDispatcher: {
     dispatch: vi.fn(async () => {}),
+    dispatchTenant: vi.fn(async () => {}),
+    dispatchSystem: vi.fn(async () => {}),
   },
 }));
 

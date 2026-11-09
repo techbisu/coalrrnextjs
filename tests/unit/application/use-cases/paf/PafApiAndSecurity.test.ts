@@ -24,6 +24,8 @@ import {
 vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   jobDispatcher: {
     dispatch: vi.fn().mockResolvedValue(undefined),
+    dispatchTenant: vi.fn().mockResolvedValue(undefined),
+    dispatchSystem: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -54,7 +56,7 @@ vi.mock('@/core/flags/services/FactResolver', () => ({
 }))
 
 vi.mock('@/core/authorization/middleware/authorize', () => ({
-  authorizeApi: vi.fn().mockResolvedValue({ success: true, user: { id: 'uuid-user-123', email: 'officer@example.com' } }),
+  authorizeApi: vi.fn().mockResolvedValue({ success: true, user: { id: 'uuid-user-123', email: 'officer@example.com', tenant_id: 'tenant-test' } }),
 }))
 
 vi.mock('@/infrastructure/di/Container', () => ({
@@ -398,13 +400,17 @@ describe('Phase 4: API & Security Corrections', () => {
 
       const res = await postAgencyImport(req)
       expect(res.status).toBe(202)
-      expect(jobDispatcher.dispatch).toHaveBeenCalledWith('importAgencyCensus', {
+      expect(jobDispatcher.dispatchTenant).toHaveBeenCalledWith('importAgencyCensus', {
         proposalId: '123e4567-e89b-42d3-a456-426614174000',
         projCd: 'PROJ-1',
         uploadedBy: 'uuid-user-123',
         fileId: undefined,
         rawData: 'head_name,pan\nRam,ABCDE1234F',
         rows: undefined,
+      }, {
+        tenant_id: 'tenant-test',
+        user_id: 'uuid-user-123',
+        access_mode: 'worker',
       })
     })
 

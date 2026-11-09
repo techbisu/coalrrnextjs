@@ -22,6 +22,7 @@ import type { IChecklistRepository } from '@/core/checklist/interfaces/IChecklis
 import { ChecklistContextRegistry } from '@/core/checklist/registry/ChecklistContextRegistry'
 import { ChecklistIntegrityService } from '@/core/checklist/services/ChecklistIntegrityService'
 import { GenericChecklistWorkspace } from '@/core/checklist/components/GenericChecklistWorkspace'
+import { realtimePool } from '@/shared/utils/realtime-client'
 import { EventBus } from '@/core/notifications/EventBus'
 import { KNOWN_EVENTS } from '@/core/events/event-registry'
 import { Audit } from '@/core/audit/services/AuditService'
@@ -673,6 +674,7 @@ describe('Plan 5.2 (Wave 2 - Task 3 / T3): Cross-Module Checklist Engine Reuse I
       })
 
       unmount()
+      realtimePool.reset()
       expect(es.closed).toBe(true)
     })
 

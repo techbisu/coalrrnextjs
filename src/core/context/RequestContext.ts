@@ -8,9 +8,12 @@
  *   `getRequestContext()` — no Next.js import, no serverless/job crash.
  */
 import { AsyncLocalStorage } from 'async_hooks'
+import type { TenantTransactionContext } from '@/core/database/ITransactionManager'
 
 export interface RequestContextPayload {
   userId?: string
+  tenantId?: string
+  accessMode?: 'user' | 'worker' | 'admin'
   ipAddress?: string
   userAgent?: string
 }
@@ -27,6 +30,16 @@ export const RequestContext = new AsyncLocalStorage<RequestContextPayload>()
  */
 export function getRequestContext(): RequestContextPayload {
   return RequestContext.getStore() ?? SYSTEM_CONTEXT
+}
+
+export function getTenantTransactionContext(): TenantTransactionContext | undefined {
+  const context = getRequestContext()
+  if (!context.tenantId || !context.userId) return undefined
+  return {
+    tenant_id: context.tenantId,
+    user_id: context.userId,
+    access_mode: context.accessMode ?? 'user',
+  }
 }
 
 /**

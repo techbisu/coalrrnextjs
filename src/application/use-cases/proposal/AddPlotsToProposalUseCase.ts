@@ -6,6 +6,7 @@ import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, resolveWorkflowCode, isDraftingSt
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
 import { EventBus } from '@/core/notifications/EventBus';
 import { nowEpoch } from '@/shared/utils/epoch';
+import { getTenantTransactionContext } from '@/core/context/RequestContext';
 
 export interface AddPlotsRequest {
   proposalId: string;
@@ -136,10 +137,11 @@ export class AddPlotsToProposalUseCase implements IUseCase<AddPlotsRequest, AddP
       }).catch((e) => console.warn('[AddPlotsToProposalUseCase] EventBus.publish warning:', e))
 
       // Sync checklist context
-      await jobDispatcher.dispatch('syncChecklistContext', {
-        moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      const tenantContext = getTenantTransactionContext();
+      if (!tenantContext) return Fail('Tenant context is required for checklist synchronization');
+      await jobDispatcher.dispatchTenant('syncChecklistContext', {
         entityId: request.proposalId
-      });
+      }, { ...tenantContext, access_mode: 'worker' });
 
       return Ok({
         success: true,

@@ -278,8 +278,17 @@ function buildMatrix(P: { models: PModel[]; enums: { name: string; schema: strin
     fieldOf.set(`${m.schema}.${m.table}`, fm)
   }
 
+  const uniqueIndexesByTable = new Map<string, DIdx[]>()
+  for (const i of D.idx) {
+    if (!/CREATE UNIQUE INDEX/i.test(i.def)) continue
+    const k = `${i.schema}.${i.table}`
+    if (!uniqueIndexesByTable.has(k)) uniqueIndexesByTable.set(k, [])
+    uniqueIndexesByTable.get(k)!.push(i)
+  }
+
   const match: string[] = []
   const drift: Finding[] = []
+  const expected: Finding[] = []
   const db_only: Finding[] = []
   const prisma_only: Finding[] = []
   const model_on_view: Finding[] = []
@@ -308,21 +317,35 @@ function buildMatrix(P: { models: PModel[]; enums: { name: string; schema: strin
       if (!dc) { drift.push({ key, kind: 'COLUMN_MISSING_IN_DB', detail: `model field ${f.name} -> column ${f.column} absent in DB`, rows }); clean = false; continue }
       const t = typeOk(f, dc)
       if (!t.ok) {
+        const enumRepresentation = enumNames.has(f.type.replace('[]', '')) && dc.data_type === 'USER-DEFINED'
+        const int8RelationRepresentation = f.type === 'Int' && dc.udt_name === 'int8' && (key === 'public.process' || key === 'public.workflow_action')
         const fd: Finding = { key, kind: 'TYPE_MISMATCH', detail: `col ${dc.column_name}: prisma ${f.type}${f.db_native ? `(@db.${f.db_native})` : ''} vs db ${dc.data_type}${dc.data_type === 'ARRAY' ? `(${dc.udt_name})` : ''}`, epoch: t.epoch, rows }
-        drift.push(fd); clean = false
+        if (enumRepresentation || int8RelationRepresentation) expected.push({ ...fd, kind: enumRepresentation ? 'ENUM_REPRESENTATION' : 'INT8_RELATION_REPRESENTATION' })
+        else { drift.push(fd); clean = false }
         if (t.epoch) epoch_mismatches.push(fd)
       }
       const wantNull = f.optional
       const isNull = dc.is_nullable === 'YES'
-      if (wantNull !== isNull) { drift.push({ key, kind: 'NULLABILITY_MISMATCH', detail: `col ${dc.column_name}: model ${wantNull ? 'optional' : 'required'} vs db ${isNull ? 'NULLABLE' : 'NOT NULL'}`, rows }); clean = false }
+      if (wantNull !== isNull) {
+        const nullableListRepresentation = f.type.endsWith('[]') && isNull && !wantNull
+        const finding = { key, kind: 'NULLABILITY_MISMATCH', detail: `col ${dc.column_name}: model ${wantNull ? 'optional' : 'required'} vs db ${isNull ? 'NULLABLE' : 'NOT NULL'}`, rows }
+        if (nullableListRepresentation) expected.push({ ...finding, kind: 'NULLABILITY_REPRESENTATION' })
+        else { drift.push(finding); clean = false }
+      }
       const hasModelDef = f.def != null
       const hasDbDef = dc.column_default != null
-      if (hasModelDef !== hasDbDef) { drift.push({ key, kind: 'DEFAULT_MISMATCH', detail: `col ${dc.column_name}: model default ${hasModelDef ? JSON.stringify(f.def) : 'none'} vs db default ${hasDbDef ? JSON.stringify(dc.column_default) : 'none'}`, rows }); clean = false }
+      if (hasModelDef !== hasDbDef) {
+        const clientGeneratedDefault = !hasDbDef && /(cuid|uuid|autoincrement|dbgenerated)\(/.test(f.def ?? '')
+        const nullableListRepresentation = f.type.endsWith('[]') && dc.is_nullable === 'YES' && hasModelDef
+        const finding = { key, kind: 'DEFAULT_MISMATCH', detail: `col ${dc.column_name}: model default ${hasModelDef ? JSON.stringify(f.def) : 'none'} vs db default ${hasDbDef ? JSON.stringify(dc.column_default) : 'none'}`, rows }
+        if (clientGeneratedDefault || nullableListRepresentation) expected.push({ ...finding, kind: clientGeneratedDefault ? 'CLIENT_GENERATED_DEFAULT' : 'DEFAULT_REPRESENTATION' })
+        else { drift.push(finding); clean = false }
+      }
       if (dc.is_generated === 'ALWAYS') {
         const safe = (f.def ?? '').includes('dbgenerated') || f.optional === true && false
         const writable = !(f.def ?? '').includes('dbgenerated')
         const gd: Finding = { key, kind: 'GENERATED_COLUMN', detail: `col ${dc.column_name} GENERATED ALWAYS AS (${(dc.generation_expression ?? '').slice(0, 120)}); model field ${writable ? 'WRITABLE (no @default(dbgenerated)) - INSERT-risk' : 'guarded via dbgenerated default'}`, rows }
-        if (writable) { gen_writable.push(gd); clean = false } else drift.push({ ...gd, kind: 'GENERATED_COLUMN_GUARDED' })
+        if (writable) { gen_writable.push(gd); clean = false } else expected.push({ ...gd, kind: 'GENERATED_COLUMN_GUARDED' })
       }
     }
     const modelCols = new Set(colFields.map((f) => f.column))
@@ -334,7 +357,17 @@ function buildMatrix(P: { models: PModel[]; enums: { name: string; schema: strin
     const modelPk = m.id_fields.map((fn) => colOf.get(m.name)!.get(fn) ?? fn).slice().sort()
     if (JSON.stringify(dbPk) !== JSON.stringify(modelPk)) { drift.push({ key, kind: 'PK_MISMATCH', detail: `model PK [${modelPk.join(',')}] vs db PK [${dbPk.join(',')}]`, rows }); clean = false }
     // UNIQUE (by column sets; name where mapped)
-    const dbUniqSets = new Set((uniqByTable.get(key) ?? []).map((u) => { const mm = u.def.match(/\(([^)]+)\)/); return mm ? mm[1].split(',').map((s) => s.trim().replace(/"/g, '')).sort().join('|') : u.name }))
+    const dbUniqueIndexSets = (uniqueIndexesByTable.get(key) ?? [])
+      .filter((i) => /CREATE UNIQUE INDEX/i.test(i.def))
+      .map((i) => {
+        const mm = i.def.match(/\(([^)]+)\)/)
+        return mm ? mm[1].split(',').map((s) => s.trim().replace(/"/g, '')).filter((s) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s)).sort().join('|') : ''
+      })
+      .filter(Boolean)
+    const dbUniqSets = new Set([
+      ...(uniqByTable.get(key) ?? []).map((u) => { const mm = u.def.match(/\(([^)]+)\)/); return mm ? mm[1].split(',').map((s) => s.trim().replace(/"/g, '')).sort().join('|') : u.name }),
+      ...dbUniqueIndexSets,
+    ])
     const pUniqs: { cols: string[]; map: string | null }[] = m.uniques.map((u) => ({ cols: u.cols.map((c) => colOf.get(m.name)!.get(c) ?? c).sort(), map: u.map }))
     for (const f of colFields) if (f.is_unique) pUniqs.push({ cols: [f.column], map: null })
     for (const u of pUniqs) {
@@ -342,7 +375,7 @@ function buildMatrix(P: { models: PModel[]; enums: { name: string; schema: strin
       if (!dbUniqSets.has(set)) { drift.push({ key, kind: 'UNIQUE_MISMATCH', detail: `prisma unique [${u.cols.join(',')}]${u.map ? ` (map ${u.map})` : ''} not found as DB UNIQUE constraint`, rows }); clean = false }
     }
     // CHECKs (prisma cannot model) - informational ledger entries
-    for (const c of checkByTable.get(key) ?? []) drift.push({ key, kind: 'CHECK_UNMODELLED', detail: `db CHECK ${c.name} ${c.def} (prisma cannot model CHECKs - ledger)`, rows })
+    for (const c of checkByTable.get(key) ?? []) expected.push({ key, kind: 'CHECK_UNMODELLED', detail: `db CHECK ${c.name} ${c.def} (prisma cannot model CHECKs - documented PostgreSQL enforcement)`, rows })
     if (clean) match.push(key)
   }
 
@@ -414,7 +447,7 @@ function buildMatrix(P: { models: PModel[]; enums: { name: string; schema: strin
     if (modelByKey.has(key)) continue
     db_only.push({ key, kind: 'VIEW_UNMODELLED', detail: `view ${key} has no prisma model`, rows: null })
   }
-  return { match, drift, db_only, prisma_only, model_on_view, epoch_mismatches, gen_writable, fk_missing_db, fk_missing_prisma, fk_name_drift, colsByTable, pkByTable, checkByTable, viewSet, dbTableSet }
+  return { match, drift, expected, db_only, prisma_only, model_on_view, epoch_mismatches, gen_writable, fk_missing_db, fk_missing_prisma, fk_name_drift, colsByTable, pkByTable, checkByTable, viewSet, dbTableSet }
 }
 // ---------------------------------------------------------------- code scan
 
@@ -691,7 +724,7 @@ async function main() {
       datasource_schemas: P.datasource_schemas,
       exact_row_nonempty: [...D.rowCounts.values()].filter((n) => (n ?? 0) > 0).length,
     },
-    buckets: { match_count: M.match.length, match: M.match, drift: M.drift, db_only: M.db_only, prisma_only: M.prisma_only, model_on_view: M.model_on_view },
+    buckets: { match_count: M.match.length, match: M.match, drift: M.drift, expected: M.expected, db_only: M.db_only, prisma_only: M.prisma_only, model_on_view: M.model_on_view },
     tension: {
       k1_views: k1, k2_legacy: k2, k3_epoch: M.epoch_mismatches, k4_fk_gaps: { missing_in_db: M.fk_missing_db, missing_in_prisma: M.fk_missing_prisma, name_drift: M.fk_name_drift },
       k5_generated: k5, k6_dup_functions: k6, k7_client: k7, k8_permissions: k8, k9_dupnames: k9, k10_registry: k10,

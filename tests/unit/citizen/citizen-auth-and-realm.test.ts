@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import crypto from 'crypto'
 import {
   CitizenVerifyOtpSchema,
   CitizenKycSchema,
@@ -196,6 +197,30 @@ describe('Citizen Authentication & DPDP Act 2023 Consent (Plan 9.03)', () => {
 
       const decrypted = IdentityCryptoService.decrypt(ciphertext)
       expect(decrypted).toBe(samplePan)
+    })
+
+    it('successfully decrypts payloads encrypted with legacy development fallback keys', () => {
+      // 1. Manually encrypt using legacy "default_secret" fallback
+      const legacyKey1 = Buffer.from('default_secret'.padEnd(32, '!').substring(0, 32))
+      const iv1 = crypto.randomBytes(16)
+      const cipher1 = crypto.createCipheriv('aes-256-gcm', legacyKey1, iv1)
+      let enc1 = cipher1.update('9876543210', 'utf8', 'base64')
+      enc1 += cipher1.final('base64')
+      const tag1 = cipher1.getAuthTag().toString('base64')
+      const legacyToken1 = Buffer.from(`${iv1.toString('base64')}:${tag1}:${enc1}`).toString('base64url')
+
+      expect(IdentityCryptoService.decrypt(legacyToken1)).toBe('9876543210')
+
+      // 2. Manually encrypt using legacy "coalrr_enterprise_secure_key_32b!" fallback
+      const legacyKey2 = Buffer.from('coalrr_enterprise_secure_key_32b!'.padEnd(32, '!').substring(0, 32))
+      const iv2 = crypto.randomBytes(16)
+      const cipher2 = crypto.createCipheriv('aes-256-gcm', legacyKey2, iv2)
+      let enc2 = cipher2.update('ABCDE1234F', 'utf8', 'base64')
+      enc2 += cipher2.final('base64')
+      const tag2 = cipher2.getAuthTag().toString('base64')
+      const legacyToken2 = Buffer.from(`${iv2.toString('base64')}:${tag2}:${enc2}`).toString('base64url')
+
+      expect(IdentityCryptoService.decrypt(legacyToken2)).toBe('ABCDE1234F')
     })
 
     it('produces distinct hash values for different PAN numbers', () => {

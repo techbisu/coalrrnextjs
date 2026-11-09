@@ -5,6 +5,18 @@ import { DeletePlotUseCase } from '@/application/use-cases/proposal/DeletePlotUs
 import { UpdateProposalCostSheetUseCase } from '@/application/use-cases/proposal/UpdateProposalCostSheetUseCase'
 import { IProposalRepository } from '@/domain/entities/proposal/IProposalRepository'
 
+vi.mock('@/core/context/RequestContext', async () => {
+  const actual = await vi.importActual<typeof import('@/core/context/RequestContext')>('@/core/context/RequestContext')
+  return {
+    ...actual,
+    getTenantTransactionContext: vi.fn().mockReturnValue({
+      tenant_id: 'tenant-test',
+      user_id: 'test-user-id',
+      access_mode: 'user',
+    }),
+  }
+})
+
 // Mock dependencies
 vi.mock('@/infrastructure/di/modules/core.di', () => ({
   auditQueue: {
@@ -15,6 +27,8 @@ vi.mock('@/infrastructure/di/modules/core.di', () => ({
 vi.mock('@/core/jobs/services/JobDispatcherService', () => ({
   jobDispatcher: {
     dispatch: vi.fn().mockResolvedValue(undefined),
+    dispatchTenant: vi.fn().mockResolvedValue(undefined),
+    dispatchSystem: vi.fn().mockResolvedValue(undefined),
   },
 }))
 
@@ -27,7 +41,7 @@ vi.mock('@/core/notifications/EventBus', () => ({
 vi.mock('@/core/authorization/middleware/authorize', () => ({
   authorizeApi: vi.fn().mockResolvedValue({
     success: true,
-    user: { id: 'test-user-id', email: 'test@coalrr.com', name: 'Test User' },
+    user: { id: 'test-user-id', email: 'test@coalrr.com', name: 'Test User', tenant_id: 'tenant-test' },
   }),
 }))
 

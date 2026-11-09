@@ -2,14 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorizeApi } from '@/core/authorization/middleware/authorize';
 import { downloadFileUseCase, jobDispatcher, resolverRegistry, documentInstanceRepository } from '@/infrastructure/di/Container';
 import { DocumentFingerprintService } from '@/modules/document-engine/domain/services/DocumentFingerprintService';
+import { withRequestContext } from '@/app/api/_server';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ instanceId: string }> }
 ) {
+  return withRequestContext(req, async () => {
   const auth = await authorizeApi('project.view');
   if (!auth.success) {
     return auth.response;
+  }
+  if (!auth.user.tenant_id) {
+    return NextResponse.json({ error: 'Tenant context is required' }, { status: 403 });
   }
 
   const { instanceId } = await params;
@@ -30,7 +35,11 @@ export async function GET(
       const claim = await documentInstanceRepository.claimPdfGeneration(instanceId);
 
       if (claim.claimed) {
-        await jobDispatcher.dispatch('generateDocument', { instanceId });
+        await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
+          tenant_id: auth.user.tenant_id,
+          user_id: String(auth.user.id),
+          access_mode: 'worker',
+        });
       }
 
       return NextResponse.json(
@@ -84,7 +93,11 @@ export async function GET(
       const claim = await documentInstanceRepository.claimPdfGeneration(instanceId);
 
       if (claim.claimed) {
-        await jobDispatcher.dispatch('generateDocument', { instanceId });
+        await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
+          tenant_id: auth.user.tenant_id,
+          user_id: String(auth.user.id),
+          access_mode: 'worker',
+        });
       }
     }
 
@@ -110,7 +123,11 @@ export async function GET(
     if (fileResult.isFailure) {
       // PDF file record missing: trigger regeneration via repository
       await documentInstanceRepository.setPdfStatus(instanceId, 'GENERATING');
-      await jobDispatcher.dispatch('generateDocument', { instanceId });
+      await jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
+          tenant_id: auth.user.tenant_id,
+          user_id: String(auth.user.id),
+          access_mode: 'worker',
+        });
 
       return NextResponse.json(
         {
@@ -142,4 +159,5 @@ export async function GET(
     console.error(`[preview/route] Error serving preview for ${instanceId}:`, error);
     return NextResponse.json({ error: error.message || 'Failed to serve preview' }, { status: 500 });
   }
+  });
 }

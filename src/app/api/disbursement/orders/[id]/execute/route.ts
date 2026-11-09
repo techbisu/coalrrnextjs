@@ -22,6 +22,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const body = await readJson<{
       rtgs_urn?: string
       rtgs_ack_file_id?: string | null
+      utr_records?: Array<{ line_id: string; utr_reference: string; claim_id?: string }>
     }>(req).catch(() => ({} as any))
 
     return withRequestContext(req, async () => {
@@ -30,7 +31,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         return badRequest('validation.disbursement.order_not_found')
       }
 
-      if (order.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED) {
+      if (
+        order.status === disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED ||
+        order.status === disbursementConfig.orderStatuses.FINANCE_APPROVED
+      ) {
         const releaseRes = await releaseDisbursementBatchUseCase.execute({
           batch_id: id,
           actor: String(auth.user.id),
@@ -39,17 +43,18 @@ export async function POST(req: NextRequest, ctx: Ctx) {
           return badRequest(String(releaseRes.error))
         }
 
-        if (body?.rtgs_urn) {
+        if (body?.rtgs_urn || (body?.utr_records && body.utr_records.length > 0)) {
           const settleRes = await settleDisbursementBatchUseCase.execute({
             batch_id: id,
             batch_utr: body.rtgs_urn,
+            utr_records: body.utr_records,
             actor: String(auth.user.id),
           })
           if (settleRes.isFailure) {
             return badRequest(String(settleRes.error))
           }
           await Container.auditService.logCustomAction({
-            activity: `Released and settled disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn}`,
+            activity: `Released and settled disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn || 'bulk return records'}`,
             userId: auth.user.id,
           })
           return ok(settleRes.value)
@@ -63,19 +68,20 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
 
       if (order.status === disbursementConfig.orderStatuses.RELEASED) {
-        if (!body?.rtgs_urn) {
-          return badRequest('rtgs_urn is required for settlement')
+        if (!body?.rtgs_urn && (!body?.utr_records || body.utr_records.length === 0)) {
+          return badRequest('rtgs_urn or utr_records is required for settlement')
         }
         const settleRes = await settleDisbursementBatchUseCase.execute({
           batch_id: id,
           batch_utr: body.rtgs_urn,
+          utr_records: body.utr_records,
           actor: String(auth.user.id),
         })
         if (settleRes.isFailure) {
           return badRequest(String(settleRes.error))
         }
         await Container.auditService.logCustomAction({
-          activity: `Settled payment for disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn}`,
+          activity: `Settled payment for disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn || 'bulk return records'}`,
           userId: auth.user.id,
         })
         return ok(settleRes.value)

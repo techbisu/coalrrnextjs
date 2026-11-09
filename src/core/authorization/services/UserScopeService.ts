@@ -3,7 +3,8 @@ import { ScopeLevel } from '@/lib/generated/prisma/client';
 export type EffectiveScope =
   | { level: 'HQ' }
   | { level: 'AREA'; areaIds: string[] }
-  | { level: 'UNIT'; unitsByArea: Record<string, string[]> };
+  | { level: 'UNIT'; unitsByArea: Record<string, string[]> }
+  | { level: 'DENY' };
 
 export class UserScopeService {
   private static setNested(obj: any, path: string, value: any) {
@@ -21,6 +22,7 @@ export class UserScopeService {
    * Generates a Prisma where clause for the organization scope.
    */
   static scopeToWhere(scope: EffectiveScope, areaField = 'area_cd', mineField = 'mine_cd') {
+    if (scope.level === 'DENY') return this.setNested({}, areaField, { in: [] });
     if (scope.level === 'HQ') return {};
     
     if (scope.level === 'AREA') {
@@ -49,6 +51,7 @@ export class UserScopeService {
     creatorField = 'entry_by',
     approverField?: string
   ) {
+    if (scope.level === 'DENY') return { [areaField]: { in: [] } };
     const orConditions: any[] = [
       this.scopeToWhere(scope, areaField, mineField)
     ];
@@ -72,7 +75,7 @@ export class UserScopeService {
   static buildEffectiveScope(
     scopes: { scope_level: ScopeLevel; area_cd: string | null; mine_cd: string | null; effective_to?: Date | string | null }[]
   ): EffectiveScope {
-    if (!scopes || scopes.length === 0) return { level: 'HQ' };
+    if (!scopes || scopes.length === 0) return { level: 'DENY' };
 
     const now = Date.now();
     const activeScopes = scopes.filter(s => {
@@ -81,7 +84,7 @@ export class UserScopeService {
       return isNaN(exp) || exp > now;
     });
 
-    if (activeScopes.length === 0) return { level: 'HQ' };
+    if (activeScopes.length === 0) return { level: 'DENY' };
 
     // Any active HQ scope elevates to HQ
     if (activeScopes.some(s => s.scope_level === 'HQ')) {
@@ -126,6 +129,6 @@ export class UserScopeService {
       return { level: 'AREA', areaIds };
     }
 
-    return { level: 'HQ' };
+    return { level: 'DENY' };
   }
 }

@@ -13,6 +13,25 @@ across the directory. The numeric prefix defines execution order. Do not
 reuse a number; if two migrations collide, renumber the later one and update
 its internal header and any doc references.
 
+## Archived Prisma manual SQL
+
+The former `prisma/migrations/manual_sql/` directory was a mixed historical
+utility directory, not one coherent Prisma migration. Its files are preserved
+under `db/migrations/archive/prisma-manual-sql/` and are outside Prisma's
+migration discovery path. They must not be replayed or marked as one migration.
+
+| Archived file | Live classification | Rule |
+|---|---|---|
+| `M41_nominee_pool_schema_gap.sql` | obsolete; targets legacy/unqualified `public.nominee_pool` tables | do not apply; superseded by the `employment.*` model |
+| `M42_enrich_land_owner_demographics.sql` | physically applied | do not replay; live columns and PAN index already exist |
+| `M54_add_khatian_type_to_form_i_claim_plot.sql` | physically applied | do not replay; `claims.form_i_claim_plot.khatian_type` exists |
+| `M55_khatian_id_composite_key.sql` | physically applied | do not replay; live khatian identifiers are already character varying |
+| `universal_workflow_step_tracking.sql` | blocked and unapplied | do not apply; target tables are absent and identifiers are incompatible with the current workflow schema |
+
+The archive preserves historical evidence only. Any future workflow
+step-tracking implementation requires a new reviewed migration based on the
+current schema, not a resurrection of the archived script.
+
 ## Execution order (fresh database)
 
 | # | File | Purpose | Status on current DB |
@@ -97,7 +116,9 @@ Parallel agents coordinate through this table (M##a/M##b sub-numbers) - never re
 | M83 | M83_remove_rnr_payroll_project_id.sql | ⏳ READY FOR EXECUTION — Drops redundant project_id column and index from rnr.payroll. | M7 (R&R) |
 | M84 | M84_compensation_payroll_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for Module 4 (COMPENSATION_PAYROLL) across the 7-tier statutory lifecycle (valuation reconciliation, anti-duplication 4-signature ceremony, PAN verification, solatium multiplier, CMD administrative sanction). | M4 (Compensation Payroll) / Checklist |
 | M85 | M85_rnr_role_permission_alignment.sql | ⏳ READY FOR EXECUTION — R&R Asset Proposal (M07) RBAC alignment: ensures canonical rnr.* permissions exist in public.permission and grants rnr.view + operational R&R permissions to Unit Officer, operational Unit roles (Surveyor, Land Clerk, Colliery Manager, Project Agent), Area roles, and HQ roles. Aligns with src/lib/constants/navigation.ts requiredPermission: 'rnr.view'. | M7 (R&R) / RBAC |
-| M85 | M85_m7_m6_m10_statutory_checklist_rules.sql | ⏳ READY FOR EXECUTION — Seeds master.checklist_requirement_rule for M10 (EMPLOYMENT_APP: EMP_CL_001..005) and M7 (RNR_PAYROLL: RNR_CL_001..004), and resets show_if = NULL on M6 (PAF_CENSUS: PAF_CL_*) rules to eliminate intake filtering. | M7, M6, M10 / Statutory Checklist |
+| M85 | M85_m7_m6_m10_statutory_checklist_rules.sql | ⏳ awaiting manual execution — Seeds master.checklist_requirement_rule for Module 10 (EMPLOYMENT_APP: EMP_CL_001..005) and Module 7 (RNR_PAYROLL: RNR_CL_001..004), and resets show_if = NULL on Module 6 (PAF_CENSUS: PAF_CL_*) rules to eliminate intake filtering. | M7, M6, M10 / Statutory Checklist |
+| M86 | M86_ledger_integrity_hardening.sql | ✅ APPLIED 2026-11-08 (manual) — Database-owned Form-D append hardening: source discriminator/existence trigger, fail-closed order/proposal resolution, payroll-line/order consistency check, per-proposal advisory lock for hash-chain inserts, and deterministic chain verification. Runtime-role privilege changes intentionally deferred for local development. | M8 / Financial Integrity |
+| M87 | M87_ledger_reversal_append.sql | ✅ APPLIED 2026-11-08 (manual) — Database-owned reversal procedure with deterministic reversal idempotency, original-entry validation, proposal-level advisory locking, negative reversal amounts, and normal hash-trigger integration. | M8 / Financial Integrity |
 
 LESSON LEARNED (4 collisions: M41, M43, M44, M45): parallel workstreams picked numbers
 without a registry. The M41 collision also shipped an unqualified nominee_pool ALTER

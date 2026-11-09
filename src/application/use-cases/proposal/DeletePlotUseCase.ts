@@ -4,6 +4,7 @@ import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di';
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService';
 import { MODULE_CODES, resolveWorkflowCode, isDraftingState } from '@/core/config/module-codes.config';
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState';
+import { getTenantTransactionContext } from '@/core/context/RequestContext';
 
 export interface DeletePlotRequest {
   proposalId: string;
@@ -67,10 +68,11 @@ export class DeletePlotUseCase implements IUseCase<DeletePlotRequest, DeletePlot
       }).catch((e) => console.warn('[DeletePlotUseCase] EventBus.publish warning:', e));
 
       // Sync checklist context
-      await jobDispatcher.dispatch('syncChecklistContext', {
-        moduleCode: MODULE_CODES.LAND_SCHEDULE,
+      const tenantContext = getTenantTransactionContext();
+      if (!tenantContext) return Fail('Tenant context is required for checklist synchronization');
+      await jobDispatcher.dispatchTenant('syncChecklistContext', {
         entityId: request.proposalId
-      });
+      }, { ...tenantContext, access_mode: 'worker' });
 
       return Ok({
         success: true,

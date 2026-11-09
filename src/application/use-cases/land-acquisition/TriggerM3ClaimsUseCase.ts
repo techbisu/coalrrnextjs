@@ -3,6 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import type { ITransactionManager } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 import { EventBus } from '@/core/notifications/EventBus'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 import { jobDispatcher } from '@/core/jobs/services/JobDispatcherService'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { WORKFLOW_STATES } from '@/core/workflow/config/workflow-states.config'
@@ -451,8 +452,10 @@ export class TriggerM3ClaimsUseCase
       })
 
       // 9. Dispatch background job to update checklist context
+      const tenantContext = getTenantTransactionContext()
+      if (!tenantContext) throw new Error('Tenant context is required for checklist synchronization')
       jobDispatcher
-        .dispatch('syncChecklistContext', { entityId: proposalId })
+        .dispatchTenant('syncChecklistContext', { entityId: proposalId }, { ...tenantContext, access_mode: 'worker' })
         .catch((err) =>
           console.error('[TriggerM3ClaimsUseCase] syncChecklistContext dispatch failed:', err)
         )

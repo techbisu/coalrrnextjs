@@ -42,6 +42,8 @@ export async function withRequestContext<T>(
   return runWithRequestContext(
     {
       userId: user?.id ? String(user.id) : undefined,
+      tenantId: user?.tenant_id ?? undefined,
+      accessMode: user?.tenant_id ? 'user' : undefined,
       ipAddress: ipAddress ?? undefined,
       userAgent: h.get('user-agent') ?? undefined,
     },

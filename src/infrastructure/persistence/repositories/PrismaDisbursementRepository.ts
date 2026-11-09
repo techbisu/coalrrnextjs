@@ -822,69 +822,8 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
     }
   }
 
-  async createFormDLedgerRecord(data: CreateFormDRecordDTO, tx?: TxClient): Promise<FormDLedgerRecordDTO> {
-    const client = this.getDb(tx)
-    const existing = await this.findFormDLedgerByIdempotencyKey(data.idempotency_key, tx)
-    if (existing) {
-      return existing
-    }
-
-    const id = data.id || randomUUID()
-    const now = new Date()
-
-    await client.$queryRaw`
-      INSERT INTO disbursement.form_d_ledger (
-        id, order_id, proposal_id, plot_id, payee_type, payee_pan_hash,
-        payee_name, amount_land, amount_rnr, idempotency_key, paid_at,
-        state, entry_by, entry_ts
-      ) VALUES (
-        ${id},
-        ${data.order_id}::uuid,
-        ${data.proposal_id}::uuid,
-        ${data.plot_id ? BigInt(data.plot_id) : null},
-        ${data.payee_type},
-        ${data.payee_pan_hash || null},
-        ${data.payee_name || 'Payee'},
-        ${Number(data.amount_land || 0)},
-        ${Number(data.amount_rnr || 0)},
-        ${data.idempotency_key},
-        ${now},
-        ${data.state || 'RELEASED'},
-        ${data.entry_by},
-        ${now}
-      );
-    `
-
-    if (data.line_id) {
-      try {
-        await client.$queryRaw`
-          UPDATE disbursement.order_line
-          SET ledger_entry_id = ${id}
-          WHERE line_id = ${data.line_id};
-        `
-      } catch {
-        // order_line link optional
-      }
-    }
-
-    const created = await this.findFormDLedgerByIdempotencyKey(data.idempotency_key, tx)
-    if (!created) {
-      return {
-        id,
-        order_id: data.order_id,
-        proposal_id: data.proposal_id,
-        payee_type: data.payee_type,
-        payee_pan_hash: data.payee_pan_hash,
-        payee_name: data.payee_name,
-        amount_land: data.amount_land,
-        amount_rnr: data.amount_rnr,
-        idempotency_key: data.idempotency_key,
-        paid_at: now,
-        state: data.state || 'RELEASED',
-        entry_by: data.entry_by,
-      }
-    }
-    return created
+  async createFormDLedgerRecord(_data: CreateFormDRecordDTO, _tx?: TxClient): Promise<FormDLedgerRecordDTO> {
+    throw new Error('Direct Form-D ledger inserts are disabled; use disbursement.appendLedgerEntry')
   }
 
   async settleFormDLedgerRecord(entryId: string, utr: string, actor: string, tx?: TxClient): Promise<boolean> {
@@ -1356,70 +1295,25 @@ export class PrismaDisbursementRepository implements IDisbursementRepository {
   ): Promise<AppendLedgerResult> {
     try {
       const rows = await db.$queryRaw<any[]>`
-        SELECT * FROM disbursement.form_d_ledger WHERE id = ${data.entry_id} LIMIT 1;
+        SELECT id FROM disbursement.form_d_ledger WHERE id = ${data.entry_id} LIMIT 1;
       `
 
       if (!rows || rows.length === 0) {
         return { success: false, entry_id: null, already_paid: false }
       }
 
-      const original = rows[0]
-      const revEntryId = randomUUID()
-      const revIdempotencyKey = `REV:${data.entry_id}:${Date.now()}`
-      const revRateSnapshot = {
-        ...(typeof original.rate_snapshot === 'object' && original.rate_snapshot !== null
-          ? original.rate_snapshot
-          : {}),
-        reversal_reason: data.reversal_reason,
-        reversed_by: actor,
-        original_entry_id: data.entry_id,
-      }
-
-      const negLand = -Math.abs(Number(original.amount_land || 0))
-      const negRnr = -Math.abs(Number(original.amount_rnr || 0))
-
-      await db.$queryRaw`
-        INSERT INTO disbursement.form_d_ledger (
-          id,
-          order_id,
-          proposal_id,
-          plot_id,
-          payee_type,
-          payee_pan_hash,
-          payee_dept_code,
-          payee_name,
-          amount_land,
-          amount_rnr,
-          rtgs_utr_reference,
-          rate_snapshot,
-          idempotency_key,
-          paid_at,
-          state,
-          entry_by
-        ) VALUES (
-          ${revEntryId},
-          ${original.order_id ? String(original.order_id) : null}::uuid,
-          ${original.proposal_id}::uuid,
-          ${original.plot_id ? BigInt(original.plot_id) : null},
-          ${original.payee_type},
-          ${original.payee_pan_hash || null},
-          ${original.payee_dept_code || null},
-          ${original.payee_name ? `REV: ${original.payee_name}` : 'Reversal'},
-          ${negLand},
-          ${negRnr},
-          ${original.rtgs_utr_reference || null},
-          ${JSON.stringify(revRateSnapshot)}::jsonb,
-          ${revIdempotencyKey},
-          now(),
-          'reversed',
+      const results = await db.$queryRaw<any[]>`
+        SELECT * FROM disbursement.append_ledger_reversal(
+          ${data.entry_id},
+          ${data.reversal_reason},
           ${actor}
         );
       `
-
+      const result = results?.[0]
       return {
-        success: true,
-        entry_id: revEntryId,
-        already_paid: false,
+        success: Boolean(result?.success),
+        entry_id: result?.entry_id ? String(result.entry_id) : null,
+        already_paid: Boolean(result?.already_reversed),
       }
     } catch {
       return {

@@ -13,12 +13,7 @@ const SCHEMA = join(process.cwd(), 'prisma', 'schema.prisma')
 const raw = readFileSync(SCHEMA, 'utf8')
 
 // key = `${schema}.${table}.${column}`
-const DOCUMENTED_NULLABLE_DRIFT = new Set([
-  'master.mine.adjacent_mine_ids',
-  'payroll.compensation_payroll_line.valuation_cert_file_ids',
-  'master.external_exchange_type.reminder_days',
-  'rnr.payroll_line.valuation_cert_file_ids',
-])
+const DOCUMENTED_NULLABLE_DRIFT = new Set<string>()
 
 type Model = { name: string; table: string; schema: string; fields: Map<string, { type: string; optional: boolean; def: string | null }> }
 
@@ -92,7 +87,7 @@ describe('schema-drift static invariants (docs/schema-sync-audit.md §3)', () =>
 
   it('every FK-bearing @relation carries an explicit map name (M52 identity rule)', () => {
     const missing: string[] = []
-    const relRe = /@relation\([^)]*fields:\s*\[([^\]]+)\]/g
+    const relRe = /@relation\(([^)]*fields:\s*\[[^\]]+\][^)]*)\)/g
     let i = 0
     for (const line of raw.split(/\r?\n/)) {
       i++

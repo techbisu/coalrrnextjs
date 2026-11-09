@@ -227,7 +227,52 @@ const handleChecklistItemSubmitted: DomainEventHandler = async (payload: any): P
     })
   } catch {}
 
-  return { handled: true, action: 'CHECKLIST_ITEM_SUBMITTED_LOGGED' }
+  // Checklist submission is a workflow input, not merely an audit event. The
+  // flow must explicitly opt in through metadata; this prevents an arbitrary
+  // checklist event from choosing a state transition.
+  let routeAction: string | undefined
+  try {
+    if (checkableType && checkableId) {
+      const [{ workflowSpineEngine }, { db }] = await Promise.all([
+        import('@/infrastructure/di/modules/workflow.di'),
+        import('@/lib/db'),
+      ])
+      const process = await db.process.findFirst({
+        where: { entity_type: checkableType, entity_id: checkableId },
+      })
+      if (process) {
+        const flow = workflowSpineEngine.getFlow(String(process.flow_code))
+        const autoAdvance = flow?.metadata?.autoAdvanceOnChecklist === true
+        const candidates = (flow?.transitions || []).filter(
+          (edge: any) =>
+            edge.from === process.state &&
+            (edge.guards?.includes('ChecklistFullySatisfiedGuard') ||
+              edge.guards?.includes('checklistComplete'))
+        )
+        if (autoAdvance && candidates.length === 1) {
+          const edge = candidates[0]
+          const routed = await workflowSpineEngine.route({
+            processId: String(process.id),
+            action: edge.action,
+            toState: edge.to,
+            actorId: Number(userId) || 1,
+            actorRoles: ['System Automation'],
+            justification: 'Checklist submission satisfied the configured workflow gate automatically.',
+            meta: { sourceEvent: 'CHECKLIST_ITEM_SUBMITTED', chkId },
+          })
+          if (routed.isSuccess) routeAction = `WORKFLOW_AUTO_ADVANCED:${edge.to}`
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn('[handleChecklistItemSubmitted] Workflow auto-advance warning:', err?.message)
+  }
+
+  return {
+    handled: true,
+    action: routeAction || 'CHECKLIST_ITEM_SUBMITTED_LOGGED',
+    details: { chkId, checkableType, checkableId },
+  }
 }
 
 const handleChecklistStageSatisfied: DomainEventHandler = async (payload: any): Promise<DomainEventHandlerResult> => {

@@ -3,6 +3,7 @@ import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import { IDocumentTemplateRepository } from '../../domain/IDocumentTemplateRepository'
 import { ResolverRegistry } from '../ResolverRegistry'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 
 export interface StartDocumentWorkspaceDTO {
   templateCode: string
@@ -22,6 +23,7 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
   async execute(request: StartDocumentWorkspaceDTO): Promise<Result<any>> {
     try {
       const { templateCode, applicationId, extraData = {}, userId = 'system', contextId } = request
+      const tenantContext = getTenantTransactionContext()
       
       // 1. Check for existing instance and refresh its resolver fields if draft
       const existingInstance = await this.instanceRepository.findLatestByTemplateAndApplication(templateCode, applicationId, contextId)
@@ -39,7 +41,11 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
           // Dispatch background docx generation via JobDispatcherService
           const { jobDispatcher } = await import('@/infrastructure/di/Container')
           await this.instanceRepository.update(existingInstance.document_instance_id, { status: 'QUEUED' })
-          await jobDispatcher.dispatch('generateDocument', { instanceId: existingInstance.document_instance_id })
+          if (!tenantContext) throw new Error('Tenant context is required for document generation')
+          await jobDispatcher.dispatchTenant('generateDocument', { instanceId: existingInstance.document_instance_id }, {
+            ...tenantContext,
+            access_mode: 'worker',
+          })
           
           const refreshedDraft = await this.instanceRepository.findById(existingInstance.document_instance_id)
           return Ok(refreshedDraft || existingInstance)
@@ -107,11 +113,12 @@ export class StartDocumentWorkspaceUseCase implements IUseCase<StartDocumentWork
         const { Container } = await import('@/infrastructure/di/Container')
         const rolesToSign = pendingSignatures.map(sig => sig.role)
         
-        await Container.jobDispatcher.dispatch('createReviewTasks', {
+        if (!tenantContext) throw new Error('Tenant context is required for review-task creation')
+        await Container.jobDispatcher.dispatchTenant('createReviewTasks', {
           reviewableType: 'document_signature',
           reviewableId: instance.document_instance_id,
           roles: rolesToSign
-        })
+        }, { ...tenantContext, access_mode: 'worker' })
       }
 
       // Auto-generate docx on new instance creation so preview is immediately ready

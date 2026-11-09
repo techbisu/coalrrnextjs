@@ -1,9 +1,18 @@
 import crypto from 'crypto'
 import { env } from '@/core/config/env'
 
-const ENCRYPTION_SECRET = (process.env.ENCRYPTION_SECRET || "default_secret" || 'coalrr_enterprise_secure_key_32b!').padEnd(32, '!').substring(0, 32)
-// HMAC secret for deterministic PAN hashing (must stay constant across deployments)
-const PAN_HASH_SECRET = (process.env.PAN_HASH_SECRET || process.env.ENCRYPTION_SECRET || 'coalrr_pan_hmac_secret_key_v1!').padEnd(32, '!')
+const KNOWN_DEV_SECRETS = new Set([
+  'default_secret',
+  'default_secret!!!!!!!!!!!!!!!!!',
+  'coalrr_enterprise_secure_key_32b!',
+  'coalrr_enterprise_secure_key_32b',
+  'coalrr_pan_hmac_secret_key_v1!',
+  'a_very_secure_32_byte_key_min_32!',
+])
+
+let warnedDevEncryption = false
+let warnedDevPanHash = false
+
 const IV_LENGTH = 16
 
 /**
@@ -13,14 +22,120 @@ const IV_LENGTH = 16
  */
 export class IdentityCryptoService {
   /**
+   * Resolves the encryption secret (AES-256 requires 32 bytes).
+   * In production (`NODE_ENV === 'production'`), fails fast if missing, too short, or default dev secret.
+   */
+  static getEncryptionSecret(): string {
+    const isProd = process.env.NODE_ENV === 'production'
+    const raw = process.env.ENCRYPTION_SECRET?.trim()
+
+    if (isProd) {
+      if (!raw) {
+        throw new Error(
+          '[SECURITY FATAL] ENCRYPTION_SECRET is not configured. Production environment requires a dedicated 32+ character encryption secret.'
+        )
+      }
+      if (KNOWN_DEV_SECRETS.has(raw)) {
+        throw new Error(
+          '[SECURITY FATAL] ENCRYPTION_SECRET cannot be a known default development secret in production.'
+        )
+      }
+      if (raw.length < 32) {
+        throw new Error(
+          `[SECURITY FATAL] ENCRYPTION_SECRET is too short (${raw.length} chars). Production environment requires at least 32 characters.`
+        )
+      }
+      return raw.substring(0, 32)
+    }
+
+    if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {
+      if (!warnedDevEncryption) {
+        warnedDevEncryption = true
+        console.warn(
+          '[SECURITY WARNING] IdentityCryptoService is using development fallback for ENCRYPTION_SECRET. Ensure a strong secret is configured in production.'
+        )
+      }
+      return (raw || 'default_secret').padEnd(32, '!').substring(0, 32)
+    }
+
+    return raw.substring(0, 32)
+  }
+
+  /**
+   * Resolves the HMAC secret for deterministic hashing (PAN, Mobile, etc.).
+   * In production (`NODE_ENV === 'production'`), fails fast if missing, too short, or default dev secret.
+   */
+  static getPanHashSecret(): string {
+    const isProd = process.env.NODE_ENV === 'production'
+    const raw = (process.env.PAN_HASH_SECRET || process.env.ENCRYPTION_SECRET)?.trim()
+
+    if (isProd) {
+      if (!raw) {
+        throw new Error(
+          '[SECURITY FATAL] PAN_HASH_SECRET (or ENCRYPTION_SECRET) is not configured. Production environment requires a dedicated 32+ character HMAC secret.'
+        )
+      }
+      if (KNOWN_DEV_SECRETS.has(raw)) {
+        throw new Error(
+          '[SECURITY FATAL] PAN_HASH_SECRET cannot be a known default development secret in production.'
+        )
+      }
+      if (raw.length < 32) {
+        throw new Error(
+          `[SECURITY FATAL] PAN_HASH_SECRET is too short (${raw.length} chars). Production environment requires at least 32 characters.`
+        )
+      }
+      return raw
+    }
+
+    if (!raw || raw.length < 32 || KNOWN_DEV_SECRETS.has(raw)) {
+      if (!warnedDevPanHash) {
+        warnedDevPanHash = true
+        console.warn(
+          '[SECURITY WARNING] IdentityCryptoService is using development fallback for PAN_HASH_SECRET. Ensure a strong secret is configured in production.'
+        )
+      }
+      return (raw || 'coalrr_pan_hmac_secret_key_v1!').padEnd(32, '!')
+    }
+
+    return raw
+  }
+
+  /**
+   * Resolves list of candidate encryption secrets for decryption.
+   * In production (`NODE_ENV === 'production'`), strictly returns only the single configured production secret.
+   * In non-production, returns the primary secret plus legacy dev fallback secrets
+   * ('default_secret!!!!!!!!!!!!!!!!!' and 'coalrr_enterprise_secure_key_32b!')
+   * to guarantee seamless decryption of historical dev/test/seed records.
+   */
+  static getDecryptionSecrets(): string[] {
+    const isProd = process.env.NODE_ENV === 'production'
+    const primary = IdentityCryptoService.getEncryptionSecret()
+    if (isProd) {
+      return [primary]
+    }
+
+    const candidates = [
+      primary,
+      'default_secret'.padEnd(32, '!').substring(0, 32),
+      'coalrr_enterprise_secure_key_32b!'.substring(0, 32),
+      'coalrr_enterprise_secure_key_32b!'.padEnd(32, '!').substring(0, 32),
+      'a_very_secure_32_byte_key_min_32!'.substring(0, 32),
+    ]
+
+    return Array.from(new Set(candidates))
+  }
+
+  /**
    * Two-Way Encrypt: Encrypts sensitive plain text using AES-256-GCM.
    * Returns a tamper-proof URL-safe base64 string formatted as: iv:authTag:ciphertext
    */
   static encrypt(plainText: string | null | undefined): string | null {
     if (!plainText || !plainText.trim()) return null
     try {
+      const secret = IdentityCryptoService.getEncryptionSecret()
       const iv = crypto.randomBytes(IV_LENGTH)
-      const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(ENCRYPTION_SECRET), iv)
+      const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(secret), iv)
       let encrypted = cipher.update(plainText.trim(), 'utf8', 'base64')
       encrypted += cipher.final('base64')
       const authTag = cipher.getAuthTag().toString('base64')
@@ -36,6 +151,7 @@ export class IdentityCryptoService {
   /**
    * Two-Way Decrypt: Decrypts an AES-256-GCM encrypted token back to plain text.
    * Verifies authenticity via GCM auth tag. Returns null if invalid or tampered.
+   * In non-production environments, attempts decryption across candidate secrets (including legacy dev keys).
    */
   static decrypt(cipherToken: string | null | undefined): string | null {
     if (!cipherToken || !cipherToken.trim()) return null
@@ -46,12 +162,23 @@ export class IdentityCryptoService {
 
       const iv = Buffer.from(ivBase64, 'base64')
       const authTag = Buffer.from(authTagBase64, 'base64')
-      const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(ENCRYPTION_SECRET), iv)
-      decipher.setAuthTag(authTag)
+      const secrets = IdentityCryptoService.getDecryptionSecrets()
 
-      let decrypted = decipher.update(encryptedText, 'base64', 'utf8')
-      decrypted += decipher.final('utf8')
-      return decrypted
+      for (const secret of secrets) {
+        try {
+          const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(secret), iv)
+          decipher.setAuthTag(authTag)
+
+          let decrypted = decipher.update(encryptedText, 'base64', 'utf8')
+          decrypted += decipher.final('utf8')
+          return decrypted
+        } catch {
+          // If auth tag verification fails for this secret candidate, continue to next
+          continue
+        }
+      }
+
+      return null
     } catch {
       // Return null on decryption error or non-encrypted legacy values
       return null
@@ -81,25 +208,23 @@ export class IdentityCryptoService {
   static hashPAN(pan: string | null | undefined): string | null {
     if (!pan || !pan.trim()) return null
     const clean = pan.trim().toUpperCase()
-    return crypto.createHmac('sha256', PAN_HASH_SECRET).update(clean).digest('hex')
+    const secret = IdentityCryptoService.getPanHashSecret()
+    return crypto.createHmac('sha256', secret).update(clean).digest('hex')
   }
 
   /**
    * Deterministic HMAC-SHA256 hash of a verified mobile number.
    * Strips all non-digit characters, normalizes country code (+91 / 0) if present,
-   * and computes HMAC-SHA256.
-   * Used for deterministic indexed mobile lookups when supported.
+   * canonicalizes to a 10-digit number, and computes HMAC-SHA256.
+   * Used for deterministic indexed blind-index mobile lookups (O(1)).
    */
   static hashMobileNumber(mobile: string | null | undefined): string | null {
     if (!mobile || !mobile.trim()) return null
     let clean = mobile.replace(/\D/g, '')
-    if (!clean) return null
-    if (clean.length === 12 && clean.startsWith('91')) {
-      clean = clean.slice(-10)
-    } else if (clean.length === 11 && clean.startsWith('0')) {
-      clean = clean.slice(-10)
-    }
-    return crypto.createHmac('sha256', PAN_HASH_SECRET).update(clean).digest('hex')
+    if (!clean || clean.length < 10) return null
+    clean = clean.slice(-10)
+    const secret = IdentityCryptoService.getPanHashSecret()
+    return crypto.createHmac('sha256', secret).update(clean).digest('hex')
   }
 
   /**

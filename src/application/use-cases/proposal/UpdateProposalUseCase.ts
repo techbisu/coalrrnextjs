@@ -8,6 +8,7 @@ import { EventBus } from '@/core/notifications/EventBus'
 import { auditQueue as AuditQueue } from '@/infrastructure/di/modules/core.di'
 import { NotFoundException } from '@/core/errors'
 import { LandAcqWorkflowService } from '@/modules/land-acquisition/services/LandAcqWorkflowService'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 
 export interface UpdateProposalRequest {
   proposalId: string
@@ -84,7 +85,12 @@ export class UpdateProposalUseCase implements IUseCase<UpdateProposalRequest, Up
 
     // 5.5 Dispatch Checklist Context Sync (to catch adjacent collieries flag updates)
     const { jobDispatcher } = await import('@/core/jobs/services/JobDispatcherService')
-    await jobDispatcher.dispatch('syncChecklistContext', { entityId: proposal.id })
+    const tenantContext = getTenantTransactionContext()
+    if (!tenantContext) return Fail('Tenant context is required for checklist synchronization')
+    await jobDispatcher.dispatchTenant('syncChecklistContext', { entityId: proposal.id }, {
+      ...tenantContext,
+      access_mode: 'worker',
+    })
 
     // 5.6 Auto-complete adjacent mines workflow task if adjacent collieries were provided
     if (request.adjacent_collieries !== undefined) {

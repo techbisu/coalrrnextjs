@@ -9,6 +9,8 @@ import { FormXVIResolver } from './resolvers/FormXVIResolver'
 import { FormIVPossessionResolver } from './resolvers/FormIVPossessionResolver'
 import { FormVResolver } from './resolvers/FormVResolver'
 import { FormVIResolver } from './resolvers/FormVIResolver'
+import { FormXIResolver } from './resolvers/FormXIResolver'
+import { FormXIIResolver } from './resolvers/FormXIIResolver'
 import { IDocumentQueryService } from './queries/IDocumentQueryService'
 
 export class ResolverRegistry {
@@ -24,6 +26,8 @@ export class ResolverRegistry {
     this.resolvers.set('FORM_A', new FormAResolver())
     this.resolvers.set('FORM_V', new FormVResolver())
     this.resolvers.set('FORM_VI', new FormVIResolver())
+    this.resolvers.set('FORM_XI', new FormXIResolver())
+    this.resolvers.set('FORM_XII', new FormXIIResolver())
     if (this.queryService) {
       this.resolvers.set('FORM_XXII', new FormXXIIResolver(this.queryService))
       this.resolvers.set('FORM_VII', new FormVIIResolver(this.queryService))

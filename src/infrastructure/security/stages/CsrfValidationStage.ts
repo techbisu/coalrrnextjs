@@ -15,28 +15,40 @@
  *
  * Safe methods (GET, HEAD, OPTIONS) are always passed through.
  *
- * Config: CSRF_ALLOWED_ORIGINS env var (space-separated list of allowed origins).
+ * Config: CSRF_ALLOWED_ORIGINS env var (space-separated list of allowed origins),
+ * plus hosts defined in appConfig.allowedHosts.
  * In development, falls back to permitting localhost origins automatically.
  *
  * Usage in proxy.ts:
  *   const result = CsrfValidationStage.check(request)
- *   if (!result.ok) return result.response
+ *   if (!result.ok) return SecurityHeadersStage.apply(request, result.response)
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { appConfig } from '@/core/config/app.config'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 function getAllowedOrigins(): Set<string> {
+  const allowed = new Set<string>()
+
   const fromEnv = process.env.CSRF_ALLOWED_ORIGINS?.split(' ').filter(Boolean) ?? []
-  if (fromEnv.length > 0) return new Set(fromEnv)
+  for (const origin of fromEnv) {
+    allowed.add(origin)
+  }
+
+  // Include configured allowed hosts as both http and https origins
+  for (const host of appConfig.allowedHosts) {
+    allowed.add(`http://${host}`)
+    allowed.add(`https://${host}`)
+  }
 
   // Development fallback — allow all localhost variants
-  return new Set([
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost:3001',
-  ])
+  allowed.add('http://localhost:3000')
+  allowed.add('http://127.0.0.1:3000')
+  allowed.add('http://localhost:3001')
+
+  return allowed
 }
 
 export const CsrfValidationStage = {

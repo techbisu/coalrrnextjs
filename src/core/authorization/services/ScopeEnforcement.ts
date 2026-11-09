@@ -49,9 +49,9 @@ function parseCrossCollieryCodes(raw: unknown): string[] {
  *    outside the caller's scope; routes convert that into a 404-class denial
  *    or 403 Forbidden.
  *
- * HQ scope sees everything (empty where). A missing scope defaults to HQ —
- * scope rows are organization assignments; permission gates remain the
- * primary control, scope is a visibility restriction on top.
+ * HQ scope sees everything (empty where). A missing or expired scope denies
+ * access; permission gates do not turn an absent organizational assignment
+ * into unrestricted visibility.
  */
 export class ScopeEnforcement {
   /**
@@ -63,7 +63,7 @@ export class ScopeEnforcement {
     areaField = 'area_cd',
     mineField = 'mine_cd'
   ): Record<string, unknown> {
-    if (!scope) return {};
+    if (!scope) return { [areaField]: { in: [] } };
     return UserScopeService.scopeToWhere(scope, areaField, mineField);
   }
 
@@ -79,7 +79,8 @@ export class ScopeEnforcement {
     mineField = 'mine_cd',
     crossCollieryField = 'cross_colliery_cds'
   ): boolean {
-    if (!scope || (scope as any).all === true || scope.level === 'HQ') return true;
+    if (!scope) return false;
+    if ((scope as any).all === true || scope.level === 'HQ') return true;
     if (!entity) return false;
 
     const areaValue =
@@ -140,7 +141,8 @@ export class ScopeEnforcement {
     mineField = 'mine_cd',
     crossCollieryField = 'cross_colliery_cds'
   ): Promise<boolean> {
-    if (!scope || (scope as any).all === true || scope.level === 'HQ') return true;
+    if (!scope) return false;
+    if ((scope as any).all === true || scope.level === 'HQ') return true;
     if (!entity) return false;
 
     // Fast-path: sync check passes

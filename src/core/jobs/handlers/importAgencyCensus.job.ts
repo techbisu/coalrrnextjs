@@ -323,17 +323,17 @@ export async function importAgencyCensusJob(
       try {
         await dbClient.import_quarantine.createMany({
           data: quarantinedRows.map((q) => ({
+            batch_id: payload.fileId ?? `AGENCY_CENSUS:${proposalId}`,
             proposal_id: proposalId,
             row_number: q.rowNumber,
             raw_payload: q.rawRow as any,
             error_code: q.errorCode,
             error_message: q.errorMessage,
-            pan_hash: q.panHash ?? null,
-            pan_last4: q.panLast4 ?? null,
-            source: 'AGENCY_IMPORT',
+            head_pan_hash: q.panHash ?? null,
+            head_pan_last4: q.panLast4 ?? null,
             status: 'QUARANTINED',
-            entry_by: uploadedBy,
-            entry_ts: nowEpoch(),
+            quarantined_by: uploadedBy,
+            quarantined_ts: nowEpoch(),
           })),
         })
       } catch (qErr: any) {
@@ -742,17 +742,17 @@ export async function importAgencyCensusJob(
       try {
         await dbClient.import_quarantine.create({
           data: {
+            batch_id: payload.fileId ?? `AGENCY_CENSUS:${proposalId}`,
             proposal_id: proposalId,
             row_number: rowNum,
             raw_payload: row as any,
             error_code: 'TRANSACTION_ABORTED',
             error_message: txErr.message || 'Transaction aborted during family import',
-            pan_hash,
-            pan_last4,
-            source: 'AGENCY_IMPORT',
+            head_pan_hash: pan_hash,
+            head_pan_last4: pan_last4,
             status: 'QUARANTINED',
-            entry_by: uploadedBy,
-            entry_ts: nowEpoch(),
+            quarantined_by: uploadedBy,
+            quarantined_ts: nowEpoch(),
           },
         })
       } catch (logErr: any) {

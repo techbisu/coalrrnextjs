@@ -4,9 +4,10 @@
  * Implements Step 5: Network Boundary Security & Proxy Stream:
  * 1. Security Headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer & Permissions Policy)
  * 2. Host Header Validation (Anti-Host Header Poisoning via app.config.ts)
- * 3. Sliding-Window Rate Limiting (Sensitive auth & portal endpoints)
- * 4. Session Inactivity Tracking (Sliding idle timeout enforcement & cookie invalidation)
- * 5. Route Matcher (Excludes static assets, next images, and static formats)
+ * 3. CSRF Validation (Origin / Referer validation on state-mutating requests)
+ * 4. Sliding-Window Rate Limiting (Sensitive auth & portal endpoints)
+ * 5. Session Inactivity Tracking (Sliding idle timeout enforcement & cookie invalidation)
+ * 6. Route Matcher (Excludes static assets, next images, and static formats)
  *
  * Conforms to Next.js 16+ "proxy" file convention (formerly middleware.ts).
  */
@@ -16,6 +17,7 @@ import { authConfig } from '@/core/config/auth.config'
 import {
   SecurityHeadersStage,
   HostValidationStage,
+  CsrfValidationStage,
   edgeRateLimiter,
 } from '@/infrastructure/security'
 
@@ -89,7 +91,13 @@ export function proxy(req: NextRequest): NextResponse {
     return hostCheck.response
   }
 
-  // 3. Session Inactivity Tracking
+  // 3. CSRF Validation (Origin / Referer validation on mutating requests)
+  const csrfCheck = CsrfValidationStage.check(req)
+  if (!csrfCheck.ok) {
+    return SecurityHeadersStage.apply(req, csrfCheck.response)
+  }
+
+  // 4. Session Inactivity Tracking
   const sessionCookie = req.cookies.get(authConfig.cookies.session)?.value
   const citizenCookie = req.cookies.get(authConfig.cookies.citizenSession)?.value
   const hasActiveSession = Boolean(sessionCookie || citizenCookie)
@@ -134,7 +142,7 @@ export function proxy(req: NextRequest): NextResponse {
     }
   }
 
-  // 4. Rate Limiting on sensitive routes & APIs
+  // 5. Rate Limiting on sensitive routes & APIs
   const rateLimitTier = edgeRateLimiter.getTierForPath(pathname, {
     hasEnterpriseSession: Boolean(sessionCookie),
     hasCitizenSession: isCitizen,
@@ -170,7 +178,7 @@ export function proxy(req: NextRequest): NextResponse {
     }
   }
 
-  // 5. Proceed with request
+  // 6. Proceed with request
   const response = NextResponse.next()
 
   // Sliding window: refresh activity timestamp for active sessions
@@ -188,7 +196,7 @@ export function proxy(req: NextRequest): NextResponse {
     })
   }
 
-  // 6. Apply Security Headers
+  // 7. Apply Security Headers
   return SecurityHeadersStage.apply(req, response)
 }
 

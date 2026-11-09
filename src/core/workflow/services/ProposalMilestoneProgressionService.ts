@@ -17,6 +17,8 @@ import type { WorkflowSpineEngine } from '../spine/engine'
 const LA_CBA_STATES = WORKFLOW_STATES.LAND_SCHEDULE_CBA
 const LA_DP_STATES = WORKFLOW_STATES.LAND_SCHEDULE_DP
 const LA_RFCTLARR_STATES = WORKFLOW_STATES.LAND_SCHEDULE_RFCTLARR
+const PAYROLL_STATES = WORKFLOW_STATES.COMPENSATION_PAYROLL
+const RNR_STATES = WORKFLOW_STATES.RNR_PAYROLL
 
 export interface HandleMilestoneCompletedRequest {
   entityType: string
@@ -267,6 +269,46 @@ export class ProposalMilestoneProgressionService {
       }
     }
 
+    // 4. Compensation Payroll (Module 4)
+    if (
+      flowCode.includes('COMPENSATION_PAYROLL') ||
+      flowCode === 'PAYROLL' ||
+      flowCode === 'compensation_payroll'
+    ) {
+      if (
+        code === 'CMD_SANCTION' ||
+        code === 'CMD_SANCTION_COMPLETED' ||
+        code === 'BOARD_SANCTION' ||
+        code === 'SANCTION_CMD'
+      ) {
+        return {
+          fromStates: [PAYROLL_STATES.CMD_SANCTION],
+          action: 'publish_award',
+          toState: PAYROLL_STATES.AWARD_PUBLISHED,
+        }
+      }
+    }
+
+    // 5. R&R Payroll (Module 7)
+    if (
+      flowCode.includes('RNR_PAYROLL') ||
+      flowCode === 'RNR' ||
+      flowCode === 'rnr_payroll'
+    ) {
+      if (
+        code === 'CMD_SANCTION' ||
+        code === 'CMD_SANCTION_COMPLETED' ||
+        code === 'BOARD_SANCTION' ||
+        code === 'SANCTION_CMD'
+      ) {
+        return {
+          fromStates: [RNR_STATES.CMD_SANCTION],
+          action: 'approve_award',
+          toState: RNR_STATES.RNR_AWARD_APPROVED,
+        }
+      }
+    }
+
     return null
   }
 
@@ -328,7 +370,7 @@ export class ProposalMilestoneProgressionService {
         action: transition.action,
         toState: transition.toState,
         actorId,
-        actorRoles: ['Admin', 'GMLre', 'AreaOffice', 'AreaLandOfficer'],
+        actorRoles: ['Admin', 'GMLre', 'GeneralManager', 'AreaOffice', 'AreaLandOfficer', 'tier.board', 'CMD', 'tier.hq_office'],
         justification,
         meta: {
           milestoneType: req.milestoneType,
@@ -357,7 +399,7 @@ export class ProposalMilestoneProgressionService {
             action: step.action,
             toState: step.toState,
             actorId,
-            actorRoles: ['Admin', 'GMLre', 'AreaOffice', 'AreaLandOfficer'],
+            actorRoles: ['Admin', 'GMLre', 'GeneralManager', 'AreaOffice', 'AreaLandOfficer', 'tier.board', 'CMD', 'tier.hq_office'],
             justification,
             meta: {
               milestoneType: req.milestoneType,
@@ -380,9 +422,16 @@ export class ProposalMilestoneProgressionService {
       // 6. Publish domain event MILESTONE_PROGRESSION_COMPLETED
       try {
         if (this.eventBus?.publish) {
+          let eventModule: string = MODULE_CODES.LAND_SCHEDULE
+          if (flowCode.includes('COMPENSATION_PAYROLL') || flowCode === 'PAYROLL') {
+            eventModule = MODULE_CODES.COMPENSATION_PAYROLL
+          } else if (flowCode.includes('RNR')) {
+            eventModule = MODULE_CODES.RNR_PAYROLL
+          }
+
           await this.eventBus.publish({
             event_name: 'MILESTONE_PROGRESSION_COMPLETED',
-            module: MODULE_CODES.LAND_SCHEDULE,
+            module: eventModule,
             entity_id: req.entityId,
             user_id: String(actorId),
             data: {

@@ -16,6 +16,7 @@ export interface CitizenAccountRecord {
   updt_by?: string | null
   pan_number_enc?: string | null
   mobile_number_enc?: string | null
+  mobile_hash?: string | null
   date_of_birth?: string | null
   father_husband_name?: string | null
   gender?: string | null
@@ -42,6 +43,7 @@ export interface UpsertCitizenAccountInput {
   pan_hash: string
   pan_number_enc?: string | null
   mobile_number_enc?: string | null
+  mobile_hash?: string | null
   full_name?: string
   father_husband_name?: string | null
   gender?: string | null

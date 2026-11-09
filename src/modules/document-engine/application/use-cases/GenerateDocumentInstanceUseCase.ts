@@ -2,6 +2,7 @@ import { IUseCase } from '@/core/interfaces/UseCase.interface'
 import { Result, Ok, Fail } from '@/core/result/Result'
 import { IDocumentInstanceRepository } from '../../domain/IDocumentInstanceRepository'
 import type { JobDispatcherService } from '@/core/jobs/services/JobDispatcherService'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 
 export interface GenerateDocumentInstanceDTO {
   instanceId: string
@@ -47,7 +48,12 @@ export class GenerateDocumentInstanceUseCase implements IUseCase<GenerateDocumen
 
       // 2. Dispatch background generation job via JobDispatcherService
       try {
-        await this.jobDispatcher.dispatch('generateDocument', { instanceId })
+        const tenantContext = getTenantTransactionContext()
+        if (!tenantContext) return Fail('Tenant context is required for document generation')
+        await this.jobDispatcher.dispatchTenant('generateDocument', { instanceId }, {
+          ...tenantContext,
+          access_mode: 'worker',
+        })
       } catch (dispatchErr: any) {
         console.error(`[GenerateDocumentInstanceUseCase] Dispatch failed for ${instanceId}:`, dispatchErr)
         // Rollback ONLY if still QUEUED (do not overwrite if worker already moved to GENERATING)

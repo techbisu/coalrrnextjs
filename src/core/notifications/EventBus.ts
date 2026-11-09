@@ -15,6 +15,7 @@
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { NOTIFICATION_STATUSES } from '@/core/config/notification-channels.config'
 import type { IOutboxRepository } from '@/core/notifications/repositories/IOutboxRepository'
+import { getTenantTransactionContext } from '@/core/context/RequestContext'
 
 export interface EventPayload {
   event_name: string
@@ -36,13 +37,16 @@ export class EventBus {
     tx?: Prisma.TransactionClient
   ): Promise<void> {
     const { jobDispatcher, outboxRepository } = await getDependencies()
+    const tenantContext = getTenantTransactionContext()
 
     // 1. Write atomically via IOutboxRepository
     await outboxRepository.createEvent(
       {
         event_name: payload.event_name,
         module: payload.module,
-        payload: payload as any,
+        payload: tenantContext
+          ? { ...payload, __tenant_context: tenantContext } as any
+          : payload as any,
         status: NOTIFICATION_STATUSES.PENDING,
       },
       tx

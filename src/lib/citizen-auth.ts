@@ -190,6 +190,28 @@ export async function bindCitizenAccount(opts: {
   const pan_hash = IdentityCryptoService.hashPAN(pan)!
   const pan_number_enc = IdentityCryptoService.encrypt(pan)
   const mobile_number_enc = IdentityCryptoService.encrypt(mobileDigits)
+  const mobile_hash = IdentityCryptoService.hashMobile(mobileDigits)
+
+  // Defense-in-depth: Prevent pre-authentication account takeover across all KYC binding paths
+  const existingAccount = await Container.citizenRepository.findAccountByPanHash(pan_hash)
+  if (existingAccount && existingAccount.status === 'ACTIVE' && existingAccount.kyc_status === 'VERIFIED') {
+    let existingMobile: string | null = null
+    if (existingAccount.mobile_number_enc) {
+      try {
+        existingMobile = IdentityCryptoService.decrypt(existingAccount.mobile_number_enc)
+      } catch {
+        existingMobile = null
+      }
+    }
+    const cleanExisting = existingMobile?.replace(/\D/g, '').slice(-10)
+    const cleanIncoming = mobileDigits.slice(-10)
+    if (cleanExisting && cleanExisting !== cleanIncoming) {
+      return {
+        account: null,
+        error: 'This PAN is already registered and verified under another mobile number.',
+      }
+    }
+  }
 
   // Link to master.land_owner when this PAN already exists there (claims pipeline
   // created it), so citizen.account.owner_id reflects the temporal evolution rule.
@@ -199,6 +221,7 @@ export async function bindCitizenAccount(opts: {
     pan_hash,
     pan_number_enc,
     mobile_number_enc,
+    mobile_hash,
     full_name: opts.fullName || undefined,
     father_husband_name: opts.fatherHusbandName || undefined,
     gender: opts.gender || undefined,

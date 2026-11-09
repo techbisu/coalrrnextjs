@@ -130,7 +130,10 @@ export class ReleaseDisbursementBatchUseCase
         return Fail('validation.disbursement.order_already_executed')
       }
 
-      if (batch.status !== disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED) {
+      if (
+        batch.status !== disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED &&
+        batch.status !== disbursementConfig.orderStatuses.FINANCE_APPROVED
+      ) {
         return Fail(
           `validation.disbursement.batch_not_converged: Status must be ${disbursementConfig.orderStatuses.CONVERGENCE_VERIFIED}`
         )
@@ -195,6 +198,7 @@ export class ReleaseDisbursementBatchUseCase
             {
               batch_id: batch.order_id,
               line_id: line.line_id,
+              payroll_line_id: line.payroll_line_id,
               claim_id: line.claim_id,
               amount: line.amount,
               ifsc: defaultIfsc,

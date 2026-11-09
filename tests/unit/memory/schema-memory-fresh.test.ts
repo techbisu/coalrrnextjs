@@ -4,7 +4,7 @@
  * Verifies that the Agent Memory System is structural, consistent, and fresh:
  * 1. Structural Parse:
  *    - Schema map header metadata matches body counts.
- *    - Schema overview table sums match total tables (133) and views (9).
+ *    - Schema overview table sums match total tables (125) and views (9).
  *    - Per-schema table registry entries are structurally complete.
  *    - Appendix A Compact FK Map parses every FK and verifies the naming identity rule.
  *    - Appendix B Anomaly sections are present.
@@ -67,11 +67,11 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     const headerFks = parseInt(fksMatch![1], 10)
 
 
-    expect(headerTables).toBe(122)
-    expect(headerViews).toBe(8)
-    expect(headerFks).toBe(103)
-    expect(headerApplied).toBe(58)
-    expect(headerUnexec).toBe(3)
+    expect(headerTables).toBe(125)
+    expect(headerViews).toBe(9)
+    expect(headerFks).toBe(109)
+    expect(headerApplied).toBe(61)
+    expect(headerUnexec).toBe(0)
 
     // Count per-table entries in Per-Schema Table Registry
     // Pattern: `- \`schema.table\` | PK: ... | FKs: ... | model: ... | rows: ... | ...`
@@ -115,8 +115,8 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
       sumViews += vws
     }
 
-    expect(sumTables).toBe(122)
-    expect(sumViews).toBe(8)
+    expect(sumTables).toBe(125)
+    expect(sumViews).toBe(9)
   })
 
   it('appendix A compact FK map parses every FK and verifies naming identity check', () => {
@@ -127,7 +127,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     // Table rows: | `source.table.col` | `target.table.col` | `conname` | STATUS |
     const fkRowRegex = /\|\s*`([a-z_]+\.[a-z0-9_]+\.[a-z0-9_]+)`\s*\|\s*`([a-z_]+\.[a-z0-9_]+\.[a-z0-9_]+)`\s*\|\s*`([^`]+)`\s*\|\s*([^|]+)\s*\|/g
     const fkRows = [...fkSection![0].matchAll(fkRowRegex)]
-    expect(fkRows.length).toBe(103)
+    expect(fkRows.length).toBe(109)
 
     for (const row of fkRows) {
       const [, src, tgt, , status] = row
@@ -185,28 +185,28 @@ describe('Agent Memory System — Cryptographic Freshness & Live DB Invariants',
         `SELECT count(*)::bigint AS c FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema')`
       )
       const liveTables = Number(tableCountRes[0].c)
-      expect(liveTables).toBe(130)
+      expect(liveTables).toBe(125)
 
       // Live Views count
       const viewCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(
         `SELECT count(*)::bigint AS c FROM pg_views WHERE schemaname NOT IN ('pg_catalog','information_schema')`
       )
       const liveViews = Number(viewCountRes[0].c)
-      expect(liveViews).toBe(8)
+      expect(liveViews).toBe(9)
 
       // Live Foreign Keys count
       const fkCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(
         `SELECT count(*)::bigint AS c FROM pg_constraint WHERE contype='f'`
       )
       const liveFks = Number(fkCountRes[0].c)
-      expect(liveFks).toBe(106)
+      expect(liveFks).toBe(109)
 
       // Live Applied Migrations count
       const migCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(
         `SELECT count(*)::bigint AS c FROM _prisma_migrations`
       )
       const liveMigs = Number(migCountRes[0].c)
-      expect(liveMigs).toBe(58)
+      expect(liveMigs).toBe(61)
     } finally {
       await client.$disconnect()
     }
