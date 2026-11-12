@@ -303,7 +303,7 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
                 className="bg-destructive-soft/70 border-destructive dark:bg-destructive-soft/30 dark:border-destructive"
               >
                 <AlertCircle className="h-4 w-4 text-destructive" />
-                <AlertTitle className="text-destructive-soft-foreground900 dark:text-destructive-soft-foreground200 font-bold">
+                <AlertTitle className="text-destructive-soft-foreground dark:text-destructive-soft-foreground font-bold">
                   {t('detail.limit_breached_title', 'Project Baseline Limits Breached')}
                 </AlertTitle>
                 <AlertDescription className="mt-2 text-destructive-soft-foreground dark:text-destructive-soft-foreground space-y-3">

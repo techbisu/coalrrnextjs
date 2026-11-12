@@ -76,7 +76,7 @@ export function ProjectLimitsCheck({
         </div>
         <Progress 
           value={overallPercent} 
-          className={`h-2 ${overallPercent > 100 ? '[&>div]:bg-destructive' : overallPercent >= 80 ? '[&>div]:bg-warning-soft0' : '[&>div]:bg-success/10'}`} 
+          className={`h-2 ${overallPercent > 100 ? '[&>div]:bg-destructive' : overallPercent >= 80 ? '[&>div]:bg-warning' : '[&>div]:bg-success/10'}`} 
         />
         <div className="text-xs text-muted-foreground flex justify-between">
           <span>{overallPercent}% of PR Baseline</span>

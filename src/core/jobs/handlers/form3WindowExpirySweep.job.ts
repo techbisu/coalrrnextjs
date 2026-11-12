@@ -1,33 +1,35 @@
-import { db } from '@/lib/db';
-import { MODULE_CODES } from '@/core/config/module-codes.config';
-import { EventBus } from '@/core/notifications/EventBus';
-import { Audit } from '@/core/audit/services/AuditService';
-import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reaction';
+import { db } from '@/lib/db'
+import { MODULE_CODES } from '@/core/config/module-codes.config'
+import { EventBus } from '@/core/notifications/EventBus'
+import { Audit } from '@/core/audit/services/AuditService'
+import { onClaimPaymentEligibleReaction } from './onClaimPaymentEligible.reaction'
+import { ITransactionManager } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export interface Form3WindowExpirySweepPayload {
-  currentDate?: string | Date;
-  now?: string | Date | number;
-  claim_id?: string;
+  currentDate?: string | Date
+  now?: string | Date | number
+  claim_id?: string
 }
 
 export interface Form3WindowExpirySweepResult {
-  swept_count: number;
-  cleared_count: number;
-  blocked_by_grievance_count: number;
-  cleared_claim_ids: string[];
-  blocked_claim_ids: string[];
+  swept_count: number
+  cleared_count: number
+  blocked_by_grievance_count: number
+  cleared_claim_ids: string[]
+  blocked_claim_ids: string[]
 }
 
 export interface NoticePublicationRecord {
-  publication_id: string;
-  publication_type?: string;
-  notice_type?: string;
-  claim_id: string | null;
-  proposal_id: string | null;
-  window_expires_ts?: bigint | number | string | null;
-  expires_at?: Date | string | null;
-  is_window_clear: boolean;
-  cleared_at?: Date | string | null;
+  publication_id: string
+  publication_type?: string
+  notice_type?: string
+  claim_id: string | null
+  proposal_id: string | null
+  window_expires_ts?: bigint | number | string | null
+  expires_at?: Date | string | null
+  is_window_clear: boolean
+  cleared_at?: Date | string | null
 }
 
 /**
@@ -52,12 +54,12 @@ export async function form3WindowExpirySweepJob(
   const referenceDate = payload?.currentDate
     ? new Date(payload.currentDate)
     : payload?.now
-    ? new Date(payload.now)
-    : new Date();
+      ? new Date(payload.now)
+      : new Date()
 
-  const referenceEpochSeconds = BigInt(Math.floor(referenceDate.getTime() / 1000));
+  const referenceEpochSeconds = BigInt(Math.floor(referenceDate.getTime() / 1000))
 
-  let candidateNotices: NoticePublicationRecord[] = [];
+  let candidateNotices: NoticePublicationRecord[] = []
 
   // Check if notification_publication has a mocked findMany or fallback to raw SQL query
   if (typeof (db as any).notification_publication?.findMany === 'function') {
@@ -66,12 +68,12 @@ export async function form3WindowExpirySweepJob(
         is_window_clear: false,
         ...(payload?.claim_id ? { claim_id: payload.claim_id } : {}),
       },
-    });
+    })
   } else {
     try {
       if (payload?.claim_id) {
         candidateNotices = await db.$queryRaw<NoticePublicationRecord[]>`
-          SELECT 
+          SELECT
             publication_id,
             publication_type,
             claim_id,
@@ -83,10 +85,10 @@ export async function form3WindowExpirySweepJob(
             AND is_window_clear = false
             AND window_expires_ts <= ${referenceEpochSeconds}
             AND claim_id = ${payload.claim_id}
-        `;
+        `
       } else {
         candidateNotices = await db.$queryRaw<NoticePublicationRecord[]>`
-          SELECT 
+          SELECT
             publication_id,
             publication_type,
             claim_id,
@@ -97,48 +99,50 @@ export async function form3WindowExpirySweepJob(
           WHERE publication_type IN ('FORM_III', 'FORM_III_PUBLIC_NOTICE')
             AND is_window_clear = false
             AND window_expires_ts <= ${referenceEpochSeconds}
-        `;
+        `
       }
     } catch (queryErr) {
-      console.warn('[form3WindowExpirySweep] Error querying notification_publication:', queryErr);
-      candidateNotices = [];
+      console.warn('[form3WindowExpirySweep] Error querying notification_publication:', queryErr)
+      candidateNotices = []
     }
   }
 
   // Filter down to notices that are actually expired, not cleared, and target Form-III
   const expiredNotices = candidateNotices.filter((n) => {
-    if (n.is_window_clear) return false;
-    const pubType = n.publication_type || n.notice_type;
+    if (n.is_window_clear) return false
+    const pubType = n.publication_type || n.notice_type
     if (pubType && !['FORM_III', 'FORM_III_PUBLIC_NOTICE'].includes(pubType)) {
-      return false;
+      return false
     }
 
     if (n.expires_at) {
-      return new Date(n.expires_at).getTime() <= referenceDate.getTime();
+      return new Date(n.expires_at).getTime() <= referenceDate.getTime()
     }
     if (n.window_expires_ts != null) {
       const expEpoch = typeof n.window_expires_ts === 'bigint'
         ? n.window_expires_ts
-        : BigInt(n.window_expires_ts);
-      return expEpoch <= referenceEpochSeconds;
+        : BigInt(n.window_expires_ts)
+      return expEpoch <= referenceEpochSeconds
     }
-    return false;
-  });
+    return false
+  })
 
-  let clearedCount = 0;
-  let blockedCount = 0;
-  const clearedClaimIds: string[] = [];
-  const blockedClaimIds: string[] = [];
+  let clearedCount = 0
+  let blockedCount = 0
+  const clearedClaimIds: string[] = []
+  const blockedClaimIds: string[] = []
+
+  const txManager = new PrismaTransactionManager()
 
   for (const notice of expiredNotices) {
     if (!notice.claim_id) {
-      continue;
+      continue
     }
 
-    const claimId = String(notice.claim_id);
+    const claimId = String(notice.claim_id)
 
     // 1. Check for active grievances (fail-closed security boundary)
-    let activeGrievanceCount = 0;
+    let activeGrievanceCount = 0
     try {
       if (typeof (db as any).grievance?.count === 'function') {
         activeGrievanceCount = await (db as any).grievance.count({
@@ -146,7 +150,7 @@ export async function form3WindowExpirySweepJob(
             claim_id: claimId,
             status: { in: ['OPEN', 'UNDER_INVESTIGATION', 'SUBMITTED', 'IN_REVIEW'] },
           },
-        });
+        })
       }
     } catch {
       try {
@@ -156,7 +160,7 @@ export async function form3WindowExpirySweepJob(
             capa_status: { in: ['OPEN', 'UNDER_INVESTIGATION', 'SUBMITTED', 'IN_REVIEW'] },
             resolved_at: null,
           },
-        });
+        })
       } catch {
         // count fallback
       }
@@ -168,13 +172,13 @@ export async function form3WindowExpirySweepJob(
           where: {
             claim_id: claimId,
           },
-        });
+        })
         if (Array.isArray(list)) {
           activeGrievanceCount = list.filter((g: any) => {
-            if (g.resolved_at != null) return false;
-            const s = g.status || g.capa_status || 'OPEN';
-            return ['OPEN', 'UNDER_INVESTIGATION', 'SUBMITTED', 'IN_REVIEW'].includes(s);
-          }).length;
+            if (g.resolved_at != null) return false
+            const s = g.status || g.capa_status || 'OPEN'
+            return ['OPEN', 'UNDER_INVESTIGATION', 'SUBMITTED', 'IN_REVIEW'].includes(s)
+          }).length
         }
       } catch {
         // findMany fallback
@@ -185,21 +189,17 @@ export async function form3WindowExpirySweepJob(
       await Audit.logCustomAction({
         activity: `Form-III window expired for claim ${claimId} but ${activeGrievanceCount} active grievance(s) exist. Clearance BLOCKED.`,
         userId: 'SYSTEM',
-      });
-      blockedClaimIds.push(claimId);
-      blockedCount++;
-      continue;
+      })
+      blockedClaimIds.push(claimId)
+      blockedCount++
+      continue
     }
 
     // 2. Atomically clear window, release freezes, transition state, and confirm share register
-    let updatedClaim: any = null;
+    let updatedClaim: any = null
 
     try {
-      const runTransaction = typeof db.$transaction === 'function'
-        ? db.$transaction.bind(db)
-        : async (cb: any) => cb(db);
-
-      await runTransaction(async (tx: any) => {
+      await txManager.runInTransaction(async (tx: any) => {
         // a. Mark publication record as window cleared
         if (typeof (tx as any).notification_publication?.update === 'function') {
           await (tx as any).notification_publication.update({
@@ -209,13 +209,13 @@ export async function form3WindowExpirySweepJob(
               cleared_at: referenceDate,
               updt_by: 'SYSTEM:form3WindowExpirySweep',
             },
-          });
+          })
         } else {
           await tx.$executeRaw`
             UPDATE claims.notification_publication
             SET is_window_clear = true
             WHERE publication_id = ${notice.publication_id}::uuid
-          `;
+          `
         }
 
         // b. Deactivate workflow freezes on disbursement.workflow_freeze
@@ -233,7 +233,7 @@ export async function form3WindowExpirySweepJob(
               cleared_ts: referenceEpochSeconds,
               cleared_reason: 'Statutory 21-day Form-III public notice window expired with zero open objections',
             } as any,
-          });
+          })
         } else {
           await tx.$executeRaw`
             UPDATE disbursement.workflow_freeze
@@ -243,7 +243,7 @@ export async function form3WindowExpirySweepJob(
             WHERE entity_id = ${claimId}
               AND freeze_type IN ('PAYOUT_FROZEN', 'POSSESSION_FROZEN')
               AND status = 'ACTIVE'
-          `;
+          `
         }
 
         // c. Transition claims.form_i_claim state to 'PaymentEligible'
@@ -255,7 +255,7 @@ export async function form3WindowExpirySweepJob(
               updt_ts: referenceDate,
               updt_by: 'SYSTEM:form3WindowExpirySweep',
             },
-          });
+          })
         }
 
         // d. Update associated claims.share_register slices to 'CONFIRMED'
@@ -272,9 +272,9 @@ export async function form3WindowExpirySweepJob(
               updt_by: 'SYSTEM:form3WindowExpirySweep',
               updt_ts: referenceEpochSeconds,
             },
-          });
+          })
         }
-      });
+      })
 
       // e. Emit CLAIM_PAYMENT_ELIGIBLE event to EventBus outbox
       await EventBus.publish({
@@ -289,7 +289,7 @@ export async function form3WindowExpirySweepJob(
           citizen_id: updatedClaim?.citizen_id,
           state: 'PaymentEligible',
         },
-      });
+      })
 
       // f. Promote verified claimant into PAF Census (Contract C15)
       try {
@@ -303,21 +303,21 @@ export async function form3WindowExpirySweepJob(
             citizen_id: updatedClaim?.citizen_id,
             actor_user_id: 'SYSTEM:form3WindowExpirySweep',
           },
-        });
+        })
       } catch (promoErr: any) {
-        console.warn(`[form3WindowExpirySweep] Claimant PAF promotion notice for claim ${claimId}:`, promoErr?.message);
+        console.warn(`[form3WindowExpirySweep] Claimant PAF promotion notice for claim ${claimId}:`, promoErr?.message)
       }
 
       // g. Audit log successful clearance
       await Audit.logCustomAction({
         activity: `Form-III window cleared for claim ${claimId}. Dual freezes cleared, claim state updated to PaymentEligible, share register confirmed.`,
         userId: 'SYSTEM',
-      });
+      })
 
-      clearedCount++;
-      clearedClaimIds.push(claimId);
+      clearedCount++
+      clearedClaimIds.push(claimId)
     } catch (clearanceErr) {
-      console.error(`[form3WindowExpirySweep] Failed to clear Form-III notice for claim ${claimId}:`, clearanceErr);
+      console.error(`[form3WindowExpirySweep] Failed to clear Form-III notice for claim ${claimId}:`, clearanceErr)
     }
   }
 
@@ -327,5 +327,5 @@ export async function form3WindowExpirySweepJob(
     blocked_by_grievance_count: blockedCount,
     cleared_claim_ids: clearedClaimIds,
     blocked_claim_ids: blockedClaimIds,
-  };
+  }
 }

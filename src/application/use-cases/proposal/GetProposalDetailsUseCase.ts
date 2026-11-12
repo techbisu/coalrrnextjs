@@ -7,6 +7,7 @@ import { NotFoundException } from '@/core/errors'
 import { formatPlotHumanReadable } from '@/shared/utils/plot.utils'
 import { resolveCurrentState } from '@/core/workflow/services/resolveCurrentState'
 import { proposalConfig } from '@/core/config/proposal.config'
+import { PriorPurchaseResolutionService } from '@/application/services/PriorPurchaseResolutionService'
 
 export interface GetProposalDetailsRequest {
   proposalId: string
@@ -48,8 +49,26 @@ export interface GetProposalDetailsResponse {
     id: string
     plot_id: string
     plot_number: string
+    opt_plot_number?: string
     mouza: string
+    jl_no?: string
+    khata_no?: string
+    khatian_no?: string
+    total_ror_area: number
+    to_be_acquired_area: number
+    previously_purchased_area: number
+    available_area: number
+    annexure_state: string
     land_type: string
+    land_types_breakdown?: Array<{
+      primary_name: string
+      primary_area: number
+      use_purpose?: string
+      sub_types: Array<{
+        sub_name: string
+        area_to_acquire: number
+      }>
+    }>
     area_acres: string
     annexure_tag: string
     is_active: boolean
@@ -152,6 +171,18 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         }
       });
 
+      const totalRor = Number(it.total_ror_area || 0);
+      const prevPurchased = Number(it.previously_purchased_area || 0);
+      const avail = Number(it.available_area ?? Math.max(0, totalRor - prevPurchased));
+      let annexureState: string = (it.annexure_state as string) || '';
+      if (!annexureState) {
+        try {
+          annexureState = PriorPurchaseResolutionService.deriveAnnexureState(prevPurchased, totalRor);
+        } catch {
+          annexureState = prevPurchased === 0 ? 'A' : (prevPurchased >= totalRor ? 'B' : 'C');
+        }
+      }
+
       return {
         id: it.schedule_id.toString(),
         plot_id: it.schedule_id.toString(),
@@ -159,12 +190,17 @@ export class GetProposalDetailsUseCase implements IUseCase<GetProposalDetailsReq
         opt_plot_number: formattedOptPlot,
         mouza: it.mouza?.mouza_en || 'Unknown',
         jl_no: it.jl_no || it.mouza?.jl_no || undefined,
-        total_ror_area: Number(it.total_ror_area || 0),
+        khata_no: (it as any).khata_no || (it as any).khatian_no || undefined,
+        khatian_no: (it as any).khatian_no || (it as any).khata_no || undefined,
+        total_ror_area: totalRor,
+        previously_purchased_area: prevPurchased,
+        available_area: avail,
+        annexure_state: annexureState,
         to_be_acquired_area: Number(it.to_be_acquired_area || 0),
         land_type: landType,
         land_types_breakdown: Array.from(breakdownMap.values()),
         area_acres: Number(it.to_be_acquired_area || 0).toString(),
-        annexure_tag: tag,
+        annexure_tag: annexureState || tag,
         is_active: !proposalConfig.inactivePlotStatuses.includes(it.acq_status as any)
       };
     });

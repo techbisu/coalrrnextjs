@@ -181,6 +181,7 @@ describe('Annexure A/B/C Classification & Golden Invariant', () => {
           total_award: '0',
           proposal_id: 'prop-1',
         }),
+        findPayrollLines: vi.fn().mockResolvedValue([]),
         checkDoubleAward: vi.fn().mockResolvedValue(null),
         findPlotSchedule: vi.fn().mockResolvedValue({
           annexure_state: 'B',

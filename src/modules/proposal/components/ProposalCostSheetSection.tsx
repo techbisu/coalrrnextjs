@@ -24,6 +24,7 @@ import {
   Lock
 } from 'lucide-react'
 import { formatINR, formatINRCompact } from '@/lib/utils/formatters'
+import { defaultCompensationRates } from '@/core/config/proposal.config'
 
 export interface ProposalCostSheetSectionProps {
   proposalId: string
@@ -140,24 +141,24 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
     const govtAc = areas['Govt'] || areas['Govt Land'] || 0
     const forestAc = areas['Forest'] || areas['Forest Land'] || 0
 
-    // Baseline rates fallback if not set
-    const tenancyRate = form.rate_tenancy_land_with_emp || 1500000 // default 15L/Ac
-    const govtRate = form.rate_govt_land || 500000                // default 5L/Ac
-    const forestRate = form.rate_forest_land || 1200000            // default 12L/Ac
+    // Baseline rates fallback from statutory config if not set
+    const tenancyRate = form.rate_tenancy_land_with_emp || defaultCompensationRates.privateRaiyatiRatePerAcre
+    const govtRate = form.rate_govt_land || defaultCompensationRates.govtLandRatePerAcre
+    const forestRate = form.rate_forest_land || defaultCompensationRates.forestLandRatePerAcre
 
     const estimatedLandCost = (tenancyAc * tenancyRate) + (govtAc * govtRate) + (forestAc * forestRate)
-    const estimatedRegCost = Math.round(estimatedLandCost * 0.06) // 6% stamp duty & registration
-    const estimatedMutationCost = Math.round(estimatedLandCost * 0.01) // 1% mutation & record processing
+    const estimatedRegCost = Math.round(estimatedLandCost * defaultCompensationRates.stampDutyRegistrationRate)
+    const estimatedMutationCost = Math.round(estimatedLandCost * defaultCompensationRates.mutationProcessingRate)
 
-    // Normative R&R Provision (₹ 2L per tenancy acre)
-    const estimatedRehabCost = Math.round(tenancyAc * 200000)
+    // Normative R&R Provision
+    const estimatedRehabCost = Math.round(tenancyAc * defaultCompensationRates.rehabRatePerAcre)
 
     // Normative Employment Liability (1 job per 2 Ac)
     const estimatedNominees = Math.floor(tenancyAc / 2.0)
-    const estimatedEmpCost = estimatedNominees * 5000000 // 50L provision per nominee
+    const estimatedEmpCost = estimatedNominees * defaultCompensationRates.resettlementGrantPerNominee
 
-    // Normative Solatium & Contingencies (10% of land cost)
-    const estimatedOtherCost = Math.round(estimatedLandCost * 0.10)
+    // Normative Solatium & Contingencies
+    const estimatedOtherCost = Math.round(estimatedLandCost * defaultCompensationRates.solatiumContingencyRate)
 
     setForm(prev => ({
       ...prev,
@@ -186,7 +187,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
 
   if (isErrorCost) {
     return (
-      <div className="p-6 rounded-lg bg-destructive-soft border border-destructive text-destructive-soft-foreground800 dark:bg-destructive-soft/30 dark:border-destructive text-xs">
+      <div className="p-6 rounded-lg bg-destructive-soft border border-destructive text-destructive-soft-foreground dark:bg-destructive-soft/30 dark:border-destructive text-xs">
         <div className="flex items-center gap-2 font-semibold">
           <ShieldAlert className="h-4 w-4 text-destructive" />
           <span>Error loading cost sheet</span>
@@ -233,7 +234,7 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
                     variant="outline"
                     size="sm"
                     onClick={handleAutoCalculateNormative}
-                    className="text-xs gap-1.5 border-success hover:bg-success-soft text-success-soft-foreground dark:border-success dark:hover:bg-success-soft950/40 dark:text-success-soft-foreground"
+                    className="text-xs gap-1.5 border-success hover:bg-success-soft text-success-soft-foreground dark:border-success dark:hover:bg-success/20 dark:text-success-soft-foreground"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-success" />
                     Auto-Calculate Normative
@@ -601,27 +602,27 @@ export function ProposalCostSheetSection({ proposalId, readOnly = false }: Propo
       </Card>
 
       {/* Prominent Grand Total Financial Summary Banner */}
-      <div className="rounded-xl border-2 border-success/80 bg-gradient-to-r from-success/20 via-success/10 to-success/20 p-5 text-success-soft-foreground shadow-md">
+      <div className="rounded-xl border-2 border-success/70 bg-gradient-to-r from-success/15 via-success/5 to-success/15 dark:from-success/25 dark:via-success/10 dark:to-success/25 p-5 shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Badge className="bg-success-solid text-success-foreground hover:bg-success-solid/90 font-bold text-xs">
+              <Badge className="bg-success text-success-foreground hover:bg-success/90 font-bold text-xs">
                 GRAND TOTAL ESTIMATION
               </Badge>
-              <span className="text-xs text-success-soft-foreground/80 font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Sum of Line Items 01 through 06
               </span>
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            <h3 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
               Total Acquisition Financial Commitment:
             </h3>
           </div>
 
           <div className="text-right">
-            <p className="text-2xl sm:text-3xl font-extrabold font-mono text-success-soft-foreground drop-shadow-sm">
+            <p className="text-2xl sm:text-3xl font-extrabold font-mono text-foreground drop-shadow-sm">
               {formatINR(grandTotal)}
             </p>
-            <p className="text-xs text-success-soft-foreground200/80 font-semibold font-mono mt-0.5">
+            <p className="text-xs text-muted-foreground font-semibold font-mono mt-0.5">
               ({formatINRCompact(grandTotal)})
             </p>
           </div>

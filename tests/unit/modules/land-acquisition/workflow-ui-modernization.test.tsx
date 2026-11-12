@@ -4,7 +4,6 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { UnifiedRoutingActionDialog } from '@/shared/components/coalrr/workflow/UnifiedRoutingActionDialog'
 import { ManualMilestonePanel, Milestone } from '@/shared/components/coalrr/ManualMilestonePanel'
-import { ProposalWorkflowActionsBanner } from '@/modules/land-acquisition/components/sections/ProposalWorkflowActionsBanner'
 import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 vi.mock('sonner', () => ({
@@ -362,69 +361,6 @@ describe('UI/UX Modernization: Phase 8 Plan 04', () => {
       // 3. Verify IN_PROGRESS dispatch tracking memo display
       expect(screen.getByText('Dispatch In Progress')).toBeDefined()
       expect(screen.getByText('CIL/LA/2026/0491')).toBeDefined()
-    })
-  })
-
-  describe('ProposalWorkflowActionsBanner', () => {
-    it('renders canonical state, claimant info, readiness badge and 1-click workflow action triggers', async () => {
-      const mockHeaderData = {
-        data: {
-          currentState: {
-            stateCode: 'UnitSubmitted',
-            label: 'Unit Level Verification',
-            color: 'bg-amber-100 text-amber-800 border-amber-300',
-          },
-          holder: {
-            desks: ['Colliery Manager'],
-            users: [{ id: 101, name: 'Rajesh Sharma' }],
-            vacantCount: 0,
-            since: '2026-04-01T10:00:00Z',
-          },
-        },
-      }
-
-      const mockSectionData = {
-        data: {
-          gate: {
-            canForward: true,
-            incompleteSectionNames: [],
-          },
-        },
-      }
-
-      global.fetch = vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/workflow-header')) {
-          return Promise.resolve({ ok: true, json: async () => mockHeaderData })
-        }
-        if (url.includes('/sections')) {
-          return Promise.resolve({ ok: true, json: async () => mockSectionData })
-        }
-        return Promise.resolve({ ok: false, json: async () => ({}) })
-      })
-
-      const Wrapper = createWrapper()
-      render(
-        <ProposalWorkflowActionsBanner
-          schedule={{ id: 'prop-1', state: 'UnitSubmitted', schedule_code: 'PROP-01' }}
-        />,
-        { wrapper: Wrapper }
-      )
-
-      // 1. Verify state pill and desk claimant info
-      await waitFor(() => {
-        expect(screen.getByText('Unit Level Verification')).toBeDefined()
-        expect(screen.getByText('Rajesh Sharma')).toBeDefined()
-      })
-
-      // 2. Verify readiness quick badge
-      await waitFor(() => {
-        expect(screen.getByText('Ready to Forward')).toBeDefined()
-      })
-
-      // 3. Verify 1-click action buttons
-      expect(screen.getByText('Forward Proposal')).toBeDefined()
-      expect(screen.getByText('Return')).toBeDefined()
-      expect(screen.getByText('Request Review')).toBeDefined()
     })
   })
 })

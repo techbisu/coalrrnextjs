@@ -4,7 +4,7 @@ import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
-import { Dialog, DialogContent } from "@/shared/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { Label } from "@/shared/components/ui/label";
 import { Input } from "@/shared/components/ui/input";
 import {
@@ -140,9 +140,9 @@ export function EditClaimModal({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between border-b pb-3 mb-4">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">
+            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Edit Form-I Claim
-            </h3>
+            </DialogTitle>
             <p className="text-xs text-muted-foreground font-mono mt-0.5">
               {claim.claim_code}
             </p>

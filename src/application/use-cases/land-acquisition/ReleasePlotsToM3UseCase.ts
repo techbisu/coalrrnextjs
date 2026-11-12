@@ -10,6 +10,7 @@ import { IUseCase, Result, Ok, Fail } from '@/core'
 import { MODULE_CODES, ACQ_MODE_ID } from '@/core/config/module-codes.config'
 import { nowEpoch } from '@/shared/utils/epoch'
 import { randomUUID } from 'crypto'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 
 export interface ReleasePlotsToM3Request {
   proposalId: string
@@ -26,25 +27,30 @@ export interface ReleasePlotsToM3Result {
   status: 'RELEASED'
 }
 
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+import { db } from '@/lib/db'
+
 export class ReleasePlotsToM3UseCase
   implements IUseCase<ReleasePlotsToM3Request, ReleasePlotsToM3Result>
 {
-  private prisma: any
+  private transactionManager: ITransactionManager
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
 
   constructor(options?: {
     prisma?: any
+    transactionManager?: ITransactionManager
     eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
   }) {
-    this.prisma = options?.prisma
+    this.transactionManager = options?.transactionManager ?? new PrismaTransactionManager()
     this.eventBus = options?.eventBus
   }
 
-  private async getPrisma(): Promise<any> {
-    if (this.prisma) return this.prisma
-    const { db } = await import('@/lib/db')
-    this.prisma = db
-    return this.prisma
+  private async getTransactionManager(): Promise<ITransactionManager> {
+    return this.transactionManager
+  }
+
+  private getSharedClient(): any {
+    return db
   }
 
   async execute(request: ReleasePlotsToM3Request): Promise<Result<ReleasePlotsToM3Result>> {
@@ -54,13 +60,14 @@ export class ReleasePlotsToM3UseCase
         return Fail('PROPOSAL_ID_REQUIRED: proposalId must be specified to release plots to Module 3')
       }
 
-      const client = await this.getPrisma()
+      const txManager = await this.getTransactionManager()
 
-      if (typeof client.$transaction === 'function' && !request.skipTransaction) {
-        return await client.$transaction(async (txClient: any) => {
+      if (!request.skipTransaction) {
+        return await txManager.runInTransaction(async (txClient: TxClient) => {
           return await this.executeRelease(txClient, proposalId, actorUserId, targetStatus)
         })
       } else {
+        const client = await this.getSharedClient()
         return await this.executeRelease(client, proposalId, actorUserId, targetStatus)
       }
     } catch (err: any) {
@@ -69,11 +76,12 @@ export class ReleasePlotsToM3UseCase
   }
 
   private async executeRelease(
-    client: any,
+    txClient: TxClient,
     proposalId: string,
     actorUserId?: number | string,
     targetStatus?: string
   ): Promise<Result<ReleasePlotsToM3Result>> {
+    const client = txClient as any
     // 1. Fetch land acquisition proposal
     const proposal = await client.acq_proposal.findUnique({
       where: { proposal_id: proposalId },

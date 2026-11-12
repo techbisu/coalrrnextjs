@@ -1,5 +1,5 @@
 // POST /api/claims/publish-form-iii — Publish Form-III 21-day statutory notice and initiate dual workflow freezes
-import { ok, badRequest, notFound, forbidden, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, notFound, forbidden, serverError } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
@@ -7,6 +7,7 @@ import { hasAnyRole, isPrivileged } from '@/core/authorization/utils/auth-user-g
 import { EventBus } from '@/core/notifications/EventBus'
 import { MODULE_CODES } from '@/core/config/module-codes.config'
 import { randomUUID } from 'crypto'
+import { z } from 'zod'
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,8 +22,15 @@ export async function POST(req: NextRequest) {
       return forbidden('Only Area Land Officers, Area General Managers, or Administrators can publish Form-III notice')
     }
 
-    const body = await readJson<any>(req)
-    const { claim_id, window_days = 21 } = body || {}
+    // Body-safeParse: claim_id and optional window_days
+    const body = await req.json()
+    const parsed = z.object({ claim_id: z.string(), window_days: z.number().optional() }).safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: expected { claim_id: string, window_days?: number }')
+    }
+
+    const { claim_id, window_days: owindow_days } = parsed.data
+    const window_days = owindow_days ?? 21
 
     if (!claim_id) {
       return badRequest('claim_id is required')

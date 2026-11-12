@@ -1,13 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PopulateRnrPayrollLinesUseCase } from '@/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase';
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { PopulateRnrPayrollLinesUseCase } from '@/application/use-cases/rnr-payrolls/PopulateRnrPayrollLinesUseCase'
 import {
   IRnrPayrollRepository,
   RnrPayrollData,
   RnrPayrollLineData,
-} from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
-import { PafFamilyCensusInput } from '@/domain/services/rnr/RnrEntitlementCalculationService';
-import { IdentityCryptoService } from '@/core/security/IdentityCryptoService';
-import Decimal from 'decimal.js';
+} from '@/modules/rnr-payrolls/interfaces/IRnrPayrollRepository'
+import { PafFamilyCensusInput } from '@/domain/services/rnr/RnrEntitlementCalculationService'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import Decimal from 'decimal.js'
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    $transaction: vi.fn().mockImplementation(async (fn: any) => {
+      // Simulate successful marker insertion (return 1 row affected)
+      return await fn({
+        $executeRaw: vi.fn().mockResolvedValue(1),
+      })
+    }),
+  },
+}))
 
 class MockRnrPayrollRepositoryForPopulate implements IRnrPayrollRepository {
   payrolls: Map<string, RnrPayrollData> = new Map();

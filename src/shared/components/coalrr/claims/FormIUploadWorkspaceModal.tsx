@@ -9,6 +9,7 @@ import { ClaimStatusBadge } from "./ClaimStatusBadge";
 import type { Claim } from "./ClaimTypes";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CHECKABLE_ENTITY_TYPES } from "@/core/config/module-codes.config";
 import {
   FileText,
   CheckCircle2,
@@ -320,7 +321,7 @@ export function FormIUploadWorkspaceModal({
             checklist_item_key="SIGNED_FORM_I"
             label="Signed Form-I Document (PDF/JPG)"
             mode="single"
-            entity_type="form_i_claim"
+            entity_type={CHECKABLE_ENTITY_TYPES.FORM_I_CLAIM}
             entity_id={claim.id}
             module="SIGNED_FORM_I"
             disabled={!!claim.signed_form_i_doc_id}

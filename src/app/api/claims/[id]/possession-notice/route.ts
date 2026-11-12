@@ -1,16 +1,29 @@
 // POST /api/claims/[id]/possession-notice — Issue Form-XXII Possession Notice & Handover
-import { ok, badRequest, serverError, readJson } from '../../../_lib'
+import { ok, badRequest, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { db } from '@/lib/db'
 import { getCurrentUser } from '@/lib/auth'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
+
+const PossessionNoticeSchema = z.object({
+  notice_date: z.string().optional(),
+  handover_date: z.string().optional(),
+  remarks: z.string().optional(),
+})
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const { id } = await ctx.params
     const user = await getCurrentUser()
-    const body = await readJson<any>(req).catch(() => ({}))
+
+    // Body-safeParse
+    const body = await req.json()
+    const parsed = PossessionNoticeSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     if (!id) {
       return badRequest('Claim ID is required')

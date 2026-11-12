@@ -4041,7 +4041,7 @@ export function Wizard({
                         <CheckCircle2
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            doc ? "text-emerald-600" : "text-slate-300"
+                            doc ? "text-emerald-600" : "text-muted-foreground"
                           )}
                         />
                         <span className="font-medium truncate">

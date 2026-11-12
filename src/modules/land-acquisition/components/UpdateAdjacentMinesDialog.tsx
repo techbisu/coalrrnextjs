@@ -188,7 +188,7 @@ export function UpdateAdjacentMinesDialog({
                       <button
                         type="button"
                         onClick={() => removeMine(mineCd)}
-                        className="ml-1 text-success hover:text-success-soft-foreground900 dark:hover:text-success-soft-foreground100"
+                        className="ml-1 text-success hover:text-success-soft-foreground dark:hover:text-success-soft-foreground"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

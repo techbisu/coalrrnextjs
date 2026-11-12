@@ -11,6 +11,7 @@ import crypto from 'crypto'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { hasRole, isPrivileged } from '@/core/authorization/utils/auth-user-guards'
 import { getCurrentUser } from '@/lib/auth'
+import { submitClaimSchema } from '@/shared/schemas/claim.schema'
 
 export async function GET(req: NextRequest) {
   try {
@@ -158,7 +159,7 @@ export async function POST(req: NextRequest) {
 
     const actorId = String(citizen?.id || user?.id || 'citizen')
 
-    const payload = {
+    const parsed = submitClaimSchema.safeParse({
       ...body,
       entry_by: actorId,
       user_id: user?.id || citizen?.id,
@@ -170,9 +171,15 @@ export async function POST(req: NextRequest) {
       claimant_name: body.claimant_name || citizen?.full_name || undefined,
       panNumber: body.panNumber || body.pan_number || citizen?.pan_number || undefined,
       pan_hash: citizen?.pan_hash || undefined,
+    })
+
+    if (!parsed.success) {
+      return badRequest(
+        `Validation failed: ${parsed.error.issues.map((i) => i.message).join(', ')}`
+      )
     }
 
-    const result = await submitClaimUseCase.execute(payload)
+    const result = await submitClaimUseCase.execute(parsed.data)
 
     if (!result.isSuccess) {
       return badRequest(String(result.error))

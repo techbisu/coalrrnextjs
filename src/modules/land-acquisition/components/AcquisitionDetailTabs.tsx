@@ -355,7 +355,7 @@ export function ProposalFormsTab({
                   <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
                     {t('detail.revised_land_limit', 'Revised Land Limit')}
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
                     {Number(formXXIIStatus.project_limits.total_land_limit_acres).toLocaleString('en-IN', {
                       maximumFractionDigits: 4,
                     })}{' '}
@@ -366,7 +366,7 @@ export function ProposalFormsTab({
                   <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
                     {t('detail.revised_budget_ceiling', 'Revised Budget Ceiling')}
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
                     ₹{' '}
                     {Number(formXXIIStatus.project_limits.total_budget_ceiling).toLocaleString('en-IN', {
                       maximumFractionDigits: 2,
@@ -377,7 +377,7 @@ export function ProposalFormsTab({
                   <p className="text-xs font-bold uppercase tracking-wider text-success-soft-foreground">
                     {t('detail.revised_employment_quota', 'Revised Employment Quota')}
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground950 dark:text-success-soft-foreground">
+                  <p className="mt-1 text-sm font-semibold text-success-soft-foreground">
                     {t('detail.persons', {
                       count: formXXIIStatus.project_limits.total_employment_quota.toLocaleString('en-IN'),
                     })}

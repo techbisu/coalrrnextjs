@@ -97,5 +97,33 @@ export const proposalConfig = {
    * aggregation, capacity limits, duplicate checks, and abstract calculations.
    */
   inactivePlotStatuses: ['DROPPED', 'CLOSED'] as const,
+
+  /**
+   * Statutory baseline compensation rates and normative estimation parameters
+   * Source: CIL / ECL Land SOP § 4 Financial Estimation
+   */
+  defaultCompensationRates: {
+    privateRaiyatiRatePerAcre: 1500000, // ₹15 Lakhs / Acre (Tenancy / Raiyati with employment)
+    govtLandRatePerAcre: 500000,        // ₹5 Lakhs / Acre (Govt Transfer Fee)
+    forestLandRatePerAcre: 1200000,     // ₹12 Lakhs / Acre (Forest NPV & CA)
+    rehabRatePerAcre: 200000,           // ₹2 Lakhs / Acre (Normative R&R provision)
+    resettlementGrantPerNominee: 5000000, // ₹50 Lakhs / Nominee (Employment liability provision)
+    stampDutyRegistrationRate: 0.06,    // 6% stamp duty & registration
+    mutationProcessingRate: 0.01,       // 1% mutation & record processing
+    solatiumContingencyRate: 0.10,      // 10% solatium & statutory contingency
+  } as const,
 } as const
+
+export interface DefaultCompensationRates {
+  readonly privateRaiyatiRatePerAcre: number
+  readonly govtLandRatePerAcre: number
+  readonly forestLandRatePerAcre: number
+  readonly rehabRatePerAcre: number
+  readonly resettlementGrantPerNominee: number
+  readonly stampDutyRegistrationRate: number
+  readonly mutationProcessingRate: number
+  readonly solatiumContingencyRate: number
+}
+
+export const defaultCompensationRates: DefaultCompensationRates = proposalConfig.defaultCompensationRates
 

@@ -3,11 +3,17 @@ import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
 import { updateChecklistSubmissionUseCase } from '@/infrastructure/di/Container'
 import { ACQ_LAND_SCHEDULE, MODULE_CODES } from '@/core/config/module-codes.config'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string; requirementId: string }> }
 
 const MODULE_CODE = MODULE_CODES.LAND_SCHEDULE
 const CHECKABLE_TYPE = ACQ_LAND_SCHEDULE
+
+const ChecklistSubmissionSchema = z.object({
+  documentId: z.string().optional(),
+  userInput: z.record(z.string(), z.unknown()).optional(),
+})
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authorizeApi('proposal.edit')
@@ -16,7 +22,12 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const { id, requirementId } = await params
 
   try {
+    // Body-safeParse
     const body = await req.json().catch(() => ({}))
+    const parsed = ChecklistSubmissionSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     const result = await updateChecklistSubmissionUseCase.execute({
       moduleCode: MODULE_CODE,
@@ -24,8 +35,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       requirementId,
       checkableType: CHECKABLE_TYPE,
       checkableId: id,
-      documentId: body.documentId,
-      userInput: body.userInput,
+      documentId: parsed.data?.documentId,
+      userInput: parsed.data?.userInput,
       userId: auth.user.id,
       user: {
         roles: auth.user.roles,

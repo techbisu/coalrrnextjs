@@ -58,12 +58,12 @@ import {
 
 type PlotFormValues = z.infer<typeof PlotScheduleSchema>
 
-interface AddPlotDialogProps {
+export interface AddPlotDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   proposalId: string
-  projectStateLgd: string
-  projectMouzas: string[]
+  projectStateLgd?: string
+  projectMouzas?: string[]
   editPlotId?: string | null
   onSuccess: () => void
 }
@@ -260,8 +260,8 @@ export function AddPlotDialog({
   open,
   onOpenChange,
   proposalId,
-  projectStateLgd,
-  projectMouzas,
+  projectStateLgd = '',
+  projectMouzas = [],
   editPlotId,
   onSuccess
 }: AddPlotDialogProps) {

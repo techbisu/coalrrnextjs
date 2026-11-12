@@ -1,8 +1,13 @@
 // POST /api/rnr-payrolls/[id]/populate-lines — Populate statutory R&R payroll lines for all eligible PAFs
-import { ok, badRequest, notFound, serverError, readJson } from '../../../_lib'
+import { ok, badRequest, notFound, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { Container, populateRnrPayrollLinesUseCase } from '@/infrastructure/di/Container'
+import { z } from 'zod'
+
+const PopulateRnrLinesSchema = z.object({
+  proposal_id: z.string().optional(),
+})
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,11 +15,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!auth.success) return auth.response
 
     const { id } = await params
-    const body = (await readJson<{ proposal_id?: string }>(req)) || {}
+
+    // Body-safeParse: optional proposal_id
+    const body = await req.json()
+    const parsed = PopulateRnrLinesSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     const result = await populateRnrPayrollLinesUseCase.execute({
       payroll_id: id,
-      proposal_id: body.proposal_id,
+      proposal_id: parsed.data?.proposal_id,
     })
 
     if (result.isSuccess) {

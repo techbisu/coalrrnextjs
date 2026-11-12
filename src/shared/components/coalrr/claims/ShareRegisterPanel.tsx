@@ -615,6 +615,7 @@ export function ShareRegisterPanel({ onViewClaim }: ShareRegisterPanelProps) {
               <Input
                 type="text"
                 placeholder="Search owner, plot, khatian, PAN..."
+                aria-label="Search owner, plot, khatian, PAN"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-8 pl-8 text-xs font-medium"

@@ -1,20 +1,22 @@
-import { IUseCase } from '../../../core/interfaces/UseCase.interface';
-import { Ok, Fail, Result } from '../../../core/result/Result';
+import { IUseCase } from '../../../core/interfaces/UseCase.interface'
+import { Ok, Fail, Result } from '../../../core/result/Result'
 import {
   IRnrPayrollRepository,
   RnrPayrollLineData,
-} from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository';
+} from '../../../modules/rnr-payrolls/interfaces/IRnrPayrollRepository'
 import {
   RnrEntitlementCalculationService,
   PafFamilyCensusInput,
-} from '../../../domain/services/rnr/RnrEntitlementCalculationService';
-import { IdentityCryptoService } from '@/core/security/IdentityCryptoService';
-import { rnrConfig } from '@/core/config/rnr.config';
+} from '../../../domain/services/rnr/RnrEntitlementCalculationService'
+import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
+import { rnrConfig } from '@/core/config/rnr.config'
 import {
   PopulateRnrPayrollLinesSchema,
   PopulateRnrPayrollLinesInput,
-} from '@/shared/schemas/rnr-payroll.schema';
-import Decimal from 'decimal.js';
+} from '@/shared/schemas/rnr-payroll.schema'
+import Decimal from 'decimal.js'
+import { db } from '@/lib/db'
+import { v4 as randomUUID } from 'uuid'
 
 export interface PopulateRnrPayrollLinesDto extends PopulateRnrPayrollLinesInput {
   families?: PafFamilyCensusInput[];
@@ -104,27 +106,48 @@ export class PopulateRnrPayrollLinesUseCase
     }
 
     // 3. Calculate and Materialize Entitlement Lines
-    const materializedLines: RnrPayrollLineData[] = [];
-    let totalMaterialized = new Decimal(0);
-    let familiesSkipped = 0;
+        const materializedLines: RnrPayrollLineData[] = [];
+        let totalMaterialized = new Decimal(0);
+        let familiesSkipped = 0;
 
-    for (const family of families) {
-      // Idempotency (Contract C10b): CENSUS_LOCKED fires once per family, so this
-      // use case may run repeatedly for the same proposal. Never duplicate a
-      // family's entitlement lines on replay.
-      if (this.rnrPayrollRepo.countLinesForPaf) {
-        const existing = await this.rnrPayrollRepo.countLinesForPaf(
-          input.payroll_id,
-          family.paf_id
-        );
-        if (existing > 0) {
-          familiesSkipped += 1;
-          continue;
-        }
-      }
+        for (const family of families) {
+          // Idempotency (Contract C10b): CENSUS_LOCKED fires once per family, so this
+          // use case may run repeatedly for the same proposal. Never duplicate a
+          // family's entitlement lines on replay.
+          // Use the materialization marker table for database-level atomic idempotency.
+          try {
+            const markerInserted = await db.$transaction(async (tx: any) => {
+              // Try to insert the materialization marker
+              // If it succeeds, we own the materialization for this family on this payroll
+              const result = await tx.$executeRaw`
+                INSERT INTO rnr.payroll_family_materialization (payroll_id, paf_id, materialized_by)
+                VALUES (${input.payroll_id}, ${family.paf_id}, 'system')
+                ON CONFLICT (payroll_id, paf_id) DO NOTHING
+              `;
+              // result is number of rows affected; 1 = we inserted, 0 = already existed
+              return result === 1;
+            });
 
-      // Supersession & Downstream Referential Integrity (Area 1)
-      let predecessorLines: RnrPayrollLineData[] = [];
+            if (!markerInserted) {
+              familiesSkipped += 1;
+              continue;
+            }
+          } catch (err: any) {
+            // If the marker table doesn't exist (migration not applied), fall back to the old check
+            if (this.rnrPayrollRepo.countLinesForPaf) {
+              const existing = await this.rnrPayrollRepo.countLinesForPaf(
+                input.payroll_id,
+                family.paf_id
+              );
+              if (existing > 0) {
+                familiesSkipped += 1;
+                continue;
+              }
+            }
+          }
+
+          // Supersession & Downstream Referential Integrity (Area 1)
+          let predecessorLines: RnrPayrollLineData[] = [];
       let predecessorSnapshot: Record<string, unknown> | null = null;
 
       if (family.supersedes_id && this.rnrPayrollRepo.findLinesByPafId) {

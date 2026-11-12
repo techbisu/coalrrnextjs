@@ -137,8 +137,8 @@ export function MouzaAbstractSection({ proposalId, className }: MouzaAbstractSec
           </TableBody>
 
           {/* Prominent TOTAL ROW with bold emerald styling */}
-          <TableFooter className="bg-success-soft dark:bg-success-soft/40 text-success-soft-foreground950 dark:text-success-soft-foreground100 font-bold border-t-2 border-success">
-            <TableRow className="hover:bg-success-soft/60 dark:hover:bg-success-soft900/50">
+          <TableFooter className="bg-success-soft dark:bg-success-soft/40 text-success-soft-foreground font-bold border-t-2 border-success">
+            <TableRow className="hover:bg-success-soft/60 dark:hover:bg-success-soft/40">
               <TableCell className="text-center font-bold font-mono">TOTAL</TableCell>
               <TableCell className="font-bold">
                 <span className="flex items-center gap-1.5 text-xs">

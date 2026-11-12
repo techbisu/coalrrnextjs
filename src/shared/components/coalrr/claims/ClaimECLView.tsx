@@ -4,7 +4,7 @@ import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
-import { Dialog, DialogContent } from "@/shared/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { Label } from "@/shared/components/ui/label";
 import { DocumentUploader, DocumentWorkspaceModal } from "@/shared/components/coalrr";
 import type { UploadedDoc } from "@/shared/components/coalrr";
@@ -546,6 +546,7 @@ export function ClaimECLView({
         onOpenChange={(open) => !open && setCertifyingPlots(null)}
       >
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto p-5 space-y-4">
+          <DialogTitle className="sr-only">Title Certification & Legal Searching</DialogTitle>
           {certifyingPlots && (
             <div className="space-y-4">
               <div>

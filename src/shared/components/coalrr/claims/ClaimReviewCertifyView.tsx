@@ -542,7 +542,7 @@ export function ClaimReviewCertifyView({
                 <CheckCircle2
                   className={cn(
                     "h-4 w-4 shrink-0",
-                    item.docId ? "text-emerald-600" : "text-slate-300"
+                    item.docId ? "text-emerald-600" : "text-muted-foreground"
                   )}
                 />
                 <span className="font-medium truncate">{item.label}</span>

@@ -63,6 +63,8 @@ export interface ScheduleItem {
   opt_plot_number?: string
   mouza: string
   jl_no?: string
+  khata_no?: string
+  khatian_no?: string
   total_ror_area: number
   previously_purchased_area?: number
   available_area?: number

@@ -7,6 +7,7 @@ import { approveClaimUseCase } from '@/infrastructure/di/Container'
 import { db } from '@/lib/db'
 
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -19,6 +20,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
     if (!id) {
       return badRequest('Claim ID is required')
+    }
+
+    // Body-safeParse: optional remarks field for approval note
+    const body = await req.json()
+    const parsed = z.object({ remarks: z.string().optional() }).safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
     }
 
     const approvedBy = String(auth.user.id || 'system')

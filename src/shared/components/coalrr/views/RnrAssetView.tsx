@@ -507,7 +507,7 @@ export function RnrAssetView() {
       {/* ── Top Header ── */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-warning/10 text-warning dark:bg-warning-soft0/20 dark:text-warning">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-warning/10 text-warning dark:bg-warning/20 dark:text-warning">
             <Home className="h-6 w-6" />
           </div>
           <div>
@@ -580,7 +580,7 @@ export function RnrAssetView() {
           )}
           <Button
             size="sm"
-            className="bg-brand text-white hover:bg-warning-soft700"
+            className="bg-brand text-white hover:bg-brand/90"
             onClick={() => setCreateDialogOpen(true)}
           >
             <Plus className="mr-1.5 h-4 w-4" />
@@ -927,7 +927,7 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-brand text-white hover:bg-warning-soft700"
+              className="bg-brand text-white hover:bg-brand/90"
               disabled={!selectedPafForVuln || generateVulnMutation.isPending}
               onClick={() => {
                 if (payroll) {
@@ -987,7 +987,7 @@ export function RnrAssetView() {
               Cancel
             </Button>
             <Button
-              className="bg-brand text-white hover:bg-warning-soft700"
+              className="bg-brand text-white hover:bg-brand/90"
               disabled={!publishForm.village_pasting_confirmed || publishMutation.isPending}
               onClick={handlePublishSubmit}
             >
@@ -1488,7 +1488,7 @@ function AssetValuationTab({
               Cancel
             </Button>
             <Button
-              className="bg-brand text-white hover:bg-warning-soft700"
+              className="bg-brand text-white hover:bg-brand/90"
               disabled={!form.payee_name || addLineMutation.isPending}
               onClick={() => {
                 const payload: any = {
@@ -1615,7 +1615,7 @@ function VulnerabilityBenefitsTab({
           <p className="text-base font-bold text-warning-soft-foreground dark:text-warning-soft-foreground">₹20,000</p>
         </div>
         <div className="rounded-lg border border-success bg-success-soft/50 p-3 dark:border-success dark:bg-success-soft/20">
-          <p className="text-xs font-semibold text-success-soft-foreground900 dark:text-success-soft-foreground">BPL Household</p>
+          <p className="text-xs font-semibold text-success-soft-foreground">BPL Household</p>
           <p className="text-base font-bold text-success-soft-foreground dark:text-success-soft-foreground">₹15,000</p>
         </div>
       </div>
