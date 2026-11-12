@@ -11,6 +11,22 @@ import { FormVResolver } from './resolvers/FormVResolver'
 import { FormVIResolver } from './resolvers/FormVIResolver'
 import { FormXIResolver } from './resolvers/FormXIResolver'
 import { FormXIIResolver } from './resolvers/FormXIIResolver'
+import { FormVIIIResolver } from './resolvers/FormVIIIResolver'
+import { FormIXResolver } from './resolvers/FormIXResolver'
+import { FormXResolver } from './resolvers/FormXResolver'
+import { FormXIIIResolver } from './resolvers/FormXIIIResolver'
+import { FormXIVResolver } from './resolvers/FormXIVResolver'
+import { FormXVResolver } from './resolvers/FormXVResolver'
+import { FormXVIIResolver } from './resolvers/FormXVIIResolver'
+import { FormXVIIIResolver } from './resolvers/FormXVIIIResolver'
+import { FormXXIResolver } from './resolvers/FormXXIResolver'
+import { FormXXIIIResolver } from './resolvers/FormXXIIIResolver'
+import { FormXXIVResolver } from './resolvers/FormXXIVResolver'
+import { FormXXVIResolver } from './resolvers/FormXXVIResolver'
+import { FormBResolver } from './resolvers/FormBResolver'
+import { FormCResolver } from './resolvers/FormCResolver'
+import { FormDCompensationRegisterResolver } from './resolvers/FormDCompensationRegisterResolver'
+import { AttestationFormResolver } from './resolvers/AttestationFormResolver'
 import { IDocumentQueryService } from './queries/IDocumentQueryService'
 
 export class ResolverRegistry {
@@ -40,7 +56,26 @@ export class ResolverRegistry {
     const formIvResolver = new FormIVPossessionResolver()
     this.resolvers.set('FORM_IV', formIvResolver)
     this.resolvers.set('FORM_IV_POSSESSION', formIvResolver)
-    // Add other resolvers here
+
+    this.resolvers.set('FORM_VIII', new FormVIIIResolver())
+    this.resolvers.set('FORM_IX', new FormIXResolver())
+    this.resolvers.set('FORM_X', new FormXResolver())
+    this.resolvers.set('FORM_XIII', new FormXIIIResolver())
+    this.resolvers.set('FORM_XIV', new FormXIVResolver())
+    this.resolvers.set('FORM_XV', new FormXVResolver())
+    this.resolvers.set('FORM_XVII', new FormXVIIResolver())
+    this.resolvers.set('FORM_XVIII', new FormXVIIIResolver())
+    this.resolvers.set('FORM_XXI', new FormXXIResolver())
+    this.resolvers.set('FORM_XXIII', new FormXXIIIResolver())
+    this.resolvers.set('FORM_XXIV', new FormXXIVResolver())
+    this.resolvers.set('FORM_XXVI', new FormXXVIResolver())
+    this.resolvers.set('FORM_B', new FormBResolver())
+    this.resolvers.set('FORM_C', new FormCResolver())
+    this.resolvers.set('FORM_D', new FormDCompensationRegisterResolver())
+
+    const attestationFormResolver = new AttestationFormResolver()
+    this.resolvers.set('ATTESTATION_FORM', attestationFormResolver)
+    this.resolvers.set('FORM_ATTESTATION', attestationFormResolver)
   }
 
   hasResolver(templateCode: string): boolean {
