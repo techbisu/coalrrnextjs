@@ -150,8 +150,25 @@ export async function seedDocumentTemplate(db: PrismaClient) {
       template_code: 'FORM_IV_POSSESSION',
       template_name: 'Form-IV: Handing cum Taking Physical Possession Certificate',
       description: 'Statutory physical possession certificate executed by Mine Manager and District Collector.',
-      storage_path: 'Form-IV-Possession-Template.docx',
+      storage_path: 'Form-IV-Template.docx',
       config: { category: 'POSSESSION', module_code: 'POSSESSION', version: '1.0' },
+    },
+
+    // ── Form-V: Statutory Nominee Employment Application ──────────────────
+    {
+      template_code: 'FORM_V',
+      template_name: 'Form-V: Statutory Nominee Employment Application',
+      description: 'Statutory Nominee Employment Application for Land Losers.',
+      storage_path: 'FORM-V-Template.docx',
+      is_active: true,
+      config: {
+        category: 'EMPLOYMENT',
+        module_code: MODULE_CODES.EMPLOYMENT_APP,
+        output_format: 'DOCX',
+        target_type: 'NOMINEE',
+        is_statutory: true,
+        version: '1.0',
+      },
     },
 
     // ── Form-XIV: Mutation & Title Entry Report ───────────────────────────

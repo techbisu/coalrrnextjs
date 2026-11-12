@@ -593,6 +593,14 @@ export async function seedTranslations(db: PrismaClient) {
       super_admin: { en: 'System Super Administrator', hi: 'सिस्टम सुपर प्रशासक' },
     },
     forms: {
+      form_iv: {
+        title: { en: 'Form-IV: Handing cum Taking Physical Possession Certificate', hi: 'प्रपत्र-IV: भौतिक कब्जा सौंपने एवं लेने का प्रमाण पत्र' },
+        description: { en: 'Statutory physical possession certificate executed by Mine Manager and District Collector.', hi: 'खान प्रबंधक एवं जिला समाहर्ता द्वारा निष्पादित वैधानिक भौतिक कब्जा प्रमाण पत्र।' },
+      },
+      form_v: {
+        title: { en: 'Form-V: Statutory Nominee Employment Application', hi: 'प्रपत्र-V: वैधानिक नामांकित रोजगार आवेदन' },
+        description: { en: 'Statutory Nominee Employment Application for Land Losers.', hi: 'भूमि गंवाने वालों के लिए वैधानिक नामांकित रोजगार आवेदन।' },
+      },
       form_vii: {
         title: { en: 'Form-VII: Joint Reconciliation Certificate', hi: 'प्रपत्र-VII: संयुक्त समाधान एवं सीमांकन प्रमाण पत्र' },
         description: { en: '12-Signature inter-colliery and inter-area land boundary reconciliation certificate.', hi: '12-हस्ताक्षर अंतर-कोलियरी एवं अंतर-क्षेत्रीय भूमि सीमा समाधान प्रमाण पत्र।' },
