@@ -114,7 +114,7 @@ export function PayrollValuationsTab({ payroll }: PayrollValuationsTabProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {isReconciled ? (
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success-soft dark:bg-success-soft900 text-success dark:text-success-soft-foreground">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success-soft dark:bg-success-soft/30 text-success dark:text-success-soft-foreground">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
               ) : (

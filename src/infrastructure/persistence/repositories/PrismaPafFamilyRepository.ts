@@ -886,11 +886,7 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
         paf_family_member: {
           orderBy: { entry_ts: 'asc' },
         },
-        paf_card: {
-          where: { card_status: 'ACTIVE' },
-          orderBy: { issued_ts: 'desc' },
-          take: 1,
-        },
+        paf_card: true,
         paf_asset: {
           where: { asset_state: 'ACTIVE' },
           orderBy: { entry_ts: 'asc' },
@@ -901,8 +897,8 @@ export class PrismaPafFamilyRepository implements IPafFamilyRepository {
 
     return rows.map((r) => {
       const detail = rowToFamilyDetail(r, r.paf_asset, r.paf_family_member)
-      if (r.paf_card?.length) {
-        (detail as any).card = r.paf_card[0]
+      if (r.paf_card && r.paf_card.card_status === 'ACTIVE') {
+        (detail as any).card = r.paf_card
       }
       return detail
     })

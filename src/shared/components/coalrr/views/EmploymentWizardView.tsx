@@ -553,7 +553,7 @@ export function EmploymentWizardView() {
                       st === 'complete'
                         ? 'border-success bg-success-solid text-success-foreground'
                         : st === 'active'
-                          ? 'border-warning bg-warning-soft0 text-white ring-4 ring-brand-ring dark:ring-brand-ring'
+                          ? 'border-warning bg-brand text-white ring-4 ring-brand-ring dark:ring-brand-ring'
                           : 'border-border bg-background text-muted-foreground'
                     }`}
                   >
@@ -564,7 +564,7 @@ export function EmploymentWizardView() {
                   </span>
                 </button>
                 {i < WIZARD_STEPS.length - 1 && (
-                  <div className={`h-0.5 flex-1 rounded-full transition ${i < step ? 'bg-success-soft400' : 'bg-border'}`} />
+                  <div className={`h-0.5 flex-1 rounded-full transition ${i < step ? 'bg-success' : 'bg-border'}`} />
                 )}
               </React.Fragment>
             )
@@ -748,7 +748,7 @@ function PoolSelectionStep({
             return (
               <div
                 key={pool.id}
-                className="rounded-lg border border-border/60 bg-muted/20 p-4 transition hover:border-warning hover:bg-warning-soft/30 dark:hover:bg-warning-soft950/20"
+                className="rounded-lg border border-border/60 bg-muted/20 p-4 transition hover:border-warning hover:bg-warning-soft/30 dark:hover:bg-warning-soft/20"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1">
@@ -771,7 +771,7 @@ function PoolSelectionStep({
                       <Progress
                         value={pct}
                         className="h-2"
-                        indicatorClassName={met ? 'bg-success/10' : 'bg-warning-soft0'}
+                        indicatorClassName={met ? 'bg-success/10' : 'bg-warning'}
                       />
                     </div>
                   </div>
@@ -881,7 +881,7 @@ function EligibilityStep({
             <Progress
               value={thresholdPct}
               className="h-4"
-              indicatorClassName={thresholdMet ? 'bg-success/10' : 'bg-warning-soft0'}
+              indicatorClassName={thresholdMet ? 'bg-success/10' : 'bg-warning'}
             />
 
             <div className="flex items-center justify-between text-xs">

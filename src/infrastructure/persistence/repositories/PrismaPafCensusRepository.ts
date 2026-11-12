@@ -1,7 +1,15 @@
 import { db } from '@/lib/db'
 import { IPafCensusRepository } from '@/modules/paf/interfaces/IPafCensusRepository'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
 
 export class PrismaPafCensusRepository implements IPafCensusRepository {
+  private transactionManager: ITransactionManager
+
+  constructor(transactionManager?: ITransactionManager) {
+    this.transactionManager = transactionManager ?? new PrismaTransactionManager()
+  }
+
   async checkJobConsumed(panHash: string): Promise<boolean> {
     try {
       const jobConsumed = await db.entitlement_ledger.findFirst({
@@ -39,7 +47,8 @@ export class PrismaPafCensusRepository implements IPafCensusRepository {
   }
 
   async saveCensusRecord(data: { familyData: any; memberRows: any[]; assetRows: any[] }): Promise<void> {
-    await db.$transaction(async (tx) => {
+    const txManager = this.transactionManager
+    await txManager.runInTransaction(async (tx: TxClient) => {
       await tx.paf_family.create({ data: data.familyData })
 
       if (data.memberRows.length > 0) {

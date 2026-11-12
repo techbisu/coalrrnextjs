@@ -1,11 +1,22 @@
 // POST /api/disbursement/batches/[id]/settle — Settle batch with UTR details
-import { ok, badRequest, serverError, readJson } from '@/app/api/_lib'
+import { ok, badRequest, serverError } from '@/app/api/_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
 import { settleDisbursementBatchUseCase, Container } from '@/infrastructure/di/Container'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
+
+const SettleBatchSchema = z.object({
+  batch_utr: z.string().optional(),
+  utr_records: z.array(z.object({
+    line_id: z.string(),
+    utr_reference: z.string(),
+    claim_id: z.string().optional(),
+  })).optional(),
+  remarks: z.string().optional(),
+})
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
@@ -13,18 +24,20 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
-    const body = await readJson<{
-      batch_utr?: string
-      utr_records?: Array<{ line_id: string; utr_reference: string; claim_id?: string }>
-      remarks?: string
-    }>(req).catch(() => ({} as any))
+
+    // Body-safeParse
+    const body = await req.json()
+    const parsed = SettleBatchSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     return withRequestContext(req, async () => {
       const result = await settleDisbursementBatchUseCase.execute({
         batch_id: id,
-        batch_utr: body?.batch_utr,
-        utr_records: body?.utr_records,
-        remarks: body?.remarks,
+        batch_utr: parsed.data?.batch_utr,
+        utr_records: parsed.data?.utr_records,
+        remarks: parsed.data?.remarks,
         actor: String(auth.user.id),
       })
 

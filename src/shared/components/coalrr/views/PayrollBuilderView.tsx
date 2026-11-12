@@ -695,7 +695,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
             {payroll.award_no || t('terminal_card.permanent_award', 'Permanent Award')}
           </span>
         </div>
-        <CardTitle className="text-sm font-bold text-success-soft-foreground900 dark:text-success-soft-foreground100 flex items-center gap-1.5 mt-2">
+        <CardTitle className="text-sm font-bold text-success-soft-foreground flex items-center gap-1.5 mt-2">
           <Award className="h-4 w-4 text-success" />
           {t('terminal_card.statutory_award_finalized', 'Statutory Award Finalized')}
         </CardTitle>
@@ -734,7 +734,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
+            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft/40"
             onClick={() => {
               window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=award-schedule`, '_blank')
             }}
@@ -744,7 +744,7 @@ function AwardPublishedTerminalCard({ payroll }: { payroll: PayrollDetail }) {
           <Button
             size="sm"
             variant="outline"
-            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft900/50"
+            className="w-full text-xs h-8 border-success dark:border-success hover:bg-success-soft/50 dark:hover:bg-success-soft/40"
             onClick={() => {
               window.open(`/api/payrolls/${encodeURIComponent(payroll.id)}/export?doc=form-xi`, '_blank')
             }}

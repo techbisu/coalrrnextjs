@@ -86,8 +86,8 @@ export function WizardShell({
                     className={cn(
                       'flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-semibold transition',
                       st === 'complete' && 'border-success bg-success-solid text-success-foreground',
-                      st === 'active' && 'border-warning bg-warning-soft0 text-white ring-4 ring-brand-ring dark:ring-brand-ring',
-                      st === 'error' && 'border-destructive bg-destructive-soft0 text-white',
+                      st === 'active' && 'border-warning bg-brand text-white ring-4 ring-brand-ring dark:ring-brand-ring',
+                      st === 'error' && 'border-destructive bg-destructive text-destructive-foreground',
                       st === 'pending' && 'border-border bg-background text-muted-foreground',
                     )}
                   >
@@ -103,7 +103,7 @@ export function WizardShell({
                 {i < steps.length - 1 && (
                   <div className={cn(
                     'h-0.5 flex-1 rounded-full transition',
-                    i < safeCurrent ? 'bg-success-soft400' : 'bg-border',
+                    i < safeCurrent ? 'bg-success' : 'bg-border',
                   )} />
                 )}
               </React.Fragment>

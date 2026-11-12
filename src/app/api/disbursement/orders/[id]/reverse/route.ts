@@ -1,11 +1,17 @@
 // POST /api/disbursement/orders/[id]/reverse — Form-D cryptographic negative reversal
-import { ok, badRequest, serverError, readJson } from '../../../../_lib'
+import { ok, badRequest, serverError } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
 import { reverseLedgerEntryUseCase, Container } from '@/infrastructure/di/Container'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
+
+const ReverseSchema = z.object({
+  entry_id: z.string().optional(),
+  reversal_reason: z.string(),
+})
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
@@ -13,20 +19,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
-    const body = await readJson<{
-      entry_id?: string
-      reversal_reason: string
-    }>(req)
 
-    const entryId = body?.entry_id || id
-    if (!body?.reversal_reason) {
+    // Body-safeParse
+    const body = await req.json()
+    const parsed = ReverseSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: expected { entry_id?: string, reversal_reason: string }')
+    }
+
+    const entryId = parsed.data?.entry_id || id
+    if (!parsed.data?.reversal_reason) {
       return badRequest('reversal_reason is required')
     }
 
     return withRequestContext(req, async () => {
       const result = await reverseLedgerEntryUseCase.execute({
         entry_id: entryId,
-        reversal_reason: body.reversal_reason,
+        reversal_reason: parsed.data.reversal_reason,
         actor: String(auth.user.id),
       })
 
@@ -35,7 +44,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
 
       await Container.auditService.logCustomAction({
-        activity: `Appended cryptographic reversal for Form-D ledger entry ${entryId}: ${body.reversal_reason}`,
+        activity: `Appended cryptographic reversal for Form-D ledger entry ${entryId}: ${parsed.data.reversal_reason}`,
         userId: auth.user.id,
       })
 

@@ -14,7 +14,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
-import { Dialog, DialogContent } from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle } from '@/shared/components/ui/dialog'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useQuery } from '@tanstack/react-query'
@@ -1244,6 +1244,7 @@ export function CitizenDashboard({
         onOpenChange={(open) => !open && setUploadingClaim(null)}
       >
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-4 bg-white dark:bg-slate-900 border-none">
+          <DialogTitle className="sr-only">Form-I Document Upload Workspace</DialogTitle>
           {uploadingClaim && (
             <FormIUploadWorkspaceModal
               claim={uploadingClaim}

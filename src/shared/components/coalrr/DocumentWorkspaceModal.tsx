@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Dialog, DialogContent } from "@/shared/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { Button } from "@/shared/components/ui/button";
 import {
   Loader2,
@@ -320,9 +320,9 @@ export function DocumentWorkspaceModal({
               <FileText className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h2 className="font-semibold text-lg tracking-tight text-slate-900 leading-tight">
+              <DialogTitle className="font-semibold text-lg tracking-tight text-slate-900 leading-tight">
                 Document Workspace
-              </h2>
+              </DialogTitle>
               <div className="flex items-center gap-1 mt-0.5">
                 <span className="text-xs text-muted-foreground">Editing</span>
                 <Badge

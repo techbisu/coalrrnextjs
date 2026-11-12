@@ -30,6 +30,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { MAX_FILE_SIZE_BYTES, MAX_FILE_SIZE_MB } from '@/shared/schemas/document-upload.schema'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 
 export interface NomineeDocumentCenterModalProps {
   open: boolean
@@ -110,8 +111,8 @@ export function NomineeDocumentCenterModal({
     try {
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('module', 'EMPLOYMENT_APPLICATION')
-      formData.append('entity_type', 'employment_application')
+      formData.append('module', MODULE_CODES.EMPLOYMENT_APP)
+      formData.append('entity_type', CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION)
       formData.append('entity_id', effectiveEntityId)
 
       const res = await fetch('/api/files/upload', {

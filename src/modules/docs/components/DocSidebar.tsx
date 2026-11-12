@@ -125,13 +125,17 @@ export function DocSidebar({ tree, allDocsCount, onSelectDoc }: DocSidebarProps)
           <Input
             type="text"
             placeholder="Filter docs..."
+            aria-label="Filter documentation topics"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-8 pl-8 text-xs bg-card dark:bg-muted border-border dark:border-border text-foreground dark:text-foreground placeholder:text-muted-foreground focus-visible:ring-brand-ring/50 shadow-xs"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="Clear doc filter"
+              title="Clear doc filter"
               className="absolute right-2 top-2 text-xs text-muted-foreground hover:text-foreground"
             >
               ×

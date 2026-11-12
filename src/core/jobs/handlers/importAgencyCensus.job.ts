@@ -15,7 +15,7 @@
  * - Generates 'IDENTITY' PAF Card for newly created families.
  * - Updates / records EDX exchange 'AGENCY_CENSUS'.
  */
-import { nowEpoch } from '@/shared/utils/epoch';
+import { nowEpoch } from '@/shared/utils/epoch'
 import Papa from 'papaparse'
 import { Ok, Fail, type Result } from '@/core/result/Result'
 import type { IPafFamilyRepository, CreateMemberDto, CreateAssetDto } from '@/modules/paf/interfaces/IPafFamilyRepository'
@@ -36,6 +36,7 @@ import { MergeCensusIntoPafUseCase } from '@/application/use-cases/paf/MergeCens
 import { GeneratePafCardUseCase } from '@/application/use-cases/paf/GeneratePafCardUseCase'
 import { AgencyImportValidator } from '@/modules/paf/services/AgencyImportValidator'
 import { randomUUID } from 'crypto'
+import { ITransactionManager } from '@/core/database/ITransactionManager'
 
 export interface AgencyCensusMemberInput {
   member_id?: string
@@ -729,14 +730,11 @@ export async function importAgencyCensusJob(
   }
 
   try {
-    if (typeof dbClient?.$transaction === 'function') {
-      await dbClient.$transaction(async () => {
+      const { transactionManager } = await import('@/infrastructure/di/modules/transaction.di')
+      await transactionManager.runInTransaction(async () => {
         await executeFamilyWork()
       })
-    } else {
-      await executeFamilyWork()
-    }
-  } catch (txErr: any) {
+    } catch (txErr: any) {
     errors.push({ row: rowNum, error: txErr.message || 'TRANSACTION_ABORTED', headPan: pan_last4 })
     if (dbClient?.import_quarantine?.create) {
       try {

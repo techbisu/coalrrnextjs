@@ -81,8 +81,10 @@ export async function GET(req: Request) {
             select: {
               paf_family_member: true,
               paf_asset: true,
-              paf_card: true,
             },
+          },
+          paf_card: {
+            select: { card_id: true },
           },
         },
       }),
@@ -96,7 +98,7 @@ export async function GET(req: Request) {
         ...safe,
         members_count: row._count.paf_family_member,
         assets_count: row._count.paf_asset,
-        cards_count: row._count.paf_card,
+        cards_count: row.paf_card ? 1 : 0,
       }
     })
 

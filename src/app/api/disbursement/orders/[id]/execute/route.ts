@@ -1,5 +1,5 @@
 // POST /api/disbursement/orders/[id]/execute — canonical batch release and settlement flow
-import { ok, badRequest, serverError, readJson } from '../../../../_lib'
+import { ok, badRequest, serverError } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
@@ -10,8 +10,19 @@ import {
   Container,
 } from '@/infrastructure/di/Container'
 import { disbursementConfig } from '@/core/config/disbursement.config'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
+
+const ExecuteOrderSchema = z.object({
+  rtgs_urn: z.string().optional(),
+  rtgs_ack_file_id: z.string().nullable().optional(),
+  utr_records: z.array(z.object({
+    line_id: z.string(),
+    utr_reference: z.string(),
+    claim_id: z.string().optional(),
+  })).optional(),
+})
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
@@ -19,11 +30,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
-    const body = await readJson<{
-      rtgs_urn?: string
-      rtgs_ack_file_id?: string | null
-      utr_records?: Array<{ line_id: string; utr_reference: string; claim_id?: string }>
-    }>(req).catch(() => ({} as any))
+
+    // Body-safeParse
+    const body = await req.json()
+    const parsed = ExecuteOrderSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     return withRequestContext(req, async () => {
       const order = await disbursementRepository.findOrderById(id)
@@ -43,18 +56,18 @@ export async function POST(req: NextRequest, ctx: Ctx) {
           return badRequest(String(releaseRes.error))
         }
 
-        if (body?.rtgs_urn || (body?.utr_records && body.utr_records.length > 0)) {
+        if (parsed.data?.rtgs_urn || (parsed.data?.utr_records && parsed.data.utr_records.length > 0)) {
           const settleRes = await settleDisbursementBatchUseCase.execute({
             batch_id: id,
-            batch_utr: body.rtgs_urn,
-            utr_records: body.utr_records,
+            batch_utr: parsed.data.rtgs_urn,
+            utr_records: parsed.data.utr_records,
             actor: String(auth.user.id),
           })
           if (settleRes.isFailure) {
             return badRequest(String(settleRes.error))
           }
           await Container.auditService.logCustomAction({
-            activity: `Released and settled disbursement order/batch ${id} with RTGS UTR ${body.rtgs_urn || 'bulk return records'}`,
+            activity: `Released and settled disbursement order/batch ${id} with RTGS UTR ${parsed.data.rtgs_urn || 'bulk return records'}`,
             userId: auth.user.id,
           })
           return ok(settleRes.value)
@@ -68,13 +81,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       }
 
       if (order.status === disbursementConfig.orderStatuses.RELEASED) {
-        if (!body?.rtgs_urn && (!body?.utr_records || body.utr_records.length === 0)) {
+        if (!parsed.data?.rtgs_urn && (!parsed.data?.utr_records || parsed.data.utr_records.length === 0)) {
           return badRequest('rtgs_urn or utr_records is required for settlement')
         }
         const settleRes = await settleDisbursementBatchUseCase.execute({
           batch_id: id,
-          batch_utr: body.rtgs_urn,
-          utr_records: body.utr_records,
+          batch_utr: parsed.data.rtgs_urn,
+          utr_records: parsed.data.utr_records,
           actor: String(auth.user.id),
         })
         if (settleRes.isFailure) {

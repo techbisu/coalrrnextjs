@@ -126,7 +126,7 @@ export function ProjectPropertiesCard({ project }: { project: any }) {
                       <span className="text-muted-foreground">{lu.label}</span>
                       <span className="tabular-nums font-medium">{formatNumber(lu.val, 4)} ac</span>
                     </div>
-                    <Progress value={(lu.val / totalLandLimit) * 100} className="h-1.5 bg-muted indicator-emerald-500" indicatorClassName="bg-warning-soft0" />
+                    <Progress value={(lu.val / totalLandLimit) * 100} className="h-1.5 bg-muted" indicatorClassName="bg-warning" />
                   </div>
                 ))}
               </div>

@@ -292,6 +292,7 @@ export function UserManagementView({
                     return () => clearTimeout(timer)
                   }}
                   placeholder="Search users by name, email..."
+                  aria-label="Search users by name, email"
                   className="pl-9 h-10 bg-card"
                 />
               </div>

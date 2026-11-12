@@ -338,35 +338,56 @@ export class RegisterPafCensusUseCase
     }
 
     // 10. Execute Atomic Database Transaction
-    try {
-      await this.repo.saveCensusRecord({
-        familyData: {
-          paf_id: pafId,
-          proposal_id,
-          proj_cd,
-          family_head_name: step1.family_head_name,
-          pan_hash: headPanHash,
-          pan_last4: headPanLast4,
-          pan_verified: false,
-          aadhaar_hash: aadhaarHash,
-          aadhaar_last4: aadhaarLast4,
-          category: step1.category,
-          category_description: step1.category_description || null,
-          sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
-          is_bpl: step1.is_bpl,
-          is_female_headed: step1.gender === 'F',
-          has_disabled_member: step1.has_disabled_member,
-          socioeconomic: socioeconomicPayload,
-          census_state,
-          source: 'FIELD_APP',
-          entry_by: actor_user_id,
-          entry_ts: nowTs,
-        },
-        memberRows,
-        assetRows,
-      })
+        try {
+          await this.repo.saveCensusRecord({
+            familyData: {
+              paf_id: pafId,
+              proposal_id,
+              proj_cd,
+              family_head_name: step1.family_head_name,
+              pan_hash: headPanHash,
+              pan_last4: headPanLast4,
+              pan_verified: false,
+              aadhaar_hash: aadhaarHash,
+              aadhaar_last4: aadhaarLast4,
+              category: step1.category,
+              category_description: step1.category_description || null,
+              sc_st_obc: ['SC', 'ST', 'OBC'].includes(step1.category) ? step1.category : null,
+              is_bpl: step1.is_bpl,
+              is_female_headed: step1.gender === 'F',
+              has_disabled_member: step1.has_disabled_member,
+              socioeconomic: socioeconomicPayload,
+              census_state,
+              source: 'FIELD_APP',
+              entry_by: actor_user_id,
+              entry_ts: nowTs,
+            },
+            memberRows,
+            assetRows,
+          })
 
-      return Ok({
+          // Publish PAF_REGISTERED domain event
+          try {
+            const { EventBus } = await import('@/core/notifications/EventBus')
+            await EventBus.publish({
+              event_name: 'PAF_REGISTERED',
+              module: 'paf',
+              entity_id: pafId,
+              user_id: actor_user_id,
+              data: {
+                paf_id: pafId,
+                proposal_id,
+                proj_cd,
+                family_head_name: step1.family_head_name,
+                census_state,
+                actor_user_id,
+              },
+            })
+          } catch (eventErr: any) {
+            console.warn('[RegisterPafCensusUseCase] EventBus publish warning:', eventErr?.message)
+          }
+
+          return Ok({
         paf_id: pafId,
         family_head_name: step1.family_head_name,
         census_state,

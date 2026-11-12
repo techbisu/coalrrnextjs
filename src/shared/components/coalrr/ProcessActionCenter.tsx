@@ -166,7 +166,7 @@ export function ProcessActionCenter({
           className={cn(
             'mt-3 w-full text-xs font-semibold h-8 transition-transform active:scale-95 cursor-pointer shadow-sm',
             isActionUrgent 
-              ? 'bg-destructive-soft600 hover:bg-destructive-soft700 text-white' 
+              ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' 
               : 'bg-brand hover:bg-brand/90 text-white',
             !hasAction && 'opacity-60 cursor-not-allowed'
           )}
@@ -211,7 +211,7 @@ export function ProcessActionCenter({
                   className={cn(
                     'w-full justify-between text-xs h-8 font-medium transition-all duration-150 cursor-pointer',
                     !blocked && !isReturn && 'bg-info-solid hover:bg-info-solid/90 text-white shadow-xs',
-                    isReturn && 'hover:bg-warning-soft text-warning-soft-foreground border-warning dark:hover:bg-warning-soft950/40',
+                    isReturn && 'hover:bg-warning-soft text-warning-soft-foreground border-warning dark:hover:bg-warning-soft/30',
                     blocked && 'opacity-60 cursor-not-allowed bg-muted text-muted-foreground'
                   )}
                 >

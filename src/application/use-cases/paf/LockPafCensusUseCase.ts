@@ -146,21 +146,21 @@ export class LockPafCensusUseCase
         }
 
         // Same transaction -> the outbox row can never be lost while the census
-        // is committed as LOCKED.
-        const event = {
-          event_name: 'PafCensusLockedEvent',
-          module: 'paf',
-          entity_id: request.paf_id,
-          user_id: request.actor_user_id,
-          data: {
-            paf_id: request.paf_id,
-            proposal_id: detail.proposal_id,
-            proj_cd: detail.proj_cd,
-            actor_user_id: request.actor_user_id,
-            card_no: cardResult.value.card_no,
-            locked_ts: Date.now(),
-          },
-        }
+                // is committed as LOCKED.
+                const event = {
+                  event_name: 'CENSUS_LOCKED',
+                  module: 'paf',
+                  entity_id: request.paf_id,
+                  user_id: request.actor_user_id,
+                  data: {
+                    paf_id: request.paf_id,
+                    proposal_id: detail.proposal_id,
+                    proj_cd: detail.proj_cd,
+                    actor_user_id: request.actor_user_id,
+                    card_no: cardResult.value.card_no,
+                    locked_ts: Date.now(),
+                  },
+                }
         if (tx) {
           await EventBus.publish(event, tx as never)
         } else {

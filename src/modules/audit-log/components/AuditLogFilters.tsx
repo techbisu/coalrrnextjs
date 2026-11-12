@@ -31,6 +31,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
         <Search className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Search event type..." 
+          aria-label="Filter by start date"
           value={localFilters.activity_type}
           onChange={(e) => setLocalFilters(p => ({ ...p, activity_type: e.target.value }))}
           className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
@@ -42,6 +43,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
         <Filter className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Filter by table..." 
+          aria-label="Filter by end date"
           value={localFilters.table_name}
           onChange={(e) => setLocalFilters(p => ({ ...p, table_name: e.target.value }))}
           className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
@@ -53,6 +55,7 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
         <Activity className="h-4 w-4 text-muted-foreground mr-2 shrink-0" />
         <input 
           placeholder="Filter by actor ID..." 
+          aria-label="Filter by user"
           value={localFilters.action_by}
           onChange={(e) => setLocalFilters(p => ({ ...p, action_by: e.target.value }))}
           className="w-full bg-transparent border-none outline-none text-foreground dark:text-foreground placeholder:text-muted-foreground focus:ring-0 p-0 text-sm"
@@ -66,6 +69,8 @@ export const AuditLogFilters = ({ filters, onFilterChange, onSearch }: any) => {
             variant="ghost" 
             size="sm"
             onClick={clearFilters}
+            aria-label="Clear filters"
+            title="Clear filters"
             className="h-8 text-muted-foreground hover:text-foreground dark:hover:text-foreground px-2"
           >
             <X className="h-4 w-4" />

@@ -199,6 +199,9 @@ export const Container = {
   documentSignatureRequirementResolver,
   outboxRepository,
   citizenRepository,
+  get colonyPlotRepository() {
+    return require('./finance.di').colonyPlotRepository
+  },
   citizenNotificationDispatcher,
 }
 

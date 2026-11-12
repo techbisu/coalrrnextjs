@@ -181,12 +181,12 @@ describe('LockPafCensusUseCase', () => {
     })
     expect(pafWorkflowService.lockPaf).toHaveBeenCalledWith(VALID_PAF_ID, ACTOR_USER_ID)
     expect(EventBus.publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event_name: 'PafCensusLockedEvent',
-        module: 'paf',
-        entity_id: VALID_PAF_ID,
-        user_id: ACTOR_USER_ID,
-      })
-    )
+          expect.objectContaining({
+            event_name: 'CENSUS_LOCKED',
+            module: 'paf',
+            entity_id: VALID_PAF_ID,
+            user_id: ACTOR_USER_ID,
+          })
+        )
   })
 })

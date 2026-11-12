@@ -2,30 +2,53 @@
 import { createSession } from '@/lib/auth'
 import { findCitizenByMobile } from '@/lib/citizen-auth'
 import { adminUserRepository, systemConfigRepository } from '@/infrastructure/di/Container'
-import { ok, badRequest, serverError, readJson } from '../../_lib'
+import { ok, badRequest, serverError } from '../../_lib'
 import bcrypt from 'bcrypt'
 import type { NextRequest } from 'next/server'
 import { generateAndSendOTP } from '@/lib/otp'
+import { z } from 'zod'
+
+const EclLoginSchema = z.object({
+  portal: z.literal('ecl'),
+  email: z.string().email(),
+  password: z.string().min(1),
+})
+
+const PublicLoginSchema = z.object({
+  portal: z.literal('public'),
+  mobile: z.string().regex(/^\d{10}$/),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{ portal?: 'ecl' | 'public'; email?: string; password?: string; mobile?: string; otp?: string }>(req)
-    if (body?.portal === 'ecl') {
-      if (!body.email || !body.password) return badRequest('email and password required for ECL portal')
-      const user = await adminUserRepository.findByEmail(body.email)
+    const body = await req.json()
+
+    // Validate portal type first
+    const portalCheck = z.object({ portal: z.enum(['ecl', 'public']) }).safeParse(body)
+    if (!portalCheck.success) {
+      return badRequest('portal must be "ecl" or "public"')
+    }
+
+    if (portalCheck.data.portal === 'ecl') {
+      const parsed = EclLoginSchema.safeParse(body)
+      if (!parsed.success) {
+        return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+      }
+      const { email, password } = parsed.data
+      const user = await adminUserRepository.findByEmail(email)
       if (!user || !user.passwordHash) return badRequest('Invalid email or password')
-      
-      const isPasswordValid = await bcrypt.compare(body.password, user.passwordHash)
+
+      const isPasswordValid = await bcrypt.compare(password, user.passwordHash)
       if (!isPasswordValid) return badRequest('Invalid email or password')
-      
+
       // Refresh password hash as requested
-      const newHash = await bcrypt.hash(body.password, 12)
+      const newHash = await bcrypt.hash(password, 12)
       await adminUserRepository.updatePasswordHash(user.id, newHash)
-      
+
       // Check if OTP is globally enabled or enabled for this user
       const sysConfig = await systemConfigRepository.findByKey('global_otp_enabled')
       const isGlobalOtpEnabled = sysConfig?.value === 'true'
-      
+
       if (isGlobalOtpEnabled || user.otpEnabled) {
         const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
         const userAgent = req.headers.get('user-agent') || undefined;
@@ -36,10 +59,13 @@ export async function POST(req: NextRequest) {
       const authUser = await createSession(user.id.toString())
       return ok({ user: { id: authUser.id, name: authUser.name, tenant_id: authUser.tenant_id, email: authUser.email, designation: authUser.designation }, message: `Welcome back, ${authUser.name}` })
     }
-    if (body?.portal === 'public') {
-      if (!body.mobile) return badRequest('Mobile number is required for public portal')
-      const digits = body.mobile.replace(/\D/g, '')
-      if (digits.length !== 10) return badRequest('Mobile must be 10 digits')
+    if (portalCheck.data.portal === 'public') {
+      const parsed = PublicLoginSchema.safeParse(body)
+      if (!parsed.success) {
+        return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
+      }
+      const { mobile } = parsed.data
+      const digits = mobile.replace(/\D/g, '')
 
       const registered = await findCitizenByMobile(digits)
       if (!registered) {

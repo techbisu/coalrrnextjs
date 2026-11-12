@@ -79,6 +79,7 @@ export function AuditGrid({ logs }: { logs: any[] }) {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input 
             placeholder="Search logs..." 
+            aria-label="Search logs"
             className="pl-8" 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -104,7 +105,14 @@ export function AuditGrid({ logs }: { logs: any[] }) {
                 <TableRow className={expandedRow === log.id ? "bg-muted/20" : ""}>
                   <TableCell>
                     {log.application_log_id ? (
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toggleRow(log.id)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={expandedRow === log.id ? "Collapse log details" : "Expand log details"}
+                        title={expandedRow === log.id ? "Collapse log details" : "Expand log details"}
+                        onClick={() => toggleRow(log.id)}
+                      >
                         {expandedRow === log.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                       </Button>
                     ) : null}

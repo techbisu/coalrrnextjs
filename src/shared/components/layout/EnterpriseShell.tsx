@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Map, FileText, Calculator, Lock, Users,
@@ -65,6 +66,7 @@ export const ROUTE_MAP: Record<string, string> = {
   'nomination': '/nomination',
   'employment': '/employment',
   'employment-wizard': '/employment-wizard',
+  'resettlement-colony': '/resettlement-colony',
   'admin-settings': '/admin/settings',
   'admin-audit': '/admin/audit-logs',
   'admin-users': '/admin/users',
@@ -341,7 +343,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
         >
           {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
-        <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => router.push('/')}>
+        <Link href="/" className="flex items-center gap-2.5 rounded-md focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden shrink-0">
             <Image src="/logo.svg" alt="COALRR Logo" width={32} height={32} priority unoptimized className="h-full w-full object-contain" />
           </div>
@@ -349,7 +351,7 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             <p className="text-sm font-bold leading-tight">COALRR</p>
             <p className="text-xs text-muted-foreground leading-tight">{user.tenant_id === 'ecl' ? 'ECL Internal Portal' : 'Public Citizen Portal'}</p>
           </div>
-        </div>
+        </Link>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageSwitcher compact />
           <div className="hidden md:block">

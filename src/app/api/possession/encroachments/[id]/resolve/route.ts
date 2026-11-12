@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { resolveEncroachmentUseCase } from '@/infrastructure/di/Container'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { ResolveEncroachmentSchema } from '@/shared/schemas/encroachment.schema'
 
 type RouteContext = {
   params: Promise<{ id: string }>
@@ -19,11 +20,20 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     }
 
     const { id } = await ctx.params
+
+    // Body-safeParse
     const body = await req.json()
+    const parsed = ResolveEncroachmentSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid request body', details: parsed.error.issues },
+        { status: 400 }
+      )
+    }
 
     const result = await resolveEncroachmentUseCase.execute({
       encroachment_id: id,
-      ...body,
+      ...parsed.data,
     })
 
     if (!result.isSuccess) {

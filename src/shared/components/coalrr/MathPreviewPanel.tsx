@@ -51,7 +51,7 @@ export function MathPreviewPanel({
           {live && !error && result && (
             <Badge variant="outline" className="gap-1 border-success bg-success-soft text-xs text-success-soft-foreground dark:bg-success-soft dark:text-success-soft-foreground">
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-soft400 opacity-75" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-soft opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success/10" />
               </span>
               LIVE

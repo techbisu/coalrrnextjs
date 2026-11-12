@@ -28,9 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         paf_asset: {
           orderBy: { entry_ts: 'asc' },
         },
-        paf_card: {
-          orderBy: { entry_ts: 'desc' },
-        },
+        paf_card: true,
         project: {
           select: {
             projCd: true,
@@ -59,7 +57,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         ...safeFamily,
         members: safeMembers,
         assets: family.paf_asset || [],
-        cards: family.paf_card || [],
+        cards: family.paf_card ? [family.paf_card] : [],
       },
     })
   } catch (error: any) {

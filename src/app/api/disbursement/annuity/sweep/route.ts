@@ -1,24 +1,29 @@
 // POST /api/disbursement/annuity/sweep — trigger monthly annuity sweep
-import { ok, badRequest, serverError, readJson } from '../../../_lib'
+import { ok, badRequest, serverError } from '../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
 import { processMonthlyAnnuitiesUseCase, Container } from '@/infrastructure/di/Container'
+import { z } from 'zod'
 
 export async function POST(req: NextRequest) {
   try {
     const auth = await authorizeApi('disbursement.annuity.manage')
     if (!auth.success) return auth.response
 
-    const body = await readJson<{
-      proposal_id?: string
-      cutoff_date?: string
-    }>(req)
+    // Body-safeParse: optional proposal_id and cutoff_date
+    const body = await req.json()
+    const parsed = z
+      .object({ proposal_id: z.string().optional(), cutoff_date: z.string().optional() })
+      .safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: expected { proposal_id?: string, cutoff_date?: string }')
+    }
 
     return withRequestContext(req, async () => {
       const result = await processMonthlyAnnuitiesUseCase.execute({
-        proposal_id: body?.proposal_id,
-        cutoff_date: body?.cutoff_date,
+        proposal_id: parsed.data?.proposal_id,
+        cutoff_date: parsed.data?.cutoff_date,
         actor: String(auth.user.id),
       })
 

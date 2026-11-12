@@ -1418,7 +1418,7 @@ export function DisbursementWorkspaceView() {
 
               <div className="flex items-center gap-1.5 text-muted-foreground pl-4">
                 <ArrowRight className="size-3" />
-                <span className="px-1.5 py-0.5 rounded bg-info-soft0/10 text-info-soft-foreground font-mono text-xs ">
+                <span className="px-1.5 py-0.5 rounded bg-info/10 text-info-soft-foreground font-mono text-xs ">
                   FINANCE_APPROVED
                 </span>
               </div>
@@ -1691,7 +1691,7 @@ export function DisbursementWorkspaceView() {
           </DialogHeader>
 
           {/* Statutory Verification Notice */}
-          <Alert className="border-info/30 bg-info-soft0/10 text-info-soft-foreground">
+          <Alert className="border-info/30 bg-info/10 text-info-soft-foreground">
             <ShieldCheck className="size-4 text-info" />
             <AlertTitle className="text-xs font-semibold">Statutory Verification Requirement</AlertTitle>
             <AlertDescription className="text-xs">
@@ -1770,7 +1770,7 @@ export function DisbursementWorkspaceView() {
             </DialogDescription>
           </DialogHeader>
 
-          <Alert className="border-info/30 bg-info-soft0/10">
+          <Alert className="border-info/30 bg-info/10">
             <AlertDescription className="text-xs text-muted-foreground">
               Reconciliation finalizes the 6-state disbursement lifecycle. This seals the transaction record and
               confirms that funds have cleared the nodal bank account.

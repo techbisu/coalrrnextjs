@@ -30,7 +30,13 @@ export { WorkflowActionCommandCenter } from './WorkflowActionCommandCenter'
 export type { WorkflowActionCommandCenterProps } from './WorkflowActionCommandCenter'
 
 export { UnifiedWorkflowTimeline } from './UnifiedWorkflowTimeline'
-export type { UnifiedWorkflowTimelineProps } from './UnifiedWorkflowTimeline'
+export type {
+  UnifiedWorkflowTimelineProps,
+  StageStep,
+  WorkflowActionHistoryItem,
+  WorkflowHistoryItem,
+  ParallelReviewTask,
+} from './UnifiedWorkflowTimeline'
 
 export { ReadinessStatusCard } from './ReadinessStatusCard'
 export type { ReadinessStatusCardProps } from './ReadinessStatusCard'

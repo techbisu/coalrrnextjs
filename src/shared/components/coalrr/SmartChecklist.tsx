@@ -118,7 +118,7 @@ export function SmartChecklist({
           </div>
         </div>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        <Progress value={percent} className="mt-2 h-1.5" indicatorClassName={allRequiredDone ? 'bg-success/10' : 'bg-warning-soft0'} />
+        <Progress value={percent} className="mt-2 h-1.5" indicatorClassName={allRequiredDone ? 'bg-success/10' : 'bg-warning'} />
       </CardHeader>
 
       <CardContent className="space-y-2 pt-0">

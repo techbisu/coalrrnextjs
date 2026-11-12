@@ -11,7 +11,8 @@ export type ViewKey =
   | 'payment-ledger'   // M08 Ledger
   | 'nomination'       // M09
   | 'employment'       // M10 (ECL)
-  | 'employment-wizard'// M10 (public portal)
+  | 'employment-wizard' // M10 (public portal)
+  | 'resettlement-colony' // M10 Resettlement Colony// M10 (public portal)
   | 'workflow-inbox'
   | 'admin-settings'
   | 'admin-audit'
@@ -67,7 +68,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     key: 'compensation-rr',
     label: 'Compensation & RR Payroll',
     description: 'Award calculation and R&R entitlements',
-    viewKeys: ['payroll-builder', 'rnr-asset'],
+    viewKeys: ['payroll-builder', 'rnr-asset', 'resettlement-colony'],
   },
   {
     key: 'employment',
@@ -208,6 +209,16 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Form-V/VI bio-data application wizard and status tracking',
     portals: ['public'],
     requiredPermission: 'employment.view',
+    section: 'modules',
+  },
+  {
+    key: 'resettlement-colony',
+    label: 'Resettlement Colony',
+    module: 'M10',
+    icon: 'Home',
+    description: 'Township master planning, residential plot matrix, and displaced PAF pairing',
+    portals: ['ecl'],
+    requiredPermission: 'rnr.view',
     section: 'modules',
   },
 

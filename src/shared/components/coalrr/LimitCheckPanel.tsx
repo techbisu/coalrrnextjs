@@ -98,7 +98,7 @@ export function LimitCheckPanel({ limits, loading }: LimitCheckPanelProps) {
           {hasBreaches ? (
             <AlertTriangle className="h-5 w-5 text-destructive ml-2" />
           ) : (
-            <CheckCircle2 className="h-5 w-5 text-success500 ml-2" />
+            <CheckCircle2 className="h-5 w-5 text-success ml-2" />
           )}
         </CardTitle>
         <CardDescription>Validates this proposal against project-level ceilings</CardDescription>

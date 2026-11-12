@@ -88,7 +88,7 @@ export function FilePreview({
       return (
         <div className="relative w-full h-full flex flex-col items-center bg-white overflow-hidden">
           {isRegenerating && (
-            <div className="absolute top-3 right-3 z-20 flex items-center gap-2 px-3 py-1.5 bg-amber-500/90 text-white text-xs font-medium rounded-full shadow-md backdrop-blur-sm animate-pulse">
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-2 px-3 py-1.5 bg-amber-500 text-slate-950 text-xs font-semibold rounded-full shadow-md backdrop-blur-sm animate-pulse">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               <span>Updating document in background...</span>
             </div>

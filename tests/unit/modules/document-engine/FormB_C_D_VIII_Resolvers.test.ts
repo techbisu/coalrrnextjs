@@ -1,0 +1,646 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FormCResolver } from '@/modules/document-engine/application/resolvers/FormCResolver'
+import { FormBResolver } from '@/modules/document-engine/application/resolvers/FormBResolver'
+import { FormDCompensationRegisterResolver } from '@/modules/document-engine/application/resolvers/FormDCompensationRegisterResolver'
+import { FormVIIIResolver } from '@/modules/document-engine/application/resolvers/FormVIIIResolver'
+import { ResolverRegistry } from '@/modules/document-engine/application/ResolverRegistry'
+import { db } from '@/lib/db'
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    application: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    employment_nominee_pool: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    record: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    acq_proposal: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    order: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    form_d_ledger: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    compensation_payroll: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    form_i_claim: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
+    area: {
+      findFirst: vi.fn(),
+    },
+    mine: {
+      findFirst: vi.fn(),
+    },
+    project: {
+      findFirst: vi.fn(),
+    },
+  },
+}))
+
+describe('Phase 2 Statutory Document Resolvers: Form-B, Form-C, Form-D, Form-VIII', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // =========================================================================
+  // 1. FormCResolver Tests
+  // =========================================================================
+  describe('FormCResolver (Relationship Scrutiny Certificate)', () => {
+    let resolver: FormCResolver
+
+    beforeEach(() => {
+      resolver = new FormCResolver()
+    })
+
+    it('resolves 12 statutory personnel scrutiny items, candidate bio-data, and tables', async () => {
+      const mockApp = {
+        application_id: 'app-c-101',
+        application_code: 'EMP/KOC/2026/042',
+        job_serial_no: 42,
+        job_serial_code: 'EMP-PROP-42',
+        nominee_name: 'Subir Kumar Das',
+        nominee_gender: 'M',
+        nominee_category: 'OBC',
+        nominee_dob: new Date('1998-05-15'),
+        nominee_education: 'Diploma in Mining Engineering',
+        nominee_address: 'Vill: Haripur, PO: Pandaveswar, Paschim Bardhaman',
+        state: 'SCREENING_VERIFIED',
+        entry_ts: BigInt(1762416000),
+        form_v_data: {
+          NomineeName: 'Subir Kumar Das',
+          FatherHusbandName: 'Late Birendra Nath Das',
+          PresentAddress: 'Vill: Haripur, PO: Pandaveswar',
+          NomineePan: 'ABCDE1234F',
+          EpicNo: 'WB/01/123/456789',
+          AadhaarNo: '987654321234',
+        },
+        form_vi_data: {
+          Relationship: 'Son',
+        },
+        form_c_data: {
+          candidate_name: 'Subir Kumar Das',
+          candidate_relation_to_owner: 'Son',
+          nominator_name: 'Late Birendra Nath Das',
+          genealogy_verified_status: 'VERIFIED',
+          genealogy_verified_source: 'Gram Panchayat & Land Revenue Record',
+          prior_employment_claimed_flag: 'No',
+          relationship_complying_norms: 'Yes',
+          ecl_family_flag: 'No',
+          physically_challenged_flag: 'No',
+          scrutiny_date: '2026-11-10',
+          family_members: [
+            { name: 'Late Birendra Nath Das', relationship: 'Father (Deceased Landowner)', age: '—', employment_claimed: 'No' },
+            { name: 'Asha Rani Das', relationship: 'Mother', age: '52', employment_claimed: 'No' },
+            { name: 'Subir Kumar Das', relationship: 'Son (Nominee Candidate)', age: '28', employment_claimed: 'Yes (Candidate)' },
+          ],
+        },
+        nominee_pool: {
+          pool_id: 'pool-c-101',
+          pooled_acreage: '2.5000',
+          nominee_name: 'Subir Kumar Das',
+          relationship_with_landloser: 'Son',
+          land_owner: {
+            full_name: 'Late Birendra Nath Das',
+            nationality: 'Indian',
+            religion: 'Hindu',
+            caste_category: 'OBC',
+            present_address: 'Vill: Haripur, PO: Pandaveswar',
+          },
+          nominee_pool_contribution: [
+            {
+              id: 'contrib-1',
+              share_acres: '1.5000',
+              plot_id: '101',
+              form_i_claim_id: 'claim-1',
+              share_register: {
+                plot_no: '101',
+                mouza: 'Pandaveswar',
+                khatian_no: '45/1',
+                landowner_name: 'Late Birendra Nath Das',
+              },
+            },
+            {
+              id: 'contrib-2',
+              share_acres: '1.0000',
+              plot_id: '102',
+              form_i_claim_id: 'claim-1',
+              share_register: {
+                plot_no: '102',
+                mouza: 'Pandaveswar',
+                khatian_no: '45/2',
+                landowner_name: 'Late Birendra Nath Das',
+              },
+            },
+          ],
+        },
+        project: {
+          projCd: 'KOCP-2026',
+          projNm: 'Kunustoria Open Cast Project',
+          area_cd: 'KUNUSTORIA',
+          mine_cd: 'KOCP',
+        },
+      }
+
+      vi.mocked(db.application.findFirst).mockResolvedValue(mockApp as any)
+      vi.mocked(db.area.findFirst).mockResolvedValue({ area_name: 'Kunustoria Area' } as any)
+      vi.mocked(db.form_i_claim.findMany).mockResolvedValue([
+        {
+          id: 'claim-1',
+          claimant_name: 'Late Birendra Nath Das',
+          father_husband_name: 'Ramapada Das',
+          epic_no: 'WB/01/123/456789',
+          pan_last4: '1234',
+          mouza: 'Pandaveswar',
+        } as any,
+      ])
+
+      const result = await resolver.resolve('app-c-101')
+
+      // Assertions on Header and Unit
+      expect(result.fields.ApplicationCode).toBe('EMP/KOC/2026/042')
+      expect(result.fields.CollieryName).toBe('KOCP')
+      expect(result.fields.AreaName).toBe('Kunustoria Area')
+
+      // Assertions on Nominee / Candidate bio-data
+      expect(result.fields.CandidateName).toBe('Subir Kumar Das')
+      expect(result.fields.Gender).toBe('Male')
+      expect(result.fields.Nationality).toBe('Indian')
+      expect(result.fields.EducationalQualification).toBe('Diploma in Mining Engineering')
+      expect(result.fields.CasteCategory).toBe('OBC')
+      expect(result.fields.VoterCardNo).toBe('WB/01/123/456789')
+      expect(result.fields.PriorEmploymentClaimedFlag).toBe('No')
+      expect(result.fields.GenealogyVerifiedStatus).toBe('VERIFIED')
+      expect(result.fields.RelationshipComplyingNorms).toBe('Yes')
+      expect(result.fields.TotalPooledAcres).toBe('2.5000')
+
+      // Assertions on Signatory placeholders
+      expect(result.fields.UnitPersonnelOfficer).toBe('Unit / Colliery Personnel Officer')
+      expect(result.fields.AreaPersonnelManager).toBe('Area Personnel Manager')
+
+      // Assertions on Tables
+      expect(result.tables.FamilyMembersTable).toHaveLength(3)
+      expect(result.tables.FamilyMembersTable[0].member_name).toBe('Late Birendra Nath Das')
+      expect(result.tables.LandSchedulesTable).toHaveLength(2)
+      expect(result.tables.LandSchedulesTable[0].plot_no).toBe('LR 1')
+      expect(result.tables.LandSchedulesTable[0].share_acres).toBe('1.5000')
+    })
+
+    it('returns safe fallback defaults with NOT_FOUND status when entity is missing', async () => {
+      vi.mocked(db.application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+
+      const result = await resolver.resolve('unknown-app-id')
+
+      expect(result.fields.Status).toBe('NOT_FOUND')
+      expect(result.fields.NomineeName).toBe('N/A')
+      expect(result.tables.FamilyMembersTable).toEqual([])
+      expect(result.tables.LandSchedulesTable).toEqual([])
+    })
+
+    it('catches exceptions and returns an error result gracefully', async () => {
+      vi.mocked(db.application.findFirst).mockRejectedValue(new Error('DB Connection Timeout'))
+
+      const result = await resolver.resolve('app-err')
+
+      expect(result.fields.Status).toBe('ERROR')
+      expect(result.fields.Error).toContain('DB Connection Timeout')
+    })
+  })
+
+  // =========================================================================
+  // 2. FormBResolver Tests
+  // =========================================================================
+  describe('FormBResolver (Colliery Possession Certificate)', () => {
+    let resolver: FormBResolver
+
+    beforeEach(() => {
+      resolver = new FormBResolver()
+    })
+
+    it('resolves 18 statutory items, possession breakdown, and 12-column table from possession record and proposal', async () => {
+      const mockRecord = {
+        possession_id: 'poss-rec-001',
+        proposal_id: 'prop-001',
+        taken_ts: BigInt(1762416000),
+        status: 'SIGNED_LOCKED',
+        collector_signed_date: new Date('2026-10-15'),
+        acq_proposal: {
+          proposal_id: 'prop-001',
+          proposal_no: 'PROP/ECL/2026/088',
+          proposal_dt: new Date('2026-01-10'),
+          acq_mode_id: BigInt(1), // CBA Act
+          cmd_admin_approval_ref: 'CMD/ECL/2026/APRV/101',
+          pr_scheme_ref_no: 'PR-SCH-500-ACRES',
+          purpose_justification: 'Open cast coal mining excavation and OB dump',
+          tot_aprv_area: '150.0000',
+          employment_proposed_count: 50,
+          employment_system: 'PACKAGE_DEAL',
+          gazette_s9_ref: 'S.O. 452(E) CBA Act u/s 9(1)',
+          mutation_order_no: 'MUT/REV/2026/99',
+          mutation_dt: new Date('2026-08-20'),
+          project: {
+            projCd: 'KOCP',
+            projNm: 'Kunustoria OCP',
+            area_cd: 'KUNUSTORIA',
+            mine_cd: 'KOCP-MINE',
+          },
+          area: { area_name: 'Kunustoria Area' },
+          mine: { mine_en: 'Kunustoria Colliery' },
+          acqu_mode: { name: 'CBA Act, 1957' },
+          plot_schedule: [
+            {
+              schedule_id: BigInt(1),
+              plot_no: '101',
+              total_ror_area: '5.2000',
+              total_poss_area: '5.2000',
+              jl_no: '45',
+              mouza: { mouza_name: 'Pandaveswar' },
+            },
+            {
+              schedule_id: BigInt(2),
+              plot_no: '102',
+              total_ror_area: '3.8000',
+              total_poss_area: '3.8000',
+              jl_no: '45',
+              mouza: { mouza_name: 'Pandaveswar' },
+            },
+          ],
+        },
+      }
+
+      vi.mocked(db.record.findFirst).mockResolvedValue(mockRecord as any)
+
+      const result = await resolver.resolve('poss-rec-001', {
+        nominee_name: 'Anupam Roy',
+        landloser_name: 'Biren Roy',
+      })
+
+      // Header fields
+      expect(result.fields.ProposalNo).toBe('PROP/ECL/2026/088')
+      expect(result.fields.CollieryName).toBe('Kunustoria Colliery')
+      expect(result.fields.AreaName).toBe('Kunustoria Area')
+      expect(result.fields.NomineeName).toBe('Anupam Roy')
+      expect(result.fields.LandloserName).toBe('Biren Roy')
+
+      // Approval & Sanction
+      expect(result.fields.ApprovalRef).toBe('CMD/ECL/2026/APRV/101')
+      expect(result.fields.AcquisitionMode).toBe('CBA Act, 1957')
+      expect(result.fields.GazetteRef).toBe('S.O. 452(E) CBA Act u/s 9(1)')
+      expect(result.fields.IsPackageDeal).toBe('Yes')
+
+      // Statutory Invariants (Items 12-18)
+      expect(result.fields.LyingOverApprovedWorkingArea).toBe('Yes')
+      expect(result.fields.PriorAcquisitionStatus).toContain('Never acquired')
+      expect(result.fields.AcquiredByErstwhileManagement).toBe('No')
+      expect(result.fields.AffectedBeforeNationalisation).toBe('No')
+      expect(result.fields.RecordedInBoundPagedBook.toLowerCase()).toContain('bound paged')
+      expect(result.fields.MutatedInFavorOfEcl).toContain('MUT/REV/2026/99')
+
+      // Signatories
+      expect(result.fields.UnitSurveyor).toBe('Unit Surveyor')
+      expect(result.fields.CollieryManagerAgent).toBe('Manager / Agent (Colliery)')
+
+      // 12-column table
+      expect(result.tables.OfferedLandPossessionTable).toHaveLength(2)
+      expect(result.tables.OfferedLandPossessionTable[0].plot_no).toBe('101')
+      expect(result.tables.OfferedLandPossessionTable[0].poss_cba).toBe('5.2000')
+      expect(result.tables.OfferedLandPossessionTable[0].poss_direct_purchase).toBe('0.0000')
+    })
+
+    it('returns safe fallback defaults when no entity is found', async () => {
+      vi.mocked(db.record.findFirst).mockResolvedValue(null)
+      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null)
+      vi.mocked(db.application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+
+      const result = await resolver.resolve('unknown-possession-id')
+
+      expect(result.fields.Status).toBe('NOT_FOUND')
+      expect(result.fields.NomineeName).toBe('N/A')
+      expect(result.tables.OfferedLandPossessionTable).toEqual([])
+    })
+  })
+
+  // =========================================================================
+  // 3. FormDCompensationRegisterResolver Tests
+  // =========================================================================
+  describe('FormDCompensationRegisterResolver (Compensation & R&R Register)', () => {
+    let resolver: FormDCompensationRegisterResolver
+
+    beforeEach(() => {
+      resolver = new FormDCompensationRegisterResolver()
+    })
+
+    it('resolves 25-column register table, financial breakdown, and cryptographic ledger hash', async () => {
+      const mockOrder = {
+        order_id: 'ord-d-001',
+        order_no: 'DO/ECL/2026/007',
+        proposal_id: 'prop-001',
+        order_type: 'LAND_COMP',
+        payee_type: 'INDIVIDUAL',
+        payee_pan_last4: '8899',
+        total_amount: '2400000.00',
+        amount_land: '1200000.00',
+        amount_rnr: '1200000.00',
+        status: 'EXECUTED',
+        rtgs_urn: 'RTGS-P260901-778899',
+        executed_ts: BigInt(1762416000),
+        order_line: [
+          {
+            line_id: 'line-1',
+            order_id: 'ord-d-001',
+            amount: '2400000.00',
+            covers_land: true,
+            monetary_in_lieu: false,
+            share_register: {
+              plot_no: '205/1',
+              mouza: 'Pandaveswar',
+              landowner_name: 'Bimal Kanti Ghosh',
+              share_acres: '1.2500',
+            },
+          },
+        ],
+        form_d_ledger: [
+          {
+            id: 'ledger-001',
+            payee_name: 'Bimal Kanti Ghosh',
+            paid_at: new Date('2026-10-25'),
+            state: 'executed',
+            rtgs_utr_reference: 'UTR-2026-AXIS-998811',
+            row_hash: '0xabc123789fed456hash',
+            idempotency_key: 'IDEMP-DO-007',
+          },
+        ],
+        acq_proposal: {
+          proposal_id: 'prop-001',
+          proposal_no: 'PROP/KOCP/2026',
+          project: {
+            projCd: 'KOCP',
+            projNm: 'Kunustoria OCP',
+            area_cd: 'KUNUSTORIA',
+            mine_cd: 'KOCP-MINE',
+          },
+          area: { area_name: 'Kunustoria Area' },
+          mine: { mine_en: 'Kunustoria Colliery' },
+        },
+      }
+
+      vi.mocked(db.order.findFirst).mockResolvedValue(mockOrder as any)
+
+      const result = await resolver.resolve('ord-d-001')
+
+      // Assertions on Header & Proposal
+      expect(result.fields.RegisterTitle).toContain('COMPENSATION AND R&R REGISTER (FORM - D)')
+      expect(result.fields.AwardNo).toBe('DO/ECL/2026/007')
+      expect(result.fields.CollieryName).toBe('Kunustoria Colliery')
+      expect(result.fields.AreaName).toBe('Kunustoria Area')
+
+      // Payee & Bank Information
+      expect(result.fields.PayeeName).toBe('Bimal Kanti Ghosh')
+      expect(result.fields.PayeePan).toContain('8899')
+
+      // Financial breakdown
+      expect(result.fields.LandValueRs).toContain('12,00,000')
+      expect(result.fields.SolatiumRs).toContain('12,00,000') // 100% Solatium
+      expect(result.fields.GrossAmountRs).toContain('24,00,000')
+
+      // Tracking & Cryptographic Hash
+      expect(result.fields.RtgsUtr).toBe('UTR-2026-AXIS-998811')
+      expect(result.fields.IdempotencyKey).toBe('IDEMP-DO-007')
+      expect(result.fields.LedgerHash).toBe('0xabc123789fed456hash')
+
+      // Signatories
+      expect(result.fields.UnitSurveyor).toContain('Unit Surveyor')
+      expect(result.fields.CollieryManager).toContain('Manager')
+      expect(result.fields.AreaLandOfficer).toContain('Area Land Dealing Officer')
+
+      // 25-column register table
+      expect(result.tables.CompensationRegisterTable).toHaveLength(1)
+      expect(result.tables.CompensationRegisterTable[0].awardee_name).toBe('Bimal Kanti Ghosh')
+      expect(result.tables.CompensationRegisterTable[0].plot_no).toBe('205/1')
+      expect(result.tables.CompensationRegisterTable[0].mouza).toBe('Pandaveswar')
+
+      // Plots table
+      expect(result.tables.PlotsTable).toHaveLength(1)
+      expect(result.tables.PlotsTable[0].plot_no).toBe('205/1')
+      expect(result.tables.PlotsTable[0].area_acres).toBe('1.2500')
+    })
+
+    it('resolves seamlessly from compensation_payroll with compensation lines', async () => {
+      const mockPayroll = {
+        id: 'pay-001',
+        payroll_code: 'PAY/KOCP/2026/01',
+        award_no: 'AWD/CBA/2026/55',
+        entry_ts: new Date('2026-09-01'),
+        total_award: '1500000.00',
+        project: {
+          projCd: 'KOCP',
+          projNm: 'Kunustoria OCP',
+        },
+        compensation_payroll_line: [
+          {
+            id: 'line-pay-1',
+            landowner_name: 'Savitri Devi',
+            plot_no: '303',
+            own_share_acres: '0.8500',
+            land_value: '500000.00',
+            asset_value: '100000.00',
+            solatium_amount: '500000.00',
+            escalation_amount: '60000.00',
+            total_award: '1160000.00',
+            payee_pan_last4: '5544',
+            monetary_in_lieu: false,
+          },
+        ],
+      }
+
+      vi.mocked(db.order.findFirst).mockResolvedValue(null)
+      vi.mocked(db.form_d_ledger.findFirst).mockResolvedValue(null)
+      vi.mocked(db.compensation_payroll.findFirst).mockResolvedValue(mockPayroll as any)
+
+      const result = await resolver.resolve('pay-001')
+
+      expect(result.fields.AwardNo).toBe('AWD/CBA/2026/55')
+      expect(result.fields.PayeeName).toBe('Savitri Devi')
+      expect(result.fields.LandValueRs).toContain('5,00,000')
+      expect(result.fields.SolatiumRs).toContain('5,00,000')
+      expect(result.fields.AssetCompRs).toContain('1,00,000')
+      expect(result.tables.CompensationRegisterTable).toHaveLength(1)
+      expect(result.tables.CompensationRegisterTable[0].plot_no).toBe('CS 3')
+    })
+
+    it('returns safe fallback defaults when no entity is found', async () => {
+      vi.mocked(db.order.findFirst).mockResolvedValue(null)
+      vi.mocked(db.form_d_ledger.findFirst).mockResolvedValue(null)
+      vi.mocked(db.compensation_payroll.findFirst).mockResolvedValue(null)
+      vi.mocked(db.form_i_claim.findFirst).mockResolvedValue(null)
+      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null)
+
+      const result = await resolver.resolve('unknown-d-id')
+
+      expect(result.fields.Status).toBe('NOT_FOUND')
+      expect(result.fields.PayeeName).toBe('N/A')
+      expect(result.tables.CompensationRegisterTable).toEqual([])
+    })
+  })
+
+  // =========================================================================
+  // 4. FormVIIIResolver Tests
+  // =========================================================================
+  describe('FormVIIIResolver (Land Utilisation Certificate)', () => {
+    let resolver: FormVIIIResolver
+
+    beforeEach(() => {
+      resolver = new FormVIIIResolver()
+    })
+
+    it('resolves 8 statutory items, mining utilisation table, and 6 signatories', async () => {
+      const mockApp = {
+        application_id: 'app-viii-001',
+        application_code: 'EMP/PROP/KOCP/2026/09',
+        nominee_name: 'Prakash Mahato',
+        entry_ts: BigInt(1762416000),
+        form_v_data: {
+          NomineeName: 'Prakash Mahato',
+          FatherHusbandName: 'Chittaranjan Mahato',
+        },
+        nominee_pool: {
+          pool_id: 'pool-viii-001',
+          nominee_name: 'Prakash Mahato',
+          land_owner: {
+            full_name: 'Chittaranjan Mahato',
+          },
+          nominee_pool_contribution: [
+            {
+              id: 'c-1',
+              share_acres: '2.0000',
+              plot_id: '501',
+              share_register: {
+                plot_no: '501',
+                mouza: 'Ukhra',
+                landowner_name: 'Chittaranjan Mahato',
+                acq_mode_id: 1, // CBA Act
+              },
+            },
+          ],
+        },
+        project: {
+          projCd: 'KOCP',
+          projNm: 'Kunustoria OCP',
+          area_cd: 'KUNUSTORIA',
+          mine_cd: 'KOCP-MINE',
+        },
+      }
+
+      const mockProposal = {
+        proposal_id: 'prop-viii-001',
+        proposal_no: 'PROP/ECL/2026/UTIL',
+        proposal_dt: new Date('2026-03-01'),
+        acq_mode_id: BigInt(1),
+        purpose_justification: 'Overburden Dump & Coal Extraction Zone',
+        pr_scheme_ref_no: 'MP/ECL/KOCP/2025/REV2',
+        gazette_s9_ref: 'S.O. 987(E)',
+        notification_dt: new Date('2026-02-15'),
+        project: {
+          projCd: 'KOCP',
+          projNm: 'Kunustoria OCP',
+          area_cd: 'KUNUSTORIA',
+          mine_cd: 'KOCP-MINE',
+        },
+        area: { area_name: 'Kunustoria Area' },
+        mine: { mine_en: 'Kunustoria Colliery' },
+        record: [
+          {
+            possession_id: 'poss-1',
+            taken_ts: BigInt(1762416000),
+          },
+        ],
+      }
+
+      vi.mocked(db.application.findFirst).mockResolvedValue(mockApp as any)
+      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(mockProposal as any)
+
+      const result = await resolver.resolve('app-viii-001')
+
+      // Header & Nominee
+      expect(result.fields.CollieryName).toBe('Kunustoria Colliery')
+      expect(result.fields.AreaName).toBe('Kunustoria Area')
+      expect(result.fields.NomineeName).toBe('Prakash Mahato')
+      expect(result.fields.FatherHusbandName).toBe('Chittaranjan Mahato')
+
+      // Proposal References
+      expect(result.fields.EmploymentProposalRef).toBe('EMP/PROP/KOCP/2026/09')
+      expect(result.fields.PossessionNoticeRefAndDate).toContain('S.O. 987(E)')
+
+      // Invariants
+      expect(result.fields.UnderPhysicalPossessionForWorkings).toContain('physical possession')
+      expect(result.fields.LyingOverApprovedWorkingArea).toContain('approved working area')
+      expect(result.fields.MaintainedInBoundPagedRegister.toLowerCase()).toContain('bound paged')
+      expect(result.fields.MiningPlanApprovalRef).toBe('MP/ECL/KOCP/2025/REV2')
+
+      // 6 Signatories
+      expect(result.fields.LandClerk).toBe('Land Clerk / Amin / Rev. Inspector')
+      expect(result.fields.Surveyor).toBe('Surveyor / Survey Officer')
+      expect(result.fields.Manager).toBe('Manager (Colliery)')
+      expect(result.fields.Agent).toBe('Agent')
+      expect(result.fields.AreaLandOfficer).toBe('Area Land Dealing Officer')
+      expect(result.fields.AreaGM).toBe('Area General Manager')
+
+      // 18-column table
+      expect(result.tables.OfferedPlotsUtilisationTable).toHaveLength(1)
+      expect(result.tables.OfferedPlotsUtilisationTable[0].plot_no).toBe('501')
+      expect(result.tables.OfferedPlotsUtilisationTable[0].offered_cba).toBe('2.0000')
+      expect(result.tables.OfferedPlotsUtilisationTable[0].purpose_of_possession).toContain('Overburden Dump')
+    })
+
+    it('returns safe fallback defaults when no entity is found', async () => {
+      vi.mocked(db.application.findFirst).mockResolvedValue(null)
+      vi.mocked(db.employment_nominee_pool.findFirst).mockResolvedValue(null)
+      vi.mocked(db.acq_proposal.findFirst).mockResolvedValue(null)
+      vi.mocked(db.record.findFirst).mockResolvedValue(null)
+
+      const result = await resolver.resolve('unknown-viii-id')
+
+      expect(result.fields.Status).toBe('NOT_FOUND')
+      expect(result.fields.NomineeName).toBe('N/A')
+      expect(result.tables.OfferedPlotsUtilisationTable).toEqual([])
+    })
+  })
+
+  // =========================================================================
+  // 5. ResolverRegistry Integration Tests
+  // =========================================================================
+  describe('ResolverRegistry Registration', () => {
+    it('successfully registers and resolves instances of Form-B, Form-C, Form-D, Form-VIII', () => {
+      const registry = new ResolverRegistry()
+
+      expect(registry.hasResolver('FORM_B')).toBe(true)
+      expect(registry.getResolver('FORM_B')).toBeInstanceOf(FormBResolver)
+
+      expect(registry.hasResolver('FORM_C')).toBe(true)
+      expect(registry.getResolver('FORM_C')).toBeInstanceOf(FormCResolver)
+
+      expect(registry.hasResolver('FORM_D')).toBe(true)
+      expect(registry.getResolver('FORM_D')).toBeInstanceOf(FormDCompensationRegisterResolver)
+
+      expect(registry.hasResolver('FORM_VIII')).toBe(true)
+      expect(registry.getResolver('FORM_VIII')).toBeInstanceOf(FormVIIIResolver)
+    })
+  })
+})
+

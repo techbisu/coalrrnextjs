@@ -136,7 +136,18 @@ export function MasterFormDialog({
   return (
     <>
       {/* Trigger */}
-      <span onClick={() => setOpen(true)}>
+      <span
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        onClick={() => setOpen(true)}
+        className="inline-flex cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-ring rounded-md"
+      >
         {trigger ?? (
           <Button className="bg-brand hover:bg-brand/90 text-white">
             <Plus className="mr-2 h-4 w-4" />

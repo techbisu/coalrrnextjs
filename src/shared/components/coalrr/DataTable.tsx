@@ -236,7 +236,7 @@ export function DataTable<T>({
                   className={cn(
                     'transition-colors',
                     idx % 2 === 1 && 'bg-muted/20',
-                    onRowClick && 'cursor-pointer hover:bg-warning-soft dark:hover:bg-warning-soft950/30',
+                    onRowClick && 'cursor-pointer hover:bg-warning-soft dark:hover:bg-warning-soft/30',
                   )}
                 >
                   {columns.map((c) => (

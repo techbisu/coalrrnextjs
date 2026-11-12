@@ -1,25 +1,27 @@
 import { createSession } from '@/lib/auth'
 import { createCitizenSession, findCitizenByMobile } from '@/lib/citizen-auth'
 import { adminUserRepository } from '@/infrastructure/di/Container'
-import { ok, badRequest, serverError, readJson } from '../../_lib'
+import { ok, badRequest, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
 import { verifyOTP } from '@/lib/otp'
+import { z } from 'zod'
+
+const VerifyOTPSchema = z.object({
+  sessionId: z.string(),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{ sessionId?: string; otp?: string }>(req)
-
-    if (!body?.sessionId || !body?.otp) {
-      return badRequest('sessionId and otp are required')
-    }
-
-    if (!/^\d{6}$/.test(body.otp)) {
-      return badRequest('OTP must be exactly 6 digits')
+    const body = await req.json()
+    const parsed = VerifyOTPSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }
 
     const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
     const userAgent = req.headers.get('user-agent') || undefined
-    const verification = await verifyOTP(body.sessionId, body.otp, { ipAddress, userAgent })
+    const verification = await verifyOTP(parsed.data.sessionId, parsed.data.otp, { ipAddress, userAgent })
 
     if (!verification.success || !verification.session) {
       return badRequest(verification.error || 'Invalid OTP')

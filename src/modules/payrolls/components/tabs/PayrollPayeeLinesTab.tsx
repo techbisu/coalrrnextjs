@@ -330,7 +330,7 @@ export function PayrollPayeeLinesTab({ payroll }: PayrollPayeeLinesProps) {
         {lines.length > 0 && (
           <div className="mt-4 flex items-center justify-between rounded-lg bg-success-soft/70 p-3 border border-success dark:bg-success-soft/30 dark:border-success">
             <div>
-              <span className="text-xs font-semibold text-success-soft-foreground900 dark:text-success-soft-foreground">
+              <span className="text-xs font-semibold text-success-soft-foreground">
                 {t('payees_grand_total', 'Audited Batch Grand Total')}
               </span>
               <p className="text-xs text-success-soft-foreground/80 dark:text-success">

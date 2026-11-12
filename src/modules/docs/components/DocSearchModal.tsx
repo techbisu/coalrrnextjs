@@ -54,10 +54,12 @@ export function DocSearchModal({ isOpen, onClose, allDocs }: DocSearchModalProps
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-xl p-0 gap-0 overflow-hidden bg-popover border-border text-popover-foreground shadow-2xl">
         <DialogHeader className="p-4 border-b border-border bg-muted/50 flex flex-row items-center gap-3 space-y-0">
+          <DialogTitle className="sr-only">Search Documentation</DialogTitle>
           <Search className="w-4 h-4 text-brand shrink-0" />
           <Input
             type="text"
             placeholder="Search documentation by title, category, or path..."
+            aria-label="Search documentation"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus

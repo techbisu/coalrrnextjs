@@ -304,8 +304,8 @@ export function WorkflowActionCommandCenter({
           <div className="space-y-4 py-4">
             {/* Blocking Reasons Alert Banner */}
             {!canExecute && blockingReasons.length > 0 && (
-              <div className="rounded-lg bg-destructive-soft p-3 text-xs text-destructive-soft-foreground800 dark:bg-destructive-soft/40 dark:text-destructive-soft-foreground200 border border-destructive dark:border-destructive space-y-1">
-                <div className="flex items-center gap-2 font-semibold text-destructive-soft-foreground900 dark:text-destructive-soft-foreground100">
+              <div className="rounded-lg bg-destructive-soft p-3 text-xs text-destructive-soft-foreground dark:bg-destructive-soft/40 dark:text-destructive-soft-foreground border border-destructive dark:border-destructive space-y-1">
+                <div className="flex items-center gap-2 font-semibold text-destructive-soft-foreground">
                   <ShieldAlert className="h-4 w-4 shrink-0 text-destructive" />
                   <span>Workflow Transition Blocked by Prerequisites</span>
                 </div>

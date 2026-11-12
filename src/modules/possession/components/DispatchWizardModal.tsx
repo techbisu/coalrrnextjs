@@ -17,6 +17,7 @@ import { Checkbox } from '@/shared/components/ui/checkbox'
 import { CollapsibleSectionCard } from '@/shared/components/coalrr/CollapsibleSectionCard'
 import { Can } from '@/core/authorization/components/Can'
 import { UnlockGateStatus } from '@/modules/possession/interfaces/IPossessionRepository'
+import { UserSelect } from '@/shared/components/coalrr/selects'
 import { toast } from 'sonner'
 import {
   CheckCircle2,
@@ -58,7 +59,8 @@ export function DispatchWizardModal({
 }: DispatchWizardModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [selectedPlotIds, setSelectedPlotIds] = useState<string[]>([])
-  const [assignedOfficer, setAssignedOfficer] = useState('R. Sharma (Unit Surveyor)')
+  const [assignedOfficerId, setAssignedOfficerId] = useState('')
+  const [assignedOfficer, setAssignedOfficer] = useState('')
   const qc = useQueryClient()
 
   // 1. Fetch Unlock Gate Status
@@ -108,7 +110,7 @@ export function DispatchWizardModal({
           action: 'dispatch',
           proposal_id: proposalId,
           schedule_ids: numericIds.length > 0 ? numericIds : [1],
-          dispatched_to: assignedOfficer,
+          dispatched_to: assignedOfficer || assignedOfficerId || 'Field Surveyor',
           purpose_of_possession: 'Coal Mining & Associated Surface Operations',
         }),
       })
@@ -257,7 +259,7 @@ export function DispatchWizardModal({
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-destructive bg-destructive-soft p-3 text-xs text-destructive-soft-foreground800 space-y-1">
+                    <div className="rounded-lg border border-destructive bg-destructive-soft p-3 text-xs text-destructive-soft-foreground space-y-1">
                       <div className="flex items-center gap-2 font-semibold">
                         <XCircle className="h-4 w-4 text-destructive shrink-0" />
                         <span>Possession Locked — {gate?.blockers.length || 1} Blockers Active</span>
@@ -383,16 +385,18 @@ export function DispatchWizardModal({
             {/* Field Officer Assignment */}
             <div className="space-y-2">
               <label className="font-semibold block">Assign to Field Surveyor / Officer:</label>
-              <select
-                value={assignedOfficer}
-                onChange={(e) => setAssignedOfficer(e.target.value)}
-                className="h-9 w-full rounded-md border border-border bg-background px-3 text-xs"
-              >
-                <option value="R. Sharma (Unit Surveyor)">R. Sharma (Unit Surveyor — ID: US-402)</option>
-                <option value="A. Mukherjee (Head Surveyor)">A. Mukherjee (Head Surveyor — ID: HS-109)</option>
-                <option value="S. Soren (Junior Surveyor)">S. Soren (Junior Surveyor — ID: JS-204)</option>
-                <option value="P. Verma (Revenue Inspector)">P. Verma (Revenue Inspector — ID: RI-088)</option>
-              </select>
+              <UserSelect
+                roleFilter="surveyor"
+                value={assignedOfficerId}
+                onChange={(val, opt) => {
+                  const selectedVal = Array.isArray(val) ? val[0] : val
+                  const selectedOpt = Array.isArray(opt) ? opt[0] : opt
+                  setAssignedOfficerId(selectedVal ? String(selectedVal) : '')
+                  setAssignedOfficer(selectedOpt?.label || (selectedVal ? String(selectedVal) : ''))
+                }}
+                placeholder="Select Field Surveyor / Officer..."
+                className="w-full text-xs"
+              />
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Smartphone className="h-3.5 w-3.5 text-primary" />
                 <span>Authorized Mobile Device: MOBILE-A1923 (Android 14, last sync 3m ago)</span>
@@ -421,7 +425,7 @@ export function DispatchWizardModal({
                 </li>
                 <li className="flex justify-between">
                   <span>Assigned Field Officer:</span>
-                  <span className="font-semibold text-foreground">{assignedOfficer}</span>
+                  <span className="font-semibold text-foreground">{assignedOfficer || 'Not selected'}</span>
                 </li>
                 <li className="flex justify-between">
                   <span>Statutory Mode:</span>

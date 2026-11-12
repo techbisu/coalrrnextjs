@@ -243,7 +243,7 @@ function PoolingGauge({
       <div className="mt-4 h-4 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
-            met ? 'bg-success/10' : 'bg-warning-soft0'
+            met ? 'bg-success/10' : 'bg-warning'
           }`}
           style={{ width: `${pct}%` }}
         />
@@ -385,7 +385,7 @@ function PublicListView() {
                             <Button
                               size="sm"
                               onClick={() => handleNominate(claim)}
-                              className="gap-1.5 bg-brand text-white hover:bg-warning-soft700"
+                              className="gap-1.5 bg-brand text-white hover:bg-brand/90"
                             >
                               <UserPlus className="h-3.5 w-3.5" />
                               Nominate
@@ -426,7 +426,7 @@ function PublicListView() {
                       key={poolId}
                       type="button"
                       onClick={() => handleTrack(poolId)}
-                      className="group flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4 text-left transition-colors hover:border-warning hover:bg-warning-soft/50 dark:hover:border-warning dark:hover:bg-warning-soft950/30"
+                      className="group flex flex-col gap-3 rounded-lg border border-border/60 bg-card p-4 text-left transition-colors hover:border-warning hover:bg-warning-soft/50 dark:hover:border-warning dark:hover:bg-warning-soft/30"
                     >
                       <div className="flex items-start justify-between">
                         <div className="min-w-0 flex-1">
@@ -738,6 +738,7 @@ function EclListView() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search nominee or PAN..."
+            aria-label="Search nominee or PAN"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-9 pl-8 pr-8 text-xs"
@@ -746,6 +747,8 @@ function EclListView() {
             <button
               type="button"
               onClick={() => setSearch('')}
+              aria-label="Clear search"
+              title="Clear search"
               className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
@@ -1116,7 +1119,7 @@ function NominationFormFields({
             <Button
               type="submit"
               disabled={!canSubmit}
-              className="gap-2 bg-brand px-6 text-white hover:bg-warning-soft700 disabled:opacity-50"
+              className="gap-2 bg-brand px-6 text-white hover:bg-brand/90 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

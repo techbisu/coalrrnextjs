@@ -339,9 +339,16 @@ export function DocumentUploader({
                           </div>
                           {pf.status === 'pending' && <span className="text-xs text-muted-foreground shrink-0">{t('pending', 'Pending')}</span>}
                           {pf.status === 'uploading' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
-                          {pf.status === 'success' && <CheckCircle2 className="h-4 w-4 text-success500 shrink-0" />}
+                          {pf.status === 'success' && <CheckCircle2 className="h-4 w-4 text-success shrink-0" />}
                           {pf.status === 'error' && (
-                            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleRemovePending(pf.id)}>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6 shrink-0" 
+                              aria-label="Delete pending upload"
+                              title="Delete pending upload"
+                              onClick={() => handleRemovePending(pf.id)}
+                            >
                               <X className="h-4 w-4" />
                             </Button>
                           )}
@@ -373,6 +380,7 @@ export function DocumentUploader({
                   <Input
                     type="search"
                     placeholder="Search your uploaded files..."
+                    aria-label="Search uploaded files"
                     className="pl-9 w-full"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -422,6 +430,7 @@ export function DocumentUploader({
                           size="icon"
                           className="h-8 w-8 shrink-0 text-muted-foreground hover:text-primary z-10 mr-2"
                           title="Preview file"
+                          aria-label="Preview file"
                           onClick={(e) => {
                             e.stopPropagation()
                             if (doc.id) window.open(`/api/files/${doc.id}/download`, '_blank')
@@ -459,7 +468,7 @@ export function DocumentUploader({
               </div>
               <div className="flex items-center space-x-2 shrink-0">
                 {doc.virus_scan_status === 'clean' ? (
-                  <ShieldCheck className="h-4 w-4 text-success500" />
+                  <ShieldCheck className="h-4 w-4 text-success" />
                 ) : doc.virus_scan_status === 'scanning' ? (
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 ) : (
@@ -470,6 +479,8 @@ export function DocumentUploader({
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                    aria-label="Remove document"
+                    title="Remove document"
                     onClick={(e) => {
                       e.preventDefault()
                       onRemove?.(doc)

@@ -573,6 +573,7 @@ export function NominationClaimFormAView() {
                   <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
                     placeholder="Search by Plot No, Mouza, Claim Code, Claimant Name..."
+                    aria-label="Search by Plot No, Mouza, Claim Code, Claimant Name"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-8 h-9 text-xs border-slate-300"
@@ -1177,6 +1178,7 @@ export function NominationClaimFormAView() {
                 <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search by Nominee Name, Aadhaar/EPIC, Claimant, Plot No, Claim Code..."
+                  aria-label="Search by Nominee Name, Aadhaar/EPIC, Claimant, Plot No, Claim Code"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8 h-9 text-xs border-slate-300"

@@ -44,7 +44,7 @@ import { useRole } from '@/core/authorization/hooks/useRole'
 import { usePermission } from '@/core/authorization/hooks/usePermission'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
-import { CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
 import {
   WorkflowActionSchema,
   type WorkflowActionInput,
@@ -239,15 +239,15 @@ export function UnifiedRoutingActionDialog({
     queryKey: ['workflow-route-preview', entityType, entityId, watchedAction, watchedToState],
     queryFn: async () => {
       const transitionParam = watchedAction === 'RETURN' ? 'return' : watchedToState || 'forward'
-      let moduleParam = 'LAND_SCHEDULE'
+      let moduleParam: string = MODULE_CODES.LAND_SCHEDULE
       if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
-        moduleParam = 'COMPENSATION_PAYROLL'
+        moduleParam = MODULE_CODES.COMPENSATION_PAYROLL
       } else if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
-        moduleParam = 'RNR_PAYROLL'
+        moduleParam = MODULE_CODES.RNR_PAYROLL
       } else if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
-        moduleParam = 'PAF_CENSUS'
+        moduleParam = MODULE_CODES.PAF_CENSUS
       } else if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
-        moduleParam = 'EMPLOYMENT_APP'
+        moduleParam = MODULE_CODES.EMPLOYMENT_APP
       }
       const res = await fetch(
         `/api/workflow/route-preview/${moduleParam}/${encodeURIComponent(entityType)}/${encodeURIComponent(

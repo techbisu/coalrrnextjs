@@ -1,7 +1,8 @@
 import { PrismaLedgerEntryRepository } from '@/infrastructure/persistence/repositories/PrismaLedgerEntryRepository'
 import { PrismaRnrPayrollRepository } from '@/infrastructure/persistence/repositories/PrismaRnrPayrollRepository'
 import { PrismaPayrollsRepository } from '@/infrastructure/persistence/repositories/PrismaPayrollsRepository'
-import { InMemoryColonyPlotRepository } from '@/infrastructure/persistence/repositories/InMemoryColonyPlotRepository'
+import { PrismaColonyPlotRepository } from '@/infrastructure/persistence/repositories/PrismaColonyPlotRepository'
+import { db } from '@/lib/db'
 
 import { ListLedgerEntriesUseCase } from '@/application/use-cases/ledger/ListLedgerEntriesUseCase'
 import { AppendLedgerEntryUseCase } from '@/application/use-cases/ledger/AppendLedgerEntryUseCase'
@@ -34,7 +35,7 @@ const globalForFinanceDI = globalThis as unknown as {
   ledgerEntryRepository: PrismaLedgerEntryRepository | undefined
   rnrPayrollRepository: PrismaRnrPayrollRepository | undefined
   payrollsRepository: PrismaPayrollsRepository | undefined
-  colonyPlotRepository: InMemoryColonyPlotRepository | undefined
+  colonyPlotRepository: PrismaColonyPlotRepository | undefined
   listLedgerEntriesUseCase: ListLedgerEntriesUseCase | undefined
   appendLedgerEntryUseCase: AppendLedgerEntryUseCase | undefined
   rnrPayrollQueryService: RnrPayrollQueryService | undefined
@@ -62,7 +63,7 @@ const globalForFinanceDI = globalThis as unknown as {
 export const ledgerEntryRepository = globalForFinanceDI.ledgerEntryRepository ?? new PrismaLedgerEntryRepository()
 export const rnrPayrollRepository = globalForFinanceDI.rnrPayrollRepository ?? new PrismaRnrPayrollRepository()
 export const payrollsRepository = globalForFinanceDI.payrollsRepository ?? new PrismaPayrollsRepository()
-export const colonyPlotRepository = globalForFinanceDI.colonyPlotRepository ?? new InMemoryColonyPlotRepository()
+export const colonyPlotRepository = globalForFinanceDI.colonyPlotRepository ?? new PrismaColonyPlotRepository(db)
 
 export const listLedgerEntriesUseCase = globalForFinanceDI.listLedgerEntriesUseCase ?? new ListLedgerEntriesUseCase(ledgerEntryRepository)
 export const appendLedgerEntryUseCase = globalForFinanceDI.appendLedgerEntryUseCase ?? new AppendLedgerEntryUseCase(ledgerEntryRepository)

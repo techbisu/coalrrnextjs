@@ -64,15 +64,15 @@ export function FileManager({ entity_type, entity_id, module_name, initialFiles 
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="icon" onClick={() => setPreviewFile(file)} title="Preview">
+                      <Button variant="outline" size="icon" onClick={() => setPreviewFile(file)} title="Preview" aria-label="Preview file">
                         <Eye className="w-4 h-4" />
                       </Button>
-                      <Button variant="outline" size="icon" asChild title="Download">
+                      <Button variant="outline" size="icon" asChild title="Download" aria-label="Download file">
                         <a href={`/api/files/${file.id}/download`} download>
                           <Download className="w-4 h-4" />
                         </a>
                       </Button>
-                      <Button variant="destructive" size="icon" onClick={() => handleDelete(file.id)} title="Delete">
+                      <Button variant="destructive" size="icon" onClick={() => handleDelete(file.id)} title="Delete" aria-label="Delete file">
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>

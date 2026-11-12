@@ -3,15 +3,25 @@ import { ok, badRequest, serverError } from '../../../../_lib'
 import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { checkConvergenceUseCase, Container } from '@/infrastructure/di/Container'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
 
-export async function POST(_req: NextRequest, ctx: Ctx) {
+const ConvergenceCheckSchema = z.object({}).optional()
+
+export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const auth = await authorizeApi('disbursement.view')
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
+
+    // Body-safeParse (empty body expected)
+    const body = await req.json().catch(() => ({}))
+    const parsed = ConvergenceCheckSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     const result = await checkConvergenceUseCase.execute({ order_id: id })
 

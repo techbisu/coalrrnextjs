@@ -62,7 +62,13 @@ export function NotificationCenter({ user_id }: { user_id: string }) {
                 <Check className="mr-1 h-3 w-3" /> Mark all read
               </Button>
             )}
-            <Button variant="ghost" size="icon" className="h-7 w-7">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-7 w-7"
+              aria-label="Notification settings"
+              title="Notification settings"
+            >
               <Settings className="h-4 w-4" />
             </Button>
           </div>
@@ -89,7 +95,14 @@ export function NotificationCenter({ user_id }: { user_id: string }) {
                       <p className="text-xs text-muted-foreground uppercase">{new Date(n.entry_ts).toLocaleString()}</p>
                     </div>
                     {isUnread && (
-                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 rounded-full" onClick={() => markRead.mutate(n.id)}>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-6 w-6 shrink-0 rounded-full" 
+                        aria-label="Mark notification as read"
+                        title="Mark notification as read"
+                        onClick={() => markRead.mutate(n.id)}
+                      >
                         <Check className="h-3 w-3 text-success" />
                       </Button>
                     )}

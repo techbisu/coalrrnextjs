@@ -70,12 +70,29 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
                 value={editValue} 
                 onChange={(e) => setEditValue(e.target.value)}
                 className="h-8 max-w-[300px]"
+                aria-label="Edit translated text"
                 autoFocus
               />
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-success" onClick={() => handleSave(row.original.id)} disabled={isSaving}>
+              <Button 
+                size="icon" 
+                variant="ghost" 
+                className="h-8 w-8 text-success" 
+                aria-label="Save translation" 
+                title="Save translation" 
+                onClick={() => handleSave(row.original.id)} 
+                disabled={isSaving}
+              >
                 <Check className="h-4 w-4" />
               </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => setEditingId(null)} disabled={isSaving}>
+              <Button 
+                size="icon" 
+                variant="ghost" 
+                className="h-8 w-8 text-destructive" 
+                aria-label="Cancel editing" 
+                title="Cancel editing" 
+                onClick={() => setEditingId(null)} 
+                disabled={isSaving}
+              >
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -88,6 +105,8 @@ export function LocalizationDataTable({ data, total, page: currentPage, totalPag
               size="icon" 
               variant="ghost" 
               className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label="Edit translation"
+              title="Edit translation"
               onClick={() => {
                 setEditingId(row.original.id);
                 setEditValue(row.original.value);

@@ -117,7 +117,7 @@ export function PayrollAntiDupTab({ payroll }: PayrollAntiDupTabProps) {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-full ${isAllSigned ? 'bg-success-soft text-success dark:bg-success-soft900' : 'bg-primary/10 text-primary'}`}>
+              <div className={`flex h-8 w-8 items-center justify-center rounded-full ${isAllSigned ? 'bg-success-soft text-success dark:bg-success-soft/30' : 'bg-primary/10 text-primary'}`}>
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div>

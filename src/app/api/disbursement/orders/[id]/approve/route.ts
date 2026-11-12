@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { withRequestContext } from '@/app/api/_server'
 import { approveDisbursementOrderUseCase, Container } from '@/infrastructure/di/Container'
+import { z } from 'zod'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -13,12 +14,18 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!auth.success) return auth.response
 
     const { id } = await ctx.params
-    const body = await readJson<{ remarks?: string }>(req)
+
+    // Body-safeParse: optional remarks field for approval note
+    const body = await req.json()
+    const parsed = z.object({ remarks: z.string().optional() }).safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body')
+    }
 
     return withRequestContext(req, async () => {
       const result = await approveDisbursementOrderUseCase.execute({
         order_id: id,
-        remarks: body?.remarks,
+        remarks: parsed.data?.remarks,
         actor: String(auth.user.id),
       })
 

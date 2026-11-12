@@ -96,7 +96,13 @@ export function FileUploader({ module, entity_type, entity_id, multiple = false,
           {files.map((f, i) => (
             <div key={i} className="flex items-center justify-between p-2 border rounded-md text-sm">
               <span className="truncate">{f.name}</span>
-              <Button variant="ghost" size="icon" onClick={() => setFiles(files.filter((_, idx) => idx !== i))}>
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                aria-label="Remove uploaded file" 
+                title="Remove uploaded file" 
+                onClick={() => setFiles(files.filter((_, idx) => idx !== i))}
+              >
                 <X className="w-4 h-4" />
               </Button>
             </div>

@@ -30,7 +30,7 @@ export function PoolHeaderSection({ pool, onAddContribution }: PoolHeaderSection
     switch (status) {
       case 'THRESHOLD_MET': return 'bg-success/10 hover:bg-brand';
       case 'CONSUMED': return 'bg-info-solid hover:bg-info';
-      case 'FORMING': return 'bg-warning-soft0 hover:bg-brand';
+      case 'FORMING': return 'bg-warning text-warning-foreground hover:bg-brand';
       default: return 'bg-muted-foreground hover:bg-muted-foreground/90';
     }
   };

@@ -167,7 +167,7 @@ export function ApprovalPanel({
                     size="sm"
                     className={cn(
                       variant === 'default' && !blocked && 'bg-brand hover:bg-brand/90',
-                      variant === 'outline' && 'border-warning text-brand-foreground-strong hover:bg-warning-soft dark:hover:bg-warning-soft950',
+                      variant === 'outline' && 'border-warning text-brand-foreground-strong hover:bg-warning-soft dark:hover:bg-warning-soft/30',
                     )}
                   >
                     {t.label}

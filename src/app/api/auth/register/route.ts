@@ -3,45 +3,41 @@ import { db } from '@/lib/db'
 import { bindCitizenAccount, createCitizenSession } from '@/lib/citizen-auth'
 import { IdentityCryptoService } from '@/core/security/IdentityCryptoService'
 import { verifyOTP } from '@/lib/otp'
-import { ok, badRequest, serverError, readJson } from '../../_lib'
+import { ok, badRequest, serverError } from '../../_lib'
 import type { NextRequest } from 'next/server'
+import { z } from 'zod'
+
+const RegisterSchema = z.object({
+  pan_number: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, 'Valid 10-digit PAN format (e.g. ABCDE1234F) is required'),
+  dob: z.string().optional(),
+  name: z.string().min(1),
+  father_husband_name: z.string().optional(),
+  gender: z.string().optional(),
+  mobile: z.string().regex(/^\d{10}$/, 'Mobile must be 10 digits'),
+  otp: z.string().min(1),
+  sessionId: z.string().min(1),
+  consent_text: z.string().optional(),
+})
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await readJson<{
-      pan_number?: string
-      dob?: string
-      name?: string
-      father_husband_name?: string
-      gender?: string
-      mobile?: string
-      otp?: string
-      sessionId?: string
-      consent_text?: string
-    }>(req)
-
-    if (!body?.sessionId || !body?.otp) {
-      return badRequest('OTP session ID and verification code are required')
+    const body = await req.json()
+    const parsed = RegisterSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }
 
-    if (!body?.mobile || !body.name) {
-      return badRequest('Mobile and Name are required')
-    }
+    const { pan_number, dob, name, father_husband_name, gender, mobile, otp, sessionId, consent_text } = parsed.data
 
-    const mobileDigits = body.mobile.replace(/\D/g, '')
-    if (mobileDigits.length !== 10) {
-      return badRequest('Mobile must be 10 digits')
-    }
+    const mobileDigits = mobile.replace(/\D/g, '')
 
-    const pan = body.pan_number?.trim().toUpperCase()
-    if (!pan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan)) {
-      return badRequest('Valid 10-digit PAN format (e.g. ABCDE1234F) is required')
-    }
+    const pan = pan_number.trim().toUpperCase()
+    const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
     const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined
     const userAgent = req.headers.get('user-agent') || undefined
 
-    const verification = await verifyOTP(body.sessionId, body.otp, { ipAddress, userAgent })
+    const verification = await verifyOTP(sessionId, otp, { ipAddress, userAgent })
     if (!verification.success || !verification.session) {
       return badRequest(verification.error || 'Invalid OTP')
     }
@@ -49,8 +45,6 @@ export async function POST(req: NextRequest) {
     if (verification.session.contact_value !== mobileDigits) {
       return badRequest('OTP was not issued for this mobile number')
     }
-
-    const pan_hash = IdentityCryptoService.hashPAN(pan)!
 
     // Check if PAN already registered and active in citizen.account
     const existingCitizen = await db.account.findUnique({ where: { pan_hash } })
@@ -62,11 +56,11 @@ export async function POST(req: NextRequest) {
     const binding = await bindCitizenAccount({
       panNumber: pan,
       verifiedMobile: mobileDigits,
-      fullName: body.name.trim(),
-      fatherHusbandName: body.father_husband_name?.trim() || undefined,
-      gender: body.gender?.trim() || undefined,
-      dateOfBirth: body.dob?.trim() || undefined,
-      consentText: body.consent_text || 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
+      fullName: name.trim(),
+      fatherHusbandName: father_husband_name?.trim() || undefined,
+      gender: gender?.trim() || undefined,
+      dateOfBirth: dob?.trim() || undefined,
+      consentText: consent_text || 'I confirm that the provided name, father/husband name, gender, PAN, DOB and mobile details are accurate and belong to me as per official records.',
     })
 
     if (!binding.account) {

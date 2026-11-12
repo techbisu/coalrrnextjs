@@ -50,14 +50,32 @@ export class SubmitPafForVerificationUseCase
     }
 
     // Workflow transition — its Result is authoritative, never discarded.
-    const workflowResult = await pafWorkflowService.submitForVerification(
-      request.paf_id,
-      request.actor_user_id,
-    )
-    if (workflowResult.isFailure) return Fail(workflowResult.error)
+        const workflowResult = await pafWorkflowService.submitForVerification(
+          request.paf_id,
+          request.actor_user_id,
+        )
+        if (workflowResult.isFailure) return Fail(workflowResult.error)
 
-    await pafWorkflowService.onPhaseTransitioned(request.paf_id)
+        await pafWorkflowService.onPhaseTransitioned(request.paf_id)
 
-    return Ok({ new_state: 'FIELDSURVEY' })
+        // Publish PAF_SUBMITTED domain event
+        try {
+          const { EventBus } = await import('@/core/notifications/EventBus')
+          await EventBus.publish({
+            event_name: 'PAF_SUBMITTED',
+            module: 'paf',
+            entity_id: request.paf_id,
+            user_id: request.actor_user_id,
+            data: {
+              paf_id: request.paf_id,
+              new_state: 'FIELDSURVEY',
+              actor_user_id: request.actor_user_id,
+            },
+          })
+        } catch (eventErr: any) {
+          console.warn('[SubmitPafForVerificationUseCase] EventBus publish warning:', eventErr?.message)
+        }
+
+        return Ok({ new_state: 'FIELDSURVEY' })
   }
 }

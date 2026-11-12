@@ -36,11 +36,11 @@ import {
 const PROJECT_COLORS = [
   'bg-info-solid/10 text-info-soft-foreground border-info dark:text-info dark:border-info',
   'bg-success/10 text-success-soft-foreground border-success dark:text-success dark:border-success',
-  'bg-info-soft0/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
+  'bg-info/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
   'bg-warning/10 text-brand-foreground-strong border-warning dark:text-warning dark:border-warning',
-  'bg-destructive-soft0/10 text-destructive-soft-foreground border-destructive dark:text-destructive dark:border-destructive',
+  'bg-destructive/10 text-destructive-soft-foreground border-destructive dark:text-destructive dark:border-destructive',
   'bg-info-soft text-info-soft-foreground border-info dark:text-info dark:border-info',
-  'bg-info-soft0/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
+  'bg-info/10 text-info-soft-foreground border-info dark:text-info-soft-foreground dark:border-info',
   'bg-warning-soft text-warning-soft-foreground border-warning dark:text-warning dark:border-warning'
 ]
 
@@ -227,14 +227,14 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
                 <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-success"/> Land (ac)</span>
                 <span className="font-mono">{formatNumber(areaAcquired, 1)} / {formatNumber(areaLimit, 1)}</span>
               </div>
-              <Progress value={areaPct} className="h-1.5" indicatorClassName={areaPct > 100 ? 'bg-destructive' : areaPct >= 80 ? 'bg-warning-soft0' : 'bg-success/10'} />
+              <Progress value={areaPct} className="h-1.5" indicatorClassName={areaPct > 100 ? 'bg-destructive' : areaPct >= 80 ? 'bg-warning' : 'bg-success/10'} />
             </div>
             <div className="space-y-1">
               <div className="flex justify-between text-xs text-muted-foreground uppercase tracking-tight font-medium">
                 <span className="flex items-center gap-1"><IndianRupee className="h-3 w-3 text-warning"/> Budget</span>
                 <span className="font-mono">{budgetPct.toFixed(1)}%</span>
               </div>
-              <Progress value={budgetPct} className="h-1.5" indicatorClassName={budgetPct > 100 ? 'bg-destructive' : 'bg-warning-soft0'} />
+              <Progress value={budgetPct} className="h-1.5" indicatorClassName={budgetPct > 100 ? 'bg-destructive' : 'bg-warning'} />
             </div>
           </div>
         )
@@ -292,7 +292,7 @@ export function ProjectList({ projects, onSelectProject, selectedProjectId }: Pr
             <Button 
               variant="secondary" 
               size="sm"
-              className="h-8 text-xs font-semibold hover:bg-brand-soft hover:text-warning-soft-foreground dark:hover:bg-warning-soft900/50 dark:hover:text-warning"
+              className="h-8 text-xs font-semibold hover:bg-brand-soft hover:text-warning-soft-foreground dark:hover:bg-warning-soft/40 dark:hover:text-warning"
               onClick={(e) => {
                 e.stopPropagation()
                 onSelectProject(p.id)

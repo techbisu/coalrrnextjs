@@ -364,6 +364,7 @@ export function EntityFileManagerModal({
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                   <Input
                     placeholder="Search by file name or tag…"
+                    aria-label="Search by file name or tag"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-8 h-9 text-xs bg-muted/40 border-transparent focus:border-primary/30 focus:bg-background transition-all"
@@ -633,6 +634,7 @@ export function EntityFileManagerModal({
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                   <Input
                     placeholder="Search repository files by name…"
+                    aria-label="Search repository files by name"
                     value={repoSearch}
                     onChange={(e) => setRepoSearch(e.target.value)}
                     className="pl-8 h-9 text-xs bg-muted/40 border-transparent focus:border-primary/30 focus:bg-background transition-all"

@@ -1,7 +1,12 @@
 import { NextRequest } from 'next/server'
-import { ok, badRequest, serverError, readJson } from '../../_lib'
+import { ok, badRequest, serverError } from '../../_lib'
 import { GenerateResetTokenUseCase } from '@/modules/admin/users/application/use-cases/GenerateResetTokenUseCase'
 import { authRateLimiter, getClientIdentifier } from '@/infrastructure/security'
+import { z } from 'zod'
+
+const ForgetPasswordSchema = z.object({
+  email: z.string().email(),
+})
 
 export async function POST(req: NextRequest) {
   // Rate limit: 5 req/min per IP, fail-closed (brute-force + user-enumeration protection)
@@ -14,13 +19,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await readJson<{ email?: string }>(req)
-    if (!body?.email) {
-      return badRequest('Email is required')
+    const body = await req.json()
+    const parsed = ForgetPasswordSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: ' + parsed.error.issues.map(i => i.message).join(', '))
     }
 
     const useCase = new GenerateResetTokenUseCase()
-    const result = await useCase.execute({ email: body.email })
+    const result = await useCase.execute({ email: parsed.data.email })
 
     if (!result.isSuccess) {
       return badRequest(result.error || 'Failed to process request')

@@ -2,6 +2,11 @@ import { NextRequest } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
 import { ok, serverError, badRequest } from '@/app/api/_lib'
 import { generateDocumentInstanceUseCase } from '@/infrastructure/di/Container'
+import { z } from 'zod'
+
+const GenerateDocumentSchema = z.object({
+  instanceId: z.string(),
+})
 
 export async function POST(req: NextRequest) {
   const auth = await authorizeApi(['project.view', 'claim.view', 'claim.create', 'dashboard.view', '*'])
@@ -10,12 +15,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // Body-safeParse
     const body = await req.json()
-    const { instanceId } = body
-
-    if (!instanceId) {
-      return badRequest('instanceId is required')
+    const parsed = GenerateDocumentSchema.safeParse(body)
+    if (!parsed.success) {
+      return badRequest('Invalid request body: expected { instanceId: string }')
     }
+
+    const { instanceId } = parsed.data
 
     const result = await generateDocumentInstanceUseCase.execute({ instanceId })
 
