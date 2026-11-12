@@ -552,6 +552,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   DOCUMENT_VOIDED: handleDocumentLifecycleSync,
   DOCUMENT_DELETED: handleDocumentLifecycleSync,
   DOCUMENT_GENERATED: createAuditHandler('DOCUMENT_GENERATED'),
+  DOCUMENT_PDF_READY: createAuditHandler('DOCUMENT_PDF_READY'),
   STEP_GROUP_COMPLETED: createAuditHandler('STEP_GROUP_COMPLETED'),
   FILE_UPLOADED: createAuditHandler('FILE_UPLOADED'),
   FILE_ASSIGNED: createAuditHandler('FILE_ASSIGNED'),
@@ -572,6 +573,7 @@ export const domainEventRegistry: Record<string, DomainEventHandler> = {
   CHECKLIST_ITEM_SUBMITTED: handleChecklistItemSubmitted,
   CHECKLIST_STAGE_SATISFIED: handleChecklistStageSatisfied,
   CHECKLIST_UPDATED: createAuditHandler('CHECKLIST_UPDATED'),
+  CHECKLIST_DEADLINE_APPROACHING: createAuditHandler('CHECKLIST_DEADLINE_APPROACHING'),
 }
 
 export const processDomainEventHandler = async (

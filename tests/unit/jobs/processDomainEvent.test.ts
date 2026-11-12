@@ -1,8 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  domainEventRegistry,
-  processDomainEventHandler,
-} from '@/core/jobs/handlers/processDomainEvent.job'
 import { Audit } from '@/core/audit/services/AuditService'
 
 vi.mock('@/core/audit/services/AuditService', () => ({
@@ -43,11 +39,16 @@ vi.mock('@/lib/db', () => ({
 }))
 
 describe('processDomainEvent Checklist Event Handlers', () => {
-  beforeEach(() => {
+  let processDomainEventHandler: typeof import('@/core/jobs/handlers/processDomainEvent.job').processDomainEventHandler
+
+  beforeEach(async () => {
     vi.clearAllMocks()
+    const mod = await import('@/core/jobs/handlers/processDomainEvent.job')
+    processDomainEventHandler = mod.processDomainEventHandler
   })
 
-  it('has handlers registered for all checklist events in domainEventRegistry', () => {
+  it('has handlers registered for all checklist events in domainEventRegistry', async () => {
+    const { domainEventRegistry } = await import('@/core/jobs/handlers/processDomainEvent.job')
     expect(domainEventRegistry.CHECKLIST_ITEM_SUBMITTED).toBeDefined()
     expect(domainEventRegistry.CHECKLIST_STAGE_SATISFIED).toBeDefined()
     expect(domainEventRegistry.CHECKLIST_UPDATED).toBeDefined()
@@ -83,8 +84,8 @@ describe('processDomainEvent Checklist Event Handlers', () => {
   })
 
   it('auto-advances an opted-in workflow only through its checklist guard transition', async () => {
-    const { db } = await import('@/lib/db')
     const { workflowSpineEngine } = await import('@/infrastructure/di/modules/workflow.di')
+    const { db } = await import('@/lib/db')
     vi.mocked(db.process.findFirst).mockResolvedValueOnce({
       id: 'process-1',
       entity_type: 'acq_land_schedule',

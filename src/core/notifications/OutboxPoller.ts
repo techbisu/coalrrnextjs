@@ -49,22 +49,24 @@ export class OutboxPoller {
     let delivered = 0
 
     for (const event of events) {
-      try {
-        // ── 2. Dispatch via the injected fn (dev=immediate, prod=BullMQ)
-        const isOtp = (event.payload as any)?.data?.type === 'OTP'
-        const rawPayload = event.payload as Record<string, unknown>
-        const tenantContext = rawPayload?.__tenant_context as TenantTransactionContext | undefined
-        const { __tenant_context: _storedContext, ...handlerPayload } = rawPayload ?? {}
-        const dispatchOptions = {
-          priority: isOtp ? 1 : 3,
-          executionScope: tenantContext ? 'tenant' as const : 'system' as const,
-          ...(tenantContext ? { tenantContext } : {}),
-        }
-        await dispatch('processDomainEvent', handlerPayload, dispatchOptions)
+          try {
+            // ── 2. Dispatch via the injected fn (dev=immediate, prod=BullMQ)
+            const isOtp = (event.payload as any)?.data?.type === 'OTP'
+            const rawPayload = event.payload as Record<string, unknown>
+            // Read tenant_context from dedicated column (fallback to payload for backward compat)
+            const tenantContext = (event as any).tenant_context as TenantTransactionContext | undefined
+              ?? rawPayload?.__tenant_context as TenantTransactionContext | undefined
+            const { __tenant_context: _storedContext, ...handlerPayload } = rawPayload ?? {}
+            const dispatchOptions = {
+              priority: isOtp ? 1 : 3,
+              executionScope: tenantContext ? 'tenant' as const : 'system' as const,
+              ...(tenantContext ? { tenantContext } : {}),
+            }
+            await dispatch('processDomainEvent', handlerPayload, dispatchOptions)
 
-        // ── 3. Mark delivered via repository
-        await repo.markProcessed(event.id, NOTIFICATION_STATUSES.DELIVERED)
-        delivered++
+            // ── 3. Mark delivered via repository
+            await repo.markProcessed(event.id, NOTIFICATION_STATUSES.DELIVERED)
+            delivered++
       } catch (err: any) {
         const newAttempts = (event.attempts ?? 0) + 1
         const newStatus =

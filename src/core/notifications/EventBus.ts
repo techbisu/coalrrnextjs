@@ -40,17 +40,18 @@ export class EventBus {
     const tenantContext = getTenantTransactionContext()
 
     // 1. Write atomically via IOutboxRepository
-    await outboxRepository.createEvent(
-      {
-        event_name: payload.event_name,
-        module: payload.module,
-        payload: tenantContext
-          ? { ...payload, __tenant_context: tenantContext } as any
-          : payload as any,
-        status: NOTIFICATION_STATUSES.PENDING,
-      },
-      tx
-    )
+    // Include tenant_context as a separate field (not in payload)
+    const outboxEvent: any = {
+      event_name: payload.event_name,
+      module: payload.module,
+      payload: { ...payload.data, entity_id: payload.entity_id, user_id: payload.user_id },
+      status: NOTIFICATION_STATUSES.PENDING,
+    }
+    if (tenantContext) {
+      outboxEvent.tenant_context = tenantContext
+    }
+
+    await outboxRepository.createEvent(outboxEvent, tx)
 
     // 2. Trigger immediate poll — dev: in-process; prod: BullMQ
     //    Fire-and-forget: failure here is safe, the safety-net repeatable job

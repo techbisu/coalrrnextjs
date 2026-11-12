@@ -5,14 +5,14 @@
 
 ## Snapshot Metadata
 
-- **Snapshot Timestamp**: `2026-11-08T02:48:17.039Z`
+- **Snapshot Timestamp**: `2026-11-12T10:18:10.257Z`
 - **Database Name**: `coalrrnextjsv2`
 - **Database Version**: `PostgreSQL 15.15,`
 - **Applied Migrations Count**: `61`
 - **Highest Applied Migration**: `20260925140000_add_ecl_approval_columns_to_form_i_claim`
 - **Unexecuted Migration Files Count**: `0` (none)
 - **Total Schemas**: `13`
-- **Total Base Tables**: `125`
+- **Total Base Tables**: `126`
 - **Total Views**: `9`
 - **Total Foreign Keys**: `109`
 
@@ -32,8 +32,8 @@
 | `payroll` | 2 | 1 | 3 | M4 Land compensation payrolls, payee calculation lines, and statutory awards |
 | `possession` | 3 | 0 | 3 | M5 Physical land possession, Form-IV certificates, surveyor field tracking |
 | `public` | 42 | 4 | 46 | Core enterprise users, roles, permissions, workflow state machines, and document engine |
-| `rnr` | 6 | 0 | 6 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
-| **Total (13 Schemas)** | **125** | **9** | **134** | Complete Database Topology |
+| `rnr` | 7 | 0 | 7 | M7 Rehabilitation & Resettlement (R&R) payrolls, benefits, and statutory allowances |
+| **Total (13 Schemas)** | **126** | **9** | **135** | Complete Database Topology |
 
 ## Per-Schema Table Registry
 
@@ -73,7 +73,7 @@
 - `disbursement.entitlement_ledger` | PK: entry_id | FKs: none | model: entitlement_ledger | rows: business (2) | triggers: [trg_no_duplicate_job]; check: [chk_el_delta]
 - `disbursement.form_d_ledger` | PK: id | FKs: order_id -> disbursement.order.order_id | model: form_d_ledger | rows: business (1) | triggers: [trg_ledger_hash]
 - `disbursement.order` | PK: order_id | FKs: court_id -> master.court_account.court_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: order | rows: business (1) | unique: [order_order_no_key]; check: [chk_do_bank, chk_do_court, chk_do_payee...]
-- `disbursement.order_line` | PK: line_id | FKs: share_reg_id -> claims.share_register.share_reg_id, order_id -> disbursement.order.order_id | model: order_line | rows: business (4) | unique: [uq_dol_once]; check: [chk_dol_source]
+- `disbursement.order_line` | PK: line_id | FKs: share_reg_id -> claims.share_register.share_reg_id, order_id -> disbursement.order.order_id | model: order_line | rows: business (4) | triggers: [trg_validate_order_line_source]; unique: [uq_dol_once]; check: [chk_dol_source]
 - `disbursement.workflow_freeze` | PK: freeze_id | FKs: none | model: workflow_freeze | rows: empty (0) | check: [chk_freeze_status]
 
 ### Schema: `edx` (1 tables, 0 views)
@@ -209,11 +209,12 @@
 - `public.nominee_pool_contribution` [VIEW] | model: NO-MODEL | read-only database view
 - `public.rnr_asset_payroll` [VIEW] | model: NO-MODEL | read-only database view
 
-### Schema: `rnr` (6 tables, 0 views)
+### Schema: `rnr` (7 tables, 0 views)
 
 - `rnr.colony` | PK: colony_id | FKs: mouza_lgd -> master.mouza.mouza_lgd, proj_cd -> master.project.proj_cd | model: colony | rows: business (1) | unique: [colony_colony_code_key]
 - `rnr.colony_plot` | PK: id | FKs: allotted_paf_id -> paf.paf_family.paf_id | model: colony_plot | rows: business (1) | unique: [uq_colony_plot, uq_colony_plot_allotment]
 - `rnr.payroll` | PK: id | FKs: acq_mode_id -> master.acqu_mode.acq_mode_id, proposal_id -> acquisition.acq_proposal.proposal_id | model: payroll | rows: business (1) | check: [chk_rp_state]
+- `rnr.payroll_family_materialization` | PK: payroll_id, paf_id | FKs: none | model: payroll_family_materialization | rows: business (4) | -
 - `rnr.payroll_line` | PK: id | FKs: asset_type_id -> master.asset_type.asset_type_id | model: payroll_line | rows: business (3) | unique: [uq_rnr_line_asset]; check: [chk_rnl_amount, chk_rnl_asset_link, chk_rnl_kind...]
 - `rnr.plot_allotment` | PK: allotment_id | FKs: paf_id -> paf.paf_family.paf_id | model: plot_allotment | rows: business (1) | unique: [plot_allotment_allotment_ref_key, uq_rnr_plot_allotment_paf]
 - `rnr.vulnerability_rate` | PK: rate_id | FKs: none | model: vulnerability_rate | rows: config (4) | unique: [uq_vuln]
@@ -372,4 +373,4 @@ These columns are NEVER foreign-keyed in the database catalog; identity verifica
 - `public.employment_application.nominee_pan_hash` (character) — unconstrained hashed identity column
 - `rnr.payroll_line.payee_pan_hash` (character) — unconstrained hashed identity column
 
-<!-- SNAPSHOT_DESCRIPTOR_SHA256: 47c024ecf993eefa18a064b2f6b477f90bead2f396a9fcede31dbb060b5541f3 -->
+<!-- SNAPSHOT_DESCRIPTOR_SHA256: 46238a3e7494f4c70519e5556b1e36ae7ba5cdccca0e34d46603cfe369715302 -->

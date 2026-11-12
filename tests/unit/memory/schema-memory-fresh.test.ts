@@ -4,7 +4,7 @@
  * Verifies that the Agent Memory System is structural, consistent, and fresh:
  * 1. Structural Parse:
  *    - Schema map header metadata matches body counts.
- *    - Schema overview table sums match total tables (125) and views (9).
+ *    - Schema overview table sums match total tables (126) and views (9).
  *    - Per-schema table registry entries are structurally complete.
  *    - Appendix A Compact FK Map parses every FK and verifies the naming identity rule.
  *    - Appendix B Anomaly sections are present.
@@ -67,7 +67,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
     const headerFks = parseInt(fksMatch![1], 10)
 
 
-    expect(headerTables).toBe(125)
+    expect(headerTables).toBe(126)
     expect(headerViews).toBe(9)
     expect(headerFks).toBe(109)
     expect(headerApplied).toBe(61)
@@ -115,7 +115,7 @@ describe('Agent Memory System — Schema Map Structural Invariants', () => {
       sumViews += vws
     }
 
-    expect(sumTables).toBe(125)
+    expect(sumTables).toBe(126)
     expect(sumViews).toBe(9)
   })
 
@@ -185,7 +185,7 @@ describe('Agent Memory System — Cryptographic Freshness & Live DB Invariants',
         `SELECT count(*)::bigint AS c FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema')`
       )
       const liveTables = Number(tableCountRes[0].c)
-      expect(liveTables).toBe(125)
+      expect(liveTables).toBe(126)
 
       // Live Views count
       const viewCountRes = await client.$queryRawUnsafe<{ c: bigint }[]>(

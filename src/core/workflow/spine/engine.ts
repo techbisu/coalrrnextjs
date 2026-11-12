@@ -20,9 +20,13 @@ import type {
   WorkflowModulePlugin,
 } from './types'
 import { GUARDS } from './guards'
+import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
+import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+import { db } from '@/lib/db'
 
 export interface WorkflowSpineEngineOptions {
   prisma?: any
+  transactionManager?: ITransactionManager
   flows?: Record<string, FlowDefinition>
   guards?: Record<string, GuardFn>
   plugins?: WorkflowModulePlugin[]
@@ -76,7 +80,7 @@ function mapActionToDTO(row: any): WorkflowActionDTO {
 }
 
 export class WorkflowSpineEngine {
-  private prisma: any
+  private transactionManager: ITransactionManager
   private flows: Record<string, FlowDefinition>
   private guards: Record<string, GuardFn>
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
@@ -84,7 +88,7 @@ export class WorkflowSpineEngine {
   private plugins: Map<string, WorkflowModulePlugin> = new Map()
 
   constructor(options: WorkflowSpineEngineOptions = {}) {
-    this.prisma = options.prisma
+    this.transactionManager = options.transactionManager ?? new PrismaTransactionManager()
     this.flows = options.flows ?? {}
     this.guards = options.guards ?? { ...GUARDS }
     this.eventBus = options.eventBus
@@ -96,11 +100,12 @@ export class WorkflowSpineEngine {
     }
   }
 
-  private async getPrisma(): Promise<any> {
-    if (this.prisma) return this.prisma
-    const { db } = await import('@/lib/db')
-    this.prisma = db
-    return this.prisma
+  private getSharedClient(): any {
+    return db
+  }
+
+  private async getTransactionManager(): Promise<ITransactionManager> {
+    return this.transactionManager
   }
 
   /**
@@ -147,7 +152,7 @@ export class WorkflowSpineEngine {
     tx?: any
   ): Promise<Result<ProcessDTO>> {
     try {
-      const client = tx ?? (await this.getPrisma())
+      const client = tx ?? (await this.getSharedClient())
       const flow = this.flows[params.flowCode]
       const initialState = params.initialState ?? flow?.initialState
 
@@ -203,23 +208,19 @@ export class WorkflowSpineEngine {
     }
 
     try {
-      const client = await this.getPrisma()
+      const txManager = await this.getTransactionManager()
 
       // Execute within transaction boundary (DEC-17 / BR-48)
-      if (typeof client.$transaction === 'function') {
-        return await client.$transaction(async (txClient: any) => {
-          return await this.executeRoute(txClient, params, trimmedJustification)
-        })
-      } else {
-        return await this.executeRoute(client, params, trimmedJustification)
-      }
+      return await txManager.runInTransaction(async (txClient: TxClient) => {
+        return await this.executeRoute(txClient, params, trimmedJustification)
+      })
     } catch (err: any) {
       return Fail(`ROUTE_FAILED: ${err.message}`)
     }
   }
 
   private async executeRoute(
-    txClient: any,
+    txClient: TxClient,
     params: RouteParams,
     justification: string
   ): Promise<Result<WorkflowActionDTO>> {
@@ -352,11 +353,11 @@ export class WorkflowSpineEngine {
         claimed_by: isRequestReview ? nextClaimedBy : null, // BR-30: auto-released on state hop; set to reviewer desk on REQUEST_REVIEW
         state_entered_at: params.toState === proc.state ? proc.state_entered_at : new Date(),
         pending_review:
-          isRequestReview
+          (isRequestReview
             ? params.meta ?? {}
             : edge.metadata?.requiresRecommendation && params.meta
               ? params.meta
-              : undefined,
+              : undefined) as any,
       },
     })
 
@@ -371,7 +372,7 @@ export class WorkflowSpineEngine {
         justification,
         recommendation: params.recommendation ?? null,
         in_reply_to: params.inReplyTo ?? null,
-        meta: params.meta ?? {},
+        meta: (params.meta ?? {}) as any,
       },
     })
 
@@ -432,7 +433,7 @@ export class WorkflowSpineEngine {
     userId: number
   ): Promise<Result<ProcessDTO>> {
     try {
-      const client = await this.getPrisma()
+      const client = await this.getSharedClient()
       const proc = await client.process.findUnique({
         where: { id: processId },
       })
@@ -466,7 +467,7 @@ export class WorkflowSpineEngine {
     userId: number
   ): Promise<Result<ProcessDTO>> {
     try {
-      const client = await this.getPrisma()
+      const client = await this.getSharedClient()
       const proc = await client.process.findUnique({
         where: { id: processId },
       })
@@ -501,7 +502,7 @@ export class WorkflowSpineEngine {
    */
   public async getProcess(processId: string): Promise<Result<ProcessDTO>> {
     try {
-      const client = await this.getPrisma()
+      const client = await this.getSharedClient()
       const proc = await client.process.findUnique({
         where: { id: processId },
       })
@@ -523,7 +524,7 @@ export class WorkflowSpineEngine {
     flowCode?: string
   ): Promise<Result<ProcessDTO>> {
     try {
-      const client = await this.getPrisma()
+      const client = await this.getSharedClient()
       const where: any = { entity_type: entityType, entity_id: entityId }
       if (flowCode) where.flow_code = flowCode
 

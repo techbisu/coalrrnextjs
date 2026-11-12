@@ -20,6 +20,7 @@ export class PrismaOutboxRepository implements IOutboxRepository {
         payload: event.payload as any,
         status: event.status ?? NOTIFICATION_STATUSES.PENDING,
         max_attempts: event.max_attempts ?? 5,
+        tenant_context: (event.payload as any)?.tenant_context ?? null,
       },
     });
 
