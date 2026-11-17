@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Clock,
@@ -20,6 +20,7 @@ import {
   Undo2,
   Lock,
   AlertCircle,
+  AlertTriangle,
   FileCheck,
   FileText,
   Eye,
@@ -153,6 +154,20 @@ export function UnifiedWorkflowTimeline({
   const effectiveEntityType = entityType || (moduleCode ? moduleCode.toLowerCase() : CHECKABLE_ENTITY_TYPES.ACQ_LAND_SCHEDULE)
   const effectiveEntityId = entityId || ''
 
+  // Query Workflow Header Summary for process / flowCode if stages not passed
+  const { data: headerResponse } = useQuery<{ data: any }>({
+    queryKey: ['workflow-header', effectiveEntityType, effectiveEntityId],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/workflow/header-summary?entityType=${encodeURIComponent(effectiveEntityType)}&entityId=${encodeURIComponent(effectiveEntityId)}`
+      )
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: Boolean(effectiveEntityType && effectiveEntityId && stages.length === 0),
+    staleTime: 15 * 1000,
+  })
+
   // Realtime workflow state machine snapshot
   const { data: snapshot } = useWorkflowSnapshot(
     effectiveModule,
@@ -160,6 +175,58 @@ export function UnifiedWorkflowTimeline({
     effectiveEntityId,
     userRole
   )
+
+  const resolvedFlowCode = flowCode || headerResponse?.data?.flowCode || effectiveModule || ''
+  const resolvedCurrentState = headerResponse?.data?.currentState?.stateCode || snapshot?.currentState?.stateCode || ''
+
+  // Query workflow states if stages were not explicitly passed
+  const { data: statesResponse } = useQuery<{
+    states: Array<{
+      state_code: string
+      label: string
+      step_order: number
+      is_terminal: boolean
+      phase_category?: string
+    }>
+  }>({
+    queryKey: ['workflow-states', resolvedFlowCode],
+    queryFn: async () => {
+      const res = await fetch(`/api/workflow/states?workflowCode=${encodeURIComponent(resolvedFlowCode)}`)
+      if (!res.ok) return { states: [] }
+      return res.json()
+    },
+    enabled: Boolean(resolvedFlowCode && stages.length === 0),
+    staleTime: 60 * 1000,
+  })
+
+  const effectiveStages = useMemo(() => {
+    if (stages && stages.length > 0) return stages
+    const rawStates = statesResponse?.states || []
+    if (rawStates.length === 0) return []
+
+    // Progressive staircase: exclude terminal failure states like Rejected / LimitBreached
+    // unless current state matches
+    const filtered = rawStates.filter((s) => {
+      if (s.state_code === resolvedCurrentState) return true
+      const codeLower = s.state_code.toLowerCase()
+      if (codeLower.includes('reject') || codeLower.includes('limitbreach')) return false
+      return true
+    })
+
+    const currIdx = filtered.findIndex((s) => s.state_code === resolvedCurrentState)
+    const effectiveCurrIdx = currIdx >= 0 ? currIdx : 0
+
+    return filtered.map((s, idx) => {
+      let status: 'done' | 'current' | 'pending' = 'pending'
+      if (idx < effectiveCurrIdx) status = 'done'
+      else if (idx === effectiveCurrIdx) status = 'current'
+      return {
+        code: s.state_code,
+        label: s.label || s.state_code,
+        status,
+      }
+    })
+  }, [stages, statesResponse?.states, resolvedCurrentState])
 
   const queryParams = new URLSearchParams()
   if (processId) queryParams.set('processId', processId)
@@ -291,8 +358,8 @@ export function UnifiedWorkflowTimeline({
     }
   })
 
-  const currentIndex = Math.max(stages.findIndex((s: any) => s.status === 'current'), 0)
-  const currentStageObj = stages[currentIndex]
+  const currentIndex = Math.max(effectiveStages.findIndex((s: any) => s.status === 'current'), 0)
+  const currentStageObj = effectiveStages[currentIndex]
   const pendingActions = snapshot?.currentAssignment?.pendingActions || []
   const availableTransitions = snapshot?.availableTransitions || []
 
@@ -316,7 +383,15 @@ export function UnifiedWorkflowTimeline({
         label: t('action_dossier_sealed', 'Dossier Sealed'),
       }
     }
-    if (act === 'RETURN' || act.includes('REJECT')) {
+    if (act.includes('REJECT')) {
+      return {
+        icon: AlertTriangle,
+        iconClass: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-500/30',
+        badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        label: t('action_rejected', 'Stage Rejected'),
+      }
+    }
+    if (act === 'RETURN') {
       return {
         icon: Undo2,
         iconClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-500/30',
@@ -390,7 +465,7 @@ export function UnifiedWorkflowTimeline({
       {isOpen && (
         <div className="p-4 space-y-6 animate-in fade-in-50 duration-200" style={{ maxHeight, overflowY: 'auto' }}>
           {/* Executive Pipeline Stage Stepper Track */}
-          {stages.length > 0 && (
+          {effectiveStages.length > 0 && (
             <div className="p-4 rounded-xl border border-border/80 bg-gradient-to-br from-card via-muted/10 to-card shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -398,7 +473,7 @@ export function UnifiedWorkflowTimeline({
                   <span className="text-xs font-bold text-foreground">Pipeline Stage Progress</span>
                 </div>
                 <Badge variant="secondary" className="font-mono text-xs font-semibold bg-info-soft text-info-soft-foreground dark:bg-info-soft dark:text-info-soft-foreground">
-                  Stage {currentIndex + 1} of {stages.length}: {currentStageObj?.label || 'Drafting'}
+                  Stage {currentIndex + 1} of {effectiveStages.length}: {currentStageObj?.label || 'Drafting'}
                 </Badge>
               </div>
 
@@ -408,11 +483,11 @@ export function UnifiedWorkflowTimeline({
                 <div
                   className="absolute left-6 top-4 h-1 bg-gradient-to-r from-success to-info rounded-full transition-all duration-500 -z-0"
                   style={{
-                    width: `${(currentIndex / Math.max(stages.length - 1, 1)) * 88}%`,
+                    width: `${(currentIndex / Math.max(effectiveStages.length - 1, 1)) * 88}%`,
                   }}
                 />
 
-                {stages.map((step: any, idx: number) => {
+                {effectiveStages.map((step: any, idx: number) => {
                   const isDone = step.status === 'done'
                   const isCurrent = step.status === 'current'
                   const stepNum = idx + 1

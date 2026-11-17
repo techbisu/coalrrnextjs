@@ -86,17 +86,17 @@ updated: 2026-10-28T16:10:00+05:30
 ---
 
 ### Phase 6: M1–M2 End-to-End Workflow Audit, Gap Remediation, and Comprehensive User Manual
-**Status:** 🔄 Ready for Execution
+**Status:** ✅ Complete
 **Objective:** Deeply audit M1 and M2 workflows across CBA, RFCTLARR, and DP acquisition modes to verify plots become claimable in M3 without artificial blocks, fix any identified code/UI blockers, and author a comprehensive step-by-step software user manual in docs/usermanual/.
 **Requirements:** M1-AUDIT, M2-AUDIT, M3-HANDOFF, E2E-REMEDIATION, USER-MANUAL
 **Depends on:** Phase 5
 
 **Plans:**
-- [ ] Plan 6.1: M1 Master Data & Hierarchy Audit + M2 Drafting & Boundary Validation Audit (Wave 1)
-- [ ] Plan 6.2: M2 Workflow FSM, Gating, Apex Sanction & M3 Claim Availability Audit (Wave 1)
-- [ ] Plan 6.3: Fix Identified End-to-End Workflow Blockers & Event Triggers (Wave 2)
-- [ ] Plan 6.4: Comprehensive Software User Manual — Overview & M1 Master Data Setup (Wave 3)
-- [ ] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
+- [x] Plan 6.1: M1 Master Data & Hierarchy Audit + M2 Drafting & Boundary Validation Audit (Wave 1)
+- [x] Plan 6.2: M2 Workflow FSM, Gating, Apex Sanction & M3 Claim Availability Audit (Wave 1)
+- [x] Plan 6.3: Fix Identified End-to-End Workflow Blockers & Event Triggers (Wave 2)
+- [x] Plan 6.4: Comprehensive Software User Manual — Overview & M1 Master Data Setup (Wave 3)
+- [x] Plan 6.5: Comprehensive Software User Manual — M2 Land Acquisition Proposal Workflow Guide (Wave 3)
 
 ### Phase 7: Workflow Spine Rebuild, 100% 10-Module Integration, UI/UX Modernization & Legacy Decommissioning
 **Status:** ✅ Complete
@@ -115,17 +115,17 @@ updated: 2026-10-28T16:10:00+05:30
 ---
 
 ### Phase 8: Module 2 End-to-End Workflow Service, Fail-Closed Gates, External Milestones, UI/UX Integration & M3 Hand-off
-**Status:** 🔄 Ready for Execution
+**Status:** ✅ Complete
 **Objective:** Deliver complete end-to-end workflow service functionality and UI/UX integration for Module 2 (Land Acquisition Proposals). Implement universal multi-tier routing with a typed mapping configuration and strict user/tier scoping; enforce fail-closed requirement gates at Drafting and Form-VII with document STALE return invalidation; implement external/offline milestone lifecycles with automatic state advancement and the CBA notification staircase; modernize dialogs, milestone panels, and header action banners; and complete the terminal publication hand-off gate to Module 3 (Claims & Share Register).
 **Requirements:** M2-WF-ROUTER, M2-WF-FAILCLOSED-GATES, M2-WF-MILESTONES, M2-WF-CBA-STAIRCASE, M2-WF-UIUX, M2-WF-M3-HANDOFF
 **Depends on:** Phase 7
 
 **Plans:**
-- [ ] Plan 8.01: Configurable Workflow Mapping & Universal Multi-Tier Routing Service (Wave 1)
-- [ ] Plan 8.02: Fail-Closed Requirement Gates & Return State Invalidation (Wave 1)
-- [ ] Plan 8.03: External/Offline Milestone Lifecycle Engine & CBA Notification Staircase (Wave 2)
-- [ ] Plan 8.04: UI/UX Modernization: Actionable Routing Dialog, Milestone Panel & Actions Banner (Wave 3)
-- [ ] Plan 8.05: Terminal Hand-off Gate to Module 3 (Claims & Citizen Integration) & End-to-End Verification (Wave 4)
+- [x] Plan 8.01: Configurable Workflow Mapping & Universal Multi-Tier Routing Service (Wave 1)
+- [x] Plan 8.02: Fail-Closed Requirement Gates & Return State Invalidation (Wave 1)
+- [x] Plan 8.03: External/Offline Milestone Lifecycle Engine & CBA Notification Staircase (Wave 2)
+- [x] Plan 8.04: UI/UX Modernization: Actionable Routing Dialog, Milestone Panel & Actions Banner (Wave 3)
+- [x] Plan 8.05: Terminal Hand-off Gate to Module 3 (Claims & Citizen Integration) & End-to-End Verification (Wave 4)
 
 ---
 
@@ -158,5 +158,6 @@ updated: 2026-10-28T16:10:00+05:30
 | 5 | ✅ | 2/2 | 100% |
 | 6 | ✅ | 5/5 | 100% |
 | 7 | ✅ | 6/6 | 100% |
-| 8 | 🔄 | 0/5 | 0% |
+| 8 | ✅ | 5/5 | 100% |
 | 9 | ✅ | 8/8 | 100% |
+| 10 | ✅ | 4/4 | 100% |

@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { resolveCurrentState } from './resolveCurrentState'
 
 export interface WorkflowHeaderSummary {
+  processId?: string
+  flowCode?: string
   currentState: {
     stateCode: string
     label: string
@@ -32,7 +34,6 @@ export interface WorkflowHeaderSummary {
     overdueHours?: number
     dueAt?: string | null
   }
-  processId?: string
   claim?: {
     isClaimed: boolean
     claimedBy: number | null
@@ -54,36 +55,7 @@ export interface WorkflowHeaderSummary {
 
 export class WorkflowHeaderService {
   async getHeaderSummary(entityType: string, entityId: string): Promise<WorkflowHeaderSummary> {
-    // 1. Resolve Canonical State
-    let stateCode = 'Drafting'
-    try {
-      stateCode = await resolveCurrentState(entityId, entityType)
-    } catch {
-      stateCode = 'Drafting'
-    }
-
-    // 2. State metadata from FLOWS (DEC-40)
-    const { FLOWS } = await import('@/core/workflow/spine/registry')
-    const flow = Object.values(FLOWS).find((f) => f.states[stateCode]) || FLOWS.LAND_SCHEDULE_CBA
-    const stateDef = flow?.states[stateCode]
-
-    const stateLabel = stateDef?.label || stateCode
-    const phaseCategory = (stateDef as any)?.phase_category?.toLowerCase() || 'drafting'
-
-    let stateColor = 'bg-muted text-foreground border-border'
-    if (phaseCategory.includes('draft') || phaseCategory.includes('init')) {
-      stateColor = 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
-    } else if (phaseCategory.includes('vett') || phaseCategory.includes('review') || phaseCategory.includes('verif')) {
-      stateColor = 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700'
-    } else if (phaseCategory.includes('appr') || phaseCategory.includes('sanct')) {
-      stateColor = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700'
-    } else if (phaseCategory.includes('limit') || phaseCategory.includes('breach') || phaseCategory.includes('escalat')) {
-      stateColor = 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700'
-    } else if (phaseCategory.includes('publish') || phaseCategory.includes('complet')) {
-      stateColor = 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700'
-    }
-
-    // 3. Active Process
+    // 1. Query Active Process first (DEC-40) to bind canonical process and eliminate state-name collisions
     const proc = await db.process.findFirst({
       where: {
         entity_type: entityType,
@@ -91,14 +63,84 @@ export class WorkflowHeaderService {
       },
       select: {
         id: true,
+        flow_code: true,
         state: true,
         state_entered_at: true,
         claimed_by: true,
       },
+      orderBy: {
+        created_at: 'desc',
+      },
     })
+
+    // 2. Resolve Canonical State
+    let stateCode = proc?.state || 'Drafting'
+    if (!proc?.state) {
+      try {
+        stateCode = await resolveCurrentState(entityId, entityType)
+      } catch {
+        stateCode = 'Drafting'
+      }
+    }
+
+    // 3. Resolve State metadata from FLOWS (DEC-40) using proc.flow_code first
+    const { FLOWS } = await import('@/core/workflow/spine/registry')
+    const { CHECKABLE_ENTITY_TYPES } = await import('@/core/config/module-codes.config')
+
+    let flowCode = proc?.flow_code
+    if (!flowCode && entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+      try {
+        const cp = await db.compensation_payroll.findUnique({
+          where: { id: entityId },
+          select: { acq_mode_id: true, acq_proposal: { select: { acq_mode_id: true } } },
+        })
+        const modeId = Number(cp?.acq_mode_id || cp?.acq_proposal?.acq_mode_id || 0)
+        flowCode = modeId === 6 ? 'COMPENSATION_PAYROLL_DP' : 'COMPENSATION_PAYROLL'
+      } catch {
+        flowCode = 'COMPENSATION_PAYROLL'
+      }
+    }
+
+    let flow = flowCode ? (FLOWS as any)[flowCode] : undefined
+    if (!flow) {
+      flow = Object.values(FLOWS).find((f) => f.states[stateCode]) || FLOWS.LAND_SCHEDULE_CBA
+      flowCode = flow.flowCode
+    }
+
+    const stateDef = flow?.states[stateCode]
+    const stateLabel = stateDef?.label || stateCode
+
+    // Determine canonical phase category
+    let phaseCategory = ((stateDef as any)?.phase_category || '').toLowerCase()
+    if (!phaseCategory) {
+      const codeLower = stateCode.toLowerCase()
+      if (codeLower.includes('draft') || codeLower.includes('init')) phaseCategory = 'drafting'
+      else if (codeLower.includes('vett') || codeLower.includes('apc') || codeLower.includes('review') || codeLower.includes('verif')) phaseCategory = 'vetting'
+      else if (codeLower.includes('sanct') || codeLower.includes('appr') || codeLower.includes('consent')) phaseCategory = 'approved'
+      else if (codeLower.includes('payment') || codeLower.includes('disburs') || codeLower.includes('publish') || codeLower.includes('complet')) phaseCategory = 'disbursement'
+      else if (codeLower.includes('reject')) phaseCategory = 'rejected'
+      else if (codeLower.includes('limit') || codeLower.includes('breach') || codeLower.includes('escalat')) phaseCategory = 'escalation'
+      else phaseCategory = 'execution'
+    }
+
+    // Badge color mapping
+    let stateColor = 'bg-muted text-foreground border-border'
+    if (phaseCategory.includes('draft') || phaseCategory.includes('init')) {
+      stateColor = 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
+    } else if (phaseCategory.includes('vett') || phaseCategory.includes('review') || phaseCategory.includes('verif') || phaseCategory.includes('apc')) {
+      stateColor = 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700'
+    } else if (phaseCategory.includes('appr') || phaseCategory.includes('sanct') || phaseCategory.includes('payment') || phaseCategory.includes('disburs') || phaseCategory.includes('complet')) {
+      stateColor = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700'
+    } else if (phaseCategory.includes('reject') || phaseCategory.includes('limit') || phaseCategory.includes('breach') || phaseCategory.includes('escalat')) {
+      stateColor = 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-900/40 dark:text-rose-300 dark:border-rose-700'
+    } else if (phaseCategory.includes('publish')) {
+      stateColor = 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-900/40 dark:text-teal-300 dark:border-teal-700'
+    }
 
     if (!proc) {
       return {
+        processId: undefined,
+        flowCode,
         currentState: {
           stateCode,
           label: stateLabel,
@@ -106,7 +148,7 @@ export class WorkflowHeaderService {
           color: stateColor,
         },
         holder: {
-          desks: ['Drafting Desk'],
+          desks: [stateDef?.assignedRole || 'Drafting Desk'],
           users: [],
           vacantCount: 0,
           since: new Date().toISOString(),
@@ -209,6 +251,7 @@ export class WorkflowHeaderService {
 
     return {
       processId: proc.id,
+      flowCode: proc.flow_code || flowCode,
       currentState: {
         stateCode,
         label: stateLabel,

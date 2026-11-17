@@ -1,191 +1,190 @@
-# COALRR Enterprise Software User Manual
+# COALRR Enterprise Platform — Master User Manual
 
-Welcome to the official software user manual for **COALRR** (Coal Land Records & Rehabilitation), the enterprise land acquisition, cadastre management, claim settlement, compensation payroll, and physical possession platform designed for coal mining subsidiaries (including Eastern Coalfields Limited — ECL / Coal India Limited — CIL).
+Welcome to the comprehensive, step-by-step user manual for **COALRR (Coal Land Records & Rehabilitation)**.
 
----
-
-## 1. System Overview
-
-### 1.1 Purpose and Mission
-COALRR is an integrated, end-to-end digital governance platform that streamlines the complex lifecycle of land acquisition, title verification, compensation disbursement, and rehabilitation & resettlement (R&R) for coal mining projects. 
-
-The platform enforces statutory compliance, eliminates duplicate claims, guarantees mathematical precision across financial calculations, and provides an auditable, cryptographic chain of custody from initial survey demarcation to final land mutation.
-
-### 1.2 Statutory Regimes Supported
-COALRR natively supports three distinct legal acquisition mechanisms, each governed by its own statutory workflow state machine, rate catalog, and gazette publication rules:
-
-| Acquisition Regime | Governing Legislation | Key Statutory Stages & Sections | Solatium & Escalation Rules |
-|:---|:---|:---|:---|
-| **CBA (A&D) Act 1957** | Coal Bearing Areas (Acquisition and Development) Act 1957 | • Section 4 (Intention to prospect)<br>• Section 7 (Intention to acquire)<br>• Section 8 (Objection disposal)<br>• Section 9 (Declaration of acquisition & statutory vesting)<br>• Section 11 (Taking possession) | • 30% Solatium on (Land + Assets)<br>• 12% p.a. statutory escalation on Land Base from Gazette Section 9 date |
-| **RFCTLARR Act 2013** | Right to Fair Compensation and Transparency in Land Acquisition, Rehabilitation and Resettlement Act 2013 | • Section 11 (Preliminary Notification)<br>• Section 15 (Hearing of Objections)<br>• Section 19 (Declaration of Acquisition)<br>• Section 21/23 (Enquiry & Award by Collector)<br>• Section 38 (Taking Possession) | • 100% Solatium on (Land + Assets)<br>• 12% p.a. statutory escalation on Land Base under Section 26 from Section 11 notification date |
-| **Direct Purchase (DP)** | Bilateral Negotiated Settlement / Registration Act 1908 | • Private negotiation with land losers<br>• Board/Committee Sanction<br>• Execution of Sale Deed (`deed_reg_no`)<br>• Title Mutation | • Mutually agreed commercial consideration<br>• Zero statutory solatium (0%)<br>• Zero escalation (0%) |
+COALRR is the enterprise digital platform built for Coal India Limited (CIL) subsidiaries (including Eastern Coalfields Limited — ECL) to govern the complete lifecycle of coal mining land acquisition, cadastral land management, citizen claims, compensation computation, physical possession handover, demographic PAF censuses, R&R grants, cryptographic disbursement ledgers, land loser employment, and resettlement colony management.
 
 ---
 
-## 2. End-to-End Workflow Lifecycle
+## 1. Manual Structure & Module Roadmap
 
-COALRR orchestrates land acquisition and rehabilitation across five integrated modules:
+This user manual is divided into 10 operational modules matching the daily responsibilities of colliery surveyors, revenue clerks, area finance officers, and general managers:
 
 ```mermaid
-flowchart LR
-    M1["<b>Module 1</b><br>Master Data & Project Baseline<br><i>/admin/master-data, /projects</i>"] --> M2["<b>Module 2</b><br>Acquisition Proposals<br><i>/land-acquisition</i>"]
-    M2 --> M3["<b>Module 3</b><br>Claims & Share Register<br><i>/claims, Citizen Portal</i>"]
-    M3 --> M4["<b>Module 4</b><br>Compensation & R&R Payroll<br><i>/payrolls, /rnr-payrolls</i>"]
-    M4 --> M5["<b>Module 5</b><br>Possession & Disbursement<br><i>/possession, /disbursement</i>"]
+flowchart TD
+    M1["<b>M01: Project Master & Baselines</b><br>Mine Area, Mouza Mapping, Budget & Acreage Ceilings"] --> M2["<b>M02: Land Acquisition Proposals</b><br>CBA, RFCTLARR, Direct Purchase & Plot Schedules"]
+    M2 --> M3["<b>M03: Citizen Claims & Verification</b><br>Form-I Submission, RoR Match, 21-Day Notice"]
+    M3 --> M4["<b>M04: Compensation Payroll</b><br>Land & Asset Valuations, Solatium, Award Letter"]
+    M2 --> M5["<b>M05: Physical Possession</b><br>Demarcation, GPS Pillars, Satellite Check, Form-IV"]
+    M3 --> M6["<b>M06: PAF Census</b><br>Displaced vs Affected Census, Dwelling RoR, PAN Lock"]
+    M6 --> M7["<b>M07: R&R Asset Payroll</b><br>Statutory Grants, Shifting/House Package, Vulnerability"]
+    M4 --> M8["<b>M08: Disbursement Ledger</b><br>4-Way Gate, Bank DBT Orders, Form-D Ledger, BR-2 XOR Burn"]
+    M7 --> M8
+    M5 --> M8
+    M3 --> M9["<b>M09: Employment Management</b><br>1-Job-per-PAN Check, Land Pooling, Female Counselling"]
+    M6 --> M10["<b>M10: Resettlement Colony</b><br>Colony Master, Plot Demarcation, PAF Allotment & Handover"]
 ```
 
-### Module Breakdown
-1. **Module 1: Master Data, Cadastral Hierarchy & Project Baseline**
-   - Establishes the authoritative spatial, administrative, and organizational hierarchy: States, Districts, Blocks, Police Stations, ECL Areas, Mines/Collieries, Mouzas (LGD codes & JL numbers), Khatians (RoR ledgers), and Land Plots.
-   - Configures statutory compensation rate rules (`master.comp_rate_config`).
-   - Creates Mining Projects, defines baseline land and financial ceilings, and formally **locks baselines** to enforce strict statutory budget boundaries.
-2. **Module 2: Land Acquisition Proposal Management**
-   - Drafts acquisition proposals under CBA, RFCTLARR, or Direct Purchase regimes.
-   - Defines plot schedules, maps cadastral boundaries using GIS polygon overlays, and calculates required acreage.
-   - Runs proposals through dynamic, multi-tier checklist vetting (Unit → Area → HQ).
-   - Generates and cryptographically signs statutory forms (e.g., Form-VII, Form-XVI).
-   - Executes Apex Board Sanctions and transitions proposals to **PUBLISHED** status, freezing plots to prevent duplicate acquisition.
-3. **Module 3: Claim Intake, Scrutiny & Share Register**
-   - Publishes acquisition schedules for public claim intake via the Citizen Portal or assisted intake by the Unit Land Clerk.
-   - Automatically cross-references claims against pre-seeded RoR (Record of Rights) Khatian shareholdings.
-   - Facilitates Joint Field Verification and title scrutiny by Unit Surveyors and Area Land Officers.
-   - Publishes the final **Share Register**, locking approved ownership shares for compensation computation.
-4. **Module 4: Compensation & R&R Payroll Generation**
-   - Automatically computes statutory compensation awards (Base Land Value × Multipliers + Assets + Solatium + Escalation).
-   - Evaluates Rehabilitation and Resettlement (R&R) entitlements (cash packages or employment quotas per CIL R&R Policy).
-   - Enforces the **Anti-Duplication Ledger** and generates unique statutory award sequence numbers (`allocate_award_no()`).
-   - Publishes formal Award Letters and obtains Area Finance Manager vetting.
-5. **Module 5: Physical Possession & Financial Disbursement**
-   - Issues Section 11 / Section 38 Possession Notices to land occupants.
-   - Conducts on-site boundary demarcation with survey pillars and records field hand-over certificates.
-   - Manages Revenue Mutation with District Authorities to transfer legal title to the coal company.
-   - Disburses compensation via Direct Benefit Transfer (DBT/CMPFO/PFMS) against verified bank accounts.
+### Table of Contents
+
+| Module Document | Scope & Statutory Purpose | Primary Operating Roles |
+|:---|:---|:---|
+| [**M01: Project Management**](./M01_Project_Management.md) | Project Master Setup, Area/Unit Mapping, Mouza Tagging, Baseline Ceilings, Project Baseline Lock | Area General Manager, Planning GM, System Admin |
+| [**M02: Land Acquisition**](./M02_Land_Acquisition.md) | Proposals (CBA Mode 1, RFCTLARR Mode 2, Direct Purchase Mode 6), Plot Schedules, Golden Invariant ($B + C \equiv T$), Form-XVI, Form-VII, Multi-tier Forward/Return, ZIP Docket | Colliery Surveyor, Area Revenue Officer, GM LRE, Director |
+| [**M03: Citizen Claims**](./M03_Citizen_Claims.md) | Citizen Portal Onboarding, Form-I Land Claim Submission, Identity & Bank Account Verification, Share Register Reconciliation, Form-III Public Notice | Land Loser Citizen, Unit Land Clerk, Revenue Officer |
+| [**M04: Compensation Payroll**](./M04_Compensation_Payroll.md) | Compensation Batch Creation, Land Base Rate, Asset Valuations (Structures/Trees), 100%/30% Solatium, 12% p.a. Escalation, 4-Eye Anti-Duplication Certificate | Revenue Officer, Area Finance Manager, GM Finance |
+| [**M05: Physical Possession**](./M05_Physical_Possession.md) | 5-Year Mining Schedule Chunking, Boundary Demarcation Pillars ($P_1 \dots P_n$), GPS Accuracy & Closure Check, Satellite Freeze Ray-Cast, Form-IV ₹10 Stamp Paper, Collector Sign-off | Surveyor, Colliery Manager, District Collector |
+| [**M06: PAF Census**](./M06_PAF_Census.md) | Household Survey, Family Head & Member Rosters, Dwelling & Asset Enumeration, Displaced vs Affected Classification (BR-46), PAN Validation, Census Baseline Lock | Welfare Officer, Revenue Inspector, Project Officer |
+| [**M07: R&R Asset Payroll**](./M07_RnR_Asset_Payroll.md) | R&R Package Batch Creation, Materializing Locked PAFs, Statutory Cash Grants (Subsistence, Shifting, Cattle Shed), Vulnerability Assistance, R&R Award Sanction | Area R&R Officer, Area Finance Manager, Director (Personnel) |
+| [**M08: Disbursement Ledger**](./M08_Disbursement_Ledger.md) | 4-Way Convergence Gate, Payment Order Generation, Batch CSV Export to SBI/PFMS, Return File UTR Settlement, BR-2 XOR Entitlement Burn, Cryptographic Form-D Ledger | Area Finance Officer, Cashier, General Manager Finance |
+| [**M09: Employment Management**](./M09_Employment_Management.md) | Lifetime 1-Job-per-PAN Gate (BR-1), Nominee Land Pooling ($\ge 2.0000$ Acres BR-10), Form-XXIII Female Counselling (BR-11), Screening Committee Approval, Appointment Order | Area Personnel Manager, GM Personnel, Screening Committee |
+| [**M10: Resettlement Colony**](./M10_Resettlement_Colony.md) | Colony Master Demarcation, Residential Plot Earmarking, Displaced PAF Pairing, Allotment Certificate Generation, Ground Possession Handover | Town Planner, Area Civil Engineer, Project Officer |
 
 ---
 
-## 3. User Roles & Persona Directory
+## 2. Statutory Acquisition Modes: Comparative Architecture
 
-Access control in COALRR is governed by a strict 4-tier Role-Based Access Control (RBAC) hierarchy:
+The COALRR platform natively branches its workflow state machines, calculation engines, and possession gates based on three distinct statutory acquisition regimes:
+
+```mermaid
+flowchart TD
+    REGIME{"<b>Select Statutory Regime</b>"}
+    
+    REGIME -->|Mode 1| CBA["<b>CBA Act 1957 (Mode 1)</b><br>Coal Bearing Areas Act"]
+    REGIME -->|Mode 2| RFCTLARR["<b>RFCTLARR Act 2013 (Mode 2)</b><br>Fair Compensation & Transparency"]
+    REGIME -->|Mode 6| DP["<b>Direct Purchase (Mode 6)</b><br>Bilateral Negotiated Deed"]
+    
+    CBA --> CBA_FLOW["• Gazette: Sec 4, 7, 9<br>• Solatium: <b>30%</b><br>• Escalation: <b>12% p.a.</b> from Sec 9<br>• Vesting: Automatic Central Govt<br>• Possession Gate: Mandatory Form-IV"]
+    
+    RFCTLARR --> RFCTLARR_FLOW["• Gazette: Sec 11, 15, 19, 21<br>• Solatium: <b>100%</b><br>• Escalation: <b>12% p.a.</b> from Sec 11<br>• Multiplier: 1.0x (Urban) to 2.0x (Rural)<br>• Possession Gate: Mandatory Form-IV"]
+    
+    DP --> DP_FLOW["• No Gazette Notification<br>• Solatium: <b>0%</b> (Commercial Price)<br>• Escalation: <b>0%</b><br>• Sale Deed: Sub-Registrar Office<br>• Possession Gate: Bypassed by Deed Reg"]
+```
+
+### Detailed Statutory Comparison Matrix
+
+| Statutory Dimension | CBA (A&D) Act 1957 (Mode 1) | RFCTLARR Act 2013 (Mode 2) | Direct Bilateral Purchase (Mode 6) |
+|:---|:---|:---|:---|
+| **Governing Statute** | Central Act No. 20 of 1957 | Central Act No. 30 of 2013 | Indian Contract Act 1872 & Registration Act 1908 |
+| **Primary Statutory Stages** | Section 4 (Prospecting) $\to$ Section 7 (Intention) $\to$ Section 8 (Objections) $\to$ Section 9 (Vesting) $\to$ Section 11 (Possession) | Section 11 (Preliminary) $\to$ Section 15 (Objections) $\to$ Section 19 (Declaration) $\to$ Section 23 (Award) $\to$ Section 38 (Possession) | Bilateral Negotiation $\to$ Purchase Committee Sanction $\to$ Sale Deed Execution $\to$ Land Revenue Mutation |
+| **Solatium Multiplier** | Exactly **30%** on Total Market Value (Land + Assets) | Exactly **100%** on Total Market Value (Land + Assets) | **0%** (Commercial package negotiated inclusive of all damages) |
+| **Statutory Escalation** | **12% per annum** on Land Base Value from Section 9 Gazette date to Award | **12% per annum** under Section 26 from Section 11 Notification date to Award | **0%** (Not applicable to commercial purchase) |
+| **Rural Area Multiplier** | Flat $1.0\times$ (Fixed under CBA Schedule) | Sliding scale from $1.1\times$ to $2.0\times$ based on distance from nearest urban boundary | Fixed agreed unit rate per decimal/bigha |
+| **Legal Title Vesting** | Automatic legal vesting in the Central Government / Coal Company upon Section 9 publication | Title vests upon execution of formal Award by District Collector and payment under Section 38 | Title vests strictly upon stamp duty payment and registration of Sale Deed (`deed_reg_no`) |
+| **Possession-Before-Payment Sequence (BR-04)** | **MANDATORY**: Form-IV physical handover must be `SIGNED_LOCKED` before disbursement | **MANDATORY**: Form-IV physical handover must be `SIGNED_LOCKED` before disbursement | **BYPASSED**: Payment is released at or immediately prior to Deed Registration |
+| **R&R Entitlement Application** | CIL R&R Policy 2012 applies | RFCTLARR Second Schedule + CIL R&R Policy 2012 | Mutually agreed commercial package or CIL R&R Policy benefits |
+
+---
+
+## 3. Universal Field Edge Cases & Exception Protocols
+
+Field land acquisition across coal mining belts encounters frequent administrative, legal, spatial, and genealogical obstacles. The COALRR platform enforces deterministic exception protocols across all modules:
+
+### 3.1 Typology of Field Edge Cases Covered
+
+1. **Title Disputes & Fractional Co-Sharers (M03 / M04 / M08)**:
+   - Multiple heirs claiming the same Khatian; undivided joint families where one brother consents to sell and another files a civil court title suit.
+   - *Protocol*: System locks the disputed parcel, executes **Tribunal Transformation (BR-13)** routing disputed compensation to the District Court account, while allowing undisputed co-sharers to receive payments independently (**BR-05 Per-Payee Isolation**).
+2. **Mortgaged Land & Institutional Bank Liens (M03 / M04)**:
+   - Acquired land parcel mortgaged to State Cooperative Banks, SBI, or commercial agricultural lenders.
+   - *Protocol*: Tripartite lien deduction line created in Module 04; payment order issues two cheques/DBT transfers (one directly clearing bank outstanding against an official NOC, and balance to the land loser).
+3. **Discrepancy Between RoR Khatian Area and Ground DGPS Area (M02 / M05)**:
+   - Physical boundary enclosed by survey pillars is smaller or larger than the recorded Khatian area due to river erosion, alluvion/diluvion, or historical paper errors.
+   - *Protocol*: Net available area is strictly bounded by the minimum of $(\text{Ground Demarcated Area}, \text{RoR Recorded Area})$; excess area triggers a Form-VII Cadastral Resurvey Docket before possession sign-off.
+4. **Direct Purchase Failure & Statutory Conversion (M02 / M06)**:
+   - Bilateral negotiation fails due to exorbitant landowner demand or unresolvable co-sharer deadlock.
+   - *Protocol*: Area Land Officer triggers **Regime Conversion Workflow**, transitioning the proposal from Mode 6 to Mode 1 (CBA Act) or Mode 2 (RFCTLARR), carrying forward existing cadastral schedules without data loss.
+5. **Death of Nominee / Candidate Disqualification (M09)**:
+   - Selected family nominee passes away or fails Initial Medical Examination (IME) Category-A after screening committee approval.
+   - *Protocol*: Committee records medical/death disqualification; the nominee pool or family retains its $\ge 2.0000$ acre entitlement and is permitted to nominate an alternative eligible legal heir.
+6. **Failed Bank Transfers (Bounced DBT / Dormant Account) (M08)**:
+   - DBT transfer rejected by the destination bank due to invalid IFSC, account dormant, or name mismatch.
+   - *Protocol*: Order line transitions to `FAILED_BOUNCED`; system isolates the line into the Rectification Queue, prompts for fresh bank passbook proof, and allows re-issue without corrupting the Form-D ledger.
+
+---
+
+## 4. User Roles, Tiers & Permissions
+
+Access control in COALRR is governed by a strict 4-Tier Organizational Scope Hierarchy:
 $$\text{UNIT} \subset \text{AREA} \subset \text{HQ} \subset \text{BOARD}$$
 
-### 3.1 Persona Profiles
+### 4.1 Role Directory
 
-```mermaid
-classDiagram
-    class UNIT_TIER {
-        Land Clerk
-        Surveyor
-        Colliery Manager
-        Project Agent
-    }
-    class AREA_TIER {
-        Area Land Officer
-        Area Land Cell Member
-        Area General Manager
-        Area Finance Manager
-    }
-    class HQ_TIER {
-        Land Officer LRE
-        GM LRE
-        GM Planning
-        GM Finance
-        GM Safety
-    }
-    class BOARD_TIER {
-        Director / CMD
-        Super Administrator
-    }
-    UNIT_TIER <|-- AREA_TIER : Inherits
-    AREA_TIER <|-- HQ_TIER : Inherits
-    HQ_TIER <|-- BOARD_TIER : Inherits
-```
-
-| Persona / Role | Tier Scope | Primary Responsibilities | Key UI Routes & Tools |
-|:---|:---|:---|:---|
-| **Super Administrator** | `BOARD` (`*`) | Full system administration, user provisioning, role & permission mapping, organizational scope assignment, master data configuration. | `/admin`, `/admin/users`, `/admin/roles`, `/admin/master-data`, `/admin/audit-logs` |
-| **Land Clerk** | `UNIT` | Data entry for cadastral plots, Khatians, and land loser records; assisted claim intake for citizens; uploading initial Jamabandi/RoR documents. | `/claims`, `/claims/new`, `/admin/master-data/mouza`, `/land-acquisition` |
-| **Unit Surveyor** | `UNIT` | Cadastral GIS mapping, plot boundary verification, joint measurement surveys, ground truthing, generating and signing Form-XVI survey certificates. | `/land-acquisition/[id]/schedule`, `/land-acquisition/[id]/gis`, `/claims/[id]/survey` |
-| **Colliery Manager** | `UNIT` | Unit-level operational endorsement of acquisition proposals; review of surface right requirements; verification of mining obstruction clearings. | `/land-acquisition`, `/land-acquisition/[id]/review`, `/projects/[id]` |
-| **Project Agent** | `UNIT` | Unit executive clearance; verifies proposals against colliery production schedules; approves preliminary documentation before Area escalation. | `/land-acquisition`, `/land-acquisition/[id]/review`, `/projects` |
-| **Area Land Officer** | `AREA` | Scrutinizes proposal documentation; coordinates with District Land Acquisition Officers (DLAO); conducts title searches; manages Area Land Cell reviews. | `/land-acquisition`, `/claims`, `/payrolls`, `/reports` |
-| **Area General Manager (AGM)** | `AREA` | Administrative and financial sanction at Area level; endorses proposals for onward transmission to Subsidiary Headquarters (HQ). | `/land-acquisition/[id]/review`, `/projects`, `/payrolls` |
-| **GM (LRE) / Land Officer (LRE)** | `HQ` | Land, Revenue & Estate department review; statutory gazette notification tracking (Section 4, 7, 9); inter-departmental HQ vetting coordination. | `/land-acquisition`, `/land-acquisition/[id]/gazette`, `/projects` |
-| **GM Planning / GM Finance / GM Safety** | `HQ` | Concurrent technical, financial, and environmental/mine safety vetting of acquisition proposals prior to Board placement. | `/land-acquisition/[id]/vetting`, `/payrolls` |
-| **Director / CMD** | `BOARD` | Apex executive approval; accords formal administrative and expenditure sanction; sanctions project baseline modifications (Form-XXII). | `/land-acquisition/[id]/sanction`, `/projects/[id]/baseline`, `/admin/reports` |
-| **Citizen / Landowner** | `PUBLIC` | Submits land compensation claims; uploads Aadhaar, PAN, and RoR documents; tracks claim scrutiny status; files objections. | `/citizen/portal`, `/citizen/claims`, `/citizen/track` |
+1. **Unit Level (Colliery / Mine Office)**
+   - `Land Clerk`: Assists citizens with claim intake, uploads scanned physical deeds, and updates draft land records.
+   - `Surveyor`: Conducts cadastral polygon mapping, boundary pillar demarcation ($P_1 \dots P_n$), and GPS closure error calculations.
+   - `Colliery Manager / Mine Agent`: Endorses operational necessity, reviews field inspection reports, and signs Form-IV possession hand-over.
+2. **Area Level (Area General Manager's Office)**
+   - `Revenue Officer / Area Land Officer`: Reviews cadastral schedules, verifies Khatian ownership records, scrutinizes Form-I claims, and signs Form-XVI certificates.
+   - `Area Finance Manager (AFM)`: Vets compensation payroll batches, verifies bank mandates, endorses 4-eye anti-duplication certificates, and sanctions disbursement payment orders.
+   - `Area General Manager (AGM)`: Exercises administrative sanction over proposal forwardings, employment screening nominations, and colony plot earmarking.
+3. **Headquarters Level (HQ ECL / CIL)**
+   - `GM (Land, Revenue & Estate - LRE)`: Conducts apex technical scrutiny of land proposals, validates gazette notifications, and cross-checks mine boundary overlaps.
+   - `GM (Planning)`: Verifies mining feasibility, 5-year coal extraction schedule chunking, and baseline project budget alignment.
+   - `GM (Finance)`: Vets statutory compensation rate revisions and apex financial releases.
+4. **Apex / Board Level**
+   - `Director (Technical / Personnel / Finance)`: Grants formal statutory consent for acquisitions, R&R schemes, and employment rolls.
+   - `Chairman & Managing Director (CMD)`: Issues administrative sanction for apex land proposals and gazette submissions to the Ministry of Coal.
+   - `Super Administrator`: Manages system parameters, RBAC assignments, audit logs, and master cadastral dictionaries.
 
 ---
 
-## 4. UI/UX Navigation & Design Language
+## 5. System Access, Login & Navigation
 
-COALRR utilizes an enterprise design system adhering to strict accessibility, layout stability, and state-transparency standards.
+### 5.1 Accessing the Platform
 
-### 4.1 Global Layout Architecture
-- **Top Navigation Bar:**
-  - Displays current Subsidiary branding (e.g., Eastern Coalfields Limited).
-  - Search trigger (`Ctrl + K` / `Cmd + K`) for instant navigation to any Project, Proposal, or Plot.
-  - Active Organizational Scope indicator (e.g., `HQ`, `Area: Sitarampur`, or `Colliery: Damagoria`).
-  - Language toggle (English / Hindi / Bengali).
-  - User profile menu with active roles, permissions, and logout actions.
-- **Left Collapsible Navigation Sidebar:**
-  - Categorized into functional domains: **Dashboards**, **Projects & Baselines**, **Land Acquisition**, **Claims & Scrutiny**, **Payrolls & Awards**, **Possession & Ledger**, and **Administration**.
-  - Automatically filters items based on user permissions (`hasPermission`).
-- **Breadcrumb Trail:**
-  - Provides hierarchical context on all nested pages (e.g., `Home > Projects > Damagoria OCP > Proposals > PROP-2026-001`).
-- **Unified Action Header:**
-  - Contains page title, brief operational description, active status badge, and primary action buttons (e.g., `+ New Proposal`, `Lock Baseline`, `Submit Review`).
+1. Open your certified modern web browser (Google Chrome v115+, Microsoft Edge v115+, or Mozilla Firefox v115+).
+2. Enter the official secure URL: `https://coalrr.ecl.gov.in` (or your internal intranet address).
+3. The platform displays the unified **Single Sign-On (SSO) & Secure Authentication Portal**.
 
-### 4.2 Status Badge Semantics
-All workflow states and entity lifecycle stages use standardized, accessible color tokens:
+> 📸 **Screenshot Placeholder**: Secure Login Screen
+> *Visual Description*: Login card featuring Coal India / ECL logo, Employee ID / Username input, Password input, Security Captcha challenge, and 'Sign In' button.
+> *File Path*: `usermanual/screenshots/m00_login_screen.png`
 
-| Badge Variant | Semantic Meaning | Example Application |
-|:---|:---|:---|
-| <span style="background-color:#f1f5f9;color:#475569;padding:2px 8px;border-radius:4px;border:1px solid #cbd5e1;font-weight:600;">DRAFT</span> | Mutable, under preliminary preparation | Initial proposal creation, draft payroll |
-| <span style="background-color:#fef3c7;color:#92400e;padding:2px 8px;border-radius:4px;border:1px solid #fde68a;font-weight:600;">IN_REVIEW</span> | Pending operational scrutiny or vetting | Under review by Area Land Cell, HQ Vetting |
-| <span style="background-color:#dcfce7;color:#166534;padding:2px 8px;border-radius:4px;border:1px solid #bbf7d0;font-weight:600;">APPROVED</span> | Formal administrative approval granted | Board Sanctioned, Apex Clearance |
-| <span style="background-color:#e0f2fe;color:#075985;padding:2px 8px;border-radius:4px;border:1px solid #bae6fd;font-weight:600;">PUBLISHED</span> | Legally binding, open to downstream action | Proposal published for claim intake, Award published |
-| <span style="background-color:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:4px;border:1px solid #fecaca;font-weight:600;">REJECTED / VOID</span> | Rejected during vetting or revoked | Returned for correction, superseded baseline |
+### 5.2 Two-Factor Authentication (2FA) & Role Activation
 
-### 4.3 KPI Strips and Threshold Indicators
-Across project and proposal overview screens, KPI tiles display vital statistics with automatic color transitions:
-- **Acreage Utilization Progress Bar:**
-  - Green (< 85%): Acquisition well within sanctioned project baseline.
-  - Amber (85% – 99%): Approaching baseline limits; warning displayed.
-  - Red (≥ 100%): Baseline exhausted; system blocks further proposal submission without formal Form-XXII Board Deviation Approval.
-- **Budget Ceiling KPI:**
-  - Formats figures in Indian Rupee denomination (e.g., `₹ 45.20 Cr`) using strict financial precision rules.
-
-### 4.4 Form Validation & Error Display
-- **Real-time Field Validation:** Forms utilize `mode: 'onTouched'` and `reValidateMode: 'onChange'`. Field errors appear immediately upon blurring and update dynamically during correction.
-- **Error Placement:** Errors render directly beneath the offending input using the standard `<FormMessage>` container with fixed line height to eliminate layout shift.
-- **Accessible Attributes:** Fields automatically toggle `aria-invalid="true"` and associate with their error description via `aria-describedby`.
+1. Enter your assigned official **User ID** and **Password**.
+2. Solve the numerical Captcha challenge.
+3. Click **Sign In**.
+4. If accessing from outside the secure intranet or performing high-security financial transactions, an OTP (One-Time Password) will be dispatched to your registered official mobile number. Enter the OTP to finalize authentication.
+5. Upon successful authentication, your active organizational scope (e.g., *Salanpur Area — Dalmiya Colliery*) is loaded into session memory.
 
 ---
 
-## 5. User Manual Directory & Module Guides
+## 6. Main Navigation & Interface Anatomy
 
-For detailed, step-by-step instructions on each functional module, refer to the individual guides:
+The COALRR interface is designed according to enterprise clean architecture standards:
 
-1. [**Module 1: Master Data, Cadastral Setup & Project Baseline**](M1_master_data_and_setup.md)
-   - Configuring Administrative & Revenue Hierarchies (States, Districts, Blocks, Mouzas, Khatians, Plots).
-   - Setting up Mining Projects, defining baselines, and locking baseline constraints.
-   - Configuring Compensation Rate Catalogs and assigning User Scopes.
-2. [**Module 2: Land Acquisition Proposals & Gazette Management**](M2_land_acquisition_proposal_workflow.md)
-   - Initiating CBA / RFCTLARR / Direct Purchase proposals.
-   - Plot schedule definition, GIS validation, checklist verification, and Form-VII/XVI signing.
-   - Multi-tier desk routing (Unit -> Area -> HQ), cryptographic dossier sealing, gazette milestone publishing, and M3 plot hand-off.
-3. [**Module 3: Claims Intake, Joint Survey & Share Register**](M3_claims_and_share_register.md) *(Coming Soon)*
-   - Citizen claim registration, Assisted Mode entry, cadastral RoR matching, and Share Register publishing.
-4. [**Module 4: Compensation & R&R Payroll Processing**](M4_compensation_and_payroll.md) *(Coming Soon)*
-   - Award calculation, statutory solatium & escalation, PWD/Forest asset valuation, and award publishing.
-5. [**Module 5: Physical Possession, Demarcation & Disbursement**](M5_possession_and_disbursement.md) *(Coming Soon)*
-   - Possession notice tracking, field pillar hand-over, title mutation, and bank ledger disbursement.
+> 📸 **Screenshot Placeholder**: Enterprise Application Shell & Navigation
+> *Visual Description*: Top header displaying ECL logo, active Project/Area badge, current user profile, and notification bell. Left collapsible sidebar displaying Module 1 through Module 10 navigation links.
+> *File Path*: `usermanual/screenshots/m00_dashboard_shell.png`
+
+### 6.1 Interface Zones
+
+1. **Top Application Bar**:
+   - **Active Organization Scope Badge**: Displays your active Operating Tier (e.g., `[AREA: SANKARPUR]`).
+   - **Notification Bell**: Displays actionable alerts for pending workflow items (e.g., *'Proposal PR-2026-004 awaiting Form-XVI endorsement'*).
+   - **User Profile & Switch Scope**: Displays your name, assigned roles, and allows multi-area officers to switch operating jurisdictions.
+2. **Left Navigation Sidebar**:
+   - Direct links to **Dashboard**, **Projects (M01)**, **Land Proposals (M02)**, **Claims & Share Register (M03)**, **Compensation Payroll (M04)**, **Physical Possession (M05)**, **PAF Census (M06)**, **R&R Asset Payroll (M07)**, **Disbursement Ledger (M08)**, **Employment Management (M09)**, and **Resettlement Colony (M10)**.
+3. **Main Content Workspace**:
+   - Displays real-time data tables, interactive CAD/GIS cadastral maps, multi-step application wizards, and document generation preview cards.
+4. **Action Dock (Sticky Bottom Bar)**:
+   - Contains statutory transition action buttons (e.g., **Save Draft**, **Run Checklist**, **Forward to Area**, **Return to Unit**, **Sign & Lock**).
 
 ---
 
-## 6. Technical Support & Helpdesk
+## 7. Universal System Conventions & Icons
 
-If you encounter system issues, validation blocks, or data discrepancies:
-- **In-App Issue Reporting:** Click the **Help & Feedback** button on the bottom-right corner of any screen to capture page context and error logs.
-- **System Administrator Contact:** Contact your Subsidiary Central IT / Land Department Administrator.
-- **Audit Logging:** Every create, update, review, and lock transaction is immutably logged with user identity, timestamp, IP address, and cryptographic record diffs.
+Across all 10 modules, the following universal visual indicators are used:
+
+| Badge / Icon | Status Meaning | Officer Action Required |
+|:---:|:---|:---|
+| 🟢 `LOCKED` / `APPROVED` | Entity is finalized, cryptographically stamped, and immutable. | Read-only access. No modifications permitted. |
+| 🟡 `UNDER_VETTING` / `PENDING` | Entity is undergoing multi-tier scrutiny or statutory review. | The officer holding active workflow custody must review checklists and take forward/return action. |
+| 🔴 `RETURNED` / `DISPUTED` | Deficiencies identified during vetting, or court dispute active. | Must review deficiency remarks, rectify documents/values, and re-submit. |
+| 🔒 `BASELINE_LOCKED` | Boundary parameters (acreage/budget) permanently sealed. | Variances require formal supersession amendment. |
+
+---
+
+*Continue to [Module 1: Project Management & Baselines](./M01_Project_Management.md) to begin setting up your mining area.*

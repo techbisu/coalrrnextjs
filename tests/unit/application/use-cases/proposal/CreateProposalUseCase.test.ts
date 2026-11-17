@@ -24,6 +24,14 @@ vi.mock('@/infrastructure/di/modules/core.di', () => ({
   },
 }))
 
+vi.mock('@/lib/db', () => ({
+  db: {
+    mine: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+  },
+}))
+
 describe('Contract C1: Project Baseline Lock Gate (CreateProposalUseCase)', () => {
   let useCase: CreateProposalUseCase
   let mockProposalRepo: Partial<IProposalRepository>

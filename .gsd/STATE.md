@@ -1,34 +1,38 @@
 ---
-updated: 2026-11-06T13:48:00+05:30
+updated: 2026-11-17T22:15:00+05:30
 ---
 
 # Project State
 
 ## Current Position
 
-**Milestone:** module-6-employment-and-nomination
-**Phase:** 10 - Citizen Candidate Application Lifecycle & Statutory Form-V/VI Documentation
+**Milestone:** module-2-land-acquisition-and-manuals
+**Phase:** 8 (Module 2 Land Acquisition Workflow Service & Gates) & Phase 6 (End-to-End Workflow Audit & User Manuals)
 **Status:** complete
-**Plan:** Plans 10.01, 10.02, 10.03, and 10.04 executed and verified
+**Plan:** Plans 6.1–6.5 and Plans 8.01–8.05 executed, reconciled, and empirically verified
 
 ## Last Action
 
-Phase 10 execution complete:
-- Wave 1 (10.01): Statutory Form-V and Form-VI Word/PDF templates and resolvers with 20 bio-data fields and plot schedules.
-- Wave 2 (10.02): `ApplyEmploymentUseCase`, citizen employment application API (`/api/citizen/employment/apply`), and Zod schemas (`CitizenEmploymentApplySchema`).
-- Wave 3 (10.03): `NomineeApplicationWizardModal.tsx`, `NomineeDocumentCenterModal.tsx`, `NomineeDashboardView.tsx`, and PDF-only anti-tampering document downloads.
-- Wave 4 (10.04): Automated Vitest test coverage:
-  - `FormVResolver.test.ts`: 4 passed.
-  - `FormVIResolver.test.ts`: 4 passed.
-  - `citizen-employment-apply.test.ts`: 5 passed.
-  - Full employment suite (`tests/unit/employment/`): 8 test files, 30 tests, 100% passed.
-  - Full citizen suite (`tests/unit/citizen/`): 2 test files, 27 tests, 100% passed.
-  - Schema memory freshness (`tests/unit/memory/schema-memory-fresh.test.ts`): 100% passed.
-  - TypeScript compiler (`npx tsc --noEmit`): 0 errors across workspace.
+Phase 6 and Phase 8 Audit & Verification completed:
+- Reconciled Phase 6 and Phase 8 status in `.gsd/ROADMAP.md` (all 5 plans in Phase 6 and 5 plans in Phase 8 marked complete).
+- Fixed broken user manual table of contents links in `docs/usermanual/README.md` to relative `./M01_Project_Management.md` through `./M10_Resettlement_Colony.md`.
+- Isolated DB dependency in `CreateProposalUseCase.test.ts` unit test via mock to prevent timeout on offline DB.
+- Re-verified full Phase 8 test suite (5 test files, 58 tests passed, 100%):
+  - `transition-router-multitier.test.ts`: 12 passed.
+  - `proposal-gates-and-returns.test.ts`: 19 passed.
+  - `milestone-staircase.test.ts`: 11 passed.
+  - `land-acquisition-spine.test.ts`: 13 passed.
+  - `m2-to-m3-handoff.test.ts`: 3 passed.
+- Re-verified proposal unit tests:
+  - `CreateProposalUseCase.test.ts`: 3 passed.
+  - `Proposal.test.ts`: 10 passed.
+- Re-verified portal topbar scope badges:
+  - `UserScopeService.test.ts`: 11 passed.
+  - `UserScopeBadge.test.tsx`: 7 passed.
 
 ## Next Steps
 
-1. Phase 10 is complete. Proceed to subsequent module lifecycle or verification review as scheduled.
+1. Review Module 2 and Module 3 handoff in live runtime environment or proceed to Module 4 Compensation Payroll lifecycle tasks as scheduled.
 
 ## Active Decisions
 
