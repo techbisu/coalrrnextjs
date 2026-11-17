@@ -22,6 +22,8 @@ import type {
 import { GUARDS } from './guards'
 import { ITransactionManager, TxClient } from '@/core/database/ITransactionManager'
 import { PrismaTransactionManager } from '@/infrastructure/persistence/PrismaTransactionManager'
+import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { db } from '@/lib/db'
 
 export interface WorkflowSpineEngineOptions {
@@ -81,6 +83,7 @@ function mapActionToDTO(row: any): WorkflowActionDTO {
 
 export class WorkflowSpineEngine {
   private transactionManager: ITransactionManager
+  private prismaClient?: any
   private flows: Record<string, FlowDefinition>
   private guards: Record<string, GuardFn>
   private eventBus?: { publish: (event: any, tx?: any) => Promise<void> }
@@ -88,7 +91,12 @@ export class WorkflowSpineEngine {
   private plugins: Map<string, WorkflowModulePlugin> = new Map()
 
   constructor(options: WorkflowSpineEngineOptions = {}) {
-    this.transactionManager = options.transactionManager ?? new PrismaTransactionManager()
+    this.prismaClient = options.prisma
+    this.transactionManager =
+      options.transactionManager ??
+      (options.prisma
+        ? new PrismaTransactionManager(options.prisma)
+        : new PrismaTransactionManager())
     this.flows = options.flows ?? {}
     this.guards = options.guards ?? { ...GUARDS }
     this.eventBus = options.eventBus
@@ -101,7 +109,7 @@ export class WorkflowSpineEngine {
   }
 
   private getSharedClient(): any {
-    return db
+    return this.prismaClient ?? db
   }
 
   private async getTransactionManager(): Promise<ITransactionManager> {
@@ -249,6 +257,46 @@ export class WorkflowSpineEngine {
       return Fail(`PROCESS_NOT_FOUND: Process with id "${params.processId}" not found`)
     }
 
+    // 2b. Assert Working Desk Claim Exclusivity (BR-30, DEC-40)
+    // If process is claimed by an authenticated user, ONLY that claimant or privileged admin can route it.
+    const actorId = params.actorId
+    const actorRoles = params.actorRoles ?? []
+    const actorPerms = params.actorPermissions ?? []
+    const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
+
+    if (proc.claimed_by !== null && Number(proc.claimed_by) !== actorId && !privileged) {
+      return Fail(
+        `PROCESS_CLAIMED_BY_ANOTHER: Process "${params.processId}" is claimed by user #${proc.claimed_by}. Only the claimant can take forward/return/review actions.`
+      )
+    }
+
+    // 2c. Check for Previous Forwarder Recall / Re-Forward before receiving desk claim
+    let latestAction: any = null
+    if (typeof txClient.workflow_action?.findFirst === 'function') {
+      try {
+        latestAction = await txClient.workflow_action.findFirst({
+          where: { process_id: params.processId },
+          orderBy: { created_at: 'desc' },
+        })
+      } catch {
+        // Safe in isolated mock environments
+      }
+    }
+
+    const isUnclaimed = proc.claimed_by === null
+    const isPreviousActor = Boolean(
+      latestAction &&
+      Number(latestAction.actor_id) === actorId &&
+      isUnclaimed &&
+      proc.state === latestAction.to_state
+    )
+
+    const reqAction = params.action.toUpperCase()
+    const isRecallToPreviousState = Boolean(
+      isPreviousActor &&
+      (params.toState === latestAction?.from_state || reqAction === 'RETURN' || params.meta?.isRecall)
+    )
+
     // 3. Resolve Flow Definition
     const flow = this.flows[proc.flow_code]
     if (!flow) {
@@ -257,12 +305,15 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 4. Validate Transition Edge
+    // 4. Validate Transition Edge (supporting FORWARD <-> PEER_FORWARD aliasing)
     const edge = flow.transitions.find(
       (t) =>
         t.from === proc.state &&
         t.to === params.toState &&
-        t.action.toUpperCase() === params.action.toUpperCase()
+        (t.action.toUpperCase() === reqAction ||
+          (reqAction === 'FORWARD' && t.action.toUpperCase() === 'PEER_FORWARD') ||
+          (reqAction === 'PEER_FORWARD' && t.action.toUpperCase() === 'FORWARD') ||
+          (isRecallToPreviousState && t.action.toUpperCase() === 'RETURN'))
     )
 
     if (!edge) {
@@ -271,11 +322,12 @@ export class WorkflowSpineEngine {
       )
     }
 
-    // 5. Assert Scope & Roles
-    if (edge.requiredRoles && edge.requiredRoles.length > 0) {
-      const actorRoles = params.actorRoles ?? []
-      const hasRequiredRole = actorRoles.some((r) =>
-        edge.requiredRoles!.includes(r)
+    // 5. Assert Scope & Roles (bypassed if recalling sender's own dispatch before claim or privileged)
+    if (edge.requiredRoles && edge.requiredRoles.length > 0 && !isRecallToPreviousState && !privileged) {
+      const hasRequiredRole = RoleHierarchyResolver.satisfiesAnyRole(
+        actorRoles,
+        edge.requiredRoles,
+        actorPerms
       )
       if (!hasRequiredRole) {
         return Fail(
@@ -287,9 +339,10 @@ export class WorkflowSpineEngine {
     // 6. Assert Permissions
     if (edge.requiredPermissions && edge.requiredPermissions.length > 0) {
       const actorPerms = params.actorPermissions ?? []
-      const hasRequiredPerm = actorPerms.some((p) =>
-        edge.requiredPermissions!.includes(p)
-      )
+      const actorRoles = params.actorRoles ?? []
+      const hasRequiredPerm =
+        isPrivileged({ permissions: actorPerms, roles: actorRoles }) ||
+        actorPerms.some((p) => edge.requiredPermissions!.includes(p))
       if (!hasRequiredPerm) {
         return Fail(
           `UNAUTHORIZED_PERMISSION: Actor lacks required permission in [${edge.requiredPermissions.join(', ')}]`
@@ -329,28 +382,31 @@ export class WorkflowSpineEngine {
       }
     }
 
-    // 8. Update process: advance state, auto-release claimed_by (BR-30), update timestamp
+    // 8. Update process: advance state, update claimed_by (BR-30), update timestamp
     let nextClaimedBy: number | null = null
-    const isRequestReview = params.action.toUpperCase() === 'REQUEST_REVIEW'
-    if (isRequestReview) {
-      const target =
-        params.meta?.targetUserId ??
-        params.meta?.target_user_id ??
-        params.meta?.assigneeId ??
-        params.meta?.assignee_id ??
-        params.meta?.claimedBy
-      if (typeof target === 'number' && Number.isFinite(target)) {
-        nextClaimedBy = target
-      } else if (typeof target === 'string' && !isNaN(parseInt(target, 10))) {
-        nextClaimedBy = parseInt(target, 10)
-      }
+    const actionUpper = params.action.toUpperCase()
+    const isRequestReview = actionUpper === 'REQUEST_REVIEW'
+    const target =
+      params.meta?.targetUserId ??
+      params.meta?.target_user_id ??
+      params.meta?.assigneeId ??
+      params.meta?.assignee_id ??
+      params.meta?.claimedBy
+    if (typeof target === 'number' && Number.isFinite(target)) {
+      nextClaimedBy = target
+    } else if (typeof target === 'string' && !isNaN(parseInt(target, 10))) {
+      nextClaimedBy = parseInt(target, 10)
+    } else if (isRecallToPreviousState) {
+      // Re-pin claim to the recalling officer so it's immediately at their desk
+      nextClaimedBy = actorId
     }
 
     await txClient.process.update({
       where: { id: params.processId },
       data: {
         state: params.toState,
-        claimed_by: isRequestReview ? nextClaimedBy : null, // BR-30: auto-released on state hop; set to reviewer desk on REQUEST_REVIEW
+        // Set claimed_by to target user if specified on route/forward/review; otherwise null (unclaimed desk pool)
+        claimed_by: nextClaimedBy !== null ? nextClaimedBy : null,
         state_entered_at: params.toState === proc.state ? proc.state_entered_at : new Date(),
         pending_review:
           (isRequestReview
@@ -362,6 +418,12 @@ export class WorkflowSpineEngine {
     })
 
     // 9. Append immutable workflow_action audit record
+    const mergedMeta = {
+      ...(params.meta ?? {}),
+      ...(params.attachmentFileIds?.length ? { attachmentFileIds: params.attachmentFileIds } : {}),
+      ...(params.attachments?.length ? { attachments: params.attachments } : {}),
+    }
+
     const actionRecord = await txClient.workflow_action.create({
       data: {
         process_id: params.processId,
@@ -372,9 +434,66 @@ export class WorkflowSpineEngine {
         justification,
         recommendation: params.recommendation ?? null,
         in_reply_to: params.inReplyTo ?? null,
-        meta: (params.meta ?? {}) as any,
+        meta: mergedMeta as any,
       },
     })
+
+    // 9b. Link optional supporting document attachments to workflow_action in file_attachment (BR-29, DEC-40)
+    const attachmentFileIds: string[] = []
+    if (Array.isArray(params.attachmentFileIds)) {
+      for (const id of params.attachmentFileIds) {
+        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
+          attachmentFileIds.push(id.trim())
+        }
+      }
+    }
+    if (typeof params.meta?.supportingFileId === 'string' && params.meta.supportingFileId.trim()) {
+      attachmentFileIds.push(params.meta.supportingFileId.trim())
+    }
+    if (Array.isArray(params.meta?.supportingFileIds)) {
+      for (const id of params.meta.supportingFileIds) {
+        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
+          attachmentFileIds.push(id.trim())
+        }
+      }
+    }
+    if (Array.isArray(params.attachments)) {
+      for (const att of params.attachments) {
+        const id = (att as any)?.fileId || (att as any)?.file_id || (att as any)?.id
+        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
+          attachmentFileIds.push(id.trim())
+        }
+      }
+    }
+    if (Array.isArray(params.meta?.attachments)) {
+      for (const att of params.meta.attachments) {
+        const id = (att as any)?.fileId || (att as any)?.file_id || (att as any)?.id
+        if (typeof id === 'string' && id.trim() && !attachmentFileIds.includes(id.trim())) {
+          attachmentFileIds.push(id.trim())
+        }
+      }
+    }
+
+    if (attachmentFileIds.length > 0 && typeof txClient.file_attachment?.create === 'function') {
+      const cryptoModule = await import('crypto')
+      for (const fileId of attachmentFileIds) {
+        try {
+          await txClient.file_attachment.create({
+            data: {
+              file_attachment_id: cryptoModule.randomUUID(),
+              file_id: fileId,
+              entity_type: 'workflow_action',
+              entity_id: String(actionRecord.id),
+              module: flow.moduleCode || 'workflow',
+              attached_by: String(params.actorId),
+              updt_ts: new Date(),
+            },
+          })
+        } catch {
+          // Non-blocking in case of duplicate link or test isolation
+        }
+      }
+    }
 
     // 10. Emit transactional domain event WORKFLOW_ROUTE_CHANGED
     const eventPayload = {

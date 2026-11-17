@@ -84,7 +84,13 @@ export async function POST(req: NextRequest) {
       justification: parsed.data.justification,
       recommendation: parsed.data.recommendation,
       inReplyTo: parsed.data.inReplyTo,
-      meta: parsed.data.meta,
+      meta: {
+        ...(parsed.data.meta ?? {}),
+        ...(parsed.data.attachmentFileIds?.length ? { attachmentFileIds: parsed.data.attachmentFileIds } : {}),
+        ...(parsed.data.attachments?.length ? { attachments: parsed.data.attachments } : {}),
+      },
+      attachmentFileIds: parsed.data.attachmentFileIds,
+      attachments: parsed.data.attachments,
     })
 
     if (result.isFailure) {

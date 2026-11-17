@@ -35,6 +35,7 @@ import { timeAgo, formatDate } from '@/lib/utils/formatters'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { usePermission } from '@/core/authorization/hooks/usePermission'
 import { useRole } from '@/core/authorization/hooks/useRole'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -109,6 +110,7 @@ export function WorkflowInboxView() {
   }, [searchInput])
 
   const currentUserId = user?.id ? Number(user.id) : undefined
+  const privileged = isPrivileged(user)
 
   // Compute query params for spine inbox
   const queryParams = new URLSearchParams()
@@ -523,10 +525,21 @@ export function WorkflowInboxView() {
                             <Button
                               size="sm"
                               onClick={() => handleTakeAction(item)}
-                              className="h-7 text-[11px] gap-1 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs font-semibold"
+                              disabled={isClaimedByOther && !privileged}
+                              title={isClaimedByOther && !privileged ? `Claimed by User #${item.claimedBy} — Locked` : undefined}
+                              className="h-7 text-[11px] gap-1 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs font-semibold disabled:opacity-50"
                             >
-                              <PlayCircle className="h-3 w-3" />
-                              <span>Take Action</span>
+                              {isClaimedByOther && !privileged ? (
+                                <>
+                                  <Lock className="h-3 w-3" />
+                                  <span>Locked</span>
+                                </>
+                              ) : (
+                                <>
+                                  <PlayCircle className="h-3 w-3" />
+                                  <span>Take Action</span>
+                                </>
+                              )}
                             </Button>
                           </div>
                         </td>
@@ -541,6 +554,7 @@ export function WorkflowInboxView() {
             <div className="md:hidden divide-y divide-border/60">
               {filteredItems.map((item) => {
                 const isClaimedByMe = currentUserId !== undefined && item.claimedBy === currentUserId
+                const isClaimedByOther = item.claimedBy !== null && !isClaimedByMe
                 const detailUrl = getEntityDetailUrl(item.entityType, item.entityId)
 
                 return (
@@ -608,9 +622,10 @@ export function WorkflowInboxView() {
                         <Button
                           size="sm"
                           onClick={() => handleTakeAction(item)}
-                          className="h-7 text-[11px] font-semibold bg-primary text-primary-foreground"
+                          disabled={isClaimedByOther && !privileged}
+                          className="h-7 text-[11px] font-semibold bg-primary text-primary-foreground disabled:opacity-50"
                         >
-                          Take Action
+                          {isClaimedByOther && !privileged ? 'Locked' : 'Take Action'}
                         </Button>
                       </div>
                     </div>

@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Send,
   Undo2,
@@ -15,16 +15,24 @@ import {
   ChevronRight,
   ListChecks,
   AlertTriangle,
+  Lock,
+  UserCheck,
+  UserX,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/shared/components/ui/card'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { UnifiedRoutingActionDialog } from './UnifiedRoutingActionDialog'
+import { ReExecuteRouteDialog } from './ReExecuteRouteDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { useRole } from '@/core/authorization/hooks/useRole'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { timeAgo } from '@/lib/utils/formatters'
+import { toast } from 'sonner'
 import type { WorkflowHeaderSummary } from '@/core/workflow/services/WorkflowHeaderService'
 import type { WorkflowActionType } from '@/shared/schemas/workflow-action.schema'
 import { cn } from '@/lib/utils'
@@ -53,6 +61,7 @@ export function GenericWorkflowActionCenter({
 
   const [isRoutingDialogOpen, setIsRoutingDialogOpen] = useState(false)
   const [routingAction, setRoutingAction] = useState<WorkflowActionType>('FORWARD')
+  const [isReExecuteDialogOpen, setIsReExecuteDialogOpen] = useState(false)
 
   // 1. Fetch Workflow Header Summary
   const { data: headerResponse } = useQuery<{ data: WorkflowHeaderSummary }>({
@@ -83,10 +92,61 @@ export function GenericWorkflowActionCenter({
   const summary = headerResponse?.data
   const readiness = readinessResponse?.data
 
+  const currentUserId = user?.id ? Number(user.id) : null
+  const actorRoles = user?.roles || []
+  const actorPerms = user?.permissions || []
+  const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
+
   const desks = summary?.holder?.desks || ['Unit Office']
   const holderUsers = summary?.holder?.users || []
-  const claimant = holderUsers[0]
-  const isClaimed = Boolean(claimant)
+  const claimantUser = holderUsers[0]
+
+  // Claim State Resolution
+  const isClaimed = Boolean(summary?.claim?.isClaimed || claimantUser)
+  const claimantId = summary?.claim?.claimedBy ?? (claimantUser?.id ? Number(claimantUser.id) : null)
+  const claimantName = summary?.claim?.claimantName ?? claimantUser?.name ?? (claimantId ? `User #${claimantId}` : undefined)
+
+  const isClaimedByMe = Boolean(isClaimed && currentUserId !== null && (claimantId === currentUserId || privileged))
+  const isClaimedByOther = Boolean(isClaimed && currentUserId !== null && claimantId !== currentUserId && !privileged)
+
+  // Previous Actor Recall Eligibility
+  const previousAction = summary?.previousAction
+  const isPreviousForwarder = Boolean(
+    previousAction &&
+    currentUserId !== null &&
+    previousAction.actorId === currentUserId &&
+    previousAction.canRecallOrReforward &&
+    !isClaimed
+  )
+
+  // Claim / Unclaim Mutation
+  const claimMutation = useMutation({
+    mutationFn: async ({ action }: { action: 'CLAIM' | 'RELEASE' }) => {
+      const procId = summary?.processId
+      if (!procId) throw new Error('Process ID not resolved')
+      const res = await fetch('/api/workflow/spine/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processId: procId, action }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Failed to update desk claim')
+      return json
+    },
+    onSuccess: (_, vars) => {
+      toast.success(
+        vars.action === 'CLAIM'
+          ? t('claim_success', 'Workflow proposal pinned to your desk')
+          : t('release_success', 'Proposal unpinned from desk')
+      )
+      queryClient.invalidateQueries({ queryKey: ['workflow-header', entityType, entityId] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Claim action failed')
+    },
+  })
 
   // Gate evaluation
   const isReady = readiness?.isReady ?? true
@@ -102,6 +162,7 @@ export function GenericWorkflowActionCenter({
     queryClient.invalidateQueries({ queryKey: ['workflow-header', entityType, entityId] })
     queryClient.invalidateQueries({ queryKey: ['workflow-spine-readiness', entityType, entityId] })
     queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
+    queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
     onActionSuccess?.()
   }
 
@@ -130,7 +191,7 @@ export function GenericWorkflowActionCenter({
           <CardDescription className="text-xs text-muted-foreground pt-1">
             {t('desk_prefix', 'Assigned Desk')}: <strong className="text-foreground">{desks.join(', ')}</strong>
             {isClaimed && (
-              <span> &middot; {t('claimant', 'Claimed by')} <strong className="text-primary">{claimant.name}</strong></span>
+              <span> &middot; {t('claimant', 'Claimed by')} <strong className="text-primary">{claimantName}</strong></span>
             )}
           </CardDescription>
         </CardHeader>
@@ -150,38 +211,141 @@ export function GenericWorkflowActionCenter({
             </div>
           )}
 
-          {/* Action Trigger Buttons */}
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <Button
-              size="sm"
-              variant="brand"
-              onClick={() => handleOpenAction('FORWARD')}
-              className="gap-1.5 shadow-xs text-xs font-semibold h-8.5 w-full col-span-2"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>{t('action_forward_proposal', 'Forward to Next Stage')}</span>
-            </Button>
+          {/* SCENARIO 1: Claimed by another officer — Action buttons locked */}
+          {isClaimedByOther && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 p-3 space-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>{t('desk_claimed_locked', 'Desk Claimed — Actions Locked')}</span>
+              </div>
+              <p className="text-muted-foreground">
+                {t(
+                  'claimed_by_other_desc',
+                  { name: claimantName },
+                  `This proposal is claimed by Officer ${claimantName}. Only the claimant can take forward, return, or review actions.`
+                )}
+              </p>
+            </div>
+          )}
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleOpenAction('RETURN')}
-              className="gap-1.5 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold h-8 w-full"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              <span>{t('action_return', 'Return')}</span>
-            </Button>
+          {/* SCENARIO 2: Unclaimed Desk Pool */}
+          {!isClaimed && (
+            <div className="space-y-2.5">
+              {/* Subcase 2A: Current user was the previous forwarder — Recall / Re-Forward available! */}
+              {isPreviousForwarder && (
+                <div className="rounded-lg border border-blue-500/30 bg-blue-50/50 dark:bg-blue-950/20 p-3 space-y-2 text-xs">
+                  <div className="flex items-center gap-1.5 font-bold text-blue-800 dark:text-blue-300">
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    <span>{t('awaiting_claim_recallable', 'Awaiting Receiving Desk Claim')}</span>
+                  </div>
+                  <p className="text-muted-foreground">
+                    {t(
+                      'unclaimed_recall_desc',
+                      { desk: desks.join(', ') },
+                      `You previously dispatched this proposal to ${desks.join(', ')}. Because no officer has claimed it yet, you can recall it to your desk or re-forward it.`
+                    )}
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsReExecuteDialogOpen(true)}
+                    className="w-full gap-1.5 border-blue-500/40 text-blue-800 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                    <span>{t('recall_reforward_btn', 'Recall / Re-Forward Proposal')}</span>
+                  </Button>
+                </div>
+              )}
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleOpenAction('REQUEST_REVIEW')}
-              className="gap-1.5 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8 w-full"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{t('action_request_review', 'Review')}</span>
-            </Button>
-          </div>
+              {/* Subcase 2B: Officer in assigned desk must claim first */}
+              <div className="rounded-lg border border-border/80 bg-muted/30 p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground flex items-center gap-1.5">
+                    <UserCheck className="h-3.5 w-3.5 text-primary" />
+                    <span>{t('unassigned_desk_pool', 'Unclaimed Desk Pool')}</span>
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {t('unassigned', 'Unassigned')}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground">
+                  {t(
+                    'claim_desk_prompt',
+                    'Claim this proposal to your working desk to unlock forward, return, and review options.'
+                  )}
+                </p>
+                <Button
+                  size="sm"
+                  variant="brand"
+                  onClick={() => claimMutation.mutate({ action: 'CLAIM' })}
+                  disabled={claimMutation.isPending || !summary?.processId}
+                  className="w-full gap-1.5 text-xs font-semibold h-8.5 shadow-xs"
+                >
+                  {claimMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <UserCheck className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t('claim_desk_action', 'Claim Desk to Take Action')}</span>
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* SCENARIO 3: Claimed by current user — Reveal Forward, Return, and Review options */}
+          {isClaimedByMe && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-md text-xs">
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                  <UserCheck className="h-3 w-3" />
+                  <span>{t('claimed_by_you', 'Claimed by You')}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => claimMutation.mutate({ action: 'RELEASE' })}
+                  disabled={claimMutation.isPending}
+                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-destructive"
+                >
+                  <UserX className="h-3 w-3 mr-1" />
+                  <span>{t('unclaim', 'Unclaim')}</span>
+                </Button>
+              </div>
+
+              {/* Action Trigger Buttons for Claimant */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Button
+                  size="sm"
+                  variant="brand"
+                  onClick={() => handleOpenAction('FORWARD')}
+                  className="gap-1.5 shadow-xs text-xs font-semibold h-8.5 w-full col-span-2"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{t('action_forward_proposal', 'Forward to Next Stage')}</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenAction('RETURN')}
+                  className="gap-1.5 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold h-8 w-full"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  <span>{t('action_return', 'Return')}</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenAction('REQUEST_REVIEW')}
+                  className="gap-1.5 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8 w-full"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{t('action_request_review', 'Review')}</span>
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -198,6 +362,22 @@ export function GenericWorkflowActionCenter({
         onSuccess={handleSuccess}
         onNavigateTab={onNavigateTab}
       />
+
+      {/* Re-Execute / Recall Dialog for Previous Forwarder */}
+      {previousAction && (
+        <ReExecuteRouteDialog
+          open={isReExecuteDialogOpen}
+          onOpenChange={setIsReExecuteDialogOpen}
+          action={{
+            routing_action_id: previousAction.id,
+            action_type: previousAction.action,
+            from_state: previousAction.fromState,
+            to_state: previousAction.toState,
+            canReExecute: previousAction.canRecallOrReforward,
+          }}
+          onSuccess={handleSuccess}
+        />
+      )}
     </div>
   )
 }

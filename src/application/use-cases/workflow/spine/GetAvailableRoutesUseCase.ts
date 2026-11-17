@@ -9,6 +9,8 @@ import { WorkflowSpineEngine } from '@/core/workflow/spine/engine'
 import { FLOWS, getAllowedTransitions } from '@/core/workflow/spine/registry'
 import { GUARDS } from '@/core/workflow/spine/guards'
 import { normalizeModuleCode } from '@/core/config/module-codes.config'
+import { RoleHierarchyResolver } from '@/core/authorization/services/RoleHierarchyResolver'
+import { isPrivileged } from '@/core/authorization/privilege'
 import type { ProcessDTO, StateDefinition, GuardContext } from '@/core/workflow/spine/types'
 
 export interface GetAvailableRoutesRequest {
@@ -38,6 +40,11 @@ export interface GetAvailableRoutesResponse {
   process: ProcessDTO
   currentState: StateDefinition
   routes: RouteOptionDTO[]
+  claim?: {
+    isClaimed: boolean
+    claimedBy: number | null
+    isClaimedByMe: boolean
+  }
 }
 
 export class GetAvailableRoutesUseCase
@@ -96,7 +103,7 @@ export class GetAvailableRoutesUseCase
       const proc = processResult.value
 
       // 2. Resolve Flow Definition
-      const flow = FLOWS[proc.flowCode]
+      const flow = FLOWS[proc.flowCode] || this.engine.getFlow(proc.flowCode)
       if (!flow) {
         return Fail(`FLOW_NOT_FOUND: Flow "${proc.flowCode}" not registered`)
       }
@@ -110,17 +117,28 @@ export class GetAvailableRoutesUseCase
       const edges = getAllowedTransitions(flow, proc.state)
       const actorRoles = request.actorRoles ?? []
       const actorPerms = request.actorPermissions ?? []
+      const actorId = request.actorId ?? 0
+      const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
+
+      // Working Desk Claim Exclusivity check
+      const isClaimedByAnother = proc.claimedBy !== null && proc.claimedBy !== actorId && !privileged
 
       const routes: RouteOptionDTO[] = []
 
       for (const edge of edges) {
-        let allowed = true
-        let blockedReason: string | undefined
+        let allowed = !isClaimedByAnother
+        let blockedReason: string | undefined = isClaimedByAnother
+          ? `Process is currently claimed by officer #${proc.claimedBy}. Only the claimant can take forward/return/review actions.`
+          : undefined
         const guardsStatus: Record<string, { passed: boolean; reason?: string }> = {}
 
         // Assert Roles
-        if (edge.requiredRoles && edge.requiredRoles.length > 0) {
-          const hasRole = actorRoles.some((r) => edge.requiredRoles!.includes(r))
+        if (allowed && edge.requiredRoles && edge.requiredRoles.length > 0 && !privileged) {
+          const hasRole = RoleHierarchyResolver.satisfiesAnyRole(
+            actorRoles,
+            edge.requiredRoles,
+            actorPerms
+          )
           if (!hasRole) {
             allowed = false
             blockedReason = `Actor lacks required role [${edge.requiredRoles.join(', ')}]`
@@ -129,7 +147,9 @@ export class GetAvailableRoutesUseCase
 
         // Assert Permissions
         if (allowed && edge.requiredPermissions && edge.requiredPermissions.length > 0) {
-          const hasPerm = actorPerms.some((p) => edge.requiredPermissions!.includes(p))
+          const hasPerm =
+            isPrivileged({ permissions: actorPerms, roles: actorRoles }) ||
+            actorPerms.some((p) => edge.requiredPermissions!.includes(p))
           if (!hasPerm) {
             allowed = false
             blockedReason = `Actor lacks required permission [${edge.requiredPermissions.join(', ')}]`
@@ -192,6 +212,11 @@ export class GetAvailableRoutesUseCase
         process: proc,
         currentState: currentStateNode,
         routes,
+        claim: {
+          isClaimed: proc.claimedBy !== null,
+          claimedBy: proc.claimedBy,
+          isClaimedByMe: proc.claimedBy !== null && proc.claimedBy === actorId,
+        },
       })
     } catch (err: any) {
       return Fail(`GET_AVAILABLE_ROUTES_FAILED: ${err.message}`)

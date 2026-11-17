@@ -27,6 +27,7 @@ import {
   ExternalLink,
   History,
   FileText,
+  Eye,
 } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -273,17 +274,49 @@ export function WorkflowTimelineFeed({
 
               <div className="space-y-3 relative border-l-2 border-border/80 ml-3 pl-4">
                 {routingActions.slice(0, 5).map((action) => {
+                  const actionId = action.routing_action_id || action.id
+                  const actionType = action.action_type || action.action || 'FORWARD'
                   const isSuperseded = action.status === 'SUPERSEDED'
-                  const isExpanded = expandedJustifications[action.routing_action_id] ?? false
-                  const actorName = action.actor?.name || `User #${action.actioned_by}`
-                  const actorRole = action.actioned_role
+                  const isExpanded = expandedJustifications[actionId] ?? false
+                  const actorName = action.actor?.name || action.actorName || (action.actioned_by || action.actorId ? `User #${action.actioned_by || action.actorId}` : 'Authorized Officer')
+                  const actorRole = action.actioned_role || action.actorRole || action.meta?.targetRole || 'Officer'
+                  const fromState = action.from_state || action.fromState || action.from_group || 'Initial'
+                  const toState = action.to_state || action.toState || action.to_group || 'Next Stage'
                   const routeSnapshot = (action.route_snapshot as any) || {}
                   const targetDesks = Array.isArray(routeSnapshot.desks) ? routeSnapshot.desks : []
-                  const attachments = action.attachments || []
+                  
+                  const rawAttachments = action.attachments || action.meta?.attachments || []
+                  const supportingFileId = action.meta?.supportingFileId
+                  const attachmentFileIds: string[] = Array.isArray(action.meta?.attachmentFileIds)
+                    ? action.meta.attachmentFileIds
+                    : []
+                  const supportingFileIds: string[] = Array.isArray(action.meta?.supportingFileIds)
+                    ? action.meta.supportingFileIds
+                    : []
+                  const allExtraFileIds = [
+                    ...(supportingFileId ? [supportingFileId] : []),
+                    ...supportingFileIds,
+                    ...attachmentFileIds,
+                  ]
+
+                  const attachments = [
+                    ...(Array.isArray(rawAttachments) ? rawAttachments : []),
+                    ...allExtraFileIds
+                      .filter(
+                        (fid): fid is string =>
+                          Boolean(fid) && !rawAttachments.some((a: any) => (a.fileId || a.file_id || a.id) === fid)
+                      )
+                      .map((fid) => ({
+                        file_id: fid,
+                        fileId: fid,
+                        fileName: action.meta?.fileName || 'Supporting Document',
+                      })),
+                  ]
+                  const createdAtTs = action.created_at || action.createdAt || new Date()
 
                   return (
                     <div
-                      key={action.routing_action_id}
+                      key={actionId}
                       className={`relative rounded-xl border p-3.5 text-xs transition-all ${
                         isSuperseded
                           ? 'opacity-60 bg-muted/20 border-dashed border-border'
@@ -298,15 +331,17 @@ export function WorkflowTimelineFeed({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <Badge
                             variant="outline"
-                            className={`gap-1 text-[10px] font-bold ${getActionBadgeColor(action.action_type)}`}
+                            className={`gap-1 text-[10px] font-bold ${getActionBadgeColor(actionType)}`}
                           >
-                            {getActionIcon(action.action_type)}
-                            <span>{action.action_type}</span>
+                            {getActionIcon(actionType)}
+                            <span>{actionType}</span>
                           </Badge>
 
-                          <Badge variant="outline" className="text-[10px] font-mono uppercase">
-                            {action.mode}
-                          </Badge>
+                          {action.mode && (
+                            <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                              {action.mode}
+                            </Badge>
+                          )}
 
                           {isSuperseded && (
                             <Badge variant="destructive" className="text-[10px] font-semibold">
@@ -316,7 +351,7 @@ export function WorkflowTimelineFeed({
                         </div>
 
                         <span className="text-[11px] text-muted-foreground font-mono">
-                          {timeAgo(new Date(action.created_at).getTime())}
+                          {timeAgo(new Date(createdAtTs).getTime())}
                         </span>
                       </div>
 
@@ -324,7 +359,7 @@ export function WorkflowTimelineFeed({
                       <div className="flex flex-wrap items-center gap-1.5 pt-2">
                         <span className="text-muted-foreground">{t('from', 'From')}:</span>
                         <Badge variant="secondary" className="font-mono text-[10px]">
-                          {action.from_state || action.from_group || 'Initial'}
+                          {fromState}
                         </Badge>
                         <ArrowRight className="h-3 w-3 text-muted-foreground" />
                         <span className="text-muted-foreground">{t('to', 'To')}:</span>
@@ -334,7 +369,7 @@ export function WorkflowTimelineFeed({
                             isSuperseded ? 'line-through text-muted-foreground' : 'text-foreground'
                           }`}
                         >
-                          {action.to_state || action.to_group || 'Next Stage'}
+                          {toState}
                         </Badge>
                       </div>
 
@@ -351,7 +386,7 @@ export function WorkflowTimelineFeed({
                       </div>
 
                       {/* Return Entry Link: "reverses FORWARD of {date}" */}
-                      {action.action_type === 'RETURN' && action.parent_return_id && (
+                      {actionType === 'RETURN' && action.parent_return_id && (
                         <div className="mt-2 text-[11px] bg-amber-500/10 border border-amber-500/20 p-1.5 rounded-lg text-amber-800 dark:text-amber-300 flex items-center justify-between">
                           <span>{t('reverses_forward', 'Reverses prior forward')}</span>
                           <button
@@ -387,7 +422,7 @@ export function WorkflowTimelineFeed({
                           {action.justification && action.justification.length > 100 && (
                             <button
                               type="button"
-                              onClick={() => toggleJustification(action.routing_action_id)}
+                              onClick={() => toggleJustification(actionId)}
                               className="text-[10px] text-primary hover:underline flex items-center gap-0.5"
                             >
                               <span>{isExpanded ? t('less', 'Less') : t('more', 'More')}</span>
@@ -414,28 +449,67 @@ export function WorkflowTimelineFeed({
                         </div>
                       )}
 
-                      {/* Attachments Chips */}
+                      {/* Attachments Section with Preview & Download Capability */}
                       {attachments.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                            <Paperclip className="h-3 w-3" />
+                        <div className="mt-2 pt-2 border-t border-border/50 space-y-1.5">
+                          <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                            <Paperclip className="h-3 w-3 text-primary" />
+                            <span>{t('attached_documents', 'Supporting Documents')} ({attachments.length}):</span>
                           </span>
-                          {attachments.map((att: any, attIdx: number) => {
-                            const fileRec = att.file_record
-                            const fileName = fileRec?.original_name || fileRec?.file_name || 'Document'
-                            return (
-                              <a
-                                key={attIdx}
-                                href={`/api/files/${att.file_id}/download`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-[10px] font-medium text-foreground border"
-                              >
-                                <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[120px]">{fileName}</span>
-                              </a>
-                            )
-                          })}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {attachments.map((att: any, attIdx: number) => {
+                              const fileRec = att.file_record
+                              const fileName =
+                                fileRec?.original_name ||
+                                fileRec?.file_name ||
+                                att.fileName ||
+                                att.file_name ||
+                                att.original_name ||
+                                'Supporting Document'
+                              const fileId = att.file_id || att.fileId || att.id
+                              const sizeKb = att.fileSizeKb || att.file_size_kb
+
+                              return (
+                                <div
+                                  key={attIdx}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
+                                >
+                                  <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+                                  <span className="truncate max-w-[160px] font-mono text-[11px]" title={fileName}>
+                                    {fileName}
+                                  </span>
+                                  {sizeKb && (
+                                    <span className="text-[10px] text-muted-foreground shrink-0">
+                                      ({sizeKb} KB)
+                                    </span>
+                                  )}
+                                  <div className="flex items-center gap-1 ml-1.5 pl-1.5 border-l border-border/60 shrink-0">
+                                    <a
+                                      href={`/api/files/${fileId}/download?preview=true`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                      title={t('preview_document', 'Preview in new tab')}
+                                      aria-label={t('preview_document', 'Preview in new tab')}
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </a>
+                                    <a
+                                      href={`/api/files/${fileId}/download`}
+                                      download
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                      title={t('download_document', 'Download')}
+                                      aria-label={t('download_document', 'Download')}
+                                    >
+                                      <Download className="h-3.5 w-3.5" />
+                                    </a>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
                         </div>
                       )}
 

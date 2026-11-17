@@ -4,7 +4,7 @@ import * as React from 'react'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronRight,
   Users,
@@ -17,6 +17,9 @@ import {
   Eye,
   FileArchive,
   Loader2,
+  Lock,
+  UserCheck,
+  RefreshCw,
   type LucideIcon,
 } from 'lucide-react'
 import { BackButton } from '@/shared/components/ui/back-button'
@@ -40,7 +43,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { StateBadge } from '../StateBadge'
 import { EntityFileManagerTrigger } from '../file-manager/EntityFileManagerTrigger'
 import { UnifiedRoutingActionDialog } from './UnifiedRoutingActionDialog'
+import { ReExecuteRouteDialog } from './ReExecuteRouteDialog'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
+import { useAuth } from '@/core/authorization/providers/AuthProvider'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { timeAgo } from '@/lib/utils/formatters'
 import { realtimePool } from '@/shared/utils/realtime-client'
 import { toast } from 'sonner'
@@ -116,6 +122,13 @@ export function GenericWorkflowHeroHeader({
   const [routingAction, setRoutingAction] = useState<WorkflowActionType>('FORWARD')
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false)
   const [isDownloadingDossier, setIsDownloadingDossier] = useState(false)
+  const [isReExecuteDialogOpen, setIsReExecuteDialogOpen] = useState(false)
+
+  const { user } = useAuth()
+  const currentUserId = user?.id ? Number(user.id) : null
+  const actorRoles = user?.roles || []
+  const actorPerms = user?.permissions || []
+  const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
 
   // 1. Fetch Workflow Header Summary from Single Spine
   const { data: headerResponse } = useQuery<{ data: WorkflowHeaderSummary }>({
@@ -167,6 +180,52 @@ export function GenericWorkflowHeroHeader({
   const userNames = holderUsers.map((u) => u.name)
   const vacantCount = summary?.holder?.vacantCount ?? 0
   const sinceTs = summary?.holder?.sinceTs ?? Date.now()
+
+  // Claim State Resolution
+  const isClaimed = Boolean(summary?.claim?.isClaimed || holderUsers.length > 0)
+  const claimantId = summary?.claim?.claimedBy ?? (holderUsers[0]?.id ? Number(holderUsers[0].id) : null)
+  const claimantName = summary?.claim?.claimantName ?? holderUsers[0]?.name ?? (claimantId ? `User #${claimantId}` : undefined)
+
+  const isClaimedByMe = Boolean(isClaimed && currentUserId !== null && (claimantId === currentUserId || privileged))
+  const isClaimedByOther = Boolean(isClaimed && currentUserId !== null && claimantId !== currentUserId && !privileged)
+
+  // Previous Actor Recall Eligibility
+  const previousAction = summary?.previousAction
+  const isPreviousForwarder = Boolean(
+    previousAction &&
+    currentUserId !== null &&
+    previousAction.actorId === currentUserId &&
+    previousAction.canRecallOrReforward &&
+    !isClaimed
+  )
+
+  const claimMutation = useMutation({
+    mutationFn: async ({ action }: { action: 'CLAIM' | 'RELEASE' }) => {
+      const procId = summary?.processId
+      if (!procId) throw new Error('Process ID not resolved')
+      const res = await fetch('/api/workflow/spine/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processId: procId, action }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Failed to update desk claim')
+      return json
+    },
+    onSuccess: (_, vars) => {
+      toast.success(
+        vars.action === 'CLAIM'
+          ? t('claim_success', 'Workflow proposal pinned to your desk')
+          : t('release_success', 'Proposal unpinned from desk')
+      )
+      queryClient.invalidateQueries({ queryKey: ['workflow-header', entityType, entityId] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Claim action failed')
+    },
+  })
 
   // Review-Out details
   const reviewOut = summary?.reviewOut
@@ -346,79 +405,156 @@ export function GenericWorkflowHeroHeader({
 
         {/* Right: Consolidated Action Toolbar */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Primary Action Button */}
-          {isReviewOutOpen ? (
-            <Button
-              size="sm"
-              variant="brand"
-              onClick={() => handleOpenRouting('REQUEST_REVIEW')}
-              className="gap-1.5 shadow-xs text-xs font-semibold h-8"
+          {/* SCENARIO 1: Claimed by another officer — locked */}
+          {isClaimedByOther ? (
+            <Badge
+              variant="outline"
+              className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs gap-1.5 h-8 px-2.5 font-medium"
             >
-              <Eye className="h-3.5 w-3.5" />
-              <span>{t('action_review', 'Review')}</span>
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="brand"
-              onClick={() => handleOpenRouting('FORWARD')}
-              className="gap-1.5 shadow-xs text-xs font-semibold h-8"
-            >
-              <Send className="h-3.5 w-3.5" />
-              <span>{primaryActionLabel ?? t('action_forward', 'Forward')}</span>
-            </Button>
-          )}
-
-          {/* Action Dropdown (...) for Secondary Actions */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+              <Lock className="h-3.5 w-3.5 text-amber-600" />
+              <span>{t('claimed_by', 'Claimed by')} {claimantName}</span>
+            </Badge>
+          ) : !isClaimed ? (
+            /* SCENARIO 2: Unclaimed */
+            isPreviousForwarder ? (
               <Button
-                variant="outline"
                 size="sm"
-                className="h-8 w-8 p-0"
-                aria-label={t('more_actions', 'More Actions')}
+                variant="outline"
+                onClick={() => setIsReExecuteDialogOpen(true)}
+                className="gap-1.5 border-blue-500/40 text-blue-800 dark:text-blue-300 hover:bg-blue-500/10 text-xs font-semibold h-8"
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <Undo2 className="h-3.5 w-3.5" />
+                <span>{t('recall_reforward_btn', 'Recall / Re-Forward')}</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={() => handleOpenRouting('RETURN')}>
-                <Undo2 className="mr-2 h-4 w-4 text-amber-600" />
-                <span>{t('action_return', 'Return')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleOpenRouting('REQUEST_REVIEW')}>
-                <Eye className="mr-2 h-4 w-4 text-blue-600" />
-                <span>{t('action_advisory_review', 'Request Advisory Review')}</span>
-              </DropdownMenuItem>
-
-              {!hideDossier && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleDownloadDossier} disabled={isDownloadingDossier}>
-                    {isDownloadingDossier ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin text-muted-foreground" />
-                    ) : (
-                      <FileArchive className="mr-2 h-4 w-4 text-muted-foreground" />
-                    )}
-                    <span>{t('download_dossier', 'Download Dossier')}</span>
-                  </DropdownMenuItem>
-                </>
+            ) : (
+              <Button
+                size="sm"
+                variant="brand"
+                onClick={() => claimMutation.mutate({ action: 'CLAIM' })}
+                disabled={claimMutation.isPending || !summary?.processId}
+                className="gap-1.5 shadow-xs text-xs font-semibold h-8"
+              >
+                {claimMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <UserCheck className="h-3.5 w-3.5" />
+                )}
+                <span>{t('claim_desk', 'Claim Desk')}</span>
+              </Button>
+            )
+          ) : (
+            /* SCENARIO 3: Claimed by Me — Show Forward, Return, Review options */
+            <>
+              {isReviewOutOpen ? (
+                <Button
+                  size="sm"
+                  variant="brand"
+                  onClick={() => handleOpenRouting('REQUEST_REVIEW')}
+                  className="gap-1.5 shadow-xs text-xs font-semibold h-8"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>{t('action_review', 'Review')}</span>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="brand"
+                  onClick={() => handleOpenRouting('FORWARD')}
+                  className="gap-1.5 shadow-xs text-xs font-semibold h-8"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{primaryActionLabel ?? t('action_forward', 'Forward')}</span>
+                </Button>
               )}
 
-              {additionalDropdownActions.map((action, idx) => {
-                const ActionIcon = action.icon
-                return (
-                  <React.Fragment key={idx}>
-                    {action.separatorBefore && <DropdownMenuSeparator />}
-                    <DropdownMenuItem onClick={action.onClick} disabled={action.disabled}>
-                      {ActionIcon && <ActionIcon className="mr-2 h-4 w-4" />}
-                      <span>{action.label}</span>
-                    </DropdownMenuItem>
-                  </React.Fragment>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              {/* Action Dropdown (...) for Secondary Actions */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    aria-label={t('more_actions', 'More Actions')}
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onClick={() => handleOpenRouting('RETURN')}>
+                    <Undo2 className="mr-2 h-4 w-4 text-amber-600" />
+                    <span>{t('action_return', 'Return')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleOpenRouting('REQUEST_REVIEW')}>
+                    <Eye className="mr-2 h-4 w-4 text-blue-600" />
+                    <span>{t('action_advisory_review', 'Request Advisory Review')}</span>
+                  </DropdownMenuItem>
+
+                  {!hideDossier && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={handleDownloadDossier} disabled={isDownloadingDossier}>
+                        {isDownloadingDossier ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin text-muted-foreground" />
+                        ) : (
+                          <FileArchive className="mr-2 h-4 w-4 text-muted-foreground" />
+                        )}
+                        <span>{t('download_dossier', 'Download Dossier')}</span>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => claimMutation.mutate({ action: 'RELEASE' })}
+                    disabled={claimMutation.isPending}
+                    className="text-destructive focus:text-destructive text-xs"
+                  >
+                    <UserCheck className="mr-2 h-3.5 w-3.5" />
+                    <span>{t('release_claim', 'Release / Unclaim Desk')}</span>
+                  </DropdownMenuItem>
+
+                  {additionalDropdownActions.map((action, idx) => {
+                    const ActionIcon = action.icon
+                    return (
+                      <React.Fragment key={idx}>
+                        {action.separatorBefore && <DropdownMenuSeparator />}
+                        <DropdownMenuItem onClick={action.onClick} disabled={action.disabled}>
+                          {ActionIcon && <ActionIcon className="mr-2 h-4 w-4" />}
+                          <span>{action.label}</span>
+                        </DropdownMenuItem>
+                      </React.Fragment>
+                    )
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+
+          {/* Dossier dropdown for non-claimants if dossier not hidden */}
+          {!isClaimedByMe && !hideDossier && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  aria-label={t('more_actions', 'More Actions')}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onClick={handleDownloadDossier} disabled={isDownloadingDossier}>
+                  {isDownloadingDossier ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-muted-foreground" />
+                  ) : (
+                    <FileArchive className="mr-2 h-4 w-4 text-muted-foreground" />
+                  )}
+                  <span>{t('download_dossier', 'Download Dossier')}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           {/* Single File Repository Trigger */}
           {!hideFileManager && (
@@ -475,6 +611,21 @@ export function GenericWorkflowHeroHeader({
             </div>
           </DialogContent>
         </Dialog>
+      )}
+      {/* Re-Execute / Recall Dialog for Previous Forwarder */}
+      {previousAction && (
+        <ReExecuteRouteDialog
+          open={isReExecuteDialogOpen}
+          onOpenChange={setIsReExecuteDialogOpen}
+          action={{
+            routing_action_id: previousAction.id,
+            action_type: previousAction.action,
+            from_state: previousAction.fromState,
+            to_state: previousAction.toState,
+            canReExecute: previousAction.canRecallOrReforward,
+          }}
+          onSuccess={handleRoutingSuccess}
+        />
       )}
     </div>
   )

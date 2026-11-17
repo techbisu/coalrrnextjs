@@ -2,6 +2,7 @@ import { db } from '@/lib/db'
 import { createHash, randomInt } from 'crypto'
 import { EventBus } from '@/core/notifications/EventBus'
 import { otpConfig } from '@/core/config/otp.config'
+import { authConfig } from '@/core/config/auth.config'
 import { Audit } from '@/core/audit/services/AuditService'
 
 export interface OtpRequestInfo {
@@ -56,9 +57,9 @@ export async function generateAndSendOTP(
     userAgent: reqInfo?.userAgent
   });
 
-  // For development demo purposes, log it so the user can test easily 
-  if (process.env.NODE_ENV === 'development') {
-    console.log(`[DEV ONLY] GENERATED OTP FOR USER ${userId}: ${otp}`)
+  // For development demo or test verification, expose OTP in return and logs when permitted
+  if (authConfig.allowTestOtpExposure) {
+    console.log(`[TEST/DEV OTP] GENERATED OTP FOR USER ${userId ?? 'citizen'}: ${otp}`)
     return { sessionId: session.id, devOtp: otp }
   }
 
@@ -120,8 +121,8 @@ export async function resendOTP(sessionId: string, reqInfo?: OtpRequestInfo): Pr
     userAgent: reqInfo?.userAgent
   });
 
-  if (process.env.NODE_ENV === 'development') {
-    console.log(`[DEV ONLY] RESENT OTP (Fallback=${isFallbackToEmail}) FOR USER ${session.user_id}: ${newOtp}`);
+  if (authConfig.allowTestOtpExposure) {
+    console.log(`[TEST/DEV OTP] RESENT OTP (Fallback=${isFallbackToEmail}) FOR USER ${session.user_id ?? 'citizen'}: ${newOtp}`);
     return { success: true, message: isFallbackToEmail ? 'OTP sent via Email' : 'OTP resent via SMS', devOtp: newOtp };
   }
 

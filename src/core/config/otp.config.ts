@@ -1,6 +1,10 @@
 // src/core/config/otp.config.ts
+import { authConfig } from './auth.config'
 
 export const otpConfig = {
+  /** Whether generated OTPs should be returned in API payloads / logged for testing */
+  allowTestExposure: authConfig.allowTestOtpExposure,
+
   /** Time in minutes before an OTP expires */
   expiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES ?? 10),
   

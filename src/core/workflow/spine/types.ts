@@ -93,6 +93,8 @@ export interface RouteParams {
   recommendation?: string | null
   inReplyTo?: string | null
   meta?: Record<string, unknown>
+  attachmentFileIds?: string[]
+  attachments?: any[]
 }
 
 export interface CreateProcessParams {

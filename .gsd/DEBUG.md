@@ -94,3 +94,56 @@ Prisma threw an `Unknown field instance_id` exception, which was caught by `catc
 - `npx vitest run tests/unit/workflow/`: 25 test files passed (256 tests).
 - `npx tsc --noEmit`: 0 TypeScript errors.
 
+# Debug Session: Workflow Transition Error - Actor lacks required role [Surveyor, LandClerk, Admin]
+
+## Issue
+```
+Forward Target Stage: UnitSubmitted
+Actor lacks required role [Surveyor, LandClerk, Admin]
+why
+```
+
+## Root Cause
+1. **Raw Array `.includes()` vs Canonical Role Matching**:
+   In `src/application/use-cases/workflow/spine/GetAvailableRoutesUseCase.ts` (lines 122-127) and `src/core/workflow/spine/engine.ts` (lines 275-285), workflow transition role assertion was implemented using naive inline JavaScript array inclusion:
+   `const hasRole = actorRoles.some((r) => edge.requiredRoles!.includes(r))`
+   This violated the mandatory RBAC Single Source of Truth (`AGENTS.md`) requiring canonical `hasRole` / `RoleHierarchyResolver.matches`.
+2. **Whitespace Mismatch on `'LandClerk'` vs Seeded `'Land Clerk'`**:
+   In `src/core/workflow/flows/landAcquisition.flow.ts` (lines 157, 566, 934), the forward transition edge `Drafting` $\to$ `UnitSubmitted` hardcoded `requiredRoles: ['Surveyor', 'LandClerk', 'Admin']` in PascalCase without spaces.
+   In `public.roles` and seed files (`prisma/seed/role.seed.ts`, `prisma/seed/user.seed.ts`), the canonical seeded role is `'Land Clerk'` (with space).
+   Under raw `.includes()`, `['Surveyor', 'LandClerk', 'Admin'].includes('Land Clerk')` evaluated to `false`, blocking authenticated Land Clerks.
+3. **Role Name & Wildcard Privilege Mismatch on `'Admin'` vs `'Super Administrator'`**:
+   In COALRR, the administrative role is `'Super Administrator'` (`ROLE_NAMES.SUPER_ADMIN`), and administrative privilege is governed by the wildcard permission `*` (`isPrivileged`). There is NO role named `'Admin'`.
+   The raw `.includes()` check failed for Super Administrators (`['Surveyor', 'LandClerk', 'Admin'].includes('Super Administrator') === false`) and never checked `isPrivileged`, blocking system administrators.
+4. **Colliery Scope / Role Assignment**:
+   Actors with other colliery roles (e.g. `Colliery Manager`, `Unit Officer`, `Project Agent`, `Citizen`) do not hold `Surveyor`, `Land Clerk`, or administrative privilege and are correctly restricted from initiating the survey review forward transition.
+
+## Fix
+1. Modified `src/core/authorization/services/RoleHierarchyResolver.ts`:
+   - Updated `RoleHierarchyResolver.matches` normalization to strip hyphens, underscores, and whitespace (`s.replace(/[-_\s]+/g, '').toLowerCase()`), ensuring `'Land Clerk'` matches `'LandClerk'`.
+   - Added support for `TIER_PERMISSION_CODES` (`tier.unit_office`, `tier.area_office`, `tier.hq_office`, `tier.board`).
+   - Added `'admin'` / `'superadmin'` / `'super administrator'` handling resolving via `isPrivileged` (`*` wildcard permission) and normalized `superadministrator` role equality.
+   - Added `RoleHierarchyResolver.satisfiesAnyRole(subjectRoles, requiredRoles, permissions)` helper method.
+2. Modified `src/application/use-cases/workflow/spine/GetAvailableRoutesUseCase.ts`:
+   - Replaced raw inline `.includes()` with `RoleHierarchyResolver.satisfiesAnyRole(actorRoles, edge.requiredRoles, actorPerms)`.
+   - Updated permission assertions to respect elevated wildcard privilege via `isPrivileged`.
+3. Modified `src/core/workflow/spine/engine.ts`:
+   - Replaced raw inline `.includes()` in `route()` with `RoleHierarchyResolver.satisfiesAnyRole(actorRoles, edge.requiredRoles, actorPerms)`.
+   - Injected mock Prisma client support into `transactionManager` and `getSharedClient()`.
+4. Modified `src/infrastructure/persistence/PrismaTransactionManager.ts`:
+   - Supported custom Prisma client injection via constructor with safe `tx.$executeRaw` existence check for test mocking.
+5. Created unit tests in `tests/unit/workflow/workflow-role-matching.test.ts` verifying:
+   - `'Land Clerk'` satisfies `['Surveyor', 'LandClerk', 'Admin']` despite whitespace differences.
+   - `'Super Administrator'` satisfies `['Surveyor', 'LandClerk', 'Admin']` via wildcard `*` privilege and role normalization.
+   - `'Surveyor'` satisfies `['Surveyor', 'LandClerk', 'Admin']`.
+   - Unauthorized roles (`Colliery Manager`, `Clerk`, `Citizen`) are rejected.
+   - Tier permission codes (`tier.unit_office`) are satisfied by holding tier permissions.
+   - PascalCase aliases match spaced canonical names.
+
+## Verification
+- `npx vitest run tests/unit/workflow/workflow-role-matching.test.ts`: 7 passed (100%).
+- `npx vitest run tests/unit/core/authorization/rbac-invariants.test.ts`: 13 passed (100%).
+- `npx vitest run tests/unit/core/database/PrismaTransactionManager.test.ts`: 2 passed (100%).
+- `npx tsc -p tsconfig.json --noEmit`: 0 TypeScript errors.
+
+

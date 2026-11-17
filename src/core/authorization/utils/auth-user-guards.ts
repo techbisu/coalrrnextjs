@@ -40,13 +40,17 @@ export function hasAllRoles(user: AuthUserSubject | null | undefined, roles: rea
 }
 
 /**
- * Global helper to check if an auth user possesses a specific permission key.
+ * Global helper to check if an auth user possesses a specific permission key (or any of the keys if an array is provided).
  * Always respects elevated wildcard privilege via `isPrivileged(user)`.
  */
-export function hasPermission(user: AuthUserSubject | null | undefined, permission: string): boolean {
+export function hasPermission(user: AuthUserSubject | null | undefined, permission: string | readonly string[]): boolean {
   if (!user) return false;
   if (isPrivileged(user)) return true;
-  return (user.permissions ?? []).includes(permission);
+  const userPerms = user.permissions ?? [];
+  if (Array.isArray(permission)) {
+    return permission.some((p) => userPerms.includes(p));
+  }
+  return userPerms.includes(permission as string);
 }
 
 /**

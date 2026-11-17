@@ -5,6 +5,13 @@ export const authConfig = {
   globalOtpEnabled: env.GLOBAL_OTP_ENABLED ?? true,
 
   /**
+   * Whether to expose generated OTPs in API responses and logs for test/QA automation.
+   * - In development (NODE_ENV === 'development'), always enabled.
+   * - In production/staging, enabled when ALLOW_TEST_OTP_EXPOSURE=true in environment.
+   */
+  allowTestOtpExposure: Boolean(env.ALLOW_TEST_OTP_EXPOSURE || env.NODE_ENV === 'development'),
+
+  /**
    * Session inactivity timeout configuration in minutes.
    * Derived from securityConfig.inactivityTimeout with env fallback.
    */

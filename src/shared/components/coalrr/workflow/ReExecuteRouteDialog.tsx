@@ -59,15 +59,15 @@ export function ReExecuteRouteDialog({
   const [justification, setJustification] = useState('')
   const [recommendation, setRecommendation] = useState('')
   const [correctedTarget, setCorrectedTarget] = useState('')
-  const [mode, setMode] = useState<'AUTO' | 'SUGGEST'>('AUTO')
+  const [mode, setMode] = useState<'AUTO' | 'SUGGEST' | 'RECALL'>('RECALL')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (open && action) {
       setJustification('')
       setRecommendation('')
-      setCorrectedTarget(action.to_state || action.to_group || '')
-      setMode('AUTO')
+      setMode('RECALL')
+      setCorrectedTarget(action.from_state || '')
       setErrorMsg(null)
     }
   }, [open, action])
@@ -106,7 +106,10 @@ export function ReExecuteRouteDialog({
       return data
     },
     onSuccess: () => {
-      toast.success(t('re_execute_success', 'Routing action successfully re-executed and corrected'))
+      toast.success(t('re_execute_success', 'Routing action successfully executed'))
+      queryClient.invalidateQueries({ queryKey: ['workflow-header'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-spine-inbox'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-snapshot'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-routing-history'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-workflow-header'] })
@@ -165,17 +168,49 @@ export function ReExecuteRouteDialog({
             </div>
           )}
 
+          {/* Action Choice: Recall vs Re-Forward */}
+          <div className="flex gap-1.5 p-1 bg-muted/60 rounded-lg border text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('RECALL')
+                setCorrectedTarget(action.from_state || '')
+              }}
+              className={`flex-1 py-1.5 px-3 font-semibold rounded-md transition-all ${
+                mode === 'RECALL'
+                  ? 'bg-background text-foreground shadow-xs font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t('recall_to_my_desk', 'Recall to My Desk')} ({action.from_state || 'Previous'})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('AUTO')
+                setCorrectedTarget(action.to_state || action.to_group || '')
+              }}
+              className={`flex-1 py-1.5 px-3 font-semibold rounded-md transition-all ${
+                mode !== 'RECALL'
+                  ? 'bg-background text-foreground shadow-xs font-bold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t('re_forward_action', 'Re-Forward / Correct')}
+            </button>
+          </div>
+
           {/* Target phase info */}
           <div className="p-2.5 rounded-lg bg-muted/40 border text-xs space-y-1">
             <span className="font-semibold text-muted-foreground uppercase text-[10px] tracking-wider block">
-              {t('target_stage', 'Current Target Stage')}:
+              {mode === 'RECALL' ? t('recall_target_stage', 'Recall Destination') : t('target_stage', 'Current Target Stage')}:
             </span>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="font-mono text-xs font-bold">
-                {action.to_state || action.to_group || 'Target'}
+                {mode === 'RECALL' ? (action.from_state || action.from_group || 'Previous') : (action.to_state || action.to_group || 'Target')}
               </Badge>
               <span className="text-muted-foreground text-[11px]">
-                {t('from_state', 'from')} {action.from_state || action.from_group || 'Previous'}
+                {mode === 'RECALL' ? t('recalling_from', 'recalling from') : t('from_state', 'from')} {mode === 'RECALL' ? (action.to_state || action.to_group) : (action.from_state || action.from_group || 'Previous')}
               </span>
             </div>
           </div>

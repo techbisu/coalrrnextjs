@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authorizeApi } from '@/core/authorization/middleware/authorize'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { ok, badRequest, serverError } from '@/app/api/_lib'
 import { db } from '@/lib/db'
 import { workflowSpineEngine } from '@/infrastructure/di/modules/workflow.di'
@@ -46,25 +47,72 @@ export async function POST(
       return badRequest(`Original workflow action '${id}' not found`)
     }
 
+    const proc = await db.process.findUnique({
+      where: { id: priorAction.process_id },
+    })
+
+    if (!proc) {
+      return badRequest(`Associated process '${priorAction.process_id}' not found`)
+    }
+
+    const currentUserId = Number(auth.user.id)
+    const actorRoles = auth.user.roles || ['Surveyor']
+    const actorPerms = auth.user.permissions || []
+    const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
+
+    // 1. Assert user is the prior action's actor or privileged
+    if (priorAction.actor_id !== currentUserId && !privileged) {
+      return badRequest(
+        `UNAUTHORIZED_RECALL: Only the officer who performed this dispatch (User #${priorAction.actor_id}) or a privileged user can recall or re-forward it.`
+      )
+    }
+
+    // 2. Assert that no one in the receiving desk has claimed it yet!
+    if (proc.claimed_by !== null) {
+      return badRequest(
+        `CANNOT_RECALL_CLAIMED: This workflow has already been claimed by Officer #${proc.claimed_by} in the receiving desk. Only the claimant can take action.`
+      )
+    }
+
+    // 3. Assert that no subsequent action has been taken
+    const newerAction = await db.workflow_action.findFirst({
+      where: {
+        process_id: proc.id,
+        created_at: { gt: priorAction.created_at },
+      },
+    })
+    if (newerAction) {
+      return badRequest(
+        `CANNOT_RECALL_SUPERSEDED: A subsequent workflow action has already been performed on this proposal.`
+      )
+    }
+
     const trimmedJustification = (input.justification || '').trim()
     const justification =
       trimmedJustification.length >= 20
         ? trimmedJustification
-        : `Re-executing workflow action ${id}`
+        : `Recall and re-execution of workflow dispatch ${id}`
 
-    const targetState = input.toState || input.targetPhase || input.toGroup || priorAction.to_state
+    const isRecall = input.mode === 'RECALL' || input.toState === priorAction.from_state
+    const targetState = isRecall
+      ? priorAction.from_state
+      : (input.toState || input.targetPhase || input.toGroup || priorAction.to_state)
+
+    const actionType = isRecall ? 'RETURN' : 'FORWARD'
 
     const result = await workflowSpineEngine.route({
       processId: priorAction.process_id,
       toState: targetState,
-      action: 'FORWARD',
-      actorId: Number(auth.user.id),
-      actorRoles: auth.user.roles || ['Surveyor'],
+      action: actionType,
+      actorId: currentUserId,
+      actorRoles,
+      actorPermissions: actorPerms,
       justification,
       recommendation: input.recommendation,
       inReplyTo: id,
       meta: {
         mode: input.mode,
+        isRecall,
         assignedUserIds: input.assignedUserIds,
         supportingFileId: input.supportingFileId,
       },

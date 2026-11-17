@@ -167,6 +167,13 @@ export const landAcquisitionCbaFlow: FlowDefinition = {
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
+      action: 'FORWARD',
+      from: LA_CBA_STATES.UNIT_SUBMITTED,
+      to: LA_CBA_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Internal Unit Handoff (Colliery Desk Review)', variant: 'secondary' },
+    },
+    {
       action: 'PEER_FORWARD',
       from: LA_CBA_STATES.UNIT_SUBMITTED,
       to: LA_CBA_STATES.UNIT_SUBMITTED,
@@ -576,6 +583,13 @@ export const landAcquisitionDPFlow: FlowDefinition = {
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
     },
     {
+      action: 'FORWARD',
+      from: LA_DP_STATES.UNIT_SUBMITTED,
+      to: LA_DP_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Internal Unit Handoff (Colliery Desk Review)', variant: 'secondary' },
+    },
+    {
       action: 'PEER_FORWARD',
       from: LA_DP_STATES.UNIT_SUBMITTED,
       to: LA_DP_STATES.UNIT_SUBMITTED,
@@ -942,6 +956,13 @@ export const landAcquisitionRfctlarrFlow: FlowDefinition = {
       requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
       guards: ['checklistComplete'],
       metadata: { label: 'Submit to Area Office for Vetting', variant: 'primary' },
+    },
+    {
+      action: 'FORWARD',
+      from: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      to: LA_RFCTLARR_STATES.UNIT_SUBMITTED,
+      requiredRoles: ['UnitOffice', 'ProjectOfficer', 'Surveyor', 'CollieryManager', 'Admin'],
+      metadata: { label: 'Internal Unit Handoff (Colliery Desk Review)', variant: 'secondary' },
     },
     {
       action: 'PEER_FORWARD',

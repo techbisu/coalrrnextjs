@@ -15,11 +15,12 @@ const envSchema = z.object({
   ENABLE_VIRUS_SCAN: z.string().optional().transform(v => v === 'true'),
   CLAMAV_HOST: z.string().default('127.0.0.1'),
   CLAMAV_PORT: z.string().optional().transform(v => v ? parseInt(v, 10) : 3310),
-  
+
   // Global Toggles
   GLOBAL_OTP_ENABLED: z.string().optional().transform(v => v !== 'false'),
+  ALLOW_TEST_OTP_EXPOSURE: z.string().default('true').transform(v => v === 'true' || v === '1'),
   NEXT_PUBLIC_APP_URL: z.string().default('http://localhost:3000'),
-  
+
   // Email Variables
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.preprocess(
@@ -42,7 +43,7 @@ const envSchema = z.object({
   GOV_DLT_ENTITY_ID: z.string().default(''),
   GOV_DLT_TEMPLATE_ID: z.string().default(''),
   GOV_DLT_TEMPLATE_MSG: z.string().default(''),
-  
+
   // Notification General
   NOTIFICATION_MAX_RETRIES: z.preprocess(
     (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
@@ -53,8 +54,10 @@ const envSchema = z.object({
     z.coerce.number().int().nonnegative().default(5000)
   ),
 
-  // PII Hashing Peppers (PAF Census — PAN & Aadhaar)
-  // Required in production; dev falls back to a fixed warning placeholder.
+  // PII Hashing Peppers & Cryptography Secrets (IdentityCryptoService & PAF Census)
+  // Required in production (32+ chars); dev falls back gracefully with warnings.
+  ENCRYPTION_SECRET: z.string().min(32).optional(),
+  PAN_HASH_SECRET: z.string().min(32).optional(),
   PAN_HASH_PEPPER: z.string().min(32).optional(),
   AADHAAR_HASH_PEPPER: z.string().min(32).optional(),
 

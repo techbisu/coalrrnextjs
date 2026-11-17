@@ -47,6 +47,8 @@ export const ExecuteRouteSchema = z
     recommendation: z.string().nullable().optional(),
     inReplyTo: z.string().nullable().optional(),
     meta: z.record(z.string(), z.unknown()).optional(),
+    attachmentFileIds: z.array(z.string()).optional(),
+    attachments: z.array(z.any()).optional(),
   })
   .strict()
 

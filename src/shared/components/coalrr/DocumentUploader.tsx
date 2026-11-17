@@ -47,6 +47,8 @@ export interface DocumentUploaderProps {
   entity_type?: string
   entity_id?: string
   module?: string
+  tag?: string
+  tags?: string[]
 }
 
 export function DocumentUploader({
@@ -61,6 +63,8 @@ export function DocumentUploader({
   entity_type,
   entity_id,
   module: moduleProp,
+  tag,
+  tags,
 }: DocumentUploaderProps) {
   const t = useAppTranslation('documentUploader')
   const [open, setOpen] = React.useState(false)
@@ -89,6 +93,8 @@ export function DocumentUploader({
         formData.append('module', moduleProp || 'documents')
         if (entity_type) formData.append('entity_type', entity_type)
         if (entity_id) formData.append('entity_id', entity_id)
+        if (tag) formData.append('tag', tag)
+        if (tags && tags.length > 0) formData.append('tags', JSON.stringify(tags))
         
         const res = await fetch('/api/files/upload', {
           method: 'POST',

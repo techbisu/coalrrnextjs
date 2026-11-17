@@ -42,9 +42,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shar
 import { useAuth } from '@/core/authorization/providers/AuthProvider'
 import { useRole } from '@/core/authorization/hooks/useRole'
 import { usePermission } from '@/core/authorization/hooks/usePermission'
+import { isPrivileged } from '@/core/authorization/privilege'
 import { useAppTranslation } from '@/localization/hooks/useAppTranslation'
 import { toast } from 'sonner'
 import { MODULE_CODES, CHECKABLE_ENTITY_TYPES } from '@/core/config/module-codes.config'
+import { DocumentUploader, type UploadedDoc } from '@/shared/components/coalrr/DocumentUploader'
 import {
   WorkflowActionSchema,
   type WorkflowActionInput,
@@ -196,6 +198,22 @@ export function UnifiedRoutingActionDialog({
     },
   })
 
+  // Attached supporting documents managed via Global File Uploader
+  const [attachedDocs, setAttachedDocs] = useState<UploadedDoc[]>([])
+
+  const routingModuleCode = useMemo<string>(() => {
+    if (entityType === CHECKABLE_ENTITY_TYPES.COMPENSATION_PAYROLL) {
+      return MODULE_CODES.COMPENSATION_PAYROLL
+    } else if (entityType === CHECKABLE_ENTITY_TYPES.RNR_PAYROLL) {
+      return MODULE_CODES.RNR_PAYROLL
+    } else if (entityType === CHECKABLE_ENTITY_TYPES.PAF_FAMILY) {
+      return MODULE_CODES.PAF_CENSUS
+    } else if (entityType === CHECKABLE_ENTITY_TYPES.EMPLOYMENT_APPLICATION) {
+      return MODULE_CODES.EMPLOYMENT_APP
+    }
+    return MODULE_CODES.LAND_SCHEDULE
+  }, [entityType])
+
   const watchedAction = watch('action')
   const watchedComments = watch('comments') || ''
   const watchedToState = watch('toState')
@@ -295,6 +313,19 @@ export function UnifiedRoutingActionDialog({
   const spineRoutes = useMemo(() => spineData?.data?.routes || [], [spineData?.data?.routes])
   const currentProcessState = spineData?.data?.process?.state || 'Drafting'
   const spineProcessId = spineData?.data?.process?.id
+  const claimedBy = spineData?.data?.process?.claimedBy
+
+  const currentUserId = user?.id ? Number(user.id) : null
+  const actorRoles = user?.roles || []
+  const actorPerms = user?.permissions || []
+  const privileged = isPrivileged({ permissions: actorPerms, roles: actorRoles })
+  const isClaimedByOther = Boolean(
+    claimedBy !== null &&
+    claimedBy !== undefined &&
+    currentUserId !== null &&
+    claimedBy !== currentUserId &&
+    !privileged
+  )
 
   // Dynamic Return Destinations derived from Spine RETURN transitions (zero hardcoding)
   const dynamicReturnTargets = useMemo(() => {
@@ -321,7 +352,7 @@ export function UnifiedRoutingActionDialog({
     return []
   }, [spineRoutes, currentProcessState])
 
-  // Reset form on open
+  // Reset form and attachments on open
   useEffect(() => {
     if (open) {
       reset({
@@ -333,6 +364,7 @@ export function UnifiedRoutingActionDialog({
         targetRole: undefined,
         supportingFileId: undefined,
       })
+      setAttachedDocs([])
     }
   }, [open, targetPhase, initialProcessId, resolvedDefaultAction, reset])
 
@@ -346,16 +378,24 @@ export function UnifiedRoutingActionDialog({
 
       const currentToState = getValues('toState')
       if (!currentToState) {
-        const matchingRoute = spineRoutes.find(
-          (r) => r.action === defaultAction || (defaultAction === 'FORWARD' && r.action !== 'RETURN')
-        )
-
         if (targetPhase) {
           setValue('toState', targetPhase, { shouldValidate: false })
-        } else if (matchingRoute) {
-          setValue('toState', matchingRoute.to, { shouldValidate: false })
         } else if (defaultAction === 'RETURN') {
           setValue('toState', dynamicReturnTargets[0]?.code || 'Drafting', { shouldValidate: false })
+        } else {
+          // Prefer forward to next stage (advance state) over staying in the same state (internal handoff)
+          const nextStageRoute = spineRoutes.find(
+            (r) => r.action !== 'RETURN' && r.to !== currentProcessState
+          )
+          const matchingRoute =
+            nextStageRoute ||
+            spineRoutes.find(
+              (r) => r.action === defaultAction || (defaultAction === 'FORWARD' && r.action !== 'RETURN')
+            )
+
+          if (matchingRoute) {
+            setValue('toState', matchingRoute.to, { shouldValidate: false })
+          }
         }
       }
     }
@@ -481,6 +521,17 @@ export function UnifiedRoutingActionDialog({
   // Execute Route Mutation calling POST /api/workflow/spine/route
   const executeMutation = useMutation({
     mutationFn: async (values: WorkflowActionInput) => {
+      const supportingFileId = values.supportingFileId || attachedDocs[0]?.id
+      const supportingFileIds = attachedDocs.map((d) => d.id).filter(Boolean) as string[]
+      const attachmentsPayload = attachedDocs.map((d) => ({
+        fileId: d.id,
+        file_id: d.id,
+        fileName: d.file_name,
+        file_name: d.file_name,
+        fileSizeKb: d.file_size_kb,
+        mimeType: d.mime_type,
+      }))
+
       const payload: Record<string, any> = {
         processId: values.processId,
         action: values.action,
@@ -489,8 +540,13 @@ export function UnifiedRoutingActionDialog({
         meta: {
           targetUserId: values.targetUserId,
           targetRole: values.targetRole,
-          supportingFileId: values.supportingFileId,
+          supportingFileId: supportingFileId || undefined,
+          supportingFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
+          attachmentFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
+          attachments: attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
         },
+        attachmentFileIds: supportingFileIds.length > 0 ? supportingFileIds : undefined,
+        attachments: attachmentsPayload.length > 0 ? attachmentsPayload : undefined,
       }
 
       const res = await fetch('/api/workflow/spine/route', {
@@ -510,6 +566,7 @@ export function UnifiedRoutingActionDialog({
       queryClient.invalidateQueries({ queryKey: ['workflow-spine-route'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-inbox'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-history'] })
+      queryClient.invalidateQueries({ queryKey: ['workflow-routing-history'] })
       queryClient.invalidateQueries({ queryKey: ['workflow-spine-readiness'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-workflow-header'] })
       queryClient.invalidateQueries({ queryKey: ['proposal-section-status'] })
@@ -574,6 +631,19 @@ export function UnifiedRoutingActionDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-4 py-2 text-sm">
+          {/* Claim Lock Warning */}
+          {isClaimedByOther && (
+            <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                {t(
+                  'dialog_claimed_by_other',
+                  { id: claimedBy },
+                  `This workflow is claimed by Officer #${claimedBy}. Only the claimant can execute workflow transitions.`
+                )}
+              </span>
+            </div>
+          )}
           {/* Action Selector Pills */}
           <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -825,29 +895,56 @@ export function UnifiedRoutingActionDialog({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {spineRoutes
                       .filter((r) => r.action !== 'RETURN')
-                      .map((r, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setValue('toState', r.to, { shouldValidate: true })}
-                          className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
-                            watchedToState === r.to
-                              ? 'border-emerald-600 bg-emerald-500/10 font-bold text-foreground'
-                              : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-medium text-foreground">{r.targetStateLabel || r.to}</span>
-                            {watchedToState === r.to && <Check className="h-3.5 w-3.5 text-emerald-600" />}
-                          </div>
-                          <span className="text-[10px] opacity-70 block mt-0.5 font-mono">{r.to}</span>
-                          {!r.allowed && (
-                            <span className="text-[10px] text-destructive block mt-1">
-                              {r.blockedReason || t('prerequisite_pending', 'Prerequisites pending')}
-                            </span>
-                          )}
-                        </button>
-                      ))}
+                      .map((r, idx) => {
+                        const isInternalHandoff = r.to === currentProcessState
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setValue('toState', r.to, { shouldValidate: true })}
+                            className={`p-2.5 rounded-lg border text-left text-xs transition-all ${
+                              watchedToState === r.to
+                                ? isInternalHandoff
+                                  ? 'border-sky-600 bg-sky-500/10 font-bold text-foreground'
+                                  : 'border-emerald-600 bg-emerald-500/10 font-bold text-foreground'
+                                : 'border-border bg-muted/20 hover:bg-muted/40 text-muted-foreground'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-semibold text-foreground truncate">
+                                {r.targetStateLabel || r.to}
+                              </span>
+                              {watchedToState === r.to && (
+                                <Check
+                                  className={`h-3.5 w-3.5 shrink-0 ${
+                                    isInternalHandoff ? 'text-sky-600' : 'text-emerald-600'
+                                  }`}
+                                />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <span className="text-[10px] opacity-70 font-mono">{r.to}</span>
+                              <Badge
+                                variant="outline"
+                                className={`text-[9px] px-1.5 py-0 font-medium ${
+                                  isInternalHandoff
+                                    ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                }`}
+                              >
+                                {isInternalHandoff
+                                  ? t('internal_handoff', 'Internal Unit Handoff')
+                                  : t('next_stage', 'Next Stage')}
+                              </Badge>
+                            </div>
+                            {!r.allowed && (
+                              <span className="text-[10px] text-destructive block mt-1">
+                                {r.blockedReason || t('prerequisite_pending', 'Prerequisites pending')}
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
                   </div>
                 ) : (
                   <div className="p-2.5 rounded-lg border bg-muted/20 text-xs">
@@ -961,24 +1058,38 @@ export function UnifiedRoutingActionDialog({
               )}
             </div>
 
-            {/* Optional Supporting File Attachment */}
-            <div className="space-y-1.5 pt-1 border-t border-border/50">
-              <Label htmlFor="supporting-file-id" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <Paperclip className="h-3 w-3" />
-                <span>{t('supporting_file_id', 'Supporting Document UUID (Optional)')}</span>
-              </Label>
-              <Controller
-                name="supportingFileId"
-                control={control}
-                render={({ field }) => (
-                  <Input
-                    {...field}
-                    value={field.value || ''}
-                    id="supporting-file-id"
-                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                    className="h-8 text-xs font-mono"
-                  />
-                )}
+            {/* Optional Supporting File Attachment via Global File Uploader */}
+            <div className="space-y-2 pt-2 border-t border-border/50">
+              <DocumentUploader
+                checklist_item_key="workflow_transition_attachment"
+                label={t('attach_supporting_docs', 'Supporting Documents (Optional)')}
+                mode="multiple"
+                documents={attachedDocs}
+                onChange={(docs) => {
+                  const docList = Array.isArray(docs) ? docs : [docs]
+                  setAttachedDocs(docList)
+                  if (docList.length > 0 && docList[0]?.id) {
+                    setValue('supportingFileId', docList[0].id, { shouldValidate: true, shouldDirty: true })
+                  } else {
+                    setValue('supportingFileId', undefined, { shouldValidate: true, shouldDirty: true })
+                  }
+                }}
+                onRemove={(docToRemove) => {
+                  setAttachedDocs((prev) => {
+                    const updated = prev.filter((d) => d.id !== docToRemove.id)
+                    if (updated.length > 0 && updated[0]?.id) {
+                      setValue('supportingFileId', updated[0].id, { shouldValidate: true, shouldDirty: true })
+                    } else {
+                      setValue('supportingFileId', undefined, { shouldValidate: true, shouldDirty: true })
+                    }
+                    return updated
+                  })
+                }}
+                entity_type={entityType}
+                entity_id={entityId}
+                module={routingModuleCode}
+                tag="workflow_supporting"
+                disabled={executeMutation.isPending}
               />
             </div>
           </div>
@@ -996,7 +1107,7 @@ export function UnifiedRoutingActionDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={!isJustificationValid || executeMutation.isPending}
+              disabled={!isJustificationValid || executeMutation.isPending || isClaimedByOther}
               className={`gap-1.5 shadow-sm text-xs font-semibold ${
                 watchedAction === 'RETURN'
                   ? 'bg-amber-600 hover:bg-amber-700 text-white'

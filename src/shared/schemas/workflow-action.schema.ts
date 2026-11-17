@@ -27,7 +27,10 @@ export const WorkflowActionSchema = z.object({
   targetUserId: z.number().positive('validation.positive_number').optional(),
   targetRole: z.string().optional(),
   comments: z.string().trim().min(20, 'validation.workflow_justification_min_20_chars'),
-  supportingFileId: z.string().uuid('validation.invalid_uuid').optional(),
+  supportingFileId: z.string().uuid('validation.invalid_uuid').optional().or(z.literal('')),
+  supportingFileIds: z.array(z.string().uuid('validation.invalid_uuid')).optional(),
+  attachmentFileIds: z.array(z.string()).optional(),
+  attachments: z.array(z.record(z.string(), z.unknown())).optional(),
 })
 
 export type WorkflowActionInput = z.infer<typeof WorkflowActionSchema>

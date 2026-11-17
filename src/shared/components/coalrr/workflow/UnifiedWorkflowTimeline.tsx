@@ -21,6 +21,8 @@ import {
   Lock,
   AlertCircle,
   FileCheck,
+  FileText,
+  Eye,
   Shield,
   Loader2,
 } from 'lucide-react'
@@ -62,8 +64,15 @@ export interface WorkflowActionHistoryItem {
   attachment?: {
     id: string
     original_name: string
-    status: string
+    status?: string
   } | null
+  attachments?: Array<{
+    id: string
+    file_id?: string
+    original_name: string
+    fileSizeKb?: number
+    status?: string
+  }>
 }
 
 export type WorkflowHistoryItem = WorkflowActionHistoryItem
@@ -238,11 +247,29 @@ export function UnifiedWorkflowTimeline({
     const justification = item.justification || item.comments || ''
     const recommendation = item.recommendation || (typeof item.recommendations_json === 'string' ? item.recommendations_json : null)
     const createdAt = item.createdAt || item.entry_ts || new Date()
-    const attachment = item.attachment || (meta?.supportingFileId ? {
-      id: String(meta.supportingFileId),
-      original_name: meta.fileName || 'Supporting Document',
-      status: 'ACTIVE',
-    } : null)
+    const rawAtts = item.attachments || meta?.attachments || []
+    const supportingFileId = meta?.supportingFileId
+    const itemAttachments: Array<{ id: string; file_id?: string; original_name: string; fileSizeKb?: number; status?: string }> = [
+      ...(Array.isArray(rawAtts)
+        ? rawAtts.map((a: any) => ({
+            id: String(a.fileId || a.file_id || a.id),
+            file_id: String(a.file_id || a.fileId || a.id),
+            original_name: a.fileName || a.file_name || a.original_name || a.file_record?.original_name || 'Supporting Document',
+            fileSizeKb: a.fileSizeKb || a.file_size_kb,
+            status: 'ACTIVE',
+          }))
+        : []),
+      ...(supportingFileId && !rawAtts.some((a: any) => (a.fileId || a.file_id || a.id) === supportingFileId)
+        ? [{
+            id: String(supportingFileId),
+            file_id: String(supportingFileId),
+            original_name: meta?.fileName || 'Supporting Document',
+            status: 'ACTIVE',
+          }]
+        : []),
+      ...(item.attachment && !rawAtts.some((a: any) => a.id === item.attachment.id) ? [item.attachment] : []),
+    ]
+    const primaryAttachment = itemAttachments[0] || null
 
     return {
       id: String(item.id || item.wah_id || idx),
@@ -259,7 +286,8 @@ export function UnifiedWorkflowTimeline({
       inReplyTo: item.inReplyTo || item.in_reply_to,
       meta,
       createdAt,
-      attachment,
+      attachment: primaryAttachment,
+      attachments: itemAttachments,
     }
   })
 
@@ -734,25 +762,63 @@ export function UnifiedWorkflowTimeline({
                               </div>
                             )}
 
-                            {/* Supporting Document Attachment */}
-                            {!isDossierSealed && supportingFileId && (
-                              <div className="pt-0.5">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 text-xs gap-1.5 text-primary border border-primary/20 bg-primary/5 hover:bg-primary/10"
-                                  onClick={() => {
-                                    if (onDownloadFile) {
-                                      onDownloadFile(String(supportingFileId))
-                                    } else {
-                                      window.open(`/api/documents/${supportingFileId}/download`, '_blank')
-                                    }
-                                  }}
-                                >
-                                  <Paperclip className="h-3 w-3" />
-                                  <span>{t('view_attachment', 'View Supporting Attachment')}: [{item.attachment?.original_name || 'Document'}]</span>
-                                  <Download className="h-3 w-3 ml-1 opacity-70" />
-                                </Button>
+                            {/* Supporting Document Attachments */}
+                            {!isDossierSealed && (Boolean(item.attachments?.length) || Boolean(supportingFileId)) && (
+                              <div className="pt-1 border-t border-border/40 space-y-1.5">
+                                <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                                  <Paperclip className="h-3 w-3 text-primary" />
+                                  <span>{t('supporting_attachments', 'Supporting Documents')}:</span>
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {(item.attachments && item.attachments.length > 0
+                                    ? item.attachments
+                                    : supportingFileId
+                                    ? [{ id: String(supportingFileId), original_name: item.attachment?.original_name || 'Document' }]
+                                    : []
+                                  ).map((att, attIdx) => (
+                                    <div
+                                      key={attIdx}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
+                                    >
+                                      <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+                                      <span className="truncate max-w-[160px] font-mono text-[11px]" title={att.original_name}>
+                                        {att.original_name}
+                                      </span>
+                                      {att.fileSizeKb && (
+                                        <span className="text-[10px] text-muted-foreground shrink-0">
+                                          ({att.fileSizeKb} KB)
+                                        </span>
+                                      )}
+                                      <div className="flex items-center gap-1 ml-1.5 pl-1.5 border-l border-border/60 shrink-0">
+                                        <a
+                                          href={`/api/files/${att.id}/download?preview=true`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                          title={t('preview_document', 'Preview in new tab')}
+                                          aria-label={t('preview_document', 'Preview in new tab')}
+                                        >
+                                          <Eye className="h-3.5 w-3.5" />
+                                        </a>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (onDownloadFile) {
+                                              onDownloadFile(String(att.id))
+                                            } else {
+                                              window.open(`/api/files/${att.id}/download`, '_blank')
+                                            }
+                                          }}
+                                          className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                          title={t('download_document', 'Download')}
+                                          aria-label={t('download_document', 'Download')}
+                                        >
+                                          <Download className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             )}
                           </div>

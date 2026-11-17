@@ -32,6 +32,24 @@ export interface WorkflowHeaderSummary {
     overdueHours?: number
     dueAt?: string | null
   }
+  processId?: string
+  claim?: {
+    isClaimed: boolean
+    claimedBy: number | null
+    claimantName?: string
+  }
+  previousAction?: {
+    id: string
+    action: string
+    fromState: string
+    toState: string
+    actorId: number
+    actorName?: string
+    actorRole?: string
+    createdAt: string
+    createdAtTs: number
+    canRecallOrReforward: boolean
+  } | null
 }
 
 export class WorkflowHeaderService {
@@ -94,6 +112,8 @@ export class WorkflowHeaderService {
           since: new Date().toISOString(),
           sinceTs: Date.now(),
         },
+        claim: { isClaimed: false, claimedBy: null },
+        previousAction: null,
         reviewOut: null,
         sla: { isOverdue: false },
       }
@@ -102,6 +122,7 @@ export class WorkflowHeaderService {
     const assignedRole = stateDef?.assignedRole || 'Surveyor'
     const desks = [assignedRole]
 
+    let claimantName: string | undefined = undefined
     let users: Array<{ id: number; name: string; role?: string }> = []
     if (proc.claimed_by) {
       const u = await db.user.findUnique({
@@ -109,14 +130,49 @@ export class WorkflowHeaderService {
         select: { user_id: true, name: true },
       })
       if (u) {
+        claimantName = u.name
         users.push({ id: u.user_id, name: u.name, role: assignedRole })
       }
+    }
+
+    const claim = {
+      isClaimed: Boolean(proc.claimed_by),
+      claimedBy: proc.claimed_by ? Number(proc.claimed_by) : null,
+      claimantName,
     }
 
     const sinceTs = new Date(proc.state_entered_at).getTime()
     const since = new Date(sinceTs).toISOString()
 
-    // 4. Review-out status from public.workflow_action
+    // 4. Query latest workflow_action to evaluate previous actor & recall eligibility
+    const latestAction = await db.workflow_action.findFirst({
+      where: { process_id: proc.id },
+      orderBy: { created_at: 'desc' },
+      include: {
+        actor: { select: { user_id: true, name: true } },
+      },
+    })
+
+    let previousAction: WorkflowHeaderSummary['previousAction'] = null
+    if (latestAction) {
+      const isUnclaimed = proc.claimed_by === null
+      const meta = latestAction.meta ? (typeof latestAction.meta === 'string' ? JSON.parse(latestAction.meta) : latestAction.meta) : null
+      const actorRole = meta?.targetRole || meta?.actorRole || 'Officer'
+      previousAction = {
+        id: latestAction.id,
+        action: latestAction.action,
+        fromState: latestAction.from_state,
+        toState: latestAction.to_state,
+        actorId: Number(latestAction.actor_id),
+        actorName: latestAction.actor?.name,
+        actorRole,
+        createdAt: latestAction.created_at.toISOString(),
+        createdAtTs: new Date(latestAction.created_at).getTime(),
+        canRecallOrReforward: isUnclaimed && proc.state === latestAction.to_state,
+      }
+    }
+
+    // 5. Review-out status from public.workflow_action
     const latestReview = await db.workflow_action.findFirst({
       where: {
         process_id: proc.id,
@@ -152,6 +208,7 @@ export class WorkflowHeaderService {
     }
 
     return {
+      processId: proc.id,
       currentState: {
         stateCode,
         label: stateLabel,
@@ -165,6 +222,8 @@ export class WorkflowHeaderService {
         since,
         sinceTs,
       },
+      claim,
+      previousAction,
       reviewOut,
       sla: { isOverdue: false },
     }

@@ -21,6 +21,7 @@ import {
   Paperclip,
   FileText,
   User,
+  Eye,
   ExternalLink,
   ShieldAlert,
 } from 'lucide-react'
@@ -248,19 +249,31 @@ export function RoutingHistoryDrawer({
             ) : (
               <div className="relative border-l-2 border-border/80 ml-3.5 pl-5 space-y-6">
                 {filteredHistory.map((item, index) => {
+                  const actionId = item.routing_action_id || item.id || `action-${index}`
+                  const actionType = item.action_type || item.action || 'FORWARD'
                   const isSuperseded = item.status === 'SUPERSEDED'
-                  const isHighlighted = highlightedActionId === item.routing_action_id
-                  const isExpanded = expandedJustifications[item.routing_action_id] ?? false
-                  const actorName = item.actor?.name || `User #${item.actioned_by}`
-                  const actorRole = item.actioned_role
+                  const isHighlighted = highlightedActionId === actionId
+                  const isExpanded = expandedJustifications[actionId] ?? false
+                  const actorName = item.actor?.name || item.actorName || (item.actioned_by || item.actorId ? `User #${item.actioned_by || item.actorId}` : 'Authorized Officer')
+                  const actorRole = item.actioned_role || item.actorRole || item.meta?.targetRole || 'Officer'
+                  const fromState = item.from_state || item.fromState || item.from_group || 'Initial'
+                  const toState = item.to_state || item.toState || item.to_group || 'Next Stage'
                   const routeSnapshot = (item.route_snapshot as any) || {}
                   const targetDesks = Array.isArray(routeSnapshot.desks) ? routeSnapshot.desks : []
-                  const attachments = item.attachments || []
+                  const rawAttachments = item.attachments || item.meta?.attachments || []
+                  const supportingFileId = item.meta?.supportingFileId
+                  const attachments = [
+                    ...(Array.isArray(rawAttachments) ? rawAttachments : []),
+                    ...(supportingFileId && !rawAttachments.some((a: any) => (a.fileId || a.file_id || a.id) === supportingFileId)
+                      ? [{ file_id: supportingFileId, fileId: supportingFileId, fileName: item.meta?.fileName || 'Supporting Document' }]
+                      : []),
+                  ]
+                  const createdAtTs = item.created_at || item.createdAt || new Date()
 
                   return (
                     <div
-                      key={item.routing_action_id}
-                      id={`routing-action-${item.routing_action_id}`}
+                      key={actionId}
+                      id={`routing-action-${actionId}`}
                       className={`relative rounded-xl border p-4 transition-all ${
                         isHighlighted
                           ? 'ring-2 ring-primary border-primary bg-primary/5'
@@ -272,13 +285,13 @@ export function RoutingHistoryDrawer({
                       {/* Timeline dot */}
                       <span
                         className={`absolute -left-[27px] top-4.5 h-3.5 w-3.5 rounded-full border-2 bg-background ${
-                          item.action_type === 'FORWARD'
+                          actionType === 'FORWARD'
                             ? 'border-emerald-600'
-                            : item.action_type === 'RETURN'
+                            : actionType === 'RETURN'
                             ? 'border-amber-600'
-                            : item.action_type === 'ESCALATE'
+                            : actionType === 'ESCALATE'
                             ? 'border-purple-600'
-                            : item.action_type === 'RE_EXECUTE'
+                            : actionType === 'RE_EXECUTE'
                             ? 'border-cyan-600'
                             : 'border-blue-600'
                         }`}
@@ -287,11 +300,13 @@ export function RoutingHistoryDrawer({
                       {/* Header line: Badge + From/To + Timestamp */}
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
                         <div className="flex flex-wrap items-center gap-2">
-                          {getActionBadge(item.action_type)}
+                          {getActionBadge(actionType)}
 
-                          <Badge variant="outline" className="text-[10px] font-mono uppercase">
-                            {item.mode}
-                          </Badge>
+                          {item.mode && (
+                            <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                              {item.mode}
+                            </Badge>
+                          )}
 
                           {/* Superseded indicator */}
                           {isSuperseded && (
@@ -302,7 +317,7 @@ export function RoutingHistoryDrawer({
                         </div>
 
                         <span className="text-xs text-muted-foreground font-mono">
-                          {new Date(item.created_at).toLocaleString('en-IN', {
+                          {new Date(createdAtTs).toLocaleString('en-IN', {
                             dateStyle: 'medium',
                             timeStyle: 'short',
                           })}
@@ -313,7 +328,7 @@ export function RoutingHistoryDrawer({
                       <div className="flex flex-wrap items-center gap-2 pt-2.5 text-xs">
                         <span className="text-muted-foreground">{t('from', 'From')}:</span>
                         <Badge variant="secondary" className="font-mono text-[11px]">
-                          {item.from_state || item.from_group || 'Initial'}
+                          {fromState}
                         </Badge>
                         <ArrowRight className="h-3 w-3 text-muted-foreground" />
                         <span className="text-muted-foreground">{t('to', 'To')}:</span>
@@ -323,7 +338,7 @@ export function RoutingHistoryDrawer({
                             isSuperseded ? 'line-through text-muted-foreground' : 'text-foreground'
                           }`}
                         >
-                          {item.to_state || item.to_group || 'Next Stage'}
+                          {toState}
                         </Badge>
                       </div>
 
@@ -410,29 +425,67 @@ export function RoutingHistoryDrawer({
                         </div>
                       )}
 
-                      {/* Attachments Chips */}
+                      {/* Attachments Section with Preview & Download Capability */}
                       {attachments.length > 0 && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                            <Paperclip className="h-3 w-3" />
-                            {t('attachments', 'Files')}:
+                        <div className="mt-2.5 pt-2 border-t border-border/50 space-y-1.5">
+                          <span className="text-[11px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                            <Paperclip className="h-3 w-3 text-primary" />
+                            <span>{t('attachments', 'Supporting Documents')} ({attachments.length}):</span>
                           </span>
-                          {attachments.map((att: any, attIdx: number) => {
-                            const fileRec = att.file_record
-                            const fileName = fileRec?.original_name || fileRec?.file_name || 'Document'
-                            return (
-                              <a
-                                key={attIdx}
-                                href={`/api/files/${att.file_id}/download`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted hover:bg-muted/80 text-[11px] font-medium text-foreground border transition-colors"
-                              >
-                                <FileText className="h-3 w-3" />
-                                <span className="truncate max-w-[140px]">{fileName}</span>
-                              </a>
-                            )
-                          })}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {attachments.map((att: any, attIdx: number) => {
+                              const fileRec = att.file_record
+                              const fileName =
+                                fileRec?.original_name ||
+                                fileRec?.file_name ||
+                                att.fileName ||
+                                att.file_name ||
+                                att.original_name ||
+                                'Supporting Document'
+                              const fileId = att.file_id || att.fileId || att.id
+                              const sizeKb = att.fileSizeKb || att.file_size_kb
+
+                              return (
+                                <div
+                                  key={attIdx}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
+                                >
+                                  <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+                                  <span className="truncate max-w-[160px] font-mono text-[11px]" title={fileName}>
+                                    {fileName}
+                                  </span>
+                                  {sizeKb && (
+                                    <span className="text-[10px] text-muted-foreground shrink-0">
+                                      ({sizeKb} KB)
+                                    </span>
+                                  )}
+                                  <div className="flex items-center gap-1 ml-1.5 pl-1.5 border-l border-border/60 shrink-0">
+                                    <a
+                                      href={`/api/files/${fileId}/download?preview=true`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                      title={t('preview_document', 'Preview in new tab')}
+                                      aria-label={t('preview_document', 'Preview in new tab')}
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                    </a>
+                                    <a
+                                      href={`/api/files/${fileId}/download`}
+                                      download
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                      title={t('download_document', 'Download')}
+                                      aria-label={t('download_document', 'Download')}
+                                    >
+                                      <Download className="h-3.5 w-3.5" />
+                                    </a>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
                         </div>
                       )}
 

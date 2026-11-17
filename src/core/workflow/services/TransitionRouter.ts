@@ -271,6 +271,38 @@ export async function usersForDesk(
         'Colliery Surveyor',
         'AdjacentCollierySurveyor',
         'Adjacent Colliery Surveyor',
+      ])
+    )
+  } else if (
+    role === 'Colliery Manager' ||
+    role === 'CollieryManager' ||
+    canonicalTitle === 'Colliery Manager' ||
+    role === 'Project Agent' ||
+    canonicalTitle === 'Project Agent'
+  ) {
+    matchingRoleNames = Array.from(
+      new Set([
+        ...matchingRoleNames,
+        'Colliery Manager',
+        'CollieryManager',
+        'Project Agent',
+        'ProjectAgent',
+      ])
+    )
+  } else if (
+    role === 'UnitOffice' ||
+    role === 'Unit Office' ||
+    canonicalTitle === 'Unit Office' ||
+    canonicalTitle === 'UnitOffice'
+  ) {
+    matchingRoleNames = Array.from(
+      new Set([
+        ...matchingRoleNames,
+        'Surveyor',
+        'Unit Surveyor',
+        'Colliery Surveyor',
+        'AdjacentCollierySurveyor',
+        'Adjacent Colliery Surveyor',
         'UnitOffice',
         'Unit Office',
         'Unit Officer',
