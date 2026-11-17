@@ -17,11 +17,12 @@ export interface AuthUser {
   name: string
   designation: string | null
   scope: any // EffectiveScope from UserScopeService
+  scope_details?: UserScopeDetails | null
 }
 
 import { authService, userOrgScopeRepositoryExport } from '@/infrastructure/di/Container'
 import { cache } from 'react'
-import { UserScopeService } from '@/core/authorization/services/UserScopeService'
+import { UserScopeService, type UserScopeDetails } from '@/core/authorization/services/UserScopeService'
 import { Audit } from '@/core/audit/services/AuditService'
 import { getRealIp } from '@/core/audit/utils/getRealIp'
 
@@ -104,13 +105,15 @@ export const getCurrentUser = cache(async function (): Promise<AuthUser | null> 
     ? await userOrgScopeRepositoryExport.getActiveScopesByUserId(userId)
     : await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId).then(s => s ? [s] : [])
   const scope = UserScopeService.buildEffectiveScope(activeScopes)
+  const scope_details = UserScopeService.resolveScopeDetails({ roles, permissions, scope })
 
   return {
     id: userId, tenant_id: u.tenant_id,
     roles, permissions,
     email: u.email, mobile: u.mobile, name: u.name,
     designation: u.designation,
-    scope
+    scope,
+    scope_details,
   }
 })
 
@@ -146,6 +149,7 @@ export async function createSession(user_id: string): Promise<AuthUser> {
     ? await userOrgScopeRepositoryExport.getActiveScopesByUserId(userId)
     : await userOrgScopeRepositoryExport.getActiveScopeByUserId(userId).then(s => s ? [s] : [])
   const scope = UserScopeService.buildEffectiveScope(activeScopes)
+  const scope_details = UserScopeService.resolveScopeDetails({ roles, permissions, scope })
 
   const h = await headers()
   const ipAddress = await getRealIp()
@@ -163,7 +167,8 @@ export async function createSession(user_id: string): Promise<AuthUser> {
     roles, permissions,
     email: u.email, mobile: u.mobile, name: u.name,
     designation: u.designation,
-    scope
+    scope,
+    scope_details,
   }
 }
 

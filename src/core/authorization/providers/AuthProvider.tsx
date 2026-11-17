@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { UserScopeDetails } from '@/core/authorization/services/UserScopeService'
 
 export interface AuthUser {
   id: string
@@ -15,6 +16,7 @@ export interface AuthUser {
   roles: string[]
   permissions: string[]
   scope?: any
+  scope_details?: UserScopeDetails | null
 }
 
 interface AuthContextValue {

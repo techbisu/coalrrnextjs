@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils'
 import { LanguageSwitcher } from '@/localization/components/LanguageSwitcher'
 import { NotificationCenter } from '@/shared/components/notifications/NotificationCenter'
 import { AuthView } from '@/shared/components/coalrr/views/AuthView'
+import { UserScopeBadge } from '@/shared/components/coalrr/UserScopeBadge'
 import { NAV_ITEMS, NAV_GROUPS, type NavItem } from '@/lib/constants/navigation'
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -56,6 +57,7 @@ export const ROUTE_MAP: Record<string, string> = {
   'workflow-inbox': '/workflows',
   'project-master': '/projects',
   'acquisition': '/proposals',
+  'land-purchase-tally': '/land-purchase-tally',
   'form-i-wizard': '/claims',
   'payroll-builder': '/payrolls',
   'possession': '/possession',
@@ -352,6 +354,16 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
             <p className="text-xs text-muted-foreground leading-tight">{user.tenant_id === 'ecl' ? 'ECL Internal Portal' : 'Public Citizen Portal'}</p>
           </div>
         </Link>
+        {user.tenant_id === 'ecl' && (
+          <>
+            <div className="hidden sm:flex items-center ml-1 sm:ml-2 pl-2 sm:pl-3 border-l border-border/60">
+              <UserScopeBadge scope={user.scope_details} user={user} />
+            </div>
+            <div className="flex sm:hidden items-center ml-1 max-w-[140px]">
+              <UserScopeBadge scope={user.scope_details} user={user} className="truncate px-1.5 py-0.5 text-[11px]" />
+            </div>
+          </>
+        )}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageSwitcher compact />
           <div className="hidden md:block">
@@ -391,6 +403,14 @@ export function EnterpriseShell({ children }: { children?: React.ReactNode }) {
                 <p className="text-xs text-muted-foreground">
                   {roleLabel}{user.designation ? ` · ${user.designation}` : ''}
                 </p>
+                {user.tenant_id === 'ecl' && (
+                  <div className="mt-2.5 pt-2 border-t border-border/50">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                      Operational Scope
+                    </p>
+                    <UserScopeBadge scope={user.scope_details} user={user} compact />
+                  </div>
+                )}
               </DropdownMenuLabel>
               <DropdownMenuItem
                 onSelect={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
