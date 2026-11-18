@@ -30,7 +30,8 @@ import { DynamicForm } from "./DynamicForm";
 import { FilePreview } from "@/modules/file-management/components/FilePreview";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query"
+import { useAppTranslation } from '@/localization/hooks/useAppTranslation';
 
 interface DocumentWorkspaceModalProps {
   isOpen: boolean;

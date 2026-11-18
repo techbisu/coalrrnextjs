@@ -61,6 +61,7 @@ export interface NomineeDashboardViewProps {
   }
   nomineePools: any[]
   employmentApplications: any[]
+  onOpenFormIClaim?: () => void
   onRefresh?: () => void
 }
 
@@ -68,6 +69,7 @@ export function NomineeDashboardView({
   citizen,
   nomineePools,
   employmentApplications,
+  onOpenFormIClaim,
   onRefresh,
 }: NomineeDashboardViewProps) {
   const [selectedPoolIndex, setSelectedPoolIndex] = useState(0)
@@ -334,6 +336,32 @@ export function NomineeDashboardView({
           </div>
         </div>
       </div>
+
+      {/* ─── 1.4 NOMINEE LANDOWNER CLAIM ACTION BANNER ─── */}
+      {onOpenFormIClaim && (
+        <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-card to-card p-4 shadow-2xs dark:border-emerald-900/50 dark:from-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 shrink-0">
+              <FileText className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-xs sm:text-sm font-bold text-foreground">
+                Do you also own land acquired by Eastern Coalfields Limited?
+              </h3>
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                Nominees who also hold an ownership share in acquired land can file a statutory Form-I claim directly with their Title Deed / Parcha — no prior share registration or PAN pre-entry required.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={onOpenFormIClaim}
+            className="h-9 px-4 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shrink-0 cursor-pointer"
+          >
+            + File Form-I Claim
+          </Button>
+        </div>
+      )}
 
       {/* ─── 1.5 CANDIDATE PERSONA / APPLICATION ACTION BANNER ─── */}
       {thresholdMet && !isCandidate && (

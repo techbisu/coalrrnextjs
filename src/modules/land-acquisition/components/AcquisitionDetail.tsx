@@ -361,6 +361,11 @@ export function AcquisitionDetail({ schedule }: { schedule: ScheduleDetail }) {
                 entityId={schedule.id}
                 stages={stages}
                 maxHeight={400}
+                onExecuteTransition={(transition) => {
+                  // This will be handled by the GenericWorkflowActionCenter in the sidebar
+                  // We can trigger the action through the same mechanism
+                }}
+                onSelectTab={(tab) => handleTabChange(tab)}
               />
             </CollapsibleSectionCard>
           </div>

@@ -172,6 +172,12 @@ export function CitizenDashboard({
 
   useEffect(() => { loadCaps() }, [])
 
+  useEffect(() => {
+    if (caps?.persona === 'PURE_NOMINEE') {
+      setDualPersonaMode('NOMINEE')
+    }
+  }, [caps?.persona])
+
   const claims = caps?.claims ?? []
   const shareEntries = caps?.share_register_entries ?? []
   const pafFamily = (caps?.paf_families && caps.paf_families.length > 0) ? caps.paf_families[0] : null
@@ -378,21 +384,64 @@ export function CitizenDashboard({
             <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
             <p className="text-sm text-muted-foreground">Loading your entitlements…</p>
           </div>
-        ) : caps?.persona === 'PURE_NOMINEE' ? (
-          <NomineeDashboardView
-            citizen={{
-              id: fullName,
-              full_name: fullName,
-              pan_last4: panLast4,
-              kyc_status: currentKycStatus,
-            }}
-            nomineePools={caps.nominee_pools || []}
-            employmentApplications={caps.employment_applications || []}
-            onRefresh={() => {
-              loadCaps()
-              refetchClaims()
-            }}
-          />
+        ) : (caps?.persona === 'PURE_NOMINEE' && dualPersonaMode === 'NOMINEE') ? (
+          <div className="space-y-4">
+            {/* Nominee to Landowner Switcher Banner */}
+            <div className="rounded-2xl border border-purple-200 bg-gradient-to-r from-purple-50/80 via-card to-card p-4 shadow-2xs dark:border-purple-900/50 dark:from-purple-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Briefcase className="h-5 w-5 text-purple-600 shrink-0" />
+                <div>
+                  <h3 className="text-xs font-bold text-foreground">
+                    Active Nominee Profile · Own Land Acquired by ECL?
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    If you own land in an ECL acquisition project, you can submit Form-I without needing a pre-registered share.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setDualPersonaMode('LANDOWNER')}
+                  className="h-8 text-xs font-semibold border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                >
+                  <Landmark className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                  View Landowner Claims
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setSelectedClaim(null)
+                    setFormIMode('wizard')
+                  }}
+                  className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                >
+                  <FilePlus2 className="h-3.5 w-3.5 mr-1" />
+                  + File Form-I Claim
+                </Button>
+              </div>
+            </div>
+
+            <NomineeDashboardView
+              citizen={{
+                id: fullName,
+                full_name: fullName,
+                pan_last4: panLast4,
+                kyc_status: currentKycStatus,
+              }}
+              nomineePools={caps.nominee_pools || []}
+              employmentApplications={caps.employment_applications || []}
+              onOpenFormIClaim={() => {
+                setSelectedClaim(null)
+                setFormIMode('wizard')
+              }}
+              onRefresh={() => {
+                loadCaps()
+                refetchClaims()
+              }}
+            />
+          </div>
         ) : caps?.persona === 'PAF_MEMBER' ? (
           <div className="space-y-6">
             {/* Member Hero Banner */}
@@ -575,20 +624,24 @@ export function CitizenDashboard({
         ) : (
           <div className="space-y-6">
             {/* Dual Entitlement Banner & Persona Switcher */}
-            {caps?.persona === 'DUAL' && (
+            {(caps?.persona === 'DUAL' || caps?.persona === 'PURE_NOMINEE') && (
               <div className="rounded-2xl border border-purple-300/80 bg-gradient-to-r from-purple-50 via-indigo-50/40 to-card p-5 dark:border-purple-900/60 dark:from-purple-950/40 dark:to-card shadow-xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className="bg-purple-600 text-white hover:bg-purple-700 text-xs py-0.5">
-                        Dual Entitlement
+                        {caps?.persona === 'DUAL' ? 'Dual Entitlement' : 'Nominee & Landowner Access'}
                       </Badge>
                       <span className="text-xs font-semibold text-purple-900 dark:text-purple-200">
-                        Dual Entitlement: Registered Landowner (PAF Head) &amp; Active Employment Nominee
+                        {caps?.persona === 'DUAL'
+                          ? 'Dual Entitlement: Registered Landowner (PAF Head) & Active Employment Nominee'
+                          : 'Switch View: Employment Nominee Portal & Landowner Form-I Claims'}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      You hold dual statutory capacities: You are a verified Landowner &amp; PAF family head with acquired land claims, and you are also an active designated nominee candidate for ECL employment.
+                      {caps?.persona === 'DUAL'
+                        ? 'You hold dual statutory capacities: You are a verified Landowner & PAF family head with acquired land claims, and you are also an active designated nominee candidate for ECL employment.'
+                        : 'You are registered as an employment nominee candidate. If you also own land acquired by ECL, you can switch to Landowner mode to file Form-I claims without needing a pre-registered share.'}
                     </p>
                   </div>
 
@@ -632,6 +685,10 @@ export function CitizenDashboard({
                 }}
                 nomineePools={caps.nominee_pools || []}
                 employmentApplications={caps.employment_applications || []}
+                onOpenFormIClaim={() => {
+                  setSelectedClaim(null)
+                  setFormIMode('wizard')
+                }}
                 onRefresh={() => {
                   loadCaps()
                   refetchClaims()

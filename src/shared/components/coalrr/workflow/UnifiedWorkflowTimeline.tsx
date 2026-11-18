@@ -677,233 +677,236 @@ export function UnifiedWorkflowTimeline({
             </div>
 
             {/* COMPLETED HISTORY NODES BY DATE */}
-            {Object.keys(groupedHistory).length > 0 && (
-              <div className="space-y-6 pt-4 border-t border-border/60">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                    <FileCheck className="h-3.5 w-3.5 text-primary" />
-                    <span>{t('audit_trail_heading', 'Immutable Action Audit Trail')}</span>
-                  </h4>
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    {normalizedItems.length} {normalizedItems.length === 1 ? t('event_singular', 'event') : t('event_plural', 'events')}
-                  </Badge>
-                </div>
-
-                {Object.entries(groupedHistory).map(([dateGroup, items]) => (
-                  <div key={dateGroup} className="space-y-3">
-                    {/* Date Header */}
-                    <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider font-mono">
-                      <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span>{dateGroup}</span>
-                    </div>
-
-                    <div className="relative pl-6 space-y-5 before:absolute before:left-2 before:top-2 before:bottom-0 before:w-0.5 before:bg-success-soft dark:before:bg-success-soft/50">
-                      {items.map((item) => {
-                        const config = getActionConfig(item.action)
-                        const Icon = config.icon
-                        const formattedTime = formatTimeLabel(item.createdAt)
-                        const isDossierSealed = item.action.toUpperCase() === 'DOSSIER_SEALED'
-                        const manifestHash = item.meta?.manifestSha256 || item.meta?.sha256 || item.meta?.fingerprint
-                        const supportingFileId = item.attachment?.id || item.meta?.supportingFileId || item.meta?.fileId
-                        const dossierFileId = item.meta?.dossierFileId || supportingFileId
-                        const initials = getInitials(item.actorName)
-
-                        return (
-                          <div key={item.id} className="relative space-y-2.5 group">
-                            {/* Stepper node circle */}
-                            <div
-                              className={cn(
-                                'absolute -left-[23px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border shadow-xs transition-transform group-hover:scale-110',
-                                config.iconClass
-                              )}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                            </div>
-
-                            {/* Event Header: Action badge, transitions, timestamps */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant="outline" className={cn('text-[11px] font-semibold border', config.badgeClass)}>
-                                  {config.label}
-                                </Badge>
-
-                                {item.fromState && item.toState && (
-                                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                    <span className="font-medium text-foreground">{item.fromState}</span>
-                                    <ArrowRight className="h-3 w-3 opacity-60" />
-                                    <span className="font-bold text-foreground">{item.toState}</span>
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-                                <span title={new Date(item.createdAt).toLocaleString()}>
-                                  {formattedTime || formatDate(item.createdAt)}
-                                </span>
-                                <span>&bull;</span>
-                                <span>{timeAgo(item.createdAt)}</span>
-                              </div>
-                            </div>
-
-                            {/* Officer Profile Badge */}
-                            <div className="p-2 rounded-lg bg-muted/30 border border-border/50 text-xs flex items-center justify-between flex-wrap gap-2">
-                              <div className="flex items-center gap-2">
-                                <Avatar className="h-6 w-6">
-                                  <AvatarFallback className="text-[10px] font-bold bg-info-soft text-info-soft-foreground">
-                                    {initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <span className="font-semibold text-foreground">{item.actorName}</span>
-                                {item.actorRole && (
-                                  <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal">
-                                    {item.actorRole}
-                                  </Badge>
-                                )}
-                                {item.actorEmail && (
-                                  <span className="text-[11px] text-muted-foreground opacity-75">
-                                    ({item.actorEmail})
-                                  </span>
-                                )}
-                              </div>
-                              <Badge variant="outline" className="text-xs font-semibold text-success-soft-foreground bg-success-soft border-success">
-                                ✓ COMPLETED
+                        {Object.keys(groupedHistory).length > 0 && (
+                          <div className="space-y-6 pt-4 border-t border-border/60">
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                                <FileCheck className="h-3.5 w-3.5 text-primary" />
+                                <span>{t('audit_trail_heading', 'Immutable Action Audit Trail')}</span>
+                              </h4>
+                              <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                                {normalizedItems.length} {normalizedItems.length === 1 ? t('event_singular', 'event') : t('event_plural', 'events')}
                               </Badge>
                             </div>
 
-                            {/* Mandatory Justification / Review Remarks (BR-29) */}
-                            {item.justification && (
-                              <div className="p-3 rounded-lg border bg-muted/20 text-xs space-y-1">
-                                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                  <MessageSquare className="h-3 w-3 text-primary" />
-                                  <span>{t('justification_heading', 'Statutory Justification / Remarks')}</span>
-                                </div>
-                                <p className="text-foreground whitespace-pre-wrap leading-relaxed font-sans pl-4">
-                                  &ldquo;{item.justification}&rdquo;
-                                </p>
-                              </div>
-                            )}
-
-                            {/* Optional Recommendation */}
-                            {item.recommendation && (
-                              <div className="p-2.5 rounded-lg border border-primary/20 bg-primary/5 text-xs text-muted-foreground space-y-0.5">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
-                                  {t('recommendation_heading', 'Advisory Recommendation')}
-                                </span>
-                                <p className="text-foreground">{item.recommendation}</p>
-                              </div>
-                            )}
-
-                            {/* Cryptographic Dossier Sealed Card */}
-                            {isDossierSealed && (
-                              <div className="p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 text-xs space-y-2.5">
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <div className="flex items-center gap-2">
-                                    <Lock className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                                    <span className="font-bold text-cyan-900 dark:text-cyan-100">
-                                      {t('dossier_seal_certified', 'Cryptographic Apex Dossier Sealed')}
-                                    </span>
-                                  </div>
-                                  {manifestHash && (
-                                    <Badge variant="outline" className="font-mono text-[10px] bg-background border-cyan-500/30 text-cyan-800 dark:text-cyan-200">
-                                      SHA-256: {String(manifestHash).slice(0, 16)}...
-                                    </Badge>
-                                  )}
+                            {Object.entries(groupedHistory).map(([dateGroup, items]) => (
+                              <div key={dateGroup} className="space-y-3">
+                                {/* Date Header */}
+                                <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider font-mono flex-wrap">
+                                  <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                  <span>{dateGroup}</span>
                                 </div>
 
-                                <p className="text-[11px] text-muted-foreground">
-                                  {t(
-                                    'dossier_seal_info',
-                                    'Case docket, statutory schedules, signed instruments, and inspection logs permanently locked and cryptographically attested.'
-                                  )}
-                                </p>
+                                <div className="space-y-5">
+                                  {items.map((item) => {
+                                    const config = getActionConfig(item.action)
+                                    const Icon = config.icon
+                                    const formattedTime = formatTimeLabel(item.createdAt)
+                                    const isDossierSealed = item.action.toUpperCase() === 'DOSSIER_SEALED'
+                                    const manifestHash = item.meta?.manifestSha256 || item.meta?.sha256 || item.meta?.fingerprint
+                                    const supportingFileId = item.attachment?.id || item.meta?.supportingFileId || item.meta?.fileId
+                                    const dossierFileId = item.meta?.dossierFileId || supportingFileId
+                                    const initials = getInitials(item.actorName)
 
-                                {dossierFileId && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-xs gap-1.5 border-cyan-500/40 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/10"
-                                    onClick={() => {
-                                      if (onDownloadFile) {
-                                        onDownloadFile(String(dossierFileId))
-                                      } else {
-                                        window.open(`/api/files/${dossierFileId}/download`, '_blank')
-                                      }
-                                    }}
-                                  >
-                                    <Download className="h-3 w-3" />
-                                    <span>{t('download_sealed_dossier', 'Download Sealed Dossier ZIP')}</span>
-                                  </Button>
-                                )}
-                              </div>
-                            )}
+                                    return (
+                                      <div key={item.id} className="relative space-y-2.5 group">
+                                        {/* Stepper node circle - responsive positioning */}
+                                        <div
+                                          className={cn(
+                                            'absolute left-0 top-0.5 flex h-6 w-6 items-center justify-center rounded-full border shadow-xs transition-transform group-hover:scale-110 sm:left-[-30px] sm:w-8 sm:h-8',
+                                            config.iconClass
+                                          )}
+                                        >
+                                          <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                                        </div>
 
-                            {/* Supporting Document Attachments */}
-                            {!isDossierSealed && (Boolean(item.attachments?.length) || Boolean(supportingFileId)) && (
-                              <div className="pt-1 border-t border-border/40 space-y-1.5">
-                                <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
-                                  <Paperclip className="h-3 w-3 text-primary" />
-                                  <span>{t('supporting_attachments', 'Supporting Documents')}:</span>
-                                </span>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {(item.attachments && item.attachments.length > 0
-                                    ? item.attachments
-                                    : supportingFileId
-                                    ? [{ id: String(supportingFileId), original_name: item.attachment?.original_name || 'Document' }]
-                                    : []
-                                  ).map((att, attIdx) => (
-                                    <div
-                                      key={attIdx}
-                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
-                                    >
-                                      <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
-                                      <span className="truncate max-w-[160px] font-mono text-[11px]" title={att.original_name}>
-                                        {att.original_name}
-                                      </span>
-                                      {att.fileSizeKb && (
-                                        <span className="text-[10px] text-muted-foreground shrink-0">
-                                          ({att.fileSizeKb} KB)
-                                        </span>
-                                      )}
-                                      <div className="flex items-center gap-1 ml-1.5 pl-1.5 border-l border-border/60 shrink-0">
-                                        <a
-                                          href={`/api/files/${att.id}/download?preview=true`}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
-                                          title={t('preview_document', 'Preview in new tab')}
-                                          aria-label={t('preview_document', 'Preview in new tab')}
-                                        >
-                                          <Eye className="h-3.5 w-3.5" />
-                                        </a>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            if (onDownloadFile) {
-                                              onDownloadFile(String(att.id))
-                                            } else {
-                                              window.open(`/api/files/${att.id}/download`, '_blank')
-                                            }
-                                          }}
-                                          className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
-                                          title={t('download_document', 'Download')}
-                                          aria-label={t('download_document', 'Download')}
-                                        >
-                                          <Download className="h-3.5 w-3.5" />
-                                        </button>
+                                        {/* Event Content - responsive layout */}
+                                        <div className="sm:pl-10 space-y-2">
+                                          {/* Event Header: Action badge, transitions, timestamps */}
+                                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              <Badge variant="outline" className={cn('text-[11px] font-semibold border', config.badgeClass)}>
+                                                {config.label}
+                                              </Badge>
+
+                                              {item.fromState && item.toState && (
+                                                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                  <span className="font-medium text-foreground">{item.fromState}</span>
+                                                  <ArrowRight className="h-3 w-3 opacity-60" />
+                                                  <span className="font-bold text-foreground">{item.toState}</span>
+                                                </span>
+                                              )}
+                                            </div>
+
+                                            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground flex-wrap">
+                                              <span title={new Date(item.createdAt).toLocaleString()}>
+                                                {formattedTime || formatDate(item.createdAt)}
+                                              </span>
+                                              <span>&bull;</span>
+                                              <span>{timeAgo(item.createdAt)}</span>
+                                            </div>
+                                          </div>
+
+                                          {/* Officer Profile Badge */}
+                                          <div className="p-2 rounded-lg bg-muted/30 border border-border/50 text-xs flex items-center justify-between flex-wrap gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                              <Avatar className="h-6 w-6 shrink-0">
+                                                <AvatarFallback className="text-[10px] font-bold bg-info-soft text-info-soft-foreground">
+                                                  {initials}
+                                                </AvatarFallback>
+                                              </Avatar>
+                                              <span className="font-semibold text-foreground truncate">{item.actorName}</span>
+                                              {item.actorRole && (
+                                                <Badge variant="secondary" className="text-[10px] py-0 px-1.5 font-normal shrink-0">
+                                                  {item.actorRole}
+                                                </Badge>
+                                              )}
+                                              {item.actorEmail && (
+                                                <span className="text-[11px] text-muted-foreground opacity-75 truncate">
+                                                  ({item.actorEmail})
+                                                </span>
+                                              )}
+                                            </div>
+                                            <Badge variant="outline" className="text-xs font-semibold text-success-soft-foreground bg-success-soft border-success shrink-0">
+                                              ✓ COMPLETED
+                                            </Badge>
+                                          </div>
+
+                                          {/* Mandatory Justification / Review Remarks (BR-29) */}
+                                          {item.justification && (
+                                            <div className="p-3 rounded-lg border bg-muted/20 text-xs space-y-1">
+                                              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                                <MessageSquare className="h-3 w-3 text-primary" />
+                                                <span>{t('justification_heading', 'Statutory Justification / Remarks')}</span>
+                                              </div>
+                                              <p className="text-foreground whitespace-pre-wrap leading-relaxed font-sans pl-4">
+                                                &ldquo;{item.justification}&rdquo;
+                                              </p>
+                                            </div>
+                                          )}
+
+                                          {/* Optional Recommendation */}
+                                          {item.recommendation && (
+                                            <div className="p-2.5 rounded-lg border border-primary/20 bg-primary/5 text-xs text-muted-foreground space-y-0.5">
+                                              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
+                                                {t('recommendation_heading', 'Advisory Recommendation')}
+                                              </span>
+                                              <p className="text-foreground">{item.recommendation}</p>
+                                            </div>
+                                          )}
+
+                                          {/* Cryptographic Dossier Sealed Card */}
+                                          {isDossierSealed && (
+                                            <div className="p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 text-xs space-y-2.5">
+                                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                  <Lock className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
+                                                  <span className="font-bold text-cyan-900 dark:text-cyan-100">
+                                                    {t('dossier_seal_certified', 'Cryptographic Apex Dossier Sealed')}
+                                                  </span>
+                                                </div>
+                                                {manifestHash && (
+                                                  <Badge variant="outline" className="font-mono text-[10px] bg-background border-cyan-500/30 text-cyan-800 dark:text-cyan-200 shrink-0">
+                                                    SHA-256: {String(manifestHash).slice(0, 16)}...
+                                                  </Badge>
+                                                )}
+                                              </div>
+
+                                              <p className="text-[11px] text-muted-foreground">
+                                                {t(
+                                                  'dossier_seal_info',
+                                                  'Case docket, statutory schedules, signed instruments, and inspection logs permanently locked and cryptographically attested.'
+                                                )}
+                                              </p>
+
+                                              {dossierFileId && (
+                                                <Button
+                                                  size="sm"
+                                                  variant="outline"
+                                                  className="h-7 text-xs gap-1.5 border-cyan-500/40 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/10"
+                                                  onClick={() => {
+                                                    if (onDownloadFile) {
+                                                      onDownloadFile(String(dossierFileId))
+                                                    } else {
+                                                      window.open(`/api/files/${dossierFileId}/download`, '_blank')
+                                                    }
+                                                  }}
+                                                >
+                                                  <Download className="h-3 w-3" />
+                                                  <span>{t('download_sealed_dossier', 'Download Sealed Dossier ZIP')}</span>
+                                                </Button>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {/* Supporting Document Attachments */}
+                                          {!isDossierSealed && (Boolean(item.attachments?.length) || Boolean(supportingFileId)) && (
+                                            <div className="pt-1 border-t border-border/40 space-y-1.5">
+                                              <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1 uppercase tracking-wider">
+                                                <Paperclip className="h-3 w-3 text-primary" />
+                                                <span>{t('supporting_attachments', 'Supporting Documents')}:</span>
+                                              </span>
+                                              <div className="flex flex-wrap items-center gap-1.5">
+                                                {(item.attachments && item.attachments.length > 0
+                                                  ? item.attachments
+                                                  : supportingFileId
+                                                  ? [{ id: String(supportingFileId), original_name: item.attachment?.original_name || 'Document' }]
+                                                  : []
+                                                ).map((att, attIdx) => (
+                                                  <div
+                                                    key={attIdx}
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/50 hover:bg-muted text-xs font-medium text-foreground border border-border/70 transition-all shadow-2xs group"
+                                                  >
+                                                    <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                    <span className="truncate max-w-[160px] sm:max-w-[240px] font-mono text-[11px]" title={att.original_name}>
+                                                      {att.original_name}
+                                                    </span>
+                                                    {att.fileSizeKb && (
+                                                      <span className="text-[10px] text-muted-foreground shrink-0">
+                                                        ({att.fileSizeKb} KB)
+                                                      </span>
+                                                    )}
+                                                    <div className="flex items-center gap-1 ml-1.5 pl-1.5 border-l border-border/60 shrink-0">
+                                                      <a
+                                                        href={`/api/files/${att.id}/download?preview=true`}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                                        title={t('preview_document', 'Preview in new tab')}
+                                                        aria-label={t('preview_document', 'Preview in new tab')}
+                                                      >
+                                                        <Eye className="h-3.5 w-3.5" />
+                                                      </a>
+                                                      <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                          if (onDownloadFile) {
+                                                            onDownloadFile(String(att.id))
+                                                          } else {
+                                                            window.open(`/api/files/${att.id}/download`, '_blank')
+                                                          }
+                                                        }}
+                                                        className="p-0.5 text-muted-foreground hover:text-primary transition-colors"
+                                                        title={t('download_document', 'Download')}
+                                                        aria-label={t('download_document', 'Download')}
+                                                      >
+                                                        <Download className="h-3.5 w-3.5" />
+                                                      </button>
+                                                    </div>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  ))}
+                                    )
+                                  })}
                                 </div>
                               </div>
-                            )}
+                            ))}
                           </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                        )}
           </div>
         </div>
       )}

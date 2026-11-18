@@ -222,6 +222,16 @@ export function CitizenNominationView({
     toast.success(`Nominee particulars loaded from PAF Census for ${m.member_name || 'family member'}`)
   }
 
+  // Handle relationship change with auto-fill for Self
+  const handleRelationshipChange = (val: string) => {
+    setRelationship(val)
+    if (val === 'Self' && citizen) {
+      if (citizen.full_name) setNomineeName(citizen.full_name)
+      if (citizen.pan_number) setNomineePan(citizen.pan_number)
+      toast.success('Self particulars prefilled from verified Landowner profile')
+    }
+  }
+
   // Submit nomination (POST /api/claims/nomination-form-a)
   const submitNominationMutation = useMutation({
     mutationFn: async () => {
@@ -681,7 +691,7 @@ export function CitizenNominationView({
 
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium">Relationship to Land Loser *</Label>
-                  <Select value={relationship} onValueChange={setRelationship}>
+                  <Select value={relationship} onValueChange={handleRelationshipChange}>
                     <SelectTrigger className="h-9 text-xs">
                       <SelectValue placeholder="Select Relationship" />
                     </SelectTrigger>
